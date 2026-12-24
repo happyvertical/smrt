@@ -1,4 +1,5 @@
 /** Real owner tokens, SQLite host, generated launchers and stdio MCP client. */
+
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import {
@@ -52,6 +53,7 @@ import { createRecipeScreenReferences } from '../../smrt-svelte/src/components/s
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import type { PluginModeState } from '../host/plugin-mode.js';
 import { createCookbookHost } from '../host/server.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 
 it('loads the published host without CLI bridge SDKs and preserves the first-use error', () => {
   const child = spawnSync(
@@ -170,7 +172,15 @@ async function request(
   body?: unknown,
   signedIn = true,
 ) {
-  return host!.handle({ event: event(path, body, signedIn), resolve: handler });
+  const sent = await withApprovalRevision(path, body, () =>
+    request(
+      '/api/assistant/approvals',
+      host!.assistant.handle,
+      undefined,
+      signedIn,
+    ),
+  );
+  return host!.handle({ event: event(path, sent, signedIn), resolve: handler });
 }
 function payload(result: Awaited<ReturnType<Client['callTool']>>) {
   expect(result.isError, JSON.stringify(result)).not.toBe(true);

@@ -8,6 +8,10 @@ const shellT = shellI18n.t;
 import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/server';
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import {
+  ownAddress,
+  serviceAwaitingKey,
+} from '@happyvertical/smrt-svelte/connect-ai';
 import type { createCookbookHost } from '@happyvertical/smrt-template-sveltekit/host/server';
 import {
   postSetting,
@@ -54,7 +58,7 @@ let discovered = $state<
 >([]);
 
 // Run one save: busy while pending, then the outcome as a flash.
-async function save(action: string, payload: unknown): Promise<void> {
+async function save(action: string, payload: unknown) {
   busy = true;
   saved = refused = false;
   rawError = null;
@@ -66,7 +70,10 @@ async function save(action: string, payload: unknown): Promise<void> {
     rawError = outcome.error;
     errorPresentation = outcome.errorPresentation;
   } else refused = true;
+  return outcome;
 }
+
+const service = serviceAwaitingKey<{ provider?: string; baseUrl?: string }>();
 
 // A probe returns a result instead of saving anything.
 async function probe(action: string, payload: unknown) {
@@ -129,8 +136,17 @@ async function discover(): Promise<void> {
     {busy}
     {message}
     {error}
-    onSaveDefaults={(change) => save('saveDefaults', change)}
-    onSaveKey={data.canEdit ? (change) => save('saveKey', change) : undefined}
+    onSaveDefaults={async (chosen) => {
+      const change = chosen.mode === 'byo' ? ownAddress(chosen, data.defaults) : chosen;
+      const outcome = await save('saveDefaults', change);
+      service.saved(change, outcome.errorPresentation?.key);
+    }}
+    onSaveKey={data.canEdit ? async (change) => {
+      const { ok } = await save('saveKey', service.withKey(ownAddress(change, data.defaults)));
+      // A refusal has to throw: only then does the panel not call the key saved.
+      if (!ok) throw new Error('The key was not saved.');
+      service.done();
+    } : undefined}
     onTestConnection={data.canEdit ? (request) => probe('testConnection', request) : undefined}
     onDiscoverModels={discover}
     onSaveTier={(change) => save('saveTier', change)}

@@ -17,6 +17,8 @@ import { Customer } from '@happyvertical/smrt-commerce';
 import {
   field,
   ObjectRegistry,
+  readAiRunCheckpoint,
+  resolveInferenceTarget,
   SmrtCollection,
   SmrtObject,
   smrt,
@@ -27,6 +29,7 @@ import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
+import { LLAMA_MODEL_CATALOG } from '@happyvertical/smrt-desktop/local-llama';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { LanguagesSettingsRecipe } from '@happyvertical/smrt-languages';
 import { languageSettingsRecipeSurface } from '@happyvertical/smrt-languages/switching';
@@ -61,7 +64,12 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
-import { createCookbookHostState } from '../host/state.js';
+import { createInferenceSettingsPage } from '../host/settings.js';
+import {
+  createCookbookHostState,
+  readCookbookEngineBinding,
+} from '../host/state.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
   CUSTOMER,
@@ -145,7 +153,12 @@ async function request(e: RequestEvent, handler: (e: RequestEvent) => unknown) {
   });
 }
 async function chat(path: string, body?: unknown, method = 'POST') {
-  return request(event(`/api/assistant/${path}`, method, body), (e) =>
+  const sent = await withApprovalRevision(path, body, () =>
+    request(event('/api/assistant/approvals', 'GET'), (e) =>
+      host.assistant.handle(e),
+    ),
+  );
+  return request(event(`/api/assistant/${path}`, method, sent), (e) =>
     host.assistant.handle(e),
   );
 }
@@ -487,6 +500,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
 
   it('edits models with a shared frozen catalog without changing the compiled snapshot', async () => {
     const runtime = host.runtime;
+    // The next host registers its job handler only once this one's runners stop.
+    await host.shutdown();
     host.dispose();
     const app = JSON.parse(
       JSON.stringify({ cookbook, catalog }),
@@ -713,6 +728,12 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       app,
     });
     await host.init();
+    // Nobody was at the computer for a month. It still waits, and still applies.
+    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    expect(
+      (await (await chat('approvals', undefined, 'GET')).json()).approvals,
+    ).toMatchObject([{ id: pending.approvalId, status: 'pending' }]);
     const decision = await chat(`approvals/${pending.approvalId}/decide`, {
       approve: true,
     });
@@ -721,6 +742,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect((await host.cookbookApp(tenantId)).cookbook.recipes).toEqual([
       'host.memos',
     ]);
+    clock.mockRestore();
   });
 
   it('publishes a live custom list and reference through gated dynamic REST and keeps later recipe changes', async () => {
@@ -1332,6 +1354,778 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(
       (await chat(`approvals/${approvalId}/decide`, { approve: true })).status,
     ).toBe(409);
+  });
+
+  it('holds what a model on this computer’s own server adds or changes', async () => {
+    const save = (choices: object) =>
+      request(event('/settings/inference'), async (e) => {
+        const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+        const form = new FormData();
+        form.set('payload', JSON.stringify(choices));
+        const post = new Request(e.url, { method: 'POST', body: form });
+        expect(
+          await actions.saveDefaults({ ...e, request: post }),
+        ).toMatchObject({ ok: true });
+        return new Response();
+      });
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const customers = async () =>
+      (await db.query('SELECT id, payment_terms FROM customers ORDER BY id'))
+        .rows;
+    const say = async (name: string, args: object) => {
+      let round = 0;
+      response = () => (++round === 1 ? tool(name, args) : text());
+      return (await turn(await thread(), name)).find(
+        (e) => e.type === 'approval_needed',
+      );
+    };
+    // The real local-server engine answers from here; nothing leaves the test.
+    let running = true;
+    let asked = 0;
+    let offered: string[] = [];
+    const network = globalThis.fetch;
+    vi.stubGlobal(
+      'fetch',
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (url.origin !== 'http://127.0.0.1:11434')
+          return network(input, init);
+        if (!running) throw new TypeError('fetch failed');
+        if (url.pathname === '/api/version')
+          return json({ version: '0.40.22' });
+        if (url.pathname === '/api/show')
+          return json({
+            capabilities: ['completion', 'tools'],
+            // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+            model_info: {
+              'general.architecture': 'fixture',
+              'fixture.context_length': 32768,
+            },
+          });
+        asked++;
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        offered = (body.tools ?? []).map(
+          (t: { function: { name: string } }) => t.function.name,
+        );
+        const answer = response([], {}) as ReturnType<typeof tool>;
+        return json({
+          model: 'qwen3:4b',
+          done: true,
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          done_reason: 'stop',
+          message: {
+            role: 'assistant',
+            content: answer.content,
+            // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+            tool_calls: answer.toolCalls?.map(({ function: call }) => ({
+              function: {
+                name: call.name,
+                arguments: JSON.parse(call.arguments),
+              },
+            })),
+          },
+        });
+      },
+    );
+    const add = { profileId: owner.profileId, paymentTerms: 'Net 30' };
+    // Another service adds at once, as before.
+    expect(await say('customers_create', add)).toBeUndefined();
+    const before = await customers();
+    expect(before.length).toBeGreaterThan(0);
+
+    // The app itself: its AI is the owner's choice, and lists can change.
+    const { runtime } = host;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      cli,
+      packageName: '@fixture/host-app',
+      app: { cookbook, catalog },
+      nativeRecipes: { providers: [], installed: [] },
+    });
+    await host.init();
+    await request(event('/'), async (e) => json(await host.load(e)));
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
+
+    await save({
+      mode: 'local',
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    });
+    const chosen = await request(
+      event('/api/connect-ai', 'POST', {
+        action: 'select',
+        engine: 'api',
+        localRevision: (await status()).apiLocalRevision,
+      }),
+      host.connectAi.POST,
+    );
+    expect(chosen.status, await chosen.clone().text()).toBe(200);
+    // Removals wait even where the owner lets a larger AI remove in chat.
+    await request(event('/', 'POST', {}), async (e) => {
+      const saved = await host.assistantSettings.read(e);
+      await host.assistantSettings.write(e, {
+        settings: { ...saved.settings, requireRemovalApproval: false },
+        revision: saved.revision,
+      });
+      return new Response();
+    });
+    const hold = await say('customers_create', add);
+    expect(hold, JSON.stringify(errors)).toBeTruthy();
+    expect(asked).toBeGreaterThan(0);
+    for (const [name, args] of [
+      ['customers_update', { id: before[0].id, paymentTerms: 'Net 7' }],
+      ['customers_delete', { id: before[0].id }],
+    ] as const)
+      expect(await say(name, args), name).toBeTruthy();
+    // Lists and fields directly, not through a planned run. Recipes, templates
+    // and questions for the owner stay available.
+    expect(offered).toContain('customers_create');
+    expect(offered).toContain('lists_change');
+    expect(offered.filter((name) => /^app_(add|rename)/.test(name))).toEqual(
+      [],
+    );
+    expect(offered).toEqual(
+      expect.arrayContaining(['recipes_enable', 'cookbook_apply']),
+    );
+    expect(await customers()).toEqual(before);
+    const { id } = hold!.approval as { id: string };
+    const decided = await chat(`approvals/${id}/decide`, { approve: true });
+    expect(decided.status, await decided.clone().text()).toBe(200);
+    expect(await customers()).toHaveLength(before.length + 1);
+
+    // The owner may let it act more freely. What it can do stays the same.
+    const allow = async (localAutonomy: string) => {
+      const next = { localGrade: '' };
+      await request(event('/', 'POST', {}), async (e) => {
+        const saved = await host.assistantSettings.read(e);
+        next.localGrade = String(saved.localGrade);
+        expect(
+          await host.assistantSettings.write(e, {
+            settings: { ...saved.settings, localAutonomy } as never,
+            revision: saved.revision,
+          }),
+        ).toMatchObject({ ok: true });
+        return new Response();
+      });
+      return next;
+    };
+    const tools = [...offered].sort();
+    const update = (paymentTerms: string, id = before[0].id) =>
+      say('customers_update', { id, paymentTerms });
+    const terms = async () =>
+      (await customers()).find(({ id }) => id === before[0].id)?.payment_terms;
+    expect((await allow('records')).localGrade).toBe('ungraded');
+    expect(await update('Net 14')).toBeUndefined();
+    expect(await terms()).toBe('Net 14');
+    expect([...offered].sort()).toEqual(tools);
+    expect(await say('customers_delete', { id: before[0].id })).toBeTruthy();
+    // The owner is never asked about a record that does not exist.
+    for (const id of [randomUUID(), 'Hilltop Cafe', ''])
+      expect(await say('customers_delete', { id })).toBeUndefined();
+    const field = { list: 'Customers', field: 'Region', kind: 'text' };
+    expect(
+      await say('lists_change', { action: 'add_field', ...field }),
+    ).toBeTruthy();
+    // Unasked is not unchecked: it changes nothing here, so it is sent back.
+    const unchanged = await customers();
+    expect(await say('customers_update', { id: before[0].id })).toBeUndefined();
+    expect(await customers()).toEqual(unchanged);
+
+    await allow('full');
+    expect(await update('Net 21')).toBeUndefined();
+    expect(await terms()).toBe('Net 21');
+    // As with an online AI, removals go by the owner's own setting for them.
+    const added = (await customers()).find(
+      ({ id }) => !before.some((row) => row.id === id),
+    )!;
+    expect(await say('customers_delete', { id: added.id })).toBeUndefined();
+    expect(await customers()).toHaveLength(before.length);
+
+    await allow('ask');
+    const waiting = await update('Net 28');
+    expect(await terms()).toBe('Net 21');
+    const other = await say('customers_update', {
+      id: before[0].id,
+      creditLimit: 500,
+    });
+    // Attention says what the chat card says, amounts included.
+    const listed = await request(event('/approvals'), async (e) =>
+      json((await host.attention.described(e)).items),
+    );
+    const { id: otherId } = other!.approval as { id: string };
+    const row = (await listed.json()).find(
+      ({ data }: { data: { approvalId?: string } }) =>
+        data.approvalId === otherId,
+    );
+    expect(row.title).not.toContain('customers.update');
+    expect(row.data.details).toEqual(
+      expect.arrayContaining([
+        { label: 'Credit limit', value: expect.stringMatching(/^500\.00/) },
+      ]),
+    );
+    expect(row.data.args).toMatchObject({ creditLimit: 50_000 });
+    const approve = async (held: typeof waiting) => {
+      const { id } = held!.approval as { id: string };
+      const answer = await chat(`approvals/${id}/decide`, { approve: true });
+      expect(answer.status, await answer.clone().text()).toBe(200);
+      return (await answer.json()).approval.status;
+    };
+    // Held in the conversation for years, both still wait and still apply.
+    const later = Date.now() + 5 * 365 * 24 * 60 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    expect(await approve(waiting)).toBe('succeeded');
+    expect(await approve(other)).toBe('succeeded');
+    clock.mockRestore();
+    expect(await terms()).toBe('Net 28');
+    // One that would now overwrite a newer value does not run.
+    const old = await update('Net 30');
+    await allow('records');
+    expect(await update('Net 45')).toBeUndefined();
+    expect(await approve(old)).toBe('failed');
+    expect(await terms()).toBe('Net 45');
+
+    // A planned run by a model that must ask shows its changes first, even
+    // where the owner turned that off for the others.
+    await request(event('/', 'POST', {}), async (e) => {
+      const saved = await host.assistantSettings.read(e);
+      await host.assistantSettings.write(e, {
+        settings: { ...saved.settings, previewBeforeApply: false },
+        revision: saved.revision,
+      });
+      return new Response();
+    });
+    const previews = async () => {
+      response = () => text();
+      const started = await chat('runs', {
+        threadId: await thread(),
+        content: 'Add a list',
+      });
+      expect(started.status, await started.clone().text()).toBe(202);
+      const { run } = await started.json();
+      const checkpoint = await readAiRunCheckpoint(db, run.runId);
+      await chat(`runs/${run.runId}/stop`);
+      return (
+        checkpoint!.state as {
+          input: { execution: { previewBeforeApply: boolean } };
+        }
+      ).input.execution.previewBeforeApply;
+    };
+    await allow('full');
+    expect(await previews()).toBe(false);
+    await allow('ask');
+    expect(await previews()).toBe(true);
+
+    // A finished delete has no name left to show, and never an id.
+    await allow('ask');
+    const removal = (await say('customers_delete', { id: before[0].id }))!
+      .approval as { id: string };
+    const removed = await chat(`approvals/${removal.id}/decide`, {
+      approve: true,
+    });
+    const shown = await removed.text();
+    expect(shown).toContain('"succeeded"');
+    expect(shown).toContain('Deleted record');
+    expect(shown).not.toContain('Unknown record');
+
+    // Closed, it is still the owner's AI: the chat stays and says what to open.
+    running = false;
+    const page = await request(event('/'), async (e) =>
+      json(await host.load(e)),
+    );
+    const { assistantIntroduction } = await page.json();
+    expect(assistantIntroduction).toMatchObject({ configured: true });
+    expect(assistantIntroduction).not.toHaveProperty('textOnly');
+    const refused = await chat(`threads/${await thread()}/messages`, {
+      content: 'Hello',
+      clientRequestId: randomUUID(),
+    });
+    expect(refused.status).toBe(503);
+    expect(await refused.text()).toContain('such as Ollama');
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps an earlier answer from an online AI when it used a document the owner did not share', async () => {
+    let sent = '';
+    const say = async (id: string, content: string, reply: string) => {
+      response = (messages) => {
+        sent = JSON.stringify(messages);
+        return { ...text(), content: reply };
+      };
+      await turn(id, content);
+      return sent;
+    };
+    const id = await thread();
+    await say(id, 'What is the rent?', 'The rent is 1,200.');
+    expect(await say(id, 'Hi', 'Hello.')).toContain('The rent is 1,200.');
+    // As a model on this computer leaves it after reading that document.
+    await db.query(
+      `UPDATE chat_messages SET metadata = ? WHERE content = ?`,
+      JSON.stringify({ usedDocuments: [randomUUID()] }),
+      'The rent is 1,200.',
+    );
+    const later = await say(id, 'And now?', 'Fine.');
+    expect(later).not.toContain('1,200');
+    expect(later).toContain('What is the rent?');
+    expect(later).toContain('Hello.');
+  });
+
+  it('answers how to use the app from its own Help, when it has one', async () => {
+    let offered: string[] = [];
+    let sent = '';
+    const ask = async () => {
+      let round = 0;
+      response = (messages, options) => {
+        offered = (options.tools ?? []).map((t) => t.function.name);
+        sent = JSON.stringify(messages);
+        return ++round === 1 && offered.includes('manual_search')
+          ? tool('manual_search', { query: 'approve a change' })
+          : text();
+      };
+      await turn(await thread(), 'How do I approve a change?');
+    };
+    await ask();
+    expect(host.help).toBeNull();
+    expect(offered).not.toContain('manual_search');
+
+    const directory = join(stateDirectory, 'help');
+    await mkdir(directory);
+    await writeFile(
+      join(directory, '01-approving.md'),
+      '# Approving changes\n\nOpen Attention to approve a change.\n',
+    );
+    vi.stubEnv('SMRT_APP_SHELL_MANUAL_DIR', directory);
+    const { runtime } = host;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      cli,
+      app: { cookbook, catalog },
+      assistant: {
+        ai: {
+          chat: async (messages: never, options: never) =>
+            response(messages, options),
+        } as never,
+      },
+    });
+    await host.init();
+    // As every start of the app does.
+    const roles = await RoleCollection.create({ db });
+    await roles.seedSystemRoles({ seedPermissions: true });
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
+    await ask();
+    expect(offered).toContain('manual_search');
+    expect(sent).toContain('Open Attention to approve a change.');
+    expect(sent).toContain('/help/approving');
+    vi.unstubAllEnvs();
+  });
+
+  it('stops using exactly the shown AI, whichever it is, and keeps everything else', async () => {
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    const read = () => readCookbookEngineBinding(db, tenantId, owner.id);
+    expect(await state.selection(tenantId, owner.id)).toBeNull();
+    await state.setEmbed(tenantId, owner.id, true);
+    const seen = new Set<string>();
+    for (const [engine, local] of [
+      ['api'],
+      ['api', 'a'.repeat(64)],
+      ['api', { id: 'apple-foundation-models', revision: 'macos-system-1' }],
+      ['api', { id: 'fixture', revision: 'r1' }],
+      ...LLAMA_MODEL_CATALOG.packs.map(
+        ({ target, revision }) => ['api', { id: target.id, revision }] as const,
+      ),
+      ['chatgpt'],
+      ['claude-code'],
+      ['codex'],
+    ] as const) {
+      const before = await state.selection(tenantId, owner.id);
+      await state.select(tenantId, owner.id, engine, local);
+      const shown = (await state.selection(tenantId, owner.id))!;
+      expect(shown).toMatch(/^[a-f0-9]{64}$/);
+      seen.add(shown);
+      // The one it replaced can no longer be stopped by an old page.
+      if (before)
+        expect(await state.stop(tenantId, owner.id, before)).toBe(false);
+      expect((await read()).engine).toBe(engine);
+      expect(await state.stop(tenantId, 'other-user', shown)).toBe(false);
+      expect(await state.stop(tenantId, owner.id, shown)).toBe(true);
+      expect(await read()).toEqual({ engine: null, stopped: true });
+      expect(await state.selection(tenantId, owner.id)).toBeNull();
+      expect(await state.stop(tenantId, owner.id, shown)).toBe(false);
+      expect(await state.embed(tenantId, owner.id)).toBe(true);
+      await state.select(tenantId, owner.id, engine, local);
+      expect(await read()).not.toHaveProperty('stopped');
+    }
+    expect(seen.size).toBe(7 + LLAMA_MODEL_CATALOG.packs.length);
+  });
+
+  it('lets no AI answer after the owner stops using one, not even the default', async () => {
+    const id = await thread();
+    const send = () =>
+      request(
+        event(`/api/assistant/threads/${id}/messages`, 'POST', {
+          content: 'Hello',
+          clientRequestId: randomUUID(),
+        }),
+        host.assistant.handle,
+      );
+    const answer = vi.fn(response);
+    response = answer;
+    const post = (body: unknown, cookie = true) =>
+      request(
+        event('/api/connect-ai', 'POST', body, cookie),
+        host.connectAi.POST,
+      );
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    await state.select(tenantId, owner.id, 'api');
+    await (await send()).text();
+    expect(answer).toHaveBeenCalled();
+    const { selection, ...using } = await status();
+    expect(using).not.toHaveProperty('stopped');
+    expect((await post({ action: 'stop', selection }, false)).status).toBe(403);
+    expect((await status()).selection).toBe(selection);
+    expect((await post({ action: 'stop', selection })).status).toBe(200);
+    const after = await status();
+    expect(after).not.toHaveProperty('selection');
+    expect(after).toMatchObject({ stopped: true });
+    answer.mockClear();
+    expect((await send()).status).toBe(503);
+    const run = await request(
+      event('/api/assistant/runs', 'POST', { threadId: id, content: 'Add' }),
+      host.assistant.handle,
+    );
+    expect(run.status).toBe(409);
+    expect(answer).not.toHaveBeenCalled();
+  });
+
+  describe('an API key and the choice to use it', () => {
+    const Openai = { provider: 'openai', key: 'older-fixture-key' };
+    const Local = {
+      mode: 'local' as const,
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    };
+    beforeEach(async () => {
+      vi.stubEnv('SMRT_SECRET_MASTER_KEY', 'ab'.repeat(32));
+      // The real API engine, not the fixture's fake one.
+      const { runtime } = host;
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({ runtime, cli, app: { cookbook, catalog } });
+      await host.init();
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    const act = async (name: string, payload: unknown) => {
+      const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+      let result: unknown;
+      await request(event('/settings/inference'), async (e) => {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(payload));
+        const post = new Request(e.url, { method: 'POST', body: form });
+        result = await actions[name]({ ...e, request: post });
+        return new Response();
+      });
+      return result as {
+        ok?: boolean;
+        status?: number;
+        data?: { errorPresentation?: { key: string } };
+      };
+    };
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const defaults = async () => {
+      const { load } = createInferenceSettingsPage(host.inferenceSettings);
+      let page: Awaited<ReturnType<typeof load>> | undefined;
+      await request(event('/settings/inference'), async (e) => {
+        page = await load({ ...e, depends: () => {} } as never);
+        return new Response();
+      });
+      return page!.defaults;
+    };
+    const everything = async () => ({
+      binding: await readCookbookEngineBinding(db, tenantId, owner.id),
+      defaults: await defaults(),
+      secrets: (await db.query('SELECT name, encrypted_value FROM secrets'))
+        .rows,
+      ready: (await status()).apiReady,
+    });
+    const refused: Array<[string, Record<string, string>, string]> = [
+      [
+        'OpenRouter without a model',
+        { provider: 'openrouter', preset: 'openrouter', key: 'new-key' },
+        'ui.connect_ai.key_model_needed',
+      ],
+      [
+        'an address without https',
+        {
+          provider: 'openai',
+          baseUrl: 'http://192.168.1.20:8000/v1',
+          key: 'new-key',
+        },
+        'ui.connect_ai.key_address_insecure',
+      ],
+      [
+        'another service without its key',
+        { provider: 'anthropic' },
+        'ui.connect_ai.key_needed',
+      ],
+    ];
+
+    it('keeps the working AI, whichever it is, when a new key is refused', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      const refuse = async () => {
+        const before = await everything();
+        expect(before.ready).toBe(true);
+        for (const [name, change, key] of refused) {
+          expect(await act('connectKey', change), name).toMatchObject({
+            status: 400,
+            data: { errorPresentation: { key } },
+          });
+          expect(await everything(), name).toEqual(before);
+        }
+      };
+      expect(await act('saveDefaults', Local)).toMatchObject({ ok: true });
+      const { apiLocalRevision } = await status();
+      await state.select(tenantId, owner.id, 'api', apiLocalRevision);
+      await refuse();
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      await state.select(tenantId, owner.id, 'codex');
+      await refuse();
+    });
+
+    it.each([
+      ['the key', 'secrets'],
+      ['the choice of AI', '_smrt_cookbook_host'],
+    ])('undoes every write when saving %s fails after the service was saved', async (_name, table) => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      await act('saveDefaults', Local);
+      await state.select(
+        tenantId,
+        owner.id,
+        'api',
+        (await status()).apiLocalRevision,
+      );
+      const before = await everything();
+      for (const verb of ['INSERT', 'UPDATE'])
+        await db.query(
+          `CREATE TRIGGER fail_${verb} BEFORE ${verb} ON ${table} ${table === 'secrets' ? '' : `WHEN NEW.user_id = '${owner.id}'`} BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+        );
+      expect(await act('connectKey', Openai)).toMatchObject({
+        status: 500,
+        data: { errorPresentation: { key: 'ui.connect_ai.key_not_saved' } },
+      });
+      expect(await everything()).toEqual(before);
+      for (const verb of ['INSERT', 'UPDATE'])
+        await db.query(`DROP TRIGGER fail_${verb}`);
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect(await everything()).toMatchObject({
+        binding: { engine: 'api' },
+        defaults: { mode: 'byo', provider: 'openai', keySet: true },
+        ready: true,
+      });
+    });
+
+    it('refuses a key without a model where the host needs one, and keeps the AI in use', async () => {
+      const { runtime } = host;
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({
+        runtime,
+        cli,
+        app: { cookbook, catalog },
+        nativeRecipes: { providers: [], installed: [] },
+      });
+      await host.init();
+      const chosen = { ...Openai, model: 'gpt-fixture' };
+      expect(await act('connectKey', chosen)).toEqual({ ok: true });
+      const before = await everything();
+      expect(before.ready).toBe(true);
+      const anthropic = { provider: 'anthropic', key: 'new-key' };
+      expect(await act('connectKey', anthropic)).toMatchObject({
+        status: 400,
+        data: { errorPresentation: { key: 'ui.connect_ai.key_model_needed' } },
+      });
+      expect(await everything()).toEqual(before);
+      // Its models are asked of that service alone, and asking saves nothing.
+      const request = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+        Response.json({ data: [{ id: 'model-a' }] }),
+      );
+      vi.stubGlobal('fetch', request);
+      try {
+        expect(await act('listModels', anthropic)).toEqual({
+          ok: true,
+          models: [{ id: 'model-a', label: 'model-a' }],
+        });
+        request.mockResolvedValueOnce(new Response('', { status: 401 }));
+        expect(await act('listModels', anthropic)).toMatchObject({
+          status: 400,
+          data: { errorPresentation: { key: 'ui.connect_ai.key_refused' } },
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      for (const [url] of request.mock.calls)
+        expect(new URL(String(url)).origin).toBe('https://api.anthropic.com');
+      expect(await everything()).toEqual(before);
+      expect(
+        await act('connectKey', { ...anthropic, model: 'model-a' }),
+      ).toEqual({ ok: true });
+      expect((await status()).apiReady).toBe(true);
+    });
+
+    it('uses a stored key only for the service named on screen', async () => {
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect((await status()).apiReady).toBe(true);
+      // Same service, other model: its own key may be used again.
+      expect(
+        await act('connectKey', { provider: 'openai', model: 'gpt-fixture' }),
+      ).toEqual({ ok: true });
+      expect(await defaults()).toMatchObject({ model: 'gpt-fixture' });
+      // AI settings saves its two forms apart. Naming a service without its
+      // key leaves nothing to answer, never the older key's service.
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      expect((await status()).apiReady).toBe(false);
+      expect(await defaults()).toMatchObject({
+        provider: 'anthropic',
+        keySet: false,
+      });
+      // A key saved on its own names its service.
+      expect(
+        await act('saveKey', { provider: 'gemini', key: 'gemini-key' }),
+      ).toMatchObject({ ok: true });
+      expect(await defaults()).toMatchObject({
+        provider: 'gemini',
+        keySet: true,
+      });
+      expect((await status()).apiReady).toBe(true);
+    });
+
+    it('keeps a working local AI until its replacement has a key', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      await act('saveDefaults', Local);
+      const { apiLocalRevision } = await status();
+      await state.select(tenantId, owner.id, 'api', apiLocalRevision);
+      const before = await everything();
+      expect(before.ready).toBe(true);
+      const Service = { mode: 'byo', provider: 'openai', model: 'gpt-fixture' };
+      const refused = (key: string) => ({
+        status: 400,
+        data: { errorPresentation: { key } },
+      });
+      expect(await act('saveDefaults', Service)).toMatchObject(
+        refused('ui.connect_ai.key_needed'),
+      );
+      expect(
+        await act('saveKey', {
+          ...Service,
+          ...Openai,
+          baseUrl: 'http://192.168.1.20:8000/v1',
+        }),
+      ).toMatchObject(refused('ui.connect_ai.key_address_insecure'));
+      expect(await everything()).toEqual(before);
+      // Saved together, it answers where the local AI did.
+      expect(await act('saveKey', { ...Service, ...Openai })).toEqual({
+        ok: true,
+      });
+      expect(await everything()).toMatchObject({
+        binding: { engine: 'api' },
+        defaults: { ...Service, keySet: true },
+        ready: true,
+      });
+      expect((await status()).configured).toBe(true);
+      // Another AI in use stays the one in use.
+      await act('saveDefaults', Local);
+      await state.select(tenantId, owner.id, 'codex');
+      await act('saveKey', { ...Service, ...Openai });
+      expect((await everything()).binding).toEqual({ engine: 'codex' });
+    });
+
+    it('answers a named service without a key only with its own connection', async () => {
+      const target = () =>
+        withTenant({ tenantId, userId: owner.id }, () =>
+          resolveInferenceTarget({
+            className: 'Record',
+            tenantId,
+            tier: 'great',
+            base: { provider: 'openai', apiKey: 'fixture-env-key' },
+          }),
+        );
+      vi.stubEnv('SMRT_AI_PROVIDER', 'openai');
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      await expect(target()).rejects.toMatchObject({ reason: 'unconfigured' });
+      await act('saveDefaults', { mode: 'byo', provider: 'openai' });
+      expect((await target()).options).toMatchObject({ provider: 'openai' });
+    });
+
+    it('answers a named service with its own environment key beside another one', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      const answers = async (...env: (readonly [string, string])[]) => {
+        for (const [name, value] of env) vi.stubEnv(name, value);
+        const { configured } = await status();
+        for (const [name] of env) vi.stubEnv(name, undefined);
+        return configured;
+      };
+      const openai = ['OPENAI_API_KEY', 'fixture-env-openai'] as const;
+      const anthropic = ['ANTHROPIC_API_KEY', 'fixture-env-other'] as const;
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      await state.select(tenantId, owner.id, 'api');
+      expect(await answers(openai)).toBe(false);
+      expect(await answers(anthropic)).toBe(true);
+      expect(await answers(openai, anthropic)).toBe(true);
+      expect(
+        await answers(openai, anthropic, ['SMRT_AI_PROVIDER', 'openai']),
+      ).toBe(true);
+      // Leaving a local AI for it needs no key typed either.
+      await act('saveDefaults', Local);
+      vi.stubEnv(...openai);
+      const Service = { mode: 'byo', provider: 'anthropic' };
+      expect(await act('saveDefaults', Service)).toMatchObject({ status: 400 });
+      vi.stubEnv(...anthropic);
+      expect(await act('saveDefaults', Service)).toMatchObject({ ok: true });
+    });
+
+    it('answers no caller with the saved key after "Stop using this"', async () => {
+      // What a record's own AI action, an import or a job asks, as the owner.
+      const target = () =>
+        withTenant({ tenantId, userId: owner.id }, () =>
+          resolveInferenceTarget({ className: 'Fixture', tenantId }),
+        );
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect((await target()).options).toMatchObject({
+        apiKey: Openai.key,
+      });
+      const { selection } = await status();
+      expect(await state.stop(tenantId, owner.id, selection)).toBe(true);
+      await expect(target()).rejects.toMatchObject({ reason: 'off' });
+      // The key stays, and is offered.
+      expect(await defaults()).toMatchObject({ keySet: true });
+      expect((await status()).apiReady).toBe(true);
+      await state.select(tenantId, owner.id, 'api');
+      expect((await target()).options).toMatchObject({
+        apiKey: Openai.key,
+      });
+    });
   });
 
   it('persists engine selection per user and rejects stale cookbook CAS after restart', async () => {
@@ -2201,6 +2995,13 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     'not-a-date',
     timeline.id,
   );
+  // One value too long to be a record must not cost the others their names.
+  expect(
+    await native.recordNames(
+      ['x'.repeat(201), String(registered.id)],
+      referenceLocals,
+    ),
+  ).toEqual(new Map([[registered.id, 'Net 30']]));
   expect(await native.modelRows(NATIVE_TIMELINE, referenceLocals)).toEqual([
     {
       id: timeline.id,

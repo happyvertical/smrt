@@ -1,6 +1,7 @@
 // The non-secret `assistant` preference: engines (the ChatGPT one included)
 // and the chosen ChatGPT model. It refuses anything else, so a token or key
 // cannot be stored here.
+import { LLAMA_MODEL_CATALOG } from '@happyvertical/smrt-desktop/local-llama';
 import { describe, expect, it } from 'vitest';
 import {
   ASSISTANT_ENGINES,
@@ -40,6 +41,22 @@ describe('assistant preferences', () => {
       { apiKey: 'sk-secret' },
     ])
       expect(validateAssistantPreferences(bad).ok).toBe(false);
+  });
+
+  it('keeps a choice of any shipped local model', () => {
+    for (const { target, revision } of LLAMA_MODEL_CATALOG.packs) {
+      const managedLocal = { targetId: target.id, revision };
+      expect(
+        validateAssistantPreferences({ engine: 'api', managedLocal }),
+        target.id,
+      ).toMatchObject({ ok: true, canonical: { managedLocal } });
+    }
+    expect(
+      validateAssistantPreferences({
+        engine: 'api',
+        managedLocal: { targetId: '../small', revision: 'r1' },
+      }).ok,
+    ).toBe(false);
   });
 
   it('keeps the owner’s view choice (live or draft) and nothing else in that member', () => {

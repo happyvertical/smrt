@@ -76,6 +76,23 @@ the signed-out and `/setup` pages say to quit and reopen the app instead of
 naming terminal commands. Tricia, the packaged desktop product, is
 [`smrt-desktop/examples/tricia`](../smrt-desktop/examples/tricia/README.md).
 
+## Dictate into a record
+
+In a supported browser on the standalone loopback App Shell, open a new record
+or edit an existing one. Expand **On-device dictation** and choose the plain-text
+fields where you want to use it. If the browser offers a language pack, use the
+explicit download button first. The browser processes speech on the device.
+
+Hold a selected field and release to insert the transcript at the cursor or
+replace the selection. You can also focus the microphone button and activate it
+once to start and again to finish. Escape or leaving the field during capture
+discards it. Review the text in the form and use the usual Save or Create button.
+
+Selections are stored in the browser for the signed-in owner, model and current
+schema version. Update the selection in the same disclosure. The setting is
+available on standalone loopback browser forms while native desktop dictation
+is qualified separately.
+
 ## Builder operations (MCP tools and `POST /api/apps/<operation>`)
 
 The same names and parameters on both surfaces. A wrong-shaped argument is a
@@ -500,6 +517,16 @@ call, the running tool and any wait.
   paths also check older assistant messages. Record confirmations come
   from tool results and remain available if the model cannot finish the
   turn. Turns without app tools are marked in the conversation.
+- **Desktop model review.** In the local desktop wrapper's API assistant,
+  ask which model is active or ask to switch to a model already configured in
+  another tier for the same provider. The assistant reports the current tier,
+  provider, model and source without connection details. For a simple stored
+  tier binding, **Review model change** opens Settings with the current and
+  proposed values. Confirm saves that tier through Inference settings.
+  Cancel leaves it as it is. Reviews are bound to the owner and expire after
+  ten minutes, after a competing settings save, or when the desktop restarts.
+  Saved API and local connections take precedence over tier settings. The
+  assistant shows their source and links to the existing Inference settings.
 - **Risky calls.** A risky call returns a `PendingApproval`; the turn emits
   `approval_required` and is held (`holdForUser`) until the owner decides it
   (the dock's card POSTs `/api/shell/approvals/<id>`, so it goes through

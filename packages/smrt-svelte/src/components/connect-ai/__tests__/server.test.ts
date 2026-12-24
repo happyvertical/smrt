@@ -89,6 +89,100 @@ function event(body?: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('Connect AI route over inference APIs', () => {
+  it('retains an existing unsupported CLI choice without probing or offering installation', async () => {
+    const { authorize, binding, setApi } = setup();
+    await binding.select('codex');
+    const probe = vi.spyOn(binding.cli, 'cliStatus');
+    const routes = mountConnectAiRoutes({ authorize, supportsCli: false });
+    setApi(true);
+    expect(await (await routes.GET(event())).json()).toMatchObject({
+      apiReady: true,
+      cliAvailable: false,
+      configured: false,
+      engine: 'codex',
+      tools: [],
+    });
+    for (const body of [
+      { action: 'select', engine: 'claude-code' },
+      { action: 'connect', tool: 'codex' },
+    ]) {
+      const response = await routes.POST(event(body));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ code: 'engine_not_supported' });
+    }
+    expect(probe).not.toHaveBeenCalled();
+    expect(await binding.engine()).toBe('codex');
+    expect(
+      (await routes.POST(event({ action: 'select', engine: 'api' }))).ok,
+    ).toBe(true);
+    expect(await binding.engine()).toBe('api');
+  });
+
+  it('mounts fixed local choices only for the opted-in binding and checks request authority and shape', async () => {
+    const { routes, binding, authorize } = setup();
+    const scan = {
+      servers: [
+        {
+          id: 'ollama',
+          label: 'Ollama',
+          address: 'http://127.0.0.1:11434',
+          available: true,
+        },
+      ],
+      active: null,
+    };
+    const list = () => routes.POST(event({ action: 'local-servers' }));
+    const choose = (id: string) =>
+      routes.POST(event({ action: 'use-local-server', id }));
+    expect((await list()).status).toBe(404);
+    binding.localServers = vi.fn(async () => scan);
+    binding.useLocalServer = vi.fn(async (id) =>
+      id === 'ollama' ? 'selected' : 'unknown',
+    );
+    authorize.mockResolvedValueOnce(null);
+    expect((await list()).status).toBe(403);
+    expect(binding.localServers).not.toHaveBeenCalled();
+    expect(
+      (
+        await routes.POST(
+          event({
+            action: 'use-local-server',
+            id: 'ollama',
+            model: 'untrusted',
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await routes.POST(
+          event(
+            { action: 'use-local-server', id: 'ollama' },
+            { origin: 'https://foreign.test' },
+          ),
+        )
+      ).status,
+    ).toBe(403);
+    expect(binding.useLocalServer).not.toHaveBeenCalled();
+    expect(await (await list()).json()).toEqual(scan);
+    expect((await choose('unlisted')).status).toBe(400);
+    expect((await choose('ollama')).status).toBe(200);
+    vi.mocked(binding.useLocalServer).mockResolvedValueOnce('unavailable');
+    expect((await choose('ollama')).status).toBe(409);
+    const fetch = vi.fn(async (_url, init?: RequestInit) =>
+      routes.POST(event(JSON.parse(String(init?.body)))),
+    );
+    const client = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      fetch: fetch as typeof globalThis.fetch,
+      localServers: true,
+    });
+    expect(await client.localServers?.()).toEqual(scan);
+    await client.useLocalServer?.('ollama');
+    expect(
+      createConnectAiClient({ endpoint: '/api/connect-ai' }).localServers,
+    ).toBeUndefined();
+  });
   it('rejects a stale local selection when the current API choice is cloud-backed', async () => {
     const { routes, binding, setApi } = setup();
     const revision = '1'.repeat(64);
@@ -253,6 +347,47 @@ describe('Connect AI route over inference APIs', () => {
       expect(await response.json()).toMatchObject({ code: 'engine_not_ready' });
     }
     expect(binding.select).not.toHaveBeenCalled();
+  });
+
+  it('stops using exactly the shown AI, on the owner’s same-origin request', async () => {
+    const t = setup();
+    const shown = 'a'.repeat(64);
+    const body = { action: 'stop', selection: shown };
+    expect((await t.routes.POST(event(body))).status).toBe(404);
+    let saved: string | null = shown;
+    const stop = vi.fn(async (value: string) => {
+      if (value !== saved) return 'changed' as const;
+      saved = null;
+      return 'stopped' as const;
+    });
+    Object.assign(t.binding, {
+      selection: async () => saved,
+      stopped: async () => saved === null,
+      stop,
+    });
+    const status = async () => (await t.routes.GET(event())).json();
+    expect(await status()).toMatchObject({ selection: shown });
+    expect(await status()).not.toHaveProperty('stopped');
+    expect(
+      (await t.routes.POST(event(body, { origin: 'http://evil.test' }))).status,
+    ).toBe(403);
+    for (const wrong of [
+      { action: 'stop' },
+      { action: 'stop', selection: 'x' },
+      { ...body, engine: 'api' },
+    ])
+      expect((await t.routes.POST(event(wrong))).status).toBe(400);
+    expect(stop).not.toHaveBeenCalled();
+    expect(
+      (await t.routes.POST(event({ ...body, selection: 'b'.repeat(64) })))
+        .status,
+    ).toBe(409);
+    expect((await t.routes.POST(event(body))).status).toBe(200);
+    expect(await status()).not.toHaveProperty('selection');
+    expect(await status()).toMatchObject({ stopped: true });
+    stop.mockResolvedValueOnce('denied' as never);
+    expect((await t.routes.POST(event(body))).status).toBe(403);
+    expect(t.binding.chatgpt.signOut).not.toHaveBeenCalled();
   });
 
   it('starts only vendor CLI login and lets polling observe completion before selection', async () => {

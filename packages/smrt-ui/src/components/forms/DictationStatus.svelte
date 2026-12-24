@@ -11,8 +11,9 @@
  * hint that stays visible, since a message is about to leave.
  * "Writing it down…" while a recording is turned into text, and
  * a plain explanation when it cannot listen: the browser cannot turn speech
- * into text, the microphone is blocked, or nothing was heard. Nothing while
- * idle. Listening is announced politely; problems are announced as alerts.
+ * into text, the microphone is blocked, or nothing was heard. After dictation
+ * was cut off because the person left (`Dictation.cutOff`) it says that the
+ * recording was stopped. Otherwise nothing while idle. Listening is announced politely; problems are announced as alerts.
  */
 import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
@@ -23,11 +24,18 @@ export interface Props {
   dictation: Dictation;
   /** A message is about to be sent (hands-free send on pause): shows "Sending…". */
   sending?: boolean;
+  /** Your own words for a problem, instead of the general ones. */
+  messages?: Partial<Record<DictationErrorKind, string>>;
   /** Extra class names. */
   class?: string;
 }
 
-let { dictation, sending = false, class: className = '' }: Props = $props();
+let {
+  dictation,
+  sending = false,
+  messages = {},
+  class: className = '',
+}: Props = $props();
 
 const { t } = useI18n();
 const showLine = $derived(
@@ -35,7 +43,8 @@ const showLine = $derived(
     dictation.state === 'starting' ||
     dictation.state === 'listening' ||
     dictation.state === 'stopping' ||
-    dictation.state === 'transcribing',
+    dictation.state === 'transcribing' ||
+    dictation.cutOff,
 );
 
 // Hands-free states are announced to screen readers only.
@@ -44,6 +53,8 @@ const announceOnly = $derived(
 );
 
 function errorText(kind: DictationErrorKind | null): string {
+  const own = kind && messages[kind];
+  if (own) return own;
   switch (kind) {
     case 'unsupported':
       return t(M['ui.dictation.unsupported']);
@@ -60,6 +71,7 @@ function errorText(kind: DictationErrorKind | null): string {
     case 'not-transcribed':
       return t(M['ui.dictation.not_transcribed']);
     case 'unavailable':
+    case 'language':
       return t(M['ui.dictation.unavailable']);
     case 'model-missing':
       return t(M['ui.dictation.model_missing']);
@@ -102,6 +114,8 @@ function errorText(kind: DictationErrorKind | null): string {
     {:else if dictation.state === 'transcribing'}
       <span class="smrt-dictation-status__spinner" data-smrt-part="spinner" aria-hidden="true"></span>
       {t(M['ui.dictation.transcribing'])}
+    {:else if dictation.cutOff}
+      {t(M['ui.dictation.cut_off'])}
     {/if}
   </p>
   <p

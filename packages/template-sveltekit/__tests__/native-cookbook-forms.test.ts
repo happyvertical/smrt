@@ -1,7 +1,7 @@
 import { declaredSurfaceOffer } from '../cookbook-template/src/lib/native-operations/contracts.js';
 import type { HostOperationDefinition } from '@happyvertical/smrt-core/operation-surface';
 import { describe, expect, it } from 'vitest';
-import { type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
+import { priceInMinorUnits, type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
 import { compileCookbookNativeProfile } from '../host/native-profile.js';
 
 const definition: HostOperationDefinition = {
@@ -103,5 +103,41 @@ describe('native cookbook form projection', () => {
     expect(() => compileCookbookNativeProfile('stock-market', manifests.slice(1))).toThrow(/installed manifest.*inventory/);
     expect(compileCookbookNativeProfile('stock-market', manifests)).toContain("from '@happyvertical/smrt-inventory'");
     expect(compileCookbookNativeProfile('stock-market', manifests)).toContain("from '@happyvertical/smrt-products/stock-setup'");
+  });
+
+  it('takes prices the way people type them', () => {
+    expect(priceInMinorUnits('3.50', 'CAD')).toBe(350);
+    expect(priceInMinorUnits('3,5', 'EUR')).toBe(350);
+    expect(priceInMinorUnits('4', 'USD')).toBe(400);
+    expect(priceInMinorUnits('500', 'JPY')).toBe(500);
+    expect(priceInMinorUnits('500', 'HUF')).toBe(50_000);
+    expect(priceInMinorUnits('500', 'IQD')).toBe(500_000);
+    for (const [text, currency] of [['3.505', 'CAD'], ['1.5', 'JPY'], ['-1', 'CAD'], ['1,000.00', 'CAD'], ['x', 'CAD'], ['3', '']])
+      expect(priceInMinorUnits(text, currency)).toBeUndefined();
+  });
+
+  it('stores the typed price in minor units of the chosen currency', async () => {
+    const [admitted] = approvedOperationForms(
+      [{ recipeId: 'r', operations: [{
+        name: 'sell', effect: 'write', idempotent: false,
+        inputSchema: { type: 'object', required: ['currency', 'lines'], properties: {
+          currency: { type: 'string' },
+          lines: { type: 'array', items: { type: 'object', required: ['unitPrice'], properties: { unitPrice: { type: 'number' } } } },
+        } },
+      }] }] as never,
+      [{ recipeId: 'r', operation: 'sell', title: 'Sell', consequence: '', success: '', fields: {
+        currency: { label: 'Currency code' }, 'lines.unitPrice': { label: 'Unit price (minor units)' },
+      } }],
+    );
+    const view = await operationFormView(admitted, async () => []);
+    expect(view.fields.map(({ label, kind }) => [label, kind])).toEqual([['Currency', 'text'], ['Price for one', 'money']]);
+    const form = new FormData();
+    form.set('currency', 'cad');
+    form.set('lines.unitPrice', '3.50');
+    expect(parseOperationForm(admitted, view, form)).toMatchObject({
+      input: { currency: 'CAD', lines: [{ unitPrice: 350 }] }, values: { 'lines.unitPrice': '3.50' }, invalidField: undefined,
+    });
+    form.set('lines.unitPrice', '3.505');
+    expect(parseOperationForm(admitted, view, form).invalidField).toBe('Price for one');
   });
 });

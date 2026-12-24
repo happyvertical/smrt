@@ -48,12 +48,29 @@ import {
 } from '../host/generate.js';
 
 let root: string;
+/** The host imports these unconditionally, so an app has them installed. */
+const installProjects = async () => {
+  for (const name of [
+    'smrt-projects',
+    'smrt-assets',
+    'smrt-ingestion',
+    'smrt-tags',
+  ]) {
+    const dir = join(root, 'node_modules/@happyvertical', name);
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: `@happyvertical/${name}`, version: '0.0.0' }),
+    );
+  }
+};
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'smrt-subclasses-')));
   await writeFile(
     join(root, 'package.json'),
     JSON.stringify({ name: '@fixture/app' }),
   );
+  await installProjects();
   await writeFile(
     join(root, 'smrt.cookbook.json'),
     JSON.stringify({
@@ -69,6 +86,16 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 describe('cookbook app customization points', () => {
+  it('refuses an app that has not installed smrt-projects, which the host imports', async () => {
+    await rm(join(root, 'node_modules/@happyvertical/smrt-projects'), {
+      recursive: true,
+      force: true,
+    });
+    await expect(prepareCookbookHost({ root })).rejects.toThrow(
+      '@happyvertical/smrt-projects must be installed',
+    );
+  });
+
   it('requires an explicit model list when an application composition file is present', async () => {
     const application = join(root, 'smrt.application.json');
     const initialComposition = JSON.parse(
@@ -228,6 +255,7 @@ describe('cookbook app customization points', () => {
       '@happyvertical/smrt-profiles:Profile',
     );
     expect(result.app.catalog).not.toHaveProperty('objects');
+    expect(result.app.catalog).not.toHaveProperty('cookbooks');
     expect(
       await readFile(
         join(root, 'src/lib/types/smrt-generated/cookbook-host.d.ts'),

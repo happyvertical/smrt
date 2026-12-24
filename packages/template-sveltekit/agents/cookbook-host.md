@@ -2,6 +2,20 @@
 
 The CLI starter compiles the app's initial recipes and policies from `smrt.application.json` and takes its REST allowlist from `hostedModels`. The app owns its SvelteKit layout and routes. Use `smrt cookbook apply --runtime-composition` for the runtime-composed starter and its onboarding recipe picker. [Cookbook graduation](../../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host) covers existing hosts.
 
+The native stock-market runtime host offers the curated planner template documents from
+`host/cookbook-library.generated.json`. Regenerate the portable snapshot from
+the planner's canonical library using
+`node packages/template-sveltekit/scripts/generate-cookbook-library.mjs` after
+editing its entries. The catalog parity test checks every document. The native
+profile adds its Stock and orders document to this library and keeps its
+statically compiled operations. Generic hosts retain the cookbook service's
+bundled CLI documents and existing navigation and exposure contracts.
+Onboarding adds Fresh. Missing recipe
+or model providers are reported in the picker; the runtime only activates
+compiled, installed providers. Hosts targeting all shipped templates install
+the commerce, inventory, products, profiles, events, ledgers, expenses,
+projects and timesheets manifest providers alongside their runtime dependencies.
+
 Runtime recipe changes on a production starter can use compiled models and
 app-authored runtime lists. To enable a recipe that needs more provider models,
 add those refs to `hostedModels` and rebuild before applying the change. The
@@ -107,12 +121,21 @@ Settings can mount the existing AssistantApprovalCard without a thread id.
 
 `host.inferenceSettings` is the existing inference settings controller. The app
 mounts its own thin page load/actions using the signed-in session; it never adds
-another key store. An explicit Local Ollama provider and model in the owner's
+another key store. Its `connectKey` (the Connect AI key screen's one action)
+checks everything first, then writes the service, its key and the engine choice
+in one transaction, so a refusal or a failed write changes nothing. The host
+reads a stored key only for the service the saved choice names; otherwise the
+API engine is not ready. An explicit Local Ollama provider and model in the owner's
 inference defaults resolve through the shared keyless-local callback. The local
 cookbook host accepts the standard loopback Ollama endpoint and its default
 port only. Unsupported explicit local targets are unavailable. Connect AI
 may select the ready API engine, and any previously selected engine keeps
-precedence until the owner changes it. The native cookbook assistant requires a
+precedence until the owner changes it. "Stop using this" saves `stopped` in place
+of the choice, only from the owner's browser session (no token) and only for the
+revision shown; then every turn and workflow step is refused, without the `api`
+default. Settings reloads the page data when the connection changes, so the
+assistant follows. An AI without app tools sets `assistantIntroduction.textOnly`,
+which puts one fixed line under the composer. The native cookbook assistant requires a
 fresh owner selection when the local provider or model changes. This path needs
 Ollama 0.40.22 or later and an SDK client with strict Ollama context support.
 Each request names the model with Ollama's local-only qualifier and caps its
@@ -140,6 +163,45 @@ Browser layout:
 The shell owns sidebar, assistant panel, content and phone opener. The supplied
 registry is also its Provider's registry; `embed` omits the assistant component
 entirely. Host-selected labels remain supported.
+
+The dock's microphone comes from the owner's own computer, never from a cloud
+service. Page load touches no speech API and no route. When the owner first
+focuses or presses the assistant composer, `watchLocalDictation`
+(`cookbook-template/src/lib/local-dictation.ts`) looks once, bounded, in order:
+
+1. on-device recognition in the browser (`browserLocalSpeechStatus`, a
+   `localOnly` source, passed as `assistant.dictation`);
+2. the Mac desktop app's speech helper through `GET /api/dictation`, passed as
+   `assistant.transcribe`.
+
+Otherwise there is no microphone and no hold-to-dictate. Automated browsers
+(`navigator.webdriver`) are never asked for browser speech: headless Chromium's
+`available()` kills the renderer.
+
+`host.dictation` (`host/dictation.ts`) runs the helper named by
+`SMRT_DESKTOP_APPLE_BRIDGE` with the argument `speech`. It accepts only the
+owner's own desktop session on the same origin; a bearer token, another site or
+another principal gets 403, and the owner in an ordinary browser is told
+`unavailable`. The page records, converts to 16 kHz mono WAV and posts it. The
+limit is 125 s of audio (3.84 MiB), so a host needs a `BODY_SIZE_LIMIT` of at
+least 4 MiB. One recording is written down at a time. Audio exists only in
+memory and in the pipe to the helper: no file, no log. The words go into the
+composer for review and are never sent by themselves. If macOS lacks its speech
+files for the language, `assistant.dictationSetup` asks in one sentence, and
+only the owner's press starts the download (`speech-install`).
+
+`assistant.speakReplies` (set by `createCookbookAssistant`) offers "Speak
+replies" above the conversation. It is off until the person turns it on, and
+remembered per device (`localStorage`, `smrt-assistant:speak-replies`). The
+switch appears once the browser lists the computer's own voice (`localService`)
+for the page's language; a network voice is never used. Listing voices makes no
+sound and never touches `SpeechRecognition`, which page load must not do. Only a
+reply to a message just sent is read, once, without markup or code blocks. Every
+turn reloads the page's data before its reply is shown, so nothing here may
+start over on a reload with the same language. Typing,
+dictating, sending, opening another conversation, closing the assistant, leaving
+the page, "Stop speaking" and turning it off all stop it. Playback is
+`createReplyPlayback` in `smrt-ui`, shared with the app shell.
 
 ## Test design
 
@@ -315,6 +377,31 @@ All new execution cases use in-process SQLite, fake providers and existing CLI
 fixtures. Tricia's suites are run unchanged as downstream compatibility evidence.
 
 First-run onboarding: [composition and test contract](onboarding.md).
+
+### Conversational workbook proposal revision
+
+The owner may explicitly request a revision in the workbook Designer when
+Connect AI has accepted the current local Ollama configuration and the owner
+still holds `inference.customize`. The host checks the grant and configuration
+revision again after inference. Structured proposal editing stays available
+without AI, including for ChatGPT, CLI and cloud API engines.
+
+The local model receives the owner's request, installed recipe choices and
+labels, sheet and header evidence, column types and verified mapping choices.
+The inference request excludes row samples, workbook bytes, credentials and
+application tools. The local connection must enforce loopback, local-model
+execution and redirect rejection. Revision has no provider fallback or off-device
+inference route.
+
+The response is a bounded structured diff selecting or clearing existing
+recipe and mapping choices. The host validates that diff against the current
+source and passes it through the same composition edit authority as a manual
+edit. A successful edit creates a fresh proposal and discards its old preview
+and approval references. Revision is bound to the current owner and onboarding
+revision. A stale source, revoked grant, malformed response or unsupported
+request preserves the proposal. Cookbook publication and workbook import still
+require their separate owner review and approval.
+
 ## Apply-owned generation (D2)
 
 `host/generate` adds `prepareCookbookHost({root?,objectsDir?,collectionAliases?})`
@@ -631,6 +718,11 @@ owner assistant settings or start host workflow runs. Native decisions use `Owne
 its canonical adapters; the host carries the recorded native outcome into the
 workflow run as its approval decision.
 
+Under `vite dev`, editing a server file evaluates the app's `smrt.ts` again in the
+same process. `createCookbookApplication` then retires the application it
+replaces, and the new one starts only once that one's runners have stopped: job
+handlers are process-wide. The desktop's model control keeps running.
+
 Adapter-node emits `sveltekit:shutdown` after closing HTTP connections. The host
 registers one listener for that lifecycle event and drains its existing TaskRunner
 through the same idempotent `shutdown()` used by tests. Shutdown waits for any
@@ -862,3 +954,256 @@ returns null unless the principal holds all required permissions and Inventory's
 stock recipe is approved and active for the tenant. An installed Inventory
 without the exports leaves `stockLevels` undefined. The cookbook-template wiring
 is `cookbook-template/src/lib/server/native-recipes.ts`.
+
+## Attention queue and owner approvals (#6405)
+
+`createCookbookHost` returns `attention`: `list(event)` (owner only, throws
+`AttentionAccessError` `unauthenticated` or `forbidden`) and `state(event)`
+(null for a non-owner, else `{ ok, count, unavailable }` for the nav badge). It
+is built by `host/attention.ts` on `@happyvertical/smrt-attention`: one
+`listAttentionItems` call per source, so a failing source is reported in
+`unavailable` while the others still list. Each source re-checks that the caller
+is the human owner of the tenant. Sources: `approvals` (pending owner approvals,
+`approvalAttentionSource`) and `changes` (workbook imports with no receipt,
+`workbookAttentionSource`, only when `nativeRecipes.workbook`). A new source is
+one more `{ id, load }` entry in the host's source list; its items carry `data`
+of the `CookbookAttentionData` union and an `href` to the page that resolves it.
+
+`/approvals` decides through `POST /api/assistant/approvals/:id/decide` with
+`{ approve, expectedRevision }`; `approvalRevision` is a digest of the record,
+checked in the host's assistant handler. The owner's own same-origin session
+must send it (`400 revision_required` when absent, `409 stale_revision` when
+changed); the approvals the route lists carry it as `revision`, and the
+assistant dock card, Settings cards and `/approvals` send it back. Other
+callers reach the route's own refusals unchanged. MCP gets `attention_summary` (kind and count) only;
+see `agents/ui-api-mcp-parity.md`. No schema is added: the sources read the
+approval store and `_smrt_cookbook_workbook_imports`.
+
+## Owner questions on Attention (#6405)
+
+`/attention` is the owner's one queue. A question is answered, dismissed and
+reopened there, on smrt-projects' questions and waiting records (`ProjectQuestion`, `ProjectWaitingItem`, `ProjectDecision`,
+`ProjectGovernanceEvent`, `ProjectQuestionEffect`): no model of its own. Boot
+activates exactly those five models (`QUESTION_MODEL_IDS`, added to `alwaysOn`
+when the generated activation manifest has them). `host/generate.ts` adds the
+`@happyvertical/smrt-projects/questions` subpath to the generated consumer
+packages and leaves the full `smrt-projects` manifest out of the catalog, so
+no other projects model or recipe is installed. Boot is additive and
+forward-only: it creates the five tables when missing and never alters another
+table (`cookbookWaiting.boot.integration.test.ts`).
+
+`host/questions.ts` builds two `ProjectQuestionsService` instances:
+
+- the tool side (assistant `extra()` and the `/mcp` workflows) can only
+  `waiting_raise`, `waiting_list` and `waiting_read`. Its authorizer allows only
+  an `agent` actor, only those three actions, and only a question owned by the
+  tenant's human owner; `raise` overwrites any caller-passed owner. The service
+  marks every authorized actor a manager, so the authorizer is the whole gate:
+  the stock `project_questions_*` tools and REST surface are never mounted.
+- the owner side (`host.waiting.list/history/answer/dismiss/reopen`) takes the verified
+  session principal, requires a same-origin `Origin` for a resolving call (a
+  missing one is refused), and is reached only from `routes/attention`'s form
+  actions. Each resolve names the revision the page showed (stale is a
+  conflict, nothing changes) and a request key derived from it (a repeat is a
+  replay with no second event).
+
+A raiser is one conversation or one credential, never a shared label: the
+assistant's actor root is `assistant:<threadId>` (the chat turn's server-set
+thread id, or the bound CLI turn's thread) and an MCP caller's is
+`client:<label>#<tokenId>`. A caller with neither id (an MCP session with no
+token, a turn with no thread) can raise but its `list` and `read` fail closed.
+`raise` checks its arguments against `RAISE_INPUT_SCHEMA`; there is no limit on
+open items. The page reads open questions (up to 500, then says how many more)
+apart from history: answered and dismissed, latest decided first, in a closed
+"Answered" section that shows 20 more at a time. `/waiting` redirects to
+`/attention`, and `#question-<id>` names one row.
+
+What the assistant sees: `raise` returns id, revision and status; `list` and
+`read` return id, status and urgency, and only for items that conversation (or
+token) raised. Question text, brief, recommendation, link and spend are never
+returned to a tool. The one deliberate exception is the owner's answer: once
+decided, `waiting_read(id)` returns the chosen option and answer to the raiser,
+so blocked work can continue on its next turn. Nothing is done on the owner's
+behalf. The answered `ProjectQuestion` (status, selected option, answer,
+governance events) is the recorded decision: answering does not also write a
+`ProjectDecision` row (that model is activated but unused by this page).
+Attention's third source is `questions` (kind `question`, each linking to
+`/attention#question-<id>`); a source that fails reads "unavailable", never
+empty.
+
+## Document intake (#6405)
+
+`host.intake` takes one PDF from the signed-in owner, keeps it on this machine
+and extracts its embedded text. The owner reaches it through the same-origin
+JSON routes below (and the `/intake` pages built on them); there is no MCP tool
+or generic REST route for it, and nothing here may be reached by the
+assistant, an MCP client or a plugin-delegated token.
+
+- **Catalog.** `host/host-owned.ts` lists packages the host registers itself.
+  `@happyvertical/smrt-ingestion` is one: installing it adds no `ingestion.*`
+  recipe or generic surface (`cookbookHostOwned.integration.test.ts`).
+  `smrt-assets` and `smrt-tags` are host-owned too: the stored originals are
+  `Asset` rows, and an app that lists either package would otherwise offer
+  `assets.library`, `assets.attachments` and `tags.taxonomy`. Driven for real,
+  an MCP client holding the owner's recipe scope enabled `assets.library`
+  without approval and `Asset` opened on REST, CLI, MCP and the assistant
+  (`cookbookIntake.surfaces.integration.test.ts` now pins that every model of
+  the three packages stays closed on every surface, that those recipes cannot
+  be found or enabled, and that the MCP and assistant tool lists name nothing
+  about documents, files or tags). No cookbook, fixture, example or template in
+  this repository names those recipes; an app that wants an asset library of
+  its own needs a different mechanism. All three packages are required peers
+  and are registered as providers (`INTAKE_PACKAGES`); an app without them
+  fails at generate time. `attention_summary` already covers documents (kind
+  `document`, a count), so there is no intake tool; the summary is withheld
+  from the plugin's delegated token.
+- **Schema.** `host/intake-models.ts` lists the 22 models registered for storage
+  (13 ingestion, 7 assets, 2 tags) and adds them to the always-on activation
+  set, filtered to what the manifest has, so an older build still boots a newer
+  profile. Boot creates missing tables additively
+  (`cookbookIntake.boot.integration.test.ts`).
+- **Authority.** `host/intake.ts` builds the `IngestionService`. `authorize`
+  allows only an `owner:<id>` actor on a receipt the same owner made (checked
+  live against the tenant owner, through the executor ingestion hands in), and
+  the host's `worker:intake` actor for read, process and delete. A bare user
+  id, assistant, MCP client or plugin principal is refused for every operation.
+  The service is reached only through `intake.session(principal)`, minted after
+  an owner check. `execution` has one handler, `tricia.intake.review`
+  (`reviewOnlyHandler`), and a policy of three layers that offers it to the
+  asking owner session only. The handler is a playbook with no operation: it
+  cannot be previewed, validated, expanded or applied, nothing proposes it (no
+  proposals provider is configured) and the transport has no start-action
+  route. It exists because ingestion 0.79.8 authorizes `resolveItem`
+  ("handled, no action") only under a handler the item's captured ceiling
+  offers (`IntakeExecutionService.reviewerAccess`). Items uploaded before this
+  handler existed carry an empty ceiling and cannot be closed.
+- **Upload.** `POST` one multipart `file`; same origin required, session cookie
+  only (any `authorization` header is refused), `%PDF-` signature and `.pdf`
+  extension, at most `MAX_INTAKE_UPLOAD_BYTES` (50 MiB, under Tricia's 64 MiB body
+  limit). The client file name is display text only; bytes go to
+  `<profile>/assets/intake` under generated names (`AssetRuntime`, real-path
+  contained).
+- **Jobs.** A named handler on the `ingestion` queue, run by a second
+  `TaskRunner` (concurrency 1) so `default` is never starved. It claims,
+  extracts with unpdf (embedded text only; no OCR, vision or speech; pages
+  without text are `unsupported_type`), reads those pages on the Mac where it
+  can (below) and completes. Limits: 1,000 pages, 10 minutes,
+  2 GiB worker heap, 16 MiB output; the lease is 5 minutes longer than the
+  timeout. A crash or timeout fails the analysis, so
+  the item shows `needs_attention`, never a stuck state. A timer runs
+  `repairDispatches`, `repairDeletions` and `sweepRetention` every minute.
+  The child process has no OS native-memory cap (the host promises it).
+- **Scanned pages.** On an Apple silicon Mac (macOS 13 or later) whose desktop
+  app passes `SMRT_DESKTOP_APPLE_BRIDGE`, `host/page-text-recognition.ts`
+  wraps the extraction adapter: pages reported as having no text go to the
+  helper (`ocr`: PDFKit renders them, Vision reads them, on this Mac, with no
+  download). Recognised pages are ordinary page segments whose provenance is
+  `apple-vision`. A blank page, or one the helper did not answer,
+  stays `unsupported_type`. Extraction and recognition share
+  the one extraction deadline. Elsewhere (Intel Mac, Windows, Linux, no
+  desktop helper) scanned pages stay `unsupported_type`. Documents extracted
+  before the helper existed are not read again; upload them again.
+- **Retention.** `INTAKE_RETENTION_MS` is the longest ingestion permits (it has
+  no cap; deadlines are ISO text, so the year must stay four digits). It is an
+  owner-decision placeholder: the sweep never expires earlier.
+- **No network.** The extraction test runs under the Tricia network guard.
+- **JSON transport for the review components.** `host/intake-api.ts`, reached
+  as `host.intake.api` from the one route `routes/api/intake/[...path]`. Each
+  route asks `intakeSession` for the owner session first: any `Authorization`
+  header (MCP, plugin and every other bearer) is 403, no session is 401, a
+  non-human principal or a non-owner is 403, and a changing request must carry
+  this server's `Origin` (a missing one is refused). Any request a browser
+  labels `Sec-Fetch-Site: cross-site` is 403, reads included. Failures answer
+  `{ "code": ... }` only (401 unauthenticated, 403 forbidden, 404, 405, 412
+  stale, 413 too large, 415 unsupported, 428 precondition required, 400
+  invalid, 503 unavailable), never a message from below. Everything is
+  `Cache-Control: private, no-store` and `nosniff`.
+
+  | Route | |
+  | --- | --- |
+  | `GET /api/intake/items?state&cursor&limit` | the inbox page (`IntakeReviewHost.list`), with each row's `ETag` and why failed rows failed |
+  | `POST /api/intake/items` | one PDF in a multipart `file` (50 MiB; the body is checked before it is read) |
+  | `GET /api/intake/items/:id?cursor` | `IntakeReviewHost.load` plus an `ETag` header and body field |
+  | `POST /api/intake/items/:id/resolve` | "handled, no action"; JSON `{ "requestId", "reason"? }` (at most 4 KiB, counted as read; the reason at most 500 characters) and `If-Match` |
+  | `GET /api/intake/items/:id/evidence/:evidenceId` | the stored original |
+
+  The `ETag` covers the item id, its extraction revision, its processing state
+  and whether it is closed. Ingestion's `ResolveItemInput` has no revision of
+  its own, so the host compares `If-Match` with the item's current ETag first
+  (missing is 428, different is 412) and then calls `resolveItem`; an item
+  that changes between the two steps is the one remaining window (upstream:
+  `expectedRevision` on `ResolveItemInput`). The original is served inline
+  only when it is a verified PDF; anything else is an opaque attachment with a
+  fixed file name (the client's name never reaches a header). It carries
+  `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
+  'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: no-referrer`
+  and `no-store`. CSP `sandbox` is left out on purpose: it stops the browsers'
+  built-in PDF viewers from drawing the file.
+
+  `cookbook-template/src/lib/intake-client.ts` is the browser `IntakeReviewHost`
+  over those routes. It implements `list`, `load`, `upload` and `resolve`
+  (sending the ETag it last saw; none is a 412 before any request); `preview`,
+  `decide`, `apply`, `candidates`, `assign` and `split` reject without a
+  request, and the optional calls are left out so the components draw no
+  control for them. The published `IntakeInbox`/`IntakeReview` are used as
+  they are. File names are the owner's own and appear only on these pages and
+  routes (never in attention, MCP or logs). The closing actor id is never
+  sent: a closed item reads as closed by "Owner".
+- **Pages.** `/intake` (inbox: PDF-only picker, the plain statement that the
+  file stays on this computer and its text is read on this computer, the 50 MB limit,
+  rows for processing, needs attention and failed) and `/intake/:id` (the
+  published `IntakeReview`, with a banner when pages have no text, saying that
+  scanned pages are read only on Apple silicon Macs with macOS 13 or later). Both `load` functions only check
+  the owner; everything else is read through the routes above. The nav entry
+  "Documents" sits before Attention and, like it, shows
+  only for the owner. `IntakeScope.svelte` replaces the one published help line
+  that offers "documents, images, email, or audio" with "Choose a PDF file";
+  no other published string is overridden. `@happyvertical/smrt-ingestion` is a
+  production dependency of the template so its catalog is composed
+  (`generate-application-catalogs`).
+- **Attention.** A `documents` source (`createCookbookAttention` in
+  `server.ts`) lists the items in inbox state `unresolved` or `failed` through
+  `intake.owner.pending`, which returns ids and states only, from a session
+  minted for the verified owner. Each row's title is the one fixed phrase
+  `DOCUMENT_ATTENTION_TITLE`, its data is `{ kind: 'document', itemId, failed }`
+  and its link is `/intake/:id`: no file name or extracted text reaches the nav
+  count, the attention page's data or the coarse `attention_summary`
+  (kind `document`, count; no new MCP tool is needed). The `/attention` page
+  shows its own translated title and kind. Processing items are not counted. At
+  most 1,000 items are read; beyond that the source is `unavailable`, never a
+  low count. `intake.attention: false` leaves the source out for a unit host
+  whose database has no document tables.
+- **Tests.** `__tests__/i18n/intake-pages.dom.test.ts` (page states, hostile
+  filename, close sends the shown ETag), `attention-nav.dom.test.ts`, `cookbookIntake.test.ts` (authorize, upload checks, source
+  invariants), `cookbookIntakeApi.test.ts` (every route's auth, origin, size
+  and revision rules; evidence headers; the browser client),
+  `cookbookIntake.integration.test.ts` and
+  `cookbookIntake.review.integration.test.ts` (real boot: upload, list, load,
+  close, stale decisions, every non-owner principal refused).
+
+## Models on this computer
+
+Every model that runs on the owner's computer, downloaded here or on a local
+server such as Ollama, gets the same turn (`localTurns` in `host/server.ts`): the
+owner's records, their recipes' operations, and lists and fields directly. Which
+of its changes wait for the owner follows the model's grade or the owner's
+`localAutonomy` setting (`host/model-grades.ts`, see `onboarding.md`);
+`allowRemovalsInChat` counts only at the level of an online AI. Both also
+get recipes, templates, questions and workflow runs, as any AI here does; only
+the app's own list and field tools stay out, because `lists.change` does that
+work without a planned run. Tool definitions and results are bounded by the
+context the model really has (`localRoom`). Online services add and edit
+at once and hold removals.
+
+Connect AI always offers "Run a model on this computer" when the host can use a
+local server, even before one runs. Where no model can be downloaded (today
+everything except Apple silicon Macs), the screen says to install Ollama.
+
+## Help
+
+A product's own Help is the `.md` files in the directory `SMRT_APP_SHELL_MANUAL_DIR`
+names, one chapter each, in file-name order. With any, the host serves `/help`, adds
+Help to the account menu and offers every AI the read-only `manual_search` tool under
+`app.help`. Without, none of these exist. Help is public product text: never put
+records or credentials in it.

@@ -9,6 +9,10 @@ export {
 } from '@happyvertical/smrt-svelte/connect-ai/client';
 
 import type { ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+// Value imports come from the `/client` subpath: the package root re-exports
+// the ConnectAi `.svelte` component, which node (non-Svelte) test and server
+// graphs cannot transform. Types only come from the barrel.
+import { createConnectAiClient } from '@happyvertical/smrt-svelte/connect-ai/client';
 import type { AssistantEngineId } from '../assistant/events.ts';
 import { targetPath } from './target.ts';
 export type ToolInfo = ConnectAiState['tools'][number] & {
@@ -168,7 +172,12 @@ export function createLocalizedOnboardingClient(
       (signal?: AbortSignal): Fetch =>
       (input, init) =>
         fetch(input, { ...init, signal });
+    const { managedLocalModel } = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      managedLocalModel: true,
+    });
     return {
+      managedLocalModel,
       async state(signal) {
         const info = await fetchOnboarding(true, boundFetch(signal));
         const { engineReady } = await import(

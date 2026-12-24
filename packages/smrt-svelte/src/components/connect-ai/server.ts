@@ -10,7 +10,19 @@ import {
   isAgentTool,
   isChatGPTAuthorizationUrl,
 } from '@happyvertical/smrt-inference/server';
-import type { ConnectAiState } from './types.js';
+
+export {
+  type ApiKeyOutcome,
+  type ApiKeyStores,
+  apiKeyMatchesService,
+  apiKeyWithService,
+  connectionMatchesService,
+  listApiKeyModels,
+  refuseServiceWithoutKey,
+  saveApiKeyChoice,
+} from './save-api-key.js';
+
+import type { ConnectAiLocalServer, ConnectAiState } from './types.js';
 
 /** Authenticated bindings: the host must verify owner, tenant and settings authority first. */
 export interface ConnectAiServerBinding {
@@ -18,6 +30,20 @@ export interface ConnectAiServerBinding {
   select(engine: InferenceEngineId): Promise<void>;
   /** Persist a local-only intent tied to the shown revision. False means stale. */
   selectLocal?(revision: string): Promise<boolean>;
+  /** Optional, with `stop`: opaque sha256 revision of the saved choice, if any. */
+  selection?(): Promise<string | null>;
+  /** Optional, with `stop`: whether the owner's last choice was to use no AI. */
+  stopped?(): Promise<boolean>;
+  /** Forget exactly that choice, and nothing else, so that no AI is used. */
+  stop?(selection: string): Promise<'stopped' | 'changed' | 'denied'>;
+  /** Optional local host-owned, fixed loopback choices. */
+  localServers?(): Promise<{
+    servers: ConnectAiLocalServer[];
+    active: string | null;
+  }>;
+  useLocalServer?(
+    id: string,
+  ): Promise<'selected' | 'unknown' | 'unavailable' | 'changed' | 'denied'>;
   cli: Pick<
     ReturnType<typeof createAgentCliService>,
     'cliStatus' | 'agentLogin'
@@ -48,6 +74,8 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   allowUnconfiguredApiSelection?: boolean;
   /** Include inference's non-secret remote revocation confirmation for existing host routes. */
   includeSignOutConfirmation?: boolean;
+  /** Whether this host permits terminal assistants. Enabled for existing integrations by default. */
+  supportsCli?: boolean;
 }) {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -77,27 +105,35 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   const state = async (
     binding: ConnectAiServerBinding,
   ): Promise<ConnectAiState> => {
-    const [engine, tools, chatgpt, api] = await Promise.all([
-      binding.engine(),
-      Promise.all(
-        AGENT_TOOLS.map(async (tool) => {
-          const found = await binding.cli.cliStatus(tool, { fresh: true });
-          return {
-            tool,
-            installUrl: AGENT_TOOL_INFO[tool].installUrl,
-            installed: found.installed,
-            signedIn: found.signedIn,
-            ...(found.ready !== undefined ? { ready: found.ready } : {}),
-            ...(found.startError ? { startError: found.startError } : {}),
-            login: binding.cli.agentLogin().snapshot(tool).state,
-          };
-        }),
-      ),
-      binding.chatgpt.status(),
-      apiStatus(binding),
-    ]);
+    const [engine, tools, chatgpt, api, selection, stopped] = await Promise.all(
+      [
+        binding.engine(),
+        Promise.all(
+          (options.supportsCli === false ? [] : AGENT_TOOLS).map(
+            async (tool) => {
+              const found = await binding.cli.cliStatus(tool, { fresh: true });
+              return {
+                tool,
+                installUrl: AGENT_TOOL_INFO[tool].installUrl,
+                installed: found.installed,
+                signedIn: found.signedIn,
+                ...(found.ready !== undefined ? { ready: found.ready } : {}),
+                ...(found.startError ? { startError: found.startError } : {}),
+                login: binding.cli.agentLogin().snapshot(tool).state,
+              };
+            },
+          ),
+        ),
+        binding.chatgpt.status(),
+        apiStatus(binding),
+        binding.stop ? binding.selection?.() : undefined,
+        binding.stop ? binding.stopped?.() : undefined,
+      ],
+    );
     const status =
-      engine && known(engine)
+      engine &&
+      known(engine) &&
+      (!isAgentTool(engine) || options.supportsCli !== false)
         ? await inferenceEngineStatus(engine, {
             cliStatus: async (tool) =>
               tools.find((found) => found.tool === tool)!,
@@ -109,7 +145,12 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
     return {
       engine: known(engine) ? engine : null,
       configured: status?.configured === true,
+      ...(selection ? { selection } : {}),
+      ...(stopped ? { stopped: true as const } : {}),
       tools,
+      ...(options.supportsCli === false
+        ? { cliAvailable: false as const }
+        : {}),
       chatgpt: {
         signedIn: chatgpt.signedIn,
         signingIn: chatgpt.signingIn,
@@ -183,8 +224,44 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         } catch {
           return error(400, 'invalid_request');
         }
+        if (body.action === 'local-servers') {
+          if (Object.keys(body).length !== 1)
+            return error(400, 'invalid_request');
+          if (!binding.localServers)
+            return error(404, 'local_servers_unavailable');
+          return json(await binding.localServers());
+        }
+        if (body.action === 'use-local-server') {
+          if (
+            Object.keys(body).length !== 2 ||
+            typeof body.id !== 'string' ||
+            !/^[a-z0-9-]{1,64}$/.test(body.id)
+          )
+            return error(400, 'invalid_request');
+          if (!binding.useLocalServer)
+            return error(404, 'local_servers_unavailable');
+          const outcome = await binding.useLocalServer(body.id);
+          if (outcome === 'unknown') return error(400, 'unknown_server');
+          if (outcome === 'denied') return error(403, 'not_allowed');
+          if (outcome === 'changed')
+            return error(409, 'engine_selection_changed');
+          if (outcome === 'unavailable') return error(409, 'engine_not_ready');
+          return json({ ok: true });
+        }
+        if (body.action === 'stop') {
+          if (Object.keys(body).length !== 2 || !validRevision(body.selection))
+            return error(400, 'invalid_request');
+          if (!binding.stop) return error(404, 'stop_unavailable');
+          const outcome = await binding.stop(body.selection);
+          if (outcome === 'denied') return error(403, 'not_allowed');
+          if (outcome === 'changed')
+            return error(409, 'engine_selection_changed');
+          return json({ ok: true });
+        }
         if (body.action === 'select') {
           if (!known(body.engine)) return error(400, 'unknown_engine');
+          if (isAgentTool(body.engine) && options.supportsCli === false)
+            return error(409, 'engine_not_supported');
           const expected = body.localRevision;
           if (
             expected !== undefined &&
@@ -221,6 +298,8 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         }
         if (body.action === 'connect') {
           if (!isAgentTool(body.tool)) return error(400, 'unknown_tool');
+          if (options.supportsCli === false)
+            return error(409, 'engine_not_supported');
           const found = await binding.cli.cliStatus(body.tool, { fresh: true });
           if (!found.installed) return error(409, 'cli_missing');
           if (found.signedIn === null) return error(502, 'cli_no_answer');

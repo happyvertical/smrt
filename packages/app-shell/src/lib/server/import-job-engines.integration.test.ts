@@ -1,5 +1,5 @@
-// Only the CLI executable and network responses are fake. Session storage, owner
-// discovery, origin lookup, preferences and the fenced job all run for real.
+// Only network responses are fake. Session storage, owner discovery,
+// preferences and the fenced job all run for real.
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,11 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import {
-  readOriginFile,
-  writeOriginFile,
-} from '@happyvertical/smrt-app-runtime';
+import { join } from 'node:path';
 import {
   createSmrtSvelteKitRuntime,
   type SmrtSvelteKitRuntime,
@@ -116,16 +112,10 @@ async function setup(
   });
   installShellInference();
   await asSettingsOwner(owner, () => assistantSettings().write({ engine }));
-  // The persisted desktop origin overrides the upload's old address.
-  writeOriginFile(runtime.applicationStateRoot(), 'http://127.0.0.1:1');
   service = createShellImportService({
     db: local.db,
     root: local.paths.root,
     ...(allowLegacyPlans ? { allowLegacyPlans: true } : {}),
-    assistant: {
-      origin: async () =>
-        (await readOriginFile(runtime.applicationStateRoot()))?.origin,
-    },
   });
   runner = await local.createEmbeddedJobRunner({
     claimFencing: true,
@@ -139,76 +129,37 @@ async function setup(
 it.each([
   'codex',
   'claude-code',
-] as const)('mints and revokes a real owner credential for a %s import job without a request', async (engine) => {
-  const { owner, local } = await setup(engine);
-  const bin = join(root, 'bin');
-  mkdirSync(bin);
-  const executable = join(bin, engine === 'codex' ? 'codex' : 'claude');
-  writeFileSync(
-    executable,
-    `#!/usr/bin/env node
-import {readFileSync} from 'node:fs';
-const a=process.argv.slice(2), out=x=>process.stdout.write(JSON.stringify(x)+'\\n');
-if(a.includes('--version')) {console.log('1.2.3');process.exit(0);}
-if(a.includes('--help')) process.exit(0);
-if(a[0]==='login') {console.log('Logged in using ChatGPT');process.exit(0);}
-if(a[0]==='auth') {out({loggedIn:true});process.exit(0);}
-if(a.some(x=>x.includes('smrt_preflight'))) {out({type:'turn.started'});process.exit(0);}
-const codex=a[0]==='exec'; readFileSync(0,'utf8');
-const url=codex?JSON.parse(a.find(x=>x.startsWith('mcp_servers.smrt.url=')).slice('mcp_servers.smrt.url='.length)):JSON.parse(readFileSync(a[a.indexOf('--mcp-config')+1],'utf8')).mcpServers.smrt.url;
-if(url!=='http://127.0.0.1:1/mcp?scope=import-plan'||!process.env.SMRT_SHELL_MCP_TOKEN?.startsWith('smrt_mcp_')) process.exit(2);
-const text=${JSON.stringify(JSON.stringify(businessWorkbook().plan))};
-if(codex) {out({type:'thread.started',thread_id:'test'});out({type:'item.completed',item:{id:'answer',type:'agent_message',text}});out({type:'turn.completed',usage:{input_tokens:11,output_tokens:7}});}
-else {out({type:'system',subtype:'init',session_id:'test',tools:[]});out({type:'result',subtype:'success',is_error:false,result:text,usage:{input_tokens:11,output_tokens:7}});}
-`,
-    { mode: 0o700 },
-  );
-  configureAgentCli({
-    env: { PATH: `${bin}:${dirname(process.execPath)}`, HOME: root },
-    home: root,
-    platform: process.platform,
-    loginShell: false,
-    systemDirs: [],
+] as const)('refuses a %s workbook before reading it or minting a tool token', async (engine) => {
+  const { owner, local, service } = await setup(engine);
+  const request = new Request('http://127.0.0.1:2/api/shell/import', {
+    method: 'POST',
+    body: (await businessBytes()) as BodyInit,
   });
-  const run = await service!.start(
-    owner,
+  await expect(service.start(owner, request)).rejects.toThrow(/without tools/);
+  expect(request.bodyUsed).toBe(false);
+  expect(
+    (await local.db.query('SELECT holder FROM _smrt_local_mcp_tokens')).rows,
+  ).toEqual([]);
+  expect(await service.current(owner)).toBeNull();
+});
+
+async function approvedUpload(
+  service: ReturnType<typeof createShellImportService>,
+  owner: Parameters<typeof service.start>[0],
+  bytes: BodyInit,
+) {
+  const upload = (consent?: string) =>
     new Request('http://127.0.0.1:2/api/shell/import', {
       method: 'POST',
-      body: (await businessBytes()) as BodyInit,
-    }),
-  );
-  await runner!.start();
-  for (let i = 0; i < 1000; i++) {
-    const current = await service!.current(owner);
-    if (current?.state !== 'running') break;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  expect(await service!.current(owner)).toMatchObject({
-    state: 'done',
-    status: 'review',
-    proof: { ok: true },
-  });
-  const tokens = (
-    await local.db.query(
-      'SELECT holder, revoked_at FROM _smrt_local_mcp_tokens',
-    )
-  ).rows;
-  expect(tokens).toHaveLength(1);
-  expect(tokens[0].holder).toMatch(/^import-plan-[a-f0-9-]{36}$/);
-  expect(tokens[0].revoked_at).toBeTruthy();
-  const handoff = (await getRunTrajectory(local.db, run.id))!.entries.find(
-    ({ event }) => event?.type === 'handoff',
-  )!.event!;
-  expect(handoff.status).toBe('done');
-  expect(
-    (
-      await local.db.query(
-        'SELECT prompt_tokens, completion_tokens FROM _smrt_ai_usage WHERE run_id = ?',
-        handoff.childRunId!,
-      )
-    ).rows,
-  ).toEqual([{ prompt_tokens: 11, completion_tokens: 7 }]);
-});
+      headers: consent ? { 'x-workbook-consent': consent } : {},
+      body: bytes,
+    });
+  const challenge = await service
+    .start(owner, upload())
+    .catch((error) => error);
+  expect(challenge).toMatchObject({ status: 428, token: expect.any(String) });
+  return service.start(owner, upload(challenge.token));
+}
 
 const model = 'gpt-6-astra';
 const fixtureToken = 'fixture-access-token';
@@ -312,12 +263,10 @@ it('keeps the signed-in ChatGPT legacy import working on the native SDK', async 
   const { owner, local } = await setup('chatgpt');
   seedChatGPTSession(local.paths.root);
   const { turns } = fakeChatGPT(() => businessWorkbook().plan);
-  const run = await service!.start(
+  const run = await approvedUpload(
+    service!,
     owner,
-    new Request('http://127.0.0.1:2/api/shell/import', {
-      method: 'POST',
-      body: (await businessBytes()) as BodyInit,
-    }),
+    (await businessBytes()) as BodyInit,
   );
   await runner!.start();
   for (let i = 0; i < 1000; i++) {
@@ -450,12 +399,10 @@ it.each([
       );
     return bindings;
   });
-  const run = await service.start(
+  const run = await approvedUpload(
+    service,
     owner,
-    new Request('http://127.0.0.1:2/api/shell/import', {
-      method: 'POST',
-      body: (await upkeepWorkbook()) as BodyInit,
-    }),
+    (await upkeepWorkbook()) as BodyInit,
   );
   await runner.start();
   const current = await vi.waitFor(

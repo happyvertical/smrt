@@ -48,6 +48,23 @@ function read(row: Record<string, unknown>): StoredWorkbook {
   };
 }
 
+/** A review in a list: a full plan can hold tens of thousands of rows. */
+export interface ListedWorkbook {
+  proposalId: string;
+  filename: string;
+  applied: boolean;
+}
+
+const listed = `id, filename, receipt IS NOT NULL AS applied,
+  CASE WHEN filename IS NULL THEN plan END AS plan`;
+
+const readListed = (row: Record<string, unknown>): ListedWorkbook => ({
+  proposalId: String(row.id),
+  // Saved by an earlier version, the name is only in the plan.
+  filename: String(row.filename ?? JSON.parse(String(row.plan)).filename),
+  applied: !!row.applied,
+});
+
 /** Host-only review and receipt storage. Business tables are managed by their packages. */
 export async function initializeWorkbookApplyStore(db: DatabaseInterface) {
   await db.query(`
@@ -62,9 +79,14 @@ export async function initializeWorkbookApplyStore(db: DatabaseInterface) {
       plan TEXT NOT NULL,
       receipt TEXT,
       created_at TEXT NOT NULL,
+      filename TEXT,
       PRIMARY KEY (tenant_id, id)
     )
   `);
+  // Tables from before lists stopped reading whole plans for a name.
+  await db
+    .query(`SELECT filename FROM ${table} LIMIT 0`)
+    .catch(() => db.query(`ALTER TABLE ${table} ADD COLUMN filename TEXT`));
   await db.query(`
     CREATE UNIQUE INDEX IF NOT EXISTS ${table}_applied_lineage
     ON ${table} (tenant_id, source_key) WHERE receipt IS NOT NULL
@@ -94,7 +116,7 @@ export function workbookApplyStore(
     /** One newest-first page; `before` is the `created_at`/`id` keyset of the last row seen. */
     async list(before?: { createdAt: string; id: string }, limit = 20) {
       const { rows } = await db.query(
-        `SELECT ${columns}, created_at FROM ${table} AS review
+        `SELECT ${listed}, created_at FROM ${table} AS review
          WHERE tenant_id = ? AND owner_id = ?
            ${before ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
            AND (receipt IS NOT NULL OR NOT EXISTS (
@@ -115,12 +137,37 @@ export function workbookApplyStore(
       const page = rows.slice(0, limit);
       const last = page[page.length - 1];
       return {
-        entries: page.map(read),
+        entries: page.map(readListed),
         next:
           rows.length > limit && last
             ? { createdAt: String(last.created_at), id: String(last.id) }
             : null,
       };
+    },
+    /**
+     * Reviews still waiting for Apply, newest first: `receipt IS NULL`, minus a
+     * review whose content was since applied through a sibling (the same
+     * exclusion `list` applies), so a finished import never asks for attention.
+     */
+    async listPending(limit = 50) {
+      const { rows } = await db.query(
+        `SELECT ${listed} FROM ${table} AS review
+         WHERE tenant_id = ? AND owner_id = ? AND receipt IS NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM ${table} AS applied
+             WHERE applied.tenant_id = review.tenant_id
+               AND applied.owner_id = review.owner_id
+               AND applied.source_digest = review.source_digest
+               AND applied.source_key = review.source_key
+               AND applied.digest = review.digest
+               AND applied.receipt IS NOT NULL
+           )
+         ORDER BY created_at DESC, id DESC LIMIT ?`,
+        tenantId,
+        actorId,
+        limit,
+      );
+      return rows.map(readListed);
     },
     async pending(digest: string, authority: string) {
       const { rows } = await db.query(
@@ -185,8 +232,8 @@ export function workbookApplyStore(
       const { proposalId, plan, digest, authority } = workbook;
       await db.query(
         `INSERT INTO ${table}
-         (tenant_id, owner_id, id, source_key, source_digest, digest, authority, plan, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (tenant_id, owner_id, id, source_key, source_digest, digest, authority, plan, created_at, filename)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         tenantId,
         actorId,
         proposalId,
@@ -196,6 +243,7 @@ export function workbookApplyStore(
         authority,
         JSON.stringify(plan),
         new Date().toISOString(),
+        plan.filename,
       );
     },
     async complete(proposalId: string, receipt: WorkbookReceipt) {

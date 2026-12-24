@@ -9,7 +9,11 @@ import {
   tarHeader,
 } from '../testing/tar-fixtures.js';
 import { NodeDistError, type NodeDistErrorCode } from './node-errors.js';
-import { extractTarMember, extractTarMembers } from './tar-member.js';
+import {
+  extractTarMember,
+  extractTarMembers,
+  listTarMembers,
+} from './tar-member.js';
 
 const WANTED = 'node-v1.2.3-linux-x64/bin/node';
 const request = { name: WANTED, maxBytes: 1024 };
@@ -432,5 +436,46 @@ describe('tar-member', () => {
         ]),
       ),
     ).toBe('archive_invalid');
+  });
+});
+
+describe('listTarMembers', () => {
+  const limits = { maxArchiveBytes: 1024 * 1024, maxMembers: 16 };
+  it('reports every header with its type and link target, no data', async () => {
+    const archive = tarArchive([
+      { name: 'top/', type: '5' },
+      { name: 'top/file', data: 'bytes' },
+      { name: 'top/link', type: '2', linkName: 'file' },
+      { name: 'top/hard', type: '1', linkName: 'top/file' },
+      { name: 'x', type: '2', pax: { path: 'top/long', linkpath: 'file' } },
+      { name: 'y', type: '2', gnuLongName: 'top/gnu', linkName: 'file' },
+    ]);
+    expect(await listTarMembers(source(archive), limits)).toEqual([
+      { name: 'top/', type: '5', size: 0, linkName: '' },
+      { name: 'top/file', type: '0', size: 5, linkName: '' },
+      { name: 'top/link', type: '2', size: 0, linkName: 'file' },
+      { name: 'top/hard', type: '1', size: 0, linkName: 'top/file' },
+      { name: 'top/long', type: '2', size: 0, linkName: 'file' },
+      { name: 'top/gnu', type: '2', size: 0, linkName: 'file' },
+    ]);
+  });
+
+  it('caps the member count and rejects bad checksums and truncation', async () => {
+    const many = tarArchive(
+      Array.from({ length: 3 }, (_, i) => ({ name: `f${i}`, data: 'x' })),
+    );
+    expect(
+      await codeOf(listTarMembers(source(many), { ...limits, maxMembers: 2 })),
+    ).toBe('archive_too_large');
+    const bad = tarArchive([{ name: 'f', data: 'x', badChecksum: true }]);
+    expect(await codeOf(listTarMembers(source(bad), limits))).toBe(
+      'archive_invalid',
+    );
+    const cut = tarArchive([{ name: 'f', data: 'x'.repeat(600) }], {
+      terminate: false,
+    }).subarray(0, 700);
+    expect(await codeOf(listTarMembers(source(cut), limits))).toBe(
+      'archive_truncated',
+    );
   });
 });

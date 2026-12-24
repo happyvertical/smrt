@@ -363,6 +363,20 @@ async function consumerWrapperConfig(
   return encode(JSON.stringify({ ...config, plugins }));
 }
 
+/**
+ * The wrapper's macOS usage texts, naming the product: macOS shows them when
+ * it asks the person for access.
+ */
+function productInfoPlist(plist: Uint8Array, displayName: string): Uint8Array {
+  const name = displayName
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  return encode(
+    decode(plist).replaceAll('<string>This app ', () => `<string>${name} `),
+  );
+}
+
 async function copyFile(
   fs: BuildFs,
   from: string,
@@ -743,7 +757,13 @@ export async function runBuild(
       const to = join(scratch, ...path.split('/'));
       try {
         await fs.mkdirp(join(to, '..'));
-        await fs.writeFile(to, bytes, 0o644);
+        await fs.writeFile(
+          to,
+          path === 'src/macos/Info.plist'
+            ? productInfoPlist(bytes, report.product.displayName)
+            : bytes,
+          0o644,
+        );
       } catch {
         throw new BuildError('io_failed', { stage: current });
       }
@@ -785,7 +805,7 @@ export async function runBuild(
             'swiftc',
             '-parse-as-library',
             '-target',
-            'arm64-apple-macosx26.0',
+            'arm64-apple-macosx13.0',
             '-O',
             'native/apple-foundation-models.swift',
             '-o',

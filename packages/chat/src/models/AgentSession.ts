@@ -223,11 +223,28 @@ export class AgentSession extends SmrtObject {
     await this.save();
   }
 
+  /**
+   * Count one message. A background run writes to its conversation while the
+   * turn that started it is still answering: whichever saves second counts
+   * again from the stored row, so neither message fails and both are counted.
+   */
   async recordMessage(tokensUsed: number = 0): Promise<void> {
-    this.messageCount++;
-    this.totalTokensUsed += tokensUsed;
-    this.lastMessageAt = new Date();
-    await this.save();
+    for (let attempt = 0; ; attempt++) {
+      this.messageCount++;
+      this.totalTokensUsed += tokensUsed;
+      this.lastMessageAt = new Date();
+      try {
+        await this.save();
+        return;
+      } catch (error) {
+        if (
+          attempt >= 5 ||
+          (error as { code?: unknown }).code !== 'RUNTIME_REVISION_CONFLICT'
+        )
+          throw error;
+        await this.loadFromId();
+      }
+    }
   }
 
   /**

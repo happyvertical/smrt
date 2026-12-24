@@ -1,4 +1,5 @@
 /** Regression for the exact empty-phone payload submitted after template onboarding. */
+import { withApprovalRevision } from './support/approvalRevision.js';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -32,6 +33,8 @@ import {
 } from '@happyvertical/smrt-core';
 import { resolveManifestPath } from '@happyvertical/smrt-core/manifest/discover-smrt-packages';
 import { createActivationCoordinator } from '@happyvertical/smrt-core/activation';
+import { INTAKE_MODEL_IDS } from '../host/intake-models.js';
+import { QUESTION_MODEL_IDS } from '../host/questions.js';
 import { generateActivationRegistration } from '@happyvertical/smrt-core/activation/generate';
 import { BUNDLED_COOKBOOK_TEMPLATES } from '@happyvertical/smrt-core/cookbook/tools';
 import {
@@ -111,13 +114,16 @@ function event(path: string, method = 'GET', body?: unknown): RequestEvent {
     getClientAddress: () => '127.0.0.1',
   } as unknown as RequestEvent;
 }
-function request(
+async function request(
   path: string,
   handler: (e: RequestEvent) => unknown,
   body?: unknown,
 ) {
+  const sent = await withApprovalRevision(path, body, () =>
+    request('/api/assistant/approvals', host!.assistant.handle),
+  );
   return host!.handle({
-    event: event(path, body === undefined ? 'GET' : 'POST', body),
+    event: event(path, sent === undefined ? 'GET' : 'POST', sent),
     resolve: async (e) => (await handler(e)) as Response,
   });
 }
@@ -662,6 +668,14 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
         resetToAot();
         const replayActivation = createActivationCoordinator({
           ...hostOptions.lazyActivation,
+          // Same always-on set the host computes: its own plus the narrow
+          // questions models behind owner questions.
+          alwaysOn: [
+            ...(hostOptions.lazyActivation!.alwaysOn ?? []),
+            ...[...QUESTION_MODEL_IDS, ...INTAKE_MODEL_IDS].filter((id) =>
+              Object.hasOwn(hostOptions.lazyActivation!.manifest.models, id),
+            ),
+          ],
           packageName: APP,
           provisionsDatabase: true,
           db: db!,

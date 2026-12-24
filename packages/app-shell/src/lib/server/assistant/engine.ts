@@ -16,7 +16,11 @@ import type { AgentTool } from '../agent-cli/tools.ts';
 import { CHATGPT_SETTINGS_HREF, chatgptConnection } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
 import type { Principal } from '../owner.ts';
-import { type AssistantConfigOptions, assistantStatus } from './config.ts';
+import {
+  type AssistantConfigOptions,
+  AssistantNotConfiguredError,
+  assistantStatus,
+} from './config.ts';
 
 export const SETUP_ACTION = { label: 'Set up the assistant', href: '/welcome' };
 
@@ -32,10 +36,14 @@ export async function assistantEngine(
   owner: Principal,
 ): Promise<AssistantEngineId> {
   if ((await shellProfile()) === 'cloud') return 'api';
-  return asSettingsOwner(
-    owner,
-    async () => (await assistantSettings().read()).engine,
-  );
+  return asSettingsOwner(owner, async () => {
+    const settings = await assistantSettings().read();
+    if (settings.aiSkipped)
+      throw new AssistantNotConfiguredError(
+        'Choose a connection in Settings → Assistant to use AI.',
+      );
+    return settings.engine;
+  });
 }
 
 import {
@@ -60,14 +68,21 @@ export async function statusFor(
     cliStatus(tool: AgentTool): Promise<AgentCliStatus>;
   },
 ): Promise<AssistantStatus> {
-  return inferenceEngineStatus(engine, {
+  const api =
+    engine === 'api'
+      ? await assistantStatus(principal, options.config)
+      : undefined;
+  const status = await inferenceEngineStatus(engine, {
     cliStatus: options.cliStatus,
     chatgpt: { status: async () => (await chatgptConnection()).status() },
-    apiStatus: () => assistantStatus(principal, options.config),
+    apiStatus: async () => api ?? { configured: false },
     actions: {
       cli: SETUP_ACTION,
       chatgpt: { label: 'Sign in with ChatGPT', href: CHATGPT_SETTINGS_HREF },
       api: { label: 'Open Inference settings', href: '/settings/inference' },
     },
   });
+  return api?.engineLabel
+    ? { ...status, engineLabel: api.engineLabel }
+    : status;
 }

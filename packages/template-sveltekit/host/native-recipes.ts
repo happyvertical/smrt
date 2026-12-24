@@ -17,6 +17,7 @@ import {
   type SmrtRuntimeLocals,
   type SmrtSvelteKitRuntime,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { MINOR_UNITS_HINT } from '@happyvertical/smrt-chat';
 import {
   assertQueryAccess,
   ObjectRegistry,
@@ -38,12 +39,17 @@ import {
   type OperationHostTool,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
-import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
+import {
+  getRuntimeModelReadiness,
+  isRuntimeModelEnabled,
+} from '@happyvertical/smrt-core/runtime-exposure';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { PermissionResolver } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import type { RequestEvent } from '@sveltejs/kit';
+import type { RecordField } from './record-tools.js';
+import { dayBounds } from './record-tools.js';
 import type { createCookbookHostState } from './state.js';
 import type {
   NativeWorkbookOperations,
@@ -56,7 +62,12 @@ export type NativeRecipeSettings = Record<
   Record<string, Record<string, unknown>>
 >;
 
-type SetupOperation = { recipeId: string; operation: string };
+type SetupOperation = {
+  recipeId: string;
+  operation: string;
+  /** It adds a record of the owner's, so an assistant may propose it. */
+  addsRecord?: boolean;
+};
 
 /** The permission-checked reads the host lends to a stock-level lookup. */
 export interface NativeStockLevelsReader {
@@ -101,6 +112,86 @@ export interface NativeStockLevelsRead {
   resolve(reader: NativeStockLevelsReader, input: unknown): Promise<unknown>;
 }
 
+/** Recipe operation inputs that are amounts in minor units. */
+export const OPERATION_MONEY: ReadonlySet<string> = new Set(['unitPrice']);
+/** The same schema, saying which numbers are cents. */
+function withMinorUnits(schema: unknown): unknown {
+  if (Array.isArray(schema)) return schema.map(withMinorUnits);
+  if (!schema || typeof schema !== 'object') return schema;
+  return Object.fromEntries(
+    Object.entries(schema).map(([key, value]) => [
+      key,
+      OPERATION_MONEY.has(key) && value && typeof value === 'object'
+        ? { ...value, description: MINOR_UNITS_HINT }
+        : withMinorUnits(value),
+    ]),
+  );
+}
+
+/** Whether the owner or an installed recipe keeps this field off every page. */
+export function isFieldHidden(
+  cookbook: {
+    recipes: readonly string[];
+    policies: readonly {
+      objectRef: string;
+      fieldName: string;
+      visibility?: string | null;
+    }[];
+  },
+  recipes: readonly { id: string; options?: unknown }[],
+  modelIds: ReadonlySet<string>,
+  field: string,
+): boolean {
+  return (
+    cookbook.policies.some(
+      (policy) =>
+        modelIds.has(policy.objectRef) &&
+        policy.fieldName === field &&
+        policy.visibility === 'hidden',
+    ) ||
+    recipes.some(
+      (recipe) =>
+        cookbook.recipes.includes(recipe.id) &&
+        [...modelIds].some((id) => {
+          const options = recipe.options as
+            | Record<
+                string,
+                { fields?: Record<string, { visibility?: string }> }
+              >
+            | undefined;
+          return own(own(options, id)?.fields, field)?.visibility === 'hidden';
+        }),
+    )
+  );
+}
+
+/** How a list reads in the assistant's lookups and reports. */
+export interface NativeListLookup {
+  label: string;
+  about?: string;
+  date?: string;
+  currency?: string;
+  /** Another list that may hold the answer when this one does not. */
+  seeAlso?: string;
+  /** The field holding each quantity's unit, when a row has its own. */
+  unit?: string;
+  /** A row whose record here cannot be named is left out, as on its page. */
+  namedBy?: string;
+  /** The item field whose approved stock unit applies to each quantity. */
+  unitOf?: string;
+  /** Names for id fields, such as `skuId` shown as `product`. */
+  names?: Readonly<Record<string, string>>;
+  /** Facts kept on the record a row belongs to, copied onto the row. */
+  parent?: {
+    field: string;
+    models: readonly string[];
+    fields: readonly string[];
+  };
+  /** Values worked out from a row, and what they are. */
+  derived?: readonly RecordField[];
+  derive?: (row: Readonly<Record<string, unknown>>) => Record<string, unknown>;
+}
+
 /** A static, manifest-verified package registry supplied by the compiled host. */
 export interface NativeCookbookRecipeOptions {
   stockLevels?: NativeStockLevelsRead;
@@ -121,6 +212,16 @@ export interface NativeCookbookRecipeOptions {
         permission: string;
         readFields?: readonly string[];
         filterFields?: readonly string[];
+        /**
+         * Models whose rows point at this one. While any of them is enabled,
+         * this model's label fields can be read here, so their rows can be
+         * named. It gains no screen, REST route or tool of its own.
+         */
+        namesRowsOf?: readonly string[];
+        /** The order a list shows, such as newest first. Defaults to the id. */
+        orderBy?: string;
+        /** Offers this list to the assistant's lookups and reports. */
+        lookup?: NativeListLookup;
       }
     >
   >;
@@ -159,12 +260,24 @@ type ModelRow = { id: string } & Record<
 
 const nativePageSize = 50;
 const maxNativeSelectedIds = 1_000;
+const maxNativeIdLength = 200;
+/** Stock settings for 20,000 products, with room for long unit names. */
+const maxNativeApprovalBytes = 8 * 1024 * 1024;
+const PAST_SALE_LINES = '@happyvertical/smrt-commerce:HistoricalSaleSourceRow';
 const maxNativeSearchLength = 100;
 
 type RowRead =
   | { filter: { field: string; value: string } }
   | { ids: readonly string[] }
-  | { page: number; search: string };
+  | {
+      page: number;
+      /** Rows a page, for a lookup that reads a whole list. */
+      size?: number;
+      /** Only rows from around these days; the caller settles the exact edge. */
+      between?: { field: string; from?: string; to?: string };
+      search: string;
+      among?: { field: string; values: readonly string[] };
+    };
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -237,6 +350,16 @@ export function createNativeCookbookRecipes(options: {
       provider.surface.recipeId,
       provider,
     ]),
+  );
+  /** Bound to the open database: a cached one may outlive a restart here. */
+  const liveCollection = async (name: string) =>
+    ObjectRegistry.getCollection(name, {
+      ...runtime.classOptions(name),
+      db: await runtime.database(),
+    });
+  // A setup that is also an everyday operation stays behind its approval.
+  const proposable = (installed.setupOperations ?? []).filter(
+    ({ addsRecord }) => addsRecord,
   );
   const setupOperations = (installed.setupOperations ?? []).map((setup) => {
     const provider = byRecipe.get(setup.recipeId);
@@ -562,6 +685,45 @@ export function createNativeCookbookRecipes(options: {
         )
       : undefined;
 
+  /** Runs one reviewed setup write inside the caller's transaction. */
+  async function applySetup(
+    tx: DatabaseInterface,
+    by: { tenantId: string; actorId: string; locals: object },
+    recipeId: string,
+    checked: NonNullable<Awaited<ReturnType<typeof setupProposal>>>,
+    input: Record<string, unknown>,
+  ) {
+    if (!setupMount)
+      throw new OperationError('unavailable', 'Setup is unavailable.');
+    const { tenantId, actorId } = by;
+    const { permission, name: operation } = checked.operation;
+    const { permissions } = await (
+      await PermissionResolver.create({ db: tx })
+    ).resolvePermissions(actorId, tenantId);
+    if (!permissions.has(permission))
+      throw new OperationError(
+        'forbidden',
+        'The setup operation is not permitted.',
+      );
+    const result = await setupGrant.run(
+      { tenantId, database: tx, approval: checked.approval },
+      () =>
+        setupMount.invoke(
+          recipeId,
+          operation,
+          { ...by.locals, permissions: [permission] },
+          input,
+        ),
+    );
+    const { state } = await options.ready();
+    await state.auditNativeSetup(
+      tenantId,
+      { actor: actorId, revision: checked.revision, recipeId, operation },
+      tx,
+    );
+    return result;
+  }
+
   async function setupProposal(
     tenantId: string,
     recipeId: string,
@@ -857,7 +1019,15 @@ export function createNativeCookbookRecipes(options: {
     qualifiedName: string,
     locals: object,
     read: RowRead,
-  ): Promise<{ rows: ModelRow[]; more: boolean; searchable: boolean }> {
+  ): Promise<{
+    rows: ModelRow[];
+    more: boolean;
+    searchable: boolean;
+    /** False when this person cannot look here at all. */
+    available?: boolean;
+    /** What a row may hold here; a hidden field is left out. */
+    fields?: string[];
+  }> {
     const filter = 'filter' in read ? read.filter : undefined;
     const empty = { rows: [], more: false, searchable: false };
     const config = own(installed.references, qualifiedName);
@@ -873,9 +1043,17 @@ export function createNativeCookbookRecipes(options: {
     if (filter && (!filter.value || filter.value.length > 200))
       throw new OperationError('invalid', 'A record identity is required.');
     if (
+      'page' in read &&
+      read.among &&
+      (!config.filterFields?.includes(read.among.field) ||
+        read.among.values.length > maxNativeSelectedIds ||
+        read.among.values.some((value) => !value || value.length > 200))
+    )
+      throw new OperationError('invalid', 'This record filter is unavailable.');
+    if (
       'ids' in read &&
       (read.ids.length > maxNativeSelectedIds ||
-        read.ids.some((id) => !id || id.length > 200))
+        read.ids.some((id) => !id || id.length > maxNativeIdLength))
     )
       throw new OperationError('invalid', 'Check the selected records.');
     if (
@@ -886,6 +1064,7 @@ export function createNativeCookbookRecipes(options: {
         read.search.length > maxNativeSearchLength)
     )
       throw new OperationError('invalid', 'Check the record page or search.');
+    const pageSize = ('page' in read && read.size) || nativePageSize;
     const { tenantId } = principal;
     const fields = [
       ...new Set([config.labelField, ...(config.readFields ?? [])]),
@@ -898,11 +1077,19 @@ export function createNativeCookbookRecipes(options: {
         kind: principal.actor.type === 'user' ? 'human' : 'agent',
       },
       async (bound) => {
+        const enabled = (name: string) =>
+          isRuntimeModelEnabled(ObjectRegistry.getExposureModel(name), {
+            surface: 'screen',
+            tenantId,
+          });
+        // An app composed from recipes alone lists the stock but not the
+        // items it counts; without them every stock row would be nameless.
         if (
           !bound?.scopes?.includes(config.permission) ||
-          !isRuntimeModelEnabled(
-            ObjectRegistry.getExposureModel(qualifiedName),
-            { surface: 'screen', tenantId },
+          !(
+            enabled(qualifiedName) ||
+            (getRuntimeModelReadiness(qualifiedName) !== false &&
+              config.namesRowsOf?.some(enabled))
           )
         )
           return empty;
@@ -918,28 +1105,13 @@ export function createNativeCookbookRecipes(options: {
           model.qualifiedName,
           ...(model.replacedQualifiedNames ?? []),
         ]);
-        const active = new Set(saved.cookbook.recipes);
         const visible = fields.filter(
           (field) =>
-            !saved.cookbook.policies.some(
-              (policy) =>
-                modelIds.has(policy.objectRef) &&
-                policy.fieldName === field &&
-                policy.visibility === 'hidden',
-            ) &&
-            !catalog.recipes.some(
-              (recipe) =>
-                active.has(recipe.id) &&
-                [...modelIds].some(
-                  (id) =>
-                    own(own(recipe.options, id)?.fields, field)?.visibility ===
-                    'hidden',
-                ),
-            ),
+            !isFieldHidden(saved.cookbook, catalog.recipes, modelIds, field),
         );
         const { qualifiedName: registeredName } = model;
         const declared = await ObjectRegistry.getAllFields(registeredName);
-        const collection = await runtime.getCollection(qualifiedName);
+        const collection = await liveCollection(qualifiedName);
         if (filter && filter.field !== 'id' && !visible.includes(filter.field))
           return empty;
         function admitsWhere(where: Record<string, unknown>) {
@@ -962,17 +1134,45 @@ export function createNativeCookbookRecipes(options: {
           visible.includes(config.labelField) &&
           declared.get(config.labelField)?.type === 'text' &&
           admitsWhere({ [searchKey]: '%' });
+        const among = 'page' in read ? read.among : undefined;
+        if (
+          among &&
+          (!visible.includes(among.field) ||
+            !admitsWhere({ [`${among.field} in`]: [...among.values] }))
+        )
+          return empty;
         if ('page' in read && read.search && !searchable) return empty;
+        const between: Record<string, string> = {};
+        if ('page' in read && read.between) {
+          const { field, from, to } = read.between;
+          const days = dayBounds(from, to);
+          if (days.from) between[`${field} >=`] = days.from;
+          if (days.before) between[`${field} <`] = days.before;
+          if (!visible.includes(field) || !admitsWhere(between)) return empty;
+        }
         const rows =
           'ids' in read
             ? await collection.listByIds([...new Set(read.ids)])
             : 'page' in read
               ? await collection.list({
-                  limit: nativePageSize + 1,
-                  offset: (read.page - 1) * nativePageSize,
-                  orderBy: 'id ASC',
-                  ...(read.search
-                    ? { where: { [searchKey]: `%${read.search}%` } }
+                  limit: pageSize + 1,
+                  offset: (read.page - 1) * pageSize,
+                  // The id settles ties, so a row never moves between pages.
+                  orderBy: config.orderBy
+                    ? [config.orderBy, 'id ASC']
+                    : 'id ASC',
+                  ...(read.search || among || read.between
+                    ? {
+                        where: {
+                          ...between,
+                          ...(read.search
+                            ? { [searchKey]: `%${read.search}%` }
+                            : {}),
+                          ...(among
+                            ? { [`${among.field} in`]: [...among.values] }
+                            : {}),
+                        },
+                      }
                     : {}),
                 })
               : await collection.list({
@@ -984,8 +1184,8 @@ export function createNativeCookbookRecipes(options: {
             'unavailable',
             'This record has too many lines to display completely.',
           );
-        const more = 'page' in read && rows.length > nativePageSize;
-        const slice = more ? rows.slice(0, nativePageSize) : rows;
+        const more = 'page' in read && rows.length > pageSize;
+        const slice = more ? rows.slice(0, pageSize) : rows;
         const projected = slice.flatMap((row) => {
           const entity = row as unknown as Record<string, unknown>;
           if (entity.tenantId !== tenantId || typeof row.id !== 'string')
@@ -1014,7 +1214,13 @@ export function createNativeCookbookRecipes(options: {
           }
           return [{ ...projection, id: row.id }];
         });
-        return { rows: projected, more, searchable };
+        return {
+          rows: projected,
+          more,
+          searchable,
+          available: true,
+          fields: visible,
+        };
       },
     );
   }
@@ -1064,12 +1270,86 @@ export function createNativeCookbookRecipes(options: {
     )
       return null;
     const { definition } = stockLevels;
+    /** Every stock row, named; the lookup itself answers for one product. */
+    const allStock = async (
+      args: Record<string, unknown>,
+      locals: object,
+      units: Awaited<ReturnType<NativeStockLevelsRead['units']>>,
+    ): Promise<Record<string, unknown>> => {
+      const invalid = validateOperationInput(definition.inputSchema, args);
+      if (invalid) throw new OperationError('invalid', invalid);
+      const levels: ModelRow[] = [];
+      let more = true;
+      for (let n = 1; more && n <= 10; n++) {
+        const read = await readRows(models.level, locals, {
+          page: n,
+          search: '',
+        });
+        levels.push(...read.rows);
+        more = read.more;
+      }
+      const names = async (model: string, field: string) => {
+        const ids = [
+          ...new Set(
+            levels.flatMap((row) =>
+              typeof row[field] === 'string' ? [row[field] as string] : [],
+            ),
+          ),
+        ];
+        const found = new Map<string, string>();
+        for (let at = 0; at < ids.length; at += maxNativeSelectedIds) {
+          const { rows } = await readRows(model, locals, {
+            ids: ids.slice(at, at + maxNativeSelectedIds),
+          });
+          for (const { id, label } of labelled(model, rows))
+            found.set(id, label);
+        }
+        return found;
+      };
+      const products = await names(models.sku, 'skuId');
+      const places = await names(models.location, 'locationId');
+      const wanted =
+        typeof args.location === 'string'
+          ? args.location.trim().toLocaleLowerCase()
+          : undefined;
+      const stock = levels.flatMap((row) => {
+        const product = products.get(String(row.skuId));
+        const location = places.get(String(row.locationId));
+        // A record the caller may not read is omitted, not shown as an id.
+        if (
+          !product ||
+          !location ||
+          !Number.isFinite(Number(row.qty)) ||
+          (args.state !== undefined && row.state !== args.state) ||
+          (args.locationId !== undefined &&
+            row.locationId !== args.locationId) ||
+          (wanted !== undefined &&
+            !location.toLocaleLowerCase().includes(wanted))
+        )
+          return [];
+        const { unit, conflict } = units(String(row.skuId));
+        return [
+          {
+            product,
+            skuId: String(row.skuId),
+            location,
+            locationId: String(row.locationId),
+            state: row.state,
+            qty: Number(row.qty),
+            ...(unit && !conflict ? { unit } : {}),
+          },
+        ];
+      });
+      stock.sort((a, b) => a.product.localeCompare(b.product));
+      return { status: 'ok', stock, more };
+    };
     return {
       slug: stockLevels.requires[0],
       requires: stockLevels.requires,
       tool: {
         name: definition.tool,
-        description: definition.description,
+        description:
+          'Read current stock quantities and units. Give a product name (or its id) for one product, or leave it out to list everything in stock. Optionally give a location name (or id). When several products or locations match, the result lists them so the user can choose; never guess.',
         effect: 'read',
         idempotent: true,
         openWorld: false,
@@ -1093,6 +1373,8 @@ export function createNativeCookbookRecipes(options: {
             tenantId,
             database: await runtime.database(),
           });
+          if (args.product === undefined && args.skuId === undefined)
+            return allStock(args, locals, units);
           const page = async (model: string, n: number) => {
             const read = await readRows(model, locals, { page: n, search: '' });
             return { rows: labelled(model, read.rows), more: read.more };
@@ -1158,6 +1440,19 @@ export function createNativeCookbookRecipes(options: {
 
   return {
     ...mount,
+    async mcp(principal: Parameters<typeof mount.mcp>[0]) {
+      const listed = await mount.mcp(principal);
+      return {
+        ...listed,
+        tools: listed.tools.map((tool) => ({
+          ...tool,
+          inputSchema: withMinorUnits(tool.inputSchema) as Record<
+            string,
+            unknown
+          >,
+        })),
+      };
+    },
     stockLevels: stockLevelsFor,
     stockUnits,
     workbookOwner,
@@ -1244,14 +1539,209 @@ export function createNativeCookbookRecipes(options: {
     async modelRows(model: string, locals: object) {
       return (await readRows(model, locals, { page: 1, search: '' })).rows;
     },
-    modelPage: (model: string, locals: object, page: number, search = '') =>
-      readRows(model, locals, { page, search }),
+    modelPage: (
+      model: string,
+      locals: object,
+      page: number,
+      search = '',
+      /** Only rows whose field holds one of these values. */
+      among?: { field: string; values: readonly string[] },
+    ) => readRows(model, locals, { page, search, ...(among ? { among } : {}) }),
     async modelRowsByIds(
       model: string,
       locals: object,
       ids: readonly string[],
     ) {
       return (await readRows(model, locals, { ids })).rows;
+    },
+    /** Which ids are records of `model`, or null if it cannot be looked up. */
+    async findRecords(model: string, ids: readonly string[], locals: object) {
+      const possible = ids.filter((id) => id && id.length <= maxNativeIdLength);
+      if (!possible.length) return new Set<string>();
+      const { rows, available } = await readRows(model, locals, {
+        ids: possible,
+      });
+      return available ? new Set(rows.map(({ id }) => id)) : null;
+    },
+    /**
+     * The lists this person's screens show, with the fields each may hold. The
+     * rows still pass every check of `listRows`; this only says what to offer.
+     */
+    async readableLists(locals: object) {
+      const principal = caller(locals);
+      if (!principal) return [];
+      const { permissions } = principal;
+      const lists: {
+        model: string;
+        fields: string[];
+        permission: string;
+        lookup: NativeListLookup;
+      }[] = [];
+      for (const [model, config] of Object.entries(installed.references ?? {}))
+        if (config.lookup && permissions.includes(config.permission)) {
+          const { fields = [] } = await readRows(model, locals, {
+            page: 1,
+            size: 1,
+            search: '',
+          });
+          lists.push({
+            model,
+            fields,
+            permission: config.permission,
+            lookup: config.lookup,
+          });
+        }
+      return lists.filter(({ fields }) => fields.length);
+    },
+    /** Every row asked for, read at once, or null past `most`. */
+    async listRows(
+      model: string,
+      locals: object,
+      most: number,
+      only: {
+        between?: { field: string; from?: string; to?: string };
+        among?: { field: string; values: readonly string[] };
+      } = {},
+    ) {
+      const read = await readRows(model, locals, {
+        page: 1,
+        size: most,
+        search: '',
+        ...only,
+      });
+      return read.more ? null : read.rows;
+    },
+    /**
+     * Imported past sales, one row for each product sold, or null when this
+     * app or person has none to read. The package's own reader decides which
+     * sales may be seen; the lines are read only for those.
+     */
+    async pastSales(
+      locals: object,
+      {
+        from,
+        to,
+        most,
+        probe,
+      }: { from?: string; to?: string; most: number; probe?: boolean },
+    ) {
+      const reader = installed.workbook?.history;
+      const principal = caller(locals);
+      const permission = reader?.readPermission.slug;
+      if (
+        !reader ||
+        !permission ||
+        !principal?.permissions.includes(permission)
+      )
+        return null;
+      const { tenantId } = principal;
+      const { state } = await options.ready();
+      const saved = await state.nativeState(tenantId);
+      if (!saved?.cookbook.recipes.includes(reader.recipeId)) return null;
+      return runtime.runAsPrincipal(
+        {
+          id: principal.actor.id,
+          tenantId,
+          scopes: principal.permissions,
+          kind: principal.actor.type === 'user' ? 'human' : 'agent',
+        },
+        async (bound) => {
+          if (!bound?.scopes?.includes(permission)) return null;
+          const database = await runtime.database();
+          // Its page is the owner's alone, whatever anyone else was granted.
+          if (
+            !(await isApprovalOwner(database, {
+              id: principal.actor.id,
+              tenantId,
+            }))
+          )
+            return null;
+          const scope = { tenantId, permissions: [permission] };
+          const sales = new Map<
+            string,
+            Awaited<ReturnType<typeof reader.list>>['sales'][number]
+          >();
+          let cursor: string | undefined;
+          do {
+            const page = await reader.list(database, scope, {
+              from,
+              to,
+              cursor,
+              limit: probe ? 1 : 100,
+            });
+            for (const sale of page.sales) sales.set(sale.id, sale);
+            cursor = page.nextCursor ?? undefined;
+          } while (cursor && !probe && sales.size <= most);
+          if (probe || sales.size > most) return { sales, lines: [] };
+          const collection = await liveCollection(PAST_SALE_LINES);
+          const ids = [...sales.keys()];
+          const lines: Record<string, unknown>[] = [];
+          for (let at = 0; at < ids.length; at += 500) {
+            const rows = await collection.list({
+              where: { tenantId, 'saleId in': ids.slice(at, at + 500) },
+              limit: most + 1,
+            });
+            lines.push(...(rows as unknown as Record<string, unknown>[]));
+            if (lines.length > most) break;
+          }
+          return { sales, lines };
+        },
+      );
+    },
+    /** The kinds of record this app can look up by id. */
+    referenceModels: () => Object.keys(installed.references ?? {}),
+    /** The app counts stock, but its owner has not turned recording on. */
+    async stockLevelsWaiting(tenantId: string) {
+      if (!stockLevels) return false;
+      const { state } = await options.ready();
+      const saved = await state.nativeState(tenantId);
+      return (
+        !!saved?.cookbook.recipes.includes(stockLevels.recipeId) &&
+        !(await current(tenantId))
+      );
+    },
+    /** The currency of the newest order this person may read. */
+    async usualCurrency(locals: object) {
+      const order = Object.keys(installed.references ?? {}).find((model) =>
+        model.endsWith(':Order'),
+      );
+      if (!order) return undefined;
+      const { rows } = await readRows(order, locals, {
+        page: 1,
+        search: '',
+      }).catch(() => ({ rows: [] as ModelRow[] }));
+      const currency = rows[0]?.currency;
+      return typeof currency === 'string' ? currency : undefined;
+    },
+    /** Names for record ids of any kind this app can name. */
+    async recordNames(ids: readonly string[], locals: object) {
+      const names = new Map<string, string>();
+      const find = async (wanted: readonly string[], hops: number) => {
+        for (const model of Object.keys(installed.references ?? {})) {
+          const left = wanted
+            .filter((id) => !names.has(id))
+            .slice(0, maxNativeSelectedIds);
+          if (!left.length) return;
+          const field = own(installed.references, model)?.labelField ?? 'name';
+          const { rows } = await readRows(model, locals, { ids: left }).catch(
+            () => ({ rows: [] as ModelRow[] }),
+          );
+          for (const row of rows) {
+            const label = row[field];
+            if (typeof label !== 'string' || !label) continue;
+            // A customer is named by its contact, a stock row by its item.
+            if (field.endsWith('Id')) {
+              if (hops) await find([label], hops - 1);
+              const name = names.get(label);
+              if (name) names.set(row.id, name);
+            } else names.set(row.id, label);
+          }
+        }
+      };
+      // One value too long to be a record must not cost the others their names.
+      const possible = ids.filter((id) => id && id.length <= maxNativeIdLength);
+      await find([...new Set(possible)], 1);
+      return names;
     },
     referenceLabelField(model: string) {
       return own(installed.references, model)?.labelField;
@@ -1392,39 +1882,12 @@ export function createNativeCookbookRecipes(options: {
                 )
               )
                 return json({ code: 'approval_changed' }, 409);
-              const permissions = (
-                await (
-                  await PermissionResolver.create({ db: tx })
-                ).resolvePermissions(actor.id, tenantId)
-              ).permissions;
-              if (!permissions.has(checked.operation.permission))
-                throw new OperationError(
-                  'forbidden',
-                  'The setup operation is not permitted.',
-                );
-              const result = await setupGrant.run(
-                { tenantId, database: tx, approval: checked.approval },
-                () =>
-                  setupMount.invoke(
-                    recipeId,
-                    operation,
-                    {
-                      ...event.locals,
-                      permissions: [checked.operation.permission],
-                    },
-                    input,
-                  ),
-              );
-              const { state } = await options.ready();
-              await state.auditNativeSetup(
-                tenantId,
-                {
-                  actor: actor.id,
-                  revision: checked.revision,
-                  recipeId,
-                  operation,
-                },
+              const result = await applySetup(
                 tx,
+                { tenantId, actorId: actor.id, locals: event.locals },
+                recipeId,
+                checked,
+                input,
               );
               return json(result);
             });
@@ -1438,6 +1901,82 @@ export function createNativeCookbookRecipes(options: {
           );
         return json({ code: 'setup_unavailable' }, 503);
       }
+    },
+    /** Known before any tool loads, so none can run without a hold. */
+    setupSlugs: () =>
+      proposable.flatMap(({ recipeId, operation }) => {
+        const found = byRecipe
+          .get(recipeId)
+          ?.surface.operations.find(({ name }) => name === operation);
+        return found ? [found.permission] : [];
+      }),
+    /**
+     * Adding a product or supplier, for an assistant to propose. The host must
+     * hold every call: `invokeSetup` runs only what the owner has approved.
+     */
+    async setupTools(locals: object) {
+      const principal = caller(locals);
+      if (!setupMount || principal?.actor.type !== 'user') return [];
+      const { state } = await options.ready();
+      const saved = await state.nativeState(principal.tenantId);
+      return proposable.flatMap(({ recipeId, operation: name }) => {
+        const operation = byRecipe
+          .get(recipeId)
+          ?.surface.operations.find((offered) => offered.name === name);
+        return operation &&
+          saved?.cookbook.recipes.includes(recipeId) &&
+          principal.permissions.includes(operation.permission)
+          ? [{ recipeId, operation }]
+          : [];
+      });
+    },
+    async invokeSetup(
+      by: { tenantId: string; userId: string },
+      recipeId: string,
+      name: string,
+      input: Record<string, unknown>,
+    ) {
+      const { tenantId, userId } = by;
+      if (!isSetup(recipeId, name))
+        throw new OperationError('not_found', 'This is unavailable.');
+      const locals = {
+        user: { id: userId },
+        tenantId,
+        principalKind: 'human',
+      };
+      return runtime.runAsPrincipal(
+        { id: userId, tenantId, kind: 'human', tenantBinding: 'direct' },
+        async () => {
+          const database = await runtime.database();
+          if (!database.transaction)
+            throw new OperationError(
+              'unavailable',
+              'Setup requires a transaction.',
+            );
+          return database.transaction(async (tx) => {
+            if (!(await isApprovalOwner(tx, { id: userId, tenantId })))
+              throw new OperationError(
+                'forbidden',
+                'Only the owner can add this.',
+              );
+            const checked = await setupProposal(tenantId, recipeId, name, tx);
+            if (!checked)
+              throw new OperationError('not_found', 'This is unavailable.');
+            const invalid = validateOperationInput(
+              checked.operation.inputSchema,
+              input,
+            );
+            if (invalid) throw new OperationError('invalid', invalid);
+            return applySetup(
+              tx,
+              { tenantId, actorId: userId, locals },
+              recipeId,
+              checked,
+              input,
+            );
+          });
+        },
+      );
     },
     async approval(event: RequestEvent) {
       const authenticated = await ownerSession(event);
@@ -1454,6 +1993,8 @@ export function createNativeCookbookRecipes(options: {
         const approval = await active();
         return json({
           revision,
+          // Every feature chosen for this app, on or not yet approved.
+          recipes: cookbook.recipes,
           active: approval,
           needsReview: !!saved.approval && !approval,
           savedApprovalId: saved.approval?.id ?? null,
@@ -1472,7 +2013,8 @@ export function createNativeCookbookRecipes(options: {
 
       try {
         const text = await event.request.text();
-        if (text.length > 65_536) return json({ code: 'invalid_request' }, 413);
+        if (text.length > maxNativeApprovalBytes)
+          return json({ code: 'invalid_request' }, 413);
         const body: unknown = JSON.parse(text);
         if (!record(body)) return json({ code: 'invalid_request' }, 400);
         const expectedId = saved.approval?.id ?? null;

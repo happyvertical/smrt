@@ -13,10 +13,21 @@ export interface ModelPackManifest {
   target: LocalInferenceTarget & { kind: 'managed' };
   origin: string;
   revision: string;
-  license: { id: string; notice: string };
+  license: {
+    id: string;
+    notice: string;
+    /**
+     * Page with the licence's full text, for the owner to read. Display only:
+     * unlike `notice` it is not part of the installed pack's identity, so
+     * correcting it never asks for a new download.
+     */
+    textUrl?: string;
+  };
   requirements: {
     backend: string;
     minimumMemoryBytes: number;
+    /** Measured memory per token of context; absent, a generous estimate. */
+    contextBytesPerToken?: number;
     platforms?: readonly NodeJS.Platform[];
     architectures?: readonly string[];
   };
@@ -42,6 +53,11 @@ function portableName(value: string, pattern: RegExp): boolean {
   return (
     pattern.test(value) && !value.endsWith('.') && !reservedName.test(value)
   );
+}
+
+/** The rule for a curated pack's target ID. Every reader of one uses this. */
+export function isModelTargetId(value: string): boolean {
+  return portableName(value, identifier);
 }
 
 function pinnedUrl(value: string): URL {
@@ -72,11 +88,13 @@ function publicText(value: string, limit: number): string {
 function curatePack(manifest: ModelPackManifest): CuratedPack {
   const { target, origin, revision, license, requirements, files } = manifest;
   if (
-    !portableName(target.id, identifier) ||
+    !isModelTargetId(target.id) ||
     target.kind !== 'managed' ||
     !portableName(revision, identifier) ||
     !identifier.test(requirements.backend) ||
     !isPositiveBytes(requirements.minimumMemoryBytes) ||
+    (requirements.contextBytesPerToken !== undefined &&
+      !isPositiveBytes(requirements.contextBytesPerToken)) ||
     pinnedUrl(origin).origin !== origin ||
     !files.length
   ) {
@@ -110,6 +128,7 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
   };
   // Correcting any file pin or license text changes the acknowledgment identity,
   // even when the publisher revision text remains unchanged.
+  // `textUrl` stays out of it: it is a link to the same licence.
   const binding = createHash('sha256')
     .update(JSON.stringify([revision, publicLicense, pinnedFiles]))
     .digest('hex');
@@ -121,10 +140,16 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
     },
     origin,
     revision,
-    license: publicLicense,
+    license: {
+      ...publicLicense,
+      ...(license.textUrl ? { textUrl: pinnedUrl(license.textUrl).href } : {}),
+    },
     requirements: {
       backend: requirements.backend,
       minimumMemoryBytes: requirements.minimumMemoryBytes,
+      ...(requirements.contextBytesPerToken
+        ? { contextBytesPerToken: requirements.contextBytesPerToken }
+        : {}),
       platforms: requirements.platforms && [...requirements.platforms],
       architectures: requirements.architectures && [
         ...requirements.architectures,

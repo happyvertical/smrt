@@ -975,6 +975,7 @@ export const utilityCommands: Record<string, CLICommand> = {
 ╚═══════════════════════════════════════════════════════════════════════╝
       `);
 
+      let testExitCode = 0;
       console.log('🧪 Generating test manifest...\n');
 
       try {
@@ -1072,10 +1073,16 @@ export default testManifest;
 
           const { spawn } = await import('node:child_process');
 
-          // Check if vitest is available
+          // Only a missing vitest is skipped; a failed run fails the command.
+          let vitestEntrypoint: string | undefined;
           try {
-            const vitestEntrypoint = resolveVitestEntrypoint();
+            vitestEntrypoint = resolveVitestEntrypoint();
+          } catch {
+            console.log('⚠️  Vitest not found, skipping test execution');
+            console.log('   Install with: npm install -D vitest');
+          }
 
+          if (vitestEntrypoint) {
             // Run vitest with forwarded arguments (file patterns)
             const vitestArgs = [vitestEntrypoint, 'run', ...args];
             // The test run's manifest is this file, never `.smrt/manifest.json`
@@ -1088,19 +1095,14 @@ export default testManifest;
               stdio: 'inherit',
             });
 
-            await new Promise<void>((resolve, reject) => {
-              proc.on('close', (code) => {
-                if (code === 0) {
-                  resolve();
-                } else {
-                  reject(new Error(`Tests failed with code ${code}`));
-                }
+            testExitCode = await new Promise<number>((resolve) => {
+              // No code: the run was killed by a signal.
+              proc.on('close', (code) => resolve(code ?? 1));
+              proc.on('error', (error) => {
+                console.error(`❌ Failed to run vitest: ${error.message}`);
+                resolve(1);
               });
-              proc.on('error', reject);
             });
-          } catch {
-            console.log('⚠️  Vitest not found, skipping test execution');
-            console.log('   Install with: npm install -D vitest');
           }
         }
 
@@ -1120,6 +1122,7 @@ export default testManifest;
         }
         process.exit(1);
       }
+      if (testExitCode !== 0) process.exit(testExitCode);
     },
   },
 

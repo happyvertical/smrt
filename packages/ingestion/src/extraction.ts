@@ -155,7 +155,12 @@ export function createSDKExtractionAdapter(
             latest.errors.push({ category, location: { kind: 'source' } });
             latest.status = latest.segments.length ? 'partial' : 'failed';
             latest.truncated = true;
-            latest.omitted.push({ kind: 'source' });
+            const { pages = 0, pageCount = 0 } = latest.usage;
+            latest.omitted.push(
+              pageCount > pages
+                ? { kind: 'pages', startPage: pages + 1, endPage: pageCount }
+                : { kind: 'source' },
+            );
           }
           resolve(latest);
         };

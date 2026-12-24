@@ -22,7 +22,11 @@ import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
 import { DEPENDS } from '#lib/ui/events.js';
-import { createLocalizedImport, type ImportState } from '#lib/ui/import.js';
+import {
+  createLocalizedImport,
+  type ImportState,
+  submitWorkbookRequest,
+} from '#lib/ui/import.js';
 import { goto, invalidate, invalidateAll } from '$app/navigation';
 import type { BusinessSettingsPatch } from '../../engine/business-settings.js';
 import type { WorkbookSaleHistoryDecision } from '../../engine/workbook-import-decisions.js';
@@ -279,7 +283,7 @@ async function requestRevision(
   error = '';
   ++latestStatusRead;
   try {
-    const response = await fetch('/api/shell/import/revise', {
+    const response = await submitWorkbookRequest('/api/shell/import/revise', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
@@ -288,6 +292,7 @@ async function requestRevision(
         ...change,
       }),
     });
+    if (!response) return;
     if (!response.ok) {
       const refusal = await response.json().catch(() => null);
       if (response.status === 409) current = undefined;
@@ -346,7 +351,7 @@ async function upload(file: File | undefined) {
   busy = true;
   reading = true;
   try {
-    const response = await fetch('/api/shell/import', {
+    const response = await submitWorkbookRequest('/api/shell/import', {
       method: 'POST',
       headers: {
         'content-type':
@@ -355,6 +360,7 @@ async function upload(file: File | undefined) {
       },
       body: file,
     });
+    if (!response) return;
     const body = await response.json();
     if (!response.ok)
       throw new Error(
@@ -380,9 +386,10 @@ async function action(name: string) {
   busy = true;
   error = '';
   try {
-    const response = await fetch(`/api/shell/import/${name}`, {
+    const response = await submitWorkbookRequest(`/api/shell/import/${name}`, {
       method: 'POST',
     });
+    if (!response) return;
     const body = await response.json();
     if (!response.ok)
       throw new Error(

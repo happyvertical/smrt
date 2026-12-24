@@ -771,7 +771,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(sign).toContain('test -f "$node"');
     expect(sign).toContain('<key>com.apple.security.cs.allow-jit</key>');
     expect(sign).toContain('if [ "$file" = "$node" ]; then');
-    expect(sign).toContain('sign "$file" --entitlements "$entitlements"');
+    expect(sign).toContain('sign "$file" --entitlements "$node_entitlements"');
     expect(sign).toContain('elif file -b "$file" | grep -q \'Mach-O\'; then');
   });
 

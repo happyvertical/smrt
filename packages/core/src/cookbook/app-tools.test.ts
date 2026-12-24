@@ -628,6 +628,70 @@ describe('app customization tools', () => {
     expect((await lists()).some((l) => l.label === 'Jobs')).toBe(true);
   });
 
+  it('still changes lists after a record of an earlier version of one was used', async () => {
+    await write('app.addList', {
+      label: 'Suppliers',
+      fields: [{ label: 'Name', kind: 'text' }],
+      nameField: 'Name',
+    });
+    const suppliers = () => {
+      const entry = ObjectRegistry.getClass(`${APP}:Suppliers`);
+      if (!entry) throw new Error('Suppliers is not registered');
+      return entry;
+    };
+    const Earlier = suppliers().constructor as new (options: object) => unknown;
+    await write('app.addField', {
+      list: 'Suppliers',
+      label: 'Phone',
+      kind: 'text',
+    });
+    expect(suppliers().constructor).not.toBe(Earlier);
+    // A collection opened before the change still builds these.
+    new Earlier({ db });
+    expect(suppliers().sourceFilePath).toMatch(/^runtime-model:/);
+    await write('app.addField', {
+      list: 'Customers',
+      label: 'Region',
+      kind: 'text',
+    });
+    expect((await lists()).some((l) => l.label === 'Suppliers')).toBe(true);
+  });
+
+  it('never asks the owner to approve a list name the app cannot use', async () => {
+    options.requiresApproval = () => true;
+    const taken = vi
+      .spyOn(editor, 'assertListAvailable')
+      .mockRejectedValueOnce(
+        new Error('MODEL_TABLE_COLLISION: prospects is taken'),
+      );
+    const add = () =>
+      write('app.addList', {
+        label: 'Prospects',
+        fields: [{ label: 'Name', kind: 'text' }],
+        nameField: 'Name',
+      });
+    const before = editor.snapshot();
+    const refused = await add();
+    expect(refused).toMatchObject({ status: 'collision' });
+    expect(refused).not.toHaveProperty('approvalId');
+    // The real check saves nothing, and a free name is held as before.
+    taken.mockRestore();
+    expect(await add()).toMatchObject({ status: 'approval_required' });
+    expect(editor.snapshot()).toEqual(before);
+    const list = {
+      label: 'Customers',
+      icon: 'users',
+      displayField: 'name',
+      fields: { name: { type: 'text' as const } },
+    };
+    await expect(editor.assertListAvailable('Customer', list)).rejects.toThrow(
+      /^MODEL_(NAME|TABLE)_COLLISION/,
+    );
+    await expect(
+      editor.assertListAvailable('Prospects', list),
+    ).resolves.toBeUndefined();
+  });
+
   it('returns structured ambiguity, safe names and collisions without partial changes', async () => {
     await write('app.addList', {
       label: 'Prospects',

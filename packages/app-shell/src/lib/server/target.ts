@@ -32,6 +32,8 @@ export interface CallScope {
   source?: 'assistant' | 'api';
   /** The in-app turn can use current page Help and controls its replay. */
   contextualHelp?: true;
+  /** Set only by the in-process, cookie-authenticated API assistant turn. */
+  desktopModelTools?: true;
   /**
    * Set only for a comment turn (#5206): the ONE waiting change the turn is
    * about. It adds the `change_revise` tool for that card and withholds the

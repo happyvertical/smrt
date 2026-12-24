@@ -6,7 +6,11 @@ const localized = $derived(
   createLocalizedOnboardingClient(i18n.t, i18n.locale),
 );
 
-import { ConnectAi } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  ConnectAi,
+  type ConnectAiScreen,
+} from '@happyvertical/smrt-svelte/connect-ai';
+import type { Snippet } from 'svelte';
 import { refreshAssistantStatus } from '#lib/ui/layout.js';
 import {
   createLocalizedOnboardingClient,
@@ -17,14 +21,17 @@ interface Props {
   variant?: 'welcome' | 'settings';
   advancedHref?: string;
   onchange?: (info: OnboardingInfo, ready: boolean) => void;
-  /** Show the API key form in place instead of leaving for Settings. */
-  onUseApiKey?: () => void;
+  /** The API key form, shown on its own screen instead of leaving for Settings. */
+  apiKeyForm?: Snippet;
+  /** The open screen; bind it to a `connectAiNavigation`. */
+  screen?: ConnectAiScreen;
 }
-const {
+let {
   variant = 'welcome',
   advancedHref = '/settings/inference?from=welcome',
   onchange,
-  onUseApiKey,
+  apiKeyForm,
+  screen = $bindable('choices'),
 }: Props = $props();
 let lastStatus = '';
 const client = $derived(
@@ -41,4 +48,4 @@ const client = $derived(
 );
 </script>
 
-<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" {onUseApiKey} />
+<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" {apiKeyForm} bind:screen />

@@ -46,7 +46,10 @@ import AssistantQuestionForm from './AssistantQuestionForm.svelte';
 import AssistantThreadList from './AssistantThreadList.svelte';
 import { toolCallStatusForAction } from './action-status.js';
 import type { AssistantChoiceSourceRegistry } from './assistant-choices.svelte.js';
-import { renderAssistantMarkdown } from './assistant-markdown.js';
+import {
+  assistantMarkdownText,
+  renderAssistantMarkdown,
+} from './assistant-markdown.js';
 import {
   type AssistantQuestion,
   type AssistantQuestionAnswer,
@@ -73,6 +76,7 @@ import {
   type AssistantRun,
   createAssistantDockControllerView,
 } from './create-assistant-dock-controller.svelte.js';
+import { followLatest } from './follow-latest.js';
 
 // AssistantMessage.role is 'user' | 'assistant' | 'system' | 'tool'.
 // MessageBubble's canonical styling axes are `variant` ('default' | 'agent' |
@@ -115,8 +119,11 @@ export interface Props {
    * previously only reachable by constructing `createAssistantDockController`
    * directly, which this component itself does not expose. */
   surfaces?: DataSurfaceIdentity[];
-  /** Whether the dock is currently visible; polling pauses while false. */
+  /** Whether the dock is currently visible; polling pauses while false, and
+   * dictation is cancelled when it is hidden. */
   visible?: boolean;
+  /** The page shown beside the dock. Dictation is cancelled when it changes. */
+  currentHref?: string;
   /**
    * `controls` keeps live status and required decisions while omitting the
    * transcript, thread list and composer for a host-owned conversation view.
@@ -132,6 +139,12 @@ export interface Props {
    * conversation" action starts fresh when the transport can create
    * threads. */
   conversations?: 'multiple' | 'single';
+  /**
+   * Go straight to the message box: once shown, the dock opens the most recent
+   * conversation, or starts one when there is none. The conversation list
+   * stays. Default `false`; `single` always does this.
+   */
+  openLatest?: boolean;
   /** Whether the dock shows its "Conversations" toggle and thread list
    * (#3405). Default `true`. With `false` the dock is a single running
    * conversation: the message thread and the composer fill the full width, in
@@ -232,6 +245,14 @@ export interface Props {
   /** Speak instead of typing in the composer (a speech source, e.g.
    * smrt-svelte's `createSttDictationSource()`); see `AssistantComposer`. */
   dictation?: DictationSourceProvider | null;
+  /** The person started dictating; see `AssistantComposer`. */
+  ondictationstart?: () => void;
+  /** A message sent (or retried) here started a turn. */
+  onturnstart?: () => void;
+  /** The words of each reply to a message sent here, once it is complete, so a
+   * host can read it aloud. Markup and code blocks are left out. Never called
+   * for earlier messages, or for a stopped or failed reply. */
+  onreply?: (text: string) => void;
   /** Writes a recorded message down when the browser cannot recognise
    * speech (Firefox, Brave), e.g. smrt-ui's `createHttpTranscriber()`;
    * see `AssistantComposer`. */
@@ -275,6 +296,7 @@ const {
   actionClient,
   surfaces,
   visible = true,
+  currentHref,
   presentation = 'full',
   conversations = 'multiple',
   threadList = true,
@@ -299,6 +321,9 @@ const {
   onattentionchange,
   choiceSources,
   dictation,
+  ondictationstart,
+  onturnstart,
+  onreply,
   transcribe,
   dictationMode,
   handsFreeCapture,
@@ -308,6 +333,7 @@ const {
   speaking = false,
   aiSettingsHref,
   requestedThreadId = null,
+  openLatest = false,
   onthreadopen,
   createThreadOptions,
   defaultThreadTitle,
@@ -392,6 +418,13 @@ const dockView = createAssistantDockControllerView({
   clientToolPolicy: (tool) =>
     (clientToolPolicy ?? defaultClientToolPolicy)(tool),
   onStatus: (status) => onstatus?.(status),
+  onTurnStart: () => onturnstart?.(),
+  onReply: (message) =>
+    onreply?.(
+      messageFormat === 'markdown'
+        ? assistantMarkdownText(message.content)
+        : message.content,
+    ),
   settle: () => settle?.(),
   // Read per call so a changed setting applies to the next step.
   clientToolFilter: (tool) => clientToolFilter?.(tool) ?? true,
@@ -506,6 +539,7 @@ async function openRequestedThread(
   ) {
     return;
   }
+  if (controller.activeThreadId !== target) composerRef?.cancelDictation();
   await controller.openThread(target);
   if (
     transport === currentTransport &&
@@ -605,7 +639,8 @@ async function openThreads() {
 // per context (transport) after its thread list settles: reuse the most
 // recent thread, else create one silently. Any failure is recorded on
 // `controller.error`, shown inline in the conversation area with a retry.
-let composerRef: { focus(): void } | undefined = $state();
+let composerRef: { focus(): void; cancelDictation(): void } | undefined =
+  $state();
 let bootstrapTransport: AssistantTransport | null = null;
 const SINGLE_THREAD_TITLE = 'Conversation';
 
@@ -699,7 +734,8 @@ async function retryConversation() {
 }
 
 $effect(() => {
-  if (conversations !== 'single' || requestedThreadId) return;
+  if (requestedThreadId) return;
+  if (conversations !== 'single' && !(openLatest && visible)) return;
   if (
     controller.threadsLoading ||
     controller.activeThreadId ||
@@ -738,6 +774,7 @@ $effect(() => {
 
 async function handleClearConversation() {
   closeThreads();
+  composerRef?.cancelDictation();
   controller.setError(null);
   await startConversation(true);
 }
@@ -752,6 +789,8 @@ function resolvedCreateThreadOptions():
 
 async function handleSelectThread(threadId: string) {
   closeThreads();
+  // Now, not once the other conversation has loaded.
+  if (controller.activeThreadId !== threadId) composerRef?.cancelDictation();
   // openThread() catches internally and records any failure on
   // controller.error (cycle-2 second final finding 2) — never rejects.
   await controller.openThread(threadId);
@@ -766,6 +805,7 @@ async function handleCreateThread() {
   // produces an unhandled rejection. The failure is already recorded on
   // controller.error by createThread itself (cycle-2 second final finding 2).
   closeThreads();
+  composerRef?.cancelDictation();
   try {
     const createOpts = resolvedCreateThreadOptions();
     const rawTitle = (
@@ -991,7 +1031,7 @@ async function handleConfirmAction(requestId: string) {
         </p>
       {/if}
 
-      <div class="smrt-assistant-dock__scroll" data-smrt-part="body">
+      <div class="smrt-assistant-dock__scroll" data-smrt-part="body" use:followLatest={`${controller.activeThreadId}:${controller.pendingSends.length}`}>
         {#if presentation === 'full'}
         {#if conversations === 'single'}
           {#if !controller.activeThreadId && !controller.error}
@@ -1065,7 +1105,8 @@ async function handleConfirmAction(requestId: string) {
           </div>
         {/if}
         <ul class="smrt-assistant-dock__messages" data-smrt-part="list">
-          {#each controller.messages as message (message.id)}
+          <!-- The approval card says what it is waiting for, and then the outcome. -->
+          {#each controller.messages.filter((m) => m.contentKey !== 'chat.feedback.approval_waiting') as message (message.id)}
             {@const ResultComponent = message.role === 'tool' ? toolResultComponent?.(message) : undefined}
             {@const question = message.role === 'assistant' ? assistantQuestionFromMessage(message) : null}
             <li data-role={message.role} data-smrt-part="row">
@@ -1332,6 +1373,12 @@ async function handleConfirmAction(requestId: string) {
             disabled={!controller.activeThreadId || composerDisabled}
             placeholder={composerPlaceholder}
             {dictation}
+            dictationScope={JSON.stringify([
+              visible,
+              controller.activeThreadId,
+              currentHref,
+            ])}
+            {ondictationstart}
             {transcribe}
             {dictationMode}
             {handsFreeCapture}

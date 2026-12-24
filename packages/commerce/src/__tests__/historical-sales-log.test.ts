@@ -9,7 +9,7 @@ import {
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractCollection } from '../collections/ContractCollection.js';
 import { CustomerCollection } from '../collections/CustomerCollection.js';
 import { InvoiceCollection } from '../collections/InvoiceCollection.js';
@@ -173,6 +173,118 @@ describe(`reviewed historical sales on ${dialect}`, () => {
       expect(await (await PaymentCollection.create({ db })).count()).toBe(0);
     });
   });
+
+  it('holds 1,000 lines on one sale and refuses a 1,001st', async () => {
+    const lines = Array.from({ length: 1001 }, (_, index) => ({
+      rowKey: `row-${String(index).padStart(4, '0')}`,
+      description: 'Flour',
+      amountMinor: 100,
+    }));
+    await expect(
+      inTenant(() =>
+        transaction((tx) =>
+          recordHistoricalSale(tx, scope, { ...input, lines }),
+        ),
+      ),
+    ).rejects.toThrow('between 1 and 1000');
+    const sale = await inTenant(() =>
+      transaction((tx) =>
+        recordHistoricalSale(tx, scope, {
+          ...input,
+          lines: lines.slice(0, 1000),
+        }),
+      ),
+    );
+    const read = await inTenant(() => getHistoricalSale(db, scope, sale.id));
+    expect(read?.lines).toHaveLength(1000);
+  });
+
+  /** Copies the recorded sale under the numbers given. Uses SQLite's printf. */
+  const seed = async (from: number, to: number) => {
+    const columns = (await db.query('SELECT * FROM historical_sales LIMIT 1'))
+      .rows[0] as Record<string, unknown>;
+    const names = Object.keys(columns);
+    const values = names.map((name) =>
+      name === 'id'
+        ? "printf('10000000-0000-4000-8000-%012d', n)"
+        : name === 'slug' || name === 'group_key'
+          ? "'seeded-' || n"
+          : name,
+    );
+    await db.query(
+      `WITH RECURSIVE numbers(n) AS (SELECT ${from} UNION ALL SELECT n + 1 FROM numbers WHERE n < ${to})
+     INSERT INTO historical_sales (${names.join(', ')})
+     SELECT ${values.join(', ')} FROM numbers,
+       (SELECT * FROM historical_sales WHERE group_key = 'order-0001')`,
+    );
+  };
+
+  it.skipIf(dialect === 'pglite')(
+    'totals a period of more than 10,000 sales, and up to 250,000',
+    async () => {
+      await inTenant(() =>
+        transaction((tx) => recordHistoricalSale(tx, scope, input)),
+      );
+      const report = () =>
+        inTenant(() =>
+          reportHistoricalSales(db, scope, {
+            from: '2022-01-01',
+            to: '2022-12-31',
+          }),
+        );
+      await seed(1, 249_999);
+      const started = performance.now();
+      const all = await report();
+      console.log(
+        '250,000-sale report ms',
+        Math.round(performance.now() - started),
+      );
+      expect(all.totals).toEqual([
+        expect.objectContaining({ currency: 'CAD', saleCount: 250_000 }),
+      ]);
+      await seed(250_000, 250_000);
+      await expect(report()).rejects.toThrow('at most 250,000');
+    },
+    300_000,
+  );
+
+  it.skipIf(dialect === 'pglite')(
+    'counts again when sales are added while a report is read',
+    async () => {
+      await inTenant(() =>
+        transaction((tx) => recordHistoricalSale(tx, scope, input)),
+      );
+      await seed(1_001, 7_000);
+      let adding = 1;
+      let next = 1;
+      const list = HistoricalSaleCollection.prototype.list;
+      // A sale that sorts before the page just read, so no later page has it.
+      const spy = vi
+        .spyOn(HistoricalSaleCollection.prototype, 'list')
+        .mockImplementation(async function (this: never, ...args) {
+          const rows = await list.apply(this, args);
+          if (rows.length === 5_000 && adding-- > 0) await seed(next, next++);
+          return rows;
+        } as typeof list);
+      const report = () =>
+        inTenant(() =>
+          reportHistoricalSales(db, scope, {
+            from: '2022-01-01',
+            to: '2022-12-31',
+          }),
+        );
+      try {
+        expect((await report()).totals).toEqual([
+          expect.objectContaining({ currency: 'CAD', saleCount: 6_002 }),
+        ]);
+        adding = Number.POSITIVE_INFINITY;
+        await expect(report()).rejects.toMatchObject({ code: 'conflict' });
+      } finally {
+        spy.mockRestore();
+      }
+    },
+    60_000,
+  );
 
   it('rejects unauthorized or ambiguous records before writing and isolates overlapping source keys by tenant', async () => {
     const noWrite = {

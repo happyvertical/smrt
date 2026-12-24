@@ -216,7 +216,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.denied',
       locale: 'en',
-      template: 'Denied. The tool did not run.',
+      template: 'Denied. Nothing was changed.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -240,7 +240,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.expired',
       locale: 'en',
-      template: 'Expired. The tool did not run.',
+      template: 'This request expired. Nothing was changed.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -280,9 +280,35 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'en',
+      template: 'You can send once your words are written down.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'en',
+      template:
+        "Speaking isn't available in this language here. Please type instead.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'en',
+      template: 'Discard recording',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'en',
       template: 'Message',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'en',
+      template:
+        "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -923,6 +949,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.adding',
       locale: 'en',
       template: 'Adding {name}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'en',
+      template: 'Waiting for your approval.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -4491,6 +4523,62 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'en',
+      template:
+        "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'en',
+      template:
+        'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.route_feedback.choose_approve_or_deny',
       locale: 'en',
       template: 'Choose approve or deny.',
@@ -4512,6 +4600,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.route_feedback.invalid_request_origin',
       locale: 'en',
       template: 'Invalid request origin.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'en',
+      template:
+        'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'en',
+      template:
+        "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'en',
+      template:
+        'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -5368,9 +5484,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'es',
+      template: 'Podrás enviar cuando tus palabras estén escritas.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'es',
+      template: 'Aquí no se puede dictar en este idioma. Escribe, por favor.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'es',
+      template: 'Descartar grabación',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'es',
       template: 'Mensaje',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'es',
+      template:
+        'El micrófono está bloqueado. Permite su uso en los ajustes de privacidad del equipo, o para este sitio en la configuración del navegador, y vuelve a intentarlo.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -6015,6 +6156,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.adding',
       locale: 'es',
       template: 'Añadiendo {name}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'es',
+      template: 'Esperando tu aprobación.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -9596,6 +9743,62 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no terminó su respuesta. Inténtalo de nuevo en un momento.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA integrada en este Mac. Empieza una conversación nueva o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede hacer cambios en la aplicación por ti. Elige otra IA en Configuración para eso.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac está desactivada. Activa Apple Intelligence en Ajustes del Sistema o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'es',
+      template:
+        'Este Mac todavía está preparando su IA integrada. Inténtalo más tarde o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede responder a eso. Pregunta de otra forma o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no está disponible ahora mismo. Inténtalo de nuevo o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.route_feedback.choose_approve_or_deny',
       locale: 'es',
       template: 'Elige aprobar o denegar.',
@@ -9617,6 +9820,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.route_feedback.invalid_request_origin',
       locale: 'es',
       template: 'Origen de solicitud no válido.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA de este equipo. Empieza una conversación nueva o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA de este equipo. Envía uno más corto o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'es',
+      template:
+        'La IA de este equipo no responde. Abre la aplicación que la ejecuta, como Ollama, e inténtalo de nuevo, o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'es',
+      template:
+        'Esta versión de Ollama es demasiado antigua para usarla aquí. Actualiza Ollama a la versión 0.40.22 o posterior e inténtalo de nuevo.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

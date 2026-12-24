@@ -7,6 +7,8 @@ export interface SettingOutcome {
   data?: Record<string, unknown>;
   /** A message safe to show: server failures name no key or secret. */
   error?: string;
+  /** The message key of `error`, where the action names one. */
+  errorKey?: string;
 }
 
 import {
@@ -47,8 +49,12 @@ export function createLocalizedSettingsClient(
       return { ok: true, data: result.data as Record<string, unknown> };
     }
     if (result.type === 'failure') {
+      const { key } =
+        (result.data as { errorPresentation?: { key?: unknown } } | undefined)
+          ?.errorPresentation ?? {};
       return {
         ok: false,
+        ...(typeof key === 'string' ? { errorKey: key } : {}),
         error: String(
           (result.data as { error?: unknown } | undefined)?.error ??
             shellTranslate(

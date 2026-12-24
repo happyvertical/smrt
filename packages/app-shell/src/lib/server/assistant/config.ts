@@ -12,8 +12,6 @@ import type { AIClientOptions } from '@happyvertical/ai';
 import {
   type AIProviderClientOptions,
   toAIClientOptions,
-  tryResolveAIProviderConfig,
-  tryResolveConfiguredAIProvider,
 } from '@happyvertical/smrt-config';
 import {
   INFERENCE_PRESETS,
@@ -36,6 +34,12 @@ import type { AssistantStatus } from '../../assistant/events.ts';
 import { CHATGPT_ASSISTANT_CLASS, CHATGPT_SETTINGS_HREF } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
 import { assertHostedInferenceEntitled } from '../hosted-inference.ts';
+import { configuredConnectionFor, withChosenConnection } from '../inference.ts';
+import {
+  managedLocalBinding,
+  managedLocalChoice,
+  selectManagedLocalProvider,
+} from '../managed-local-model.ts';
 import { type Principal, runAs } from '../owner.ts';
 import { assistantSystemPrompt } from './guidance.ts';
 
@@ -116,19 +120,19 @@ function tierOf(options: AssistantConfigOptions): InferenceTierRequest {
   return assistantSystemPrompt.ai.profile as InferenceTierRequest;
 }
 
-function baseOptions(
+async function baseOptions(
+  principal: Principal,
   env: Readonly<Record<string, string | undefined>>,
-): AIProviderClientOptions | undefined {
-  let resolved: ReturnType<typeof tryResolveAIProviderConfig>;
-  try {
-    // The loaded smrt.config.ts `ai` block plus the environment.
-    resolved = tryResolveConfiguredAIProvider({ env });
-  } catch {
-    resolved = tryResolveAIProviderConfig({ env, config: null });
-  }
-  if (!resolved) return undefined;
-  assertApiKeyProvider(resolved.provider);
-  return toAIClientOptions(resolved);
+): Promise<{ options: AIProviderClientOptions; chosen: boolean } | undefined> {
+  const configured = await configuredConnectionFor(principal, env);
+  if (!configured) return undefined;
+  assertApiKeyProvider(configured.connection.provider);
+  return configured.allowed
+    ? {
+        options: toAIClientOptions(configured.connection),
+        chosen: configured.chosen,
+      }
+    : undefined;
 }
 
 /**
@@ -150,66 +154,101 @@ export async function resolveTrackedAssistantOptions(
   principal: Principal,
   config: AssistantConfigOptions,
   usage: { db: DatabaseInterface; className: string },
-): Promise<{ binding: TrackedAiClientBinding } | { ai: AIClientOptions }> {
-  const { options, source, bound } = await resolveApiTarget(
+): Promise<
+  { binding: TrackedAiClientBinding; toolFree?: true } | { ai: AIClientOptions }
+> {
+  const managed = await managedLocalChoice(principal);
+  if (managed)
+    return {
+      toolFree: true,
+      binding: managedLocalBinding(
+        principal,
+        managed,
+        await selectManagedLocalProvider(principal, managed),
+      ),
+    };
+  const { options, source, bound, chosen } = await resolveApiTarget(
     principal,
     config,
     usage,
   );
   // The configured base is still eligible for prompt-specific tier routing.
-  if (!bound) return { ai: options as AIClientOptions };
+  // The chosen service's own connection is not: a tier could name another.
+  if (!bound && !chosen) return { ai: options as AIClientOptions };
+  return { binding: await bindAssistantTarget({ options, source }) };
+}
+
+export async function bindAssistantTarget({
+  options,
+  source,
+}: Pick<
+  Awaited<ReturnType<typeof resolveApiTarget>>,
+  'options' | 'source'
+>): Promise<TrackedAiClientBinding> {
   const { getAI } = await import('@happyvertical/ai');
   const ai = await getAI(options as AIClientOptions);
   const provider = options.provider ?? options.type;
   const model = options.model ?? options.defaultModel;
   return {
-    binding: {
-      ai: ai as unknown as TrackedAiClientBinding['ai'],
-      ...(typeof provider === 'string'
-        ? {
-            label: {
-              provider,
-              ...(typeof model === 'string' ? { model } : {}),
-            },
-          }
-        : {}),
-      ...(source ? { source } : {}),
-    },
+    ai: ai as unknown as TrackedAiClientBinding['ai'],
+    ...(typeof provider === 'string'
+      ? {
+          label: {
+            provider,
+            ...(typeof model === 'string' ? { model } : {}),
+          },
+        }
+      : {}),
+    ...(source ? { source } : {}),
   };
 }
 
-async function resolveApiTarget(
+export async function resolveApiTarget(
   principal: Principal,
   config: AssistantConfigOptions,
   usage?: { db: DatabaseInterface; className: string },
 ) {
+  if (await managedLocalChoice(principal))
+    throw new AssistantNotConfiguredError(
+      'This request requires an API connection. The selected managed model is local.',
+    );
   // Cloud admits only an owner's saved key or a verified hosted binding.
   // An app tier binding could still fill credentials from the environment
   // without `base`, so check the resolved target before returning options.
   const hosted = (await shellProfile()) === 'cloud';
-  const base = hosted ? undefined : baseOptions(config.env ?? process.env);
-  const resolved = await runAs(principal, () =>
-    resolveInferenceTarget({
-      tier: tierOf(config),
-      ...(base ? { base: base as Record<string, unknown> } : {}),
-      tenantId: principal.tenantId,
-      className: 'AppShellAssistant',
-      ...(config.resolver ? { resolver: config.resolver } : {}),
-      // The SDK callback joins the tracked call by ID on the same database.
-      // Standalone calls are recorded directly.
-      usage: {
-        className: 'AppShellAssistant',
-        ...usage,
+  const base = hosted
+    ? undefined
+    : await baseOptions(principal, config.env ?? process.env);
+  const resolve = () =>
+    runAs(principal, () =>
+      resolveInferenceTarget({
+        tier: tierOf(config),
+        ...(base ? { base: base.options as Record<string, unknown> } : {}),
         tenantId: principal.tenantId,
-      },
-      // The thread is stored in shell.db: no second transcript copy.
-      transcript: false,
-    }),
-  );
+        className: 'AppShellAssistant',
+        ...(config.resolver ? { resolver: config.resolver } : {}),
+        // The SDK callback joins the tracked call by ID on the same database.
+        // Standalone calls are recorded directly.
+        usage: {
+          className: 'AppShellAssistant',
+          ...usage,
+          tenantId: principal.tenantId,
+        },
+        // The thread is stored in shell.db: no second transcript copy.
+        transcript: false,
+      }),
+    );
+  const resolved = await (base?.chosen
+    ? withChosenConnection(resolve)
+    : resolve());
+  // A tier bound to another service would run on that service's key.
+  const chosen = base?.chosen === true && resolved.source === 'app';
+  if (chosen && resolved.options?.apiKey !== base.options.apiKey)
+    throw new AssistantNotConfiguredError();
   assertApiKeyOptions(resolved.options);
   if (!resolved.options) throw new AssistantNotConfiguredError();
   if (hosted) await assertCloudTarget(resolved, principal.tenantId);
-  return { ...resolved, options: resolved.options };
+  return { ...resolved, options: resolved.options, chosen };
 }
 
 /**
@@ -379,6 +418,11 @@ export async function assistantStatus(
   config: AssistantConfigOptions = {},
 ): Promise<AssistantStatus> {
   try {
+    const managed = await managedLocalChoice(principal);
+    if (managed) {
+      const provider = await selectManagedLocalProvider(principal, managed);
+      return { configured: true, engineLabel: provider.target.label };
+    }
     await resolveAssistantOptions(principal, config);
     return { configured: true };
   } catch (error) {

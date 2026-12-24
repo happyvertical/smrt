@@ -50,6 +50,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost, loadCookbookModelPage } from '../host/server.js';
 import { createCookbookHostState } from '../host/state.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
   CUSTOMER,
@@ -134,7 +135,12 @@ async function request(e: RequestEvent, handler: (e: RequestEvent) => unknown) {
   });
 }
 async function chat(path: string, body?: unknown, method = 'POST') {
-  return request(event(`/api/assistant/${path}`, method, body), (e) =>
+  const sent = await withApprovalRevision(path, body, () =>
+    request(event('/api/assistant/approvals', 'GET'), (e) =>
+      host.assistant.handle(e),
+    ),
+  );
+  return request(event(`/api/assistant/${path}`, method, sent), (e) =>
     host.assistant.handle(e),
   );
 }
@@ -1050,15 +1056,23 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         )
       ).status,
     ).toBe(200);
-    // Disabling domain recipes leaves the owner's independent settings reads.
+    // Disabling domain recipes leaves the owner's independent settings reads
+    // and the coarse attention count, the documents the owner shared and the
+    // decision tools (not recipes).
     expect(
       (await mcp()).body.result.tools
         .map((tool: { name: string }) => tool.name)
         .sort(),
     ).toEqual([
+      'attention_summary',
+      'documents_find',
+      'documents_read',
       'inference_prompt_compare',
       'inference_prompt_history',
       'inference_prompt_transcripts',
+      'waiting_list',
+      'waiting_raise',
+      'waiting_read',
     ]);
     expect(
       (await request(event('/'), async (e) => json(await host.load(e)))).status,

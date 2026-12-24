@@ -393,6 +393,24 @@ export const M = defineMessages({
   'app_shell.workbook_sales.source_evidence_help':
     'See the worksheet rows and checks used to prove the imported sales.',
   'app_shell.record_list.reset_fields': 'Reset fields',
+  'app_shell.model_review.review': 'Review model change',
+  'app_shell.model_review.current': 'Current model',
+  'app_shell.model_review.proposed': 'Proposed model',
+  'app_shell.model_review.confirm': 'Confirm model change',
+  'app_shell.model_review.cancel': 'Cancel',
+  'app_shell.model_review.confirmed':
+    'Model change saved. The next assistant turn will use the new model.',
+  'app_shell.model_review.cancelled': 'Model change cancelled.',
+  'app_shell.model_review.failed': 'The change could not be saved. Try again.',
+  'app_shell.model_review.stale':
+    'Inference settings changed. Ask the assistant for a new proposal.',
+  'app_shell.model_review.unavailable':
+    'This model proposal is unavailable. Ask the assistant for a new proposal.',
+  'app_shell.model_review.saved_api': 'Saved API connection',
+  'app_shell.model_review.local': 'Local connection',
+  'app_shell.model_review.deployment': 'Deployment configuration',
+  'app_shell.model_review.app_tier': 'Application tier setting',
+  'app_shell.model_review.tenant_tier': 'Workspace tier setting',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',
@@ -558,7 +576,6 @@ export const M = defineMessages({
   'app_shell.welcome.step_start': 'How do you want to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
   'app_shell.welcome.step_look': 'Choose a look',
-  'app_shell.welcome.use_key_title': 'Use an API key',
   'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet',
   'app_shell.related_records.empty_for': 'No {label} for {record} yet.',
@@ -786,8 +803,8 @@ export const M = defineMessages({
     'Choose the maximum workbook size in cells.',
   'app_shell.page.choose_what_runs_the_assistant_claude_code_codex_or_an_api_key':
     'Choose what runs the assistant: Claude Code, Codex or an API key.',
-  'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y':
-    'Choose what runs the assistant: the Claude Code you already have installed, your ChatGPT plan, or an API key. Codex is under Advanced.',
+  'app_shell.page.choose_what_runs_the_assistant':
+    'Choose what runs the assistant.',
   'app_shell.page.choose_what_the_people_you_have_added_and_visitors_without_an_account_may_d':
     'Choose what the people you have added and visitors without an account may do with each kind of record. Everything starts closed. Deleting always waits for you.',
   'app_shell.page.choose_what_your_staff_and_public_visitors_may_see_or_submit_and_which_exte':
@@ -944,8 +961,8 @@ export const M = defineMessages({
     'The assistant builds and changes your app for you. It runs on your own Claude Code, or on your ChatGPT plan.',
   'app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_':
     'The assistant could not work out a plan for this workbook. Your workbook is saved.',
-  'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced':
-    'The assistant runs on your own API key. Save one under Advanced.',
+  'app_shell.page.the_assistant_runs_on_your_own_api_key':
+    'The assistant runs on your own API key.',
   'app_shell.page.the_change_was_approved_but_could_not_be_applied':
     'The change was approved but could not be applied.',
   'app_shell.page.the_change_was_not_saved': 'The change was not saved.',
@@ -1030,6 +1047,15 @@ export const M = defineMessages({
   'app_shell.record_form.cancel': 'Cancel',
   'app_shell.record_form.could_not_delete': 'Could not delete.',
   'app_shell.record_form.could_not_save': 'Could not save.',
+  'app_shell.record_dictation.settings': 'On-device dictation',
+  'app_shell.record_dictation.choose_fields':
+    'Choose the fields where you want to hold to speak.',
+  'app_shell.record_dictation.download':
+    'Download on-device speech pack ({language})',
+  'app_shell.record_dictation.downloading':
+    'Downloading the on-device speech pack…',
+  'app_shell.record_dictation.download_failed':
+    'The speech pack could not be downloaded. You can try again or type.',
   'app_shell.record_form.create': 'Create',
   'app_shell.record_form.delete': 'Delete',
   'app_shell.record_form.edit': 'Edit',

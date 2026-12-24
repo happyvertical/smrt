@@ -26,14 +26,17 @@ import {
   createOwnerLinkHandler,
   createSessionLayoutLoad,
   createSmrtSvelteKitRuntime,
+  isLoopbackAddress,
   type SmrtRuntimeLocals,
   type SmrtSvelteKitRuntime,
   type SmrtSvelteKitRuntimeOptions,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
 import {
   buildManifestToolCatalog,
+  chatUnconfiguredBody,
   describeAssistantTool,
   invokeManifestTool,
+  isMoneyField,
   type ManifestTool,
   manifestToolToAITool,
   requiresOwnerApproval,
@@ -42,20 +45,26 @@ import { readAssistantTurnStream } from '@happyvertical/smrt-chat/assistant-turn
 import {
   type AgentCliChatBinding,
   createAgentCliTurnDriver,
+  createChatGPTAssistantAI,
   createInferenceAssistantAdapters,
 } from '@happyvertical/smrt-chat/engines';
 import {
   type AssistantModelSelection,
   type AssistantRequestContext,
+  AssistantRouteError,
+  type AssistantService,
   configuredAssistantAI,
+  configuredServiceConnection,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
+  prepareAssistantApiTarget,
   resolveAssistantPrincipalFromLocals,
   resolveChatAssistantTier,
 } from '@happyvertical/smrt-chat/sveltekit';
 import {
   type AiRunBudget,
   type AiRunContext,
+  configuredAiProvider,
   type InferenceTier,
   ObjectRegistry,
   toSnakeCase,
@@ -72,7 +81,10 @@ import {
   createAppModelEditor,
   createSqliteAppModelHistory,
 } from '@happyvertical/smrt-core/app-models';
-import { validateCookbook } from '@happyvertical/smrt-core/cookbook';
+import {
+  APP_TOOL_NAMES,
+  validateCookbook,
+} from '@happyvertical/smrt-core/cookbook';
 import {
   BUNDLED_COOKBOOK_TEMPLATES,
   COOKBOOK_TOOL_NAMES,
@@ -88,6 +100,11 @@ import {
 } from '@happyvertical/smrt-core/generators/mcp';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import {
+  OperationError,
+  type OperationSchema,
+  validateOperationInput,
+} from '@happyvertical/smrt-core/operation-surface';
+import {
   createCookbookRuntimeExposure,
   filterRuntimeCookbookSnapshot,
   filterRuntimeExposure,
@@ -95,6 +112,13 @@ import {
   type RuntimeExposureModel,
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
+import type { LocalTextProvider } from '@happyvertical/smrt-desktop/local-inference';
+import {
+  type DesktopManagedLocalModel,
+  desktopManagedLocalModel,
+  mountManagedLocalModelRoutes,
+} from '@happyvertical/smrt-desktop/managed-local-model';
+import { createAppleFoundationModelsProvider } from '@happyvertical/smrt-inference/local-apple';
 import {
   type AssistantSettings,
   type ChatGPTPlanConnection,
@@ -107,7 +131,9 @@ import {
   createInferenceTranscriptMcpTool,
   engineTierModel,
   INFERENCE_PERMISSION_DEFINITIONS,
+  type InferenceControllerSession,
   type InferenceEngineId,
+  type InferenceSettingsHost,
   inferenceHistoryResponse,
   inferencePreferenceKind,
   inferenceTranscriptResponse,
@@ -125,7 +151,16 @@ import {
   registerPreferenceKind,
 } from '@happyvertical/smrt-preferences';
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
-import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/server';
+import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  apiKeyMatchesService,
+  apiKeyWithService,
+  connectionMatchesService,
+  listApiKeyModels,
+  mountConnectAiRoutes,
+  refuseServiceWithoutKey,
+  saveApiKeyChoice,
+} from '@happyvertical/smrt-svelte/connect-ai/server';
 import {
   buildCookbookShell,
   type CookbookAppData,
@@ -145,26 +180,118 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { approvalDetails, changeProblem } from './approval-details.js';
+import {
+  AttentionAccessError,
+  type AttentionPrincipal,
+  approvalAttentionSource,
+  approvalRevision,
+  createCookbookAttention,
+  DOCUMENT_ATTENTION_TITLE,
+  workbookAttentionSource,
+} from './attention.js';
+import {
+  BUILT_IN_ERRORS,
+  BUILT_IN_LIMITS,
+  BUILT_IN_MODEL,
+  BUILT_IN_NO_CHANGES,
+  builtInFailure,
+  builtInTooLong,
+  createBuiltInModel,
+} from './built-in-model.js';
 import {
   type CookbookCollectionDefinition,
   compiledCookbookCollectionModels,
   createCompositionAdmission,
   projectCookbookCollections,
 } from './composition-admission.js';
-import { createCookbookLocalSelection } from './local-inference.js';
+import {
+  hostCompositionIdentity,
+  hostCookbookLibrary,
+} from './cookbook-library.js';
+import {
+  createDictationRoutes,
+  desktopSpeechHelper,
+  type MacSpeechHelper,
+} from './dictation.js';
+import {
+  createDocumentTools,
+  DOCUMENT_TOOLS,
+  DOCUMENTS_PERMISSION,
+} from './document-tools.js';
+import {
+  HELP_PERMISSION,
+  helpInstruction,
+  helpTool,
+  readProductHelp,
+} from './help.js';
+import { withoutHostOwned } from './host-owned.js';
+import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
+import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
+import { INTAKE_MODEL_IDS } from './intake-models.js';
+import {
+  createListTools,
+  LISTS_CHANGE,
+  LISTS_DESCRIBE,
+  listChangeDetails,
+} from './list-tools.js';
+import {
+  COOKBOOK_OLLAMA_URL,
+  cookbookOllamaModels,
+  createCookbookLocalSelection,
+} from './local-inference.js';
+import { localSessionSeconds, renewingOwnerLink } from './local-session.js';
+import {
+  LOCAL_TOO_LONG,
+  localTooLong,
+  MANAGED_INPUT_BYTES,
+  MANAGED_OUTPUT_TOKENS,
+  managedCookbookAI,
+  managedDesktopSession,
+  plainAmountsAI,
+  type SavedRecord,
+} from './managed-local-model.js';
+import { localRecordsPrompt } from './managed-tools.js';
+import {
+  type DirectChanges,
+  directChanges,
+  gradeOf,
+  type ModelGrade,
+  ollamaWeights,
+} from './model-grades.js';
 import {
   createNativeCookbookRecipes,
+  isFieldHidden,
   type NativeCookbookRecipeOptions,
+  OPERATION_MONEY,
 } from './native-recipes.js';
 import { createCookbookOnboarding } from './onboarding.js';
+import { asPageRead } from './page-read.js';
 import {
   createPluginMode,
   PLUGIN_CLIENTS,
   PLUGIN_PERMISSION,
   type PluginModeState,
 } from './plugin-mode.js';
+import { createCookbookQa, QA_PERMISSION } from './qa.js';
+import {
+  createCookbookQuestions,
+  QUESTION_MODEL_IDS,
+  QuestionsError,
+  type QuestionsRaiser,
+  runWaitingTool,
+  WAITING_TOOLS,
+} from './questions.js';
+import { createRecordSources } from './record-sources.js';
+import { createRecordTools, isRecordTool } from './record-tools.js';
+import type { ApiKeySettingsController } from './settings.js';
 import { requireSettingsSession } from './settings.js';
-import { createCookbookHostState, readCookbookEngineBinding } from './state.js';
+import {
+  type CookbookManagedTarget,
+  createCookbookHostState,
+  readCookbookEngineBinding,
+} from './state.js';
+import { adviseWorkbook } from './workbook-advisor.js';
 import { createWorkbookApply } from './workbook-apply.js';
 import { initializeWorkbookApplyStore } from './workbook-apply-store.js';
 import {
@@ -261,6 +388,8 @@ export interface CookbookHostOptions {
   app?: {
     cookbook: Cookbook;
     catalog: CookbookToolOptions['catalog'];
+    /** Exact compiled provider and profile fingerprint for template reviews. */
+    compositionIdentity?: string;
     /** Compiled provider models for an explicit production composition. */
     hostedModels?: readonly string[];
   };
@@ -271,6 +400,18 @@ export interface CookbookHostOptions {
   nativeRecipes?: NativeCookbookRecipeOptions;
   /** A lower known context limit for the native cookbook's local Ollama model. */
   localOllamaContextLength?: number;
+  /** Trusted in-process service override. Desktop startup owns the default registration. */
+  managedLocalModel?: DesktopManagedLocalModel;
+  /**
+   * Trusted in-process override of the AI built into this Mac. The default
+   * runs the desktop app's helper and is unavailable without it.
+   */
+  builtInModel?: LocalTextProvider;
+  /**
+   * Trusted in-process override of this Mac's own speech recognition. The
+   * default runs the desktop app's helper and is unavailable without it.
+   */
+  macSpeech?: MacSpeechHelper;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -286,6 +427,23 @@ export interface CookbookHostOptions {
    * definition's step count.
    */
   workflowBudget?: Partial<WorkflowRunBudget>;
+  /**
+   * Test seams for document intake. Server-side construction only: the clock
+   * its deadlines read, an extraction adapter standing in for the default
+   * (unpdf, text only), and how often repair and retention maintenance runs.
+   */
+  intake?: {
+    now?: () => Date;
+    adapter?: import('@happyvertical/smrt-ingestion/server').ExtractionAdapter;
+    recognizePages?: import('./page-text-recognition.js').PageTextRecognizer;
+    maintenanceMs?: number;
+    /**
+     * Whether documents waiting on the owner join the attention queue
+     * (default true). Off only for a unit host with no intake tables, where
+     * the source could only ever read as unavailable.
+     */
+    attention?: boolean;
+  };
 }
 
 async function readHostApp(
@@ -295,18 +453,30 @@ async function readHostApp(
   return (
     options.app ??
     (await (async () => {
-      const manifests = await readInstalledManifests(root);
+      const manifests = withoutHostOwned(await readInstalledManifests(root));
       const catalog = catalogFromManifests(manifests, true);
+      const packageJson = JSON.parse(
+        await readFile(join(root, 'package.json'), 'utf8'),
+      );
       const checked = validateCookbook(
         JSON.parse(await readFile(join(root, 'smrt.cookbook.json'), 'utf8')),
         { recipes: catalog.recipes.map((r) => r.id) },
       );
       if (!checked.ok) throw new Error(checked.errors.join('; '));
+      const cookbooks = hostCookbookLibrary(
+        packageJson.smrtNativeProfile,
+        checked.cookbook,
+      );
       // The catalog keeps search/help while dropping full model declarations.
       return {
         cookbook: checked.cookbook,
+        compositionIdentity: hostCompositionIdentity(
+          manifests,
+          packageJson.smrtNativeProfile,
+        ),
         catalog: {
           ...catalog,
+          ...(cookbooks ? { cookbooks } : {}),
           recipes: catalog.recipes.map((r) => ({
             ...r,
             requires: r.requires ?? [],
@@ -338,6 +508,7 @@ export function createCookbookApplication(
 ) {
   let activation: ActivationCoordinator;
   const runtime = createSmrtSvelteKitRuntime({
+    sessionTtlSeconds: localSessionSeconds(),
     ...options.runtimeOptions,
     createSchema: false,
     prepareDatabase: async (db, context) => {
@@ -359,13 +530,24 @@ export function createCookbookApplication(
         provisionsDatabase: true,
         manifest: graph.manifest,
         loaders: graph.loaders,
-        alwaysOn:
-          graph.alwaysOn ??
-          Object.keys(graph.manifest.models).filter((id) =>
-            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
-              id,
-            ),
+        alwaysOn: [
+          ...(graph.alwaysOn ??
+            Object.keys(graph.manifest.models).filter((id) =>
+              /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
+                id,
+              ),
+            )),
+          // The narrow questions set behind owner questions: five models, no
+          // other part of smrt-projects. Additive; boot creates what is missing.
+          ...QUESTION_MODEL_IDS.filter((id) =>
+            Object.hasOwn(graph.manifest.models, id),
           ),
+          // Document intake's records and the stored originals behind them:
+          // host-owned, never recipes, REST or MCP. Additive like the above.
+          ...INTAKE_MODEL_IDS.filter((id) =>
+            Object.hasOwn(graph.manifest.models, id),
+          ),
+        ],
         readEnabled: () =>
           state.enabledModelUnion(
             async (tenantId) =>
@@ -384,12 +566,23 @@ export function createCookbookApplication(
       await activation.boot();
     },
   });
-  return createCookbookHost({
-    ...options,
-    runtime,
-    activation: () => activation,
-  });
+  // `vite dev` evaluates the app's server module again after an edit, in the
+  // same process. Job handlers are process-wide, so the application it replaces
+  // has to stop first; until then the new one only waits.
+  const running = globalThis as { [APPLICATION]?: () => Promise<void> };
+  const replaced = running[APPLICATION]?.().catch(() => {});
+  const { retire, ...host } = createHost(
+    { ...options, runtime, activation: () => activation },
+    replaced,
+  );
+  running[APPLICATION] = retire;
+  return host;
 }
+/** A century: until the owner decides. The approval store needs an end date. */
+const APPROVAL_LIFETIME_MS = 100 * 365 * 24 * 60 * 60_000;
+const APPLICATION = Symbol.for(
+  '@happyvertical/smrt-template-sveltekit/cookbook-application',
+);
 
 function isNativeReadOnly(
   model: RuntimeExposureModel | undefined,
@@ -406,12 +599,76 @@ function isNativeReadOnly(
 
 /** One local owner host per process. Construct before runtime.init seeds permissions. */
 export function createCookbookHost(options: CookbookHostOptions) {
+  const { retire: _, ...host } = createHost(options);
+  return host;
+}
+
+function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const { runtime } = options;
+  const managedControl = () =>
+    options.nativeRecipes && !options.assistant?.ai
+      ? (options.managedLocalModel ?? desktopManagedLocalModel())
+      : null;
+  // The same hosts that can use a downloaded model can use the Mac's own.
+  const builtIn =
+    options.nativeRecipes && !options.assistant?.ai
+      ? createBuiltInModel(
+          options.builtInModel ?? createAppleFoundationModelsProvider(),
+        )
+      : null;
+  const isBuiltIn = (target?: CookbookManagedTarget) =>
+    target?.id === BUILT_IN_MODEL.id;
+  /** The one on-device provider a saved choice names; never a substitute. */
+  const onDeviceProvider = async (target: CookbookManagedTarget) => {
+    const { id, revision } = target;
+    const provider = isBuiltIn(target)
+      ? await builtIn?.selected(id, revision)
+      : await managedControl()?.selected(id, revision);
+    return provider?.target.id === id &&
+      provider.target.kind === (isBuiltIn(target) ? 'system' : 'managed')
+      ? provider
+      : null;
+  };
+  /** Once the choice has changed, free the downloaded model it left running. */
+  const freeUnchosenModel = async (tenantId: string, userId: string) => {
+    const control = managedControl();
+    if (!control?.unload) return;
+    // The saved choice stands whatever happens here: a model still running is
+    // stopped at quit.
+    try {
+      const { managedTarget } = await readCookbookEngineBinding(
+        await runtime.database(),
+        tenantId,
+        userId,
+      );
+      // Not awaited: an answer in progress ends first.
+      control.unload(managedTarget?.id).catch(() => {});
+    } catch {}
+  };
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   const history = options.nativeRecipes?.workbook?.history;
+  const help = readProductHelp();
+  const helpSearch = help && helpTool(help);
   registerPermissionDefinitions([
+    ...(help
+      ? [
+          {
+            slug: HELP_PERMISSION,
+            category: 'app',
+            name: 'Look things up in Help',
+            description: 'Search this app’s Help to answer how to use it',
+          },
+        ]
+      : []),
     ...INFERENCE_PERMISSION_DEFINITIONS,
+    {
+      slug: QA_PERMISSION,
+      category: 'app',
+      name: 'Local QA reports',
+      description:
+        'Explicitly inspect and export safe local QA bookmarks while enabled',
+    },
     ...(history ? [history.permission, history.readPermission] : []),
     {
       slug: 'app.approvals',
@@ -421,6 +678,20 @@ export function createCookbookHost(options: CookbookHostOptions) {
         'Read the existing owner continuation outcome under the original tool scope',
     },
     {
+      slug: 'app.waiting',
+      category: 'app',
+      name: 'Raise decisions for the owner',
+      description:
+        'Raise a decision for the owner, and read the outcome of the ones you raised. Answering stays with the owner in the app',
+    },
+    {
+      slug: DOCUMENTS_PERMISSION,
+      category: 'app',
+      name: 'Read the documents you added',
+      description:
+        'Find and read documents with your AI. An online AI reads only the ones you let it read',
+    },
+    {
       slug: PLUGIN_PERMISSION,
       category: 'app',
       name: 'Use the app with your own AI',
@@ -428,6 +699,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         'Delegate the current enabled app tool surface to a local AI client; destructive calls still require owner approval',
     },
   ]);
+  const qa = createCookbookQa(runtime);
   const preferenceStore = async () =>
     createPreferenceStore({ db: await runtime.database() });
   const readInferenceDefaults = async () =>
@@ -464,7 +736,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
             )
             .digest('hex')
         : undefined;
-    return { selection, revision };
+    return { selection, revision, choices: snapshot?.choices };
   };
   const localChoiceRevision = (principal: {
     tenantId: string;
@@ -473,6 +745,51 @@ export function createCookbookHost(options: CookbookHostOptions) {
     withTenant(
       { tenantId: principal.tenantId, userId: principal.userId },
       async () => (await resolveLocalChoice(principal)).revision,
+    );
+  const nativeEngine = async (principal: {
+    tenantId: string;
+    userId: string;
+  }) => {
+    const binding = await readCookbookEngineBinding(
+      await runtime.database(),
+      principal.tenantId,
+      principal.userId,
+    );
+    if (
+      binding.engine === 'api' &&
+      !binding.managedTarget &&
+      binding.localRevision !== (await localChoiceRevision(principal))
+    )
+      return null;
+    return binding;
+  };
+  const serviceOf = (
+    choices: Parameters<typeof connectionMatchesService>[1],
+  ): AssistantService => ({
+    provider: choices.provider,
+    accepts: (connection) => connectionMatchesService(connection, choices),
+  });
+  /** Set while the assistant brings the chosen service's own connection. */
+  const broughtConnection = new AsyncLocalStorage<true>();
+  const connectionFor = (
+    choices: Parameters<typeof connectionMatchesService>[1],
+  ) => {
+    try {
+      return configuredServiceConnection(serviceOf(choices))?.connection;
+    } catch {
+      return undefined; // Nothing is configured.
+    }
+  };
+  /** The assistant on the configured connection of the service on screen. */
+  const chosenAssistantAI = (context: AssistantRequestContext) =>
+    broughtConnection.run(true, () =>
+      configuredAssistantAI(context, async () => {
+        const { tenantId, userId } = context.principal;
+        const { choices } = await withTenant({ tenantId, userId }, () =>
+          resolveLocalChoice({ tenantId, userId }),
+        );
+        return choices && serviceOf(choices);
+      }),
     );
   const readLocalSelection: ReturnType<
     typeof createCookbookLocalSelection
@@ -485,17 +802,44 @@ export function createCookbookHost(options: CookbookHostOptions) {
     )
       return undefined;
     const probing = allowUnselectedApiProbe.getStore();
-    const { localRevision } = probing
+    const { localRevision, managedTarget, stopped } = probing
       ? {}
       : await readCookbookEngineBinding(
           await runtime.database(),
           principal.tenantId,
           principal.userId,
         );
-    const { selection, revision } = await resolveLocalChoice(principal);
+    // "Stop using this" holds for every caller: a job, an import or a record's
+    // own AI action may not fall back to a key that is still saved.
+    if (stopped) return { mode: 'off' };
+    if (managedTarget) return { mode: 'local' };
+    const { selection, revision, choices } =
+      await resolveLocalChoice(principal);
+    // A key answers only for the service the person sees named, whether it is
+    // stored or comes with the process's own connection.
+    if (!selection && choices) {
+      const { user } = await inference.userResolver().resolveBindings();
+      const configured =
+        (user as { hasApiKey?: boolean } | undefined)?.hasApiKey ||
+        broughtConnection.getStore()
+          ? undefined
+          : configuredAiProvider();
+      if (
+        !apiKeyMatchesService(user, choices) ||
+        (configured && !connectionMatchesService(configured, choices))
+      )
+        return { mode: 'local' };
+    }
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
     if (localRevision && localRevision !== revision) return { mode: 'local' };
+    if (
+      options.nativeRecipes &&
+      !probing &&
+      !localRevision &&
+      selection?.mode === 'local'
+    )
+      return { mode: 'local' };
     if (
       options.nativeRecipes &&
       selection?.mode === 'local' &&
@@ -517,7 +861,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     }
     return selection;
   };
-  const inference = createInferenceSettingsHost({
+  const inference: InferenceSettingsHost = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
     readLocalSelection,
@@ -526,10 +870,110 @@ export function createCookbookHost(options: CookbookHostOptions) {
     applicationScope: () => true,
   });
   inference.install();
-  const inferenceSettings = createInferenceSettingsController({
+  const settingsController = createInferenceSettingsController({
     host: inference,
     preferenceStore,
   });
+  /** One API key change in one transaction; `use` also makes it the AI in use. */
+  const saveApiKey = async (
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+    use: boolean,
+  ) => {
+    const { userId, tenantId } = session;
+    const allowed = !!userId && (await isOwner(tenantId, userId));
+    const state = use && allowed ? (await ready()).state : undefined;
+    const database = await runtime.database();
+    const result = await saveApiKeyChoice({
+      session: allowed ? session : { ...session, can: () => false },
+      change,
+      resolver: inference.userResolver(),
+      // Its assistant names the exact model to the person before it answers.
+      needsModel: !!options.nativeRecipes && !options.assistant?.ai,
+      transaction: (work) =>
+        withEmbeddedWriteTransaction(database, true, (tx) =>
+          work({
+            resolver: createInferenceSettingsHost({
+              database: async () => tx,
+              masterKeyProvider: () => runtime.secretMasterKey(),
+              overrides: () => ({ db: tx }),
+            }).userResolver(),
+            preferences: createPreferenceStore({ db: tx }),
+            ...(state && userId
+              ? {
+                  select: () =>
+                    state.select(tenantId, userId, 'api', undefined, tx),
+                }
+              : {}),
+          }),
+        ),
+    });
+    if (result.ok && userId) await freeUnchosenModel(tenantId, userId);
+    return result;
+  };
+  const inferenceSettings: ApiKeySettingsController = {
+    ...settingsController,
+    connectKey: (session, change) => saveApiKey(session, change, true),
+    listModels: async (session, change) =>
+      listApiKeyModels({
+        session:
+          session.userId && (await isOwner(session.tenantId, session.userId))
+            ? session
+            : { ...session, can: () => false },
+        change,
+        resolver: inference.userResolver(),
+      }),
+    saveDefaults: async (session, change) =>
+      (await refuseServiceWithoutKey({
+        change,
+        saved: (await readInferenceDefaults()).choices,
+        stored: async () =>
+          (
+            await inference.userResolver().resolveBindings()
+          ).user,
+        // A native host never answers with the process's own connection.
+        configured: () =>
+          options.nativeRecipes ? undefined : connectionFor(change),
+        translate: session.translate,
+      })) ?? settingsController.saveDefaults(session, change),
+    // The service named on screen follows the key: there is one stored key.
+    saveKey: async (session, change: ApiKeyChange) => {
+      const together = settingsController.canCustomize(session)
+        ? apiKeyWithService(change, (await readInferenceDefaults()).choices)
+        : null;
+      if (!together)
+        return settingsController.saveKey(session, {
+          ...change,
+          key: change.key ?? '',
+        });
+      // A service chosen with its key answers where the local AI did; another
+      // AI in use stays the one in use.
+      const { engine } =
+        change.mode === 'byo' && session.userId
+          ? await readCookbookEngineBinding(
+              await runtime.database(),
+              session.tenantId,
+              session.userId,
+            )
+          : { engine: null };
+      return saveApiKey(session, together, engine === 'api');
+    },
+    load: async (session, by) => {
+      const page = await settingsController.load(session, by);
+      const { user } = await inference
+        .userResolver()
+        .resolveBindings()
+        .catch(() => ({ user: undefined }));
+      return {
+        ...page,
+        defaults: {
+          ...page.defaults,
+          keySet:
+            page.defaults.keySet && apiKeyMatchesService(user, page.defaults),
+        },
+      };
+    },
+  };
   const cli = options.cli ?? createAgentCliService();
   let connection: ChatGPTPlanConnection;
   let current: Awaited<ReturnType<typeof initialize>>;
@@ -613,6 +1057,51 @@ export function createCookbookHost(options: CookbookHostOptions) {
     !!tenantId &&
     !!id &&
     isApprovalOwner(await runtime.database(), { tenantId, id });
+  // Document intake: PDF text, kept on this machine. Owner session only.
+  const intake = createCookbookIntake({
+    database: () => runtime.database(),
+    // Ingestion authorizes inside its own transactions, where only the handed
+    // executor may be read.
+    isOwner: async (tenantId, id, tx) =>
+      !!tenantId &&
+      !!id &&
+      isApprovalOwner(tx ?? (await runtime.database()), { tenantId, id }),
+    assetsDirectory: async () => (await runtime.localRuntime()).paths.assets,
+    ...(options.intake?.now ? { now: options.intake.now } : {}),
+    ...(options.intake?.adapter ? { adapter: options.intake.adapter } : {}),
+    ...(options.intake?.recognizePages
+      ? { recognizePages: options.intake.recognizePages }
+      : {}),
+  });
+  const currentModelOwner = async (principal: {
+    userId: string;
+    tenantId: string;
+  }) =>
+    (await isOwner(principal.tenantId, principal.userId)) &&
+    (
+      await (
+        await PermissionResolver.create({ db: await runtime.database() })
+      ).resolvePermissions(principal.userId, principal.tenantId)
+    ).permissions.has('inference.customize');
+  const canManageModel = async (
+    event: RequestEvent,
+    principal: { userId: string; tenantId: string },
+  ) =>
+    !event.request.signal.aborted &&
+    (await managedDesktopSession(runtime, event, principal)) &&
+    (await currentModelOwner(principal));
+
+  /**
+   * May the model on this computer answer this turn? A workflow step runs in
+   * the background, on a request only this host makes, for a run its owner
+   * started from that desktop session: it is held to the ownership, not to a
+   * browser session it cannot have.
+   */
+  const mayUseModel = async (context: AssistantRequestContext) =>
+    workflowSteps.has(context.event.request)
+      ? !context.event.request.signal.aborted &&
+        (await currentModelOwner(context.principal))
+      : canManageModel(context.event as RequestEvent, context.principal);
 
   async function initialize() {
     await runtime.init();
@@ -660,6 +1149,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const authority = new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
       (actor) => isApprovalOwner(db, actor),
+      Date.now,
+      // The owner answers when they get to it. A change that no longer fits the
+      // app by then is refused when it runs, not by a clock.
+      { ttlMs: APPROVAL_LIFETIME_MS },
     );
     const preferences = createPrebuiltComponentsPreference({
       store: createPreferenceStore({ db }),
@@ -688,7 +1181,22 @@ export function createCookbookHost(options: CookbookHostOptions) {
       const action = record.context.workflowAction as
         | Record<string, unknown>
         | undefined;
-      if (!action) return {};
+      if (!action) {
+        if (typeof record.context.threadId !== 'string') return {};
+        // Proposed in a conversation: only the same person's may be replayed.
+        const user = await (await UserCollection.create({ db })).get({
+          id: record.requestedBy,
+        });
+        const asked = record.context.principal as
+          | Record<string, unknown>
+          | undefined;
+        if (!user?.profileId || asked?.profileId !== user.profileId)
+          throw new Error('Saved conversation principal changed');
+        return {
+          threadId: record.context.threadId,
+          profileId: user.profileId,
+        };
+      }
       if (
         action.application !== (options.application ?? options.packageName) ||
         typeof action.runId !== 'string' ||
@@ -806,6 +1314,21 @@ export function createCookbookHost(options: CookbookHostOptions) {
       },
       model: async (record) =>
         executeSaved(record, async (run) => {
+          if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
+            const setup = (
+              await setupTools({
+                principal: {
+                  userId: record.requestedBy,
+                  tenantId: record.tenantId,
+                  permissions: [...run.permissions],
+                },
+              })
+            ).find(({ slug }) => slug === record.tool);
+            if (!setup) throw new Error('Approved tool is no longer offered');
+            return setup.execute({ run, args: record.args } as Parameters<
+              PrincipalTool['execute']
+            >[0]);
+          }
           const offered =
             record.context.pluginMode === true || record.context.threadId
               ? (
@@ -821,6 +1344,20 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   })
                 ).find((t) => t.tool.slug === record.tool)?.tool;
           if (!offered) throw new Error('Approved tool is no longer offered');
+          if (
+            typeof record.context.replaces === 'string' &&
+            record.context.replaces !==
+              (await replacedValues(
+                {
+                  tenantId: record.tenantId,
+                  userId: record.requestedBy,
+                  permissions: [...run.permissions],
+                },
+                record.tool,
+                record.args,
+              ))
+          )
+            throw new Error('The record changed after this was asked for');
           return invokeManifestTool(run, offered, record.args, {
             db: run.context.database ?? runtime.databaseConfig(),
           });
@@ -874,6 +1411,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
             ).resolvePermissions(c.userId, c.tenantId)
           ).permissions
         : new Set();
+    let onboarding:
+      | Awaited<ReturnType<typeof createCookbookOnboarding>>
+      | undefined;
     const service = createCookbookToolService({
       ...(admitComposition ? { admitComposition } : {}),
       ...(options.activation ? { activation: options.activation() } : {}),
@@ -882,6 +1422,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
           c.tenantId ? editors.get(c.tenantId) : undefined,
       },
       catalog: app.catalog,
+      compositionIdentity: app.compositionIdentity,
+      resolveTemplate: async (id, context) => {
+        if (!onboarding || !context.tenantId || !context.userId) return null;
+        return onboarding.resolveProposal(
+          { tenantId: context.tenantId, userId: context.userId },
+          id,
+        );
+      },
       engineFor: state.engineFor,
       isOwner: (c) => isOwner(c.tenantId, c.userId),
       can: async (c, slug) => (await livePermissions(c)).has(slug),
@@ -890,6 +1438,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
         return new Set(slugs.filter((slug) => held.has(slug)));
       },
       approvals: continuations.adapter('cookbook'),
+      // A change proposed in a conversation, by an on-device model, always
+      // waits for the owner. A workflow run keeps its own review setting.
+      requiresApproval: (_tool, c) => !!c.threadId && !c.workflowAction,
       previewBeforeApply: async (context) => {
         if (context.workflowAction && context.userId && context.tenantId) {
           // The run's pinned setting, captured when it started.
@@ -961,10 +1512,141 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
     setCookbookToolService(service);
     setRuntimeExposureGate(gate);
-    const onboarding = options.onboarding
+    const workbookRevision = async (actor: {
+      tenantId: string;
+      userId: string;
+      permissions?: readonly string[];
+    }) => {
+      if (
+        options.assistant?.ai ||
+        !actor.permissions?.includes('inference.customize')
+      )
+        return false;
+      if (!(await isOwner(actor.tenantId, actor.userId))) return false;
+      const { permissions } = await (
+        await PermissionResolver.create({ db })
+      ).resolvePermissions(actor.userId, actor.tenantId);
+      return permissions.has('inference.customize');
+    };
+    const workbookContext = async (
+      event: RequestEvent | undefined,
+      actor: Parameters<typeof workbookRevision>[0],
+    ): Promise<AssistantRequestContext | null> => {
+      if (!event?.request) return null;
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      if (
+        !principal ||
+        principal.userId !== actor.userId ||
+        principal.tenantId !== actor.tenantId ||
+        !(await workbookRevision(actor))
+      )
+        return null;
+      return { event, principal };
+    };
+    onboarding = options.onboarding
       ? await createCookbookOnboarding({
           db,
           catalog: app.catalog,
+          compositionIdentity: app.compositionIdentity,
+          ...(workbookImport
+            ? {
+                aiConfigured: async (event: RequestEvent): Promise<boolean> => {
+                  const response: Response = await connectAi.GET({
+                    ...event,
+                    request: new Request(event.url, {
+                      headers: event.request.headers,
+                      signal: event.request.signal,
+                    }),
+                  });
+                  return (
+                    response.ok && (await response.json()).configured === true
+                  );
+                },
+                workbookRevisionAvailable: async (actor, event) => {
+                  try {
+                    const context = await workbookContext(event, actor);
+                    return (
+                      !!context &&
+                      !!(await nativeTextRoute(context, 'best', true))
+                    );
+                  } catch {
+                    return false;
+                  }
+                },
+                workbookRevisionUnavailableReason: async (actor) => {
+                  if (!(await workbookRevision(actor))) return null;
+                  const binding = await readCookbookEngineBinding(
+                    db,
+                    actor.tenantId,
+                    actor.userId,
+                  );
+                  if (
+                    binding.engine === 'claude-code' ||
+                    binding.engine === 'codex'
+                  )
+                    return 'cli_unsupported' as const;
+                  return binding.engine
+                    ? ('engine_unavailable' as const)
+                    : null;
+                },
+                workbookRevisionGrant: async (event, actor) => {
+                  try {
+                    const context = await workbookContext(event, actor);
+                    if (!context) return null;
+                    const route = await nativeTextRoute(context, 'best', true);
+                    if (!route) return null;
+                    const ai = route.managed
+                      ? managedAI(context, route)
+                      : route.api
+                        ? await route.api.connect()
+                        : await createChatGPTAssistantAI({
+                            connection: await chatgpt(),
+                            model: route.selection.model,
+                            toolNamespace: {
+                              name: 'smrt_app',
+                              description: 'Work with this app',
+                            },
+                          });
+                    const current = await nativeTextRoute(
+                      context,
+                      'best',
+                      true,
+                    );
+                    if (
+                      current?.revision !== route.revision ||
+                      !(await workbookRevision(actor))
+                    )
+                      return null;
+                    return {
+                      revision: route.revision,
+                      ai,
+                      format: route.format,
+                      destination: route.destination,
+                      ...(route.managed
+                        ? {
+                            maxInputBytes: isBuiltIn(route.managed)
+                              ? BUILT_IN_LIMITS.inputBytes
+                              : MANAGED_INPUT_BYTES,
+                            maxOutputTokens: isBuiltIn(route.managed)
+                              ? BUILT_IN_LIMITS.outputTokens
+                              : MANAGED_OUTPUT_TOKENS,
+                          }
+                        : {}),
+                    };
+                  } catch {
+                    return null;
+                  }
+                },
+                workbookSource: (
+                  actor: { tenantId: string; userId: string },
+                  uploadId: string,
+                ) =>
+                  workbookImport.compositionSource(
+                    { tenantId: actor.tenantId, actorId: actor.userId },
+                    uploadId,
+                  ),
+              }
+            : {}),
           authorize: async (event) => {
             const p = resolveAssistantPrincipalFromLocals(event.locals);
             return p && (await isOwner(p.tenantId, p.userId))
@@ -1004,6 +1686,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   ...actor,
                   surface: 'mcp',
                   initialSetup,
+                  requireTemplatePreview: true,
                 }),
             );
           },
@@ -1251,14 +1934,34 @@ export function createCookbookHost(options: CookbookHostOptions) {
     disposeWorkflowRuns = workflowRuns.dispose;
     // Claim fencing: a workflow step's every save and reservation proves the
     // worker still holds its job (smrt-workflows).
-    taskRunner = new TaskRunner({
-      concurrency: 1,
-      queues: ['default'],
-      retention: false,
-      claimFencing: true,
-    });
-    await taskRunner.initialize(db);
-    await taskRunner.start();
+    // Registered before any runner starts (smrt-jobs closes registration then).
+    intake.registerHandler();
+    try {
+      taskRunner = new TaskRunner({
+        concurrency: 1,
+        queues: ['default'],
+        retention: false,
+        claimFencing: true,
+      });
+      await taskRunner.initialize(db);
+      await taskRunner.start();
+      // The `ingestion` queue has a runner of its own: a long extraction must
+      // not hold up the default queue, nor the default queue an extraction.
+      await intake.start(db, options.intake?.maintenanceMs);
+    } catch (error) {
+      // The registry is process-wide: a failed init must not leave a handler
+      // that points at this host's database.
+      try {
+        await intake.stop();
+        await taskRunner?.stop();
+        // Stopped here; shutdown has nothing left to stop.
+        taskRunner = undefined;
+      } catch {
+        // Keep the original failure; release below retries what it can.
+      }
+      intake.release();
+      throw error;
+    }
     return {
       ...app,
       admitComposition,
@@ -1276,6 +1979,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
   }
   let shutdownPromise: Promise<void> | undefined;
   let stopped = false;
+  let retired = false;
   const shutdown = () =>
     (shutdownPromise ??= (async () => {
       // Adapter-node emits its lifecycle event after HTTP connections close.
@@ -1288,10 +1992,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
         // partially-started resources without reporting the same error twice.
       }
       try {
+        await intake.stop();
         await taskRunner?.stop();
       } finally {
         stopped = true;
+        try {
+          intake.release();
+        } catch {
+          // A runner is still draining; the process is shutting down anyway.
+        }
         disposeWorkflowRuns?.();
+        // The desktop's model control outlives a host that is only replaced.
+        if (!retired) await managedControl()?.stop();
       }
     })());
   const onShutdown = () => {
@@ -1305,7 +2017,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const ready = () => {
     if (stopped || (!starting && shutdownPromise))
       return Promise.reject(new Error('Cookbook host is shutting down'));
-    starting ??= initialize().then((value) => (current = value));
+    starting ??= Promise.resolve(after)
+      .then(initialize)
+      .then((value) => (current = value));
     return starting;
   };
   const recipeSurfaces = options.nativeRecipes
@@ -1315,17 +2029,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
         installed: options.nativeRecipes,
       })
     : undefined;
-  const workbookImport = recipeSurfaces?.workbookOwner
-    ? createWorkbookApply(recipeSurfaces.workbookOwner, async (owner, tx) => {
-        const { onboarding } = await ready();
-        return (
-          (await onboarding?.isFinished(
-            { tenantId: owner.tenantId, userId: owner.actorId },
-            tx,
-          )) === true
-        );
-      })
-    : undefined;
+  const workbookImport: ReturnType<typeof createWorkbookApply> | undefined =
+    recipeSurfaces?.workbookOwner
+      ? createWorkbookApply(
+          recipeSurfaces.workbookOwner,
+          async (owner, tx) => {
+            const { onboarding } = await ready();
+            return (
+              (await onboarding?.isFinished(
+                { tenantId: owner.tenantId, userId: owner.actorId },
+                tx,
+              )) === true
+            );
+          },
+          async (inspection) =>
+            adviseWorkbook(inspection, (await ready()).catalog).mappingHints,
+        )
+      : undefined;
   const publishedDefinitions = new Map<
     string,
     AppModelSnapshot['webDefinitions']
@@ -1449,7 +2169,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const apiStatus = async (context: AssistantRequestContext) => {
     if (options.assistant?.ai) return { configured: true };
     try {
-      await configuredAssistantAI(context);
+      if (options.nativeRecipes) {
+        const api = await prepareAssistantApiTarget(context);
+        if (!exactNativeApiTarget(api)) return { configured: false };
+        await api.connect();
+      } else await chosenAssistantAI(context);
       return { configured: true };
     } catch {
       return { configured: false };
@@ -1641,6 +2365,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
   };
   /** Host-mounted read-only assistant tools (stock levels), for catalog hints. */
   const readOnlyExtras = new WeakSet<object>();
+  /** Recipe operations, with the input each one accepts. */
+  const recipeOperations = new WeakMap<object, OperationSchema>();
   const readOnlyExtra = (tool: PrincipalTool): PrincipalTool => {
     readOnlyExtras.add(tool);
     return tool;
@@ -1707,7 +2433,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           )
         )
           continue;
-        tools.push({
+        const tool: PrincipalTool = {
           slug,
           aiTool: {
             type: 'function',
@@ -1738,7 +2464,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
               arguments: args,
             });
           },
-        });
+        };
+        recipeOperations.set(
+          tool,
+          operation.inputSchema as unknown as OperationSchema,
+        );
+        tools.push(operation.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
       // Read-only stock levels over the approved Stock levels projection.
       const levels = await recipeSurfaces.stockLevels(principal);
@@ -1823,7 +2554,254 @@ export function createCookbookHost(options: CookbookHostOptions) {
         },
       });
     }
+    // Raise, list and read decisions for the owner. Answering is not a tool.
+    if (await isOwner(context.principal.tenantId, context.principal.userId)) {
+      for (const spec of WAITING_TOOLS) {
+        const name = spec.name;
+        const tool: PrincipalTool = {
+          slug: 'app.waiting',
+          aiTool: {
+            type: 'function',
+            function: {
+              name,
+              description: spec.description,
+              parameters: spec.inputSchema,
+            },
+          },
+          execute: async ({ run, args }) => {
+            run.assertToolAllowed('app.waiting');
+            if (
+              !run.context.userId ||
+              !run.context.tenantId ||
+              run.context.userId !== context.principal.userId ||
+              run.context.tenantId !== context.principal.tenantId
+            )
+              throw new Error('Waiting principal changed');
+            return runWaitingTool(
+              questions,
+              name,
+              { tenantId: run.context.tenantId, userId: run.context.userId },
+              {
+                surface: 'assistant',
+                // Server-set by the chat turn; absent means no read-back.
+                ...(typeof run.bindingMetadata?.threadId === 'string'
+                  ? { threadId: run.bindingMetadata.threadId }
+                  : {}),
+              },
+              args as Record<string, unknown>,
+            );
+          },
+        };
+        tools.push(spec.effect === 'read' ? readOnlyExtra(tool) : tool);
+      }
+    }
+    // Planning a change needs no Help, and one more tool distracts a small model.
+    if (
+      helpSearch &&
+      !workflow &&
+      context.principal.permissions?.includes(HELP_PERMISSION)
+    ) {
+      const { name, description, parameters, execute } = helpSearch;
+      tools.push(
+        readOnlyExtra({
+          slug: HELP_PERMISSION,
+          aiTool: {
+            type: 'function',
+            function: { name, description, parameters },
+          },
+          execute: async ({ run, args }) => {
+            run.assertToolAllowed(HELP_PERMISSION);
+            return execute(args);
+          },
+        }),
+      );
+    }
+    if (
+      context.principal.permissions?.includes(DOCUMENTS_PERMISSION) &&
+      (await isOwner(context.principal.tenantId, context.principal.userId))
+    )
+      for (const { name, description, inputSchema } of DOCUMENT_TOOLS)
+        tools.push(
+          readOnlyExtra({
+            slug: DOCUMENTS_PERMISSION,
+            aiTool: {
+              type: 'function',
+              function: { name, description, parameters: inputSchema },
+            },
+            execute: async ({ run, args }) => {
+              run.assertToolAllowed(DOCUMENTS_PERMISSION);
+              await run.assertOperation('app', 'documents');
+              const { userId, tenantId } = context.principal;
+              if (
+                run.context.userId !== userId ||
+                run.context.tenantId !== tenantId
+              )
+                throw new Error('Documents principal changed');
+              const request = context.event?.request;
+              const offDevice = leavesComputer(request);
+              const found = await documents.run(
+                name,
+                { tenantId, userId },
+                args as Record<string, unknown>,
+                offDevice,
+              );
+              if (request && !offDevice)
+                noteDocuments(
+                  request,
+                  Array.isArray(found.documents)
+                    ? found.documents.map(({ id }) => String(id))
+                    : [String(found.id)],
+                );
+              return found;
+            },
+          }),
+        );
+    const records = await recordLookups(context);
+    tools.push(...records.tools.map(readOnlyExtra));
+    if (!workflow)
+      tools.push(
+        ...(await setupTools(context)).filter(
+          ({ slug }) => !tools.some((tool) => tool.slug === slug),
+        ),
+      );
     return tools;
+  };
+  /** Adding a product or supplier: always held for the owner, on any AI. */
+  const setupTools = async (context: {
+    principal: Pick<
+      AssistantRequestContext['principal'],
+      'userId' | 'tenantId' | 'permissions'
+    >;
+    event?: AssistantRequestContext['event'];
+  }): Promise<PrincipalTool[]> => {
+    const { userId, tenantId } = context.principal;
+    if (!recipeSurfaces || !(await isOwner(tenantId, userId))) return [];
+    const surfaces = recipeSurfaces;
+    const offered = await surfaces.setupTools({
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions:
+        context.principal.permissions ??
+        (context.event?.locals as SmrtRuntimeLocals | undefined)?.permissions ??
+        [],
+    });
+    return offered.map(({ recipeId, operation }) => {
+      const slug = operation.permission;
+      const tool: PrincipalTool = {
+        slug,
+        aiTool: {
+          type: 'function',
+          function: {
+            name: operation.tool,
+            description: operation.description,
+            parameters: operation.inputSchema as unknown as Record<
+              string,
+              unknown
+            >,
+          },
+        },
+        execute: async ({ run, args }) => {
+          run.assertToolAllowed(slug);
+          if (
+            run.context.userId !== userId ||
+            run.context.tenantId !== tenantId
+          )
+            throw new Error('Setup principal changed');
+          return surfaces.invokeSetup(
+            { userId, tenantId },
+            recipeId,
+            operation.name,
+            args as Record<string, unknown>,
+          );
+        },
+      };
+      recipeOperations.set(tool, operation.inputSchema);
+      return tool;
+    });
+  };
+  /** Lookups and reports over every list this person's pages show. */
+  const recordLookups = async (context: {
+    principal: Pick<
+      AssistantRequestContext['principal'],
+      'userId' | 'tenantId' | 'permissions'
+    >;
+    event?: AssistantRequestContext['event'];
+  }) => {
+    const { userId, tenantId } = context.principal;
+    const permissions = [
+      ...(context.principal.permissions ??
+        (context.event?.locals as SmrtRuntimeLocals | undefined)?.permissions ??
+        []),
+    ];
+    const host = await ready();
+    const document = host.state.engineFor({ tenantId })?.cookbook();
+    if (!document) return { tools: [], reads: [], requires: [] };
+    const shell = buildCookbookShell({
+      cookbook: document,
+      catalog: host.catalog,
+    });
+    const reads = (await manifest(tenantId, userId, permissions)).filter(
+      ({ action }) => action === 'read',
+    );
+    const locals = {
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions,
+    };
+    const sources = await createRecordSources({
+      readers: recipeSurfaces
+        ? { ...recipeSurfaces, recordNames: (ids) => recordNames(ids, locals) }
+        : undefined,
+      lists: reads.map((tool) => ({
+        tool,
+        label:
+          modelPlacement(shell, tool.qualifiedName ?? tool.className)?.entry
+            .label ?? tool.collection.replaceAll('_', ' '),
+      })),
+      isHidden: (model, field) => {
+        const exposure = ObjectRegistry.getExposureModel(model);
+        return isFieldHidden(
+          document,
+          host.catalog.recipes,
+          new Set([
+            model,
+            ...(exposure?.qualifiedName ? [exposure.qualifiedName] : []),
+            ...(exposure?.replacedQualifiedNames ?? []),
+          ]),
+          field,
+        );
+      },
+      db: runtime.databaseConfig(),
+    })(locals);
+    return {
+      tools: createRecordTools(sources).map(
+        (tool): PrincipalTool => ({
+          ...tool,
+          execute: async (input) => {
+            const { run } = input;
+            if (
+              run.context.userId !== userId ||
+              run.context.tenantId !== tenantId
+            )
+              throw new Error('Lookup principal changed');
+            return tool.execute(input);
+          },
+        }),
+      ),
+      reads: reads.map(({ slug }) => slug),
+      /** What a delegated token must keep for these lookups to answer. */
+      requires: [
+        ...reads.map(({ slug }) => slug),
+        ...((await recipeSurfaces?.readableLists(locals)) ?? []).map(
+          ({ permission }) => permission,
+        ),
+        ...(history && permissions.includes(history.readPermission.slug)
+          ? [history.readPermission.slug]
+          : []),
+      ],
+    };
   };
   const approvalOutcome = async (caller: McpAppPrincipal, id: string) => {
     if (!caller.id || !caller.tenantId)
@@ -1858,6 +2836,22 @@ export function createCookbookHost(options: CookbookHostOptions) {
         )
         .map((t) => t.slug),
       ...(await extra(context)).map((t) => t.slug),
+    ];
+  };
+  /** The read permissions behind the stock and record lookups an owner holds. */
+  const lookupPermissions = async (principal: {
+    tenantId: string;
+    userId: string;
+    permissions: string[];
+  }) => {
+    const levels = await recipeSurfaces?.stockLevels({
+      tenantId: principal.tenantId,
+      actor: { id: principal.userId, type: 'user' },
+      permissions: principal.permissions,
+    });
+    return [
+      ...(levels?.requires ?? []),
+      ...(await recordLookups({ principal })).requires,
     ];
   };
   // Exactly the execution memo generation. Never key a fallback by its resolved model.
@@ -1897,22 +2891,872 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
   }
 
+  type NativeTextRoute = {
+    selection: AssistantModelSelection;
+    revision: string;
+    destination: {
+      provider: string;
+      model: string;
+      route: string;
+      offDevice: boolean;
+    };
+    format: 'json_schema' | 'json_object' | 'text';
+    api?: Awaited<ReturnType<typeof prepareAssistantApiTarget>>;
+    managed?: CookbookManagedTarget;
+  };
+  const nativeTextRoutes = new WeakMap<Request, NativeTextRoute>();
+
+  function exactNativeApiTarget(
+    api: Awaited<ReturnType<typeof prepareAssistantApiTarget>>,
+  ) {
+    const { provider, model, baseUrl, source } = api.target;
+    if (
+      !api.bound ||
+      api.target.kind !== 'single' ||
+      !provider ||
+      !model ||
+      !baseUrl ||
+      !source ||
+      source === 'app' ||
+      provider === 'chatgpt-plan' ||
+      provider === 'claude-cli'
+    )
+      return null;
+    return { provider, model, baseUrl, source };
+  }
+
+  async function nativeTextRoute(
+    context: AssistantRequestContext,
+    tier: InferenceTier,
+    workbook = false,
+    /** A page load: do not wait for the Mac's AI to answer its check. */
+    glance = false,
+  ): Promise<NativeTextRoute | null> {
+    const binding = await nativeEngine(context.principal);
+    const engine = binding?.engine;
+    if (!engine) return null;
+    const effort = resolveEngineEffort({ tier });
+    const result = (
+      provider: string,
+      model: string,
+      route: string,
+      offDevice: boolean,
+      identity: readonly unknown[],
+      format: NativeTextRoute['format'] = 'text',
+    ): NativeTextRoute => ({
+      selection: { engine, tier, model, ...(effort ? { effort } : {}) },
+      revision: createHash('sha256')
+        .update(
+          JSON.stringify([
+            engine,
+            provider,
+            model,
+            route,
+            offDevice,
+            ...identity,
+          ]),
+        )
+        .digest('hex'),
+      destination: { provider, model, route, offDevice },
+      format,
+    });
+    if (engine === 'api') {
+      if (binding.managedTarget) {
+        const { id, revision } = binding.managedTarget;
+        if (!(await mayUseModel(context))) return null;
+        const provider =
+          glance && isBuiltIn(binding.managedTarget)
+            ? builtIn?.glance(id, revision)
+            : await onDeviceProvider(binding.managedTarget);
+        return provider
+          ? {
+              ...result(
+                provider.target.label,
+                id,
+                'Private on-device model',
+                false,
+                [id, revision],
+              ),
+              managed: { id, revision },
+            }
+          : null;
+      }
+      const api = await prepareAssistantApiTarget({
+        ...context,
+        selection: { engine, tier },
+      });
+      const target = exactNativeApiTarget(api);
+      if (!target) return null;
+      const { provider, model, baseUrl, source } = target;
+      const endpoint = new URL(baseUrl);
+      const pinnedOllama = source === 'local' && !!binding.localRevision;
+      const local = pinnedOllama && isLoopbackAddress(endpoint.hostname);
+      const format = pinnedOllama
+        ? 'json_schema'
+        : api.capabilities.source !== 'assumed' && api.capabilities.json
+          ? 'json_object'
+          : 'text';
+      return {
+        ...result(
+          provider,
+          model,
+          endpoint.origin,
+          !local,
+          [baseUrl, source, binding.localRevision],
+          format,
+        ),
+        api,
+      };
+    }
+    if (engine === 'chatgpt') {
+      const connection = await chatgpt();
+      const status = await connection.status();
+      if (!status.signedIn || status.signingIn) return null;
+      const selection = await engineSelection(engine, tier);
+      if (!selection.model) return null;
+      return result('ChatGPT', selection.model, 'ChatGPT subscription', true, [
+        status.account?.label,
+      ]);
+    }
+    // A workbook proposal needs a client of its own; a chat turn runs the
+    // terminal assistant itself, over this app's MCP endpoint only.
+    if (workbook) return null;
+    const selection = await engineSelection(engine, tier);
+    return selection.model
+      ? result(engine, selection.model, 'Terminal assistant', true, [
+          await (await ready()).state.engineGeneration(
+            context.principal.tenantId,
+            context.principal.userId,
+          ),
+        ])
+      : null;
+  }
+
+  /** Text only unless the chat passes the record tools it offers. */
+  function managedAI(
+    context: AssistantRequestContext,
+    route: NativeTextRoute,
+    records: Awaited<ReturnType<typeof recordTools>> = null,
+  ) {
+    const expected = route.managed;
+    if (!expected) throw unavailableNativeSelection();
+    return managedCookbookAI({
+      model: expected.id,
+      unavailable: unavailableNativeSelection,
+      ...(builtIn && isBuiltIn(expected)
+        ? {
+            unavailable: builtIn.unavailableNow,
+            limits: BUILT_IN_LIMITS,
+            tooLong: builtInTooLong,
+            failed: builtInFailure,
+          }
+        : { tooLong: localTooLong }),
+      ...(records
+        ? {
+            saved: savedFor(context),
+            tools: {
+              // The one tool for every list is as basic as a lookup.
+              isRead: (name: string) =>
+                records.reads.has(name) || name === 'lists_change',
+            },
+          }
+        : workflowSteps.has(context.event.request)
+          ? // A step is offered lookups only; it proposes its changes.
+            { tools: { isRead: () => true } }
+          : {}),
+      async selected() {
+        const control = managedControl();
+        const { id, revision } = expected;
+        const chosen = async () => {
+          const live = await nativeEngine(context.principal);
+          return (
+            live?.managedTarget?.id === id &&
+            live.managedTarget.revision === revision
+          );
+        };
+        // Asking for a model can move the memory to it, so check first too.
+        if (!(await chosen())) return null;
+        const provider = await onDeviceProvider(expected);
+        return provider &&
+          (await chosen()) &&
+          control === managedControl() &&
+          (await mayUseModel(context))
+          ? provider
+          : null;
+      },
+      async permitted() {
+        // The choice may have changed just as this answer started.
+        const { tenantId, userId } = context.principal;
+        await freeUnchosenModel(tenantId, userId);
+        return mayUseModel(context);
+      },
+    });
+  }
+
+  /** An on-device model that answers only: this Mac's built-in AI. */
+  const answersOnly = (context: AssistantRequestContext) =>
+    isBuiltIn(nativeTextRoutes.get(context.event.request)?.managed);
+
+  /** The owner's saved AI is a model server on this computer. */
+  const usesLocalServer = async (principal: {
+    tenantId: string;
+    userId: string;
+  }) => {
+    const { tenantId, userId } = principal;
+    const { engine, localRevision } = await readCookbookEngineBinding(
+      await runtime.database(),
+      tenantId,
+      userId,
+    );
+    if (engine !== 'api') return false;
+    if (localRevision) return true;
+    const { choices } = await withTenant({ tenantId, userId }, () =>
+      resolveLocalChoice({ tenantId, userId }),
+    );
+    return choices?.mode === 'local';
+  };
+  /**
+   * Turns that a model on this computer answers, downloaded here or on the
+   * owner's own server, set as each turn's AI is resolved. Saved approvals are
+   * replayed outside a turn, with every tool the owner is allowed.
+   */
+  const localTurns = new WeakSet<Request>();
+  /**
+   * Documents a turn on this computer read, kept with its answer: an online AI
+   * chosen later is not sent that answer unless the owner shared them all.
+   */
+  const documentsRead = new WeakMap<Request, Set<string>>();
+  const noteDocuments = (request: Request, ids: readonly string[]) => {
+    if (!ids.length) return;
+    const read = documentsRead.get(request) ?? new Set();
+    for (const id of ids) read.add(id);
+    documentsRead.set(request, read);
+  };
+  /** The grade of the model on this computer that the owner chose, if any. */
+  const localGrade = async (
+    principal: { tenantId: string; userId: string },
+    managedId?: string,
+  ): Promise<ModelGrade | null> => {
+    if (managedId) return gradeOf({ id: managedId });
+    const { choices } = await withTenant(principal, () =>
+      resolveLocalChoice(principal),
+    );
+    if (choices?.mode !== 'local' || !choices.model) return null;
+    return gradeOf({
+      weights: await ollamaWeights(
+        choices.baseUrl ?? COOKBOOK_OLLAMA_URL,
+        choices.model,
+      ),
+    });
+  };
+  /** Fixed for the turn, so its prompt and its approvals never disagree. */
+  const directByRequest = new WeakMap<Request, Promise<DirectChanges>>();
+  const directFor = ({
+    event,
+    principal,
+  }: AssistantRequestContext): Promise<DirectChanges> => {
+    let direct = directByRequest.get(event.request);
+    if (!direct) {
+      direct = (async () => {
+        const { settings } = await (await ready()).assistantSettings.read();
+        return directChanges(
+          settings.localAutonomy,
+          await localGrade(
+            { tenantId: principal.tenantId, userId: principal.userId },
+            nativeTextRoutes.get(event.request)?.managed?.id,
+          ).catch(() => null),
+        );
+      })();
+      directByRequest.set(event.request, direct);
+    }
+    return direct;
+  };
+  /** Whether what this turn's AI reads leaves the computer. Unknown means yes. */
+  const leavesComputer = (request?: Request) =>
+    !request ||
+    (nativeTextRoutes.get(request)?.destination.offDevice ??
+      !localTurns.has(request));
+
+  const recordToolsets = new WeakMap<
+    Request,
+    ReturnType<typeof loadRecordTools>
+  >();
+  /**
+   * What a model on this computer is offered: the owner's records, their recipes'
+   * operations, the lists and fields themselves, and everything else any AI
+   * here gets: recipes, templates, questions and workflow runs.
+   */
+  function recordTools(context: AssistantRequestContext) {
+    const { request } = context.event;
+    if (!localTurns.has(request)) return null;
+    let loaded = recordToolsets.get(request);
+    if (!loaded) {
+      loaded = loadRecordTools(context);
+      recordToolsets.set(request, loaded);
+    }
+    return loaded;
+  }
+  async function loadRecordTools(context: AssistantRequestContext) {
+    const manifestTools = await manifest(
+      context.principal.tenantId,
+      context.principal.userId,
+      context.principal.permissions ??
+        (context.event.locals as SmrtRuntimeLocals).permissions,
+    );
+    const direct = await directFor(context);
+    const every = await extra(context);
+    const extraTools = every.filter(
+      ({ slug }) =>
+        !slug.startsWith('app.') &&
+        !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(slug),
+    );
+    const reads = new Set([
+      ...manifestTools
+        .filter(({ action }) => action === 'read')
+        .map((tool) => manifestToolToAITool(tool, context.principal.tenantId))
+        .map((tool) => tool.function.name),
+      ...extraTools
+        .filter((tool) => readOnlyExtras.has(tool))
+        .map((tool) => tool.aiTool.function.name),
+    ]);
+    // One way to look things up: a small model picks better from fewer tools.
+    // The lists behind it stay permitted, because it reads through them.
+    const lookups = extraTools.some(({ slug }) => isRecordTool(slug));
+    const lists = await listTools(context);
+    if (lists.length) reads.add(lists[0].aiTool.function.name);
+    // These hold or ask in their own service. The app's own list and field
+    // tools stay out while `lists` does that work: they start a workflow run.
+    const own = every.filter(
+      (tool) =>
+        !extraTools.includes(tool) &&
+        !(
+          lists.length &&
+          (APP_TOOL_NAMES as readonly string[]).includes(tool.slug)
+        ),
+    );
+    return {
+      manifest: lookups
+        ? manifestTools.filter(({ action }) => action !== 'read')
+        : manifestTools,
+      extra: [
+        ...(lookups
+          ? extraTools.filter(
+              (tool) =>
+                isRecordTool(tool.slug) ||
+                tool.slug === DOCUMENTS_PERMISSION ||
+                !readOnlyExtras.has(tool),
+            )
+          : extraTools),
+        ...lists,
+        ...own,
+      ],
+      reads,
+      /** Read by the lookups, not offered themselves. */
+      behind: lookups
+        ? [
+            ...manifestTools.filter(({ action }) => action === 'read'),
+            ...extraTools,
+          ]
+        : [],
+      direct,
+      /**
+       * What waits for the owner: everything that is not a lookup, less what
+       * this model may change directly. A tool left out follows the rules an
+       * online AI has.
+       */
+      holds: Object.fromEntries([
+        ...manifestTools.flatMap((tool) =>
+          tool.action === 'read'
+            ? [[tool.slug, false]]
+            : direct === 'online'
+              ? []
+              : [
+                  [
+                    tool.slug,
+                    direct === 'none' ||
+                      !['create', 'update'].includes(tool.action),
+                  ],
+                ],
+        ),
+        ...extraTools.flatMap((tool) =>
+          readOnlyExtras.has(tool)
+            ? [[tool.slug, false]]
+            : direct === 'online'
+              ? []
+              : [[tool.slug, true]],
+        ),
+        ...lists.map(({ slug }) => [slug, slug !== LISTS_DESCRIBE]),
+        ...own.map(({ slug }) => [slug, false]),
+      ]) as Record<string, boolean>,
+    };
+  }
+  /** Lists and fields, inside a saved conversation: a change is held there. */
+  async function listTools(
+    context: AssistantRequestContext,
+  ): Promise<PrincipalTool[]> {
+    const { tenantId, userId, profileId } = context.principal;
+    const threadId = /\/threads\/([^/]+)\//.exec(
+      context.event.url.pathname,
+    )?.[1];
+    if (!threadId || !profileId) return [];
+    const host = await ready();
+    return createListTools({
+      service: host.service,
+      context: {
+        surface: 'assistant',
+        tenantId,
+        userId,
+        profileId,
+        threadId: decodeURIComponent(threadId),
+      },
+      currency: () => usualCurrency(context),
+      capture: (tool, permissions, work) =>
+        host.continuations.capture(
+          {
+            id: userId,
+            tenantId,
+            permissions: [...permissions],
+            allowedTools: [tool],
+          },
+          work,
+        ),
+    });
+  }
+  /** The currency this owner's records use, once there are any. */
+  const usualCurrency = async (
+    context: AssistantRequestContext,
+  ): Promise<string | undefined> =>
+    (await recipeSurfaces?.usualCurrency(context.event.locals as object)) ??
+    (await workbookImport
+      ?.historyList({ event: context.event as RequestEvent })
+      .then(({ sales }) => sales[0]?.currency)
+      .catch(() => undefined));
+
+  const RecordId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+  /** What each record is called, in the app's lists and the owner's own. */
+  async function recordNames(
+    ids: readonly string[],
+    locals: { user: { id: string }; tenantId: string; permissions: string[] },
+  ): Promise<ReadonlyMap<string, string>> {
+    const names = new Map(await recipeSurfaces?.recordNames(ids, locals));
+    const { tenantId, permissions } = locals;
+    const { state, catalog } = await ready();
+    const document = state.engineFor({ tenantId })?.cookbook();
+    const models = document?.models;
+    const wanted = () =>
+      [...new Set(ids)].filter((id) => RecordId.test(id) && !names.has(id));
+    if (!models || !wanted().length) return names;
+    const readable = new Set(
+      (await manifest(tenantId, locals.user.id, permissions)).flatMap((tool) =>
+        tool.action === 'read' ? [tool.qualifiedName] : [],
+      ),
+    );
+    for (const [name, list] of Object.entries(models.lists)) {
+      const model = `${models.packageName}:${name}`;
+      const left = wanted();
+      if (!left.length) break;
+      if (
+        !readable.has(model) ||
+        // A name the owner has hidden stays hidden here too.
+        isFieldHidden(
+          document,
+          catalog.recipes,
+          new Set([model]),
+          list.displayField,
+        )
+      )
+        continue;
+      const collection = await ObjectRegistry.getCollection(model, {
+        ...runtime.classOptions(model),
+        db: await runtime.database(),
+      });
+      for (const row of await collection.list({
+        where: { 'id in': left, tenantId },
+      })) {
+        const label = (row as unknown as Record<string, unknown>)[
+          list.displayField
+        ];
+        if (row.id && typeof label === 'string' && label)
+          names.set(row.id, label);
+      }
+    }
+    return names;
+  }
+  /** One record as it is saved now, within this tenant. */
+  const savedRecord = (tenantId: string, model: string, id: string) =>
+    withTenant({ tenantId }, async () => {
+      const collection = await ObjectRegistry.getCollection(model, {
+        ...runtime.classOptions(model),
+        db: await runtime.database(),
+      });
+      const [row] = await collection.list({ where: { id }, limit: 1 });
+      const values = row as unknown as Record<string, unknown> | undefined;
+      return values && (values.tenantId ?? tenantId) === tenantId
+        ? values
+        : undefined;
+    });
+  /** The record a model here is about to change, by the name it calls the tool. */
+  const savedFor =
+    (context: AssistantRequestContext): SavedRecord =>
+    async (name, id) => {
+      const tool = (await recordTools(context))?.manifest.find(
+        (entry) =>
+          manifestToolToAITool(entry, context.principal.tenantId).function
+            .name === name,
+      );
+      const model = tool?.qualifiedName ?? tool?.className;
+      return model && RecordId.test(id)
+        ? savedRecord(context.principal.tenantId, model, id)
+        : undefined;
+    };
+  /**
+   * What a held change would replace. Only the values it sets: two changes to
+   * different fields of one record do not get in each other's way.
+   */
+  const replacedValues = async (
+    principal: { tenantId: string; userId: string; permissions?: string[] },
+    slug: string,
+    { id, ...args }: Record<string, unknown>,
+  ): Promise<string | undefined> => {
+    if (typeof id !== 'string' || !RecordId.test(id)) return undefined;
+    const tool = (
+      await manifest(
+        principal.tenantId,
+        principal.userId,
+        principal.permissions ?? [],
+      )
+    ).find((entry) => entry.slug === slug);
+    const model = tool?.qualifiedName ?? tool?.className;
+    if (!model || tool?.action !== 'update') return undefined;
+    const row = await savedRecord(principal.tenantId, model, id);
+    return createHash('sha256')
+      .update(
+        JSON.stringify(
+          Object.keys(args)
+            .sort()
+            .map((key) => [key, row?.[key] ?? null]),
+        ),
+      )
+      .digest('hex');
+  };
+
+  /** The owner's own link fields, whose names do not say they hold an id. */
+  const linkFields = async (model: string) =>
+    new Map(
+      [...(await ObjectRegistry.getAllFields(model))].flatMap(
+        ([name, field]) => {
+          const { related } = field as { related?: unknown };
+          return typeof related === 'string' && !/[a-z\d]Id$/.test(name)
+            ? [[name, related] as const]
+            : [];
+        },
+      ),
+    );
+
+  /** A change held in chat, with the values the owner is deciding on. */
+  async function presentChatChange(
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+    held?: readonly string[],
+  ) {
+    const { tenantId, requestedBy: userId, args } = record;
+    const permissions = held
+      ? [...held]
+      : Array.isArray(record.context.permissionCeiling)
+        ? record.context.permissionCeiling.map(String)
+        : [];
+    const tool = (await manifest(tenantId, userId, permissions)).find(
+      ({ slug }) => slug === record.tool,
+    );
+    let summary: string | undefined;
+    if (tool) {
+      // The list's own label, as the owner sees it in the app.
+      const document = (await ready()).state
+        .engineFor({ tenantId })
+        ?.cookbook();
+      const list = document
+        ? modelPlacement(
+            buildCookbookShell({
+              cookbook: document,
+              catalog: (await ready()).catalog,
+            }),
+            tool.qualifiedName ?? tool.className,
+          )?.entry.label
+        : undefined;
+      const verb = {
+        create: 'Add to',
+        update: 'Change in',
+        delete: 'Delete from',
+      }[tool.action];
+      if (list && verb && personChangeSummary(`Added ${list}.`))
+        summary = `${verb} ${list}`;
+    } else {
+      const operation = (
+        await extra({ principal: { tenantId, userId, permissions } })
+      ).find(({ slug }) => slug === record.tool);
+      const said = operation?.aiTool.function.description?.split(/\.(\s|$)/)[0];
+      if (said && said.length <= 120) summary = said;
+    }
+    const locals = {
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions,
+    };
+    const model = tool?.qualifiedName ?? tool?.className;
+    const fields = model ? await ObjectRegistry.getAllFields(model) : undefined;
+    const links = model ? await linkFields(model) : undefined;
+    const row =
+      model && typeof args.id === 'string' && RecordId.test(args.id)
+        ? await savedRecord(tenantId, model, args.id)
+        : undefined;
+    const usual = tool
+      ? (manifestToolToAITool(tool, tenantId).function.parameters as {
+          properties?: Record<string, { default?: unknown }>;
+        })
+      : undefined;
+    // As the change itself reads an amount that came without a currency.
+    const currencyOf = (field: string) => {
+      const beside = (name: string) =>
+        row?.[name] || usual?.properties?.[name]?.default;
+      return beside(`${field}Currency`) || beside('currency');
+    };
+    return {
+      summary: summary ?? 'Review this change',
+      details: await approvalDetails(
+        args,
+        async (ids) => {
+          const names = new Map(await recordNames(ids, locals));
+          // Once an approved delete has run, there is no name left to read.
+          if (tool?.action === 'delete' && record.status !== 'pending')
+            for (const id of ids)
+              if (!names.has(id)) names.set(id, 'Deleted record');
+          return names;
+        },
+        (field) =>
+          fields ? isMoneyField(fields.get(field)) : OPERATION_MONEY.has(field),
+        async (ids) =>
+          recipeSurfaces
+            ? recipeSurfaces.stockUnits(locals, ids)
+            : new Map<string, string>(),
+        (field) => !!links?.has(field),
+        currencyOf,
+      ),
+    };
+  }
+
+  /** A held change as its owner reads it, in chat and on their own pages. */
+  const presentApproval = async (
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ): Promise<
+    | { summary: string; details?: { label: string; value: string }[] }
+    | undefined
+  > => {
+    const binding = record.continuation?.principal;
+    const client = Object.values(PLUGIN_CLIENTS).find(
+      (label) => label === binding?.clientName,
+    );
+    if ((COOKBOOK_TOOL_NAMES as readonly string[]).includes(record.tool)) {
+      let caption =
+        client && record.summary.startsWith(`${client}: `)
+          ? record.summary.slice(client.length + 2)
+          : record.summary;
+      if (record.tool === 'cookbook.apply') {
+        const template = (
+          (await ready()).catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES
+        ).find((entry) => entry.id === record.args.id);
+        caption = template ? `Use ${template.name}.` : caption;
+      } else if (
+        ['recipes.enable', 'recipes.disable', 'recipes.configure'].includes(
+          record.tool,
+        )
+      ) {
+        const recipe = (await ready()).catalog.recipes.find(
+          (entry) => entry.id === record.args.id,
+        );
+        if (recipe)
+          caption = `${record.tool === 'recipes.enable' ? 'Enabled' : record.tool === 'recipes.disable' ? 'Disabled' : 'Configured'} ${recipe.label}.`;
+      }
+      const summary =
+        record.tool === 'app.undo'
+          ? record.status === 'succeeded'
+            ? 'Reversed the last structure change'
+            : 'Reverse the last structure change'
+          : personChangeSummary(caption, record.status !== 'succeeded');
+      const details = listChangeDetails(
+        record.tool,
+        record.args,
+        record.summary,
+      );
+      return summary || details.length
+        ? {
+            summary: client
+              ? `${client}: ${summary ?? 'Review this change'}`
+              : (summary ?? 'Review this change'),
+            ...(details.length ? { details } : {}),
+          }
+        : undefined;
+    }
+    if (!record.continuation && record.context.threadId)
+      return presentChatChange(record);
+    if (record.continuation?.executor !== 'model' || !binding) return undefined;
+    if (!binding.allowedTools.includes(record.tool)) return undefined;
+    if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
+      const shown = await presentChatChange(record, binding.permissions);
+      return client
+        ? { ...shown, summary: `${client}: ${shown.summary}` }
+        : shown;
+    }
+    // Match the continuation executor's catalog. Plugin/thread tools use the
+    // app manifest; an API-native action need not also be a generated MCP tool.
+    const native =
+      record.context.pluginMode === true || record.context.threadId;
+    const generated = native
+      ? undefined
+      : (
+          await mcpModels(
+            {
+              id: record.requestedBy,
+              tenantId: record.tenantId,
+              scopes: binding.permissions,
+            },
+            true,
+          )
+        ).find((entry) => entry.tool.slug === record.tool);
+    const tool = native
+      ? (
+          await manifest(
+            record.tenantId,
+            record.requestedBy,
+            binding.permissions,
+          )
+        ).find((entry) => entry.slug === record.tool)
+      : generated?.tool;
+    let noun = generated?.noun;
+    if (native && tool) {
+      const host = await ready();
+      const document = host.state
+        .engineFor({ tenantId: record.tenantId })
+        ?.cookbook();
+      const shell = document
+        ? buildCookbookShell({ cookbook: document, catalog: host.catalog })
+        : undefined;
+      noun = modelPlacement(shell, tool.qualifiedName ?? tool.className)?.noun;
+    }
+    const action = tool?.action;
+    if (
+      !noun ||
+      !['delete', 'create', 'update'].includes(action ?? '') ||
+      !personChangeSummary(`Added ${noun}.`)
+    )
+      return undefined;
+    const verb =
+      record.status === 'succeeded'
+        ? action === 'delete'
+          ? 'Deleted'
+          : action === 'create'
+            ? 'Added'
+            : 'Updated'
+        : action === 'delete'
+          ? 'Delete'
+          : action === 'create'
+            ? 'Add'
+            : 'Update';
+    return {
+      summary: `${client ? `${client}: ` : ''}${verb} ${noun}`,
+      details: (await presentChatChange(record, binding.permissions)).details,
+    };
+  };
+
+  function unavailableNativeSelection(
+    message = 'The selected AI is unavailable here. Choose a connected AI in settings.',
+  ) {
+    const { code, type, unavailable } = chatUnconfiguredBody();
+    return new AssistantRouteError(503, code, message, { type, unavailable });
+  }
+
+  async function currentNativeTextRoute(
+    context: AssistantRequestContext,
+    tier: InferenceTier,
+  ) {
+    try {
+      const route = await nativeTextRoute(context, tier);
+      if (route) return route;
+    } catch {
+      // Provider setup errors may contain credentials. Return the stable refusal.
+    }
+    const chosen = await nativeEngine(context.principal).catch(() => null);
+    if (builtIn && isBuiltIn(chosen?.managedTarget)) {
+      const { code, message } = await builtIn.unavailable();
+      throw new AssistantRouteError(503, code, message);
+    }
+    if (await usesLocalServer(context.principal).catch(() => false))
+      throw new AssistantRouteError(
+        503,
+        'local_ai_not_answering',
+        "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+      );
+    throw unavailableNativeSelection();
+  }
+
+  async function verifyNativeTextRoute(context: AssistantRequestContext) {
+    const expected = nativeTextRoutes.get(context.event.request);
+    if (!expected) throw unavailableNativeSelection();
+    const current = await currentNativeTextRoute(
+      context,
+      expected.selection.tier,
+    );
+    if (current.revision !== expected.revision)
+      throw unavailableNativeSelection();
+    return current;
+  }
+
   /** A workflow step keeps its run's pinned execution; any other turn asks for the assistant's tier. */
   async function resolveSelection(
     context: AssistantRequestContext,
   ): Promise<AssistantModelSelection> {
     const pinned = workflowSteps.get(context.event.request);
+    if (options.nativeRecipes && !options.assistant?.ai) {
+      const tier =
+        pinned?.execution.tier ??
+        (await resolveChatAssistantTier({
+          db: await runtime.database(),
+          tenantId: context.principal.tenantId,
+        }));
+      const route = await currentNativeTextRoute(context, tier);
+      const earlier = nativeTextRoutes.get(context.event.request);
+      if (
+        (pinned && pinned.execution.bindingRevision !== route.revision) ||
+        (earlier && earlier.revision !== route.revision)
+      )
+        throw unavailableNativeSelection();
+      nativeTextRoutes.set(context.event.request, route);
+      if (
+        !pinned &&
+        (route.managed
+          ? !isBuiltIn(route.managed)
+          : await usesLocalServer(context.principal))
+      )
+        localTurns.add(context.event.request);
+      return route.selection;
+    }
+    const binding = await readCookbookEngineBinding(
+      await runtime.database(),
+      context.principal.tenantId,
+      context.principal.userId,
+    );
+    if (binding.stopped) throw unavailableNativeSelection();
     if (pinned) {
-      const { previewBeforeApply: _preview, ...selection } = pinned.execution;
+      const {
+        previewBeforeApply: _preview,
+        bindingRevision: _revision,
+        ...selection
+      } = pinned.execution;
       return selection;
     }
-    const engine =
-      (await (
-        await ready()
-      ).state.engine(context.principal.tenantId, context.principal.userId)) ??
-      'api';
+    if (await usesLocalServer(context.principal))
+      localTurns.add(context.event.request);
     return engineSelection(
-      engine,
+      binding.engine ?? 'api',
       await resolveChatAssistantTier({
         db: await runtime.database(),
         tenantId: context.principal.tenantId,
@@ -1925,11 +3769,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
     context: AssistantRequestContext,
   ): Promise<WorkflowRunExecution> {
     const host = await ready();
+    const selection = await resolveSelection(context);
+    const route = nativeTextRoutes.get(context.event.request);
+    if (isBuiltIn(route?.managed))
+      throw new AssistantRouteError(
+        409,
+        'managed_workflow_unsupported',
+        BUILT_IN_NO_CHANGES,
+      );
     return {
-      ...(await resolveSelection(context)),
+      ...selection,
+      ...(route ? { bindingRevision: route.revision } : {}),
+      // A model here that must ask first still does, whatever else is set.
       previewBeforeApply:
+        (localTurns.has(context.event.request) &&
+          (await directFor(context)) !== 'online') ||
         (await host.assistantSettings.read()).settings.previewBeforeApply !==
-        false,
+          false,
     };
   }
 
@@ -1948,9 +3804,27 @@ export function createCookbookHost(options: CookbookHostOptions) {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (!principal) error(401, 'Sign in required');
       const saved = await (await ready()).assistantSettings.read();
+      const { tenantId, userId } = principal;
+      const { managedTarget } = await readCookbookEngineBinding(
+        await runtime.database(),
+        tenantId,
+        userId,
+      );
+      const managedId = managedTarget?.id;
+      const local =
+        !(builtIn && isBuiltIn(managedTarget)) &&
+        (!!managedId || (await usesLocalServer({ tenantId, userId })));
       return {
         settings: saved.settings,
         revision: saved.revision,
+        ...(local
+          ? {
+              localGrade:
+                (await localGrade({ tenantId, userId }, managedId).catch(
+                  () => null,
+                )) ?? ('ungraded' as const),
+            }
+          : {}),
         editable:
           typeof (event.locals as SmrtRuntimeLocals).sessionId === 'string' &&
           (await isOwner(principal.tenantId, principal.userId)),
@@ -2015,28 +3889,66 @@ export function createCookbookHost(options: CookbookHostOptions) {
               .protectLocalCli !== false,
         }),
       chatgpt: { status: async () => (await chatgpt()).status() },
-      apiStatus: () => apiStatus(c),
+      // The preflight already resolved the route. The adapter checks the
+      // live identity again before connecting the client it will actually use.
+      apiStatus: () =>
+        nativeTextRoutes.has(c.event.request)
+          ? Promise.resolve({ configured: true })
+          : apiStatus(c),
       actions: { api: { label: 'Connect AI', href: '/settings/inference' } },
     }),
-    chatgpt: async (context) => ({
-      connection: await chatgpt(),
-      fallback: {
-        ownerId: context.principal.userId,
-        connectionKey: `chatgpt:${JSON.stringify(await (await chatgpt()).models())}:${await (await ready()).state.engineGeneration(context.principal.tenantId, context.principal.userId)}`,
-        store: (await ready()).state.fallbackStore(context.principal.tenantId),
-      },
-      toolNamespace: { name: 'smrt_app', description: 'Work with this app' },
-      settingsHref: '/settings',
-    }),
-    ...(options.assistant?.ai ? { api: options.assistant.ai } : {}),
+    chatgpt: async (context) => {
+      if (options.nativeRecipes && !options.assistant?.ai)
+        await verifyNativeTextRoute(context);
+      return {
+        connection: await chatgpt(),
+        ...(!options.nativeRecipes
+          ? {
+              fallback: {
+                ownerId: context.principal.userId,
+                connectionKey: `chatgpt:${JSON.stringify(await (await chatgpt()).models())}:${await (await ready()).state.engineGeneration(context.principal.tenantId, context.principal.userId)}`,
+                store: (await ready()).state.fallbackStore(
+                  context.principal.tenantId,
+                ),
+              },
+            }
+          : {}),
+        toolNamespace: { name: 'smrt_app', description: 'Work with this app' },
+        settingsHref: '/settings',
+      };
+    },
+    ...(options.assistant?.ai
+      ? { api: options.assistant.ai }
+      : options.nativeRecipes
+        ? {
+            api: async (context: AssistantRequestContext) => {
+              const route = await verifyNativeTextRoute(context);
+              if (route.managed)
+                return managedAI(context, route, await recordTools(context));
+              if (!route.api) throw unavailableNativeSelection();
+              const ai = await route.api.connect();
+              return localTurns.has(context.event.request)
+                ? plainAmountsAI(ai, savedFor(context))
+                : ai;
+            },
+          }
+        : {
+            api: async (context: AssistantRequestContext) => {
+              const ai = await chosenAssistantAI(context);
+              return localTurns.has(context.event.request)
+                ? plainAmountsAI(ai, savedFor(context))
+                : ai;
+            },
+          }),
     cli: (tool, context) => {
-      if (protectedModels.size)
-        throw new Error(
-          'This cookbook uses scoped native operations and cannot run a terminal assistant.',
-        );
+      // Protected models are safe here: unless the owner turned protection off,
+      // the assistant has no tools of its own, only the ones this app offers it
+      // over MCP, each checked against the owner's permissions.
       return createAgentCliTurnDriver({
         tool,
         bind: async (turn) => {
+          if (options.nativeRecipes && !options.assistant?.ai)
+            await verifyNativeTextRoute(context);
           const host = await ready();
           if (
             !(await isOwner(
@@ -2069,7 +3981,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
             scopes: [
               // Mint only tools actually offered by this MCP bridge, not the
               // larger API permission catalog (which can exceed the token bound).
-              ...new Set(names.values()),
+              // A stock or record lookup reads through the lists behind it.
+              ...new Set([
+                ...names.values(),
+                ...(await lookupPermissions({
+                  userId: context.principal.userId,
+                  tenantId: context.principal.tenantId,
+                  permissions: [...(turn.permissions ?? [])],
+                })),
+              ]),
             ].filter((s) => !turn.permissions || turn.permissions.includes(s)),
             label: 'Assistant turn',
           });
@@ -2084,7 +4004,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
                     .schema,
                 }
               : {}),
-            ...(turn.selection?.model &&
+            ...(!options.nativeRecipes &&
+            turn.selection?.model &&
             nextEngineModel({ engine: tool, model: turn.selection.model })
               ? {
                   fallback: {
@@ -2250,13 +4171,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
     ...adapters,
     resolveSelection,
-    assistantSettings: async () =>
-      (await (await ready()).assistantSettings.read()).settings,
+    assistantSettings: async (context) => {
+      const { settings } = await (await ready()).assistantSettings.read();
+      return answersOnly(context)
+        ? { ...settings, escalateToWorkflow: false }
+        : settings;
+    },
     turnBudget: (context) => turnBudget(context),
     maxTurnTokens: (context) =>
       workflowSteps.get(context.event.request)?.limits.maxTurnTokens,
     maxTurnMs: (context) =>
       workflowSteps.get(context.event.request)?.limits.maxTurnMs,
+    replySchema: (context) => workflowSteps.get(context.event.request)?.schema,
     toolResultChars: (context) => toolResultChars(context),
     maxTokens: (context) =>
       workflowSteps.has(context.event.request)
@@ -2271,6 +4197,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     // Onboarding asks for a change straight away: a workflow run, before any
     // model call. A workflow step itself never defers.
     deferWorkflowTurn: async (context) =>
+      !localTurns.has(context.event.request) &&
+      !answersOnly(context) &&
       !workflowSteps.has(context.event.request) &&
       (await onboardingActive(context)),
     onWorkflowEscalation: async (context, input) => {
@@ -2300,128 +4228,189 @@ export function createCookbookHost(options: CookbookHostOptions) {
         name,
       ),
     ),
-    allowedTools: allowed,
-    tools: (context) =>
-      manifest(
-        context.principal.tenantId,
-        context.principal.userId,
-        context.principal.permissions ??
-          (context.event.locals as SmrtRuntimeLocals).permissions,
-      ),
-    extraTools: extra,
+    allowedTools: async (context) => {
+      if (answersOnly(context)) return [];
+      const records = await recordTools(context);
+      return records
+        ? [
+            ...new Set(
+              [...records.manifest, ...records.extra, ...records.behind].map(
+                ({ slug }) => slug,
+              ),
+            ),
+          ]
+        : allowed(context);
+    },
+    tools: async (context) =>
+      answersOnly(context)
+        ? []
+        : ((await recordTools(context))?.manifest ??
+          manifest(
+            context.principal.tenantId,
+            context.principal.userId,
+            context.principal.permissions ??
+              (context.event.locals as SmrtRuntimeLocals).permissions,
+          )),
+    extraTools: async (context) =>
+      answersOnly(context)
+        ? []
+        : ((await recordTools(context))?.extra ?? extra(context)),
     approvalContinuations: async () => (await ready()).continuations,
+    approvalTtlMs: APPROVAL_LIFETIME_MS,
+    withheldReplies: async (context, _threadId, messages) => {
+      const { request } = context.event;
+      const used = messages.map((message) => {
+        const ids = message.getMetadata().usedDocuments;
+        return {
+          id: String(message.id),
+          documents: Array.isArray(ids) ? ids.map(String) : [],
+        };
+      });
+      if (!leavesComputer(request)) {
+        // An answer built on an earlier one carries what that one used.
+        for (const { documents: ids } of used) noteDocuments(request, ids);
+        return new Set();
+      }
+      if (!used.some((entry) => entry.documents.length)) return new Set();
+      const shared = await documents.sharedIds({
+        tenantId: context.principal.tenantId,
+        userId: context.principal.userId,
+      });
+      return new Set(
+        used
+          .filter((entry) => entry.documents.some((id) => !shared.has(id)))
+          .map(({ id }) => id),
+      );
+    },
     // These tools hold in their own canonical service; never create a second chat hold.
-    approvalPolicy: async () => ({
-      allowRemovalsInChat:
-        (await (await ready()).assistantSettings.read()).settings
-          .requireRemovalApproval === false,
-      tools: Object.fromEntries(
-        COOKBOOK_TOOL_NAMES.map((name) => [name, false]),
-      ),
-    }),
+    approvalPolicy: async (context) => {
+      const records = await recordTools(context);
+      return {
+        replaces: (tool, args) =>
+          replacedValues(
+            {
+              tenantId: context.principal.tenantId,
+              userId: context.principal.userId,
+              permissions: [
+                ...(context.principal.permissions ??
+                  (context.event.locals as SmrtRuntimeLocals).permissions),
+              ],
+            },
+            tool,
+            args,
+          ),
+        allowRemovalsInChat:
+          (!records || records.direct === 'online') &&
+          (await (await ready()).assistantSettings.read()).settings
+            .requireRemovalApproval === false,
+        tools: {
+          ...Object.fromEntries(
+            COOKBOOK_TOOL_NAMES.map((name) => [name, false]),
+          ),
+          ...Object.fromEntries(
+            (recipeSurfaces?.setupSlugs() ?? []).map((slug) => [slug, true]),
+          ),
+          ...records?.holds,
+        },
+        ...(records
+          ? {
+              ...(records.direct === 'none'
+                ? { operations: { create: true, update: true, delete: true } }
+                : {}),
+              // A model here can make up an id or shorten a date, so what it
+              // changes directly is checked like what the owner is asked.
+              checkUnheld: (tool) =>
+                'action' in tool
+                  ? tool.action !== 'read'
+                  : recipeOperations.has(tool),
+              check: async (call) => {
+                const { tool } = call;
+                const locals = {
+                  user: { id: context.principal.userId },
+                  tenantId: context.principal.tenantId,
+                  principalKind: 'human',
+                  permissions: [...(call.permissions ?? [])],
+                };
+                // A new record has no id to look up.
+                const own =
+                  'action' in tool && tool.action !== 'create'
+                    ? (tool.qualifiedName ?? tool.className)
+                    : undefined;
+                if (own && !(typeof call.args.id === 'string' && call.args.id))
+                  throw new OperationError(
+                    'invalid',
+                    'Give the id of the record to change. Look it up by name with a tool first.',
+                  );
+                const problem = await changeProblem(
+                  call.args,
+                  recipeSurfaces?.referenceModels() ?? [],
+                  async (model, ids) => {
+                    if (model !== own)
+                      return (
+                        (await recipeSurfaces?.findRecords(
+                          model,
+                          ids,
+                          locals,
+                        )) ?? null
+                      );
+                    // Any list, the owner's own included.
+                    const found = await Promise.all(
+                      ids.map(
+                        async (id) =>
+                          RecordId.test(id) &&
+                          (await savedRecord(locals.tenantId, model, id)),
+                      ),
+                    );
+                    return new Set(ids.filter((_, index) => found[index]));
+                  },
+                  'action' in tool
+                    ? {
+                        model: own,
+                        update: tool.action === 'update',
+                        links: await linkFields(
+                          tool.qualifiedName ?? tool.className,
+                        ),
+                      }
+                    : { schema: recipeOperations.get(tool) },
+                );
+                if (problem) throw new OperationError('invalid', problem);
+              },
+            }
+          : {}),
+      };
+    },
     ...options.assistant,
     toolPresentation: 'generic',
-    presentApproval: async (record) => {
-      const binding = record.continuation?.principal;
-      const client = Object.values(PLUGIN_CLIENTS).find(
-        (label) => label === binding?.clientName,
-      );
-      if ((COOKBOOK_TOOL_NAMES as readonly string[]).includes(record.tool)) {
-        let caption =
-          client && record.summary.startsWith(`${client}: `)
-            ? record.summary.slice(client.length + 2)
-            : record.summary;
-        if (record.tool === 'cookbook.apply') {
-          const template = (
-            (await ready()).catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES
-          ).find((entry) => entry.id === record.args.id);
-          caption = template ? `Use ${template.name}.` : caption;
-        } else if (
-          ['recipes.enable', 'recipes.disable', 'recipes.configure'].includes(
-            record.tool,
-          )
-        ) {
-          const recipe = (await ready()).catalog.recipes.find(
-            (entry) => entry.id === record.args.id,
-          );
-          if (recipe)
-            caption = `${record.tool === 'recipes.enable' ? 'Enabled' : record.tool === 'recipes.disable' ? 'Disabled' : 'Configured'} ${recipe.label}.`;
-        }
-        const summary =
-          record.tool === 'app.undo'
-            ? record.status === 'succeeded'
-              ? 'Reversed the last structure change'
-              : 'Reverse the last structure change'
-            : personChangeSummary(caption, record.status !== 'succeeded');
-        return summary
-          ? { summary: client ? `${client}: ${summary}` : summary }
-          : undefined;
-      }
-      if (record.continuation?.executor !== 'model' || !binding)
-        return undefined;
-      if (!binding.allowedTools.includes(record.tool)) return undefined;
-      // Match the continuation executor's catalog. Plugin/thread tools use the
-      // app manifest; an API-native action need not also be a generated MCP tool.
-      const native =
-        record.context.pluginMode === true || record.context.threadId;
-      const generated = native
-        ? undefined
-        : (
-            await mcpModels(
-              {
-                id: record.requestedBy,
-                tenantId: record.tenantId,
-                scopes: binding.permissions,
-              },
-              true,
-            )
-          ).find((entry) => entry.tool.slug === record.tool);
-      const tool = native
-        ? (
-            await manifest(
-              record.tenantId,
-              record.requestedBy,
-              binding.permissions,
-            )
-          ).find((entry) => entry.slug === record.tool)
-        : generated?.tool;
-      let noun = generated?.noun;
-      if (native && tool) {
-        const host = await ready();
-        const document = host.state
-          .engineFor({ tenantId: record.tenantId })
-          ?.cookbook();
-        const shell = document
-          ? buildCookbookShell({ cookbook: document, catalog: host.catalog })
-          : undefined;
-        noun = modelPlacement(
-          shell,
-          tool.qualifiedName ?? tool.className,
-        )?.noun;
-      }
-      const action = tool?.action;
-      if (
-        !noun ||
-        !['delete', 'create', 'update'].includes(action ?? '') ||
-        !personChangeSummary(`Added ${noun}.`)
-      )
-        return undefined;
-      const verb =
-        record.status === 'succeeded'
-          ? action === 'delete'
-            ? 'Deleted'
-            : action === 'create'
-              ? 'Added'
-              : 'Updated'
-          : action === 'delete'
-            ? 'Delete'
-            : action === 'create'
-              ? 'Add'
-              : 'Update';
-      return { summary: `${client ? `${client}: ` : ''}${verb} ${noun}` };
-    },
+    publicTurnErrors: [...BUILT_IN_ERRORS, LOCAL_TOO_LONG],
+    approvalRevision,
+    presentApproval,
     describeTool: describePublicAssistantTool,
     systemPrompt: async (context) => {
+      if (await recordTools(context)) {
+        const now = new Date();
+        const two = (value: number) => String(value).padStart(2, '0');
+        const { tenantId } = context.principal;
+        return localRecordsPrompt(
+          `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+          {
+            now: `${now.toISOString().slice(0, 19)}Z`,
+            currency: await usualCurrency(context),
+            lists: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === LISTS_CHANGE,
+            ),
+            recipes: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === 'recipes.enable',
+            ),
+            recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
+            direct: (await directFor(context)) !== 'none',
+            help: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === HELP_PERMISSION,
+            ),
+          },
+        );
+      }
+      if (answersOnly(context))
+        return 'Help the owner with general questions. This on-device model has no app tools or access to records. Do not claim to read or change app data. The owner can use the app directly or choose another AI to run workflows.';
       const base = options.assistant?.systemPrompt;
       const prompt =
         typeof base === 'function'
@@ -2429,10 +4418,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
           : (base ??
             "Help the owner work with their business records and installed recipes. Use only the provided tools and their inline inputs. Base current business figures on successful, permitted reads. If the data is unavailable, explain the limit and point to its page when you know where it is. Claim an operation only when it is offered for that list. When deletion is absent, explain the available update or custom actions from that list's tool schemas instead; never invent a delete operation or require the person to manage internal identity records.");
       // A workflow step's registered prompt follows this text (chat adds it).
-      return prompt;
+      return help &&
+        !workflowSteps.has(context.event.request) &&
+        context.principal.permissions?.includes(HELP_PERMISSION)
+        ? `${prompt}\n${helpInstruction(process.env.SMRT_APP_SHELL_NAME?.trim() || undefined)}`
+        : prompt;
     },
     formatAssistantReply: (content, context) => {
-      if (!workflowSteps.has(context.event.request)) return { content };
+      const read = documentsRead.get(context.event.request);
+      if (!workflowSteps.has(context.event.request))
+        return {
+          content,
+          ...(read?.size ? { metadata: { usedDocuments: [...read] } } : {}),
+        };
       let output: unknown;
       try {
         output = JSON.parse(content);
@@ -2446,13 +4444,95 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
   });
 
+  /**
+   * `400 revision_required` when an owner's decision names no `expectedRevision`
+   * and `409 stale_revision` when it names one that is not the approval's
+   * current one. Only a same-origin owner session is told anything: every other caller falls through to the assistant route's own
+   * authentication, origin and ownership refusals, unchanged. The request body
+   * is read from a clone, so the route still reads its own.
+   */
+  const staleApprovalRevision = async (
+    event: Parameters<typeof assistantRoutes.handle>[0],
+    approvalId: string,
+  ): Promise<Response | null> => {
+    const origin = event.request.headers.get('origin');
+    if (origin && origin !== event.url.origin) return null;
+    let principal: ReturnType<typeof resolveAssistantPrincipalFromLocals>;
+    try {
+      principal = resolveAssistantPrincipalFromLocals(event.locals);
+    } catch {
+      return null;
+    }
+    if (!principal || !(await isOwner(principal.tenantId, principal.userId)))
+      return null;
+    // An owner's decision that cannot be read for its revision is refused:
+    // it never falls through without the revision check.
+    const tooLarge = () =>
+      json(
+        {
+          code: 'payload_too_large',
+          error: 'This request is too large to decide.',
+        },
+        413,
+      );
+    if (Number(event.request.headers.get('content-length')) > 64 * 1024)
+      return tooLarge();
+    let expected: unknown;
+    try {
+      const text = await event.request.clone().text();
+      if (text.length > 64 * 1024) return tooLarge();
+      const body: unknown = JSON.parse(text);
+      expected =
+        body && typeof body === 'object'
+          ? (body as Record<string, unknown>).expectedRevision
+          : undefined;
+    } catch {
+      return json(
+        {
+          code: 'invalid_json',
+          error: 'This request could not be read. Review it again.',
+        },
+        400,
+      );
+    }
+    // The owner's own session always names what it was shown.
+    if (expected === undefined)
+      return json(
+        {
+          code: 'revision_required',
+          error: 'Review this request again before deciding.',
+        },
+        400,
+      );
+    const record = await (await ready()).authority.get(
+      principal.tenantId,
+      approvalId,
+    );
+    if (!record) return null;
+    if (typeof expected === 'string' && expected === approvalRevision(record))
+      return null;
+    return json(
+      {
+        code: 'stale_revision',
+        error: 'This request changed or was already decided. Review it again.',
+      },
+      409,
+    );
+  };
+
   const assistantHandler = async (
     event: Parameters<typeof assistantRoutes.handle>[0],
   ) => {
     const path = event.params?.path ?? '';
     if (!path.startsWith('runs')) {
-      const response = await assistantRoutes.handle(event);
       const decision = /^approvals\/([^/]+)\/decide$/.exec(path);
+      // A decision that names what the owner saw (the /approvals page always
+      // does) is refused, and nothing changes, when that has since changed.
+      if (decision && event.request.method === 'POST') {
+        const stale = await staleApprovalRevision(event, decision[1]);
+        if (stale) return stale;
+      }
+      const response = await assistantRoutes.handle(event);
       const actor = resolveAssistantPrincipalFromLocals(event.locals);
       if (response.ok && decision && event.request.method === 'POST' && actor) {
         const host = await ready();
@@ -2599,7 +4679,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
               maxDurationMs: workflowBudget.runTimeoutMs,
             });
       return json({ run: await runs.present(state) });
-    } catch {
+    } catch (cause) {
+      if (
+        cause instanceof AssistantRouteError &&
+        cause.code === 'managed_workflow_unsupported'
+      )
+        return json({ code: cause.code, message: cause.message }, cause.status);
       return json({ code: 'workflow_run_unavailable' }, 409);
     }
   };
@@ -2731,7 +4816,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
             )?.recipeId ?? undefined,
         })),
         ...(await extra(context))
-          .filter((tool) => scopes.includes(tool.slug))
+          .filter(
+            // Each list behind a lookup checks its own permission.
+            (tool) => scopes.includes(tool.slug) || isRecordTool(tool.slug),
+          )
           .map((tool) => ({
             definition: tool.aiTool.function,
             annotations:
@@ -2817,7 +4905,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
       compositionConfigured: boolean;
       onboarding: OnboardingState | null;
       assistantIntroduction:
-        | { lists: string[]; actions: string[]; configured: boolean }
+        | {
+            lists: string[];
+            actions: string[];
+            configured: boolean;
+            /** An AI without the app's tools: it answers and changes nothing. */
+            textOnly?: boolean;
+            /** Works with records, lists and fields, but not recipes or workflows. */
+          }
         | undefined;
       embed: boolean;
     }
@@ -2833,28 +4928,37 @@ export function createCookbookHost(options: CookbookHostOptions) {
       : undefined;
     const p = resolveAssistantPrincipalFromLocals(event.locals);
     const onboarding =
-      p && host.onboarding ? await host.onboarding.load(event) : null;
-    const allowedSlugs = p
-      ? new Set(
-          await allowed({ event, principal: p } as AssistantRequestContext),
-        )
-      : new Set<string>();
-    const offered = p
-      ? (await manifest(p.tenantId, p.userId, [...allowedSlugs])).filter((t) =>
-          allowedSlugs.has(t.slug),
-        )
-      : [];
-    const extras = p
-      ? await host.service.list({
-          surface: 'assistant',
-          tenantId: p.tenantId,
-          userId: p.userId,
-        })
-      : [];
-    const connectStatus = p ? await connectAi.GET(event as RequestEvent) : null;
-    const connected = connectStatus?.ok
-      ? (await connectStatus.json()).configured === true
-      : false;
+      p && host.onboarding
+        ? await host.onboarding.load(event as RequestEvent)
+        : null;
+    const connectStatus = p
+      ? await connectionStatus(event as RequestEvent, true)
+      : null;
+    const connection = connectStatus?.ok ? await connectStatus.json() : null;
+    const managed = connection?.managedModelActive === true;
+    // This Mac's built-in AI answers only; a downloaded model has the records.
+    const textOnly = managed && connection.builtInModelActive === true;
+    const allowedSlugs =
+      p && !textOnly
+        ? new Set(
+            await allowed({ event, principal: p } as AssistantRequestContext),
+          )
+        : new Set<string>();
+    const offered =
+      p && !textOnly
+        ? (await manifest(p.tenantId, p.userId, [...allowedSlugs])).filter(
+            (t) => allowedSlugs.has(t.slug),
+          )
+        : [];
+    const extras =
+      p && !textOnly
+        ? await host.service.list({
+            surface: 'assistant',
+            tenantId: p.tenantId,
+            userId: p.userId,
+          })
+        : [];
+    const connected = connection?.configured === true;
     const cookbookApp = projectCookbookApp(
       host,
       composition,
@@ -2862,7 +4966,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       tenantId,
     );
     const introductionShell =
-      engine && visible ? buildCookbookShell(cookbookApp) : null;
+      !textOnly && engine && visible ? buildCookbookShell(cookbookApp) : null;
     const navigation = introductionShell
       ? applyShellLayout(
           [],
@@ -2911,6 +5015,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 : []),
             ],
             configured: connected,
+            // Text only: this AI is offered none of the app's tools.
+            ...(textOnly ? { textOnly: true } : {}),
+            ...(connection?.builtInModelActive === false
+              ? { unavailable: 'built-in' as const }
+              : {}),
           }
         : undefined,
       dynamicDefinitions: tenantId
@@ -2929,7 +5038,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         composition.features.length > 0,
     };
   }
-  const connectAi = mountConnectAiRoutes<RequestEvent>({
+  const connectAiBase = mountConnectAiRoutes<RequestEvent>({
     authorize: async (event) => {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (
@@ -2941,35 +5050,166 @@ export function createCookbookHost(options: CookbookHostOptions) {
       )
         return null;
       const host = await ready();
+      // Only the native workbook host exposes the compact, local model choice.
+      // Refresh real owner authority before discovery and again before writes.
+      const canChooseLocal = async () =>
+        (await isOwner(principal.tenantId, principal.userId)) &&
+        (
+          await (
+            await PermissionResolver.create({ db: await runtime.database() })
+          ).resolvePermissions(principal.userId, principal.tenantId)
+        ).permissions.has('inference.customize');
+      const settingsSession = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        can: (permission: string) => permission === 'inference.customize',
+      };
+      const discoverOllama = async () =>
+        cookbookOllamaModels(
+          (await inferenceSettings.discoverModels(settingsSession)).discovered,
+        );
+      const selectLocal = async (localRevision: string) => {
+        if (localRevision !== (await localChoiceRevision(principal)))
+          return false;
+        await host.state.select(
+          principal.tenantId,
+          principal.userId,
+          'api',
+          localRevision,
+        );
+        await freeUnchosenModel(principal.tenantId, principal.userId);
+        return localRevision === (await localChoiceRevision(principal));
+      };
       return {
         engine: async () => {
+          if (options.nativeRecipes && !options.assistant?.ai) {
+            const binding = await nativeEngine(principal);
+            return binding?.managedTarget ? null : (binding?.engine ?? null);
+          }
           const binding = await readCookbookEngineBinding(
             await runtime.database(),
             principal.tenantId,
             principal.userId,
           );
-          if (
-            binding.localRevision ||
-            (options.nativeRecipes && binding.engine === 'api')
-          ) {
+          if (binding.localRevision) {
             const revision = await localChoiceRevision(principal);
             if (binding.localRevision !== revision) return null;
           }
           return binding.engine;
         },
-        select: (engine) =>
-          host.state.select(principal.tenantId, principal.userId, engine),
-        selectLocal: async (localRevision) => {
-          if (localRevision !== (await localChoiceRevision(principal)))
-            return false;
-          await host.state.select(
-            principal.tenantId,
-            principal.userId,
-            'api',
-            localRevision,
-          );
-          return localRevision === (await localChoiceRevision(principal));
+        select: async (engine) => {
+          await host.state.select(principal.tenantId, principal.userId, engine);
+          await freeUnchosenModel(principal.tenantId, principal.userId);
         },
+        selection: () =>
+          host.state.selection(principal.tenantId, principal.userId),
+        stopped: async () =>
+          (
+            await readCookbookEngineBinding(
+              await runtime.database(),
+              principal.tenantId,
+              principal.userId,
+            )
+          ).stopped === true,
+        // The owner's own browser session only, never a token.
+        stop: async (selection) => {
+          if (
+            typeof (event.locals as SmrtRuntimeLocals).sessionId !== 'string' ||
+            event.request.headers.has('authorization') ||
+            !(await currentModelOwner(principal))
+          )
+            return 'denied';
+          if (
+            !(await host.state.stop(
+              principal.tenantId,
+              principal.userId,
+              selection,
+            ))
+          )
+            return 'changed';
+          await freeUnchosenModel(principal.tenantId, principal.userId);
+          return 'stopped';
+        },
+        selectLocal,
+        ...(workbookImport && !options.assistant?.ai
+          ? {
+              localServers: async () => {
+                if (!(await canChooseLocal()))
+                  throw new Error('Owner session required');
+                const models = await discoverOllama();
+                const binding = await readCookbookEngineBinding(
+                  await runtime.database(),
+                  principal.tenantId,
+                  principal.userId,
+                );
+                const revision = await localChoiceRevision(principal);
+                const { choices } = await readInferenceDefaults();
+                const active =
+                  binding.engine === 'api' &&
+                  !!revision &&
+                  binding.localRevision === revision &&
+                  choices.mode === 'local' &&
+                  choices.provider === 'ollama' &&
+                  models.includes(choices.model ?? '');
+                return {
+                  servers: [
+                    {
+                      id: 'ollama',
+                      label: 'Ollama',
+                      address: COOKBOOK_OLLAMA_URL,
+                      available: models.length > 0,
+                    },
+                  ],
+                  active: active ? 'ollama' : null,
+                };
+              },
+              useLocalServer: async (id: string) => {
+                if (id !== 'ollama') return 'unknown' as const;
+                if (!(await canChooseLocal())) return 'denied' as const;
+                const models = await discoverOllama();
+                if (!(await canChooseLocal())) return 'denied' as const;
+                const { choices } = await readInferenceDefaults();
+                // Preserve an explicit Ollama model. Once selected, a missing model
+                // must be repaired by the owner rather than substituted silently.
+                const model =
+                  choices.mode === 'local' &&
+                  choices.provider === 'ollama' &&
+                  choices.model
+                    ? choices.model
+                    : models[0];
+                if (!model || !models.includes(model))
+                  return 'unavailable' as const;
+                const saved = await inferenceSettings.saveDefaults(
+                  settingsSession,
+                  {
+                    mode: 'local',
+                    provider: 'ollama',
+                    baseUrl: COOKBOOK_OLLAMA_URL,
+                    model,
+                    ...(choices.defaultTier
+                      ? { defaultTier: choices.defaultTier }
+                      : {}),
+                  },
+                );
+                if (!saved.ok)
+                  return saved.status === 403
+                    ? ('denied' as const)
+                    : ('changed' as const);
+                const { selection, revision } =
+                  await resolveLocalChoice(principal);
+                if (!(await canChooseLocal())) return 'denied' as const;
+                if (
+                  !revision ||
+                  selection?.mode !== 'local' ||
+                  selection.target?.model !== model ||
+                  selection.target.baseUrl !== COOKBOOK_OLLAMA_URL ||
+                  !(await selectLocal(revision))
+                )
+                  return 'changed' as const;
+                return 'selected' as const;
+              },
+            }
+          : {}),
         cli: {
           ...cli,
           cliStatus: async (tool, statusOptions) =>
@@ -3005,7 +5245,274 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
     },
   });
+  const connectionStatus = async (
+    event: RequestEvent,
+    glance = false,
+  ): Promise<Response> => {
+    // A page drawn in answer to a form is still only reading the status. The
+    // route itself answers GET alone, so asking it with that POST would report
+    // a connected AI as missing.
+    const response = await connectAiBase.GET(
+      glance && event.request.method !== 'GET' ? asPageRead(event) : event,
+    );
+    if (!response.ok || !options.nativeRecipes || options.assistant?.ai)
+      return response;
+    try {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      if (!principal) return response;
+      const binding = await nativeEngine(principal);
+      if (!binding?.managedTarget) {
+        // A server on this computer may only be closed. The page keeps the
+        // chat, and sending a message says what to open.
+        const status = glance ? await response.clone().json() : null;
+        return status &&
+          !status.configured &&
+          (await usesLocalServer(principal))
+          ? json({ ...status, configured: true })
+          : response;
+      }
+      const route = await nativeTextRoute(
+        { event, principal },
+        'best',
+        false,
+        glance,
+      );
+      const managedModelActive = !!route?.managed;
+      return json({
+        ...(await response.json()),
+        engine: null,
+        configured: managedModelActive,
+        managedModelActive,
+        ...(isBuiltIn(binding.managedTarget)
+          ? { builtInModelActive: managedModelActive }
+          : {}),
+      });
+    } catch {
+      return json({ code: 'connect_ai_unavailable' }, 503);
+    }
+  };
+  const connectAi = {
+    ...connectAiBase,
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method export.
+    GET: (event: RequestEvent) => connectionStatus(event),
+  };
+  /** The owner check, one-time offer and saved choice both on-device routes use. */
+  const onDeviceModelRoutes = (
+    control: () => DesktopManagedLocalModel | null,
+    kind: 'managed' | 'system',
+  ) => ({
+    control,
+    async authorize(event: RequestEvent) {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      const locals = event.locals as SmrtRuntimeLocals;
+      if (
+        !principal ||
+        !locals.sessionId ||
+        !locals.permissions?.includes('inference.customize') ||
+        !(await currentModelOwner(principal))
+      )
+        return null;
+      const { tenantId, userId: ownerId } = principal;
+      return {
+        tenantId,
+        ownerId,
+        sessionId: locals.sessionId,
+        canManage: await canManageModel(event, principal),
+        async selected(id: string, revision: string) {
+          const { managedTarget } = await readCookbookEngineBinding(
+            await runtime.database(),
+            tenantId,
+            ownerId,
+          );
+          return (
+            managedTarget?.id === id && managedTarget.revision === revision
+          );
+        },
+        async select(id: string, revision: string) {
+          const host = await ready();
+          const provider = await control()?.selected(id, revision);
+          if (
+            provider?.target.kind !== kind ||
+            provider.target.id !== id ||
+            !(await canManageModel(event, principal))
+          )
+            return false;
+          await host.state.select(tenantId, ownerId, 'api', { id, revision });
+          await freeUnchosenModel(tenantId, ownerId);
+          return true;
+        },
+      };
+    },
+  });
+  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>({
+    ...onDeviceModelRoutes(managedControl, 'managed'),
+    grade: (id) => gradeOf({ id }),
+  });
+  const builtInModel = mountManagedLocalModelRoutes<RequestEvent>(
+    onDeviceModelRoutes(() => builtIn?.control ?? null, 'system'),
+  );
 
+  // The owner's attention queue. The principal is the verified session, never
+  // a request field; every source re-checks it as this tenant's owner.
+  const attentionPrincipal = (
+    event: RequestEvent,
+  ): AttentionPrincipal | null => {
+    try {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      return principal
+        ? { tenantId: principal.tenantId, userId: principal.userId }
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  /**
+   * The owner's browser session, for a waiting read or resolve. The principal
+   * comes from the session locals only; a resolving call must also carry an
+   * Origin header equal to this server's (a missing one is refused, stricter
+   * than the approvals route: no form or fetch from another site resolves).
+   */
+  const ownerSession = async (
+    event: RequestEvent,
+    resolving: boolean,
+  ): Promise<AttentionPrincipal> => {
+    const principal = attentionPrincipal(event);
+    if (!principal) throw new QuestionsError('forbidden', 'Sign in first.');
+    if (resolving && event.request.headers.get('origin') !== event.url.origin)
+      throw new QuestionsError('forbidden', 'Cross-origin request refused.');
+    if (!(await isOwner(principal.tenantId, principal.userId)))
+      throw new QuestionsError('forbidden', 'Only the owner can do this.');
+    return principal;
+  };
+  /**
+   * The owner's browser session for document intake. Stricter than a waiting
+   * read: a bearer credential is refused outright and the session must be a
+   * human one, because an assistant or MCP client runs under the owner's own
+   * user id and the id alone proves nothing. Changing calls need this
+   * server's Origin (a missing one is refused).
+   */
+  const intakeSession = async (event: RequestEvent, changing: boolean) => {
+    const principal = attentionPrincipal(event);
+    const locals = event.locals as SmrtRuntimeLocals;
+    // A bearer credential is never the owner's browser: refuse it before
+    // anything else, then nobody at all (401), then every other principal.
+    if (event.request.headers.has('authorization'))
+      throw new IntakeError('forbidden', 'Only the owner can do this.');
+    if (!principal) throw new IntakeError('unauthenticated', 'Sign in first.');
+    if (
+      locals.principalKind !== 'human' ||
+      (changing && event.request.headers.get('origin') !== event.url.origin)
+    )
+      throw new IntakeError('forbidden', 'Only the owner can do this.');
+    return intake.session(principal);
+  };
+  const intakeFailure = intakeFailureResponse;
+  const documents = createDocumentTools({
+    database: () => runtime.database(),
+    owner: intake.owner,
+    session: intake.session,
+  });
+  const intakeApi = createIntakeApi({
+    session: intakeSession,
+    owner: intake.owner,
+  });
+  const dictation = createDictationRoutes({
+    helper: options.macSpeech ?? desktopSpeechHelper(),
+    async access(event) {
+      try {
+        const principal = attentionPrincipal(event);
+        const { headers, method } = event.request;
+        const site = headers.get('sec-fetch-site');
+        const from = headers.get('origin');
+        // A token (an MCP client, the assistant) and another site are refused
+        // before anything about this Mac is said.
+        if (
+          !principal ||
+          headers.has('authorization') ||
+          (event.locals as SmrtRuntimeLocals).principalKind !== 'human' ||
+          (site && site !== 'same-origin' && site !== 'none') ||
+          // A browser leaves Origin out of its own page's GET, never out of a POST.
+          (from !== event.url.origin && (from !== null || method !== 'GET')) ||
+          !(await isOwner(principal.tenantId, principal.userId))
+        )
+          return 'refused';
+        return (await managedDesktopSession(runtime, event, principal))
+          ? 'owner'
+          : 'elsewhere';
+      } catch {
+        return 'refused';
+      }
+    },
+  });
+  const questions = createCookbookQuestions({
+    database: () => runtime.database(),
+    isOwner,
+  });
+  const attention = createCookbookAttention({
+    isOwner,
+    sources: [
+      // Decisions first, then workbook imports reviewed but not yet applied
+      // (that table exists only on a native host with the workbook import).
+      {
+        id: 'approvals',
+        load: async (owner) =>
+          approvalAttentionSource((await ready()).authority).load(owner),
+      },
+      ...(options.nativeRecipes?.workbook
+        ? [workbookAttentionSource(() => runtime.database())]
+        : []),
+      // Decisions the assistant raised for the owner, answered on /attention.
+      questions.attentionSource(),
+      // Documents waiting on the owner. The title is one fixed phrase and the
+      // data is the item id: never a file name or any extracted text, because
+      // these rows feed the nav count and the coarse MCP summary.
+      ...(options.intake?.attention === false
+        ? []
+        : [
+            {
+              id: 'documents',
+              load: async (owner: AttentionPrincipal) => {
+                const verified = await intake.session(owner);
+                return (await intake.owner.pending(verified)).map((row) => ({
+                  id: `document-${row.id}`,
+                  title: DOCUMENT_ATTENTION_TITLE,
+                  href: `/intake/${row.id}`,
+                  data: {
+                    kind: 'document' as const,
+                    itemId: row.id,
+                    failed: row.state === 'failed',
+                  },
+                }));
+              },
+            },
+          ]),
+    ],
+    onSourceError: (sourceId, cause) => {
+      // Name the source and the failure class only: never a record's content.
+      // biome-ignore lint/suspicious/noConsole: fixed diagnostic, no request or record data
+      console.error(
+        `Attention source "${sourceId}" is unavailable (${cause instanceof Error ? cause.name : 'unknown'})`,
+      );
+    },
+  });
+
+  const dispose = () => {
+    process.removeListener('sveltekit:shutdown', onShutdown);
+    // Release this host's workflow definition now so a replacement host can
+    // register its own. While the task runner still runs, the handler stays
+    // registered (smrt-jobs refuses the change) and the shared shutdown
+    // releases it after the runner stopped.
+    try {
+      disposeWorkflowRuns?.();
+    } catch {
+      /* released by shutdown once the runner stopped */
+    }
+    void shutdown().catch(() => {});
+    current?.gate.dispose?.();
+    setRuntimeExposureGate(undefined);
+    setCookbookToolService(undefined);
+    turns.clear();
+  };
   return {
     runtime,
     handle,
@@ -3015,12 +5522,196 @@ export function createCookbookHost(options: CookbookHostOptions) {
       await ready();
     },
     shutdown,
+    /** Stop for good because another host takes over in this process. */
+    retire() {
+      retired = true;
+      dispose();
+      return shutdown();
+    },
     load,
     assistant,
     connectAi,
+    managedLocalModel,
+    builtInModel,
+    dictation,
     pluginMode: pluginMode.handle,
+    qa: qa.handle,
+    qaAvailable: qa.available,
     inferenceSettings,
     assistantSettings,
+    /**
+     * Owner questions, for the owner's own browser session only. Every call
+     * takes the verified session principal (never a token or a field) and
+     * resolving also requires a same-origin request. No tool or MCP route
+     * reaches these methods; see agents/ui-api-mcp-parity.md.
+     */
+    waiting: {
+      async list(
+        event: RequestEvent,
+        input: {
+          status?: 'pending' | 'answered' | 'dismissed' | 'all';
+          limit?: number;
+          offset?: number;
+        } = {},
+      ) {
+        await ready();
+        return questions.owner.list(await ownerSession(event, false), input);
+      },
+      /** Answered and dismissed, the latest decided first. */
+      async history(event: RequestEvent, input: { limit?: number } = {}) {
+        await ready();
+        return questions.owner.history(await ownerSession(event, false), input);
+      },
+      async answer(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.answer>[1],
+      ) {
+        await ready();
+        return questions.owner.answer(await ownerSession(event, true), input);
+      },
+      async dismiss(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.dismiss>[1],
+      ) {
+        await ready();
+        return questions.owner.dismiss(await ownerSession(event, true), input);
+      },
+      async reopen(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.reopen>[1],
+      ) {
+        await ready();
+        return questions.owner.reopen(await ownerSession(event, true), input);
+      },
+    },
+    /**
+     * Document intake (PDF text, kept on this machine), for the owner's own
+     * browser session only: the principal comes from the session locals, never
+     * a token, header or field, and an upload must carry this server's origin.
+     * No tool, MCP route or generic REST surface reaches these methods; see
+     * agents/ui-api-mcp-parity.md. Routes arrive in a later slice.
+     */
+    intake: {
+      /** One PDF in a multipart `file` field. Answers JSON; never echoes content. */
+      async upload(event: RequestEvent): Promise<Response> {
+        try {
+          await ready();
+          const session = await intakeSession(event, true);
+          if (event.request.method !== 'POST')
+            throw new IntakeError('forbidden', 'Upload from the app.');
+          const file = await readPdfUpload(event.request);
+          const kept = await intake.owner.upload(session, file);
+          return json({ id: kept.id, duplicate: kept.duplicate }, 202);
+        } catch (error) {
+          return intakeFailure(error);
+        }
+      },
+      /**
+       * The owner's JSON transport for the review components (list, load,
+       * upload, resolve, original); one entry point behind `/api/intake/**`.
+       */
+      async api(event: RequestEvent): Promise<Response> {
+        try {
+          await ready();
+        } catch (error) {
+          return intakeFailure(error);
+        }
+        return intakeApi.handle(event);
+      },
+      /** Whether online AI may read this document: the owner's choice alone. */
+      async shared(event: RequestEvent, id: string) {
+        await ready();
+        return documents.shared(await intakeSession(event, false), id);
+      },
+      async share(event: RequestEvent, id: string, on: boolean) {
+        await ready();
+        await documents.share(await intakeSession(event, true), id, on);
+      },
+      /** State and extracted text of one item, for the owner. */
+      async get(event: RequestEvent, id: string) {
+        await ready();
+        return intake.owner.get(await intakeSession(event, false), id);
+      },
+      /** Remove an item and its stored original. */
+      async remove(event: RequestEvent, id: string) {
+        await ready();
+        return intake.owner.remove(await intakeSession(event, true), id);
+      },
+    },
+    /** The product's own Help; null when it has none. */
+    help,
+    attention: {
+      /** The owner's full queue. Throws `AttentionAccessError` for anyone else. */
+      async list(event: RequestEvent) {
+        await ready();
+        return attention.list(attentionPrincipal(event));
+      },
+      /**
+       * The queue as the owner's pages show it: each change in the words and
+       * values its chat card has. The badge does without, so it stays cheap.
+       */
+      async described(event: RequestEvent) {
+        const owner = attentionPrincipal(event);
+        const { authority } = await ready();
+        const read = await attention.list(owner);
+        const isApproval = read.items.some(
+          ({ data }) => data.kind === 'approval',
+        );
+        const records =
+          owner && isApproval
+            ? await authority.list(
+                { id: owner.userId, tenantId: owner.tenantId },
+                true,
+              )
+            : [];
+        const shown = new Map(
+          await Promise.all(
+            records.map(
+              async (record) =>
+                [
+                  record.id,
+                  // What was asked for is still there to read without it.
+                  await presentApproval(record).catch(() => undefined),
+                ] as const,
+            ),
+          ),
+        );
+        return {
+          ...read,
+          items: read.items.map((item) => {
+            if (item.data.kind !== 'approval') return item;
+            const card = shown.get(item.data.approvalId);
+            return card
+              ? {
+                  ...item,
+                  title: card.summary,
+                  data: { ...item.data, details: card.details },
+                }
+              : item;
+          }),
+        };
+      },
+      /**
+       * The layout badge: `null` for anyone who is not the owner (no badge, no
+       * error), `{ ok: false }` when the read itself failed.
+       */
+      async state(event: RequestEvent) {
+        await ready();
+        try {
+          return {
+            ok: true as const,
+            ...(await attention.state(attentionPrincipal(event))),
+          };
+        } catch (error) {
+          if (error instanceof AttentionAccessError) return null;
+          // biome-ignore lint/suspicious/noConsole: fixed diagnostic, no request or record data
+          console.error(
+            `Attention is unavailable (${error instanceof Error ? error.name : 'unknown'})`,
+          );
+          return { ok: false as const };
+        }
+      },
+    },
     async history(event: RequestEvent) {
       if (event.request.method !== 'GET')
         return json({ code: 'method_not_allowed' }, 405);
@@ -3095,7 +5786,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
       await prepare(tenantId);
       return editors.get(tenantId);
     },
-    ownerLink: createOwnerLinkHandler(runtime, { autoClaim: true }),
+    ownerLink: renewingOwnerLink({
+      link: createOwnerLinkHandler(runtime, { autoClaim: true }),
+      runtime,
+      isOwner,
+    }),
     /** Request-scoped: never pass a browser tenant id or retain this across requests. */
     async cookbookApp(tenantId: string) {
       const host = await ready();
@@ -3217,13 +5912,6 @@ export function createCookbookHost(options: CookbookHostOptions) {
               await PermissionResolver.create({ db: await runtime.database() })
             ).resolvePermissions(verified.id, verified.tenantId)
           ).permissions;
-          const levels = recipeSurfaces
-            ? await recipeSurfaces.stockLevels({
-                tenantId: verified.tenantId,
-                actor: { id: verified.id, type: 'user' },
-                permissions: [...held],
-              })
-            : null;
           const offered = new Set([
             ...(await manifest(verified.tenantId, verified.id, [...held])).map(
               (tool) => tool.slug,
@@ -3237,7 +5925,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 },
               } as AssistantRequestContext)
             ).map((tool) => tool.slug),
-            ...(levels?.requires ?? []),
+            ...(await lookupPermissions({
+              userId: verified.id,
+              tenantId: verified.tenantId,
+              permissions: [...held],
+            })),
           ]);
           return {
             ...verified,
@@ -3341,6 +6033,74 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   annotations: tool.annotations,
                 })),
             ];
+            /** Asks the owner; the approved call later runs from this record. */
+            const holdForOwner = async (
+              call: { slug: string; args: Record<string, unknown> },
+              summary: string,
+              permissions: readonly string[] = [],
+            ) => {
+              const id = principal.id!;
+              const tenantId = principal.tenantId!;
+              const replaces = await replacedValues(
+                { tenantId, userId: id, permissions: [...permissions] },
+                call.slug,
+                call.args,
+              );
+              const hold = await host.continuations.capture(
+                {
+                  id,
+                  tenantId,
+                  permissions: [...permissions],
+                  allowedTools: [call.slug],
+                  ...(clientName ? { clientName } : {}),
+                },
+                () =>
+                  host.continuations.adapter('model', 'continuation').request({
+                    tenantId,
+                    requestedBy: id,
+                    tool: call.slug,
+                    callId: randomUUID(),
+                    args: call.args,
+                    summary,
+                    context: {
+                      ...(replaces === undefined ? {} : { replaces }),
+                      ...(binding?.turn.thread
+                        ? {
+                            principal: binding.context.principal,
+                            cliTurnId: binding.id,
+                            threadId: binding.turn.thread.id,
+                            agentSessionId: binding.turn.thread.agentSessionId,
+                            originMessageId: binding.turn.originMessageId,
+                            allowedTools:
+                              binding.turn.principal.allowedTools ?? [],
+                            permissionCeiling: binding.turn.permissions ?? [
+                              ...scope,
+                            ],
+                            driver: 'external',
+                          }
+                        : pluginDelegated
+                          ? { pluginMode: true }
+                          : {}),
+                    },
+                  }),
+              );
+              const result = {
+                status: 'approval_required',
+                message: `Waiting for the owner's approval in ${options.title ?? 'this app'}.`,
+                approvalId: hold.id,
+                summary: hold.summary,
+                ...(!binding ? { outcomeTool: 'owner_approval_outcome' } : {}),
+              };
+              // Publish the canonical persisted hold before the fast MCP
+              // response can outrun the background status poll.
+              binding?.approvalRequired(hold.id);
+              return {
+                content: [
+                  { type: 'text' as const, text: JSON.stringify(result) },
+                ],
+                structuredContent: result,
+              };
+            };
             const names = new Set<string>();
             workflows = specs.map((spec) => {
               const name = spec.name;
@@ -3424,65 +6184,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       (!!binding?.turn.thread &&
                         binding.turn.requiresApproval(spec.slug, args)))
                   ) {
-                    const input = {
-                      tenantId: caller.tenantId,
-                      requestedBy: caller.id,
-                      tool: spec.slug,
-                      callId: randomUUID(),
-                      args,
-                      summary: describeAssistantTool(
+                    return holdForOwner(
+                      { slug: spec.slug, args },
+                      describeAssistantTool(
                         tool.functionName
                           ? `${tool.functionName.slice(0, -(wireName(tool.action).length + 1))}.${tool.action}`
                           : spec.slug,
                         args,
                       ),
-                      context: binding?.turn.thread
-                        ? {
-                            principal: binding.context.principal,
-                            cliTurnId: binding.id,
-                            threadId: binding.turn.thread.id,
-                            agentSessionId: binding.turn.thread.agentSessionId,
-                            originMessageId: binding.turn.originMessageId,
-                            allowedTools:
-                              binding.turn.principal.allowedTools ?? [],
-                            permissionCeiling: binding.turn.permissions ?? [
-                              ...scope,
-                            ],
-                            driver: 'external',
-                          }
-                        : pluginDelegated
-                          ? { pluginMode: true }
-                          : {},
-                    };
-                    const hold = await host.continuations.capture(
-                      {
-                        id: caller.id,
-                        tenantId: caller.tenantId,
-                        permissions: [...(caller.scopes ?? [])],
-                        allowedTools: [spec.slug],
-                        ...(clientName ? { clientName } : {}),
-                      },
-                      () =>
-                        host.continuations
-                          .adapter('model', 'continuation')
-                          .request(input),
+                      caller.scopes,
                     );
-                    const result = {
-                      status: 'approval_required',
-                      message: `Waiting for the owner's approval in ${options.title ?? 'this app'}.`,
-                      approvalId: hold.id,
-                      summary: hold.summary,
-                      ...(!binding
-                        ? { outcomeTool: 'owner_approval_outcome' }
-                        : {}),
-                    };
-                    // Publish the canonical persisted hold before the fast MCP
-                    // response can outrun the background status poll.
-                    binding?.approvalRequired(hold.id);
-                    return {
-                      content: [{ type: 'text', text: JSON.stringify(result) }],
-                      structuredContent: result,
-                    };
                   }
                   if (tool)
                     return executeAsPrincipal(
@@ -3606,6 +6317,243 @@ export function createCookbookHost(options: CookbookHostOptions) {
               )
                 workflows.push(toMcpWorkflowTool(levels.tool));
             }
+            const records = await recordLookups({
+              principal: {
+                userId: principal.id!,
+                tenantId: principal.tenantId!,
+                permissions: [...scope],
+              },
+            });
+            for (const tool of records.tools) {
+              const { name, description, parameters } = tool.aiTool.function;
+              if (
+                workflows.some((other) => other.name === name) ||
+                (binding &&
+                  !binding.turn.extraTools.some(
+                    ({ slug }) => slug === tool.slug,
+                  ))
+              )
+                continue;
+              workflows.push({
+                name,
+                description: description ?? name,
+                inputSchema: parameters ?? { type: 'object' },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                mapError: (error) =>
+                  error instanceof OperationError
+                    ? { code: error.code, message: error.message }
+                    : undefined,
+                execute: async ({ arguments: args, principal: caller }) => {
+                  if (!caller?.id || !caller.tenantId)
+                    throw new Error('Authentication required');
+                  const result = (await executeAsPrincipal(
+                    {
+                      principal: {
+                        runAsUserId: caller.id,
+                        tenantId: caller.tenantId,
+                        allowedTools: [tool.slug, ...records.reads],
+                      },
+                      db: runtime.databaseConfig(),
+                      permissions: caller.scopes,
+                    },
+                    (run) =>
+                      tool.execute({
+                        run,
+                        args: args as Record<string, unknown>,
+                      } as Parameters<PrincipalTool['execute']>[0]),
+                  )) as Record<string, unknown>;
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
+            }
+            // Adding a product or supplier never runs here: it waits for the
+            // owner, and the approved call runs once from its own record.
+            for (const tool of await setupTools({
+              principal: {
+                userId: principal.id!,
+                tenantId: principal.tenantId!,
+                permissions: [...scope],
+              },
+            })) {
+              const { name, description, parameters } = tool.aiTool.function;
+              if (
+                workflows.some((other) => other.name === name) ||
+                (binding &&
+                  !binding.turn.extraTools.some(
+                    ({ slug }) => slug === tool.slug,
+                  ))
+              )
+                continue;
+              workflows.push({
+                name,
+                description: description ?? name,
+                inputSchema: parameters ?? { type: 'object' },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'write',
+                idempotent: true,
+                openWorld: false,
+                mapError: (error) =>
+                  error instanceof OperationError
+                    ? { code: error.code, message: error.message }
+                    : undefined,
+                execute: async ({ arguments: args, principal: caller }) => {
+                  if (
+                    !caller ||
+                    caller.id !== principal.id ||
+                    caller.tenantId !== principal.tenantId
+                  )
+                    throw new Error('Principal changed');
+                  const input = args as Record<string, unknown>;
+                  const invalid = validateOperationInput(
+                    recipeOperations.get(tool)!,
+                    input,
+                  );
+                  if (invalid) throw new OperationError('invalid', invalid);
+                  return holdForOwner(
+                    { slug: tool.slug, args: input },
+                    `${description ?? name}`.split(/\.(\s|$)/)[0],
+                    caller.scopes,
+                  );
+                },
+              });
+            }
+            // Raise, list and read decisions for the owner: the only waiting
+            // tools. No tool answers, dismisses or reopens (owner UI only).
+            if (
+              principal.id &&
+              principal.tenantId &&
+              (!pluginDelegated || scope.has('app.waiting')) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === 'app.waiting',
+                )) &&
+              (await isOwner(principal.tenantId, principal.id))
+            ) {
+              // Rooted on the conversation or the credential, never a shared
+              // label; with neither, the caller can raise but not read back.
+              const raiser: QuestionsRaiser = binding
+                ? {
+                    surface: 'assistant',
+                    ...(binding.turn.thread?.id
+                      ? { threadId: binding.turn.thread.id }
+                      : {}),
+                  }
+                : {
+                    surface: 'mcp',
+                    client: clientName,
+                    ...(verified?.tokenId ? { tokenId: verified.tokenId } : {}),
+                  };
+              for (const spec of WAITING_TOOLS) {
+                const name = spec.name;
+                workflows.push({
+                  name,
+                  description: spec.description,
+                  inputSchema: spec.inputSchema,
+                  outputSchema: { type: 'object', additionalProperties: true },
+                  effect: spec.effect,
+                  idempotent: spec.effect === 'read',
+                  openWorld: false,
+                  mapError: (error) =>
+                    error instanceof QuestionsError
+                      ? { code: error.code, message: error.message }
+                      : undefined,
+                  execute: async ({ arguments: args, principal: caller }) => {
+                    if (
+                      !caller?.id ||
+                      !caller.tenantId ||
+                      caller.id !== principal.id ||
+                      caller.tenantId !== principal.tenantId
+                    )
+                      throw new Error('Principal changed');
+                    const result = await runWaitingTool(
+                      questions,
+                      name,
+                      { tenantId: caller.tenantId, userId: caller.id },
+                      raiser,
+                      args as Record<string, unknown>,
+                    );
+                    return {
+                      content: [{ type: 'text', text: JSON.stringify(result) }],
+                      structuredContent: result,
+                    };
+                  },
+                });
+              }
+            }
+            if (
+              helpSearch &&
+              scope.has(HELP_PERMISSION) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === HELP_PERMISSION,
+                ))
+            )
+              workflows.push({
+                name: helpSearch.name,
+                description: helpSearch.description,
+                inputSchema: helpSearch.parameters,
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                execute: async ({ arguments: args }) => {
+                  const result = { ...(await helpSearch.execute(args)) };
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
+            if (
+              principal.id &&
+              principal.tenantId &&
+              scope.has(DOCUMENTS_PERMISSION) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === DOCUMENTS_PERMISSION,
+                )) &&
+              (await isOwner(principal.tenantId, principal.id))
+            )
+              for (const { name, description, inputSchema } of DOCUMENT_TOOLS)
+                workflows.push({
+                  name,
+                  description,
+                  inputSchema,
+                  outputSchema: { type: 'object', additionalProperties: true },
+                  effect: 'read',
+                  idempotent: true,
+                  openWorld: false,
+                  mapError: (error) =>
+                    error instanceof IntakeError
+                      ? { code: error.code, message: error.message }
+                      : undefined,
+                  execute: async ({ arguments: args, principal: caller }) => {
+                    if (
+                      !caller?.id ||
+                      !caller.tenantId ||
+                      caller.id !== principal.id ||
+                      caller.tenantId !== principal.tenantId
+                    )
+                      throw new Error('Principal changed');
+                    // Whatever is connected here may pass on what it reads.
+                    const result = await documents.run(
+                      name,
+                      { tenantId: caller.tenantId, userId: caller.id },
+                      args as Record<string, unknown>,
+                      true,
+                    );
+                    return {
+                      content: [{ type: 'text', text: JSON.stringify(result) }],
+                      structuredContent: result,
+                    };
+                  },
+                });
             if (
               (!pluginDelegated || scope.has('app.approvals')) &&
               (!binding ||
@@ -3643,6 +6591,57 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   };
                 },
               });
+            // What waits for the owner, as counts by kind only: never a title,
+            // a summary or a record. Deciding is the owner's, in the app; no tool
+            // here approves, rejects or answers anything.
+            if (
+              !binding &&
+              principal.id &&
+              principal.tenantId &&
+              !pluginDelegated &&
+              (await isOwner(principal.tenantId, principal.id))
+            )
+              workflows.push({
+                name: 'attention_summary',
+                description:
+                  'How many things are waiting for the owner, by kind. Counts only, with no titles or contents. The owner decides in the app.',
+                inputSchema: {
+                  type: 'object',
+                  properties: {},
+                  additionalProperties: false,
+                },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                execute: async ({ principal: caller }) => {
+                  if (!caller?.id || !caller.tenantId)
+                    throw new Error('Authentication required');
+                  const result = await attention.coarse({
+                    tenantId: caller.tenantId,
+                    userId: caller.id,
+                  });
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
+            if (
+              !binding &&
+              !pluginDelegated &&
+              principal.id &&
+              principal.tenantId
+            ) {
+              workflows.push(
+                ...(await qa.tools(
+                  event,
+                  { id: principal.id, tenantId: principal.tenantId },
+                  scope,
+                  !!bearer,
+                )),
+              );
+            }
             if (
               !binding &&
               !pluginDelegated &&
@@ -3663,23 +6662,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         toolListCache: { ttlMs: 0, cacheScope: 'private' },
       })({ ...event, locals: { ...event.locals } });
     },
-    dispose() {
-      process.removeListener('sveltekit:shutdown', onShutdown);
-      // Release this host's workflow definition now so a replacement host can
-      // register its own. While the task runner still runs, the handler stays
-      // registered (smrt-jobs refuses the change) and the shared shutdown
-      // releases it after the runner stopped.
-      try {
-        disposeWorkflowRuns?.();
-      } catch {
-        /* released by shutdown once the runner stopped */
-      }
-      void shutdown().catch(() => {});
-      current?.gate.dispose?.();
-      setRuntimeExposureGate(undefined);
-      setCookbookToolService(undefined);
-      turns.clear();
-    },
+    dispose,
   };
 }
 

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 93,
+  "packageCount": 94,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20373,
-  "spanish": 20373,
+  "english": 20844,
+  "spanish": 20844,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -43,8 +43,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1567,
-      "spanish": 1567
+      "english": 1729,
+      "spanish": 1729
     },
     "approvals": {
       "kind": "interface",
@@ -83,8 +83,8 @@
     },
     "chat": {
       "kind": "interface",
-      "english": 840,
-      "spanish": 840
+      "english": 857,
+      "spanish": 857
     },
     "cli": {
       "kind": "interface",
@@ -138,8 +138,8 @@
     },
     "features": {
       "kind": "interface",
-      "english": 23,
-      "spanish": 23
+      "english": 25,
+      "spanish": 25
     },
     "fields": {
       "kind": "interface",
@@ -163,8 +163,8 @@
     },
     "inference": {
       "kind": "interface",
-      "english": 319,
-      "spanish": 319
+      "english": 329,
+      "spanish": 329
     },
     "ingestion": {
       "kind": "interface",
@@ -218,8 +218,8 @@
     },
     "messages": {
       "kind": "interface",
-      "english": 898,
-      "spanish": 898
+      "english": 902,
+      "spanish": 902
     },
     "personas": {
       "kind": "interface",
@@ -311,6 +311,11 @@
       "english": 0,
       "spanish": 0
     },
+    "smrt-android-host": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
     "smrt-app-mcp": {
       "kind": "interface",
       "english": 15,
@@ -368,13 +373,13 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1070,
-      "spanish": 1070
+      "english": 1184,
+      "spanish": 1184
     },
     "smrt-ui": {
       "kind": "interface",
-      "english": 671,
-      "spanish": 671
+      "english": 672,
+      "spanish": 672
     },
     "smrt-web": {
       "kind": "framework",
@@ -418,8 +423,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 71,
-      "spanish": 71
+      "english": 231,
+      "spanish": 231
     },
     "tenancy": {
       "kind": "interface",
@@ -438,8 +443,8 @@
     },
     "users": {
       "kind": "interface",
-      "english": 534,
-      "spanish": 534
+      "english": 535,
+      "spanish": 535
     },
     "vault-relay": {
       "kind": "framework",

@@ -1,9 +1,40 @@
-import type { ConnectAiClient, ConnectAiState } from './types.js';
+import type {
+  ConnectAiBuiltInModelState,
+  ConnectAiClient,
+  ConnectAiLocalServer,
+  ConnectAiManagedModelAction,
+  ConnectAiManagedModelState,
+  ConnectAiManagedPack,
+  ConnectAiScreen,
+  ConnectAiState,
+} from './types.js';
+
+/** What the owner was shown about one model, apart from download progress. */
+function termsOf(
+  state: ConnectAiManagedModelState | undefined,
+  targetId: string,
+): { terms: string; offer?: string } | undefined {
+  const pack = (state?.availabilities ?? (state ? [state] : [])).find(
+    (item) => item.availability?.target.id === targetId,
+  );
+  if (!pack?.availability) return undefined;
+  const { target, model, runtime, readiness } = pack.availability;
+  return {
+    terms: JSON.stringify([target, model, runtime ?? null, readiness.state]),
+    offer: pack.offer,
+  };
+}
 
 /** Same-origin JSON transport for mountConnectAiRoutes. It never exposes server error text. */
 export function createConnectAiClient(options: {
   endpoint: string;
   fetch?: typeof fetch;
+  /** Enable the host-mounted fixed local model choices. */
+  localServers?: boolean;
+  /** Enable the host's optional authenticated managed-model subroute. */
+  managedLocalModel?: boolean;
+  /** Enable the host's optional authenticated route for the Mac's own AI. */
+  builtInModel?: boolean;
 }): ConnectAiClient {
   const endpoint = options.endpoint;
   if (
@@ -20,16 +51,17 @@ export function createConnectAiClient(options: {
   const call = async <T>(
     body?: Record<string, unknown>,
     signal?: AbortSignal,
+    path = endpoint,
   ): Promise<T> => {
     const page = globalThis.location;
     if (
       page &&
-      new URL(endpoint, globalThis.document?.baseURI ?? page.href).origin !==
+      new URL(path, globalThis.document?.baseURI ?? page.href).origin !==
         page.origin
     ) {
       throw new Error('Connect AI requires a same-origin route path.');
     }
-    const response = await doFetch(endpoint, {
+    const response = await doFetch(path, {
       method: body ? 'POST' : 'GET',
       mode: 'same-origin',
       credentials: 'same-origin',
@@ -44,17 +76,104 @@ export function createConnectAiClient(options: {
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => null);
+      // Only fixed, known codes cross; server text never does.
       throw Object.assign(
         new Error('Connect AI request failed.'),
-        detail?.code === 'chatgpt_cancel_unavailable'
-          ? { code: 'chatgpt_cancel_unavailable' }
+        detail?.code === 'chatgpt_cancel_unavailable' ||
+          detail?.code === 'download_in_progress' ||
+          detail?.code === 'stale_offer'
+          ? { code: detail.code }
           : {},
       );
     }
     return response.json() as Promise<T>;
   };
+  /**
+   * One on-device model route. A screen can stay open for days, through a
+   * restart of the app's server or on a host whose offers expire. A refused
+   * offer is read again and sent once more, but only while the model, its
+   * runtime, their licences and its state are exactly those last shown.
+   */
+  const onDevice = (path: string) => {
+    let shown: ConnectAiManagedModelState | undefined;
+    const send = async (
+      signal?: AbortSignal,
+      body?: Record<string, unknown>,
+    ): Promise<ConnectAiManagedModelState> => {
+      shown = await call<ConnectAiManagedModelState>(body, signal, path);
+      return shown;
+    };
+    const change = async (
+      action: ConnectAiManagedModelAction,
+      signal?: AbortSignal,
+    ): Promise<ConnectAiManagedModelState> => {
+      const before = termsOf(shown, action.targetId);
+      try {
+        return await send(signal, action);
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== 'stale_offer') throw error;
+        const now = termsOf(await send(signal), action.targetId);
+        if (!before || !now?.offer || now.terms !== before.terms) throw error;
+        return send(signal, { ...action, offer: now.offer });
+      }
+    };
+    return {
+      state: (signal?: AbortSignal) => send(signal),
+      last: () => shown,
+      change,
+    };
+  };
+  const builtIn = onDevice(`${endpoint}/built-in-model`);
+  const managed = onDevice(`${endpoint}/managed-local-model`);
   return {
     state: (signal) => call<ConnectAiState>(undefined, signal),
+    ...(options.builtInModel
+      ? {
+          builtInModel: {
+            state: async (signal) =>
+              builtInModelState(await builtIn.state(signal)),
+            use: async (signal) => {
+              const last = builtIn.last();
+              const { availability, offer } = last?.offer
+                ? last
+                : await builtIn.state(signal);
+              if (!availability || !offer)
+                throw new Error('Connect AI has no offer to accept.');
+              return builtInModelState(
+                await builtIn.change(
+                  {
+                    action: 'use',
+                    targetId: availability.target.id,
+                    revision: availability.model.revision,
+                    offer,
+                  },
+                  signal,
+                ),
+              );
+            },
+          } satisfies NonNullable<ConnectAiClient['builtInModel']>,
+        }
+      : {}),
+    ...(options.managedLocalModel
+      ? {
+          managedLocalModel: {
+            state: managed.state,
+            change: managed.change,
+          } satisfies NonNullable<ConnectAiClient['managedLocalModel']>,
+        }
+      : {}),
+    ...(options.localServers
+      ? {
+          localServers: (signal?: AbortSignal) =>
+            call<{ servers: ConnectAiLocalServer[]; active: string | null }>(
+              { action: 'local-servers' },
+              signal,
+            ),
+          useLocalServer: async (id: string, signal?: AbortSignal) => {
+            await call({ action: 'use-local-server', id }, signal);
+          },
+        }
+      : {}),
     connect: async (tool, signal) => {
       await call({ action: 'connect', tool }, signal);
     },
@@ -68,6 +187,9 @@ export function createConnectAiClient(options: {
         signal,
       );
     },
+    stopUsing: async (selection, signal) => {
+      await call({ action: 'stop', selection }, signal);
+    },
     startChatGPT: (signal) => call({ action: 'chatgpt-start' }, signal),
     cancelChatGPT: async (signal) => {
       await call({ action: 'chatgpt-cancel' }, signal);
@@ -78,17 +200,99 @@ export function createConnectAiClient(options: {
   };
 }
 
+/** The host's on-device envelope, as the only facts the Mac's screen needs. */
+function builtInModelState({
+  availability,
+  selected,
+}: ConnectAiManagedModelState): ConnectAiBuiltInModelState {
+  const { state, reason } = availability?.readiness ?? {};
+  return {
+    state:
+      state === 'ready'
+        ? 'ready'
+        : reason === 'apple-intelligence-disabled'
+          ? 'turned-off'
+          : reason === 'model-not-ready'
+            ? 'preparing'
+            : 'unsupported',
+    selected,
+  };
+}
+
 // Presentation decisions shared with compact hosts and saved shell UI tests.
 type ToolInfo = ConnectAiState['tools'][number];
-type OnboardingInfo = Pick<ConnectAiState, 'engine' | 'apiReady' | 'tools'> & {
+type OnboardingInfo = Pick<
+  ConnectAiState,
+  'engine' | 'apiReady' | 'tools' | 'managedModelActive'
+> & {
   chatgpt?: ConnectAiState['chatgpt'];
 };
 /** Whether the engine in effect can answer right now. */
 export function engineReady(info: OnboardingInfo): boolean {
+  if (info.managedModelActive === true) return true;
   if (info.engine === 'api') return info.apiReady;
   if (info.engine === 'chatgpt') return info.chatgpt?.signedIn === true;
   const tool = info.tools.find((t) => t.tool === info.engine);
   return !!tool?.installed && tool.signedIn === true && tool.ready === true;
+}
+
+const SCREEN_PARAM = 'ai';
+const SCREENS: readonly ConnectAiScreen[] = [
+  'built-in',
+  'chatgpt',
+  'local',
+  'api-key',
+  'tools',
+];
+/** The Connect AI screen a page address names (`?ai=chatgpt`), else the choices. */
+export function connectAiScreenFromUrl(
+  url: Pick<URL, 'href'>,
+): ConnectAiScreen {
+  const value = new URL(url.href).searchParams.get(SCREEN_PARAM);
+  return SCREENS.find((screen) => screen === value) ?? 'choices';
+}
+/** The same address with that screen open; other parameters are kept. */
+export function connectAiScreenUrl(
+  url: Pick<URL, 'href'>,
+  screen: ConnectAiScreen,
+): string {
+  const next = new URL(url.href);
+  if (screen === 'choices') next.searchParams.delete(SCREEN_PARAM);
+  else next.searchParams.set(SCREEN_PARAM, screen);
+  return `${next.pathname}${next.search}${next.hash}`;
+}
+
+/** Nothing the owner does here would make this pack run on this computer. */
+function neverRuns(pack: ConnectAiManagedPack): boolean {
+  return (
+    pack.blockedReason === 'unsupported-platform' ||
+    pack.blockedReason === 'qualification-required' ||
+    (pack.blockedReason === 'insufficient-memory' &&
+      pack.availability.readiness.state === 'incompatible')
+  );
+}
+/**
+ * Whether a downloadable model could run on this computer. A passing shortage
+ * (memory in use, a full disk) still counts, and so does a state that could
+ * not be read: the screen says what is wrong.
+ */
+export function managedModelCanWork(
+  state: ConnectAiManagedModelState | undefined,
+): boolean {
+  if (!state) return true;
+  if (
+    state.blockedReason === 'desktop-required' ||
+    state.blockedReason === 'qualification-required'
+  )
+    return false;
+  if (state.availabilities?.length)
+    return state.availabilities.some(
+      (pack) => pack.selected || !neverRuns(pack),
+    );
+  return (
+    !!state.availability &&
+    state.availability.readiness.state !== 'incompatible'
+  );
 }
 
 /**

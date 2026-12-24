@@ -5,6 +5,7 @@ const CONTENT_KEYS = {
   'approval-denied':
     'chat.route_feedback.the_owner_denied_this_tool_call_it_did_not_run',
   'workflow-handoff': 'chat.feedback.workflow_handoff',
+  'approval-waiting': 'chat.feedback.approval_waiting',
 } as const;
 export type AssistantInterfaceMessage = keyof typeof CONTENT_KEYS;
 export type AssistantContentKey =

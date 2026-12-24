@@ -12,7 +12,7 @@
  * States: `idle` → `starting` → `listening` → `stopping` → `idle`, and
  * `error` (with `errorKind`) from any of them. A "ready" beep plays when the
  * microphone is actually listening. Final phrases go to `onText` (put them
- * in the field with `insertTextAtCursor`); the phrase in progress is
+ * in the field with `insertDictatedText`); the phrase in progress is
  * `interim`.
  *
  * How listening stops: tap the microphone again (`toggle`/`stop`), send the
@@ -49,6 +49,11 @@
  * it; whatever was said last is still written down (`transcribing`) before
  * it goes `idle`. Where any of the three is missing it is ordinary
  * press-to-talk.
+ *
+ * Leaving: `cancel()` turns the microphone off and throws away what was not
+ * written down yet, and nothing said before it arrives afterwards. It happens
+ * by itself when the page is hidden or goes away; a host calls it when the
+ * field goes out of sight or starts to belong to something else.
  */
 import {
   canCaptureDictationAudio,
@@ -89,6 +94,7 @@ export type DictationState =
  * - `forbidden`: this person may not use it here;
  * - `model-missing`: the on-device speech model is not downloaded (dictation
  *   never downloads it; the host asks first and loads it);
+ * - `language`: speech cannot be written down in this language here;
  * - `failed`: anything else.
  */
 export type DictationErrorKind =
@@ -101,6 +107,7 @@ export type DictationErrorKind =
   | 'not-transcribed'
   | 'unavailable'
   | 'model-missing'
+  | 'language'
   | 'forbidden'
   | 'failed';
 
@@ -114,6 +121,7 @@ const DICTATION_ERROR_KINDS = new Set<DictationErrorKind>([
   'not-transcribed',
   'unavailable',
   'model-missing',
+  'language',
   'forbidden',
   'failed',
 ]);
@@ -137,6 +145,8 @@ export interface DictationStartOptions {
 export interface DictationSpeechSource {
   start(options?: DictationStartOptions): Promise<void>;
   stop(): Promise<void>;
+  /** End capture and discard any unfinished speech. */
+  abort?(): void | Promise<void>;
   onResult(callback: (result: DictationSpeechResult) => void): () => void;
   onError(callback: (error: Error) => void): () => void;
   onEnd(callback: () => void): () => void;
@@ -169,15 +179,24 @@ export interface DictationSpeechSource {
 }
 
 /** Resolves the speech source on first use (it may load lazily). */
-export type DictationSourceProvider = () =>
+export type DictationSourceProvider = (() =>
   | DictationSpeechSource
-  | Promise<DictationSpeechSource>;
+  | Promise<DictationSpeechSource>) & {
+  /** Drop a retired source from a provider cache so retry can return a new adapter. */
+  invalidate?(source: DictationSpeechSource): void;
+};
+
+const retiredSpeechSources = new WeakSet<DictationSpeechSource>();
 
 export interface DictationOptions {
   /** The speech source; without one dictation reports `unsupported`. */
   source?: DictationSourceProvider | null;
+  /** Called synchronously for a new start, before any permission or source lookup. */
+  onStartRequest?: () => void;
   /** A finished phrase to put into the field. */
   onText: (text: string) => void;
+  /** Called when `cancel()` ended dictation, whoever called it. */
+  onCancel?: () => void;
   /** The phrase in progress (also on `interim`). */
   onInterim?: (text: string) => void;
   /** BCP-47 language. Default: the page's `lang`, else `en-US`. */
@@ -264,6 +283,7 @@ const TRANSCRIBE_ERROR_KINDS = new Set<DictationErrorKind>([
   'too-long',
   'not-transcribed',
   'unavailable',
+  'language',
   'forbidden',
   'no-speech',
 ]);
@@ -298,7 +318,9 @@ export function dictationErrorCode(error: unknown): string | null {
 /**
  * Sort a speech error into a `DictationErrorKind`. Reads the error's `code`
  * and `name` (smrt-svelte browser-ai errors: `PERMISSION_DENIED`,
- * `CAPABILITY_NOT_AVAILABLE`) and the Web Speech error names.
+ * `CAPABILITY_NOT_AVAILABLE`) and the Web Speech error names, never its
+ * message: messages are translated, and hosts reword them. A source that
+ * cannot work here throws `DictationError('unsupported', …)`.
  */
 export function classifyDictationError(error: unknown): DictationErrorKind {
   const known = (error as { dictationKind?: unknown } | null)?.dictationKind;
@@ -311,7 +333,6 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
   const e = (error ?? {}) as {
     code?: unknown;
     name?: unknown;
-    message?: unknown;
     speechError?: unknown;
     error?: unknown;
   };
@@ -326,15 +347,10 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
   }
   const code = typeof e.code === 'string' ? e.code : '';
   const name = typeof e.name === 'string' ? e.name : '';
-  const message =
-    typeof e.message === 'string'
-      ? e.message.toLowerCase()
-      : String(error ?? '').toLowerCase();
   if (
     code === 'PERMISSION_DENIED' ||
     name === 'PermissionDeniedError' ||
-    name === 'NotAllowedError' ||
-    /not-allowed|service-not-allowed|permission denied/.test(message)
+    name === 'NotAllowedError'
   ) {
     return 'denied';
   }
@@ -342,23 +358,25 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
     code === 'CAPABILITY_NOT_AVAILABLE' ||
     code === 'UNSUPPORTED_ADAPTER' ||
     name === 'CapabilityNotAvailableError' ||
-    name === 'NotSupportedError' ||
-    /not available|not supported|unsupported/.test(message)
+    name === 'NotSupportedError'
   ) {
     return 'unsupported';
   }
   if (
     name === 'NotFoundError' ||
     name === 'NotReadableError' ||
-    name === 'OverconstrainedError' ||
-    /audio capture|audio-capture/.test(message)
+    name === 'OverconstrainedError'
   ) {
     return 'microphone';
   }
-  if (/no speech|no-speech/.test(message)) return 'no-speech';
-  if (/network/.test(message)) return 'unsupported';
-  if (/aborted/.test(message)) return 'interrupted';
+  if (name === 'AbortError') return 'interrupted';
   return 'failed';
+}
+
+function pageHidden(): boolean {
+  return (
+    typeof document !== 'undefined' && document.visibilityState === 'hidden'
+  );
 }
 
 function pageLanguage(): string {
@@ -404,6 +422,11 @@ export class Dictation {
    * reads a reply aloud, so the microphone does not hear the assistant.
    */
   suspended = $state(false);
+  /**
+   * Dictation was cut off because the person left (see `cancel`), and some of
+   * what they said may be gone. True until they start again.
+   */
+  cutOff = $state(false);
   /** `suspend()` was called and not yet undone (it may precede the start). */
   #suspendWanted = false;
   /** Hands-free: how loud the voice is, 0 to 1 (in steps of 0.05). */
@@ -414,6 +437,7 @@ export class Dictation {
   #options: DictationOptions;
   #source: DictationSpeechSource | null = null;
   #sourcePromise: Promise<DictationSpeechSource> | null = null;
+  #sourceProvider: DictationSourceProvider | null = null;
   #unsubscribe: Array<() => void> = [];
   #session = 0;
   #stopTimer: ReturnType<typeof setTimeout> | null = null;
@@ -436,6 +460,15 @@ export class Dictation {
   #handsFreeCapture: HandsFreeCapture | null = null;
   /** Hands-free utterances are written down one at a time, in order. */
   #utteranceQueue: Promise<void> = Promise.resolve();
+  /** Waiting in `whenSettled` for `stopping` to be over. */
+  #onStopped: Array<() => void> = [];
+  /** Stops watching for the page being hidden or closed. */
+  #pageOff: (() => void) | null = null;
+  /**
+   * Until then (ms), or until it ends, a cancelled source that cannot abort
+   * may still report what it heard before the cancel.
+   */
+  #deafUntil = 0;
   /** The person ended hands-free; the queue is being drained. */
   #handsFreeDraining = false;
 
@@ -464,6 +497,21 @@ export class Dictation {
     return this.state === 'starting' || this.state === 'listening';
   }
 
+  /**
+   * Whether `start()` would begin a session now. False while starting,
+   * listening, stopping, writing down, or disposed. Gestures claim a press
+   * only when this is true, so a hold during `stopping` stays a plain
+   * click or text selection.
+   */
+  get canStart(): boolean {
+    return (
+      !this.#disposed &&
+      !this.active &&
+      this.state !== 'stopping' &&
+      this.state !== 'transcribing'
+    );
+  }
+
   /** Replace options (for example a new `onText`). */
   setOptions(options: Partial<DictationOptions>): void {
     this.#options = { ...this.#options, ...options };
@@ -471,21 +519,23 @@ export class Dictation {
 
   /** Start listening. A no-op while already starting, listening, or writing down. */
   async start(): Promise<void> {
-    if (
-      this.#disposed ||
-      this.active ||
-      this.state === 'stopping' ||
-      this.state === 'transcribing'
-    )
-      return;
+    if (!this.canStart) return;
     this.errorKind = null;
     this.errorCode = null;
+    this.cutOff = pageHidden();
+    // Nobody can see that the microphone is on.
+    if (this.cutOff) {
+      this.state = 'idle';
+      return;
+    }
     this.interim = '';
     this.#heard = false;
     this.#listeningAt = 0;
     this.recording = false;
     this.state = 'starting';
+    this.#watchPage();
     const session = ++this.#session;
+    this.#options.onStartRequest?.();
     const provider = this.#options.source;
     if (this.#canRecord() && (this.#speechBroken || !provider)) {
       await this.#startRecording(session);
@@ -529,11 +579,19 @@ export class Dictation {
         interimResults: true,
       });
     } catch (error) {
-      if (session === this.#session)
+      if (session === this.#session) {
+        this.#retireAbortableSource();
         this.#failOrRecord(error, 'start', session);
+      }
       return;
     }
-    if (session !== this.#session || this.recording) return;
+    if (session !== this.#session) {
+      // Cancelled while it was starting: it may only now hold the microphone.
+      if (retiredSpeechSources.has(source)) void source.abort?.();
+      else if (!this.active) void source.stop().catch(() => undefined);
+      return;
+    }
+    if (this.recording) return;
     if (!source.onStart && this.state === 'starting') this.#listening();
   }
 
@@ -551,20 +609,30 @@ export class Dictation {
       this.#stopHandsFree();
       return;
     }
+    if (this.state === 'starting') {
+      // Not listening yet, so there are no last words to wait for.
+      this.cancel();
+      return;
+    }
     this.state = 'stopping';
     const session = this.#session;
     this.#clearStopTimer();
     this.#stopTimer = setTimeout(
       () => {
-        if (session === this.#session && this.state === 'stopping')
+        if (session === this.#session && this.state === 'stopping') {
+          this.#retireAbortableSource();
           this.#idle();
+        }
       },
       this.#source?.stopTimeoutMs ?? this.#options.stopTimeoutMs ?? 1500,
     );
     try {
       await this.#source?.stop();
     } catch {
-      if (session === this.#session) this.#idle();
+      if (session === this.#session) {
+        this.#retireAbortableSource();
+        this.#idle();
+      }
     }
   }
 
@@ -596,8 +664,25 @@ export class Dictation {
     else await this.start();
   }
 
+  /**
+   * End dictation now and keep nothing more: the microphone is released, the
+   * recording thrown away and writing down aborted. Words already handed to
+   * `onText` stay. `left` says it was cut off because the person went
+   * elsewhere, which `DictationStatus` then tells them (`cutOff`). A no-op
+   * while idle.
+   */
+  cancel(options: { left?: boolean } = {}): void {
+    if (!this.active && this.canStart) return;
+    if (this.#disposed) return;
+    this.#abandon();
+    this.#idle();
+    this.cutOff = options.left === true;
+    this.#options.onCancel?.();
+  }
+
   /** Clear an error so the field looks normal again. */
   clearError(): void {
+    this.cutOff = false;
     if (this.state === 'error') {
       this.state = 'idle';
       this.errorKind = null;
@@ -617,19 +702,55 @@ export class Dictation {
 
   dispose(): void {
     this.#disposed = true;
-    this.#session++;
-    this.#clearStopTimer();
-    if (this.active && !this.recording && !this.handsFree)
-      void this.#source?.stop().catch(() => undefined);
-    this.#dropCapture(true);
-    this.#dropHandsFree();
-    this.#transcribeAbort?.abort();
-    this.#transcribeAbort = null;
+    this.#abandon();
+    this.#ended();
     for (const off of this.#unsubscribe) off();
     this.#unsubscribe = [];
     this.state = 'idle';
     this.recording = false;
     this.#resetHandsFree();
+  }
+
+  /** Release the microphone and drop everything not handed over yet. */
+  #abandon(): void {
+    this.#session++;
+    this.#clearStopTimer();
+    if (
+      (this.active || this.state === 'stopping') &&
+      !this.recording &&
+      !this.handsFree
+    ) {
+      const source = this.#source;
+      if (source?.abort) this.#retireAbortableSource();
+      else if (source) {
+        this.#deafUntil =
+          Date.now() +
+          (source.stopTimeoutMs ?? this.#options.stopTimeoutMs ?? 1500);
+        void source.stop().catch(() => undefined);
+      }
+    }
+    this.#dropCapture(true);
+    this.#dropHandsFree();
+    this.#transcribeAbort?.abort();
+    this.#transcribeAbort = null;
+  }
+
+  /** A microphone must not stay on where nobody can see that it is. */
+  #watchPage(): void {
+    this.#pageOff?.();
+    this.#pageOff = null;
+    if (typeof document === 'undefined' || typeof window === 'undefined')
+      return;
+    const left = () => this.cancel({ left: true });
+    const changed = () => {
+      if (pageHidden()) left();
+    };
+    document.addEventListener('visibilitychange', changed);
+    window.addEventListener('pagehide', left);
+    this.#pageOff = () => {
+      document.removeEventListener('visibilitychange', changed);
+      window.removeEventListener('pagehide', left);
+    };
   }
 
   #language(): string {
@@ -937,11 +1058,15 @@ export class Dictation {
   }
 
   /**
-   * Resolves once every hands-free utterance heard so far has been written
-   * down (and handed to `onText`). A caller that reads the field right after
-   * `stop()` (a send) awaits this to see the last sentence.
+   * Resolves once what was heard so far has been handed to `onText`: a
+   * recogniser that is `stopping` has ended (or given up), and every
+   * hands-free utterance is written down. A caller that reads the field right
+   * after `stop()` (a send) awaits this to see the last words.
    */
   async whenSettled(): Promise<void> {
+    if (this.state === 'stopping') {
+      await new Promise<void>((resolve) => this.#onStopped.push(resolve));
+    }
     await this.#utteranceQueue;
   }
 
@@ -1004,12 +1129,22 @@ export class Dictation {
   async #resolveSource(
     provider: DictationSourceProvider,
   ): Promise<DictationSpeechSource> {
-    if (this.#source) return this.#source;
+    if (this.#source) {
+      if (!retiredSpeechSources.has(this.#source)) return this.#source;
+      this.#detachSpeechSource();
+    }
     this.#sourcePromise ??= Promise.resolve().then(provider);
     try {
       const source = await this.#sourcePromise;
-      if (!this.#source) {
+      if (retiredSpeechSources.has(source)) {
+        throw new DictationError(
+          'interrupted',
+          'The speech provider must supply a fresh source after an interrupted capture',
+        );
+      }
+      if (!this.#disposed && !this.#source) {
         this.#source = source;
+        this.#sourceProvider = provider;
         this.#subscribe(source);
       }
       return source;
@@ -1019,11 +1154,44 @@ export class Dictation {
     }
   }
 
+  #detachSpeechSource(): void {
+    this.#source = null;
+    this.#sourcePromise = null;
+    this.#sourceProvider = null;
+    for (const off of this.#unsubscribe) off();
+    this.#unsubscribe = [];
+  }
+
+  #retireAbortableSource(): void {
+    const source = this.#source;
+    if (!source?.abort) return;
+    const provider = this.#sourceProvider;
+    // Abort may enqueue more events or fail, so never subscribe to this source again.
+    retiredSpeechSources.add(source);
+    this.#detachSpeechSource();
+    try {
+      void Promise.resolve(source.abort()).catch(() => undefined);
+    } catch {
+      // Best-effort cleanup; the retired source remains fenced.
+    }
+    try {
+      provider?.invalidate?.(source);
+    } catch {
+      // A broken provider cannot make the retired adapter eligible again.
+    }
+  }
+
+  #isCurrentSource(source: DictationSpeechSource): boolean {
+    return source === this.#source && !retiredSpeechSources.has(source);
+  }
+
   #subscribe(source: DictationSpeechSource): void {
     this.#unsubscribe.push(
       source.onResult((result) => {
-        if (this.#disposed || this.recording) return;
+        if (!this.#isCurrentSource(source) || this.#disposed || this.recording)
+          return;
         if (!(this.active || this.state === 'stopping')) return;
+        if (Date.now() < this.#deafUntil) return;
         this.#heard = true;
         if (result.isFinal) {
           this.interim = '';
@@ -1036,14 +1204,21 @@ export class Dictation {
         }
       }),
       source.onError((error) => {
-        if (this.#disposed || this.recording) return;
+        if (!this.#isCurrentSource(source) || this.#disposed || this.recording)
+          return;
         if (this.state === 'idle' || this.state === 'error') return;
         // Cut off after the person asked it to stop: that is the stop.
         if (
           this.state === 'stopping' &&
           classifyDictationError(error) === 'interrupted'
-        )
+        ) {
+          if (source.abort) {
+            this.#retireAbortableSource();
+            this.#idle();
+          }
           return;
+        }
+        this.#retireAbortableSource();
         if (this.active) {
           this.#failOrRecord(error, 'error', this.#session);
           return;
@@ -1051,7 +1226,13 @@ export class Dictation {
         this.#failWith(error, 'error');
       }),
       source.onEnd(() => {
-        if (this.#disposed || this.recording) return;
+        if (!this.#isCurrentSource(source) || this.#disposed || this.recording)
+          return;
+        if (Date.now() < this.#deafUntil) {
+          // The end of a cancelled session, not of this one.
+          this.#deafUntil = 0;
+          return;
+        }
         if (this.state === 'error' || this.state === 'idle') return;
         if (this.state === 'stopping') {
           this.#idle();
@@ -1081,7 +1262,7 @@ export class Dictation {
     if (source.onStart) {
       this.#unsubscribe.push(
         source.onStart(() => {
-          if (this.recording) return;
+          if (!this.#isCurrentSource(source) || this.recording) return;
           if (!this.#disposed && this.state === 'starting') {
             this.#listening();
             return;
@@ -1112,8 +1293,16 @@ export class Dictation {
     }
   }
 
-  #idle(): void {
+  /** This session is over, one way or another. */
+  #ended(): void {
     this.#clearStopTimer();
+    this.#pageOff?.();
+    this.#pageOff = null;
+    for (const resolve of this.#onStopped.splice(0)) resolve();
+  }
+
+  #idle(): void {
+    this.#ended();
     this.state = 'idle';
     this.interim = '';
     this.beepPending = false;
@@ -1157,7 +1346,7 @@ export class Dictation {
     message: string,
     stage: DictationLogEvent['stage'],
   ): void {
-    this.#clearStopTimer();
+    this.#ended();
     this.#dropCapture(true);
     if (this.handsFree) {
       // Whatever was queued dies with the session.

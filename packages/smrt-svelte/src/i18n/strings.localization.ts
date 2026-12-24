@@ -120,8 +120,6 @@ export const L = defineMessages({
   'ui.localized.workspace_shell.open_navigation': 'Open navigation',
   'ui.localized.connect_ai.sign_in_with_chatgpt_did_not_finish_try_again':
     'Sign-in with ChatGPT did not finish. Try again.',
-  'ui.localized.connect_ai.could_not_check': 'Could not check.',
-  'ui.localized.connect_ai.something_went_wrong': 'Something went wrong.',
   'ui.localized.connect_ai.invalid_sign_in_url': 'Invalid sign-in URL.',
   'ui.localized.connect_ai.open_the_chatgpt_sign_in_page_below_this_page_updates_when_you_are_done':
     'Open the ChatGPT sign-in page below. This page updates when you are done.',

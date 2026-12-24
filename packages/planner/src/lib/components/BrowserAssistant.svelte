@@ -23,6 +23,7 @@ import {
 } from '@happyvertical/smrt-reports/svelte';
 import { Button } from '@happyvertical/smrt-ui';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import { untrack } from 'svelte';
 import { cancelsSpeech } from '../ai/echo-gate.ts';
 import { aiState } from '../ai/instance.ts';
 import { getModel, shortLabel } from '../assistant/models.ts';
@@ -51,10 +52,24 @@ interface BrowserAssistantProps {
   registry: DataSurfaceRegistry;
   /** The AI models page; a mounted `Planner` serves it at `#/ai/`. */
   settingsHref?: string;
+  /** The page shown beside the assistant; ordinary dictation ends with it. */
+  currentHref?: string;
 }
 
-let { registry, settingsHref = appHref('/ai/') }: BrowserAssistantProps =
-  $props();
+let {
+  registry,
+  settingsHref = appHref('/ai/'),
+  currentHref,
+}: BrowserAssistantProps = $props();
+
+// Hands-free is turned on to talk while moving around the app, and the open
+// dock shows that it listens, so there the page is left as it was. Turning the
+// mode on or off is not a change of page either.
+let dictationHref = $state(untrack(() => currentHref));
+$effect.pre(() => {
+  const next = currentHref;
+  if (!untrack(() => aiState.handsFreeActive)) dictationHref = next;
+});
 
 // The model and voice live in the shared AI state (the sidebar icons and the
 // AI models page read the same), so closing the dock keeps them loaded.
@@ -271,6 +286,7 @@ $effect(() => {
         {handsFreeCapture}
         sendOnPause={aiState.sendOnPauseActive}
         speaking={aiState.speaking}
+        currentHref={dictationHref}
       />
       {/key}
     </div>

@@ -698,6 +698,16 @@ describe('resolveFeatures', () => {
     ]);
   });
 
+  it('keeps what the PDF reader loads when OCR itself is left out', () => {
+    const { disabled } = resolveFeatures(base, ['pdf']);
+    expect(
+      disabled.find(({ label }) => label === 'feature:ocr')?.patterns,
+    ).toEqual(['@gutenye/ocr-models', 'tesseract.js*', 'onnxruntime-*']);
+    expect(disabled.flatMap(({ patterns }) => patterns)).not.toContain(
+      '@happyvertical/ocr',
+    );
+  });
+
   it('removes an enabled feature from the disabled groups', () => {
     const resolved = resolveFeatures(base, ['images', 'duckdb', 'images']);
     expect(resolved.enabled).toEqual(['duckdb', 'images']);

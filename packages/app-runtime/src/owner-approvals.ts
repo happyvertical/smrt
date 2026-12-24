@@ -124,6 +124,8 @@ export class OwnerApprovalAuthority {
     // The canonical SQLite ledger retains its own bounded TTL policy.
     private readonly options: {
       nonExpiring?: boolean;
+      /** How long a request without its own lifetime waits. Default 15 minutes. */
+      ttlMs?: number;
       maxInputChars?: number;
     } = {},
   ) {
@@ -140,7 +142,7 @@ export class OwnerApprovalAuthority {
 
   async request(input: OwnerApprovalInput): Promise<OwnerApproval> {
     const copy = deepFrozenPlainCopy(input) as OwnerApprovalInput;
-    const ttl = copy.ttlMs ?? 15 * 60_000;
+    const ttl = copy.ttlMs ?? this.options.ttlMs ?? 15 * 60_000;
     if (
       ![
         copy.tenantId,
@@ -156,7 +158,7 @@ export class OwnerApprovalAuthority {
           !this.store.insertOrGet)) ||
       !Number.isSafeInteger(ttl) ||
       ttl < 60_000 ||
-      ttl > 24 * 60 * 60_000 ||
+      ttl > Math.max(24 * 60 * 60_000, this.options.ttlMs ?? 0) ||
       !copy.args ||
       Array.isArray(copy.args) ||
       typeof copy.args !== 'object' ||

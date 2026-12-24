@@ -1,3 +1,4 @@
+import { withApprovalRevision } from './approvalRevision.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
@@ -13,6 +14,7 @@ import {
 import type { SmartObjectManifest } from '@happyvertical/smrt-core/manifest';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vite-plugin';
+import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { build } from 'esbuild';
 import { expect } from 'vitest';
@@ -125,7 +127,27 @@ export async function compileFixture(
 }
 
 
-export async function application(root: string, data: Fixture) {
+export async function application(
+  root: string,
+  data: Fixture,
+  options: {
+    configuredAssistant?: boolean;
+    chatgpt?: ChatGPTPlanConnection;
+    /** Stand-ins for Claude Code and Codex. */
+    cli?: Parameters<typeof createCookbookApplication>[0]['cli'];
+    /**
+     * Models a build does not know about, read on every open: an older build
+     * booting a profile written by a newer one.
+     */
+    unknownModels?: () => readonly string[];
+    /** The downloaded model's control, for a model answering in its place. */
+    managedLocalModel?: Parameters<
+      typeof createCookbookApplication
+    >[0]['managedLocalModel'];
+    /** Document intake seams: clock, extraction adapter, maintenance interval. */
+    intake?: Parameters<typeof createCookbookApplication>[0]['intake'];
+  } = {},
+) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
     data;
   const appId = `workbook-${randomUUID()}`;
@@ -141,21 +163,32 @@ export async function application(root: string, data: Fixture) {
       return surfaces.bindingSettings(tenantId, recipeId, bindingId, tx);
     },
   );
-  const lazyActivation = {
-    manifest: activationManifest,
-    loaders: activationLoaders,
-    alwaysOn: [
-      ...Object.keys(activationManifest.models).filter((id) =>
-        /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
-          id,
+  const lazyActivation = () => {
+    const unknown = new Set(options.unknownModels?.() ?? []);
+    const manifest = {
+      ...activationManifest,
+      models: Object.fromEntries(
+        Object.entries(activationManifest.models).filter(
+          ([id]) => !unknown.has(id),
         ),
       ),
-      ...data.nativeStorageModels,
-    ],
+    };
+    return {
+      manifest,
+      loaders: activationLoaders,
+      alwaysOn: [
+        ...Object.keys(manifest.models).filter((id) =>
+          /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
+            id,
+          ),
+        ),
+        ...data.nativeStorageModels,
+      ],
+    };
   };
   async function open() {
     host = createCookbookApplication({
-      lazyActivation: { ...lazyActivation, scope: randomUUID() },
+      lazyActivation: { ...lazyActivation(), scope: randomUUID() },
       runtimeOptions: {
         appId,
         sourceRoot,
@@ -177,9 +210,15 @@ export async function application(root: string, data: Fixture) {
       root: sourceRoot,
       onboarding: true,
       app: data.app,
+      ...(options.chatgpt ? { chatgpt: options.chatgpt } : {}),
+      ...(options.cli ? { cli: options.cli } : {}),
+      ...(options.managedLocalModel
+        ? { managedLocalModel: options.managedLocalModel }
+        : {}),
       nativeRecipes,
       workflowBudget: { steps: 3 },
-      assistant: {
+      ...(options.intake ? { intake: options.intake } : {}),
+      ...(options.configuredAssistant ? {} : { assistant: {
         ai: {
           chat: async () => ({
             content: JSON.stringify({
@@ -197,7 +236,7 @@ export async function application(root: string, data: Fixture) {
             finishReason: 'stop',
           }),
         } as never,
-      },
+      } }),
     });
     await host.init();
     database = await host.runtime.database();
@@ -227,6 +266,10 @@ export async function application(root: string, data: Fixture) {
     authenticated = true,
     handler?: (event: RequestEvent) => Promise<Response>,
   ) {
+    const sent = await withApprovalRevision(path, body, () =>
+      request('/api/assistant/approvals', undefined, authenticated),
+    );
+    body = sent;
     const url = new URL(path, origin);
     const native = host.recipeSurfaces;
     assert(native);

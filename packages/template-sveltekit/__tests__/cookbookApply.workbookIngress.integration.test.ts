@@ -48,6 +48,7 @@ import {
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { prepareCookbookHost } from '../host/generate.js';
 import { createCookbookApplication } from '../host/server.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 
 const origin = 'http://127.0.0.1:4999';
 const fixture = new URL('../fixtures/native-stock-market/', import.meta.url);
@@ -300,6 +301,10 @@ async function application(root: string, data: Fixture) {
     authenticated = true,
     handler?: (event: RequestEvent) => Promise<Response>,
   ) {
+    const sent = await withApprovalRevision(path, body, () =>
+      request('/api/assistant/approvals', undefined, authenticated),
+    );
+    body = sent;
     const url = new URL(path, origin);
     const native = host.recipeSurfaces;
     assert(native);
@@ -766,10 +771,8 @@ it('paginates and approves a full native stock catalog without bypassing authori
       },
     );
     const skuModel = '@happyvertical/smrt-products:Sku';
-    const later = entries
-      .slice()
-      .sort((a, b) => a.skuId.localeCompare(b.skuId))
-      .at(-1);
+    // Products list by name, so the last one is on the last page.
+    const later = entries.at(-1);
     assert(later);
     const result = await app.request(
       '/fixture/catalog',
@@ -797,6 +800,10 @@ it('paginates and approves a full native stock catalog without bypassing authori
     expect(pages.first).toMatchObject({ more: true, searchable: true });
     expect(pages.first.rows).toHaveLength(50);
     expect(pages.second.rows).toHaveLength(50);
+    const names = [...pages.first.rows, ...pages.second.rows].map(
+      (row: { name: string }) => row.name,
+    );
+    expect(names).toEqual([...names].sort());
     expect(
       pages.first.rows.some((row: { id: string }) =>
         pages.second.rows.some(({ id }: { id: string }) => id === row.id),
@@ -874,7 +881,7 @@ it('paginates and approves a full native stock catalog without bypassing authori
     };
     expect(Buffer.byteLength(JSON.stringify(legacy))).toBeGreaterThan(65_536);
     expect(Buffer.byteLength(JSON.stringify(draft))).toBeLessThan(65_536);
-    expect((await app.request(approvalPath, legacy)).status).toBe(413);
+    expect((await app.request(approvalPath, legacy)).status).toBe(200);
     const single = { locationId, skuUnits: { [skuId]: 'each' } };
     const smallShared = { targets, value: single };
     const ordinary = await app.dataOf<Review>(approvalPath, {
@@ -934,22 +941,26 @@ it('paginates and approves a full native stock catalog without bypassing authori
         })
       ).status,
     ).toBe(422);
-    const oversized = {
+    const named = (unit: string) => ({
       ...draft,
       sharedSettings: {
         targets,
         value: {
           locationId,
           skuUnits: Object.fromEntries(
-            Object.keys(value.skuUnits).map((id) => [id, 'x'.repeat(40)]),
+            Object.keys(value.skuUnits).map((id) => [id, unit]),
           ),
         },
       },
-    };
-    expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(
-      65_536,
-    );
-    expect((await app.request(approvalPath, oversized)).status).toBe(413);
+    });
+    // 1,000 products with long unit names are reviewed; past 8 MiB is not read.
+    expect(Object.keys(value.skuUnits)).toHaveLength(1_000);
+    const long = named('x'.repeat(200));
+    expect(Buffer.byteLength(JSON.stringify(long))).toBeGreaterThan(200_000);
+    expect((await app.request(approvalPath, long)).status).toBe(200);
+    expect(
+      (await app.request(approvalPath, named('x'.repeat(9_000)))).status,
+    ).toBe(413);
     expect((await app.request(approvalPath, draft, false)).status).toBe(403);
 
     expect(
@@ -1005,6 +1016,23 @@ it('paginates and approves a full native stock catalog without bypassing authori
     );
     expect(laterPosted.movementId).toBeTruthy();
     expect(await app.dataOf(receiptRoute, laterReceipt)).toEqual(laterPosted);
+    // The long-named settings are not only reviewed but saved.
+    const now = await app.dataOf<{
+      revision: number;
+      savedApprovalId: string | null;
+    }>(approvalPath);
+    const replace = {
+      ...named('x'.repeat(200)),
+      expectedRevision: now.revision,
+      expectedApprovalId: now.savedApprovalId,
+    };
+    const review = await app.dataOf<Review>(approvalPath, replace);
+    await app.dataOf(approvalPath, {
+      ...replace,
+      action: 'approve',
+      revision: review.revision,
+      digest: review.digest,
+    });
   } finally {
     await app?.close();
     disableTenancy();
@@ -1427,10 +1455,8 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     expect((await ok('reconfirm', previous)).receipt).toEqual(applied.receipt);
     const again = await ok('inspect', { bytes, filename: 'renamed.xlsx' });
     expect(again.priorAppliedProposalId).toBe(confirmed.proposalId);
-    expect(
-      (await ok('loadUpload', { uploadId: again.uploadId }))
-        ?.priorAppliedProposalId,
-    ).toBe(confirmed.proposalId);
+    const reopened = await ok('loadUpload', { uploadId: again.uploadId });
+    expect(reopened?.priorAppliedProposalId).toBe(confirmed.proposalId);
     expect(
       (await active.workbook('loadUpload', { uploadId: again.uploadId }, false))
         .status,
@@ -1844,6 +1870,27 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ]);
     expect(await tally('inventory_stock_movements')).toBe(3);
     expect(await tally('historical_sales')).toBe(3);
+    // Outside the first setup too, known columns come back already matched.
+    const known = createSheet('Stock');
+    write(known, [
+      ['Product', 'Unit', 'On hand', 'Location'],
+      ['Mugs', 'each', 4, 'Shop'],
+    ]);
+    const suggested = await ok('inspect', {
+      bytes: await (await getSpreadsheets({ type: 'xlsx' })).write(
+        createWorkbook([known]),
+      ),
+      filename: 'known.xlsx',
+    });
+    expect(
+      (await ok('loadUpload', { uploadId: suggested.uploadId }))?.mappingHints,
+    ).toContainEqual(
+      expect.objectContaining({
+        role: 'stock',
+        sheet: 'Stock',
+        fields: { product: 1, unit: 2, quantity: 3, location: 4 },
+      }),
+    );
   } finally {
     await app?.close();
     disableTenancy();

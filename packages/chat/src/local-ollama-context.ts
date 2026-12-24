@@ -4,6 +4,9 @@ import { AssistantTurnUserError } from './assistant-turn.js';
 import { isModelTimeoutError } from './tool-loop.js';
 
 const MAX_CONTEXT = 32_768;
+
+const LOCAL_AI_NOT_ANSWERING =
+  "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.";
 const LOCAL_ENDPOINTS = new Set([
   'http://127.0.0.1:11434',
   'http://localhost:11434',
@@ -100,26 +103,31 @@ export async function boundLocalOllamaChat(
   // follow a redirect. Ollama reports the model's architecture maximum.
   let modelContext: unknown;
   let modelDefault: number | undefined;
+  let problem: 'closed' | 'outdated' | 'model' = 'closed';
   try {
-    const signal = AbortSignal.timeout(3000);
+    // A closed Ollama refuses at once; a busy computer can take many seconds.
+    const signal = AbortSignal.timeout(30_000);
     const version = await fetch(`${policy.endpoint}/api/version`, {
       redirect: 'error',
       signal,
     });
+    problem = 'model';
     const versionBody: unknown = version.ok ? await version.json() : undefined;
     const reportedVersion = jsonRecord(versionBody)
       ? versionBody.version
       : undefined;
     const release =
       typeof reportedVersion === 'string'
-        ? /^0\.(\d+)\.(\d+)$/.exec(reportedVersion)
+        ? /^(\d+)\.(\d+)\.(\d+)$/.exec(reportedVersion)
         : null;
-    // 0.40.22 is verified to enforce both strict context and :local intent.
+    // 0.40.22 and later enforce both strict context and :local intent.
     if (
       !release ||
-      Number(release[1]) < 40 ||
-      (Number(release[1]) === 40 && Number(release[2]) < 22)
+      (Number(release[1]) === 0 &&
+        (Number(release[2]) < 40 ||
+          (Number(release[2]) === 40 && Number(release[3]) < 22)))
     ) {
+      if (release) problem = 'outdated';
       throw new Error('Unsupported Ollama daemon version');
     }
     const response = await fetch(`${policy.endpoint}/api/show`, {
@@ -150,6 +158,16 @@ export async function boundLocalOllamaChat(
     // Never expose the endpoint's response or provider diagnostics.
   }
   if (!validContext(modelContext)) {
+    if (problem === 'closed')
+      throw new AssistantTurnUserError(
+        LOCAL_AI_NOT_ANSWERING,
+        'local_ai_not_answering',
+      );
+    if (problem === 'outdated')
+      throw new AssistantTurnUserError(
+        'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.',
+        'local_ollama_outdated',
+      );
     throw new AssistantTurnUserError(
       'Ollama could not verify the installed local model and its context size. Check the model in Inference settings.',
       'local_ollama_model_unverified',

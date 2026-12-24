@@ -10,6 +10,7 @@ import type {
   DictationSpeechResult,
   DictationSpeechSource,
 } from '@happyvertical/smrt-ui/forms';
+import { DictationError } from '@happyvertical/smrt-ui/forms';
 import {
   fireEvent,
   render,
@@ -17,8 +18,28 @@ import {
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../../../i18n/catalog.js';
 import AssistantChoiceCards from '../AssistantChoiceCards.svelte';
 import AssistantComposer from '../AssistantComposer.svelte';
+import LocalizationFixture from './LocalizationFixture.svelte';
+
+/** The composer as the desktop app shows it in `locale`. */
+function renderIn(locale: string, viewProps: Record<string, unknown>) {
+  return render(LocalizationFixture, {
+    props: {
+      view: AssistantComposer,
+      viewProps,
+      snapshot: {
+        locale,
+        messages: Object.fromEntries(
+          messageCatalog.messages
+            .filter((row) => row.locale === locale)
+            .map((row) => [row.key, row.template]),
+        ),
+      },
+    },
+  });
+}
 
 function mockSpeech() {
   const results = new Set<(r: DictationSpeechResult) => void>();
@@ -63,6 +84,26 @@ function pointerEvent(type: string, init: Record<string, unknown> = {}) {
 describe('AssistantComposer dictation', () => {
   afterEach(() => vi.useRealTimers());
 
+  it('tells the host dictation is starting before the source is opened', async () => {
+    const { source } = mockSpeech();
+    const order: string[] = [];
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        ondictationstart: () => order.push('start'),
+        dictation: () => {
+          order.push('source');
+          return source;
+        },
+      },
+    });
+    expect(order).toEqual([]);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    expect(order).toEqual(['start', 'source']);
+  });
+
   it('has no microphone without a speech source', () => {
     render(AssistantComposer, {
       props: { onsend: vi.fn(), onupload: vi.fn() },
@@ -94,6 +135,203 @@ describe('AssistantComposer dictation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(onsend).toHaveBeenCalledWith('Find a picture of the arena', []);
     expect(speech.source.stop).toHaveBeenCalled();
+  });
+
+  it('keeps selected text and puts heard words after it', async () => {
+    const speech = mockSpeech();
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        dictation: () => speech.source,
+        value: 'Find the arena',
+      },
+    });
+    const field = screen.getByLabelText('Message') as HTMLTextAreaElement;
+    field.focus();
+    field.setSelectionRange(0, field.value.length);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    speech.say('and its car park');
+    expect(field).toHaveValue('Find the arena and its car park');
+  });
+
+  it('Send waits for last words that come after the recogniser is told to stop', async () => {
+    const speech = mockSpeech();
+    const ends = new Set<() => void>();
+    const source: DictationSpeechSource = {
+      ...speech.source,
+      stop: async () => {},
+      onEnd: (cb) => {
+        ends.add(cb);
+        return () => ends.delete(cb);
+      },
+    };
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: { onsend, dictation: () => source, value: 'Find' },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    screen.getByLabelText('Message').focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(onsend).not.toHaveBeenCalled();
+    speech.say('the arena');
+    for (const cb of ends) cb();
+    await vi.waitFor(() =>
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Find the arena', []),
+    );
+  });
+
+  it('keeps the draft and says so when the last words cannot be written down', async () => {
+    const errors = new Set<(error: Error) => void>();
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stop: async () => {
+            for (const cb of errors)
+              cb(new DictationError('unavailable', 'model crashed'));
+          },
+          onError: (cb: (error: Error) => void) => {
+            errors.add(cb);
+            return () => errors.delete(cb);
+          },
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(onsend).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Message')).toHaveValue('Find');
+    // They have seen it: the next Send sends what is there.
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onsend).toHaveBeenCalledExactlyOnceWith('Find', []);
+  });
+
+  it('sends the draft at once while the recogniser is still loading', async () => {
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stopTimeoutMs: 90_000,
+          start: () => new Promise<void>(() => {}),
+          stop: () => new Promise<void>(() => {}),
+          abort: () => {},
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await vi.waitFor(() =>
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Find', []),
+    );
+  });
+
+  it('sends nothing when it is taken away in the middle of a send', async () => {
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    const stopped: Array<() => void> = [];
+    const { unmount } = render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stop: () => new Promise<void>((resolve) => stopped.push(resolve)),
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    unmount();
+    for (const done of stopped) done();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onsend).not.toHaveBeenCalled();
+  });
+
+  it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
+    const makeSource = () => {
+      const errors = new Set<(error: Error) => void>();
+      const results = new Set<(r: DictationSpeechResult) => void>();
+      const source: DictationSpeechSource = {
+        start: vi.fn(async () => {}),
+        stop: vi.fn(async () => {}),
+        abort: vi.fn(async () => {}),
+        onResult: (cb) => {
+          results.add(cb);
+          return () => results.delete(cb);
+        },
+        onError: (cb) => {
+          errors.add(cb);
+          return () => errors.delete(cb);
+        },
+        onEnd: () => () => {},
+      };
+      return {
+        source,
+        fail: (message: string) => {
+          for (const cb of errors) cb(new Error(message));
+        },
+        say: (text: string) => {
+          for (const cb of results) cb({ text, isFinal: true });
+        },
+      };
+    };
+    const first = makeSource();
+    const second = makeSource();
+    let cached = first.source;
+    const invalidate = vi.fn((retired: DictationSpeechSource) => {
+      if (retired === cached) cached = second.source;
+    });
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        onupload: vi.fn(),
+        dictation: Object.assign(() => cached, { invalidate }),
+      },
+    });
+    const field = screen.getByLabelText('Message') as HTMLTextAreaElement;
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await vi.waitFor(() => expect(first.source.start).toHaveBeenCalledTimes(1));
+    first.fail('no-speech');
+    await vi.waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith(first.source),
+    );
+    expect(first.source.abort).toHaveBeenCalledOnce();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await vi.waitFor(() =>
+      expect(second.source.start).toHaveBeenCalledTimes(1),
+    );
+    first.say('stale words');
+    second.say('fresh words');
+    expect(field).toHaveValue('fresh words');
   });
 
   it('pressing and holding the message box starts listening; Escape stops', async () => {
@@ -235,6 +473,301 @@ describe('AssistantComposer recording fallback', () => {
     await vi.waitFor(() =>
       expect((box as HTMLTextAreaElement).value).toBe('Show me the arena'),
     );
+  });
+
+  it.each([
+    'en',
+    'es',
+  ])('opens the microphone in %s when there is only `transcribe`', async (locale) => {
+    stubRecorder();
+    const { container } = renderIn(locale, {
+      onsend: vi.fn(),
+      transcribe: async () => 'x',
+    });
+    const mic = container.querySelector('[data-dictation-state]') as Element;
+    await userEvent.click(mic);
+    await vi.waitFor(() =>
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled(),
+    );
+    await vi.waitFor(() =>
+      expect(mic).toHaveAttribute('data-dictation-state', 'listening'),
+    );
+  });
+
+  it('shows recorded words for review when Send is pressed while recording', async () => {
+    stubRecorder();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        transcribe: async () => 'three jars',
+        value: 'Add',
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    const box = screen.getByRole('textbox', { name: /message/i });
+    box.focus();
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect((box as HTMLTextAreaElement).value).toBe('Add three jars'),
+    );
+    expect(onsend).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
+  });
+
+  describe('while the words are being written down', () => {
+    async function writing(
+      show: (props: Record<string, unknown>) => unknown = (props) =>
+        render(AssistantComposer, { props }),
+    ) {
+      stubRecorder();
+      const onsend = vi.fn(async () => {});
+      let finish!: (text: string) => void;
+      let signal: AbortSignal | undefined;
+      show({
+        onsend,
+        value: 'Add',
+        transcribe: (_audio: Blob, options: { signal?: AbortSignal }) => {
+          signal = options.signal;
+          return new Promise<string>((resolve) => (finish = resolve));
+        },
+      });
+      const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+      await userEvent.click(
+        document.querySelector('[data-dictation-state]') as Element,
+      );
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-dictation-state="listening"]'),
+        ).not.toBeNull(),
+      );
+      box.focus();
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      return { onsend, box, finish, aborted: () => signal?.aborted };
+    }
+
+    it('a second Enter waits, and says why', async () => {
+      const { onsend, box, finish } = await writing();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).not.toHaveBeenCalled();
+      expect(box).toHaveValue('Add');
+      const send = screen.getByRole('button', { name: 'Send' });
+      expect(send).toBeDisabled();
+      expect(send).toHaveAccessibleDescription(
+        'You can send once your words are written down.',
+      );
+      finish('three jars');
+      await vi.waitFor(() => expect(box).toHaveValue('Add three jars'));
+      expect(screen.queryByText(/You can send once/)).toBeNull();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
+    });
+
+    it.each([
+      [
+        'the button',
+        () =>
+          userEvent.click(
+            screen.getByRole('button', { name: 'Discard recording' }),
+          ),
+      ],
+      ['Escape', () => userEvent.keyboard('{Escape}')],
+    ])('%s gives up waiting and lets the typed text go', async (_, cancel) => {
+      const { onsend, box, finish, aborted } = await writing();
+      await cancel();
+      expect(aborted()).toBe(true);
+      expect(onsend).not.toHaveBeenCalled();
+      expect(box).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Add', []);
+      finish('too late');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(box).toHaveValue('');
+    });
+
+    it('says why in Spanish', async () => {
+      await writing((props) => renderIn('es', props));
+      expect(
+        screen.getByText('Podrás enviar cuando tus palabras estén escritas.'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Descartar grabación' }),
+      ).toBeEnabled();
+    });
+  });
+
+  it('stops when a host hides it without saying so', async () => {
+    const track = stubRecorder();
+    let seen!: () => void;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: () => void) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const transcribe = vi.fn();
+    const { container } = render(AssistantComposer, {
+      props: { onsend: vi.fn(), transcribe },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    const root = container.querySelector(
+      '[data-smrt-component="AssistantComposer"]',
+    ) as Element;
+    const boxes = vi.spyOn(root, 'getClientRects');
+    // Scrolled away: it still has a box.
+    boxes.mockReturnValue([{}] as unknown as DOMRectList);
+    seen();
+    expect(track.stop).not.toHaveBeenCalled();
+    boxes.mockReturnValue([] as unknown as DOMRectList);
+    seen();
+    expect(track.stop).toHaveBeenCalled();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it('stops writing down when a host hides it without saying so', async () => {
+    stubRecorder();
+    let seen: (() => void) | undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: () => void) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {
+          seen = undefined;
+        }
+      },
+    );
+    let signal: AbortSignal | undefined;
+    const { container } = render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        transcribe: (_audio: Blob, options: { signal?: AbortSignal }) => {
+          signal = options.signal;
+          return new Promise<string>(() => {});
+        },
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    const root = container.querySelector(
+      '[data-smrt-component="AssistantComposer"]',
+    ) as Element;
+    vi.spyOn(root, 'getClientRects').mockReturnValue(
+      [] as unknown as DOMRectList,
+    );
+    seen?.();
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it('does not send into another conversation when they switch mid-send', async () => {
+    stubRecorder();
+    const onsend = vi.fn();
+    let stopped!: () => void;
+    const source: DictationSpeechSource = {
+      start: async () => {},
+      stop: () => new Promise<void>((resolve) => (stopped = resolve)),
+      onResult: () => () => {},
+      onError: () => () => {},
+      onEnd: () => () => {},
+    };
+    const { rerender } = render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'For Alpha',
+        dictation: () => source,
+        dictationScope: 'Alpha',
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await rerender({ dictationScope: 'Beta' });
+    stopped();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onsend).not.toHaveBeenCalled();
+  });
+
+  it('keeps the stop button while recording, whatever the host offers by then', async () => {
+    const track = stubRecorder();
+    const props = {
+      onsend: vi.fn(),
+      transcribe: vi.fn(async () => 'x') as (() => Promise<string>) | null,
+    };
+    const { rerender } = render(AssistantComposer, { props });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await rerender({ ...props, transcribe: null });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['NotAllowedError', /microphone is blocked.*privacy settings/i],
+    ['NotFoundError', /Check that one is connected/],
+  ])('says what to do about %s', async (name, message) => {
+    stubRecorder();
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(
+      Object.assign(new Error('no'), { name }),
+    );
+    const transcribe = vi.fn();
+    render(AssistantComposer, { props: { onsend: vi.fn(), transcribe } });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['', /Didn't hear anything/],
+    ['language', /isn't available in this language/],
+    ['not-transcribed', /Couldn't write that down/],
+  ])('says so when the recording gives %o', async (kind, message) => {
+    stubRecorder();
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        transcribe: async () => {
+          if (kind) throw new DictationError(kind, 'raw detail');
+          return '';
+        },
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/raw detail/)).toBeNull();
   });
 });
 

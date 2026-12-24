@@ -28,6 +28,10 @@ import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import { defaultRecordSearchField } from '../../engine/record-search-contract.ts';
 import { SALE_POSTING_TOOLS } from '../../engine/tool-definitions.ts';
+import {
+  INSPECT_MODEL_TOOL,
+  PROPOSE_MODEL_TOOL,
+} from '../assistant/model-review.ts';
 import { HELP_NAME, HELP_VIEWS, parseHelpContext } from '../help.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
@@ -42,6 +46,10 @@ import {
 } from './appearance.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
 import {
+  canOfferModelTools,
+  runModelReviewTool,
+} from './assistant/model-review.ts';
+import {
   allowsBackupMcp,
   BackupRefusal,
   backupMcpTools,
@@ -55,6 +63,14 @@ import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync, shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
+import {
+  allowsManagedModelMcp,
+  isManagedModelTool,
+  MANAGED_MODEL_STATUS_TOOL,
+  managedModelMcpTools,
+  managedModelStatus,
+  proposeManagedModel,
+} from './managed-model-tools.ts';
 import { manualSearchToolFor } from './manual.ts';
 import {
   PolicyError,
@@ -112,6 +128,7 @@ export interface CatalogResponse {
    * turn on this, not on what the result text looks like.
    */
   pending?: PendingApproval;
+  modelReviewId?: string;
 }
 
 let shellServer: McpAppServer | null = null;
@@ -468,7 +485,53 @@ export async function listCatalog(
   scope: CallScope = LIVE_SCOPE,
 ): Promise<CatalogTool[]> {
   const shell = await listShellTools(principal, scope.contextualHelp === true);
-  const taken = new Set(shell.map((t) => t.name));
+  const modelTools: CatalogTool[] = [
+    {
+      name: INSPECT_MODEL_TOOL,
+      description:
+        'Read the active API assistant tier, provider, model, provenance and available model choices. No credentials or endpoints are returned.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      side: 'shell',
+      risky: false,
+    },
+    {
+      name: PROPOSE_MODEL_TOOL,
+      description:
+        'Propose a model from the active provider’s inspected choices when the owner asks to change models. Opens Settings review. Only the owner can confirm.',
+      inputSchema: {
+        type: 'object',
+        properties: { model: { type: 'string' } },
+        required: ['model'],
+        additionalProperties: false,
+      },
+      side: 'shell',
+      risky: false,
+    },
+  ];
+  // Owner-only, local profile (desktop-required is answered by the tool).
+  if (
+    principal.id &&
+    principal.tenantId &&
+    !scope.reviseCardId &&
+    allowsManagedModelMcp(principal) &&
+    (await shellProfile()) === 'local'
+  )
+    shell.push(...managedModelMcpTools.map((tool) => ({ ...tool })));
+  const taken = new Set([...shell, ...modelTools].map((t) => t.name));
+  if (
+    principal.id &&
+    principal.tenantId &&
+    !scope.reviseCardId &&
+    (await canOfferModelTools(
+      { id: principal.id, tenantId: principal.tenantId },
+      scope,
+    ))
+  )
+    shell.push(...modelTools);
   const app = (
     await listAppTools(
       scope.records,
@@ -571,6 +634,43 @@ async function dispatchInner(
     // The builder methods read the copy from the scope entered here.
     return runAs({ id: principal.id, tenantId: principal.tenantId ?? '' }, () =>
       withScope(scope, async () => {
+        if (
+          tool.name === INSPECT_MODEL_TOOL ||
+          tool.name === PROPOSE_MODEL_TOOL
+        ) {
+          const output = await runModelReviewTool(
+            { id: principal.id, tenantId: principal.tenantId ?? '' },
+            scope,
+            tool.name,
+            args,
+          );
+          return {
+            content: asText(output.value),
+            structuredContent: output.value,
+            ...(output.reviewId ? { modelReviewId: output.reviewId } : {}),
+          };
+        }
+        if (isManagedModelTool(tool.name)) {
+          if (!allowsManagedModelMcp(principal))
+            throw new PolicyError(403, 'managed model tool unavailable');
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          try {
+            const value =
+              tool.name === MANAGED_MODEL_STATUS_TOOL
+                ? await managedModelStatus(owner)
+                : await proposeManagedModel(owner, args);
+            return { content: asText(value), structuredContent: value };
+          } catch (error) {
+            if (!(error instanceof HttpError)) throw error;
+            return {
+              content: [{ type: 'text', text: error.message }],
+              isError: true,
+            };
+          }
+        }
         if (isAppearanceTool(tool.name)) {
           if (scope.source === 'assistant' || !allowsAppearanceMcp(principal))
             throw new PolicyError(403, 'appearance tool unavailable');

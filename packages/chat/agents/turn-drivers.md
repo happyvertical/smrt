@@ -210,6 +210,12 @@ whole proposed batch before executing any call. External drivers MUST call
 execution boundary**, before effects or approval creation. A later CLI
 tool-call stream event is too late. The refused call never executes.
 
+An extra tool with `requestApproval` (`ApprovingPrincipalTool`) asks the owner
+through its own service. The built-in loop shows the request it returns as the
+call's approval, never runs `execute`, and lets no approval policy waive it; the
+host's approval continuation replays the call. Throwing a 4xx error sends the
+model back to correct the call without asking the owner.
+
 The owner's assistant settings (`assistantSettings(context)`) decide what
 happens next. With `escalateToWorkflow` on (the default) and a host
 `onWorkflowEscalation(context, input)`, the request is handed to a workflow run:
@@ -280,6 +286,8 @@ references. The dock also suppresses raw browser-tool name/description/argument
 fallbacks while retaining destructive warnings and the existing decision controls.
 Public generic streams omit provisional model tokens; the final formatted answer
 remains visible. Trusted internal handoff streams retain their original tokens.
+A turn error becomes one fixed sentence, except the codes a host lists in
+`publicTurnErrors`: those keep the sentence the host wrote for people.
 Default clients and private provider history keep their existing contracts.
 
 For meaningful approval previews under generic presentation, the trusted async

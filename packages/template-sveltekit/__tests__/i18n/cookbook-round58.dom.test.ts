@@ -17,8 +17,10 @@ vi.mock('./title-kit-stubs.ts', () => ({
 vi.mock('@happyvertical/smrt-svelte/app', async () => ({
   ShellSettingsPage: (await import('./AcceptedFeedbackFrame.svelte')).default,
 }));
-vi.mock('@happyvertical/smrt-svelte/connect-ai', async () => ({
+vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   ConnectAi: (await import('./AcceptedFeedbackFrame.svelte')).default,
+  connectAiNavigation: () => ({ screen: 'choices' }),
   createConnectAiClient: vi.fn(),
 }));
 vi.mock('@happyvertical/smrt-svelte/settings', async () => ({
@@ -66,6 +68,16 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+it('offers a localized review of app setup through the existing restart route', async () => {
+  const { target, store } = await render('prebuilt');
+  const restart = () => target.querySelector('a[href="/onboarding?restart=1"]')?.textContent?.trim();
+  expect(restart()).toBe('Review app setup again');
+  expect(target.textContent).not.toContain('Start over from a template');
+  store.snapshot = snapshot('es');
+  await tick();
+  expect(restart()).toBe('Volver a revisar la configuración de la aplicación');
+});
+
 it('keeps one real prebuilt settings toggle failure reactive in EN, ES and EN', async () => {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
     new Response('Untranslated transport error {unrelated}', { status: 409 }),
@@ -74,8 +86,10 @@ it('keeps one real prebuilt settings toggle failure reactive in EN, ES and EN', 
   const { target, store } = await render('prebuilt');
   const input = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   input.click();
-  const alert = () => target.querySelector('[role="alert"]')?.textContent;
+  const alert = () => target.querySelector('[role="alert"]')?.textContent?.trim();
   await vi.waitFor(() => expect(alert()).toBe(snapshot('en').messages[prebuiltKey]));
+  // Nothing was saved, so the switch goes back.
+  await vi.waitFor(() => expect(input.checked).toBe(false));
   expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/cookbook/prebuilt', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

@@ -12,7 +12,7 @@ import {
   type DictationSpeechSource,
   dictationErrorCode,
 } from '../dictation.svelte.js';
-import { insertTextAtCursor } from '../insert-text.js';
+import { insertDictatedText, insertTextAtCursor } from '../insert-text.js';
 import { createLongPress } from '../long-press.js';
 
 function fakeSource(options: { startError?: Error; emitStart?: boolean } = {}) {
@@ -92,6 +92,80 @@ describe('Dictation', () => {
     await dictation.stop();
     expect(source.stop).toHaveBeenCalled();
     expect(dictation.state).toBe('idle');
+  });
+
+  it.each([
+    'void',
+    'throw',
+    'reject',
+  ] as const)('recovers from native error when abort returns %s', async (mode) => {
+    const abort = vi.fn(() => {
+      if (mode === 'throw') throw new Error('abort failed');
+      if (mode === 'reject') return Promise.reject(new Error('abort failed'));
+    });
+    const failed = Object.assign(fakeSource(), { abort });
+    const fresh = fakeSource();
+    const provider = vi.fn().mockReturnValueOnce(failed).mockReturnValue(fresh);
+    const onText = vi.fn();
+    const dictation = new Dictation({
+      source: provider,
+      onText,
+      beep: false,
+      log: () => {},
+      requestMicrophone: false,
+    });
+
+    await dictation.start();
+    expect(() => failed.emitError(new Error('no-speech'))).not.toThrow();
+    expect(abort).toHaveBeenCalledOnce();
+    expect(dictation.state).toBe('error');
+    await dictation.start();
+    expect(dictation.state).toBe('listening');
+    fresh.emitResult('new dictation', true);
+    expect(onText).toHaveBeenCalledExactlyOnceWith('new dictation');
+    await dictation.stop();
+  });
+
+  it('refuses the same retired event source while abort is pending and recovers with a fresh adapter', async () => {
+    let finishAbort!: () => void;
+    const stale = Object.assign(fakeSource(), {
+      abort: vi.fn(
+        () => new Promise<void>((resolve) => (finishAbort = resolve)),
+      ),
+    });
+    const fresh = fakeSource();
+    const provider = vi
+      .fn()
+      .mockReturnValueOnce(stale)
+      .mockReturnValueOnce(stale)
+      .mockReturnValue(fresh);
+    const onText = vi.fn();
+    const dictation = new Dictation({
+      source: provider,
+      onText,
+      beep: false,
+      log: () => {},
+      requestMicrophone: false,
+    });
+
+    await dictation.start();
+    stale.emitError(new Error('no-speech'));
+    await dictation.start();
+    expect(stale.start).toHaveBeenCalledOnce();
+    expect(dictation.state).toBe('error');
+    stale.emitResult('old capture', true);
+    stale.emitEnd();
+    expect(onText).not.toHaveBeenCalled();
+
+    await dictation.start();
+    expect(dictation.state).toBe('listening');
+    stale.emitResult('late capture', true);
+    stale.emitEnd();
+    finishAbort();
+    expect(dictation.state).toBe('listening');
+    fresh.emitResult('fresh capture', true);
+    expect(onText).toHaveBeenCalledExactlyOnceWith('fresh capture');
+    await dictation.stop();
   });
 
   it('waits for the source to say it is listening before beeping', async () => {
@@ -253,13 +327,25 @@ describe('Dictation', () => {
 
 describe('classifyDictationError', () => {
   it('sorts errors into plain kinds', () => {
-    expect(classifyDictationError(new Error('No speech detected'))).toBe(
-      'no-speech',
-    );
     expect(classifyDictationError({ name: 'NotAllowedError' })).toBe('denied');
-    expect(
-      classifyDictationError(new Error('Speech recognition error: network')),
-    ).toBe('unsupported');
+    expect(classifyDictationError({ name: 'NotFoundError' })).toBe(
+      'microphone',
+    );
+    expect(classifyDictationError({ name: 'AbortError' })).toBe('interrupted');
+    expect(classifyDictationError({ code: 'CAPABILITY_NOT_AVAILABLE' })).toBe(
+      'unsupported',
+    );
+  });
+
+  it.each([
+    'No speech detected',
+    'Speech recognition error: network',
+    'Speech input is not available',
+    'permission denied',
+    'Audio capture failed',
+    'aborted',
+  ])('never reads the words of an error (%s): they are translated', (text) => {
+    expect(classifyDictationError(new Error(text))).toBe('failed');
   });
 
   it('reads the Web Speech code first', () => {
@@ -527,6 +613,41 @@ describe('insertTextAtCursor', () => {
     field.setSelectionRange(0, 0);
     insertTextAtCursor(field, 'square');
     expect(field.value).toBe('Crop it square');
+  });
+});
+
+describe('insertDictatedText', () => {
+  const select = (value: string, start: number, end: number) => {
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.value = value;
+    field.focus();
+    field.setSelectionRange(start, end);
+    return field;
+  };
+
+  it('puts the words after the selection and keeps what was typed', () => {
+    const field = select('Make it brighter today', 8, 16);
+    insertDictatedText(field, 'and warmer');
+    expect(field.value).toBe('Make it brighter and warmer today');
+    expect(field.selectionStart).toBe('Make it brighter and warmer'.length);
+    expect(field.selectionEnd).toBe(field.selectionStart);
+    field.remove();
+  });
+
+  it('keeps a selection saved before the field lost the cursor', () => {
+    const field = select('one two', 0, 0);
+    field.blur();
+    insertDictatedText(field, 'and a half', { start: 0, end: 3 });
+    expect(field.value).toBe('one and a half two');
+    field.remove();
+  });
+
+  it('leaves plain insertion replacing the selection', () => {
+    const field = select('Make it brighter today', 8, 16);
+    insertTextAtCursor(field, 'darker');
+    expect(field.value).toBe('Make it darker today');
+    field.remove();
   });
 });
 

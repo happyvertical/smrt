@@ -15,17 +15,21 @@ import {
   conflictingWorkbookCounterparties,
 } from './workbook-counterparty.js';
 
-export const NATIVE_WORKBOOK_MAX_BYTES = 8 * 1024 * 1024;
+export const NATIVE_WORKBOOK_MAX_BYTES = 32 * 1024 * 1024;
+export const NATIVE_WORKBOOK_TOO_LARGE = `Choose an XLSX file up to ${NATIVE_WORKBOOK_MAX_BYTES / (1024 * 1024)} MB. Split a larger workbook into parts.`;
 const limits = {
   maxInputBytes: NATIVE_WORKBOOK_MAX_BYTES,
-  maxTotalBytes: 24 * 1024 * 1024,
-  maxSheets: 16,
-  maxCells: 50_000,
-  maxRows: 5_000,
-  maxColumns: 128,
+  // Uncompressed XML of every part together.
+  maxTotalBytes: 256 * 1024 * 1024,
+  maxSheets: 64,
+  maxCells: 1_000_000,
+  maxRows: 100_000,
+  maxColumns: 256,
 };
-const maxRowsPerRole = 1_000;
-const maxLinesPerHistoricalSale = 100;
+const maxRowsPerRole = 20_000;
+// Commerce records at most this many lines on one historical sale.
+const maxLinesPerHistoricalSale = 1_000;
+const figure = (value: number) => value.toLocaleString('en-US');
 const digest = (value: string | Uint8Array) =>
   createHash('sha256').update(value).digest('hex');
 
@@ -179,7 +183,7 @@ function visibleText(value: Cell['value'] | undefined): string | undefined {
 
 async function readWorkbook(input: Uint8Array) {
   if (!input.byteLength || input.byteLength > NATIVE_WORKBOOK_MAX_BYTES)
-    throw new NativeWorkbookError('limit', 'Choose an XLSX file up to 8 MB.');
+    throw new NativeWorkbookError('limit', NATIVE_WORKBOOK_TOO_LARGE);
   // Own the byte snapshot before awaiting the adapter.
   const bytes = new Uint8Array(input);
   try {
@@ -189,9 +193,10 @@ async function readWorkbook(input: Uint8Array) {
     );
     const profile = profileWorkbook(book, {
       ...limits,
-      maxProfileWork: 500_000,
-      maxColumnPairs: 2_000,
-      maxDependencyChecks: 10_000,
+      // Work budgets for headers, formulas and column overlaps.
+      maxProfileWork: 1_000_000_000,
+      maxColumnPairs: 100_000,
+      maxDependencyChecks: 50_000_000,
       sampleSize: 3,
     });
     return { book, profile, sourceDigest: digest(bytes) };
@@ -200,7 +205,7 @@ async function readWorkbook(input: Uint8Array) {
     if (error.code === 'LIMIT_EXCEEDED')
       throw new NativeWorkbookError(
         'limit',
-        'This workbook is too large or complex to review.',
+        `This workbook is too big to import. It can hold ${figure(limits.maxCells)} cells and ${figure(limits.maxRows)} rows a worksheet, on up to ${limits.maxSheets} worksheets of ${limits.maxColumns} columns. Delete what the import does not need, or split it into parts.`,
       );
     throw new NativeWorkbookError(
       'invalid_workbook',
@@ -216,9 +221,20 @@ export async function inspectNativeWorkbook(bytes: Uint8Array) {
       .filter(({ state }) => state === 'visible')
       .map(({ name }) => name),
   );
+  const visibleRegions = new Set(
+    profile.sheets
+      .filter(({ name }) => visible.has(name))
+      .flatMap(({ regions }) => regions.map(({ id }) => id)),
+  );
   return {
     cookbookId: 'stock-market' as const,
     sourceDigest,
+    relationships: profile.overlaps
+      .filter(
+        ({ from, to }) =>
+          visibleRegions.has(from.region) && visibleRegions.has(to.region),
+      )
+      .slice(0, 128),
     sheets: profile.sheets
       .filter(({ name }) => visible.has(name))
       .map(({ name, regions }) => ({
@@ -475,7 +491,7 @@ function mappedRows(
     if (++count > maxRowsPerRole)
       throw new NativeWorkbookError(
         'limit',
-        'Select at most 1,000 data rows per worksheet role.',
+        `One import takes up to ${figure(maxRowsPerRole)} rows of stock and ${figure(maxRowsPerRole)} of sales. Set a last data row, or split the workbook into parts.`,
       );
     callback(row, (id) => cells.get(id));
   }
@@ -946,7 +962,7 @@ export async function previewNativeWorkbook(
         const lineCount = (prior?.lineCount ?? 0) + 1;
         if (lineCount > maxLinesPerHistoricalSale)
           invalid(
-            'A sale can contain at most 100 lines. Review how the rows are grouped.',
+            `A sale can contain at most ${figure(maxLinesPerHistoricalSale)} lines. Review how the rows are grouped.`,
             row,
           );
         transactions.set(transactionKey, {

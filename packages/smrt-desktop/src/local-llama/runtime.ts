@@ -3,12 +3,16 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
-import type {
-  LocalInferenceAvailability,
-  LocalInferenceReadiness,
-  LocalInferenceReason,
-  LocalTextProvider,
-  LocalTextRequest,
+import {
+  type LocalChatReply,
+  type LocalChatRequest,
+  LocalContextExceededError,
+  LocalIncompleteReplyError,
+  type LocalInferenceAvailability,
+  type LocalInferenceReadiness,
+  type LocalInferenceReason,
+  type LocalTextProvider,
+  type LocalTextRequest,
 } from '../local-inference/index.js';
 import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
 import {
@@ -25,20 +29,32 @@ import {
   verifyRuntimeFiles,
 } from './process.js';
 import {
-  type QualifiedLlamaSettings,
+  type LlamaHostSettings,
+  type QualificationScope,
   qualifiedLlamaSettings,
 } from './qualification.js';
 import {
   type LlamaAccelerator,
   selectLlamaRuntimeArchive,
 } from './runtime-archives.js';
-import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
+import {
+  chat,
+  type LlamaEndpoint,
+  proveReadiness,
+  toolChat,
+} from './transport.js';
+
+/**
+ * A long reply on a slow computer. The person can stop it sooner. Below the 15
+ * minutes after which chat takes an unanswered message for abandoned.
+ */
+const REPLY_MS = 10 * 60_000;
 
 export interface ManagedLlamaSelection {
   /** Existing callers without a model keep their Qwen4 binding. New hosts
    * use DEFAULT_LLAMA_MODEL_PACK.target.id for the lightweight candidate. */
   modelId?: string;
-  /** Explicit accelerator choice; legacy managed runtimes use Metal. */
+  /** Explicit accelerator choice; the managed runtime on a Mac uses Metal. */
   accelerator?: 'metal' | LlamaAccelerator;
 }
 
@@ -50,14 +66,19 @@ export interface ManagedLlamaOptions extends ManagedLlamaSelection {
 }
 
 export interface ManagedLlamaProvider extends LocalTextProvider {
+  chat(input: LocalChatRequest): Promise<LocalChatReply>;
   start(signal?: AbortSignal): Promise<LocalInferenceAvailability>;
   stop(): Promise<void>;
 }
 
 interface RuntimeConfig {
   pack: ModelPackManifest;
+  /** Absent where no verified runtime files are pinned for the choice. */
   release?: RuntimeRelease;
-  qualify: () => QualifiedLlamaSettings | LocalInferenceReason;
+  /** Without a scope, the strict `start` check (available-memory floor). */
+  qualify: (
+    scope?: QualificationScope,
+  ) => LlamaHostSettings | LocalInferenceReason;
   startupMs: number;
 }
 
@@ -80,7 +101,7 @@ export function configuredLlamaRuntime(
     return {
       pack,
       release: LLAMA_DARWIN_ARM64_RELEASE,
-      qualify: () => qualifiedLlamaSettings(pack),
+      qualify: (scope = 'start') => qualifiedLlamaSettings(pack, scope),
       startupMs: 180_000,
     };
   }
@@ -127,6 +148,20 @@ const FAILED = {
   reason: 'runtime-unavailable',
 } as const;
 
+/**
+ * A refused check. Low available memory is transient (`unavailable`); a
+ * platform or total-memory refusal is permanent (`incompatible`); a missing
+ * runtime keeps `runtime-unavailable`.
+ */
+export function blockedReadiness(
+  reason: LocalInferenceReason,
+  transient = false,
+): LocalInferenceReadiness {
+  if (reason === 'runtime-unavailable' || transient)
+    return { state: 'unavailable', reason };
+  return { state: 'incompatible', reason };
+}
+
 // One managed model allocation per sidecar, even if a host creates two handles.
 let activeRuntime: LlamaRuntime | undefined;
 
@@ -142,33 +177,38 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     this.target = config.pack.target;
   }
 
+  /** What the model is, or would be, started with on this computer. */
+  contextTokens(): number | undefined {
+    const settings = this.qualification('host');
+    return typeof settings === 'string' ? undefined : settings.contextTokens;
+  }
+
   private availability(
     readiness: LocalInferenceReadiness,
   ): LocalInferenceAvailability {
     return { target: this.target, readiness: { ...readiness } };
   }
 
-  private qualification(): QualifiedLlamaSettings | LocalInferenceReason {
+  private qualification(
+    scope: QualificationScope,
+  ): LlamaHostSettings | LocalInferenceReason {
     try {
-      return this.config.qualify();
+      return this.config.qualify(scope);
     } catch {
       return 'runtime-unavailable';
     }
   }
 
+  // Status uses the static host check only: the available-memory floor is a
+  // start-time gate, and a loaded model itself consumes that memory, so a
+  // status poll must never turn an installed or running model unavailable.
   async status(): Promise<LocalInferenceAvailability> {
     if (this.run?.endpoint && !this.run.stopping) {
       return this.availability(this.readiness);
     }
-    const qualification = this.qualification();
+    const qualification = this.qualification('host');
     if (typeof qualification === 'string') {
-      return this.availability({
-        state:
-          qualification === 'runtime-unavailable'
-            ? 'unavailable'
-            : 'incompatible',
-        reason: qualification,
-      });
+      return this.availability(blockedReadiness(qualification));
     }
     return this.availability(this.readiness);
   }
@@ -182,8 +222,16 @@ export class LlamaRuntime implements ManagedLlamaProvider {
       await this.stop();
       return this.start(signal);
     }
-    const qualification = this.qualification();
-    if (typeof qualification === 'string') return this.status();
+    const host = this.qualification('host');
+    if (typeof host === 'string') {
+      return this.availability(blockedReadiness(host));
+    }
+    // Starting allocates the model, so the available-memory floor applies
+    // here; past the static check it is the only one that can still refuse.
+    const qualification = this.qualification('start');
+    if (typeof qualification === 'string') {
+      return this.availability(blockedReadiness(qualification, true));
+    }
     if (activeRuntime) return this.availability(UNAVAILABLE);
 
     const active: Run = {
@@ -201,7 +249,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   private async launch(
     run: Run,
-    qualification: QualifiedLlamaSettings,
+    qualification: LlamaHostSettings,
     caller?: AbortSignal,
   ): Promise<LocalInferenceAvailability> {
     const signal = AbortSignal.any([
@@ -214,6 +262,9 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     try {
       const { pack, release } = this.config;
       if (!release) throw new Error('Local inference runtime is unavailable.');
+      // A missing or altered runtime refuses before the pack is touched;
+      // the files are verified again as they are staged below.
+      await verifyRuntimeFiles(this.options.binaryDirectory, release, signal);
       const installed = await this.options.bank.resolveInstalled(
         pack.target.id,
         {
@@ -260,8 +311,8 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         '--no-ui-mcp-proxy',
         '--no-mmproj',
         '--no-slots',
-        '--device',
-        qualification.device,
+        // Without a measured device, llama.cpp picks one (Metal on Apple silicon).
+        ...(qualification.device ? ['--device', qualification.device] : []),
         '--n-gpu-layers',
         'all',
         '--fit',
@@ -340,32 +391,70 @@ export class LlamaRuntime implements ManagedLlamaProvider {
   }
 
   async complete(input: LocalTextRequest): Promise<{ text: string }> {
-    const run = this.run;
-    if (!run?.endpoint || run.stopping || input.signal?.aborted) {
+    this.assertRequest(
+      input,
+      Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system) <=
+        16 * 1024,
+    );
+    return this.exclusive(input.signal, REPLY_MS, (endpoint, signal) =>
+      chat(endpoint, input, signal),
+    );
+  }
+
+  /** The model's context is the real limit; this only bounds the request. */
+  async chat(input: LocalChatRequest): Promise<LocalChatReply> {
+    this.assertRequest(
+      input,
+      input.messages.length > 0 &&
+        input.tools.length <= 128 &&
+        Buffer.byteLength(JSON.stringify([input.messages, input.tools])) <=
+          256 * 1024,
+    );
+    return this.exclusive(input.signal, REPLY_MS, (endpoint, signal) =>
+      toolChat(endpoint, input, signal),
+    );
+  }
+
+  private assertRequest(
+    input: { maxOutputTokens: number; signal?: AbortSignal },
+    withinSize: boolean,
+  ): void {
+    if (!this.run?.endpoint || this.run.stopping || input.signal?.aborted)
       throw new Error('Local inference is unavailable.');
-    }
     if (
       !Number.isSafeInteger(input.maxOutputTokens) ||
       input.maxOutputTokens < 1 ||
-      input.maxOutputTokens > 1024 ||
-      Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system) >
-        16 * 1024
-    ) {
+      input.maxOutputTokens > 4096 ||
+      !withinSize
+    )
       throw new Error('Local inference request exceeds its limits.');
-    }
+  }
+
+  /** One answer at a time, ended by the caller, the timeout or a stop. */
+  private async exclusive<T>(
+    caller: AbortSignal | undefined,
+    timeoutMs: number,
+    ask: (endpoint: LlamaEndpoint, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const run = this.run;
+    if (!run?.endpoint) throw new Error('Local inference is unavailable.');
     if (run.completing) throw new Error('Local inference is busy.');
     run.completing = true;
     try {
-      return await chat(
+      return await ask(
         run.endpoint,
-        input,
         AbortSignal.any([
           run.controller.signal,
-          AbortSignal.timeout(60_000),
-          ...(input.signal ? [input.signal] : []),
+          AbortSignal.timeout(timeoutMs),
+          ...(caller ? [caller] : []),
         ]),
       );
-    } catch {
+    } catch (error) {
+      if (
+        error instanceof LocalContextExceededError ||
+        error instanceof LocalIncompleteReplyError
+      )
+        throw error;
       throw new Error('Local inference did not complete.');
     } finally {
       run.completing = false;

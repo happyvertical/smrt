@@ -2,9 +2,10 @@
  * The assistant's ordinary settings (#5005): hand workflow-only requests to a
  * workflow run, preview before applying, ask before removals, protect this
  * computer from local AI tools. Tenant-wide, owner-only. Inference owns the
- * setting names and their defaults (every one on); this package imports only
+ * setting names and their defaults (every switch on); this package imports only
  * its types (a value import of inference's root would register its executor),
- * so the key list below mirrors `ASSISTANT_SETTING_KEYS`.
+ * so the lists below mirror `ASSISTANT_SETTING_KEYS` and
+ * `LOCAL_AUTONOMY_CHOICES`.
  *
  * The removed `work-profiles` kind is not registered: a stored row of it is
  * never read (reads are per kind), and a store call that names it is refused
@@ -27,16 +28,18 @@ const KEYS: readonly (keyof AssistantSettings)[] = [
   'requireRemovalApproval',
   'protectLocalCli',
 ];
+const LOCAL_AUTONOMY: readonly unknown[] = ['graded', 'ask', 'records', 'full'];
 
 function isAssistantSettings(value: unknown): value is AssistantSettings {
   return (
     !!value &&
     typeof value === 'object' &&
     !Array.isArray(value) &&
-    Object.entries(value).every(
-      ([key, setting]) =>
-        (KEYS as readonly string[]).includes(key) &&
-        typeof setting === 'boolean',
+    Object.entries(value).every(([key, setting]) =>
+      key === 'localAutonomy'
+        ? LOCAL_AUTONOMY.includes(setting)
+        : (KEYS as readonly string[]).includes(key) &&
+          typeof setting === 'boolean',
     )
   );
 }
@@ -57,7 +60,7 @@ export const assistantSettingsPreferenceKind: PreferenceKindDefinition = {
               path: null,
               code: 'invalid_assistant_settings',
               message:
-                'Assistant settings hold only the workflow handoff, preview, removal approval and local AI protection switches.',
+                'Assistant settings hold only the workflow handoff, preview, removal approval and local AI protection switches, and what an AI on this computer may change without asking.',
             },
           ],
         };

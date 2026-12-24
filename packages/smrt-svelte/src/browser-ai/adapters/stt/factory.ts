@@ -8,7 +8,10 @@ import {
   detectCapabilities,
   getBestSTTBackend,
 } from '../../capabilities/detector.js';
-import { UnsupportedAdapterError } from '../../core/errors.js';
+import {
+  CapabilityNotAvailableError,
+  UnsupportedAdapterError,
+} from '../../core/errors.js';
 import type {
   BrowserSpeechSTTOptions,
   GetSTTOptions,
@@ -120,7 +123,7 @@ export async function getSTTAuto(
   const backend = getBestSTTBackend(caps);
 
   if (!backend) {
-    throw new Error('No STT capability available in this browser');
+    throw new CapabilityNotAvailableError('Speech recognition', 'stt');
   }
 
   if (backend === 'whisper-wasm') {

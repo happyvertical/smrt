@@ -181,7 +181,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.denied',
       locale: 'en',
-      template: 'Denied. The tool did not run.',
+      template: 'Denied. Nothing was changed.',
     },
     {
       key: 'chat.approval.deny',
@@ -201,7 +201,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.expired',
       locale: 'en',
-      template: 'Expired. The tool did not run.',
+      template: 'This request expired. Nothing was changed.',
     },
     {
       key: 'chat.approval.failed',
@@ -234,9 +234,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Attach files',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'en',
+      template: 'You can send once your words are written down.',
+    },
+    {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'en',
+      template:
+        "Speaking isn't available in this language here. Please type instead.",
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'en',
+      template: 'Discard recording',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'en',
       template: 'Message',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'en',
+      template:
+        "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
     },
     {
       key: 'chat.assistant_composer.remove_attachment',
@@ -771,6 +793,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.adding',
       locale: 'en',
       template: 'Adding {name}',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'en',
+      template: 'Waiting for your approval.',
     },
     {
       key: 'chat.feedback.cancel',
@@ -2767,6 +2794,54 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'An attachment could not be found.',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'en',
+      template:
+        "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'en',
+      template:
+        'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+    },
+    {
       key: 'chat.route_feedback.choose_approve_or_deny',
       locale: 'en',
       template: 'Choose approve or deny.',
@@ -2785,6 +2860,30 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.route_feedback.invalid_request_origin',
       locale: 'en',
       template: 'Invalid request origin.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'en',
+      template:
+        'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'en',
+      template:
+        "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'en',
+      template:
+        'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.',
     },
     {
       key: 'chat.route_feedback.method_not_allowed',

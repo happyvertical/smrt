@@ -186,12 +186,19 @@ export const FEATURE_CATALOG: Readonly<Record<string, FeatureDefinition>> =
     },
     ocr: {
       description: 'Optical character recognition',
-      packages: ['@happyvertical/ocr', 'tesseract.js*', 'onnxruntime-*'],
+      packages: [
+        '@happyvertical/ocr',
+        '@gutenye/ocr-models',
+        'tesseract.js*',
+        'onnxruntime-*',
+      ],
       enableable: true,
     },
     pdf: {
       description: 'PDF processing',
-      packages: ['@happyvertical/pdf', 'pdfjs-dist'],
+      // The PDF reader imports the small OCR package when it loads, even with
+      // OCR off. The engines and models stay with the `ocr` feature.
+      packages: ['@happyvertical/pdf', '@happyvertical/ocr', 'pdfjs-dist'],
       enableable: true,
     },
   });

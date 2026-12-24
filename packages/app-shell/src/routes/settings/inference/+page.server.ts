@@ -4,6 +4,11 @@
 // back: the page learns only whether one is stored.
 import type { InferenceSettingsOutcome } from '@happyvertical/smrt-inference/server';
 import { error, fail } from '@sveltejs/kit';
+import {
+  decideModelReview,
+  getModelReview,
+  hasBrowserModelSession,
+} from '#lib/server/assistant/model-review.js';
 import { shellProfile } from '#lib/server/host.js';
 import type { NativePresentationEvent } from '#lib/server/http.js';
 import {
@@ -12,6 +17,7 @@ import {
 } from '#lib/server/inference.js';
 import { hideDeploymentRows } from '#lib/server/inference-hosted-view.js';
 import { ownedInference } from '#lib/server/inference-owned.js';
+import { writeInferenceSettings } from '#lib/server/inference-settings-gate.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type Controller = ReturnType<typeof shellInferenceController>;
@@ -19,8 +25,19 @@ type Locals = Parameters<typeof asOwner>[0];
 type OwnerRun<T> = Parameters<typeof asOwner<T>>[1];
 
 /** The page's action result for a controller outcome. */
-function result(outcome: InferenceSettingsOutcome<Record<string, unknown>>) {
-  return outcome.ok ? outcome : fail(outcome.status, { error: outcome.error });
+function result(
+  outcome: InferenceSettingsOutcome<Record<string, unknown>> & {
+    errorPresentation?: { key: string };
+  },
+) {
+  return outcome.ok
+    ? outcome
+    : fail(outcome.status, {
+        error: outcome.error,
+        ...(outcome.errorPresentation
+          ? { errorPresentation: outcome.errorPresentation }
+          : {}),
+      });
 }
 
 const owned = ownedInference;
@@ -40,17 +57,27 @@ async function readPayload(request: Request): Promise<unknown> {
 export const load: PageServerLoad = async (event) => {
   const { locals, url, depends } = event;
   depends('smrt:inference-settings');
-  const page = await owned(
+  const proposalId = url.searchParams.get('modelReview');
+  if (proposalId !== null) event.setHeaders({ 'cache-control': 'no-store' });
+  const { page, modelReview } = await owned(
     locals,
-    (_owner, session) =>
-      shellInferenceController().load(session, url.searchParams.get('by')),
+    async (owner, session) => ({
+      page: await shellInferenceController().load(
+        session,
+        url.searchParams.get('by'),
+      ),
+      modelReview:
+        proposalId !== null && hasBrowserModelSession(event)
+          ? await getModelReview(owner, proposalId)
+          : null,
+    }),
     event,
   );
   // Cloud: an owner owns one tenant, not the deployment, so the operator's
   // tiers, aliases and fusions are not theirs to see (and are not theirs to
   // write: `tenantOnlyInCloud`).
   const hosted = (await shellProfile()) === 'cloud';
-  return { ...(hosted ? hideDeploymentRows(page) : page), hosted };
+  return { ...(hosted ? hideDeploymentRows(page) : page), hosted, modelReview };
 };
 
 type Writer = (
@@ -71,17 +98,59 @@ function action(
       async (_owner, session) => {
         const payload = await readPayload(event.request);
         const write = shellInferenceController()[name] as unknown as Writer;
-        return result(await write(session as never, payload as never));
+        const perform = () => write(session as never, payload as never);
+        return result(
+          await (name === 'testConnection' ||
+          name === 'testCandidate' ||
+          name === 'saveTranscripts'
+            ? perform()
+            : writeInferenceSettings(perform)),
+        );
       },
       event,
     );
 }
 
+function reviewAction(confirm: boolean): Actions[string] {
+  return (event) => {
+    if (
+      !hasBrowserModelSession(event) ||
+      event.request.headers.get('origin') !== event.url.origin
+    )
+      return fail(403, { modelReviewOutcome: 'unavailable' });
+    return owned(
+      event.locals,
+      async (owner, session) => {
+        const form = await event.request.formData();
+        const keys = [...form.keys()];
+        if (keys.length !== 1 || keys[0] !== 'proposal')
+          return fail(400, { modelReviewOutcome: 'unavailable' });
+        const outcome = await decideModelReview(
+          owner,
+          session,
+          form.get('proposal'),
+          confirm,
+        );
+        if (outcome === 'confirmed' || outcome === 'cancelled')
+          return { modelReviewOutcome: outcome };
+        return fail(outcome === 'failed' ? 503 : 409, {
+          modelReviewOutcome: outcome,
+        });
+      },
+      event,
+    );
+  };
+}
+
 export const actions: Actions = {
+  confirmModelReview: reviewAction(true),
+  cancelModelReview: reviewAction(false),
   saveDefaults: action('saveDefaults'),
   // The key is stored through the user resolver (as the
   // `inference.provider-config` secret) and never comes back to the browser.
   saveKey: action('saveKey'),
+  // The Connect AI key screen: service, key and engine together, or nothing.
+  connectKey: action('connectKey'),
   saveTier: action('saveTier'),
   saveDefaultTier: action('saveDefaultTier'),
   saveAlias: action('saveAlias'),

@@ -11,6 +11,7 @@ import { CustomerCollection } from './collections/CustomerCollection.js';
 import {
   type HistoricalSaleInput,
   historicalSaleDate,
+  MAX_HISTORICAL_SALE_LINES,
   normalizeHistoricalSale,
   safeHistoricalSaleAmount,
 } from './historical-sale-facts.js';
@@ -135,7 +136,7 @@ async function detail(
     await HistoricalSaleSourceRowCollection.create({ db })
   ).list({
     where: { tenantId: sale.tenantId, saleId: saleSummary.id },
-    limit: 101,
+    limit: MAX_HISTORICAL_SALE_LINES + 1,
   });
   if (rows.length !== saleSummary.rowCount)
     throw new OperationError(
@@ -392,30 +393,58 @@ export async function reportHistoricalSales(
   admitted(scope, readPermission);
   const lower = historicalSaleDate(from);
   const upper = historicalSaleDate(to);
-  const cap = 10_000;
-  const rows = await (await HistoricalSaleCollection.create({ db })).list({
-    where: { tenantId: scope.tenantId, ...period(lower, upper) },
-    limit: cap + 1,
-  });
-  if (rows.length > cap)
-    throw new OperationError(
-      'invalid',
-      'Choose a shorter historical sales period.',
-    );
+  const cap = 250_000;
+  const page = 5_000;
+  const sales = await HistoricalSaleCollection.create({ db });
+  const where = { tenantId: scope.tenantId, ...period(lower, upper) };
   const totals = new Map<
     string,
     { amount: bigint; saleCount: number; rowCount: number }
   >();
-  for (const sale of rows) {
-    const total = totals.get(sale.currency) ?? {
-      amount: 0n,
-      saleCount: 0,
-      rowCount: 0,
-    };
-    total.amount += BigInt(sale.amountMinor);
-    total.saleCount += 1;
-    total.rowCount += sale.rowCount;
-    totals.set(sale.currency, total);
+  // Read by identity in pages, so only one page of sales is held at a time.
+  let after: string | undefined;
+  let read = 0;
+  let attempts = 0;
+  for (;;) {
+    const rows = await sales.list({
+      where: {
+        ...where,
+        ...(after && { 'id >': after }),
+      },
+      orderBy: 'id ASC',
+      limit: page,
+    });
+    read += rows.length;
+    if (read > cap)
+      throw new OperationError(
+        'invalid',
+        `A report covers at most ${cap.toLocaleString('en-US')} sales. Choose a shorter period.`,
+      );
+    for (const sale of rows) {
+      const total = totals.get(sale.currency) ?? {
+        amount: 0n,
+        saleCount: 0,
+        rowCount: 0,
+      };
+      total.amount += BigInt(sale.amountMinor);
+      total.saleCount += 1;
+      total.rowCount += sale.rowCount;
+      totals.set(sale.currency, total);
+    }
+    if (rows.length === page) {
+      after = rows[rows.length - 1].id ?? undefined;
+      continue;
+    }
+    // Sales added between two pages would leave a total of neither state.
+    if (read <= page || (await sales.count({ where })) === read) break;
+    if (++attempts === 3)
+      throw new OperationError(
+        'conflict',
+        'Sales are being added right now. Run the report again in a moment.',
+      );
+    totals.clear();
+    after = undefined;
+    read = 0;
   }
   return {
     from: lower,

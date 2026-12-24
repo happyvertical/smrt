@@ -18,6 +18,10 @@ import {
   describeLocalHelp,
   LOCAL_HELP_TARGETS_TOOL,
 } from './local-help.ts';
+import {
+  allowsManagedModelMcp,
+  isManagedModelTool,
+} from './managed-model-tools.ts';
 import { productManual } from './manual.ts';
 import { isOwner, PolicyError, type Principal } from './owner.ts';
 import { ownerError, ownerSafe } from './owner-text.ts';
@@ -94,6 +98,11 @@ export function createShellMcpServer(
         )
         .filter(
           (tool) =>
+            !isManagedModelTool(tool.name) ||
+            (principal && allowsManagedModelMcp(principal)),
+        )
+        .filter(
+          (tool) =>
             !isPhoneAccessTool(tool.name) ||
             (principal && allowsPhoneAccessMcp(principal)),
         )
@@ -143,6 +152,12 @@ export function createShellMcpServer(
           !allowsAppearanceMcp(principal)
         )
           throw new PolicyError(403, 'appearance tool unavailable');
+        if (
+          principal &&
+          isManagedModelTool(name) &&
+          !allowsManagedModelMcp(principal)
+        )
+          throw new PolicyError(403, 'managed model tool unavailable');
         if (
           principal &&
           isPhoneAccessTool(name) &&

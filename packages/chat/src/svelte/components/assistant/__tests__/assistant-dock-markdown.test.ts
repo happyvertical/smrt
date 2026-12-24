@@ -6,7 +6,7 @@
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
 import { render, screen } from '@happyvertical/smrt-vitest/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import AssistantDock from '../AssistantDock.svelte';
 import type {
   AssistantMessage,
@@ -185,5 +185,39 @@ describe('AssistantDock message format (#4505)', () => {
     });
     release();
     await sent;
+  });
+});
+
+describe('AssistantDock reply callbacks, for reading replies aloud', () => {
+  it('reports the start and the words of a finished reply, never earlier messages', async () => {
+    const calls: string[] = [];
+    const { release, controller } = dock(
+      [message('a1', 'assistant', 'An **earlier** answer')],
+      {
+        messageFormat: 'markdown',
+        onturnstart: () => calls.push('start'),
+        onreply: (text: string) => calls.push(text),
+      },
+      'You have **three** [invoices](https://example.com).',
+    );
+    expect(await screen.findByText('earlier')).toBeTruthy();
+    await until(() => controller()?.activeThreadId === 't1');
+    expect(calls).toEqual([]);
+    const sent = controller()?.send('hi');
+    expect(calls).toEqual(['start']);
+    release();
+    await sent;
+    expect(calls).toEqual(['start', 'You have three invoices.']);
+  });
+
+  it('reports nothing for a stopped reply', async () => {
+    const onreply = vi.fn();
+    const { release, controller } = dock([], { onreply }, 'Half');
+    await until(() => controller()?.activeThreadId === 't1');
+    const sent = controller()?.send('hi');
+    controller()?.cancel();
+    release();
+    await sent;
+    expect(onreply).not.toHaveBeenCalled();
   });
 });

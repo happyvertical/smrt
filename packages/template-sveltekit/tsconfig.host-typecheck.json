@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "noEmit": true
   },
-  "include": ["host/**/*.ts"]
+  "include": ["host/**/*.ts", "cookbook-template/src/lib/intake-client.ts"]
 }

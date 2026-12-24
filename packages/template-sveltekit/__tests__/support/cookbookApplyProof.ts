@@ -6,7 +6,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { installModelContext } from '../../e2e/support/modelContext.js';
 import {
   existsSync,
@@ -65,6 +65,13 @@ try {
     assert.ok(schema.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name = ?').get('table', table), table + ' was provisioned at activation');
 } finally { schema.close(); }
 const origin = 'http://127.0.0.1:4999';
+const decideApproval = async (id, cookie) => {
+  // The owner session names the revision it was shown, as the browser does.
+  const list = await (await request('/api/assistant/approvals', cookie)).json();
+  const revision = list.approvals.find((approval) => approval.id === id)?.revision;
+  assert.ok(revision, 'the approvals list publishes a revision');
+  return request('/api/assistant/approvals/' + id + '/decide', cookie, { approve: true, expectedRevision: revision });
+};
 const request = async (path, cookie, body, headers = {}) => {
   const response = await server.respond(new Request(origin + path, {
     method: body ? 'POST' : 'GET',
@@ -100,7 +107,7 @@ if (process.env.SMRT_TEST_COMPOSITION !== 'production') {
     await change('apply');
     if (requiresOwnerApproval) {
     assert.equal(onboarding.approval.status, 'pending');
-    const decision = await request('/api/assistant/approvals/' + onboarding.approvalId + '/decide', cookie, { approve: true });
+    const decision = await decideApproval(onboarding.approvalId, cookie);
     assert.equal(decision.status, 200);
     onboarding = await (await request('/api/onboarding', cookie)).json();
     } else {
@@ -276,7 +283,7 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     const disable = await tool('recipes_disable', { id: accounting.id, expectedRevision: accounting.revision });
     const hold = JSON.parse(disable.content[0].text);
     assert.equal(hold.status, 'approval_required', JSON.stringify(disable));
-    const decision = await request('/api/assistant/approvals/' + hold.approvalId + '/decide', cookie, { approve: true });
+    const decision = await decideApproval(hold.approvalId, cookie);
     assert.equal(decision.status, 200, await decision.clone().text());
     assert.equal((await decision.json()).approval.status, 'succeeded');
     const removed = await describe(accounting.id);
@@ -476,6 +483,46 @@ function proveGraduationRollback(root: string, env: NodeJS.ProcessEnv) {
 }
 
 /** Actual shipped adapter-node plus Chromium; only the browser WebMCP host is deterministic. */
+/** `vite dev` keeps serving after a server file is edited: the app starts again in the same process. */
+export async function proveDevReload(root: string, temp: string) {
+  const reservation = createServer();
+  reservation.listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const { port } = reservation.address() as { port: number };
+  await new Promise(resolve => reservation.close(resolve));
+  const serverFile = join(root, 'src/lib/server/smrt.ts');
+  const original = readFileSync(serverFile, 'utf8');
+  const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    cwd: root,
+    env: { ...process.env, NODE_ENV: 'development', SMRT_RUNTIME_PROFILE: 'local', SMRT_DATA_DIR: join(temp, 'dev-data'), SMRT_DESKTOP_OWNER_LINK_SECRET: 'fixture-launch-secret-never-published' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const health = async () => {
+    if (child.exitCode !== null) throw new Error(`The dev server exited ${child.exitCode}`);
+    try { return (await fetch(`http://127.0.0.1:${port}/api/_runtime/health`)).status; } catch { return 0; }
+  };
+  try {
+    await expect.poll(health, { timeout: 60_000 }).toBe(200);
+    for (const edit of ['first edit', 'second edit']) {
+      writeFileSync(serverFile, `${original}\nprocess.stdout.write('${edit} running\\n');\n`);
+      await expect.poll(async () => { await health(); return output; }, { timeout: 30_000 }).toContain(`${edit} running`);
+      expect(await health(), output.slice(-2000)).toBe(200);
+    }
+  } catch (error) {
+    process.stderr.write(output.slice(-6000));
+    throw error;
+  } finally {
+    writeFileSync(serverFile, original);
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await once(child, 'exit');
+    }
+  }
+}
+
 async function proveBakeryHydration(root: string, temp: string) {
   const reservation = createServer();
   reservation.listen(0, '127.0.0.1');
@@ -508,11 +555,53 @@ async function proveBakeryHydration(root: string, temp: string) {
     });
     const context = await browser.newContext({ baseURL: origin });
     await context.addInitScript(installModelContext);
+    // Keep the browser's native SpeechRecognition and spy on it. Headless
+    // Chromium advertises it with no on-device service behind it, so any
+    // available() call kills the renderer; a page must not touch it on load.
+    await context.addInitScript(() => {
+      const win = window as unknown as Record<string, any>;
+      const calls: string[] = [];
+      win.__speechCalls = calls;
+      const Native = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+      if (!Native) return;
+      const available = Native.available;
+      Native.available = function (...args: unknown[]) {
+        calls.push('available');
+        return available.apply(this, args);
+      };
+      const Spy = new Proxy(Native, {
+        construct(target, args, newTarget) {
+          calls.push('construct');
+          return Reflect.construct(target, args, newTarget);
+        },
+      });
+      win.SpeechRecognition = Spy;
+      if (win.webkitSpeechRecognition) win.webkitSpeechRecognition = Spy;
+    });
+    // Voices differ per machine (a Linux runner has none), so one is supplied
+    // and what is read aloud is recorded. The assistant's wiring is the app's own.
+    await context.addInitScript(() => {
+      const win = window as unknown as Record<string, any>;
+      win.__spoken = [];
+      win.SpeechSynthesisUtterance = class { constructor(readonly text: string) {} };
+      const prototype = Object.getPrototypeOf(win.speechSynthesis);
+      prototype.getVoices = () => [{ lang: 'en-US', localService: true, default: true, name: 'Fixture' }];
+      prototype.speak = (utterance: { text: string; onend?: () => void }) => {
+        win.__spoken.push(utterance.text);
+        setTimeout(() => utterance.onend?.());
+      };
+    });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('crash', () => errors.push('renderer crashed'));
     page.on('console', message => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) errors.push(message.text()); });
-    await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published');
+    // The owner link lands on the app; let it finish hydrating (SvelteKit's
+    // start-up replaceState is a same-document navigation that would cancel
+    // the next cross-document goto) before leaving it, as the e2e fixtures do.
+    await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published', { waitUntil: 'networkidle' });
+    expect(await page.evaluate(() => typeof (window as any).SpeechRecognition?.available)).toBe('function');
+    expect(await page.evaluate(() => (window as any).__speechCalls)).toEqual([]);
     const response = await page.goto('/settings?lang=es');
     expect(response?.status()).toBe(200);
     expect(await response!.text()).toContain('<html lang="es" dir="ltr">');
@@ -530,6 +619,24 @@ async function proveBakeryHydration(root: string, temp: string) {
     await page.waitForFunction(() => document.documentElement.lang === 'es');
     expect(await page.evaluate(original => original === document, documentHandle)).toBe(true);
     expect(await page.getByRole('combobox', { name: 'Idioma', exact: true }).inputValue()).toBe('es');
+    expect(await page.evaluate(() => (window as any).__speechCalls)).toEqual([]);
+    await proveSpokenReply(page);
+    // "Choose another AI" leads here; the choices load after the page scrolled.
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = '/settings#connect-ai';
+      document.querySelector('main')!.append(link);
+      link.click();
+    });
+    await page.locator('#connect-ai [data-screen]').first().waitFor();
+    expect(await page.evaluate(() => {
+      const top = (element: Element) => element.getBoundingClientRect().top;
+      const section = document.getElementById('connect-ai')!;
+      // Against what scrolls: cards above it on the page do not count.
+      let scroller = section.parentElement!;
+      while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+      return Math.round(top(section) - top(scroller));
+    })).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await context.close();
   } finally {
@@ -540,6 +647,45 @@ async function proveBakeryHydration(root: string, temp: string) {
       await stopped;
     }
   }
+}
+
+/** A reply is read aloud once, although every turn reloads the page's data before it. */
+async function proveSpokenReply(page: Page) {
+  // An AI must be chosen for the conversation to open. No provider is called:
+  // the one reply below is supplied.
+  expect(await page.evaluate(async () => {
+    const body = new FormData();
+    body.set('payload', JSON.stringify({ provider: 'openai', key: 'fixture-key-never-used' }));
+    const response = await fetch('/settings/inference?/connectKey', { method: 'POST', headers: { 'x-sveltekit-action': 'true' }, body });
+    return (await response.json()).type;
+  })).toBe('success');
+  let answer: () => void = () => {};
+  const asked = new Promise<void>(resolve => { answer = resolve; });
+  await page.route('**/api/assistant/threads/*/messages', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await asked;
+    const message = (id: string, role: string, content: string) => ({ id, threadId: 'fixture', role, content, createdAt: new Date().toISOString() });
+    await route.fulfill({ json: { inProgress: false, userMessage: message('sent', 'user', 'How many?'), assistantMessage: message('reply', 'assistant', 'You have **3** left.') } });
+  });
+  await page.evaluate(() => window.__m5ModelContext!.execute('languages_locale_set', { locale: 'en' }));
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  await page.goto('/?assistant=1', { waitUntil: 'networkidle' });
+  // Offered without a click, and off.
+  const speak = page.getByRole('switch', { name: 'Speak replies' });
+  expect(await speak.isChecked()).toBe(false);
+  await speak.press('Space');
+  // The conversation starts by itself: there is only a message to write.
+  const box = page.getByRole('textbox', { name: 'Message' });
+  await expect.poll(() => box.isEnabled(), { timeout: 15_000 }).toBe(true);
+  await box.fill('How many?');
+  await box.press('Enter');
+  const reloaded = page.waitForResponse(response => response.url().includes('__data.json'));
+  answer();
+  await reloaded;
+  const spoken = () => page.evaluate(() => (window as any).__spoken);
+  await expect.poll(spoken, { timeout: 15_000 }).toEqual(['You have 3 left.']);
+  await page.waitForLoadState('networkidle');
+  expect(await spoken()).toEqual(['You have 3 left.']);
 }
 
 export function proveCookbookApply(name: string) {
@@ -730,6 +876,7 @@ async function proveAppliedHost(name: string, production: boolean) {
       proveGraduationRollback(root, env);
       process.stdout.write('Bakery graduation and rollback preserved routes, preferences and REST/MCP access\n');
       await proveBakeryHydration(root, temp);
+      await proveDevReload(root, temp);
       const modelFile = join(root, 'src/lib/objects/profiles/Profile.ts');
       const edited = readFileSync(modelFile, 'utf8')
         .replace('import { smrt }', 'import { field, smrt }')

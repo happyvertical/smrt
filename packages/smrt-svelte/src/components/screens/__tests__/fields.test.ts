@@ -8,6 +8,7 @@ import {
   screenTitles,
 } from '../fields.js';
 import type { ScreenCollectionDefinition } from '../types.js';
+import { parseDraft } from '../values.js';
 import { taskDefinition, taskPolicy } from './fixtures.js';
 
 const names = (fields: { name: string }[]) => fields.map((f) => f.name);
@@ -250,6 +251,37 @@ describe('projected display fields', () => {
         }),
       ),
     ).toEqual(['profileId']);
+  });
+  it('requires the name a record is known by, unless an existing contact is chosen', () => {
+    const fields = deriveScreenFields(
+      {
+        ...definition,
+        fields: {
+          ...definition.fields,
+          name: { type: 'text', writeThrough: 'profileId' },
+          email: { type: 'text', writeThrough: 'profileId' },
+        },
+      },
+      // What the resolved policy of a real app says for every optional field.
+      {
+        objectRef: definition.objectRef,
+        fields: {
+          name: { visibility: 'basic', required: false },
+          email: { visibility: 'basic', required: false },
+        },
+      },
+      { mode: 'edit' },
+    ).filter(({ name }) => name === 'name' || name === 'email');
+    expect(fields.map(({ name, required }) => [name, required])).toEqual([
+      ['name', true],
+      ['email', false],
+    ]);
+    expect(parseDraft(fields, { name: '', email: '' }).errors).toEqual({
+      name: 'required',
+    });
+    expect(
+      parseDraft(fields, { name: '', email: '', profileId: 'p1' }).errors,
+    ).toEqual({});
   });
   it('honors policy labels and hidden/omitted fields without making computed values writable', () => {
     const policy = {

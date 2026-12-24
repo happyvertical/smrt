@@ -21,6 +21,7 @@ mod appearance;
 mod cloud;
 mod document_ui;
 mod folder_picker;
+mod permissions;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod updater;
 

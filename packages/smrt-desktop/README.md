@@ -606,7 +606,7 @@ runtime imports. The catalog:
 | `vector-sqlite` | `sqlite-vss*` |
 | `images` | `@happyvertical/images`, `sharp`, `@img/*`, `@resvg/*`, `@mediapipe/*`, `jimp`, `@jimp/*`, `satori` |
 | `ai-providers` = `ai-anthropic` + `ai-openai` + `ai-google` | `@anthropic-ai/sdk`, `openai`, `@google/genai` |
-| `ocr`, `pdf` | `@happyvertical/ocr`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `pdfjs-dist` |
+| `ocr`, `pdf` | `@happyvertical/ocr`, `@gutenye/ocr-models`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `@happyvertical/ocr` (its loader, no engines), `pdfjs-dist` |
 
 `@oxc-project/runtime` is deliberately **not** in the toolchain: compiled smrt
 models import its decorator helpers at run time. A product may add features
@@ -950,6 +950,23 @@ The `apple-foundation-models` system target requires macOS 26 or later,
 Apple silicon, and an enabled and ready Apple Intelligence installation.
 macOS manages the model download and readiness. The provider reports setup,
 model availability, and Apple refusal separately and stays on device.
+
+The helper also reads PDF pages that have no text when started with the
+argument `ocr`: standard input is one JSON line (`{"pages":[1,3]}`, at most 1,000)
+then the PDF (at most 64 MiB), and standard output is one `{"page","text"}`
+JSON line per page. PDFKit renders and Vision reads them on this Mac. Exit
+status is 0, 2 (bad request), 3 (unreadable or locked PDF) or 4 (a page could
+not be read). It is built for macOS 13 or later, with FoundationModels and
+Speech weakly linked; the model and speech modes still need macOS 26.
+
+The same helper writes down speech when started with the argument `speech`. It
+reads one JSON line (`operation`: `speech-status`, `speech-install` or
+`speech-transcribe`, and `language`), then 16 kHz mono 16-bit PCM, and answers
+with one JSON object. It uses only macOS 26's on-device `SpeechTranscriber`,
+never `SFSpeechRecognizer`, which may use Apple's servers. It opens no
+microphone, writes no file, and downloads language files only for
+`speech-install`. Apple Intelligence is not needed. A helper built before this
+answers `invalid-request`. The cookbook host's `/api/dictation` is its caller.
 
 ## Building an installer
 
@@ -1864,7 +1881,7 @@ retry instructions. Open/preview/Save never approves or sends application data.
 ## Opt-in local inference and model bank
 
 [Managed llama.cpp](agents/managed-llama.md) documents the optional Qwen4 pack,
-the pinned runtime, current qualification status, and sidecar integration.
+the pinned runtime, the fit estimate, and sidecar integration.
 
 The installed Node sidecar owns managed model transfers, verification and
 storage. In a desktop build pass the wrapper's `SMRT_DATA_DIR` as `dataRoot`.
@@ -1889,8 +1906,16 @@ declares an SDK version exporting `@happyvertical/files/download` can pass
 `downloadVerifiedFile` as `downloadFile`. To display accurately classified
 integrity failures, pass `isDownloadIntegrityError` and check for
 `VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
-`checkRuntime` reports whether the host can run the pack's backend. The bank
-also checks platform, installed memory and available disk space.
+`checkRuntime` reports whether the host can run the pack's backend: `ready`,
+`unsupported-backend`, `insufficient-memory` (below a memory floor the backend
+requires; the bank reports it as `incompatible`), `runtime-unavailable`, or
+`runtime-missing`. With a `prerequisite` (label, licence, download size,
+required disk and an `install` step), `runtime-missing` keeps the offer and
+the install runs the step first as progress phase `runtime`; the status
+carries `runtime` so its licence and size are shown with the pack's. A step
+names its failure with `ModelBankPrerequisiteError`. Without one,
+`runtime-missing` is `runtime-unavailable`. The bank also checks platform,
+installed memory and available disk space, including the step's disk.
 
 Use the existing local owner context for any interface that invokes the bank.
 The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines

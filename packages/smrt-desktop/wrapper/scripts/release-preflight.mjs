@@ -23,16 +23,26 @@
 //                             (built from an allowlist, never copied)
 //   --stage <dir>             with --bundle: copy exactly the verified files
 //                             into <dir>/binaries and <dir>/resources
+//   --macos-app <app>         an unsigned macOS .app says why it asks for the
+//                             microphone, and asks for no other device
+//   --write-entitlements <f>  with --macos-app: write the entitlements the app
+//                             (not the Node sidecar) is signed with
+//   --signed-macos-app <app>  a signed macOS .app may use the microphone, and
+//                             nothing inside it may (needs codesign)
 //
 // Node built-ins only. Exit 0 = every check passed, 1 = at least one failed,
 // 2 = usage error.
 
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  closeSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   realpathSync,
   writeFileSync,
 } from 'node:fs';
@@ -111,6 +121,123 @@ export function checkUpdaterPubkey(config) {
     return bad;
   }
   return [];
+}
+
+/**
+ * The hardened runtime blocks the microphone without this entitlement. Written
+ * from here, never taken from the unsigned build, like the config overlay.
+ */
+export const MACOS_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>
+`;
+
+/**
+ * macOS ends an app that opens the microphone without a usage text. Any other
+ * usage text means the build asks for something the wrapper never does.
+ */
+export function checkMacosUsage(infoPlist) {
+  const usage = [
+    ...infoPlist.matchAll(
+      /<key>(\w+UsageDescription)<\/key>\s*<string>([^<]*)<\/string>/g,
+    ),
+  ];
+  const problems = [];
+  if (
+    !usage.some(
+      ([, key, text]) =>
+        key === 'NSMicrophoneUsageDescription' && text.trim() !== '',
+    )
+  ) {
+    problems.push('the app does not say why it uses the microphone');
+  }
+  if (usage.some(([, key]) => key !== 'NSMicrophoneUsageDescription')) {
+    problems.push('the app asks for a device other than the microphone');
+  }
+  return problems;
+}
+
+const MACH_O = new Set([
+  'feedface',
+  'feedfacf',
+  'cefaedfe',
+  'cffaedfe',
+  'cafebabe',
+  'cafebabf',
+]);
+
+function isMachO(path) {
+  const file = openSync(path, 'r');
+  try {
+    const magic = Buffer.alloc(4);
+    readSync(file, magic, 0, 4, 0);
+    return MACH_O.has(magic.toString('hex'));
+  } finally {
+    closeSync(file);
+  }
+}
+
+/** The entitlements a file is signed with, or undefined when it is not signed. */
+function signedEntitlements(path) {
+  const { status, stdout } = spawnSync(
+    'codesign',
+    ['-d', '--entitlements', '-', '--xml', path],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  return status === 0 ? stdout : undefined;
+}
+
+/**
+ * The microphone belongs to the app's own executable. A signed app without the
+ * entitlement cannot record, and nothing the app carries (the Node sidecar, the
+ * Swift helpers, the llama files) may.
+ */
+export function checkSignedMacosApp(app) {
+  const contents = join(app, 'Contents');
+  const main = /<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/.exec(
+    readFileSync(join(contents, 'Info.plist'), 'utf8'),
+  )?.[1];
+  if (!main || main.includes('/')) {
+    return ['the macOS app does not name its executable'];
+  }
+  if (main.endsWith('-node')) return ['the macOS app starts the Node sidecar'];
+  const executable = join(contents, 'MacOS', main);
+  const problems = [];
+  let found = false;
+  for (const entry of readdirSync(contents, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    const path = join(entry.parentPath, entry.name);
+    if (!entry.isFile() || !isMachO(path)) continue;
+    const name = path.slice(contents.length + 1);
+    const entitlements = signedEntitlements(path);
+    if (entitlements === undefined) {
+      problems.push(`${name} is not signed`);
+      continue;
+    }
+    const microphone =
+      /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/.test(
+        entitlements,
+      );
+    if (path === executable) {
+      found = true;
+      if (!microphone) {
+        problems.push('the app is signed without the microphone entitlement');
+      }
+    } else if (microphone) {
+      problems.push(`${name} is signed with the microphone entitlement`);
+    }
+  }
+  if (!found && problems.length === 0) {
+    problems.push('the macOS app has no executable');
+  }
+  return problems;
 }
 
 function safeRelativePath(value) {
@@ -636,6 +763,15 @@ function parseArgs(argv) {
       case '--stage':
         options.stage = value();
         break;
+      case '--macos-app':
+        options.macosApp = value();
+        break;
+      case '--signed-macos-app':
+        options.signedMacosApp = value();
+        break;
+      case '--write-entitlements':
+        options.writeEntitlements = value();
+        break;
       default:
         throw new Error(`unknown option ${arg}`);
     }
@@ -658,7 +794,9 @@ export function main(argv, env, io = {}) {
       options.secrets ||
       options.config ||
       options.productDir !== undefined ||
-      options.bundle
+      options.bundle ||
+      options.macosApp ||
+      options.signedMacosApp
     )
   ) {
     out('release preflight: usage error: no check selected\n');
@@ -673,6 +811,12 @@ export function main(argv, env, io = {}) {
   if ((options.writeOverlay || options.stage) && !options.bundle) {
     out(
       'release preflight: usage error: --write-overlay and --stage need --bundle\n',
+    );
+    return 2;
+  }
+  if (options.writeEntitlements && !options.macosApp) {
+    out(
+      'release preflight: usage error: --write-entitlements needs --macos-app\n',
     );
     return 2;
   }
@@ -708,6 +852,24 @@ export function main(argv, env, io = {}) {
     overlay = result.overlay;
     verified = result.verified;
   }
+  if (options.macosApp) {
+    try {
+      problems.push(
+        ...checkMacosUsage(
+          readFileSync(join(options.macosApp, 'Contents', 'Info.plist'), 'utf8'),
+        ),
+      );
+    } catch {
+      problems.push('the macOS app has no readable Info.plist');
+    }
+  }
+  if (options.signedMacosApp) {
+    try {
+      problems.push(...checkSignedMacosApp(options.signedMacosApp));
+    } catch {
+      problems.push('the signed macOS app cannot be read');
+    }
+  }
 
   if (problems.length > 0) {
     out('release preflight FAILED: the signed release path was not started.\n');
@@ -722,6 +884,9 @@ export function main(argv, env, io = {}) {
       options.writeOverlay,
       `${JSON.stringify(overlay, null, 2)}\n`,
     );
+  }
+  if (options.writeEntitlements) {
+    writeFileSync(options.writeEntitlements, MACOS_ENTITLEMENTS);
   }
   if (options.stage) {
     try {

@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { curateCatalog } from '../model-bank/catalog.js';
 import type { ModelBank } from '../model-bank/index.js';
+import { estimateLocalModelMemory } from './fit.js';
 import {
   checkManagedLlamaRuntime,
   createManagedLlamaProvider,
@@ -21,7 +22,7 @@ import {
 } from './index.js';
 import { withOnDemandStart } from './on-demand.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
-import { checkHost } from './qualification.js';
+import { checkHost, type QualificationScope } from './qualification.js';
 import { LlamaRuntime } from './runtime.js';
 
 const profile = {
@@ -29,6 +30,8 @@ const profile = {
   contextTokens: 4096,
   minimumMemoryBytes: 64 * 1024 ** 3,
   minimumAvailableMemoryBytes: 40 * 1024 ** 3,
+  verdict: 'comfortable' as const,
+  verified: true,
 };
 
 const input = {
@@ -48,7 +51,7 @@ const alias = value('--alias');
 const secret = readFileSync(value('--api-key-file'), 'utf8');
 const socket = value('--host');
 if (behavior === 'ignores-stop') process.on('SIGTERM', () => {});
-writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket }));
+writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket, args }));
 if (behavior === 'stalled' || behavior === 'ignores-stop') {
   setInterval(() => {}, 1000);
 } else {
@@ -72,6 +75,22 @@ if (behavior === 'stalled' || behavior === 'ignores-stop') {
     for await (const chunk of req) chunks.push(chunk);
     const input = JSON.parse(Buffer.concat(chunks).toString());
     const prompt = input.messages[1].content;
+    if (prompt === 'Too long') return output({ error: { code: 400, type: 'exceed_context_size_error' } }, 400);
+    if (input.tools) {
+      writeFileSync(model + '.request', JSON.stringify(input));
+      const call = { id: 'call-1', type: 'function', function: { name: 'customers_read', arguments: '{"limit":5}' } };
+      return output({
+        model: input.model,
+        choices: [{
+          finish_reason: prompt === 'Cut call' ? 'length' : 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: prompt === 'Same ids' ? [call, call] : prompt === 'Bad call' ? [{ ...call, function: { name: 7 } }] : [call],
+          },
+        }],
+      });
+    }
     if (prompt === 'Crash') process.exit(2);
     if (prompt === 'Hang') {
       res.on('close', () => writeFileSync(model + '.cancelled', 'cancelled'));
@@ -90,7 +109,16 @@ if (behavior === 'stalled' || behavior === 'ignores-stop') {
 }
 `;
 
-async function fixture(behavior = 'normal', startupMs = 5_000) {
+async function fixture(
+  behavior = 'normal',
+  startupMs = 5_000,
+  qualify: (
+    scope?: QualificationScope,
+  ) =>
+    | Omit<typeof profile, 'device'>
+    | 'insufficient-memory'
+    | 'memory-unreadable' = () => profile,
+) {
   const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
   const binary = join(root, 'test-server');
   const source = `#!${process.execPath}\n${fakeServer}`;
@@ -112,7 +140,7 @@ async function fixture(behavior = 'normal', startupMs = 5_000) {
           'test-server': createHash('sha256').update(source).digest('hex'),
         },
       },
-      qualify: () => profile,
+      qualify,
       startupMs,
     },
   );
@@ -125,7 +153,11 @@ async function fixture(behavior = 'normal', startupMs = 5_000) {
     binary,
     resolveInstalled,
     provider,
-    async workerState(): Promise<{ pid: number; socket: string }> {
+    async workerState(): Promise<{
+      pid: number;
+      socket: string;
+      args: string[];
+    }> {
       return JSON.parse(await readFile(`${paths[0]}.state`, 'utf8'));
     },
   };
@@ -138,6 +170,68 @@ afterEach(async () => {
 });
 
 describe('pinned managed llama.cpp', () => {
+  it('returns tool calls and sends their results back', async () => {
+    const { provider, paths } = await fixture();
+    await provider.start();
+    const tools = [{ name: 'customers_read', description: 'List customers' }];
+    const ask = (content: string) =>
+      provider.chat({
+        messages: [
+          { role: 'system', content: 's' },
+          { role: 'user', content },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'a', name: 'customers_read', arguments: '{}' }],
+          },
+          { role: 'tool', toolCallId: 'a', content: '[]' },
+        ],
+        tools,
+        maxOutputTokens: 1024,
+      });
+    await expect(ask('Who?')).resolves.toEqual({
+      text: '',
+      toolCalls: [
+        { id: 'call-1', name: 'customers_read', arguments: '{"limit":5}' },
+      ],
+    });
+    const sent = JSON.parse(await readFile(`${paths[0]}.request`, 'utf8'));
+    expect(sent.messages.slice(2)).toEqual([
+      {
+        role: 'assistant',
+        content: '',
+        tool_calls: [
+          {
+            id: 'a',
+            type: 'function',
+            function: { name: 'customers_read', arguments: '{}' },
+          },
+        ],
+      },
+      { role: 'tool', tool_call_id: 'a', content: '[]' },
+    ]);
+    expect(sent.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          ...tools[0],
+          parameters: { type: 'object', properties: {} },
+        },
+      },
+    ]);
+    // A call cut off at the output limit, or not well formed, never runs.
+    await expect(ask('Cut call')).rejects.toMatchObject({
+      code: 'incomplete-reply',
+    });
+    for (const bad of ['Same ids', 'Bad call'])
+      await expect(ask(bad)).rejects.toThrow('did not complete');
+    await expect(ask('Too long')).rejects.toMatchObject({
+      code: 'context-exceeded',
+    });
+    await expect(ask('x'.repeat(256 * 1024))).rejects.toThrow('limits');
+    await expect(ask('Who?')).resolves.toMatchObject({ text: '' });
+  });
+
   it('pins the optional exact two-shard artifact and a platform release', () => {
     const bankCatalog = curateCatalog({
       version: 1,
@@ -156,7 +250,9 @@ describe('pinned managed llama.cpp', () => {
     expect(Object.keys(LLAMA_DARWIN_ARM64_RELEASE.files)).toHaveLength(11);
   });
 
-  it('refuses all public activation without qualification and blocks low-resource hosts', async () => {
+  // Was "refuses all public activation without qualification": no allowlist
+  // remains, so activation is refused by the missing runtime and the fit.
+  it('refuses all public activation without a runtime and blocks too-large packs', async () => {
     const resolveInstalled = vi.fn();
     const provider = createManagedLlamaProvider({
       bank: { resolveInstalled },
@@ -166,30 +262,129 @@ describe('pinned managed llama.cpp', () => {
     await expect(provider.complete(input)).rejects.toThrow('unavailable');
     expect(resolveInstalled).not.toHaveBeenCalled();
     expect(await checkManagedLlamaRuntime('/does/not/exist')).not.toBe('ready');
-    const profiles = new Map([['measured-host', profile]]);
+    const measured = new Map([
+      [
+        'measured-host',
+        { device: 'MTL0', contextTokens: 4096, memoryBytes: 64e9 },
+      ],
+    ]);
     const host = () => 'measured-host';
-    expect(checkHost('linux', 'arm64', 100e9, 100e9, host, profiles)).toBe(
+    const { requiredBytes, availableFloorBytes } = estimateLocalModelMemory(
+      35_184_587_040,
+      4096,
+    );
+    expect(checkHost('linux', 'arm64', 100e9, 100e9, host, measured)).toBe(
       'unsupported-platform',
     );
-    expect(checkHost('darwin', 'arm64', 24e9, 20e9, host, profiles)).toBe(
-      'insufficient-memory',
-    );
-    expect(checkHost('darwin', 'arm64', 70e9, 20e9, host, profiles)).toBe(
+    // Too large for 24 GB in total; short of free memory on 64 GB.
+    expect(checkHost('darwin', 'arm64', 24e9, 20e9, host, measured)).toBe(
       'insufficient-memory',
     );
     expect(
       checkHost(
         'darwin',
         'arm64',
-        70e9,
+        64e9,
+        availableFloorBytes - 1,
+        host,
+        measured,
+      ),
+    ).toBe('insufficient-memory');
+    expect(
+      checkHost(
+        'darwin',
+        'arm64',
+        64e9,
         50e9,
         () => 'different-host',
-        profiles,
+        measured,
       ),
-    ).toBe('runtime-unavailable');
-    expect(checkHost('darwin', 'arm64', 70e9, 50e9, host, profiles)).toBe(
-      profile,
+    ).toMatchObject({ verified: false, contextTokens: 32_768 });
+    expect(checkHost('darwin', 'arm64', 64e9, 50e9, host, measured)).toEqual({
+      device: 'MTL0',
+      contextTokens: 4096,
+      minimumMemoryBytes: requiredBytes,
+      minimumAvailableMemoryBytes: availableFloorBytes,
+      verdict: 'tight',
+      verified: true,
+    });
+  });
+
+  it('passes a measured device only; otherwise llama.cpp picks one', async () => {
+    const measured = await fixture();
+    expect((await measured.provider.start()).readiness.state).toBe('ready');
+    const { args } = await measured.workerState();
+    expect(
+      args.slice(args.indexOf('--device'), args.indexOf('--device') + 2),
+    ).toEqual(['--device', 'MTL0']);
+    await measured.provider.stop();
+    const { device: _device, ...general } = profile;
+    const { provider, workerState } = await fixture('normal', 5_000, () => ({
+      ...general,
+      verified: false,
+    }));
+    expect((await provider.start()).readiness.state).toBe('ready');
+    const state = await workerState();
+    expect(state.args).not.toContain('--device');
+    expect(state.args).toContain('--n-gpu-layers');
+  });
+
+  it('applies the available-memory floor at start, never to a loaded model', async () => {
+    let low = false;
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      (scope) => (scope !== 'host' && low ? 'insufficient-memory' : profile),
     );
+    low = true;
+    // Not running and short of memory: status does not flip, start refuses
+    // with the distinct transient reason and never touches the bank.
+    expect((await provider.status()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'runtime-unavailable',
+    });
+    expect((await provider.start()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'insufficient-memory',
+    });
+    expect(resolveInstalled).not.toHaveBeenCalled();
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    low = false;
+    expect((await provider.start()).readiness.state).toBe('ready');
+    // Loaded: the model holds the memory now, so a low reading changes
+    // nothing for status, a repeated start or a completion.
+    low = true;
+    expect((await provider.status()).readiness.state).toBe('ready');
+    expect((await provider.start()).readiness.state).toBe('ready');
+    await expect(provider.complete(input)).resolves.toEqual({
+      text: 'Open Settings.',
+    });
+    expect(resolveInstalled).toHaveBeenCalledOnce();
+  });
+
+  it('refuses to start when available memory cannot be read, naming why', async () => {
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      (scope) => (scope === 'host' ? profile : 'memory-unreadable'),
+    );
+    expect((await provider.start()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'memory-unreadable',
+    });
+    expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('keeps the total-memory floor on status and start', async () => {
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      () => 'insufficient-memory',
+    );
+    const refused = { state: 'incompatible', reason: 'insufficient-memory' };
+    expect((await provider.status()).readiness).toEqual(refused);
+    expect((await provider.start()).readiness).toEqual(refused);
+    expect(resolveInstalled).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -239,7 +434,7 @@ describe('pinned managed llama.cpp', () => {
     expect(resolveInstalled).not.toHaveBeenCalled();
   });
 
-  it('never accesses the bank on unqualified on-demand status or completion', async () => {
+  it('never accesses the bank on on-demand status or completion without a runtime', async () => {
     const resolveInstalled = vi.fn();
     const provider = createOnDemandLlamaProvider({
       bank: { resolveInstalled },
@@ -297,7 +492,7 @@ describe('pinned managed llama.cpp', () => {
       provider.complete({ ...input, prompt: 'Truncated' }),
     ).rejects.toThrow('did not complete');
     await expect(
-      provider.complete({ ...input, maxOutputTokens: 1025 }),
+      provider.complete({ ...input, maxOutputTokens: 4097 }),
     ).rejects.toThrow('exceeds');
     await provider.stop();
     await expect(stat(first.socket)).rejects.toMatchObject({ code: 'ENOENT' });
@@ -369,7 +564,10 @@ describe('pinned managed llama.cpp', () => {
   it('cancels verification, cleans up after a crash, and can start again', async () => {
     const { provider, paths, resolveInstalled, workerState } = await fixture();
     const cancel = new AbortController();
+    // The runtime files verify first, so cancel once pack verification runs.
+    const verifying = Promise.withResolvers<void>();
     resolveInstalled.mockImplementationOnce(async (_targetId, options) => {
+      verifying.resolve();
       await new Promise<void>((resolve) =>
         options?.signal?.addEventListener('abort', () => resolve(), {
           once: true,
@@ -378,6 +576,7 @@ describe('pinned managed llama.cpp', () => {
       return paths;
     });
     const start = provider.start(cancel.signal);
+    await verifying.promise;
     cancel.abort();
     expect((await start).readiness.state).toBe('cancelled');
     expect((await provider.start()).readiness.state).toBe('ready');

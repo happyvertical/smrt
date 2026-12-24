@@ -486,6 +486,13 @@ export interface ToolLoopOptions {
    */
   requestTimeoutMs?: number;
   /**
+   * The final answer must be one JSON object of this schema. An answer in
+   * another form is put to the model once more, without tools and with the
+   * format enforced where the provider can: several, Ollama included, refuse
+   * an enforced format while tools are offered. The caller still validates.
+   */
+  replySchema?: Record<string, unknown>;
+  /**
    * Host opt-in (#4379): when the final round and its retry are both blank
    * but the response carried reasoning text, return that (capped) reasoning
    * as `content`, with `contentFromReasoning: true`. Default false — reasoning
@@ -771,6 +778,24 @@ export function buildManifestToolCatalog(
  * / update schemas are enriched with the object's declared field names (tool arg
  * schemas come from field metadata) when the registry can supply them.
  */
+/** Told to a model wherever it writes an amount. */
+export const MINOR_UNITS_HINT =
+  'In minor units (cents): for 12.50 send 1250, for 500 send 50000.';
+
+/** Whether a declared field holds an amount in integer minor units. */
+export function isMoneyField(field: unknown): boolean {
+  const { ui, _meta, type } = (field ?? {}) as {
+    type?: string;
+    ui?: { format?: string; widget?: string };
+    _meta?: { ui?: { format?: string; widget?: string } };
+  };
+  const hint = ui ?? _meta?.ui;
+  return (
+    hint?.format === 'money' ||
+    (hint?.widget === 'currency' && type === 'integer')
+  );
+}
+
 function toolParameters(
   tool: ManifestTool,
   tenantId?: string | null,
@@ -789,15 +814,19 @@ function toolParameters(
         if (!(name in applySyncWritablePolicy({ [name]: true }, policy))) {
           continue;
         }
+        const description =
+          field.description ??
+          field._meta?.description ??
+          (field as { options?: { description?: string | null } }).options
+            ?.description ??
+          undefined;
         props[name] = fieldTypeToJsonSchema({
           name,
           type: field.type,
-          description:
-            field.description ??
-            field._meta?.description ??
-            (field as { options?: { description?: string | null } }).options
-              ?.description ??
-            undefined,
+          // Said here because "500" for $500.00 saves $5.00.
+          description: isMoneyField(field)
+            ? [description, MINOR_UNITS_HINT].filter(Boolean).join(' ')
+            : description,
           default: field.default ?? field._meta?.default,
           maxLength: field.maxLength,
           minLength: field.minLength,
@@ -1360,6 +1389,7 @@ export async function runToolLoop(
       const callModel = async (
         callMessages: LoopMessage[],
         withTools: boolean,
+        responseFormat?: ChatOptions['responseFormat'],
       ): Promise<AIResponse | 'cancelled' | 'timeout'> => {
         let result: AIResponse;
         try {
@@ -1382,7 +1412,10 @@ export async function runToolLoop(
               : {}),
             // Live token streaming (#1936). Best-effort: providers that don't
             // stream ignore these and still resolve the full response below.
-            ...(onToken ? { stream: true, onProgress: onToken } : {}),
+            ...(onToken && !responseFormat
+              ? { stream: true, onProgress: onToken }
+              : {}),
+            ...(responseFormat ? { responseFormat } : {}),
             ...(signal ? { signal } : {}),
           });
         } catch (error) {
@@ -1441,6 +1474,43 @@ export async function runToolLoop(
           }
         }
         return result;
+      };
+
+      /** The answer again in the required form, or null when no form worked. */
+      const inReplySchema = async (
+        schema: Record<string, unknown>,
+        answer: string,
+      ): Promise<string | 'cancelled' | null> => {
+        const again: LoopMessage[] = [
+          ...working,
+          { role: 'assistant', content: answer },
+          {
+            role: 'user',
+            content: `Write that answer again as only one JSON object that matches this JSON Schema, with no other text: ${JSON.stringify(schema)}`,
+          },
+        ];
+        const formats: ChatOptions['responseFormat'][] = [
+          {
+            type: 'json_schema',
+            // biome-ignore lint/style/useNamingConvention: SDK response-format field.
+            json_schema: { name: 'reply', schema, strict: false },
+          },
+          { type: 'json_object' },
+        ];
+        for (const format of formats) {
+          if (signal?.aborted) return 'cancelled';
+          if (budgetExhausted()) return null;
+          try {
+            const outcome = await callModel(again, false, format);
+            if (outcome === 'cancelled') return outcome;
+            if (outcome === 'timeout') return null;
+            const text = outcome.content ?? '';
+            if (isReplyOf(schema, text)) return text;
+          } catch {
+            // This provider or model has no such format; try the looser one.
+          }
+        }
+        return null;
       };
 
       for (;;) {
@@ -1547,6 +1617,16 @@ export async function runToolLoop(
                   ? 'timeout'
                   : 'empty';
             }
+          }
+          if (
+            options.replySchema &&
+            content &&
+            !budgetExhausted() &&
+            !isReplyOf(options.replySchema, content)
+          ) {
+            const shaped = await inReplySchema(options.replySchema, content);
+            if (shaped === 'cancelled') return cancelled();
+            if (shaped) content = shaped;
           }
           return {
             content,
@@ -1908,6 +1988,23 @@ function answerNowInstruction(capReason?: ToolLoopCapReason): string {
   return capReason === 'repeated_calls'
     ? `${TOOL_LOOP_ANSWER_NOW_INSTRUCTION} ${TOOL_LOOP_REPEATED_CALLS_INSTRUCTION}`
     : TOOL_LOOP_ANSWER_NOW_INSTRUCTION;
+}
+
+/** One JSON object with every property the schema requires at its top level. */
+function isReplyOf(schema: Record<string, unknown>, text: string): boolean {
+  try {
+    const value: unknown = JSON.parse(text);
+    return (
+      !!value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      (Array.isArray(schema.required) ? schema.required : []).every(
+        (key) => typeof key === 'string' && key in value,
+      )
+    );
+  } catch {
+    return false;
+  }
 }
 
 function withAnswerNowInstruction(
@@ -2403,7 +2500,12 @@ function isReadOnlyTool(
   extraTool: PrincipalTool | undefined,
 ): boolean {
   if (tool) return tool.action === 'read';
-  return extraTool ? DEDUPABLE_EXTRA_TOOLS.has(extraTool.slug) : false;
+  return extraTool
+    ? DEDUPABLE_EXTRA_TOOLS.has(extraTool.slug) ||
+        // The host's own declaration, never the model's.
+        (extraTool as { annotations?: { readOnlyHint?: boolean } }).annotations
+          ?.readOnlyHint === true
+    : false;
 }
 
 /**

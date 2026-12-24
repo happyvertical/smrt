@@ -417,6 +417,26 @@ export const spanishMessages = {
   'app_shell.workbook_sales.source_evidence_help':
     'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
   'app_shell.record_list.reset_fields': 'Restablecer campos',
+  'app_shell.model_review.review': 'Revisar el cambio de modelo',
+  'app_shell.model_review.current': 'Modelo actual',
+  'app_shell.model_review.proposed': 'Modelo propuesto',
+  'app_shell.model_review.confirm': 'Confirmar el cambio de modelo',
+  'app_shell.model_review.cancel': 'Cancelar',
+  'app_shell.model_review.confirmed':
+    'Se guardó el cambio de modelo. El asistente usará el modelo nuevo en el siguiente turno.',
+  'app_shell.model_review.cancelled': 'Se canceló el cambio de modelo.',
+  'app_shell.model_review.failed':
+    'No se pudo guardar el cambio. Inténtalo de nuevo.',
+  'app_shell.model_review.stale':
+    'Cambió la configuración de inferencia. Pide al asistente una propuesta nueva.',
+  'app_shell.model_review.unavailable':
+    'Esta propuesta de modelo no está disponible. Pide al asistente una propuesta nueva.',
+  'app_shell.model_review.saved_api': 'Conexión API guardada',
+  'app_shell.model_review.local': 'Conexión local',
+  'app_shell.model_review.deployment': 'Configuración del entorno',
+  'app_shell.model_review.app_tier': 'Configuración del nivel de la aplicación',
+  'app_shell.model_review.tenant_tier':
+    'Configuración del nivel del espacio de trabajo',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',
@@ -583,7 +603,6 @@ export const spanishMessages = {
   'app_shell.welcome.step_start': 'Cómo quieres empezar',
   'app_shell.welcome.step_connect': 'Conecta tu IA',
   'app_shell.welcome.step_look': 'Elige un aspecto',
-  'app_shell.welcome.use_key_title': 'Usar una clave de API',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
   'app_shell.related_records.empty_for':
@@ -748,6 +767,15 @@ export const spanishMessages = {
   'app_shell.record_form.waiting_for_your_approval': 'Esperando tu aprobación:',
   'app_shell.record_form.saved': 'Guardado.',
   'app_shell.record_form.cancel': 'Cancelar',
+  'app_shell.record_dictation.settings': 'Dictado en el dispositivo',
+  'app_shell.record_dictation.choose_fields':
+    'Elige los campos que quieres mantener pulsados para dictar.',
+  'app_shell.record_dictation.download':
+    'Descargar el paquete de voz para el dispositivo ({language})',
+  'app_shell.record_dictation.downloading':
+    'Descargando el paquete de voz para el dispositivo…',
+  'app_shell.record_dictation.download_failed':
+    'No se pudo descargar el paquete de voz. Puedes intentarlo de nuevo o escribir.',
   'app_shell.record_form.create': 'Crear',
   'app_shell.record_form.save_changes': 'Guardar cambios',
   'app_shell.record_form.saving': 'Guardando…',
@@ -1088,10 +1116,10 @@ export const spanishMessages = {
   'app_shell.page.see': 'Ver',
   'app_shell.page.run_the_welcome_steps_again':
     'Repetir los pasos de bienvenida',
-  'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y':
-    'Elige qué ejecuta el asistente: el Claude Code que ya tienes instalado, tu plan de ChatGPT o una clave de API. Codex está en Avanzado.',
-  'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced':
-    'El asistente usa tu propia clave de API. Guarda una en Avanzado.',
+  'app_shell.page.choose_what_runs_the_assistant':
+    'Elige qué ejecuta el asistente.',
+  'app_shell.page.the_assistant_runs_on_your_own_api_key':
+    'El asistente usa tu propia clave de API.',
   'app_shell.page.save_import_limit': 'Guardar límite de importación',
   'app_shell.page.a_cell_is_one_box_in_the_spreadsheet_the_default_is_250000_choose_a_whole_n':
     'Una celda es una casilla de la hoja de cálculo. El valor predeterminado es 250.000. Elige un número entero entre 1.000 y 2.000.000. El límite del archivo es de 25 MB.',

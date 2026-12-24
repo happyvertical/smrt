@@ -63,6 +63,7 @@ import { runCommand } from './builder.ts';
 import {
   changesState,
   configureChecks,
+  finishOnboarding,
   flushChecks,
   removeChangeCard,
   requestApply,
@@ -103,7 +104,7 @@ vi.mock('@happyvertical/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@happyvertical/ai')>()),
   getAI: async (options: Record<string, unknown>) => ({
     async chat(_messages: unknown, request: Record<string, unknown>) {
-      return providerSend(options, request);
+      return providerSend(options, request, _messages);
     },
   }),
 }));
@@ -630,10 +631,14 @@ it.each([
 });
 
 it.each([
-  'chatgpt',
-  'api',
-] as const)('uses the selected %s connection throughout a real import job', async (engine) => {
+  ['chatgpt', 'never'],
+  ['api', 'never'],
+  ['api', 'before'],
+  ['api', 'during'],
+  ['api', 'skipped'],
+] as const)('pins the %s connection throughout a real import job (changed: %s)', async (engine, change) => {
   const model = engine === 'chatgpt' ? 'gpt-5.1' : 'approved-api-model';
+  let candidateModel = model;
   const clientOptions = vi.fn<ChatGPTPlanConnection['clientOptions']>(
     async () => ({ type: 'chatgpt-plan', model }),
   );
@@ -666,7 +671,7 @@ it.each([
         via: 'resolver',
         target: {
           provider: 'openai',
-          model,
+          model: candidateModel,
           baseUrl: 'https://api.openai.com/v1',
           apiKey: 'test-authorized-import-key',
           source: 'byo',
@@ -681,7 +686,29 @@ it.each([
     root: h.dir,
     allowLegacyPlans: true,
   });
-  const run = await service.start(h.owner, await request());
+  const bytes = (await businessBytes()) as BodyInit;
+  const upload = (consent?: string, body = bytes) =>
+    new Request('http://shell/api/shell/import', {
+      method: 'POST',
+      headers: consent ? { 'x-workbook-consent': consent } : {},
+      body,
+    });
+  const challenge = await service
+    .start(h.owner, upload())
+    .catch((error) => error);
+  expect(challenge).toMatchObject({ status: 428, token: expect.any(String) });
+  expect(challenge.message).toContain(model);
+  expect(providerSend).not.toHaveBeenCalled();
+  const changed = (await businessBytes(true)) as BodyInit;
+  const changedChallenge = await service
+    .start(h.owner, upload(challenge.token, changed))
+    .catch((error) => error);
+  expect(changedChallenge).toMatchObject({ status: 428 });
+  const confirmed = await service
+    .start(h.owner, upload())
+    .catch((error) => error);
+  const run = await service.start(h.owner, upload(confirmed.token));
+
   resolve.mockClear();
   const childId = async () => {
     const trajectory = await getRunTrajectory(h.db, run.id);
@@ -692,35 +719,68 @@ it.each([
     if (!id) throw new Error('Expected a child turn for import planning');
     return id;
   };
-  providerSend.mockImplementation(async (options, request: ChatOptions) => {
-    const child = await getRunTrajectory(h.db, await childId());
-    expect(child?.entries.map(({ event }) => event)).toContainEqual(
-      expect.objectContaining({ type: 'call', reservation: 'reserved' }),
-    );
-    const usage = { promptTokens: 5, completionTokens: 3, totalTokens: 8 };
-    const onUsage = options.onUsage as
-      | ((event: UsageEvent) => Promise<void>)
-      | undefined;
-    await onUsage?.({
-      provider: 'openai',
-      model: 'actual-test-model',
-      operation: 'chat',
-      duration: 1,
-      timestamp: new Date(),
-      usage,
-      tags: request.usageTags,
-    });
-    return {
-      content: JSON.stringify(businessWorkbook().plan),
-      finishReason: 'stop',
-      model: 'actual-test-model',
-      usage,
-    };
-  });
+  providerSend.mockImplementation(
+    async (options, request: ChatOptions, messages: unknown) => {
+      const prompt = JSON.stringify(messages);
+      expect(prompt).toContain('Customers');
+      expect(prompt).not.toContain('ada@example.test');
+      expect(prompt).not.toContain('test-authorized-import-key');
+      const child = await getRunTrajectory(h.db, await childId());
+      expect(child?.entries.map(({ event }) => event)).toContainEqual(
+        expect.objectContaining({ type: 'call', reservation: 'reserved' }),
+      );
+      const usage = { promptTokens: 5, completionTokens: 3, totalTokens: 8 };
+      const onUsage = options.onUsage as
+        | ((event: UsageEvent) => Promise<void>)
+        | undefined;
+      await onUsage?.({
+        provider: 'openai',
+        model: 'actual-test-model',
+        operation: 'chat',
+        duration: 1,
+        timestamp: new Date(),
+        usage,
+        tags: request.usageTags,
+      });
+      if (change === 'during') candidateModel = 'different-api-model';
+      return {
+        content: JSON.stringify(businessWorkbook().plan),
+        finishReason: 'stop',
+        model: 'actual-test-model',
+        usage,
+      };
+    },
+  );
+  if (change === 'before') candidateModel = 'different-api-model';
+  if (change === 'skipped')
+    await runAs(h.owner, () => finishOnboarding('skipped'));
   await worker();
   const current = await end();
+  if (change !== 'never') {
+    expect(current).toMatchObject({ state: 'failed', reason: 'engine' });
+    expect(providerSend).toHaveBeenCalledTimes(change === 'during' ? 1 : 0);
+    expect((await getHost()).describe().models).toEqual({});
+    if (change === 'skipped') {
+      expect(current?.noteReason).toBe('engine_setup');
+      const [row] = await (
+        await AppImportCollection.create({ db: h.db })
+      ).list();
+      expect(existsSync(join(h.dir, 'imports', `${row.id}.xlsx`))).toBe(true);
+      await expect(service.action(h.owner, 'retry')).rejects.toThrow(
+        /Choose a connection/,
+      );
+      await asSettingsOwner(h.owner, () =>
+        assistantSettings().write({ engine }),
+      );
+      await expect(service.action(h.owner, 'retry')).resolves.toEqual({
+        ok: true,
+      });
+    }
+    return;
+  }
   expect(current).toMatchObject({ state: 'done', proof: { ok: true } });
-  expect(resolve).toHaveBeenCalledExactlyOnceWith(
+  expect(resolve).toHaveBeenCalledTimes(2);
+  expect(resolve).toHaveBeenCalledWith(
     expect.objectContaining({
       className:
         engine === 'chatgpt' ? CHATGPT_ASSISTANT_CLASS : 'AppShellAssistant',
@@ -741,6 +801,7 @@ it.each([
     expect.objectContaining(
       engine === 'chatgpt' ? { tools: [] } : { toolChoice: 'none' },
     ),
+    expect.any(Array),
   );
   if (engine === 'chatgpt') expect(clientOptions).toHaveBeenCalledTimes(1);
   expect(await getAiRun(h.db, run.id)).toMatchObject({ inclusiveCalls: 1 });
@@ -847,7 +908,8 @@ it.each([
     },
   ]);
   expect(texts[0]).toContain('Workbook facts');
-  expect(texts[0]).toContain('headerRowCandidates');
+  expect(texts[0]).toContain('headerRow');
+  expect(texts[0]).not.toContain('ada@example.test');
   const preview = await previewDraft();
   expect(preview.preview.digest).toBeTruthy();
   const rows = await (await AppImportCollection.create({ db: h.db })).list();
@@ -1430,7 +1492,9 @@ it('bounds raw upload bytes before parsing, and limits facts independently of ro
   ).rejects.toMatchObject({ status: 413 });
   const facts = workbookFacts(businessWorkbook().workbook, 250000);
   expect(facts.length).toBeLessThan(120000);
-  expect(facts).toContain('formula');
+  expect(facts).toContain('formulaCount');
+  expect(facts).not.toContain('ada@example.test');
+  expect(facts).not.toContain('B4*C4');
 });
 
 vi.mock('./import-runtime.ts', () => ({ shellImports: async () => service }));

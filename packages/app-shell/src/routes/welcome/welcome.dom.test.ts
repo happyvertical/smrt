@@ -751,3 +751,108 @@ it('step 2 Back returns to Choose a look', async () => {
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Choose a look');
 });
+
+it('step 2 lists the local model among the choices, read on mount, and opens its screen inside the step', async () => {
+  page.url = new URL('http://localhost/welcome?step=2');
+  const base = stub(false);
+  const send = vi.fn(async (url: string) => {
+    if (url.startsWith('/api/connect-ai/managed-local-model'))
+      return new Response(
+        JSON.stringify({
+          availability: {
+            target: {
+              id: 'fixture-local',
+              label: 'Fixture 4B',
+              kind: 'managed',
+            },
+            model: {
+              revision: 'r1',
+              license: { id: 'Fixture', notice: 'https://example.test/l' },
+              expectedBytes: 3_413_000_000,
+            },
+            readiness: { state: 'license-required' },
+          },
+          offer: 'offer-1',
+          selected: false,
+        }),
+      );
+    if (url.startsWith('/api/shell/onboarding/local'))
+      return new Response(
+        JSON.stringify({
+          servers: [
+            {
+              id: 'ollama',
+              label: 'Ollama',
+              address: 'localhost:11434',
+              available: true,
+            },
+          ],
+          active: null,
+        }),
+      );
+    return base(url);
+  });
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await settle(80);
+  expect(send.mock.calls.map(([url]) => url)).toContain(
+    '/api/connect-ai/managed-local-model',
+  );
+  const card = document.querySelector('.smrt-app-shell__card');
+  const choices = [
+    ...(card?.querySelectorAll('button[data-screen] strong') ?? []),
+  ].map((title) => title.textContent);
+  expect(choices).toEqual([
+    'Sign in with ChatGPT',
+    'Run a model on this computer',
+    'I have an API key',
+  ]);
+  // Only choices on this screen: no model details, licence or server address.
+  expect(card?.textContent).not.toMatch(/Fixture 4B|license|localhost/i);
+  await click(/^Run a model/);
+  await settle(80);
+  expect(document.querySelector('h1')?.textContent?.trim()).toBe(
+    'Connect your AI',
+  );
+  expect(document.activeElement?.textContent).toBe(
+    'Run a model on this computer',
+  );
+  expect(card?.textContent).toContain('Fixture 4B');
+  expect(card?.textContent).toContain('Runs on this computer');
+  expect(button('Use Ollama')).toBeTruthy();
+  const footer = document.querySelector('.smrt-app-shell-welcome__footer');
+  expect(
+    (card?.compareDocumentPosition(footer as Node) ?? 0) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it('step 2 keeps the open screen in the address: one Back to the choices, Skip unchanged, a reload returns to it', async () => {
+  await mountStep2(false);
+  await click(/^Sign in with ChatGPT/);
+  await settle(20);
+  expect(navigation.goto).toHaveBeenLastCalledWith(
+    '/welcome?step=2&ai=chatgpt',
+    { replace: false, reset: false },
+  );
+  // The screen has its own Back; the footer keeps only Skip.
+  expect(footer()).toEqual(['Skip for now']);
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Connect your AI');
+  await click(/Back$/);
+  expect(document.querySelector('button[data-screen="chatgpt"]')).toBeTruthy();
+  expect(footer()).toEqual(['← Back', 'Skip for now']);
+  if (component) await unmount(component);
+  page.url = new URL('http://localhost/welcome?step=2&ai=chatgpt');
+  component = mount(WelcomeHarness, { target: document.body });
+  await settle(60);
+  expect(document.querySelector('[data-oai-siwc-button]')).toBeTruthy();
+});

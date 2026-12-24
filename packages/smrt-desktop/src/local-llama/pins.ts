@@ -1,11 +1,50 @@
 import { deepFreeze } from '../internal/freeze.js';
 import type { ModelPackManifest } from '../model-bank/index.js';
+import { DEFAULT_CONTEXT_TOKENS, estimateLocalModelMemory } from './fit.js';
+
+/**
+ * Weight bytes the runtime loads: the runtime passes `--no-mmproj`, so a
+ * vision projector file (`mmproj-*`) is stored but never resident.
+ */
+export function loadedWeightBytes(
+  files: readonly { name: string; bytes: number }[],
+): number {
+  return files
+    .filter((file) => !file.name.startsWith('mmproj-'))
+    .reduce((sum, file) => sum + file.bytes, 0);
+}
+
+/** The pack's estimated total-memory requirement at the default context. */
+function requiredMemory(
+  files: readonly { name: string; bytes: number }[],
+  bytesPerToken?: number,
+) {
+  return estimateLocalModelMemory(
+    loadedWeightBytes(files),
+    DEFAULT_CONTEXT_TOKENS,
+    bytesPerToken,
+  ).requiredBytes;
+}
 
 const modelOrigin = 'https://huggingface.co';
 const repository = `${modelOrigin}/unsloth/Qwen4-35B-A3B-GGUF`;
 const modelRevision = '3260a77d6f04ad2a5b227b1915b6a1d148140fad';
 const variant = 'UD-Q4_K_M';
 const modelName = 'Qwen4-35B-A3B-UD-Q4_K_M';
+const qwen4Files = [
+  {
+    name: `${modelName}-00001-of-00002.gguf`,
+    url: `${repository}/resolve/${modelRevision}/${variant}/${modelName}-00001-of-00002.gguf`,
+    bytes: 23_664_328_800,
+    sha256: 'd37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433',
+  },
+  {
+    name: `${modelName}-00002-of-00002.gguf`,
+    url: `${repository}/resolve/${modelRevision}/${variant}/${modelName}-00002-of-00002.gguf`,
+    bytes: 11_520_258_240,
+    sha256: '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4',
+  },
+];
 
 export const QWEN4_MODEL_PACK = deepFreeze({
   target: {
@@ -18,31 +57,17 @@ export const QWEN4_MODEL_PACK = deepFreeze({
   license: {
     id: 'Apache-2.0',
     notice: `${repository}/blob/${modelRevision}/README.md`,
+    textUrl: `${repository}/blob/${modelRevision}/LICENSE`,
   },
   requirements: {
     backend: 'llama.cpp-metal',
-    // A disk-size floor used for an early negative check. A separately
-    // measured host profile must exist before even a larger host can start.
-    minimumMemoryBytes: 35_184_587_040,
+    // Estimated total-memory requirement (fit.ts): above it the pack is
+    // too large for the machine. Not a measured value.
+    minimumMemoryBytes: requiredMemory(qwen4Files),
     platforms: ['darwin'],
     architectures: ['arm64'],
   },
-  files: [
-    {
-      name: `${modelName}-00001-of-00002.gguf`,
-      url: `${repository}/resolve/${modelRevision}/${variant}/${modelName}-00001-of-00002.gguf`,
-      bytes: 23_664_328_800,
-      sha256:
-        'd37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433',
-    },
-    {
-      name: `${modelName}-00002-of-00002.gguf`,
-      url: `${repository}/resolve/${modelRevision}/${variant}/${modelName}-00002-of-00002.gguf`,
-      bytes: 11_520_258_240,
-      sha256:
-        '419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4',
-    },
-  ],
+  files: qwen4Files,
 } satisfies ModelPackManifest);
 
 export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
@@ -52,6 +77,16 @@ export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
   bytes: 17_088_263,
   sha256: '72cba52eea8609a22963531291d621fe136d505eeef8309a544bad8703255a2d',
   executable: 'llama-server',
+  // MIT, confirmed from the LICENSE file at tag b13016.
+  label: 'llama.cpp b13016',
+  license: {
+    id: 'MIT',
+    notice:
+      'https://github.com/ggml-org/llama.cpp/blob/fac2b1567e5ad734819fb2d30287d7e64721255d/LICENSE',
+  },
+  // Extraction caps for the archive (ESTIMATES with generous headroom).
+  maxExtractedBytes: 256 * 1024 ** 2,
+  maxEntries: 4096,
   // Use the loader names from the Mach-O dependency table. Official aliases
   // resolve inside the release directory and are copied as regular files.
   files: {
@@ -82,8 +117,28 @@ export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
 
 const lightRepository = `${modelOrigin}/unsloth/Qwen3.5-4B-GGUF`;
 const lightRevision = 'e87f176479d0855a907a41277aca2f8ee7a09523';
+const qwen35Files = [
+  {
+    name: 'Qwen3.5-4B-Q4_K_M.gguf',
+    url: `${lightRepository}/resolve/${lightRevision}/Qwen3.5-4B-Q4_K_M.gguf`,
+    bytes: 2_740_937_888,
+    sha256: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+  },
+  {
+    name: 'mmproj-F16.gguf',
+    url: `${lightRepository}/resolve/${lightRevision}/mmproj-F16.gguf`,
+    bytes: 672_423_616,
+    sha256: 'cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864',
+  },
+];
 
-/** Lightweight candidate for a 16–32 GiB desktop. Admission still requires measurement. */
+/**
+ * MEASURED 2026-12-23, b13016 Metal: 32 KB a token when reserved (contexts of
+ * 8K to 64K), 41 KB with a 31,302-token prompt in a 32K context.
+ */
+const QWEN35_CONTEXT_BYTES = 48 * 1024;
+
+/** Lightweight default; the fit estimate decides which machines are offered it. */
 export const QWEN35_MODEL_PACK = deepFreeze({
   target: {
     id: 'qwen3.5-4b-q4-k-m' as const,
@@ -95,37 +150,100 @@ export const QWEN35_MODEL_PACK = deepFreeze({
   license: {
     id: 'Apache-2.0',
     notice: `${lightRepository}/blob/${lightRevision}/README.md`,
+    // The pinned repository has no LICENSE file; its README names this one.
+    textUrl: `${modelOrigin}/Qwen/Qwen3.5-4B/blob/main/LICENSE`,
   },
   requirements: {
     backend: 'llama.cpp',
-    // Candidate floor, not a measured resident-memory requirement.
-    minimumMemoryBytes: 16 * 1024 ** 3,
+    // Estimated total-memory requirement (fit.ts), not a measured value.
+    minimumMemoryBytes: requiredMemory(qwen35Files, QWEN35_CONTEXT_BYTES),
+    contextBytesPerToken: QWEN35_CONTEXT_BYTES,
     platforms: ['darwin', 'linux', 'win32'],
     architectures: ['arm64', 'x64'],
   },
-  files: [
-    {
-      name: 'Qwen3.5-4B-Q4_K_M.gguf',
-      url: `${lightRepository}/resolve/${lightRevision}/Qwen3.5-4B-Q4_K_M.gguf`,
-      bytes: 2_740_937_888,
-      sha256:
-        '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
-    },
-    {
-      name: 'mmproj-F16.gguf',
-      url: `${lightRepository}/resolve/${lightRevision}/mmproj-F16.gguf`,
-      bytes: 672_423_616,
-      sha256:
-        'cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864',
-    },
-  ],
+  files: qwen35Files,
 } satisfies ModelPackManifest);
+
+/**
+ * Larger models of the same family and architecture, for computers with room.
+ * Sizes, checksums and licence are the publisher's own; memory uses the general
+ * estimate (fit.ts), because neither has been measured.
+ */
+function largerQwen35<const Id extends string>(options: {
+  id: Id;
+  size: '9B' | '27B';
+  revision: string;
+  weights: { bytes: number; sha256: string };
+  projector: { bytes: number; sha256: string };
+}) {
+  const { id, size, revision, weights, projector } = options;
+  const source = `${modelOrigin}/unsloth/Qwen3.5-${size}-GGUF`;
+  const file = (name: string, pin: { bytes: number; sha256: string }) => ({
+    name,
+    url: `${source}/resolve/${revision}/${name}`,
+    ...pin,
+  });
+  const files = [
+    file(`Qwen3.5-${size}-Q4_K_M.gguf`, weights),
+    file('mmproj-F16.gguf', projector),
+  ];
+  return deepFreeze({
+    target: { id, label: `Qwen3.5-${size} (Q4_K_M)`, kind: 'managed' },
+    origin: modelOrigin,
+    revision,
+    license: {
+      id: 'Apache-2.0',
+      notice: `${source}/blob/${revision}/README.md`,
+      textUrl: `${modelOrigin}/Qwen/Qwen3.5-${size}/blob/main/LICENSE`,
+    },
+    requirements: {
+      backend: 'llama.cpp',
+      minimumMemoryBytes: requiredMemory(files),
+      platforms: ['darwin', 'linux', 'win32'],
+      architectures: ['arm64', 'x64'],
+    },
+    files,
+  } satisfies ModelPackManifest);
+}
+
+export const QWEN35_9B_MODEL_PACK = largerQwen35({
+  id: 'qwen3.5-9b-q4-k-m',
+  size: '9B',
+  revision: '3885219b6810b007914f3a7950a8d1b469d598a5',
+  weights: {
+    bytes: 5_680_522_464,
+    sha256: '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8',
+  },
+  projector: {
+    bytes: 918_166_080,
+    sha256: 'f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f',
+  },
+});
+
+export const QWEN35_27B_MODEL_PACK = largerQwen35({
+  id: 'qwen3.5-27b-q4-k-m',
+  size: '27B',
+  revision: '3221f178a6b842d04f1fb42f1c413534adcc0a6a',
+  weights: {
+    bytes: 16_740_812_704,
+    sha256: '84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806',
+  },
+  projector: {
+    bytes: 927_607_040,
+    sha256: '458bc46d8f275866fde5d88c9c554d9d462a6e8e3a028090d9850e17ab6a1217',
+  },
+});
 
 /** Preferred managed-model catalog order for new desktop configurations. */
 export const DEFAULT_LLAMA_MODEL_PACK = QWEN35_MODEL_PACK;
 export const LLAMA_MODEL_CATALOG = deepFreeze({
   version: 1 as const,
-  packs: [DEFAULT_LLAMA_MODEL_PACK, QWEN4_MODEL_PACK],
+  packs: [
+    DEFAULT_LLAMA_MODEL_PACK,
+    QWEN35_9B_MODEL_PACK,
+    QWEN35_27B_MODEL_PACK,
+    QWEN4_MODEL_PACK,
+  ],
 });
 
 export type LlamaModelId =
