@@ -526,7 +526,7 @@ async function draftParty(
           { cache: false },
         );
   if (party?.tenantId !== tenantId || !party.isActive())
-    invalid('The selected counterparty is not available in this tenant');
+    invalid('This customer or vendor is not active or no longer exists');
   return party;
 }
 

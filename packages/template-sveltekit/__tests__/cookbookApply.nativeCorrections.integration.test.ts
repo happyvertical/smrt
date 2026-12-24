@@ -254,14 +254,17 @@ it('corrects products and sales by hand with no AI connected', async () => {
     });
 
     // The assistant proposes the very same operations.
-    const proposed = (await surface.setupTools(locals)).map(
-      ({ operation }) => operation.name,
+    const offered = (await own.assistantTools()).map(
+      ({ definition }) => definition.name,
     );
-    expect(proposed).toEqual(
+    expect(offered).toEqual(
       expect.arrayContaining([
-        'correctStockProduct',
-        'hideStockProduct',
-        'showStockProduct',
+        'products_simple_correct_stock_product',
+        'products_simple_hide_stock_product',
+        'products_simple_show_stock_product',
+        'commerce_change_draft_order',
+        'commerce_cancel_draft_order',
+        'commerce_reverse_market_sale',
       ]),
     );
     await surface.invokeSetup(
