@@ -1285,7 +1285,8 @@ the app's handler runs. The handler receives neither that credential nor any
   for routes behind a bearer guard such as `createMobileAuthHandlers()` from
   `@happyvertical/smrt-users`. It replaces the phone's credential inside the
   desktop and is never sent out. Return a session that is live now, because a
-  phone treats a 401 as unpaired; return `null` to answer 503 instead.
+  phone may treat a 401 on `/api/mobile/` as unpaired; return `null` to answer
+  503 instead.
 
 **Uploads and `Origin`.** Nothing in the listener or the app depends on the
 address a phone used, so a LAN, tailnet or relay address needs no trusted-origin
@@ -1324,16 +1325,16 @@ unknown phone in the list or as a code that was already used.
   `X-Real-IP`, and any header the app names in `ADDRESS_HEADER`, `HOST_HEADER`
   or `PROTOCOL_HEADER` (with any `envPrefix`). `event.url` keeps the loopback
   `ORIGIN` the wrapper sets.
-- **Allowlist.** Only `/api/mobile/` is served. Any other path, and any target
-  a URL parser would rewrite (dot segments, backslashes, `//`), gets a 404
-  before the handler runs.
+- **Allowlist.** Only `/api/mobile/` is served, and the [pages](#pages-on-the-phone)
+  the host lists. Any other path, and any target a URL parser would rewrite
+  (dot segments, backslashes, `//`), gets a 404 before the handler runs.
 - **Address.** It binds every interface, a tailnet's included, also one that
   appears later. With `host` it serves that address only, and `status()` and
   tickets name nothing else: a LAN address leaves the tailnet out, a
   `tailnetHost` too, and a tailnet address leaves the LAN out. `0.0.0.0` leaves
   out IPv6. The relay does not depend on it.
 - **Limits.** TLS 1.2 or later, 15-second header and 60-second request
-  timeouts, 16 KiB of headers, 64 connections unless `maxConnections` says
+  timeouts (15 minutes with `pages`, for uploads), 16 KiB of headers, 64 connections unless `maxConnections` says
   otherwise, and 100 paired phones.
 
 `phones.listener()` gives the running listener and its identity to a transport
@@ -1349,7 +1350,8 @@ decides who may use the routes in its `paths`.
 | Threat | Result |
 | --- | --- |
 | An unpaired client, or one with a made-up credential | 401 before the handler runs |
-| Any path outside `/api/mobile/`, paired or not | 404 before the handler runs |
+| Any path outside `/api/mobile/` and the listed pages, paired or not, however it is encoded, dotted, doubled or cased | 404 before the handler runs |
+| An app answer that sets a cookie, clears the phone's storage or redirects to another address of this computer | the header never reaches the phone |
 | A pairing ticket used twice, or by two phones at once | one pairs, the rest are refused |
 | A ticket that expired, is for another desktop, lacks the scope, or predates a stop or restart | refused, nothing paired |
 | Another machine at the desktop's address | the phone refuses its key before sending the ticket |
@@ -1369,6 +1371,100 @@ decides who may use the routes in its `paths`.
 - Restoring an old copy of the data directory restores the phones paired then,
   including any revoked since. Check the list after a restore.
 - On Windows the files are as private as the directory's own access list.
+
+#### Pages on the phone
+
+By default a phone reaches `/api/mobile/` only. To let it show the app's own
+pages, list them. Nothing else is served:
+
+```js
+const phones = await createPhoneAccess({
+  // ...
+  pages: ['/', '/approvals', '/m/', '/api/events', '/_app/immutable/'],
+});
+```
+
+| Entry | Serves |
+| --- | --- |
+| `/approvals` | that path only, and SvelteKit's data request for it (`/approvals/__data.json`) |
+| `/` | the home page only, and its data request |
+| `/m/` | everything below `/m`, but not `/m` itself |
+
+There is no way to exclude something below a listed prefix: list the parts
+instead. A path must arrive in its plain spelling and exact case. Encoded
+separators, dots and ordinary letters, also encoded twice, double slashes and
+backslashes are a 404. An entry that reaches a route which trusts this computer
+throws: `/setup`, `/mcp`, `/api/_runtime` and `/_app/remote`. The last runs any
+remote function of a SvelteKit app, so list `/_app/immutable/`, never `/_app/`.
+
+**What the app must do.** A page request carries no cookie. The app takes the
+phone from `pairedDeviceOf(event.platform.req)`, or the session `bearerFor`
+returned from `Authorization`, and gives the request that identity in its
+`handle` hook. `getClientAddress()` is never loopback, but `event.url` still
+names the loopback `ORIGIN`, so a check of the host name alone proves nothing.
+
+**What happens to the answers.** With a list, and only then:
+
+- `Set-Cookie`, `Clear-Site-Data` and `Refresh` are removed.
+- A redirect to the app's own origin becomes a path. One to any other loopback
+  address is a 502, because there it would name the phone. Other sites stay.
+  Addresses inside a body are not changed: use paths in pages.
+- `Content-Security-Policy` passes, with the app's origin written as `'self'`.
+- An answer without `Cache-Control` gets `private, no-store`, or `no-cache` when
+  it has an `ETag`.
+- Streams and uploads pass unbuffered. Revoking the phone ends open ones.
+- The gate's 401 for a phone that is not paired any more carries
+  `X-Smrt-Phone-Pairing: none` (`PHONE_PAIRING_HEADER`). An app cannot send it.
+  A phone showing pages forgets the computer only on that header, so a 401 of
+  one page never unpairs it.
+
+**A list to start from.** For the app shell (`@happyvertical/smrt-app-shell`):
+
+```js
+[
+  // Files
+  '/_app/immutable/', '/_app/version.json', '/_app/env.js', '/favicon.svg',
+  // Pages
+  '/', '/m/', '/attention', '/approvals', '/changes', '/history',
+  '/reports', '/reports/', '/help', '/help/',
+  // Their data
+  '/api/events', '/api/shell/describe', '/api/shell/records/',
+  '/api/shell/reports/', '/api/shell/attention', '/api/shell/limit-notices',
+  '/api/shell/approvals', '/api/shell/approvals/',
+  '/api/shell/changes', '/api/shell/changes/', '/api/shell/history',
+  '/api/shell/undo', '/api/shell/undo-to', '/api/shell/sales',
+  '/api/shell/sales/', '/api/shell/invoice-drafts/', '/api/shell/help/context',
+  '/api/assistant/status', '/api/assistant/turn',
+  '/api/assistant/threads', '/api/assistant/threads/',
+]
+```
+
+| Left out | Why |
+| --- | --- |
+| `/setup`, `/mcp`, `/api/_runtime/`, `/_app/remote/` | Trust this computer, or run any function. Refused in code. |
+| `/api/shell/phone-access`, `/settings/phone-access` | A phone could pair another phone, or keep itself from being revoked. |
+| `/api/shell/backup`, `/settings/backup` | Shows the recovery code and replaces all data. |
+| `/settings`, `/settings/`, `/api/shell/access`, `/api/shell/business-settings`, `/api/shell/appearance` | Change who may use the app, or this computer. |
+| `/api/connect-ai/`, `/api/inference/`, `/settings/assistant`, `/settings/inference` | AI accounts, keys and transcripts, and large downloads. |
+| `/welcome`, `/api/shell/onboarding`, `/import`, `/api/shell/import`, `/templates`, `/api/shell/templates` | First setup and moving a business in: work for the computer, with its files and command-line tools. |
+| `/api/shell/app/`, `/auth/` | Hosted only. |
+| `/sign-out` | A phone has no session to end. It is unpaired instead. |
+| `/api/app/` | A second way to the same records, for other programs. |
+| `/api/shell/help/ask`, `/api/shell/help/targets` | Start the local model of this computer. |
+
+An app with no records redirects to `/welcome`. Do not redirect a phone there:
+show it a page that says to finish the setup on the computer.
+
+For a cookbook app, start from the same files, then `/`, `/s/`, `/m/`,
+`/attention`, `/approvals`, `/waiting`, `/operations`, `/operations/review`,
+`/reports`, `/reports/`, `/historical-sales`, `/historical-sales/`, `/help`,
+`/help/`, `/api/cookbook/preferences` and `/api/assistant/`. Add
+`/operations/<recipe>/` and `/api/recipes/<recipe>/` for each installed recipe,
+because `/operations/setup/` and `/api/recipes/setup` lie beside them and change
+the app. Leave out `/onboarding`, `/settings`, `/api/onboarding`,
+`/api/connect-ai`, `/api/cookbook/prebuilt` and `/api/cookbook/qa` as above,
+`/api/dictation`, which uses this computer's speech model, and `/intake`, which
+accepts only the owner's own browser session.
 
 #### Reach the desktop over your own tailnet
 

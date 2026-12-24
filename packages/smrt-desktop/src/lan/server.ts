@@ -13,6 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import type { LanIdentity } from './identity.js';
+import { isPhonePage, phonePages } from './pages.js';
 
 /** adapter-node's `handler` (from `build/handler.js`) has this shape. */
 export type LanRequestHandler = (
@@ -33,6 +34,11 @@ export interface StartLanServerOptions {
    * path gets a 404 before the handler runs. Default `['/api/mobile/']`.
    */
   readonly paths?: readonly string[];
+  /**
+   * Pages and routes served besides `paths`, as `PhoneAccessOptions.pages`
+   * describes them. Default none.
+   */
+  readonly pages?: readonly string[];
   /** Most simultaneous connections. Default 64. */
   readonly maxConnections?: number;
 }
@@ -142,6 +148,7 @@ export async function startLanServer(
   options: StartLanServerOptions,
 ): Promise<LanServer> {
   const prefixes = validPaths(options.paths ?? DEFAULT_LAN_PATHS);
+  const pages = phonePages(options.pages ?? []);
   if (
     !Number.isInteger(options.port) ||
     options.port < 0 ||
@@ -156,12 +163,16 @@ export async function startLanServer(
       cert: options.identity.certificate,
       minVersion: 'TLSv1.2',
       headersTimeout: 15_000,
-      requestTimeout: 60_000,
+      // Pages upload files, and a phone away from home can be slow.
+      requestTimeout: pages.length > 0 ? 15 * 60_000 : 60_000,
       keepAliveTimeout: 5_000,
       maxHeaderSize: 16_384,
     },
     (request, response) => {
-      if (!servedPath(request.url, prefixes)) {
+      if (
+        !servedPath(request.url, prefixes) &&
+        !isPhonePage(request.url, pages)
+      ) {
         refuse(response, request.url?.startsWith('/') ? 404 : 400);
         return;
       }

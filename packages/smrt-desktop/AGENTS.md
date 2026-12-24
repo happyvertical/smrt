@@ -105,7 +105,9 @@ The LAN listener lives in `src/lan` behind the Node-only `./lan` entry. Its
 pin comes from `@happyvertical/smrt-connection-ticket` (a regular dependency),
 so it is the pin tickets carry. It runs the app's handler for allowlisted path
 prefixes and never forwards to the loopback server, whose owner routes trust
-loopback callers. Keep the path check exact (refuse what a URL parser would
+loopback callers. The host's `pages` list is `pages.ts` (allow only, exact
+spelling, fixed refusals) and its answers go through `page-response.ts`; without
+a list nothing changes. Keep the path check exact (refuse what a URL parser would
 rewrite) and keep it dropping forwarding headers. The identity file is never
 replaced once it exists. `createPhoneAccess` is the one switch an app holds: the
 gate (`gate.ts`) admits only pairing or a paired phone's credential, whichever
