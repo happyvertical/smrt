@@ -1,7 +1,15 @@
 // Backup, restore and phone access of a real cookbook host: the shared services
 // of smrt-cli over the host's own data, routes and start.
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { get } from 'node:https';
 import { type AddressInfo, createServer, Server } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,7 +18,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import {
   admitVaultWrite,
+  interruptedRestoreOf,
+  RESTORE_REQUEST_FILENAME,
   requireVaultRestore,
+  resolveApplicationStateRoot,
+  resolveLocalRuntimePaths,
 } from '@happyvertical/smrt-app-runtime';
 import { signDeviceEntitlementSnapshot } from '@happyvertical/smrt-app-runtime/device-entitlements';
 import {
@@ -211,6 +223,29 @@ it('restores a backup onto a fresh install of the same app', async () => {
     }),
   );
   expect((await backupState(second)).restore.prepared).not.toBeNull();
+
+  // The host keeps the request where a desktop shell looks for it, and names
+  // the data folder the same way: else a cut-off restore stays shut out.
+  const location = {
+    appId: 'services-restore',
+    dataDirectory: join(root, 'second', 'data'),
+    sourceRoot: process.cwd(),
+  };
+  const stateRoot = resolveApplicationStateRoot(location);
+  const dataRoot = resolveLocalRuntimePaths(location).root;
+  const path = join(stateRoot, RESTORE_REQUEST_FILENAME);
+  const prepared = await readFile(path, 'utf8');
+  expect(interruptedRestoreOf(stateRoot, dataRoot)).toBeNull();
+  await writeFile(
+    path,
+    JSON.stringify({
+      ...JSON.parse(prepared),
+      attempts: 1,
+      installed: { previous: null },
+    }),
+  );
+  expect(interruptedRestoreOf(stateRoot, dataRoot)).toBe('replaced');
+  await writeFile(path, prepared);
   await second.reopen();
 
   const db = await second.runtime().database();
