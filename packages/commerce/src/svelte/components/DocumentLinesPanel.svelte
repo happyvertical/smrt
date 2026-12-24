@@ -401,7 +401,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
     font: var(--smrt-typography-title-small-font);
   }
   .smrt-document-lines-panel__root tr {
-    border-block-end: 1px solid var(--smrt-color-outline-variant);
+    border-block-end: var(--smrt-hairline);
   }
 }
 </style>
