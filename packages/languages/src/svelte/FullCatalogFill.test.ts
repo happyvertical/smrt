@@ -28,10 +28,12 @@ vi.mock('@happyvertical/smrt-jobs', () => ({
         where,
       }: {
         where: { id: string[]; tenantId: string | null };
-      }) =>
-        [...offline.jobs.values()].filter(
-          (job) => where.id.includes(job.id) && job.tenantId === where.tenantId,
-        ),
+      }) => {
+        const ids = new Set(where.id);
+        return [...offline.jobs.values()].filter(
+          (job) => ids.has(job.id) && job.tenantId === where.tenantId,
+        );
+      },
     })),
   },
 }));
@@ -338,6 +340,8 @@ it('loads declared public catalog exports and rejects undeclared or private modu
     publicCatalogModule('@happyvertical/smrt-ui/src/i18n/catalog'),
   ).rejects.toThrow('Undeclared scaffold catalog dependency');
 });
+// Renders every shipped message, so it grows with the catalog: about 9 s on a
+// workstation and three times that on a CI runner.
 it('mounts the real generated default catalog and transports every missing key through strict operations, progress and duplicate retry', async () => {
   const data = inventory();
   expect(data.rows.length).toBeGreaterThan(1000);
@@ -388,7 +392,7 @@ it('mounts the real generated default catalog and transports every missing key t
   expect(page).toContain('search={selection.search}');
   expect(page).toContain('packageName={selection.packageName}');
   expect(page).not.toContain('keys={selection.keys}');
-});
+}, 90_000);
 for (const scope of [
   { type: 'app' },
   { type: 'tenant', tenantId: 'tenant-a' },
