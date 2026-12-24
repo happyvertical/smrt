@@ -1241,7 +1241,7 @@ describe('buildWebFieldDefinitions', () => {
   const field = (f: Partial<FieldDefinition>): FieldDefinition =>
     ({ type: 'text', ...f }) as FieldDefinition;
 
-  it('carries the choices of a text field, from either metadata shape (#3957)', () => {
+  it('carries the choices of a field in its own type, from either metadata shape (#3957)', () => {
     const fields = buildWebFieldDefinitions(
       obj({
         className: 'Bill',
@@ -1250,13 +1250,15 @@ describe('buildWebFieldDefinitions', () => {
           status: field({ enum: ['draft', 'sent'] }),
           runtime: field({ _meta: { enum: ['draft', 'sent'] } }),
           level: field({ type: 'integer', enum: [1, 2] }),
+          mixed: field({ enum: ['a', 1] }),
           notes: field({}),
         },
       }),
     );
     expect(fields.status.enum).toEqual(['draft', 'sent']);
     expect(fields.runtime.enum).toEqual(['draft', 'sent']);
-    expect(fields.level).not.toHaveProperty('enum');
+    expect(fields.level.enum).toEqual([1, 2]);
+    expect(fields.mixed).not.toHaveProperty('enum');
     expect(fields.notes).not.toHaveProperty('enum');
   });
 

@@ -42,7 +42,7 @@ the column type or validation.
 `ui.hidden` (#6497) marks internal bookkeeping that generated forms, lists and
 record pages leave out. It hides nothing from the API.
 
-Web-collection definitions also carry `enum`, the choices of a text field
+Web-collection definitions also carry `enum`, the choices of a text or number field
 (#3957), and `readonly` for every field the server refuses to write (#6497,
 `src/field-write-policy.ts`).
 

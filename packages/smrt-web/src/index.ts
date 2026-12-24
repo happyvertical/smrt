@@ -254,8 +254,8 @@ export interface SmrtWebFieldDefinition {
   /** Whether the public field contract explicitly permits `null`. */
   nullable?: boolean;
   default?: unknown;
-  /** The closed set of values a text field may hold. */
-  enum?: readonly string[];
+  /** The closed set of values a text or number field may hold. */
+  enum?: readonly (string | number)[];
   /** Developer-authored `@field({ description })` (#2046) — end-user help seed. */
   description?: string;
   descriptionKey?: string | null;

@@ -199,7 +199,7 @@ export function parseDraft(
           field.kind === 'email' ||
           field.kind === 'url' ||
           field.kind === 'tel' ||
-          field.kind === 'select') &&
+          (field.kind === 'select' && field.definition.type === 'text')) &&
         field.definition.nullable !== true
       ) {
         values[field.name] = '';
@@ -210,6 +210,10 @@ export function parseDraft(
     }
 
     switch (field.kind) {
+      case 'select':
+        values[field.name] =
+          field.definition.type === 'text' ? text : Number(trimmed);
+        break;
       case 'integer': {
         const parsed = /^-?\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
         if (Number.isSafeInteger(parsed)) values[field.name] = parsed;

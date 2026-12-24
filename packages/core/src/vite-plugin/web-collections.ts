@@ -367,8 +367,8 @@ export interface WebFieldDefinition {
   /** Whether the public field contract explicitly permits `null`. */
   nullable?: boolean;
   default?: unknown;
-  /** The closed set of values a text field may hold (#3957). */
-  enum?: string[];
+  /** The closed set of values a text or number field may hold (#3957). */
+  enum?: Array<string | number>;
   /**
    * The developer-authored `@field({ description })` (#2046) — the same text
    * that feeds OpenAPI and MCP schemas, now available to browser UIs as the
@@ -1327,7 +1327,7 @@ function buildWebFieldDefinitionsWithHelpOwner(
         : {}),
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
-      ...readTextChoices(field),
+      ...readChoices(field),
       ...(description !== undefined ? { description } : {}),
       ...readFieldPresentationKeys(
         field,
@@ -1344,13 +1344,17 @@ function buildWebFieldDefinitionsWithHelpOwner(
   return fields;
 }
 
-/** Choices of a text field, from build-time or runtime metadata alike. */
-function readTextChoices(
-  field: FieldDefinition,
-): Pick<WebFieldDefinition, 'enum'> {
-  const values = field.type === 'text' ? readFieldEnum(field) : undefined;
-  return values?.every((value) => typeof value === 'string')
-    ? { enum: [...values] as string[] }
+/** A field's choices in its own type, from build-time or runtime metadata. */
+function readChoices(field: FieldDefinition): Pick<WebFieldDefinition, 'enum'> {
+  const literal =
+    field.type === 'text'
+      ? 'string'
+      : field.type === 'integer' || field.type === 'decimal'
+        ? 'number'
+        : undefined;
+  const values = readFieldEnum(field);
+  return values?.every((value) => typeof value === literal)
+    ? { enum: [...values] }
     : {};
 }
 

@@ -183,7 +183,7 @@ export function screenEnumLabel(
   if (!field.enum && !field.enumLabels && !field.enumLabelKeys)
     return fallback(value);
   const member = field.enum
-    ? field.enum.includes(value)
+    ? field.enum.some((choice) => String(choice) === value)
     : (field.enumLabels && Object.hasOwn(field.enumLabels, value)) ||
       (field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value));
   if (!member) return value;
@@ -206,8 +206,8 @@ export function screenEnumLabel(
 
 /**
  * Which control renders a field, from its wire type, its `enum`, its widget
- * hint and its roles (`deriveFieldRoles`): a text field with an `enum` is a
- * `select`; an INTEGER field with the `money` role (an explicit role, a
+ * hint and its roles (`deriveFieldRoles`): a text or number field with an
+ * `enum` is a `select`; an INTEGER field with the `money` role (an explicit role, a
  * `format: 'money'` hint, the legacy `ui.widget: 'currency'`, or a money
  * name like `totalAmount`) is `money`. Without `roles`, only the
  * definition's own hints count.
@@ -217,9 +217,12 @@ export function inputKindFor(
   roles?: readonly FieldRole[],
 ): ScreenInputKind {
   const widget = definition.ui?.widget;
+  if (
+    ['text', 'integer', 'decimal'].includes(definition.type) &&
+    definition.enum?.length
+  )
+    return 'select';
   if (definition.type === 'text') {
-    if (Array.isArray(definition.enum) && definition.enum.length > 0)
-      return 'select';
     if (widget === 'textarea') return 'textarea';
     if (widget === 'email') return 'email';
     if (widget === 'url') return 'url';
@@ -440,7 +443,9 @@ export function deriveScreenFields(
       order: policyField?.order ?? c.definition.ui?.order ?? null,
       definition: c.definition,
       roles: fieldRoles,
-      ...(kind === 'select' ? { options: [...(c.definition.enum ?? [])] } : {}),
+      ...(kind === 'select'
+        ? { options: (c.definition.enum ?? []).map(String) }
+        : {}),
     };
   };
 

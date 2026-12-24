@@ -80,8 +80,8 @@ export interface ScreenFieldDefinition {
    * roles are authoritative: name heuristics never add to them.
    */
   role?: FieldRole | readonly FieldRole[];
-  /** Allowed values; a text field with an enum edits as a select. */
-  enum?: readonly string[];
+  /** Allowed values; a text or number field with an enum edits as a select. */
+  enum?: readonly (string | number)[];
   enumLabels?: Readonly<Record<string, string>>;
   enumLabelKeys?: Readonly<Record<string, string | null>>;
   /** Presentation format; wins over `ui.format`. */
