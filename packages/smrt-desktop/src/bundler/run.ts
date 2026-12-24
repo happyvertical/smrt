@@ -85,6 +85,7 @@ import {
   type NativeTreeEntry,
   type NativeTreeVerification,
   type NativeTreeWalker,
+  nativeRoleOfPath,
   verifyNativeFile,
   verifyTreeNatives,
 } from './native/classify.js';
@@ -127,6 +128,7 @@ import {
   createBuildFilter,
   createContentScan,
   createNodeModulesFilter,
+  declaresForeignLibc,
 } from './prune.js';
 import { assertNoMissingRelativeImports, scanReachable } from './reach.js';
 import {
@@ -526,10 +528,11 @@ function createWalker(
   fs: TreeFs,
   platform: NodeJS.Platform,
   root: string,
+  filter: (entry: FilterEntry) => FilterDecision = () => 'keep',
 ): NativeTreeWalker {
   return {
     async *entries(): AsyncGenerator<NativeTreeEntry> {
-      const walk = await walkTree({ root, fs, platform });
+      const walk = await walkTree({ root, fs, platform, filter });
       for (const entry of walk.entries) {
         if (entry.kind !== 'file') continue;
         const absolute = resolveInside(root, entry.rel.split('/'), platform);
@@ -1087,10 +1090,21 @@ export async function runBundle(
 
       // Some native-only optional packages omit libc metadata (libsql), so
       // pnpm installs both variants. Use actual headers, never package names
-      // or native exceptions. Direct roots, required/peer edges and ambiguous
+      // or native exceptions. Required roots, required/peer edges and ambiguous
       // binaries stay in the tree and must pass the unchanged native gate.
-      const required = new Set(segmentation.graph.roots);
-      const optional = new Set<string>();
+      // pnpm treats a package listed in both fields as optional.
+      const appOptional = stringMap(inputs.manifest.optionalDependencies);
+      const direct = new Set(
+        Object.keys(stringMap(inputs.manifest.dependencies))
+          .filter((name) => !(name in appOptional))
+          .map((name) => `node_modules/${name}`),
+      );
+      const required = new Set(
+        segmentation.graph.roots.filter((id) => direct.has(id)),
+      );
+      const optional = new Set(
+        segmentation.graph.roots.filter((id) => !direct.has(id)),
+      );
       for (const pkg of segmentation.packages) {
         if (!segmentation.result.keep.has(pkg.id)) continue;
         for (const name of Object.keys(pkg.optionalDependencies)) {
@@ -1114,6 +1128,41 @@ export async function runBundle(
           !optional.has(pkg.id)
         )
           continue;
+        // pnpm applies `--libc` only on a Linux host, so a Linux bundle built
+        // on macOS or Windows also gets the packages declared for the other C
+        // library (sharp's musl builds). On the target they would never have
+        // been installed, so a literal import of one is a platform probe and
+        // does not protect it. The headers must still agree.
+        if (declaresForeignLibc(pkg.libc ?? [], spec.pnpm.libc)) {
+          const walker = createWalker(
+            fs,
+            platform,
+            at(installModules, ...pkg.dir.split('/')),
+            normalizationFilter,
+          );
+          let foreign = false;
+          let undecided = false;
+          for await (const entry of walker.entries()) {
+            const reader = await entry.open();
+            try {
+              const verdict = await verifyNativeFile(reader, spec, {
+                requireNative: nativeRoleOfPath(entry.path) !== undefined,
+              });
+              if (verdict.kind === 'not-native' && verdict.ok) continue;
+              if (
+                !verdict.ok &&
+                verdict.reason === 'wrong_libc' &&
+                verdict.info?.libc !== 'unknown'
+              )
+                foreign = true;
+              else undecided = true;
+            } finally {
+              await reader.close();
+            }
+          }
+          if (foreign && !undecided) foreignNativeDirs.add(pkg.dir);
+          continue;
+        }
         if (
           pkg.entryPaths.length !== 1 ||
           !pkg.entryPaths[0]?.endsWith('.node')
@@ -1141,6 +1190,7 @@ export async function runBundle(
           fs,
           platform,
           at(installModules, ...pkg.dir.split('/')),
+          normalizationFilter,
         );
         for await (const entry of walker.entries()) {
           if (entry.path !== pkg.entryPaths[0] || entry.type !== 'file')

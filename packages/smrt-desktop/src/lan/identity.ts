@@ -11,9 +11,10 @@ import {
   type KeyObject,
   X509Certificate,
 } from 'node:crypto';
-import { link, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { spkiPin } from '@happyvertical/smrt-connection-ticket';
+import { publishFile } from '../internal/publish-file.js';
 import { createLanCertificate } from './certificate.js';
 import {
   ensureOwnerDirectory,
@@ -100,14 +101,14 @@ async function parseIdentity(
 }
 
 /**
- * Write the file under a temporary name, owner-only and synced, then link it
- * into place. `link` fails if another process got there first, so concurrent
+ * Write the file under a temporary name, owner-only and synced, then publish
+ * it. Publishing fails if another process got there first, so concurrent
  * first starts agree on one identity instead of each keeping its own.
  */
 async function publish(path: string, text: string): Promise<boolean> {
   const temporary = await writeOwnerTemporary(path, text);
   try {
-    await link(temporary, path);
+    await publishFile(temporary, path);
     return true;
   } catch (error) {
     if (hasCode(error, 'EEXIST')) return false;

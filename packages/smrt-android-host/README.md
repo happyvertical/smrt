@@ -60,4 +60,19 @@ into `~/.cache/smrt-android` and checked against a pinned SHA-256.
 - **Files**: uploads use the system file picker, downloads are saved through it,
   and links to other sites open in the browser.
 
+## Native packages
+
+An app bundle carries the Linux builds of its native packages. Those cannot run
+on Android, so a package that declares in its `package.json` `os` that it does
+not support Android is left out, and the build lists it. Code that needs one
+fails when it loads it, as on any system the package has no build for:
+
+| Package | Not available on Android |
+|---|---|
+| `libsql` | Nothing: databases use Node's own SQLite. |
+| `sharp`, `@resvg/resvg-js` | Resizing and converting images. |
+| `@napi-rs/canvas` | Drawing PDF pages as images. |
+
+The build refuses any other native file and names it.
+
 Requirements: Android 10 or newer on a 64-bit ARM phone.

@@ -29,7 +29,7 @@ on:
     paths:
       - 'packages/smrt-mobile/**'
       - 'packages/smrt-android/**'
-      - 'packages/smrt-android-host/project/**'
+      - 'packages/smrt-android-host/**'
       - 'packages/smrt-ios/**'
       - '.github/workflows/mobile.yml'
   schedule:
@@ -124,6 +124,16 @@ jobs:
       - name: Build and test (without Node or a packaged server)
         working-directory: packages/smrt-android-host/project
         run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '24'
+
+      # The published package is not the checkout: file modes differ (#6474).
+      - name: Build an APK with the packed tool
+        working-directory: packages/smrt-android-host
+        run: node test/packed.mjs
 
   gradle-macos:
     name: Full lane incl. iOS targets (macOS)

@@ -38,8 +38,11 @@ reimplemented for the phone. Decision record:
 - **Server versions are unpacked beside each other** (`server/<content hash>`),
   flushed, then renamed into place. Data lives in `data/` and `state/`; an
   update never touches them.
-- **No native addons.** `stagePayload` drops LibSQL's Linux prebuilt and refuses
-  any other native file. Android has no LibSQL; databases use `node:sqlite`.
+- **No native addons.** `stagePayload` leaves out packages that hold native code
+  and declare (`os`) that they do not support Android, and refuses any other
+  native file. Android has no LibSQL; databases use `node:sqlite`.
+- **The published package is not the checkout.** Only `bin` entries keep their
+  executable bit, so never execute another packaged file directly.
 - **A page crash must not end the app**: keep `onRenderProcessGone`.
 - Only the exact `http://127.0.0.1:<port>` origin opens in the WebView.
 - Node comes from a community build pinned in `lib/node-pins.mjs`, for test
@@ -49,6 +52,7 @@ reimplemented for the phone. Decision record:
 
 ```bash
 pnpm test                       # build tool and launcher (no Android tools)
+pnpm test:packed                # build an APK from the packed files (needs SDK, NDK)
 cd project && ./gradlew :app:testDebugUnitTest :app:assembleDebug   # host alone
 ```
 

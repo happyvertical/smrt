@@ -49,6 +49,8 @@ export interface InstalledPackage {
   /** Install-time script names present (`preinstall`, `install`, `postinstall`). */
   readonly installScripts: readonly string[];
   readonly gypfile: boolean;
+  /** The C libraries `package.json` declares support for (`libc`). */
+  readonly libc?: readonly string[];
   /** Files and directories `main`/`module`/`bin`/`exports` point at. */
   readonly entryPaths: readonly string[];
 }
@@ -70,6 +72,13 @@ function stringMap(value: unknown): Record<string, string> {
     out[key] = spec;
   }
   return out;
+}
+
+/** npm writes platform fields as a string or a list; anything else is ignored. */
+function stringList(value: unknown): string[] {
+  return (Array.isArray(value) ? value : [value]).filter(
+    (item): item is string => typeof item === 'string',
+  );
 }
 
 function peerMetadata(value: unknown): Record<string, { optional?: boolean }> {
@@ -138,6 +147,7 @@ function parseManifest(
         (script) => typeof scripts[script] === 'string',
       ),
       gypfile: record.gypfile === true,
+      libc: stringList(record.libc),
       entryPaths: collectEntryPaths(record),
     };
   } catch (error) {

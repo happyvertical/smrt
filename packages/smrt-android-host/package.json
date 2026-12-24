@@ -17,7 +17,8 @@
   ],
   "scripts": {
     "build": "node --check bin/smrt-android.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "test:packed": "node test/packed.mjs"
   },
   "dependencies": {
     "@happyvertical/smrt-app-cli": "workspace:*",

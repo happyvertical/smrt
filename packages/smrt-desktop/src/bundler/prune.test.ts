@@ -23,6 +23,7 @@ import {
   createBuildFilter,
   createContentScan,
   createNodeModulesFilter,
+  declaresForeignLibc,
   isSecretName,
   locatePackage,
   type PruneTarget,
@@ -841,5 +842,21 @@ describe('secrets in the application build', () => {
       await copyTree({ root: build, destRoot: out, inspect: scan.inspect });
       expect(scan.findings).toEqual([]);
     });
+  });
+});
+
+describe('declaresForeignLibc', () => {
+  it.each([
+    [[], 'glibc', false],
+    [['glibc'], 'glibc', false],
+    [['musl'], 'glibc', true],
+    [['musl', 'glibc'], 'glibc', false],
+    [['any'], 'glibc', false],
+    [['musl', 'any'], 'glibc', true],
+    [['!glibc'], 'glibc', true],
+    [['!musl'], 'glibc', false],
+    [['musl'], undefined, false],
+  ] as const)('%j on %s is %s', (declared, libc, expected) => {
+    expect(declaresForeignLibc(declared, libc)).toBe(expected);
   });
 });
