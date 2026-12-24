@@ -4,6 +4,7 @@
  * print the variable name only, never a value.
  */
 import {
+  loadDatabaseConfig,
   loadServerConfig,
   runMigrations,
   startVaultRelayServer,
@@ -12,12 +13,7 @@ import {
 async function main(argv: string[]): Promise<number> {
   const command = argv[0];
   if (command === 'migrate') {
-    const databaseUrl = process.env.VAULT_RELAY_DATABASE_URL?.trim();
-    if (!databaseUrl) {
-      process.stderr.write('VAULT_RELAY_DATABASE_URL is required\n');
-      return 2;
-    }
-    await runMigrations({ databaseUrl });
+    await runMigrations(loadDatabaseConfig());
     process.stdout.write('{"level":"info","event":"migrated"}\n');
     return 0;
   }

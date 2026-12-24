@@ -3,3 +3,10 @@
 **/.turbo
 **/.smrt
 .git
+# Local secrets must not reach the build stage through `COPY . .` (#4819).
+**/.env
+**/.env.*
+**/.envrc
+**/.claude
+**/*.pem
+!**/.env*.example

@@ -85,6 +85,25 @@ describe('credential connect kernel', () => {
     });
   });
 
+  it('drops a stored return path that is not same-origin', async () => {
+    await withTenant({ tenantId: 't1' }, async () => {
+      const { store, state } = await begin({ returnTo: '/settings/mail' });
+      const row = await store.findByState(state);
+      const { record } = await consume(
+        {
+          ...store,
+          findByState: async () => {
+            if (row) row.returnTo = '/\\evil.example.com';
+            return row;
+          },
+          consume: (stored) => store.consume(stored),
+        },
+        state,
+      );
+      expect(record.returnTo).toBeNull();
+    });
+  });
+
   it('rejects a state used by another user, tenant, kind or redirect without spending it', async () => {
     await withTenant({ tenantId: 't1' }, async () => {
       const { store, state } = await begin();
@@ -136,13 +155,17 @@ describe('credential connect kernel', () => {
   });
 
   it('accepts only same-origin return paths', async () => {
-    expect(isSafeReturnPath('/settings/mail?tab=1')).toBe(true);
+    for (const good of ['/settings/mail?tab=1', '/app?x=1#y', '/%5Chost'])
+      expect(isSafeReturnPath(good)).toBe(true);
     for (const bad of [
       'https://evil.example.com',
       '//evil.example.com',
       '/\\evil.example.com',
       'settings',
       '/a\nb',
+      '/\t/evil.example.com',
+      '/.//evil.example.com',
+      '/a/..//evil.example.com',
       '',
       null,
     ]) {

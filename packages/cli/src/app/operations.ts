@@ -73,8 +73,8 @@ import {
 import { planDataRootArchive } from './snapshot-archive.js';
 import {
   ENCRYPTED_SNAPSHOT_EXTENSION,
-  type EncryptedSnapshotSummary,
   type SnapshotKeyProvider,
+  snapshotReport,
   writeEncryptedSnapshot,
 } from './snapshot-framing.js';
 
@@ -946,12 +946,6 @@ function requireSnapshotKeys(context: AppContext): SnapshotKeyProvider {
     );
   }
   return keys;
-}
-
-/** Secret-free snapshot details for command output (no plaintext digest). */
-function snapshotReport(snapshot: EncryptedSnapshotSummary) {
-  const { digest: _digest, ...report } = snapshot;
-  return report;
 }
 
 /**

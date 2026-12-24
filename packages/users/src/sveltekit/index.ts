@@ -913,16 +913,29 @@ function getReturnTo(
   return getLocalReturnTo(event.url.searchParams.get(param));
 }
 
+/** Any fixed origin: only used to see whether a return target leaves it. */
+const RETURN_TO_BASE = 'https://return-to.invalid';
+
+/**
+ * The path, query and hash a browser would open, or undefined when it would
+ * leave this origin. Resolved rather than matched by prefix: browsers read a
+ * backslash as a slash and drop tabs and newlines.
+ */
 function getLocalReturnTo(
   returnTo: string | null | undefined,
 ): string | undefined {
-  if (!returnTo) return undefined;
-  // Keep return targets local to avoid open redirects.
-  if (returnTo.startsWith('/') && !returnTo.startsWith('//')) {
-    return returnTo;
+  if (!returnTo?.startsWith('/')) return undefined;
+  let url: URL;
+  try {
+    url = new URL(returnTo, RETURN_TO_BASE);
+  } catch {
+    return undefined;
   }
-
-  return undefined;
+  // `/.//host` stays here, but its normalised path would not.
+  if (url.origin !== RETURN_TO_BASE || url.pathname.startsWith('//')) {
+    return undefined;
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 function getTransactionCookieSameSite(

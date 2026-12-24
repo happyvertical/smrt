@@ -120,3 +120,53 @@ export function isDisplayText(
     !displayForbidden.test(value)
   );
 }
+
+/**
+ * A relay's own URL: `wss:`, in serialized form, a path ending in `/`, no
+ * credentials, query or fragment. The same rule as `isRelayUrl` of
+ * `@happyvertical/smrt-connection-ticket`, which the desktop applies at run time
+ * (a parity test holds them together); copied because the bundler imports
+ * Node built-ins only.
+ */
+export function isRelayUrl(value: unknown): value is string {
+  if (
+    typeof value !== 'string' ||
+    value.length > 2048 ||
+    !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(value) ||
+    !value.startsWith('wss://') ||
+    !value.endsWith('/') ||
+    value.includes('?') ||
+    value.includes('#')
+  ) {
+    return false;
+  }
+  const url = URL.parse(value);
+  return url !== null && url.href === value && !url.username && !url.password;
+}
+
+/**
+ * The origin of a vault backup relay: `https:`, or `http:` on a loopback host,
+ * with no path, query, fragment or credentials. Undefined for anything else.
+ * The same rule as `normalizeRelayUrl` of `@happyvertical/smrt-cli`, which the
+ * app shell applies at run time (a parity test holds them together); copied
+ * because the bundler imports Node built-ins only and the CLI depends on us.
+ */
+export function vaultRelayOrigin(value: unknown): string | undefined {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  if (url === null) return undefined;
+  const loopback =
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '[::1]';
+  if (
+    (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '')
+  ) {
+    return undefined;
+  }
+  return url.origin;
+}

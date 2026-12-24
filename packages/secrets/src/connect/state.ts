@@ -43,7 +43,9 @@ export function isSafeReturnPath(value: unknown): value is string {
     !value.startsWith('//') &&
     !value.includes('\\') &&
     // biome-ignore lint/suspicious/noControlCharactersInRegex: reject control characters
-    !/[\u0000-\u001f\u007f]/.test(value)
+    !/[\u0000-\u001f\u007f]/.test(value) &&
+    // `/.//host` is local, but its normalised form is protocol-relative.
+    !new URL(value, 'https://return-to.invalid').pathname.startsWith('//')
   );
 }
 
@@ -165,5 +167,11 @@ export async function consumeConnect(
       `${options.label} did not return an authorization code.`,
     );
   }
-  return { record: stored, code };
+  // The row may not have come from beginConnect(), so check it again before use.
+  return {
+    record: isSafeReturnPath(stored.returnTo)
+      ? stored
+      : { ...stored, returnTo: null },
+    code,
+  };
 }

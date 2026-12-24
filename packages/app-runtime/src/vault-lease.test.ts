@@ -116,6 +116,7 @@ describe('VaultLeaseKeeper', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-a',
       baseSequence: 4,
+      lineage: [{ sequence: 4, digest: 'a'.repeat(64) }],
       highestSeenSequence: 4,
       localWritesPending: false,
     });
@@ -147,6 +148,7 @@ describe('VaultLeaseKeeper', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-a',
       baseSequence: 4,
+      lineage: [{ sequence: 4, digest: 'a'.repeat(64) }],
       highestSeenSequence: 4,
       localWritesPending: false,
     });
@@ -249,13 +251,13 @@ describe('VaultLeaseKeeper', () => {
     replies.push(granted(1));
     const lease = keeper();
     await lease.start();
-    lease.recordPublished(1);
+    lease.recordPublished(1, 'b'.repeat(64));
     expect(readVaultSyncRecord(stateRoot)).toMatchObject({
       baseSequence: 1,
       highestSeenSequence: 1,
       localWritesPending: false,
     });
-    expect(() => lease.recordPublished(1)).toThrow('advance');
+    expect(() => lease.recordPublished(1, 'b'.repeat(64))).toThrow('advance');
   });
 
   it('releases the granted lease when the position cannot be recorded', async () => {
@@ -318,13 +320,162 @@ describe('VaultLeaseKeeper', () => {
     expect(lease.writable()).toBe(false);
     expect(pending).toEqual([]);
   });
+
+  /** A keeper whose acquisition is answered by the test. */
+  function slowKeeper(states: VaultLeaseState[] = []) {
+    let answer: (reply: VaultRelayResponse) => void = () => undefined;
+    const lease = new VaultLeaseKeeper({
+      client: new VaultLeaseClient({
+        async send(_method, path, body) {
+          calls.push({ path, body });
+          return path === '/v1/lease/acquire'
+            ? new Promise<VaultRelayResponse>((resolve) => {
+                answer = resolve;
+              })
+            : { status: 204, body: null };
+        },
+      }),
+      stateRoot,
+      accountId: 'acct-a',
+      monotonicNow: () => clock,
+      wallNow: () => wallClock,
+      timers,
+      onChange: (state) => states.push(state),
+    });
+    return { lease, answer: (reply: VaultRelayResponse) => answer(reply) };
+  }
+
+  it('releases a lease granted after stop and records nothing (#4810)', async () => {
+    const { lease, answer } = slowKeeper();
+    const starting = lease.start();
+    const stopped = lease.stop();
+    answer(granted(5));
+    expect(await starting).toBe('stopped');
+    await stopped;
+    expect(readVaultSyncRecord(stateRoot)).toBeNull();
+    expect(calls.at(-1)).toEqual({
+      path: '/v1/lease/release',
+      body: { fencingToken: 5 },
+    });
+    expect(lease.state).toBe('stopped');
+    expect(pending).toEqual([]);
+    // Stopping is final: no new request and no late publish.
+    expect(await lease.start()).toBe('stopped');
+    expect(calls).toHaveLength(2);
+    expect(() => lease.recordPublished(1, 'b'.repeat(64))).toThrow(
+      VaultLeaseError,
+    );
+    expect(readVaultSyncRecord(stateRoot)).toBeNull();
+  });
+
+  it('stays stopped when the relay refuses after stop (#4810)', async () => {
+    const states: VaultLeaseState[] = [];
+    const { lease, answer } = slowKeeper(states);
+    const starting = lease.start();
+    const stopped = lease.stop();
+    answer({ status: 409, body: { error: 'lease_held' } });
+    expect(await starting).toBe('stopped');
+    await stopped;
+    expect(states).toEqual(['stopped']);
+  });
 });
 
 describe('vault sync record', () => {
+  const digest = (character: string) => character.repeat(64);
+  const at4 = {
+    accountId: 'acct-a',
+    baseSequence: 4,
+    highestSeenSequence: 6,
+    localWritesPending: true,
+    lineage: [
+      { sequence: 4, digest: digest('b') },
+      { sequence: 3, digest: digest('a') },
+    ],
+    relayHighWater: 8,
+    acceptedHighWater: 7,
+  };
+
+  it('never moves back to a position read before another writer advanced it (#4810)', () => {
+    const current = writeVaultSyncRecord(stateRoot, at4);
+    const stale = {
+      accountId: 'acct-a',
+      baseSequence: 3,
+      highestSeenSequence: 3,
+      localWritesPending: false,
+      lineage: [{ sequence: 3, digest: digest('a') }],
+    };
+    expect(writeVaultSyncRecord(stateRoot, stale)).toEqual(current);
+    expect(readVaultSyncRecord(stateRoot)).toEqual(current);
+    // A stale position without its digest does not mark this one as legacy.
+    writeVaultSyncRecord(stateRoot, {
+      ...stale,
+      lineage: [],
+      legacyPosition: true,
+    });
+    expect(readVaultSyncRecord(stateRoot)).toEqual(current);
+  });
+
+  it.each([
+    ['a shorter history', { lineage: at4.lineage.slice(0, 1) }],
+    ['no digest', { lineage: [], legacyPosition: true as const }],
+    ['another digest', { lineage: [{ sequence: 4, digest: digest('c') }] }],
+  ])('keeps the known history at the same sequence over %s', (_name, view) => {
+    writeVaultSyncRecord(stateRoot, at4);
+    writeVaultSyncRecord(stateRoot, {
+      ...at4,
+      ...view,
+      highestSeenSequence: 4,
+      localWritesPending: false,
+    });
+    // A backup or a restore at this very position settles the pending mark.
+    expect(readVaultSyncRecord(stateRoot)).toEqual({
+      schemaVersion: 2,
+      ...at4,
+      localWritesPending: false,
+    });
+  });
+
+  it('moves forward, and starts anew for another account', () => {
+    writeVaultSyncRecord(stateRoot, at4);
+    // A restore over a long gap brings a history that lacks this position.
+    const restored = {
+      accountId: 'acct-a',
+      baseSequence: 9,
+      highestSeenSequence: 9,
+      localWritesPending: false,
+      lineage: [{ sequence: 9, digest: digest('d') }],
+    };
+    expect(writeVaultSyncRecord(stateRoot, restored)).toMatchObject(restored);
+    const fresh = {
+      accountId: 'acct-b',
+      baseSequence: 0,
+      highestSeenSequence: 0,
+      localWritesPending: true,
+      lineage: [],
+    };
+    expect(writeVaultSyncRecord(stateRoot, fresh)).toEqual({
+      schemaVersion: 2,
+      ...fresh,
+      relayHighWater: 0,
+      acceptedHighWater: 0,
+    });
+  });
+
+  it('does not overwrite a damaged record, whose position would be lost', () => {
+    const path = join(stateRoot, VAULT_SYNC_FILE);
+    writeFileSync(path, '{}', { mode: 0o600 });
+    expect(() => writeVaultSyncRecord(stateRoot, at4)).toThrow(
+      'cannot be verified',
+    );
+    rmSync(path);
+    expect(writeVaultSyncRecord(stateRoot, at4).baseSequence).toBe(4);
+  });
+
   it('refuses a record of another account', async () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-b',
       baseSequence: 0,
+      lineage: [],
       highestSeenSequence: 0,
       localWritesPending: false,
     });
@@ -340,7 +491,10 @@ describe('vault sync record', () => {
     writeFileSync(
       join(stateRoot, VAULT_SYNC_FILE),
       JSON.stringify({
-        schemaVersion: 1,
+        schemaVersion: 2,
+        lineage: [],
+        relayHighWater: 0,
+        acceptedHighWater: 0,
         accountId: 'acct-a',
         baseSequence: 0,
         highestSeenSequence: 0,

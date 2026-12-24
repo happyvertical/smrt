@@ -9,6 +9,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -759,6 +760,17 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       if (spec === DEFAULT_TEMPLATE && existsSync(ignore)) {
         writeFileSync(join(targetDir, '.gitignore'), readFileSync(ignore));
         rmSync(ignore);
+      }
+      // The bundled template ships its environment examples renamed (the
+      // desktop bundler refuses `.env.*` names inside a dependency).
+      if (spec === DEFAULT_TEMPLATE) {
+        for (const name of readdirSync(targetDir)) {
+          if (/^env(\..+)?\.example\.template$/.test(name))
+            renameSync(
+              join(targetDir, name),
+              join(targetDir, `.${name.slice(0, -'.template'.length)}`),
+            );
+        }
       }
       written.push(`${targetDir} (from template)`);
       for (const file of removedLockfiles) {

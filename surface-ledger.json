@@ -1,6 +1,17 @@
 [
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-access-relay",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-vault-relay",
+      "@happyvertical/smrt-connection-ticket",
+      "@happyvertical/smrt-desktop"
+    ],
+    "reason": "A relay that matches a phone to its desktop and forwards live, end-to-end encrypted bytes. smrt-vault-relay stores snapshots in a database and object store per account and brings smrt-subscriptions and SDK dependencies; this holds connections in memory, stores nothing, and its client half ships inside desktop apps. The ticket package is dependency-free and runs in browsers, and smrt-desktop is not something a hosted relay should install."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-ads",
     "grandfathered": true
   },
@@ -1774,6 +1785,16 @@
       "@happyvertical/smrt-desktop#./local-inference"
     ],
     "reason": "Expose opt-in Node-side catalog and verified installation for desktop products. The build bundler and browser-safe contracts must not initialize model storage."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./remote",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./lan",
+      "@happyvertical/smrt-access-relay#./client"
+    ],
+    "reason": "Outbound remote access for the LAN listener: reconnection, status and serving relayed streams. Kept apart from ./lan so an app without a relay loads no relay client, and from the relay client, which speaks the protocol once and knows no desktop."
   },
   {
     "kind": "entry-point",
@@ -4025,6 +4046,25 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-access-relay#.",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-access-relay"
+    ],
+    "reason": "Root export: the relay server, its limits and the entitlement seam."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-access-relay#./client",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-access-relay#.",
+      "@happyvertical/smrt-connection-ticket#./node"
+    ],
+    "reason": "Desktop and phone sides of the relay protocol, without the server, for bundling into desktop apps. The ticket's Node entry stays free of dependencies, so the WebSocket dialer cannot live there."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-connection-ticket#.",
     "issue": 5962,
     "nearest": [
@@ -4040,6 +4080,15 @@
       "@happyvertical/smrt-connection-ticket#."
     ],
     "reason": "Node TLS helpers (certificate pin, pinned connect) kept out of the root so browsers and workers can use the root without node:tls."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v2.json",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json"
+    ],
+    "reason": "Vectors of the version 2 payload (an ordered endpoint list, relay endpoints). A vectors file belongs to one version, so v1.json stays as published."
   },
   {
     "kind": "entry-point",
@@ -8828,5 +8877,15 @@
       "@happyvertical/smrt-core#./runtime"
     ],
     "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./vault-backup",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./local-help",
+      "@happyvertical/smrt-app-shell#./embed"
+    ],
+    "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
   }
 ]

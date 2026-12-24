@@ -680,6 +680,11 @@ below describes the SQLite files; on PostgreSQL the same operations work on
 schemas (see "PostgreSQL copies, snapshots and publish"), with the same
 stages, refusals, digest and version numbering.
 
+- **Write admission (#4810).** `HostOptions.admitWrite` is awaited before every
+  operation that may change the app (record writes, REST other than GET, tools
+  other than list/get, every method run, commands, publish) and refuses it by
+  throwing. A new worker op counts as a write unless `mayWrite` names it as a
+  read. A draft does not inherit it.
 - **Frozen host.** `HostOptions.frozen` / `host.setFrozen(bool)`: `plan` and
   `execute` of every command in `STRUCTURAL_COMMANDS` (all but
   `exportTemplate`, incl. `undo`, `cleanUp`, `importTemplate`) throw

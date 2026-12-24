@@ -14,6 +14,8 @@
   "acknowledgedDynamicImports": [
     { "from": "@happyvertical/sql", "specifier": "@duckdb/node-api" },
     { "from": "@happyvertical/smrt-core", "specifier": "tsx" },
-    { "from": "@happyvertical/smrt-core", "specifier": "oxc-transform" }
+    { "from": "@happyvertical/smrt-core", "specifier": "oxc-transform" },
+    { "from": "@happyvertical/smrt-scanner", "specifier": "oxc-parser" },
+    { "from": "@googleapis/drive", "specifier": "googleapis-common" }
   ]
 }

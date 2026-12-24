@@ -72,6 +72,10 @@ test('real CLI tarball retains every authored cookbook API route', () => {
     const files = new Set(listed.stdout.trim().split('\n'));
     const prefix = 'package/dist/templates/cookbook/';
     assert.equal(files.has(`${prefix}.gitignore`), false);
+    // The desktop bundler refuses `.env.*` names inside a dependency.
+    assert.deepEqual([...files].filter((file) => /(^|\/)\.env[^/]*$/.test(file)), []);
+    for (const name of ['env.example', 'env.cloud.example', 'env.self-hosted.example'])
+      assert.ok(files.has(`${prefix}${name}.template`), `Missing packed ${name}.template`);
     const ignored = spawnSync('tar', ['-xOf', tarball, `${prefix}gitignore.template`], { encoding: 'utf8' });
     assert.equal(ignored.status, 0, ignored.stderr);
     for (const route of ['_runtime/owner-link', 'assistant/[...path]', 'connect-ai', 'cookbook/prebuilt', 'cookbook/preferences', 'onboarding']) {

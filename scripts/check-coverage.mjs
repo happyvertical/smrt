@@ -69,6 +69,7 @@ export const TIERS = {
   'smrt-svelte': 'T2',
   users: 'T2',
   // T3 Light domain (50%)
+  'access-relay': 'T3',
   ads: 'T3',
   affiliates: 'T3',
   analytics: 'T3',

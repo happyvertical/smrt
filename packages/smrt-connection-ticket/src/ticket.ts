@@ -4,6 +4,7 @@ import {
   fromUtf8,
   utf8,
 } from './base64url.js';
+import { isEndpoint, isTicketEndpoint } from './endpoint.js';
 import { TicketError } from './errors.js';
 import {
   importSigningKey,
@@ -15,7 +16,7 @@ import {
   ticketPublicKey,
 } from './keys.js';
 
-/** The JOSE `typ` of a version 1 ticket. */
+/** The JOSE `typ` of a ticket, version 1 or 2. */
 export const TICKET_TYPE = 'smrt-connection-ticket+jwt';
 /** The only signature algorithm: Ed25519 (RFC 8037). */
 export const TICKET_ALGORITHM = 'EdDSA';
@@ -27,19 +28,16 @@ export const DEFAULT_CLOCK_SKEW_SECONDS = 60;
 export const MAX_ISSUED_LIFETIME_SECONDS = 30 * 24 * 3600;
 const MAX_CLOCK_SKEW_SECONDS = 300;
 const MAX_TICKET_LENGTH = 8192;
+/** The most endpoints a version 2 ticket names. */
+export const MAX_TICKET_ENDPOINTS = 8;
 
-/** What a ticket says, after verification. */
-export interface TicketClaims {
-  /** Format version: 1. */
-  v: 1;
+interface CommonClaims {
   /** Who issued it: the identifier verifiers are configured to trust. */
   iss: string;
   /** Who it was issued to (a person, device or service id). */
   sub: string;
   /** The endpoint it is for. An endpoint accepts only its own id. */
   aud: string;
-  /** Where to connect: an absolute URL. */
-  ep: string;
   /** SHA-256 of the endpoint key's DER SubjectPublicKeyInfo, base64url. */
   pin: string;
   /** What the holder may do there. */
@@ -52,17 +50,38 @@ export interface TicketClaims {
   jti: string;
 }
 
+/** A version 1 ticket: one endpoint. */
+export interface TicketClaimsV1 extends CommonClaims {
+  v: 1;
+  /** Where to connect: an absolute URL. */
+  ep: string;
+}
+
+/** A version 2 ticket: several ways to reach the one pinned endpoint. */
+export interface TicketClaimsV2 extends CommonClaims {
+  v: 2;
+  /** Where to connect: absolute URLs, in the order a client tries them. */
+  ep: string[];
+}
+
+/** What a ticket says, after verification. */
+export type TicketClaims = TicketClaimsV1 | TicketClaimsV2;
+
+/** Where to connect, in the order to try, for either version. */
+export function ticketEndpoints(claims: TicketClaims): string[] {
+  return claims.v === 1 ? [claims.ep] : [...claims.ep];
+}
+
 export interface VerifiedTicket {
   claims: TicketClaims;
   /** The key id of the key that verified it. */
   kid: string;
 }
 
-export interface IssueTicketInput {
+interface IssueTicketCommon {
   issuer: string;
   subject: string;
   audience: string;
-  endpoint: string;
   pin: string;
   scopes: readonly string[];
   lifetimeSeconds: number;
@@ -71,6 +90,21 @@ export interface IssueTicketInput {
   /** Defaults to 128 random bits. */
   ticketId?: string;
 }
+
+/** Give `endpoints` for a version 2 ticket, or `endpoint` for version 1. */
+export type IssueTicketInput = IssueTicketCommon &
+  (
+    | {
+        /**
+         * 1 to {@link MAX_TICKET_ENDPOINTS} distinct URLs, in the order a
+         * client should try them: addresses on the local network first, a
+         * relay (`relayEndpoint()`) last.
+         */
+        endpoints: readonly string[];
+        endpoint?: undefined;
+      }
+    | { endpoint: string; endpoints?: undefined }
+  );
 
 export interface TicketTimeOptions {
   /** Defaults to the current time. */
@@ -108,27 +142,6 @@ function isIdentifier(value: unknown): value is string {
   return typeof value === 'string' && IDENTIFIER.test(value);
 }
 
-function isEndpoint(value: unknown): value is string {
-  if (
-    typeof value !== 'string' ||
-    value.length > 2048 ||
-    !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(value) ||
-    // No fragment at all, not even an empty one (`https://host/#`).
-    value.includes('#')
-  )
-    return false;
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  // The serialized form, so two spellings of one address cannot both verify.
-  return (
-    url.href === value && !url.username && !url.password && url.hash === ''
-  );
-}
-
 function isPin(value: unknown): value is string {
   return typeof value === 'string' && decodeBase64url(value)?.length === 32;
 }
@@ -141,10 +154,22 @@ function headerJson(kid: string): string {
   return `{"alg":"${TICKET_ALGORITHM}","kid":"${kid}","typ":"${TICKET_TYPE}"}`;
 }
 
-function claimsJson(c: TicketClaims): string {
+function isEndpointList(value: unknown): value is string[] {
   return (
-    `{"v":1,"iss":"${c.iss}","sub":"${c.sub}","aud":"${c.aud}",` +
-    `"ep":"${c.ep}","pin":"${c.pin}","scope":"${c.scope.join(' ')}",` +
+    Array.isArray(value) &&
+    value.length >= 1 &&
+    value.length <= MAX_TICKET_ENDPOINTS &&
+    value.every(isTicketEndpoint) &&
+    new Set(value).size === value.length
+  );
+}
+
+function claimsJson(c: TicketClaims): string {
+  // Endpoints hold no quote or backslash, so joining them is exact JSON.
+  const ep = c.v === 1 ? `"${c.ep}"` : `["${c.ep.join('","')}"]`;
+  return (
+    `{"v":${c.v},"iss":"${c.iss}","sub":"${c.sub}","aud":"${c.aud}",` +
+    `"ep":${ep},"pin":"${c.pin}","scope":"${c.scope.join(' ')}",` +
     `"iat":${c.iat},"exp":${c.exp},"jti":"${c.jti}"}`
   );
 }
@@ -162,7 +187,14 @@ export async function issueTicket(
   if (!isIdentifier(input.issuer)) throw new TypeError('invalid issuer');
   if (!isIdentifier(input.subject)) throw new TypeError('invalid subject');
   if (!isIdentifier(input.audience)) throw new TypeError('invalid audience');
-  if (!isEndpoint(input.endpoint))
+  if (input.endpoints !== undefined) {
+    if (input.endpoint !== undefined)
+      throw new TypeError('give endpoints or endpoint, not both');
+    if (!isEndpointList([...input.endpoints]))
+      throw new TypeError(
+        `endpoints must be 1 to ${MAX_TICKET_ENDPOINTS} distinct absolute URLs in their serialized form, without credentials or fragment`,
+      );
+  } else if (!isEndpoint(input.endpoint))
     throw new TypeError(
       'endpoint must be an absolute URL in its serialized form, without credentials or fragment',
     );
@@ -189,18 +221,20 @@ export async function issueTicket(
     encodeBase64url(globalThis.crypto.getRandomValues(new Uint8Array(16)));
   if (!isIdentifier(jti)) throw new TypeError('invalid ticketId');
   const iat = seconds(input.now);
-  const claims: TicketClaims = {
-    v: 1,
+  const common: CommonClaims = {
     iss: input.issuer,
     sub: input.subject,
     aud: input.audience,
-    ep: input.endpoint,
     pin: input.pin,
     scope: scopes,
     iat,
     exp: iat + input.lifetimeSeconds,
     jti,
   };
+  const claims: TicketClaims =
+    input.endpoints === undefined
+      ? { v: 1, ...common, ep: input.endpoint }
+      : { v: 2, ...common, ep: [...input.endpoints] };
   const kid = await ticketKeyId(key.publicKey);
   const signingInput = `${encodeBase64url(utf8(headerJson(kid)))}.${encodeBase64url(utf8(claimsJson(claims)))}`;
   const signature = await subtle().sign(
@@ -208,14 +242,19 @@ export async function issueTicket(
     await importSigningKey(key.privateKey),
     utf8(signingInput),
   );
-  return `${signingInput}.${encodeBase64url(new Uint8Array(signature))}`;
+  const ticket = `${signingInput}.${encodeBase64url(new Uint8Array(signature))}`;
+  if (ticket.length > MAX_TICKET_LENGTH)
+    throw new TypeError(
+      `the ticket is longer than ${MAX_TICKET_LENGTH} characters`,
+    );
+  return ticket;
 }
 
 interface ParsedTicket {
   kid: string;
   claims: TicketClaims;
   signingInput: string;
-  signature: Uint8Array;
+  signature: Uint8Array<ArrayBuffer>;
 }
 
 function parseJson(segment: string, what: string): Record<string, unknown> {
@@ -269,13 +308,13 @@ function parse(ticket: unknown): ParsedTicket {
 
   const raw = parseJson(payloadPart, 'payload');
   const scope = raw.scope;
-  if (raw.v !== 1) throw malformed('the payload version is not 1');
+  if (raw.v !== 1 && raw.v !== 2)
+    throw malformed('the payload version is not 1 or 2');
   if (
     !isIdentifier(raw.iss) ||
     !isIdentifier(raw.sub) ||
     !isIdentifier(raw.aud) ||
     !isIdentifier(raw.jti) ||
-    !isEndpoint(raw.ep) ||
     !isPin(raw.pin) ||
     typeof scope !== 'string' ||
     !isTime(raw.iat) ||
@@ -291,18 +330,22 @@ function parse(ticket: unknown): ParsedTicket {
     throw malformed('the payload scope is invalid');
   if (raw.exp <= raw.iat)
     throw malformed('the ticket expires before it is issued');
-  const claims: TicketClaims = {
-    v: 1,
+  const common: CommonClaims = {
     iss: raw.iss,
     sub: raw.sub,
     aud: raw.aud,
-    ep: raw.ep,
     pin: raw.pin,
     scope: scopes,
     iat: raw.iat,
     exp: raw.exp,
     jti: raw.jti,
   };
+  let claims: TicketClaims;
+  if (raw.v === 1 && isEndpoint(raw.ep))
+    claims = { v: 1, ...common, ep: raw.ep };
+  else if (raw.v === 2 && isEndpointList(raw.ep))
+    claims = { v: 2, ...common, ep: raw.ep };
+  else throw malformed('the payload endpoint is invalid for its version');
   if (
     fromUtf8(decodeBase64url(payloadPart) ?? new Uint8Array()) !==
     claimsJson(claims)

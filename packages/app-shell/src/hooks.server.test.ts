@@ -20,6 +20,12 @@ const mocks = vi.hoisted(() => ({
   methodCode: vi.fn(),
   requestCap: vi.fn(),
   errorReporting: vi.fn(),
+  servePhones: vi.fn(),
+  place: vi.fn(),
+  startBackups: vi.fn(),
+  stopBackups: vi.fn(),
+  settleRestore: vi.fn(),
+  stopPhones: vi.fn(),
   env: { dev: false, building: false },
 }));
 // Isolate the actual owning final hook; external auth/metering hooks retain their own suites.
@@ -56,6 +62,20 @@ vi.mock('#lib/server/hosted-provisioning.js', () => ({
 vi.mock('#lib/server/owner-handoff.js', () => ({
   ensureOwnerHandoff: mocks.handoff,
   keepOwnerHandoffFresh: mocks.fresh,
+}));
+vi.mock('#lib/server/backup.js', () => ({
+  backupMcpTools: [],
+  localPlace: mocks.place,
+  startBackups: mocks.startBackups,
+  stopBackups: mocks.stopBackups,
+}));
+vi.mock('#lib/server/backup-restore.js', () => ({
+  settlePendingRestore: mocks.settleRestore,
+}));
+vi.mock('#lib/server/phone-access.js', () => ({
+  phoneAccessMcpTools: [],
+  servePhones: mocks.servePhones,
+  stopPhoneAccess: mocks.stopPhones,
 }));
 vi.mock('#lib/server/smrt.js', () => ({
   runtime: { ready: mocks.ready, handle: mocks.handle },
@@ -111,6 +131,8 @@ it('starts none of the desktop-only work on the cloud profile', async () => {
   await expect(init()).resolves.toBeUndefined();
   expect(mocks.ready).toHaveBeenCalledOnce();
   expect(mocks.imports).not.toHaveBeenCalled();
+  expect(mocks.settleRestore).not.toHaveBeenCalled();
+  expect(mocks.startBackups).not.toHaveBeenCalled();
   expect(mocks.handoff).not.toHaveBeenCalled();
   expect(mocks.fresh).not.toHaveBeenCalled();
   // No "imports are unavailable" warning on every hosted start.
@@ -123,6 +145,22 @@ it('still starts the owner link and imports on the local profile', async () => {
   expect(mocks.handoff).toHaveBeenCalledOnce();
   expect(mocks.fresh).toHaveBeenCalledOnce();
   expect(mocks.imports).toHaveBeenCalledOnce();
+});
+it('settles a prepared restore before anything opens the data, and starts backups after it (#6445)', async () => {
+  mocks.imports.mockResolvedValue({});
+  await init();
+  const order = (mock: { mock: { invocationCallOrder: number[] } }) =>
+    mock.mock.invocationCallOrder[0];
+  expect(order(mocks.settleRestore)).toBeLessThan(order(mocks.ready));
+  expect(order(mocks.startBackups)).toBeGreaterThan(order(mocks.ready));
+  mocks.settleRestore.mockClear();
+  // An operator command runs beside the app: it must not touch its data.
+  vi.stubEnv('SMRT_APP_SHELL_OPERATOR', '1');
+  await init();
+  vi.unstubAllEnvs();
+  mocks.env.building = true;
+  await init();
+  expect(mocks.settleRestore).not.toHaveBeenCalled();
 });
 it('hands the ordered drain to the entries once the runtime is ready, not under vite dev or build', async () => {
   mocks.imports.mockResolvedValue({});
@@ -140,9 +178,15 @@ it('hands the ordered drain to the entries once the runtime is ready, not under 
   expect(mocks.stopProvisioning).toHaveBeenCalledOnce();
   expect(mocks.settleProvisioning).toHaveBeenCalledOnce();
   expect(mocks.stopImports).toHaveBeenCalledOnce();
-  expect(mocks.install).toHaveBeenCalledWith(drainFn, {
-    run: expect.any(Function),
-  });
+  expect(mocks.stopPhones).toHaveBeenCalledOnce();
+  expect(mocks.stopBackups).toHaveBeenCalledOnce();
+  // The entry starts phone access: only it has the handler (#6447).
+  expect(mocks.install).toHaveBeenCalledWith(
+    drainFn,
+    { run: expect.any(Function) },
+    mocks.servePhones,
+  );
+  expect(mocks.servePhones).not.toHaveBeenCalled();
   mocks.install.mockClear();
   mocks.env.dev = true;
   await init();

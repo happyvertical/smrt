@@ -344,8 +344,8 @@ export function keyCommitment(
   ).toString('base64url');
 }
 
-function code(bytes: Uint8Array): string {
-  // 60 bits as 12 base32 characters, grouped for reading aloud.
+/** 60 bits as 12 base32 characters, grouped for reading aloud. */
+export function shortCode(bytes: Uint8Array): string {
   let bits = 0n;
   for (const byte of bytes.subarray(0, 8)) bits = (bits << 8n) | BigInt(byte);
   bits >>= 4n;
@@ -364,7 +364,7 @@ export function deviceCode(request: {
   nonce: string;
   expiresAt: string;
 }): string {
-  return code(
+  return shortCode(
     sha256(
       encodeFields([
         DEVICE_CODE_TAG,
@@ -386,7 +386,7 @@ export function accountCode(input: {
   devicePublicKey: string;
   nonce: string;
 }): string {
-  return code(
+  return shortCode(
     sha256(
       encodeFields([
         ACCOUNT_CODE_TAG,

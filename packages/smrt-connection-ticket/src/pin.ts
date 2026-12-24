@@ -7,7 +7,9 @@ import { subtle } from './keys.js';
  * the key in a TLS handshake (the certificate's key) or at the application
  * layer, and the same as HPKP's `pin-sha256` (in base64url).
  */
-export async function spkiPin(spkiDer: Uint8Array): Promise<string> {
+export async function spkiPin(
+  spkiDer: Uint8Array<ArrayBuffer>,
+): Promise<string> {
   const digest = await subtle().digest('SHA-256', spkiDer);
   return encodeBase64url(new Uint8Array(digest));
 }

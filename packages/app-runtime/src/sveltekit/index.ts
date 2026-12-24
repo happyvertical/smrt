@@ -37,6 +37,7 @@ export {
   type SmrtSvelteKitRuntime,
   type SmrtSvelteKitRuntimeOptions,
   type TenantBindingMode,
+  type VaultWriterConnection,
   type WriterLease,
   type WriterLeaseContext,
 } from '@happyvertical/smrt-app-runtime/sveltekit-runtime';

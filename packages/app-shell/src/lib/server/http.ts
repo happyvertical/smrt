@@ -236,6 +236,17 @@ const ENGINE_STATUS: Record<string, number> = {
   stale_fence: 409,
 };
 
+/**
+ * app-runtime's refusal of a write on a device that must not write to its
+ * vault account (#4810). Told by its code: the runtime may be another copy.
+ */
+function vaultRefusal(error: unknown): { error: string; code: string } | null {
+  const { code, publicMessage } = (error ?? {}) as Record<string, unknown>;
+  return code === 'must_restore_first' && typeof publicMessage === 'string'
+    ? { error: publicMessage, code }
+    : null;
+}
+
 /** Turn a thrown error into a response that carries no stack or internals. */
 export function errorResponse(error: unknown): Response {
   if (error instanceof PolicyError)
@@ -256,6 +267,8 @@ export function errorResponse(error: unknown): Response {
       },
       ENGINE_STATUS[error.code] ?? 400,
     );
+  const refused = vaultRefusal(error);
+  if (refused) return json(refused, 409);
   // biome-ignore lint/suspicious/noConsole: message only, never a stack or body
   console.error(
     'shell route failed:',

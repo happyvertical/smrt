@@ -38,6 +38,7 @@ import {
   type ParsedArgs,
   parseCliArgs,
 } from '@happyvertical/utils';
+import { VAULT_EXIT_CODES } from './app/vault-exit-codes.js';
 import { resolveManifestEntryPackageName } from './discovery/manifest-identity.js';
 
 // Read version from package.json (ESM-compatible)
@@ -761,7 +762,20 @@ export class CLIGenerator {
   /**
    * Handle exits safely in test mode
    */
+  private vaultRefusal?: { code: string; publicMessage: string };
+
   private exitWithError(message: string, code = 1): void {
+    // A refused write is reported structured, with its own exit code.
+    if (this.vaultRefusal) {
+      const refusal = this.vaultRefusal;
+      this.vaultRefusal = undefined;
+      message = JSON.stringify({
+        ok: false,
+        code: refusal.code,
+        message: refusal.publicMessage,
+      });
+      code = VAULT_EXIT_CODES[refusal.code] ?? 1;
+    }
     if (this.isTestMode()) {
       throw new Error(message);
     }
@@ -1581,6 +1595,22 @@ export class CLIGenerator {
         return;
       }
 
+      // Object commands of a vault-following app are read-only without the
+      // writer lease (#4810).
+      let uninstallVaultGate: (() => void) | undefined;
+      if (!commands.includes(command)) {
+        const { installCliVaultWriteGate } = await import(
+          './app/vault-cli-gate.js'
+        );
+        this.vaultRefusal = undefined;
+        uninstallVaultGate = installCliVaultWriteGate(
+          process.cwd(),
+          (error) => {
+            this.vaultRefusal = error;
+          },
+        );
+      }
+
       try {
         await command.handler(parsed.args, parsed.options);
         return;
@@ -1589,6 +1619,8 @@ export class CLIGenerator {
           `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
         return;
+      } finally {
+        uninstallVaultGate?.();
       }
     }
 

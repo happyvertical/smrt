@@ -8,6 +8,8 @@
 
 import { sequence } from '@sveltejs/kit/hooks';
 import { appsRestHandle } from '#lib/server/apps-rest.js';
+import { localPlace, startBackups, stopBackups } from '#lib/server/backup.js';
+import { settlePendingRestore } from '#lib/server/backup-restore.js';
 import { installChangeReview } from '#lib/server/change-review.js';
 import { registerEmbeddedDrain } from '#lib/server/embed-slot.js';
 import { installErrorReporting } from '#lib/server/error-reporting.js';
@@ -34,6 +36,8 @@ import {
   ensureOwnerHandoff,
   keepOwnerHandoffFresh,
 } from '#lib/server/owner-handoff.js';
+import { servePhones, stopPhoneAccess } from '#lib/server/phone-access.js';
+import { refusePhoneSessionCookie } from '#lib/server/phone-sessions.js';
 import { installRequestCapGate } from '#lib/server/request-cap.js';
 import { createDrain } from '#lib/server/shutdown.js';
 import { runtime } from '#lib/server/smrt.js';
@@ -63,6 +67,17 @@ export const init = async () => {
   // (#5912). Unset: nothing runs and the SDK is never imported. Before the
   // gate, so a startup failure is reported too.
   if (!building) await installErrorReporting();
+  // A restore the owner prepared, or a swap that was cut off, is settled while
+  // nothing is open yet (#6445). It never rejects: the app opens either way.
+  // Not in an operator command, which runs beside the app.
+  if (
+    !building &&
+    process.env.SMRT_APP_SHELL_OPERATOR !== '1' &&
+    (await shellProfile()) === 'local'
+  )
+    await settlePendingRestore(localPlace(runtime), {
+      warn: (line) => process.stderr.write(`${line}\n`),
+    });
   await runtime.ready();
   // The ordered drain (end streams, wait for imports, close every open app),
   // handed to whoever owns the listener through the build's entries: `./start`
@@ -82,6 +97,10 @@ export const init = async () => {
             stopShellImports(),
             // Method runs in flight finish (at most 5 s); no new one starts.
             drainMethodRunner(),
+            // Phones have their own listener in this process (#6447).
+            stopPhoneAccess(),
+            // A backup in progress finishes; what is due waits (#6445).
+            stopBackups(),
           ]);
         },
       }),
@@ -94,6 +113,8 @@ export const init = async () => {
             err: (line) => process.stderr.write(`${line}\n`),
           }),
       },
+      // Desktop only: starts phone access again if the owner left it on (#6447).
+      servePhones,
     );
   // The assistant's review of the changes waiting runs after the exact checks.
   installChangeReview();
@@ -128,6 +149,8 @@ export const init = async () => {
   // Also renew a link an earlier boot or `smrt app setup` saved, while no owner has claimed it.
   await ensureOwnerHandoff(runtime);
   keepOwnerHandoffFresh(runtime);
+  // Backups run by themselves from here on (#6445). Nothing waits for them.
+  if (!building) void startBackups(runtime);
   await shellImports().catch(() => {
     process.stderr.write(
       'Workbook imports are unavailable. Opening Import will try again.\n',
@@ -136,6 +159,7 @@ export const init = async () => {
 };
 export const handle = sequence(
   runtime.handle,
+  refusePhoneSessionCookie,
   storageMeteringHandle,
   appsRestHandle,
   async ({ event, resolve }) =>

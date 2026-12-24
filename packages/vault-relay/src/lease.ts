@@ -90,7 +90,8 @@ export class LeaseService {
         expiresAt: lease.expiresAt,
       };
     }
-    if ((await this.store.snapshotStatusAt(accountId, head)) === 'pending') {
+    const publisher = await this.store.pendingDeviceAt(accountId, head);
+    if (publisher !== null && publisher !== deviceId) {
       return { error: 'publish_in_progress', headSequence: head };
     }
     return {

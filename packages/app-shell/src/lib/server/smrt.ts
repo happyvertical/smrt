@@ -24,11 +24,15 @@
 import { mkdirSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { createProviderReadinessProbe } from '@happyvertical/smrt-app-runtime';
-import { createSmrtSvelteKitRuntime } from '@happyvertical/smrt-app-runtime/sveltekit';
+import {
+  createSmrtSvelteKitRuntime,
+  type SmrtSvelteKitRuntime,
+} from '@happyvertical/smrt-app-runtime/sveltekit';
 import './registry.ts';
 import '../objects/index.ts';
 import { cloudAppDatabase as createCloudAppDatabase } from './app-database.ts';
 import { cloudLimitsFromEnv } from './app-limits-env.ts';
+import { localPlace } from './backup.ts';
 import { installChangeFeedPolicy } from './change-feed.ts';
 import {
   configureShell,
@@ -42,8 +46,9 @@ import { isMethodCodeEntitled } from './method-code.ts';
 import { cloudMethodExecutor } from './method-runner.ts';
 import { prepareShellSchema } from './schema.ts';
 import { protectShellTables } from './shell-tenancy.ts';
+import { admitAppWrite, vaultWriterAtStart } from './vault-follow.ts';
 
-export const runtime = createSmrtSvelteKitRuntime({
+export const runtime: SmrtSvelteKitRuntime = createSmrtSvelteKitRuntime({
   providerReadiness: createProviderReadinessProbe,
   // Not in an operator command (`smrt-app-shell migrate-to-postgres`, #5193):
   // that one-shot process runs beside the server and must not start a second
@@ -58,6 +63,9 @@ export const runtime = createSmrtSvelteKitRuntime({
     // Cloud: the tables exist (migrated); put them under row-level security.
     else if (context.profile === 'cloud') await protectShellTables(db);
   },
+  // Desktop only: the vault's writer lease, once the owner backs up to it
+  // (#6445). No answer from the relay never makes the app read-only.
+  vaultWriter: () => vaultWriterAtStart(localPlace(runtime)),
   classOverrides: {},
 });
 
@@ -112,6 +120,11 @@ configureShell({
     (await profileOfRuntime()) === 'cloud'
       ? cloudDataRoot()
       : (await runtime.localRuntime()).paths.root,
+  // Desktop only: the rule desktop credentials follow.
+  installationOwner: async (person) =>
+    (await (
+      await runtime.localRuntime()
+    ).mcpTokens?.isOwnerSession?.(person)) === true,
   // Local: the vault-held key. Cloud: `SMRT_SECRET_MASTER_KEY` only (null).
   secretMasterKey: () => runtime.secretMasterKey(),
   // Hosted only (the desktop ignores it): how many apps this process keeps.
@@ -122,6 +135,8 @@ configureShell({
     return cloudLimits.workerLimits;
   },
   appLimits: () => cloudLimits.appLimits(),
+  // Desktop only: the runtime's vault write rule, for the person's own app.
+  admitAppWrite: () => admitAppWrite(runtime),
   // Cloud only (a holder with no tenant never asks): app-authored method code
   // needs the tenant's `app.methods` entitlement (#5194).
   methodCode: (tenantId) => isMethodCodeEntitled(tenantId),

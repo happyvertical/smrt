@@ -115,7 +115,7 @@ async function sealed(sequence: bigint, plaintext = randomBytes(9000)) {
     work,
     `s-${sequence}-${randomBytes(3).toString('hex')}`,
   );
-  await writeEncryptedSnapshot({
+  const { chain } = await writeEncryptedSnapshot({
     destination,
     kind: 'export-bundle',
     totalLength: plaintext.length,
@@ -128,6 +128,10 @@ async function sealed(sequence: bigint, plaintext = randomBytes(9000)) {
       keyId: 'cd'.repeat(16),
       key: new Uint8Array(KEY),
     },
+    // Follows what this installation published before it (#4811).
+    lineage: (readVaultSyncRecord(stateRoot)?.lineage ?? []).filter(
+      (entry) => entry.sequence < Number(sequence),
+    ),
     chunkSize: 4096,
   });
   const bytes = await readFile(destination);
@@ -142,6 +146,7 @@ async function sealed(sequence: bigint, plaintext = randomBytes(9000)) {
       source: (async function* () {
         yield bytes;
       })(),
+      chain,
     }),
   };
 }
@@ -165,8 +170,8 @@ async function code(promise: Promise<unknown>): Promise<string> {
 describe('vault backup target against the real relay', () => {
   it('uploads, lists, downloads and deletes through signed requests', async () => {
     const one = await sealed(1n);
-    const two = await sealed(2n);
     await target().put(one.request());
+    const two = await sealed(2n);
     const stored = await target().put(two.request());
     expect(stored).toMatchObject({
       id: '2',
@@ -345,6 +350,7 @@ describe('vault backup target against the real relay', () => {
         baseSequence: 1,
         highestSeenSequence: 1,
         localWritesPending: false,
+        lineage: readVaultSyncRecord(stateRoot)?.lineage ?? [],
       });
 
       // After the first chunk the first device's lease lapses on the relay

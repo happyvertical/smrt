@@ -132,6 +132,12 @@ SELECT DISTINCT u.id, u.email, u.created_at FROM memberships m
   or make sure that one of them can sign in with a password.
 - No row: nobody can be signed in. Make a user active and owner again first.
 
+**Pair phones again.** In a desktop application with phone access, a phone now
+acts only for the person who showed its pairing code, and only while they own the
+installation. Phones paired before the upgrade have no such person and get 503
+`app_not_ready`. In **Settings → Phone access**, revoke each one and pair it
+again. Do the same after `smrt app recover` signs in a different owner.
+
 ### Background methods
 
 Only marked methods run as jobs, schedules or MCP tasks. List what is in use:
