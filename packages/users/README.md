@@ -249,7 +249,9 @@ There is no HTTP or MCP equivalent. `grantInstallationOwner(db, input)` from
 tools. Remove the grant with `MembershipOverrideCollection.removeOverride()`.
 The grant is an ordinary permission row: anybody allowed to edit roles or
 membership overrides in the main tenant can also give it, so keep that tenant's
-administration to people you trust with the installation.
+administration to people you trust with the installation. An app with its own
+role editor must refuse to grant `installation.owner` unless the person editing
+holds it.
 
 An application with one tenant, such as a local installation, can let its
 `owner` role carry the permission. Call `registerInstallationOwnerPermission()`
