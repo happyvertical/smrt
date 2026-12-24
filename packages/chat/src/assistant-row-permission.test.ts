@@ -8,6 +8,7 @@ import {
   field,
   foreignKey,
   getTestDatabase,
+  linkedWritePermissions,
   ObjectRegistry,
   SmrtObject,
   smrt,
@@ -231,6 +232,9 @@ describe('assistant writes to a stored row', () => {
     expect(await names()).toEqual(['Ada']);
     await update('Bea', 'assistant_owners.update');
     expect(await names()).toEqual(['Bea']);
+    // What a host that runs one tool adds to its allow-list.
+    await update('Cal', ...(await linkedWritePermissions(card, 'update')));
+    expect(await names()).toEqual(['Cal']);
   });
 
   it('reaches no row of a subtype switched off for the assistant', async () => {
