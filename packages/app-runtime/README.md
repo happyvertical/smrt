@@ -683,7 +683,9 @@ writes.
 - **Account switch** (`vault-restart.ts`): `switchVaultAccount` is the only
   way a location stops following one vault account and starts another, after
   a restart (see
-  [Restarting when the recovery secret is lost](#restarting-when-the-recovery-secret-is-lost)).
+  [Restarting when the recovery secret is lost](#restarting-when-the-recovery-secret-is-lost)),
+  or, with `role: 'joined'`, when the owner connects the device to another
+  account and types that account's recovery secret.
 
 `smrt app restore-latest` (CLI) composes these: writer lease, refusal of a
 retired or unverifiable location, of pending local writes and of downgrades, relay lease at the target sequence,
