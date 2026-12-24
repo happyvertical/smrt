@@ -1601,6 +1601,37 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
   'ui.backup.p_forked':
     'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
+  'ui.backup.account_title': 'Servicio de copias',
+  'ui.backup.account_why':
+    'Con un plan, esta app también puede guardar copias en la bóveda, un almacén cifrado en internet. Introduce el código de un solo uso que recibiste. Hasta entonces no se envía nada.',
+  'ui.backup.account_code': 'Código de un solo uso',
+  'ui.backup.account_connect': 'Conectar',
+  'ui.backup.account_cut_off':
+    'La conexión se interrumpió. Inténtalo de nuevo; no necesitas otro código.',
+  'ui.backup.account_retry': 'Intentar de nuevo',
+  'ui.backup.account_connected': 'Este ordenador está conectado.',
+  'ui.backup.account_not_included':
+    'Este ordenador está conectado, pero el plan no incluye copias de seguridad.',
+  'ui.backup.account_unreachable':
+    'Este ordenador está conectado, pero el servicio no responde. La app vuelve a preguntar por sí sola.',
+  'ui.backup.account_refused':
+    'El servicio ya no reconoce este ordenador. Desconéctalo y vuelve a conectarlo con un código nuevo.',
+  'ui.backup.account_unreadable':
+    'No se pudo leer la clave de esta conexión. Cierra la app y ábrela de nuevo.',
+  'ui.backup.account_check': 'Comprobar de nuevo',
+  'ui.backup.account_disconnect': 'Desconectar…',
+  'ui.backup.account_disconnect_confirm': '¿Desconectar este ordenador?',
+  'ui.backup.account_disconnect_body':
+    'Este ordenador deja de guardar copias en la bóveda. Para conectarlo de nuevo necesitas un código nuevo. Tus datos, las copias de la bóveda y tu plan no cambian.',
+  'ui.backup.account_disconnect_do': 'Desconectar',
+  'ui.backup.account_code_lost':
+    '¿Perdiste el código de recuperación? No se puede reemplazar, y sin él ningún otro ordenador puede abrir las copias hechas hasta ahora. Para empezar de nuevo, pide a tu proveedor una cuenta de copias nueva. Después desconecta aquí y conecta con el nuevo código de un solo uso.',
+  'ui.backup.p_joined_elsewhere':
+    'Otro ordenador configuró antes esta bóveda. Introduce el código de recuperación de ese ordenador. El código que se mostró aquí no sirve.',
+  'ui.backup.p_connect_code':
+    'Este código no fue aceptado. Revísalo o pide uno nuevo.',
+  'ui.backup.p_service':
+    'El servicio no respondió. Revisa la conexión a internet e inténtalo de nuevo.',
   'ui.phone_access.switch':
     'Permitir que los teléfonos vinculados se conecten a este equipo',
   'ui.phone_access.unavailable': 'Este servidor no puede atender teléfonos.',

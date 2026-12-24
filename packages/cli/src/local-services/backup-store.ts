@@ -7,6 +7,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  DESKTOP_KEYCHAIN_ENV,
+  defaultLocalSealedKeyDirectory,
+  defaultLocalVaultKeyDirectory,
   readPrivateFileBounded,
   writePrivateFileAtomicSync,
 } from '@happyvertical/smrt-app-runtime';
@@ -15,6 +18,10 @@ import {
   type VaultKeyLifecycle,
   type VaultKeyStore,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
+import {
+  createFileVaultKeyStore,
+  createKeychainVaultKeyStore,
+} from '@happyvertical/smrt-app-runtime/vault-key-store';
 import type {
   BackupProblem,
   BackupSchedule,
@@ -49,8 +56,11 @@ export interface SavedBackup {
   folder: string | null;
   schedule: BackupSchedule;
   accounts: Partial<Record<BackupTargetId, BackupAccount>>;
-  /** The highest snapshot number used, as decimal text. */
-  sequences: Partial<Record<BackupTargetId, string>>;
+  /**
+   * The highest snapshot number used, as decimal text; `vault:<account>` for
+   * a vault account this computer left.
+   */
+  sequences: Partial<Record<string, string>>;
   last: { at: string; byteSize: number; target: BackupTargetId } | null;
   failure: { at: string; problem: BackupProblem; count: number } | null;
   /** What the entitlement lookup last said. */
@@ -89,7 +99,9 @@ function parseSettings(text: string): SavedBackup {
     !isSchedule(value.schedule) ||
     !record(value.accounts) ||
     !record(value.sequences) ||
-    !Object.values(value.sequences ?? {}).every((n) => /^\d{1,20}$/.test(n)) ||
+    !Object.values(value.sequences ?? {}).every((n) =>
+      /^\d{1,20}$/.test(String(n)),
+    ) ||
     typeof value.vaultGranted !== 'boolean' ||
     !dated(value.last) ||
     !dated(value.failure) ||
@@ -198,7 +210,7 @@ export function memoryKeyStore(): VaultKeyStore {
 }
 
 const encode = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
-const decode = (text: string) =>
+export const decodeRecord = (text: string) =>
   new Uint8Array(Buffer.from(String(text), 'base64url'));
 
 /** What another computer needs, with the code, to hold this account's key. */
@@ -233,8 +245,8 @@ export async function openAccount(
     await lifecycle.enrollFromRecovery({
       ...account,
       head: records.head,
-      authorityRecord: decode(records.authorityRecord),
-      recoveryRecord: decode(records.recoveryRecord),
+      authorityRecord: decodeRecord(records.authorityRecord),
+      recoveryRecord: decodeRecord(records.recoveryRecord),
       recoverySecret: code,
     });
   } catch (error) {
@@ -349,6 +361,18 @@ export interface BackupPlace {
   dataDirectory: string | undefined;
   dataRoot: string;
   stateRoot: string;
+}
+
+/** The runtime's own key custody: the keychain on the desktop, else its files. */
+export function backupKeyStore(place: BackupPlace): VaultKeyStore {
+  const files = defaultLocalVaultKeyDirectory(place.dataRoot);
+  return process.env[DESKTOP_KEYCHAIN_ENV] === '1'
+    ? createKeychainVaultKeyStore({
+        productId: place.appId,
+        directory: defaultLocalSealedKeyDirectory(place.dataRoot),
+        fallbackDirectory: files,
+      })
+    : createFileVaultKeyStore(files);
 }
 
 /**

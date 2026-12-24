@@ -465,6 +465,98 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Restore it even though it cannot be proven to be the latest',
     },
     {
+      key: 'ui.backup.account_check',
+      locale: 'en',
+      template: 'Check again',
+    },
+    {
+      key: 'ui.backup.account_code',
+      locale: 'en',
+      template: 'One-time code',
+    },
+    {
+      key: 'ui.backup.account_code_lost',
+      locale: 'en',
+      template:
+        'Lost the recovery code? It cannot be replaced, and without it no other computer can open the backups made so far. To start over, ask your provider for a new backup account. Then disconnect here and connect with the new one-time code.',
+    },
+    {
+      key: 'ui.backup.account_connect',
+      locale: 'en',
+      template: 'Connect',
+    },
+    {
+      key: 'ui.backup.account_connected',
+      locale: 'en',
+      template: 'This computer is connected.',
+    },
+    {
+      key: 'ui.backup.account_cut_off',
+      locale: 'en',
+      template: 'Connecting was cut off. Try again; you need no new code.',
+    },
+    {
+      key: 'ui.backup.account_disconnect',
+      locale: 'en',
+      template: 'Disconnect…',
+    },
+    {
+      key: 'ui.backup.account_disconnect_body',
+      locale: 'en',
+      template:
+        'This computer stops backing up to the vault. To connect again you need a new code. Your data, the backups in the vault and your plan stay as they are.',
+    },
+    {
+      key: 'ui.backup.account_disconnect_confirm',
+      locale: 'en',
+      template: 'Disconnect this computer?',
+    },
+    {
+      key: 'ui.backup.account_disconnect_do',
+      locale: 'en',
+      template: 'Disconnect',
+    },
+    {
+      key: 'ui.backup.account_not_included',
+      locale: 'en',
+      template:
+        'This computer is connected, but the plan does not include backup.',
+    },
+    {
+      key: 'ui.backup.account_refused',
+      locale: 'en',
+      template:
+        'The service no longer knows this computer. Disconnect, then connect with a new code.',
+    },
+    {
+      key: 'ui.backup.account_retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'ui.backup.account_title',
+      locale: 'en',
+      template: 'Backup service',
+    },
+    {
+      key: 'ui.backup.account_unreachable',
+      locale: 'en',
+      template:
+        'This computer is connected, but the service does not answer. The app asks again by itself.',
+    },
+    {
+      key: 'ui.backup.account_unreadable',
+      locale: 'en',
+      template:
+        'The key for this connection could not be read. Close the app and open it again.',
+    },
+    {
+      key: 'ui.backup.account_why',
+      locale: 'en',
+      template:
+        'With a plan, this app can also back up to the vault, an encrypted store on the internet. Enter the one-time code you were given. Until then nothing is sent.',
+    },
+    {
       key: 'ui.backup.action_leave',
       locale: 'en',
       template:
@@ -660,6 +752,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'This recovery code does not match. Check it and try again.',
     },
     {
+      key: 'ui.backup.p_connect_code',
+      locale: 'en',
+      template: 'This code was not accepted. Check it, or ask for a new one.',
+    },
+    {
       key: 'ui.backup.p_damaged',
       locale: 'en',
       template: 'This backup is damaged or incomplete. Choose another one.',
@@ -675,6 +772,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_joined_elsewhere',
+      locale: 'en',
+      template:
+        'Another computer set up this vault first. Enter the recovery code from that computer. The code shown here does not count.',
     },
     {
       key: 'ui.backup.p_mismatch',
@@ -726,6 +829,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_service',
+      locale: 'en',
+      template:
+        'The service did not answer. Check the internet connection and try again.',
     },
     {
       key: 'ui.backup.p_settings',

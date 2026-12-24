@@ -69,7 +69,10 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
 
 ## Backup (`@happyvertical/smrt-cli/app`, #6445)
 
-- `src/lib/server/backup.ts` owns the owner's choice, the schedule, the code
+- The code is shared: `@happyvertical/smrt-cli/local-services`
+  (`packages/cli/agents/local-services.md`). The files here bind it to the shell,
+  and the screens are smrt-svelte `settings`. Names below are the shared files.
+- `backup.ts` owns the owner's choice, the schedule, the code
   step and the operations the routes and MCP tools share. Snapshot format,
   targets, retention and every restore refusal are the CLI's: never copy or
   relax one here. Contracts: README "Backup".
@@ -110,7 +113,7 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
 
 ## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
 
-- `src/lib/server/phone-access.ts` owns the owner's choice, start and stop, the
+- Shared like Backup, above. `phone-access.ts` owns the owner's choice, start and stop, the
   entitlement read, the routes' and the MCP tools' shared operations. The
   listener, identity, tickets and paired phones are the library's. Contracts:
   README "Phone access".

@@ -31,6 +31,7 @@ export {
   localPlace,
   nextRun,
   parseBackupChanges,
+  parseConnect,
   parseRestoreChoice,
   RESTORE_BACKUP_TOOL,
   type RestoreChoice,

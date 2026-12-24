@@ -66,6 +66,9 @@ smrt app <op>                # App install/setup/start/migrate/worker…: agents
 
 DB target: config `database.url` > `DATABASE_URL` > `:memory:` (README).
 
+`./local-services` (backup, restore, phone access, hosted-service connection for
+desktop hosts): agents/local-services.md.
+
 File-backed SQL/TypeScript migration generation is unsupported. Schema migrations
 use registered objects and project manifests.
 

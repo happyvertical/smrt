@@ -7,6 +7,7 @@ import type {
   BackupRefusalCode,
   BackupState,
   FoundBackups,
+  ServiceAccountView,
 } from '@happyvertical/smrt-types';
 import { Alert, ConfirmDialog } from '@happyvertical/smrt-ui/feedback';
 import {
@@ -43,6 +44,9 @@ const reasons = {
   vault_not_offered: M['ui.backup.p_not_offered'],
   code_not_kept: M['ui.backup.p_code_not_kept'],
   code_exists: M['ui.backup.p_code_exists'],
+  joined_elsewhere: M['ui.backup.p_joined_elsewhere'],
+  connect_code: M['ui.backup.p_connect_code'],
+  service_unreachable: M['ui.backup.p_service'],
   code_needed: M['ui.backup.p_code_needed'],
   code_wrong: M['ui.backup.p_code_wrong'],
   settings_damaged: M['ui.backup.p_settings'],
@@ -63,6 +67,16 @@ const reasons = {
   head_rolled_back: M['ui.backup.p_rolled_back'],
   head_forked: M['ui.backup.p_forked'],
 } satisfies Record<BackupRefusalCode, string>;
+const accounts = {
+  connected: M['ui.backup.account_connected'],
+  not_included: M['ui.backup.account_not_included'],
+  unreachable: M['ui.backup.account_unreachable'],
+  refused: M['ui.backup.account_refused'],
+  unreadable: M['ui.backup.account_unreadable'],
+} satisfies Record<
+  Exclude<ServiceAccountView['state'], 'not_connected'>,
+  string
+>;
 const issues = {
   'subscription-lapsed': M['ui.backup.issue_lapsed'],
   'relay-unavailable': M['ui.backup.issue_unavailable'],
@@ -91,6 +105,8 @@ let failure: { part: string; code: string } | null = $state(null);
 /** The new code, only while this page shows it. */
 let code = $state('');
 let typed = $state('');
+let accountCode = $state('');
+let disconnecting = $state(false);
 
 let source: 'folder' | 'vault' = $state(
   untrack(() => (initial.vault && initial.restore.vault ? 'vault' : 'folder')),
@@ -148,6 +164,26 @@ async function act(part: string, run: () => Promise<void>): Promise<boolean> {
   }
 }
 
+/** With the typed code, or to finish or ask again without one. */
+const connect = (withCode = false) =>
+  act('account', async () => {
+    backup = await call(
+      '/account',
+      'POST',
+      withCode ? { code: accountCode } : {},
+    );
+    accountCode = '';
+    // The person came for the vault: offer it, and let them save.
+    if (backup.vaultOffered && !backup.target && !target) target = 'vault';
+  });
+
+async function disconnect() {
+  await act('account', async () => {
+    backup = await call('/account', 'DELETE');
+  });
+  disconnecting = false;
+}
+
 function save(event: SubmitEvent) {
   event.preventDefault();
   void act('where', async () => {
@@ -176,6 +212,12 @@ function confirmCode(event: SubmitEvent) {
     code = '';
     typed = '';
     message = t(M['ui.backup.code_kept']);
+  }).then(async (done) => {
+    if (done || failure?.code !== 'joined_elsewhere') return;
+    // The code on screen opens nothing any more.
+    code = '';
+    typed = '';
+    backup = await call().catch(() => backup);
   });
 }
 
@@ -253,6 +295,7 @@ $effect(() => {
 });
 </script>
 
+{#snippet disconnection()}{t(M['ui.backup.account_disconnect_body'])}{/snippet}
 {#snippet confirmation()}{t(M['ui.backup.restore_confirm_body'])}{/snippet}
 
 {#snippet refusal(part: string)}
@@ -272,6 +315,41 @@ $effect(() => {
           {t(M['ui.backup.cancel'])}
         </Button>
       {/if}
+    </ServiceSection>
+  {/if}
+
+  {#if backup.account}
+    <ServiceSection part="account" id="backup-account" title={t(M['ui.backup.account_title'])}>
+      {#if backup.account.state === 'not_connected'}
+        <p>{t(M['ui.backup.account_why'])}</p>
+        {#if backup.account.pending}
+          <ServiceNotice part="account-pending" warning>{t(M['ui.backup.account_cut_off'])}</ServiceNotice>
+          <Button size="sm" disabled={busy} onclick={() => connect()}>{t(M['ui.backup.account_retry'])}</Button>
+        {/if}
+        <Form
+          onsubmit={(event) => {
+            event.preventDefault();
+            void connect(true);
+          }}
+        >
+          <FormGroup id="backup-account-code" label={t(M['ui.backup.account_code'])}>
+            <Input type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" interaction={false} bind:value={accountCode} disabled={busy} />
+          </FormGroup>
+          <Button type="submit" variant={backup.account.pending ? 'secondary' : 'primary'} size="sm" disabled={busy}>{t(M['ui.backup.account_connect'])}</Button>
+        </Form>
+      {:else}
+        <ServiceNotice part="account-state" warning={backup.account.state !== 'connected'}>
+          {t(accounts[backup.account.state])}
+        </ServiceNotice>
+        {#if backup.account.state === 'not_included' || backup.account.state === 'unreachable'}
+          <Button size="sm" disabled={busy} onclick={() => connect()}>{t(M['ui.backup.account_check'])}</Button>
+        {/if}
+        <ServiceNotice part="code-lost">{t(M['ui.backup.account_code_lost'])}</ServiceNotice>
+        <Button variant="secondary" size="sm" disabled={busy} onclick={() => (disconnecting = true)}>
+          {t(M['ui.backup.account_disconnect'])}
+        </Button>
+      {/if}
+      {@render refusal('account')}
     </ServiceSection>
   {/if}
 
@@ -455,6 +533,18 @@ $effect(() => {
 
   <p role="status" aria-live="polite">{message}</p>
 </div>
+
+<ConfirmDialog
+  open={disconnecting}
+  title={t(M['ui.backup.account_disconnect_confirm'])}
+  confirmLabel={t(M['ui.backup.account_disconnect_do'])}
+  loading={busy}
+  message={disconnection}
+  onconfirm={disconnect}
+  oncancel={() => {
+    disconnecting = false;
+  }}
+/>
 
 <ConfirmDialog
   open={confirming}

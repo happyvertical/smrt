@@ -28,6 +28,7 @@ import {
   localPlace,
   PHONE_ACCESS_PERMISSION,
   parseBackupChanges,
+  parseConnect,
   parsePhoneAccessChanges,
   parseRestoreChoice,
   phoneAccessMcpTools,
@@ -321,6 +322,18 @@ export function createCookbookLocalServices(options: {
           const { code } = await readBody(request);
           return backups.respond((b) => b.confirmCode(tenantId, code));
         }),
+      },
+      /** The one-time code is a credential: a page only, never a tool. */
+      account: {
+        POST: route(async (tenantId, { request }) => {
+          const body = await readBody(request);
+          return backups.respond((b) =>
+            b.connect(tenantId, parseConnect(body)),
+          );
+        }),
+        DELETE: route((tenantId) =>
+          backups.respond((b) => b.disconnect(tenantId)),
+        ),
       },
       run: {
         POST: route((tenantId) => backups.respond((b) => b.run(tenantId))),

@@ -16,5 +16,6 @@ export * from './feature-grants.js';
 export * from './phone-access.js';
 export * from './phone-sessions.js';
 export * from './refusal.js';
+export * from './service-account.js';
 export * from './vault-backup-host.js';
 export * from './vault-follow.js';

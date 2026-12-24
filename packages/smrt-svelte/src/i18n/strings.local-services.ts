@@ -122,6 +122,37 @@ export const M = defineMessages({
     'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
   'ui.backup.p_forked':
     'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+  'ui.backup.account_title': 'Backup service',
+  'ui.backup.account_why':
+    'With a plan, this app can also back up to the vault, an encrypted store on the internet. Enter the one-time code you were given. Until then nothing is sent.',
+  'ui.backup.account_code': 'One-time code',
+  'ui.backup.account_connect': 'Connect',
+  'ui.backup.account_cut_off':
+    'Connecting was cut off. Try again; you need no new code.',
+  'ui.backup.account_retry': 'Try again',
+  'ui.backup.account_connected': 'This computer is connected.',
+  'ui.backup.account_not_included':
+    'This computer is connected, but the plan does not include backup.',
+  'ui.backup.account_unreachable':
+    'This computer is connected, but the service does not answer. The app asks again by itself.',
+  'ui.backup.account_refused':
+    'The service no longer knows this computer. Disconnect, then connect with a new code.',
+  'ui.backup.account_unreadable':
+    'The key for this connection could not be read. Close the app and open it again.',
+  'ui.backup.account_check': 'Check again',
+  'ui.backup.account_disconnect': 'Disconnect…',
+  'ui.backup.account_disconnect_confirm': 'Disconnect this computer?',
+  'ui.backup.account_disconnect_body':
+    'This computer stops backing up to the vault. To connect again you need a new code. Your data, the backups in the vault and your plan stay as they are.',
+  'ui.backup.account_disconnect_do': 'Disconnect',
+  'ui.backup.account_code_lost':
+    'Lost the recovery code? It cannot be replaced, and without it no other computer can open the backups made so far. To start over, ask your provider for a new backup account. Then disconnect here and connect with the new one-time code.',
+  'ui.backup.p_joined_elsewhere':
+    'Another computer set up this vault first. Enter the recovery code from that computer. The code shown here does not count.',
+  'ui.backup.p_connect_code':
+    'This code was not accepted. Check it, or ask for a new one.',
+  'ui.backup.p_service':
+    'The service did not answer. Check the internet connection and try again.',
   'ui.phone_access.switch': 'Let paired phones connect to this computer',
   'ui.phone_access.unavailable': 'This server cannot serve phones.',
   'ui.phone_access.now_on': 'Phone access is on.',

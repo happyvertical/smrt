@@ -8,6 +8,7 @@ import PhoneAccessSettings from '../PhoneAccessSettings.svelte';
 import { serviceFormat } from '../service-client.js';
 
 const backup: BackupState = {
+  account: null,
   target: 'folder',
   folder: '/Volumes/Drive',
   schedule: 'daily',
@@ -77,6 +78,126 @@ describe('the panels of the local services', () => {
       'The recovery code was already confirmed.',
     );
     expect(container).not.toHaveTextContent('raw text');
+  });
+
+  it('offer the hosted service only where the product has one', async () => {
+    const title = 'Backup service';
+    const view = render(BackupSettings, { props: { initial: backup } });
+    expect(screen.queryByRole('heading', { name: title })).toBeNull();
+    view.unmount();
+
+    const alone = {
+      ...backup,
+      target: null,
+      folder: null,
+      code: null,
+      problem: null,
+    };
+    const { container } = render(BackupSettings, {
+      props: {
+        initial: {
+          ...alone,
+          account: { state: 'not_connected' as const, pending: false },
+        },
+      },
+    });
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+    // A credential, so an assistant on the page cannot read its field.
+    expect(
+      container.querySelector('[data-smrt-control="backup-account-code"]'),
+    ).toBeNull();
+    const user = userEvent.setup();
+    answer({ code: 'connect_code' }, 400);
+    await user.type(screen.getByLabelText('One-time code'), 'CODE-1');
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This code was not accepted.',
+    );
+
+    const connected = answer({
+      ...alone,
+      account: { state: 'connected', pending: false },
+      vaultOffered: true,
+    });
+    await user.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(
+      await screen.findByText('This computer is connected.'),
+    ).toBeVisible();
+    expect(connected.mock.calls[0]).toEqual([
+      '/api/shell/backup/account',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ code: 'CODE-1' }),
+      }),
+    ]);
+    expect(screen.getByLabelText('Back up to')).toHaveValue('vault');
+    expect(container).toHaveTextContent('It cannot be replaced');
+    await expectNoA11yViolations(container);
+
+    const gone = answer({
+      ...alone,
+      account: { state: 'not_connected', pending: false },
+    });
+    await user.click(screen.getByRole('button', { name: 'Disconnect…' }));
+    expect(gone).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByLabelText('One-time code')).toHaveValue('');
+    expect(gone.mock.calls[0]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+
+  it('finish a connection that was cut off without the code', async () => {
+    render(BackupSettings, {
+      props: {
+        initial: {
+          ...backup,
+          account: { state: 'not_connected', pending: true },
+        },
+      },
+    });
+    const fetcher = answer({
+      ...backup,
+      account: { state: 'not_included', pending: false },
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ body: '{}' });
+    expect(
+      await screen.findByText(/the plan does not include backup/),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    expect(fetcher.mock.calls[1]?.[1]).toMatchObject({ body: '{}' });
+  });
+
+  it('drop a code that lost to another computer’s', async () => {
+    render(BackupSettings, {
+      props: { initial: { ...backup, target: 'vault' } },
+    });
+    const user = userEvent.setup();
+    answer({ code: 'LOST-CODE' });
+    await user.click(
+      screen.getByRole('button', { name: 'Create a recovery code' }),
+    );
+    expect(await screen.findByText('LOST-CODE')).toBeVisible();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: unknown, init?: RequestInit) =>
+        init?.method === 'PUT'
+          ? Response.json({ code: 'joined_elsewhere' }, { status: 409 })
+          : Response.json({ ...backup, target: 'vault', code: 'enter' }),
+      ),
+    );
+    await user.type(
+      screen.getByLabelText('Type the code to confirm that you kept it'),
+      'LOST-CODE',
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(
+      await screen.findByLabelText('Recovery code', { selector: 'input' }),
+    ).toHaveValue('');
+    expect(screen.queryByText('LOST-CODE')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Another computer set up this vault first.',
+    );
   });
 
   it('keep the recovery code out of the controls an assistant can read', () => {

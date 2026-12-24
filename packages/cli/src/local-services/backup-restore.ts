@@ -34,14 +34,14 @@ import {
   type BackupPlace,
   type BackupProblem,
   backupCli,
+  backupKeyStore,
   changeBackupSettings,
 } from './backup-store.js';
 import {
-  backupKeyStore,
   openVault,
   snapshotKeys,
   type VaultService,
-  vaultServiceFromEnv,
+  vaultServiceAt,
 } from './backup-vault.js';
 
 /** The app-runtime's database file under the data root. */
@@ -257,8 +257,10 @@ export function restoreProblemOf(error: unknown): BackupProblem {
     case 'installation_mismatch':
       return 'other_computer';
     case 'credentials_unavailable':
+    case 'not_connected':
       return 'sign_in_needed';
     case 'entitlement_required':
+    case 'not_included':
     case 'subscription_lapsed':
     case 'retention_expired':
       return 'lapsed';
@@ -268,9 +270,11 @@ export function restoreProblemOf(error: unknown): BackupProblem {
       return 'restore_first';
     case 'lease_held':
     case 'publish_in_progress':
+    case 'records_conflict':
       return 'vault_busy';
     case 'unavailable':
     case 'relay_unavailable':
+    case 'rate_limited':
       return 'vault_unreachable';
     case 'chain_missing':
     case 'revoked_device':
@@ -280,6 +284,9 @@ export function restoreProblemOf(error: unknown): BackupProblem {
     case 'relay_inconsistent':
     case 'account_superseded':
     case 'account_mismatch':
+    case 'wrong_account':
+    case 'records_invalid':
+    case 'device_revoked':
     case 'unauthorized':
     case 'protocol':
     case 'integrity':
@@ -483,7 +490,7 @@ export async function settlePendingRestore(
                   place,
                   { ...request, source },
                   lock.instance,
-                  options.service ?? vaultServiceFromEnv(),
+                  options.service ?? vaultServiceAt(place),
                   options.rules,
                 );
         } catch (error) {

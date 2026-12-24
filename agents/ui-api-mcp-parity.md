@@ -37,6 +37,14 @@ a model-driven caller must never make for the owner.
   no memory or disk figures), so the assistant
   can explain why a model is unavailable.
 
+- **Credentials of Backup and Phone access** (app-shell and the cookbook host,
+  `@happyvertical/smrt-cli/local-services`): creating, confirming or typing the
+  recovery code, connecting to or disconnecting from the hosted service, and the
+  phone's pairing ticket are UI-only, through the owner's same-origin routes.
+  Tool arguments and results are kept in transcripts and sent to a model
+  provider. Everything else on both screens has a tool; `app_restorebackup` only
+  asks, and the owner approves.
+
 - **Cookbook owner approvals** (`template-sveltekit` `/approvals`, #6405):
   resolving an owner approval is UI-only. The decision goes through the one
   existing same-origin route `POST /api/assistant/approvals/:id/decide`

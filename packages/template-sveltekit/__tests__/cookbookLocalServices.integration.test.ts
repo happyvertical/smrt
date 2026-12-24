@@ -1,5 +1,6 @@
 // Backup, restore and phone access of a real cookbook host: the shared services
 // of smrt-cli over the host's own data, routes and start.
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, realpath, rm } from 'node:fs/promises';
 import { get } from 'node:https';
 import { type AddressInfo, createServer, Server } from 'node:net';
@@ -302,6 +303,51 @@ it('offers the same tools as the app shell, and only asks for a restore', async 
   expect(decided.approval.status).toBe('succeeded');
   expect((await tool('app_getbackup')).restore.prepared).not.toBeNull();
   expect((await tool('app_cancelrestore')).restore.prepared).toBeNull();
+});
+
+it('connects to the product’s hosted service only when the owner enters a code', async () => {
+  // Without the product's setting there is no such thing.
+  const plain = await open('no-service');
+  expect((await backupState(plain)).account).toBeNull();
+  await plain.close();
+  running.delete(plain);
+
+  const { publicKey } = generateKeyPairSync('ed25519');
+  const service = 'https://service.example';
+  vi.stubEnv(
+    'SMRT_APP_SHELL_SERVICE_ACCOUNT',
+    JSON.stringify({
+      origin: service,
+      entitlementKeys: {
+        'key-1': publicKey.export({ format: 'pem', type: 'spki' }).toString(),
+      },
+    }),
+  );
+  const asked = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () =>
+      Response.json({ error: 'enrolment_refused' }, { status: 403 }),
+    );
+  try {
+    const app = await open('service');
+    expect((await backupState(app)).account).toEqual({
+      state: 'not_connected',
+      pending: false,
+    });
+    expect(asked).not.toHaveBeenCalled();
+    const refused = await call(app, (host) => host.backup.account.POST, {
+      code: 'CODE-1',
+    });
+    expect([refused.status, (await refused.json()).code]).toEqual([
+      400,
+      'connect_code',
+    ]);
+    expect(asked.mock.calls.map(([url]) => String(url))).toEqual([
+      `${service}/account/v1/enrol`,
+    ]);
+  } finally {
+    asked.mockRestore();
+  }
 });
 
 it('refuses another kind of app’s data', () => {

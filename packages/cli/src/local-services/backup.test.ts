@@ -2,7 +2,7 @@
 // installations, real encrypted snapshots, the real vault relay, and the real
 // swap at the start of the app. The app shell's packed test
 // (`packed-start.test.ts`) runs the folder path against the built server.
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -30,6 +30,8 @@ import {
   recordedVaultWriterStatus,
   requireVaultRestore,
 } from '@happyvertical/smrt-app-runtime';
+import { signDeviceEntitlementSnapshot } from '@happyvertical/smrt-app-runtime/device-entitlements';
+import { createServiceAccountClient } from '@happyvertical/smrt-app-runtime/service-account';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BackupRefusal,
@@ -53,6 +55,7 @@ import {
 import {
   BACKUP_SETTINGS_FILENAME,
   type BackupPlace,
+  backupKeyStore,
   changeBackupSettings,
   readBackupSettings,
   readRecoveryCode,
@@ -238,6 +241,7 @@ describe('back up to a folder', () => {
   it('starts with nothing chosen, and says nothing about a vault', async () => {
     const service = serve(computer('one'));
     expect(await service.state(TENANT)).toEqual({
+      account: null,
       target: null,
       folder: null,
       schedule: 'daily',
@@ -1653,6 +1657,319 @@ describe('the request bodies', () => {
     expect((await readBackupSettings(place.stateRoot)).saved).toMatchObject({
       schedule: 'weekly',
       vaultGranted: true,
+    });
+  });
+});
+
+describe('the hosted service', () => {
+  const ORIGIN = 'https://service.example';
+  const issuer = generateKeyPairSync('ed25519');
+  let relay: Harness;
+  /** One-time codes and the account each of them opens. */
+  let codes: Map<string, string>;
+  let features: string[];
+  let records: Map<string, { value: string; revision: number }>;
+  let sent: string[];
+  let down: boolean;
+  /** Runs once, before the next records are published. */
+  let meanwhile: (() => Promise<unknown>) | undefined;
+
+  beforeEach(async () => {
+    relay = await createHarness({
+      entitled: ['acct-a', 'acct-b'],
+      policy: {
+        quota: { maxBytes: 50_000_000, maxSnapshots: 20 },
+        retention: { keepLast: 10, keepWithinMs: 0 },
+        limits: {
+          maxChunkBytes: 8 * 1024 * 1024,
+          uploadTtlMs: 60_000,
+          maxClockSkewMs: 30_000,
+          leaseTtlMs: 30_000,
+        },
+      },
+    });
+    codes = new Map([
+      ['CODE-1', 'acct-a'],
+      ['CODE-2', 'acct-a'],
+      ['CODE-3', 'acct-a'],
+      ['CODE-NEW', 'acct-b'],
+    ]);
+    features = [BACKUP_VAULT_FEATURE];
+    records = new Map();
+    sent = [];
+    down = false;
+    meanwhile = undefined;
+  });
+  afterEach(() => relay.close());
+
+  /** The account service's contract; the relay checks the signatures. */
+  const account = (async (input, init) => {
+    const { pathname } = new URL(String(input));
+    const headers = new Headers(init?.headers);
+    const method = init?.method ?? 'GET';
+    sent.push(`${method} ${pathname}`);
+    if (down) throw new TypeError('fetch failed');
+    const body = init?.body
+      ? JSON.parse(Buffer.from(init.body as Uint8Array).toString('utf8'))
+      : {};
+    if (pathname === '/account/v1/enrol') {
+      const accountId = codes.get(body.code);
+      if (!accountId)
+        return Response.json({ error: 'enrolment_refused' }, { status: 403 });
+      codes.delete(body.code);
+      await registerDevice(relay, { accountId, ...body });
+      return Response.json(
+        {
+          accountId,
+          deviceId: body.deviceId,
+          vaultUrl: ORIGIN,
+          entitlementKeyId: 'key-1',
+        },
+        { status: 201 },
+      );
+    }
+    const accountId = headers.get('x-vault-account') as string;
+    if (pathname === '/account/v1/entitlements')
+      return Response.json(
+        signDeviceEntitlementSnapshot(
+          {
+            accountId,
+            deviceId: headers.get('x-vault-device') as string,
+            featureKeys: features,
+            issuedAt: Date.now(),
+            expiresAt: Date.now() + 86_400_000,
+            keyId: 'key-1',
+          },
+          issuer.privateKey,
+        ),
+      );
+    if (method === 'PUT') {
+      const other = meanwhile;
+      meanwhile = undefined;
+      await other?.();
+    }
+    const held = records.get(accountId);
+    if (method === 'GET')
+      return held
+        ? Response.json({
+            records: JSON.parse(held.value),
+            revision: held.revision,
+          })
+        : Response.json({ error: 'no_records' }, { status: 404 });
+    const value = JSON.stringify(body.records);
+    if (held?.value === value)
+      return Response.json({ revision: held.revision });
+    if (body.baseRevision !== (held?.revision ?? 0))
+      return Response.json({ error: 'records_conflict' }, { status: 409 });
+    records.set(accountId, { value, revision: body.baseRevision + 1 });
+    return Response.json({ revision: body.baseRevision + 1 });
+  }) as typeof fetch;
+
+  /** One computer with the app: the real client, as the host wires it. */
+  async function open(name: string) {
+    const place = computer(name);
+    await boot(place);
+    const client = createServiceAccountClient({
+      origin: ORIGIN,
+      trustedKeys: {
+        'key-1': issuer.publicKey
+          .export({ format: 'pem', type: 'spki' })
+          .toString(),
+      },
+      keyStore: backupKeyStore(place),
+      stateDirectory: place.stateRoot,
+      fetch: account,
+    });
+    const vault: VaultService = {
+      url: RELAY,
+      host: {
+        ...client,
+        fetch: (async (input, init) => {
+          relay.clock.now = Date.now();
+          return relay.relay.handle(
+            new Request(String(input), init as RequestInit),
+          );
+        }) as typeof fetch,
+      },
+    };
+    const reopen = () =>
+      serve(place, {
+        vault,
+        account: () => client,
+        granted: async () =>
+          (await client.status(BACKUP_VAULT_FEATURE)).state === 'connected',
+        writerStatus: async () => recordedVaultWriterStatus(place.stateRoot),
+        leave: async () => leaveVaultAccount({ stateRoot: place.stateRoot }),
+      });
+    return { place, vault, service: reopen(), reopen };
+  }
+  const connected = async (name: string, code: string) => {
+    const one = await open(name);
+    await one.service.connect(TENANT, code);
+    await one.service.update(TENANT, { target: 'vault' });
+    return one;
+  };
+
+  it('sends nothing until a code is entered, and says what the service answered', async () => {
+    const { service } = await open('one');
+    expect(await service.state(TENANT)).toMatchObject({
+      account: { state: 'not_connected', pending: false },
+      vaultOffered: false,
+      restore: { vault: null },
+    });
+    await service.tick();
+    expect(sent).toEqual([]);
+
+    await expect(service.connect(TENANT, 'CODE-X')).rejects.toEqual(
+      refusal('connect_code'),
+    );
+    down = true;
+    await expect(service.connect(TENANT, 'CODE-1')).rejects.toEqual(
+      refusal('service_unreachable'),
+    );
+    expect((await service.state(TENANT)).account).toEqual({
+      state: 'not_connected',
+      pending: true,
+    });
+    down = false;
+    features = [];
+    // Finished without the code; the plan has no backup yet.
+    expect(await service.connect(TENANT)).toMatchObject({
+      account: { state: 'not_included', pending: false },
+      vaultOffered: false,
+      // Restores outlive the plan.
+      restore: { vault: { needsCode: true } },
+    });
+    features = [BACKUP_VAULT_FEATURE];
+    expect(await service.connect(TENANT)).toMatchObject({
+      account: { state: 'connected' },
+      vaultOffered: true,
+    });
+    sent = [];
+    expect(await service.disconnect(TENANT)).toMatchObject({
+      account: { state: 'not_connected' },
+      vaultOffered: false,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('lets two computers join at once', async () => {
+    const first = await connected('one', 'CODE-1');
+    const { code } = await first.service.createCode(TENANT);
+    await first.service.confirmCode(TENANT, code);
+    await settled(first.service);
+    const second = await connected('two', 'CODE-2');
+    const third = await connected('three', 'CODE-3');
+
+    meanwhile = () => second.service.confirmCode(TENANT, code);
+    expect(await third.service.confirmCode(TENANT, code)).toMatchObject({
+      code: 'kept',
+    });
+    expect((await second.service.state(TENANT)).code).toBe('kept');
+    // Everybody is in the account, and the last to join can restore.
+    const { value } = records.get('acct-a') as { value: string };
+    expect(JSON.parse(value).head.devices).toHaveLength(3);
+    expect(
+      (
+        await third.service.prepareRestore(TENANT, {
+          source: 'vault',
+          originRetired: true,
+        })
+      ).restore.prepared,
+    ).not.toBeNull();
+  });
+
+  it('gives the computer that sets the vault up second a way in', async () => {
+    const first = await connected('one', 'CODE-1');
+    const second = await connected('two', 'CODE-2');
+    const { code } = await first.service.createCode(TENANT);
+    const { code: lost } = await second.service.createCode(TENANT);
+    meanwhile = () => first.service.confirmCode(TENANT, code);
+    await expect(second.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('joined_elsewhere'),
+    );
+    await settled(first.service);
+    expect((await second.service.state(TENANT)).code).toBe('enter');
+    await expect(second.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('code_wrong'),
+    );
+    expect(await second.service.confirmCode(TENANT, code)).toMatchObject({
+      code: 'kept',
+    });
+  });
+
+  it('starts over with a new account after the recovery code was lost', async () => {
+    const { service, place } = await connected('one', 'CODE-1');
+    write(place, 'mine');
+    const { code: lost } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, lost);
+    expect(await settled(service)).toMatchObject({ problem: null });
+    const other = await connected('two', 'CODE-2');
+    await other.service.prepareRestore(TENANT, {
+      source: 'vault',
+      code: lost,
+      originRetired: true,
+    });
+    await other.service.close();
+    await boot(other.place, other.vault);
+    other.service = other.reopen();
+
+    process.env.SMRT_DATA_DIR = place.dataRoot;
+    // Long in use: a new account takes no such high first number.
+    await changeBackupSettings(place.stateRoot, ({ sequences }) => ({
+      sequences: { ...sequences, vault: '5000' },
+    }));
+    await service.disconnect(TENANT);
+    expect(await service.connect(TENANT, 'CODE-NEW')).toMatchObject({
+      target: 'vault',
+      code: 'create',
+      last: null,
+      vault: { chain: 'unfollowed', writable: true },
+    });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect(await settled(service)).toMatchObject({
+      problem: null,
+      code: 'kept',
+      last: { target: 'vault' },
+      vault: { chain: 'followed' },
+    });
+
+    // The other computer of the lost account comes along, data and all.
+    await other.service.disconnect(TENANT);
+    codes.set('CODE-NEW-2', 'acct-b');
+    expect(await other.service.connect(TENANT, 'CODE-NEW-2')).toMatchObject({
+      code: 'enter',
+    });
+    await expect(other.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('code_wrong'),
+    );
+    await other.service.confirmCode(TENANT, code);
+    expect(await settled(other.service)).toMatchObject({
+      code: 'kept',
+      vault: { writable: false, action: 'restore-first' },
+    });
+    await other.service.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await other.service.close();
+    await boot(other.place, other.vault);
+    expect(note(other.place)).toBe('mine');
+  });
+
+  it('goes on with the same account after it was disconnected', async () => {
+    const { service } = await connected('one', 'CODE-1');
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    await settled(service);
+    await service.disconnect(TENANT);
+    await service.connect(TENANT, 'CODE-2');
+    await service.run(TENANT);
+    expect(await settled(service)).toMatchObject({
+      code: 'kept',
+      problem: null,
+      vault: { writable: true },
     });
   });
 });

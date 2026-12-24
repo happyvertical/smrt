@@ -18,6 +18,7 @@ vi.mock('@happyvertical/smrt-svelte/app', () => ({
 
 const CODE = 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH';
 const base: BackupState = {
+  account: null,
   target: null,
   folder: null,
   schedule: 'daily',

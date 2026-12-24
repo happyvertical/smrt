@@ -154,6 +154,7 @@ export type {
   PhoneAccessRelayStatus,
   PhoneAccessState,
   RestoreResult,
+  ServiceAccountView,
 } from './local-services.js';
 export type {
   ModuleComponentType,

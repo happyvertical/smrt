@@ -361,7 +361,11 @@ hours. Nothing here expires, signs the person out or stops the app.
   `restore.vault` is then not null, and `needsCode` says whether the recovery
   code must be typed.
 
-The product's server code installs the account host before the shell starts. It
+A product with a hosted service names it in `smrt-desktop.json`
+(`serviceAccount`, see the smrt-desktop README) and installs nothing: the page
+then has a **Backup service** part, where the owner connects this computer with a
+one-time code, and nothing is sent before that. A product without that field may
+bring its own account host: its server code installs it before the shell starts. It
 signs relay requests as this device and keeps the account's public records (they
 open nothing without the recovery code):
 
@@ -388,14 +392,14 @@ Saved API keys are sealed with a key outside the data root: after a restore on
 another computer, enter them again.
 
 `problem.code` and the refusal codes are `BackupRefusalCode` in
-`src/lib/server/backup.ts`. MCP tools with the same effect: `app_getbackup`,
+`@happyvertical/smrt-types`. MCP tools with the same effect: `app_getbackup`,
 `app_setbackup`, `app_runbackup`, `app_findbackups`, `app_restorebackup` and
 `app_cancelrestore`. `app_restorebackup` only asks: it answers
 `pending_approval`, and the restore is prepared when the owner approves it under
 **Approvals** (on a computer that is read-only because it must restore first,
 restore in Settings). A bearer client needs the `backup.customize` permission; the
-assistant has none of them. No tool creates, shows, confirms or takes a recovery
-code: it opens every backup, and tool arguments and results are kept in
+assistant has none of them. No tool connects to the backup service, or creates,
+shows, confirms or takes a recovery code: it opens every backup, and tool arguments and results are kept in
 transcripts and sent to a model provider.
 
 ### Phone access

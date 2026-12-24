@@ -36,7 +36,27 @@ export interface RestoreResult {
   previous: string | null;
 }
 
+/** This computer's place at the product's hosted service. */
+export interface ServiceAccountView {
+  /**
+   * `not_included`: connected, but the plan has no backup. `unreachable`: no
+   * valid answer about the plan to go by. `refused`: the service does not know
+   * this computer any more. `unreadable`: its key here cannot be read.
+   */
+  state:
+    | 'not_connected'
+    | 'connected'
+    | 'not_included'
+    | 'unreachable'
+    | 'refused'
+    | 'unreadable';
+  /** Connecting was cut off; it can be finished without the code. */
+  pending: boolean;
+}
+
 export interface BackupState {
+  /** Null unless the product has a hosted service. */
+  account: ServiceAccountView | null;
   target: BackupTargetId | null;
   folder: string | null;
   schedule: BackupSchedule;
@@ -91,6 +111,11 @@ export type BackupRefusalCode =
   | 'code_exists'
   | 'code_needed'
   | 'code_wrong'
+  /** Another computer set the vault up first; its recovery code counts. */
+  | 'joined_elsewhere'
+  /** The service refused the one-time code. */
+  | 'connect_code'
+  | 'service_unreachable'
   | 'not_saved';
 
 export interface FoundBackups {

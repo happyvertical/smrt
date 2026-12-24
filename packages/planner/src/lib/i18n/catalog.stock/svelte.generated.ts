@@ -465,6 +465,98 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Restore it even though it cannot be proven to be the latest',
     },
     {
+      key: 'ui.backup.account_check',
+      locale: 'en',
+      template: 'Check again',
+    },
+    {
+      key: 'ui.backup.account_code',
+      locale: 'en',
+      template: 'One-time code',
+    },
+    {
+      key: 'ui.backup.account_code_lost',
+      locale: 'en',
+      template:
+        'Lost the recovery code? It cannot be replaced, and without it no other computer can open the backups made so far. To start over, ask your provider for a new backup account. Then disconnect here and connect with the new one-time code.',
+    },
+    {
+      key: 'ui.backup.account_connect',
+      locale: 'en',
+      template: 'Connect',
+    },
+    {
+      key: 'ui.backup.account_connected',
+      locale: 'en',
+      template: 'This computer is connected.',
+    },
+    {
+      key: 'ui.backup.account_cut_off',
+      locale: 'en',
+      template: 'Connecting was cut off. Try again; you need no new code.',
+    },
+    {
+      key: 'ui.backup.account_disconnect',
+      locale: 'en',
+      template: 'Disconnect…',
+    },
+    {
+      key: 'ui.backup.account_disconnect_body',
+      locale: 'en',
+      template:
+        'This computer stops backing up to the vault. To connect again you need a new code. Your data, the backups in the vault and your plan stay as they are.',
+    },
+    {
+      key: 'ui.backup.account_disconnect_confirm',
+      locale: 'en',
+      template: 'Disconnect this computer?',
+    },
+    {
+      key: 'ui.backup.account_disconnect_do',
+      locale: 'en',
+      template: 'Disconnect',
+    },
+    {
+      key: 'ui.backup.account_not_included',
+      locale: 'en',
+      template:
+        'This computer is connected, but the plan does not include backup.',
+    },
+    {
+      key: 'ui.backup.account_refused',
+      locale: 'en',
+      template:
+        'The service no longer knows this computer. Disconnect, then connect with a new code.',
+    },
+    {
+      key: 'ui.backup.account_retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'ui.backup.account_title',
+      locale: 'en',
+      template: 'Backup service',
+    },
+    {
+      key: 'ui.backup.account_unreachable',
+      locale: 'en',
+      template:
+        'This computer is connected, but the service does not answer. The app asks again by itself.',
+    },
+    {
+      key: 'ui.backup.account_unreadable',
+      locale: 'en',
+      template:
+        'The key for this connection could not be read. Close the app and open it again.',
+    },
+    {
+      key: 'ui.backup.account_why',
+      locale: 'en',
+      template:
+        'With a plan, this app can also back up to the vault, an encrypted store on the internet. Enter the one-time code you were given. Until then nothing is sent.',
+    },
+    {
       key: 'ui.backup.action_leave',
       locale: 'en',
       template:
@@ -660,6 +752,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'This recovery code does not match. Check it and try again.',
     },
     {
+      key: 'ui.backup.p_connect_code',
+      locale: 'en',
+      template: 'This code was not accepted. Check it, or ask for a new one.',
+    },
+    {
       key: 'ui.backup.p_damaged',
       locale: 'en',
       template: 'This backup is damaged or incomplete. Choose another one.',
@@ -675,6 +772,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_joined_elsewhere',
+      locale: 'en',
+      template:
+        'Another computer set up this vault first. Enter the recovery code from that computer. The code shown here does not count.',
     },
     {
       key: 'ui.backup.p_mismatch',
@@ -726,6 +829,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_service',
+      locale: 'en',
+      template:
+        'The service did not answer. Check the internet connection and try again.',
     },
     {
       key: 'ui.backup.p_settings',
@@ -7221,6 +7330,99 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Restaurarla aunque no se pueda demostrar que es la última',
     },
     {
+      key: 'ui.backup.account_check',
+      locale: 'es',
+      template: 'Comprobar de nuevo',
+    },
+    {
+      key: 'ui.backup.account_code',
+      locale: 'es',
+      template: 'Código de un solo uso',
+    },
+    {
+      key: 'ui.backup.account_code_lost',
+      locale: 'es',
+      template:
+        '¿Perdiste el código de recuperación? No se puede reemplazar, y sin él ningún otro ordenador puede abrir las copias hechas hasta ahora. Para empezar de nuevo, pide a tu proveedor una cuenta de copias nueva. Después desconecta aquí y conecta con el nuevo código de un solo uso.',
+    },
+    {
+      key: 'ui.backup.account_connect',
+      locale: 'es',
+      template: 'Conectar',
+    },
+    {
+      key: 'ui.backup.account_connected',
+      locale: 'es',
+      template: 'Este ordenador está conectado.',
+    },
+    {
+      key: 'ui.backup.account_cut_off',
+      locale: 'es',
+      template:
+        'La conexión se interrumpió. Inténtalo de nuevo; no necesitas otro código.',
+    },
+    {
+      key: 'ui.backup.account_disconnect',
+      locale: 'es',
+      template: 'Desconectar…',
+    },
+    {
+      key: 'ui.backup.account_disconnect_body',
+      locale: 'es',
+      template:
+        'Este ordenador deja de guardar copias en la bóveda. Para conectarlo de nuevo necesitas un código nuevo. Tus datos, las copias de la bóveda y tu plan no cambian.',
+    },
+    {
+      key: 'ui.backup.account_disconnect_confirm',
+      locale: 'es',
+      template: '¿Desconectar este ordenador?',
+    },
+    {
+      key: 'ui.backup.account_disconnect_do',
+      locale: 'es',
+      template: 'Desconectar',
+    },
+    {
+      key: 'ui.backup.account_not_included',
+      locale: 'es',
+      template:
+        'Este ordenador está conectado, pero el plan no incluye copias de seguridad.',
+    },
+    {
+      key: 'ui.backup.account_refused',
+      locale: 'es',
+      template:
+        'El servicio ya no reconoce este ordenador. Desconéctalo y vuelve a conectarlo con un código nuevo.',
+    },
+    {
+      key: 'ui.backup.account_retry',
+      locale: 'es',
+      template: 'Intentar de nuevo',
+    },
+    {
+      key: 'ui.backup.account_title',
+      locale: 'es',
+      template: 'Servicio de copias',
+    },
+    {
+      key: 'ui.backup.account_unreachable',
+      locale: 'es',
+      template:
+        'Este ordenador está conectado, pero el servicio no responde. La app vuelve a preguntar por sí sola.',
+    },
+    {
+      key: 'ui.backup.account_unreadable',
+      locale: 'es',
+      template:
+        'No se pudo leer la clave de esta conexión. Cierra la app y ábrela de nuevo.',
+    },
+    {
+      key: 'ui.backup.account_why',
+      locale: 'es',
+      template:
+        'Con un plan, esta app también puede guardar copias en la bóveda, un almacén cifrado en internet. Introduce el código de un solo uso que recibiste. Hasta entonces no se envía nada.',
+    },
+    {
       key: 'ui.backup.action_leave',
       locale: 'es',
       template:
@@ -7418,6 +7620,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Este código de recuperación no coincide. Revísalo e inténtalo de nuevo.',
     },
     {
+      key: 'ui.backup.p_connect_code',
+      locale: 'es',
+      template: 'Este código no fue aceptado. Revísalo o pide uno nuevo.',
+    },
+    {
       key: 'ui.backup.p_damaged',
       locale: 'es',
       template: 'Esta copia está dañada o incompleta. Elige otra.',
@@ -7433,6 +7640,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
+    },
+    {
+      key: 'ui.backup.p_joined_elsewhere',
+      locale: 'es',
+      template:
+        'Otro ordenador configuró antes esta bóveda. Introduce el código de recuperación de ese ordenador. El código que se mostró aquí no sirve.',
     },
     {
       key: 'ui.backup.p_mismatch',
@@ -7484,6 +7697,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
+    },
+    {
+      key: 'ui.backup.p_service',
+      locale: 'es',
+      template:
+        'El servicio no respondió. Revisa la conexión a internet e inténtalo de nuevo.',
     },
     {
       key: 'ui.backup.p_settings',

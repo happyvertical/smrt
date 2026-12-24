@@ -14,10 +14,12 @@ import {
   removeStaleRestoreSiblings,
   requireVaultRestore,
   resolveLocalRuntimePaths,
+  switchVaultAccount,
   type VaultWriterStatus,
   vaultChainStatus,
   withOperationLock,
 } from '@happyvertical/smrt-app-runtime';
+import type { ServiceAccountClient } from '@happyvertical/smrt-app-runtime/service-account';
 import type {
   VaultKeyLifecycle,
   VaultKeyStore,
@@ -26,6 +28,7 @@ import type {
   BackupRefusalCode,
   BackupState,
   FoundBackups,
+  ServiceAccountView,
 } from '@happyvertical/smrt-types';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import type { SnapshotKeyProvider } from '../app/index.js';
@@ -50,8 +53,10 @@ import {
   type BackupTargetId,
   backupCli,
   backupContext,
+  backupKeyStore,
   changeBackupSettings,
   configureTarget,
+  decodeRecord,
   findBackupSets,
   isFolder,
   isSchedule,
@@ -68,14 +73,13 @@ import {
 } from './backup-store.js';
 import {
   accountLifecycle,
-  backupKeyStore,
   type OpenVault,
   openVault,
   registeredEntitlements,
   snapshotKeys,
   VAULT_TARGET,
   type VaultService,
-  vaultServiceFromEnv,
+  vaultServiceAt,
 } from './backup-vault.js';
 import { BACKUP_VAULT_FEATURE } from './feature-grants.js';
 import {
@@ -86,6 +90,8 @@ import {
   mayUseServiceTools,
   serviceJson,
 } from './refusal.js';
+import { closeServiceAccount, localServiceAccount } from './service-account.js';
+import type { VaultAccountRecords } from './vault-backup-host.js';
 import {
   followChosenVault,
   leaveVault,
@@ -123,6 +129,12 @@ const REFUSALS: Record<BackupRefusalCode, [number, string]> = {
   no_target: [409, 'Choose where to back up first.'],
   vault_not_offered: [409, 'The vault is not available for this app.'],
   code_not_kept: [409, 'The owner must create and confirm the recovery code.'],
+  joined_elsewhere: [
+    409,
+    'Another computer set the vault up first. Enter its recovery code.',
+  ],
+  connect_code: [400, 'The service did not accept this code.'],
+  service_unreachable: [503, 'The service did not answer.'],
   code_exists: [409, 'The recovery code was already created and confirmed.'],
   code_needed: [409, 'These backups need their recovery code.'],
   code_wrong: [400, 'This recovery code does not open the backups.'],
@@ -196,6 +208,16 @@ export function parseBackupChanges(
   return body as BackupChanges;
 }
 
+/** The one-time code, or undefined to go on without one. */
+export function parseConnect(
+  body: Record<string, unknown>,
+): string | undefined {
+  only(body, ['code']);
+  if (!['undefined', 'string'].includes(typeof body.code))
+    throw new BackupRefusal('invalid');
+  return body.code as string | undefined;
+}
+
 export interface RestoreChoice {
   source: BackupTargetId;
   /** Folder: where the backups are, one of its sets and one snapshot of it. */
@@ -225,6 +247,18 @@ export function parseRestoreChoice(
   return body as unknown as RestoreChoice;
 }
 
+/** What the Connect step asks of the client. */
+export type ServiceAccount = Pick<
+  ServiceAccountClient,
+  | 'disconnect'
+  | 'enrol'
+  | 'refresh'
+  | 'resumeEnrolment'
+  | 'signer'
+  | 'start'
+  | 'status'
+>;
+
 export interface BackupServiceOptions {
   place: BackupPlace;
   /**
@@ -232,6 +266,8 @@ export interface BackupServiceOptions {
    * function is asked on every use, for an account that is connected later.
    */
   vault?: VaultService | (() => VaultService | undefined);
+  /** The product's hosted service; none: it is never mentioned. */
+  account?: () => ServiceAccount | undefined;
   /** The installation's tenant, for a backup that nobody asked for. */
   tenantId?: () => Promise<string | null>;
   /** Whether the plan includes the vault; undefined: the last answer stands. */
@@ -267,6 +303,13 @@ export interface BackupService {
   /** The typed code proves that it was kept; the first backup then starts. */
   confirmCode(tenantId: string, typed: unknown): Promise<BackupState>;
   look(folder: string): Promise<FoundBackups>;
+  /**
+   * Connect this computer to the hosted service with a one-time code. Without
+   * one: finish a try that was cut off, or ask about the plan again.
+   */
+  connect(tenantId: string, code?: string): Promise<BackupState>;
+  /** Forget the service here. Its backups and the plan stay there. */
+  disconnect(tenantId: string): Promise<BackupState>;
   prepareRestore(tenantId: string, choice: RestoreChoice): Promise<BackupState>;
   cancelRestore(tenantId: string): Promise<BackupState>;
   /** Resolves when nothing is running any more. Starts nothing new. */
@@ -549,24 +592,24 @@ export function createBackupService(
     follows: boolean,
   ): Promise<BackupAccount | false> {
     const open = await vaultNow();
-    const records = await joining(open);
-    if (!records) throw new BackupRefusal('no_backups');
     const { accountId, deviceId } = open.signer;
-    // Already a device of it when an earlier try was cut off.
-    const held = await open.lifecycle.status();
-    const lifecycle = held
-      ? (await opens(open.lifecycle, typed)) && open.lifecycle
-      : await openAccount(
-          accountKeyStore(store, 'vault', accountId),
-          { accountId, deviceId },
-          records,
-          typed,
+    for (let left = JOIN_ATTEMPTS; ; left -= 1) {
+      const records = await joining(open);
+      if (!records) throw new BackupRefusal('no_backups');
+      const lifecycle = await takePlace(open, records, typed);
+      if (!lifecycle) return false;
+      try {
+        await (vault() as VaultService).host.publishRecords(
+          accountId,
+          await accountRecords(lifecycle),
         );
-    if (!lifecycle) return false;
-    await (vault() as VaultService).host.publishRecords(
-      accountId,
-      await accountRecords(lifecycle),
-    );
+        break;
+      } catch (error) {
+        // Another computer joined in between: join what it published.
+        if (!isRecordsConflict(error) || left <= 1) throw error;
+      }
+    }
+    await switchTo(open, typed, follows);
     const { snapshot } = await open.restore.snapshots.latest();
     if (
       follows &&
@@ -575,6 +618,63 @@ export function createBackupService(
     )
       requireVaultRestore(stateRoot, accountId);
     return { accountId, deviceId, confirmed: true };
+  }
+
+  /**
+   * This computer's keys in an account as the service holds it. Only for one
+   * that did not confirm a code yet, so nothing was sealed here.
+   */
+  async function takePlace(
+    open: OpenVault,
+    records: VaultAccountRecords,
+    typed: string,
+  ): Promise<VaultKeyLifecycle | false> {
+    const { lifecycle, signer } = open;
+    const held = await lifecycle.status();
+    if (held) {
+      const own = held.devices.find((one) => one.deviceId === held.deviceId);
+      const known = records.head.devices.some(
+        (one) =>
+          one.deviceId === own?.deviceId && one.publicKey === own.publicKey,
+      );
+      if (known) {
+        // An earlier try that was cut off after it was published.
+        await lifecycle.acceptAccountHead(
+          records.head,
+          decodeRecord(records.authorityRecord),
+        );
+        return (await opens(lifecycle, typed)) && lifecycle;
+      }
+    }
+    const { accountId, deviceId } = signer;
+    const items = accountKeyStore(store, 'vault', accountId);
+    // A place, or a whole account, that lost to what was published: nobody
+    // else ever saw it, and it cannot be published over the other any more.
+    if (held) for (const name of UNCONFIRMED_ITEMS) await items.delete(name);
+    return openAccount(items, { accountId, deviceId }, records, typed);
+  }
+
+  /** Leave the history of another account behind, if this computer has one. */
+  async function switchTo(
+    { lifecycle, restore, signer }: OpenVault,
+    recoverySecret: string,
+    backsUp: boolean,
+  ): Promise<void> {
+    const from = readVaultSyncRecord(stateRoot)?.accountId;
+    if (!from || from === signer.accountId) return;
+    await withOperationLock(stateRoot, 'backup', ({ instance }) =>
+      switchVaultAccount({
+        stateRoot,
+        lifecycle,
+        from,
+        to: signer.accountId,
+        lease: restore.lease,
+        role: 'joined',
+        recoverySecret,
+        backsUp,
+        operationInstance: instance,
+      }),
+    );
   }
 
   async function opens(lifecycle: VaultKeyLifecycle, code: string) {
@@ -690,11 +790,12 @@ export function createBackupService(
 
   async function prepareVault(choice: RestoreChoice): Promise<RestoreRequest> {
     const open = await vaultNow();
-    if (!(await open.lifecycle.status())) {
+    const { saved } = await read();
+    const held = saved.accounts.vault;
+    if (!held?.confirmed || held.accountId !== open.signer.accountId) {
       // A new computer: the code makes it a device of the account.
       if (choice.code === undefined) throw new BackupRefusal('code_needed');
       const code = readRecoveryCode(choice.code);
-      const { saved } = await read();
       const follows = (saved.target ?? 'vault') === 'vault';
       const account = code && (await joinVault(code, follows));
       if (!account) throw new BackupRefusal('code_wrong');
@@ -751,6 +852,77 @@ export function createBackupService(
     };
   }
 
+  // ---------- the hosted service
+
+  async function accountView(): Promise<ServiceAccountView | null> {
+    const account = options.account?.();
+    if (!account) return null;
+    try {
+      const { state, enrolmentPending, problem } =
+        await account.status(BACKUP_VAULT_FEATURE);
+      return {
+        state:
+          state === 'unreachable' && problem === 'unauthorized'
+            ? 'refused'
+            : state,
+        pending: enrolmentPending,
+      };
+    } catch {
+      return { state: 'unreadable', pending: false };
+    }
+  }
+
+  /**
+   * Another account than before is a vault of its own: with its own recovery
+   * code, and with no history here. The old account's keys stay on this
+   * computer.
+   */
+  async function settleAccount(): Promise<void> {
+    const signer = await options.account?.()?.signer();
+    const { saved, damaged } = await read();
+    const held = saved.accounts.vault;
+    if (!signer || damaged || !held || held.accountId === signer.accountId)
+      return;
+    await options.leave?.();
+    await save(
+      ({ accounts: { vault: _old, ...accounts }, last, sequences }) => ({
+        accounts,
+        // Numbers start again with an account (the relay refuses a high first
+        // one), and go on if this computer ever comes back to the old one.
+        sequences: {
+          ...sequences,
+          [`vault:${held.accountId}`]: sequences.vault ?? '0',
+          vault: sequences[`vault:${signer.accountId}`] ?? '0',
+        },
+        last: last?.target === 'vault' ? null : last,
+        failure: null,
+      }),
+    );
+  }
+
+  function accountRefusal(error: unknown): never {
+    const code = (error as { code?: unknown } | null)?.code;
+    switch (code) {
+      case 'invalid_code':
+      case 'code_refused':
+        throw new BackupRefusal('connect_code');
+      case 'busy':
+        throw new BackupRefusal('busy');
+      case 'unavailable':
+      case 'rate_limited':
+        throw new BackupRefusal('service_unreachable');
+      default:
+        warn('The hosted service could not be connected');
+        throw new BackupRefusal('failed');
+    }
+  }
+
+  const accountNow = (): ServiceAccount => {
+    const account = options.account?.();
+    if (!account) throw new BackupRefusal('vault_not_offered');
+    return account;
+  };
+
   // ---------- state
 
   async function stateNow(offered: boolean): Promise<BackupState> {
@@ -760,9 +932,18 @@ export function createBackupService(
     const writer = await options.writerStatus?.();
     // Whatever the target is: a refusal is never left without its way out.
     const concerned = saved.target === 'vault' || writer?.writable === false;
-    const chain = concerned ? vaultChainStatus(stateRoot) : null;
+    const recorded = concerned ? vaultChainStatus(stateRoot) : null;
+    // An account this computer left has no part in the one it is on now.
+    const chain =
+      recorded?.accountId &&
+      recorded.accountId !== saved.accounts.vault?.accountId
+        ? { ...recorded, state: 'unfollowed' as const, head: null }
+        : recorded;
     const enrolled = saved.accounts.vault?.confirmed === true;
+    const account = await accountView();
+    const joined = account !== null && account.state !== 'not_connected';
     return {
+      account,
       target: saved.target,
       folder: saved.folder,
       schedule: saved.schedule,
@@ -796,7 +977,7 @@ export function createBackupService(
         },
         result: saved.restored,
         vault:
-          vault() && (offered || concerned || enrolled)
+          vault() && (offered || concerned || enrolled || joined)
             ? { needsCode: !enrolled }
             : null,
       },
@@ -831,6 +1012,9 @@ export function createBackupService(
       timer = setInterval(() => void service.tick(), TICK_MS);
       timer.unref?.();
       void (async () => {
+        // The plan first: the backup that is due asks for it.
+        options.account?.()?.start();
+        await settleAccount().catch(() => undefined);
         // A copy that a crash left behind; a prepared restore keeps its own.
         if ((await readRestoreRequest(stateRoot)) === null)
           removeStaleRestoreSiblings(place.dataRoot);
@@ -969,10 +1153,19 @@ export function createBackupService(
           };
           // Published only now: an account nobody can recover never appears.
           if (kept && target === 'vault')
-            await (vault() as VaultService).host.publishRecords(
-              account.accountId,
-              await accountRecords(lifecycle),
-            );
+            await (vault() as VaultService).host
+              .publishRecords(
+                account.accountId,
+                await accountRecords(lifecycle),
+              )
+              .catch((error: unknown) => {
+                // From here on the code to enter is the other computer's.
+                throw isRecordsConflict(error)
+                  ? new BackupRefusal('joined_elsewhere')
+                  : error;
+              });
+          if (kept && target === 'vault')
+            await switchTo(await vaultNow(), code, true);
         }
         if (!kept) throw new BackupRefusal('code_wrong');
         await save(({ accounts }) => ({
@@ -1000,6 +1193,20 @@ export function createBackupService(
           })),
         ),
       })),
+
+    connect: (tenantId, code) =>
+      act(tenantId, async () => {
+        const account = accountNow();
+        const { state: now } = await account.status().catch(accountRefusal);
+        if (now !== 'not_connected') await account.refresh();
+        else if (code === undefined)
+          await account.resumeEnrolment().catch(accountRefusal);
+        else await account.enrol(code).catch(accountRefusal);
+        await settleAccount();
+      }),
+
+    disconnect: (tenantId) =>
+      act(tenantId, () => accountNow().disconnect().catch(accountRefusal)),
 
     async prepareRestore(tenantId, choice) {
       const result = await act(tenantId, async () => {
@@ -1030,6 +1237,12 @@ export function createBackupService(
   };
   return service;
 }
+
+/** Tries to join while other computers join too. */
+const JOIN_ATTEMPTS = 5;
+
+const isRecordsConflict = (error: unknown): boolean =>
+  (error as { code?: unknown } | null)?.code === 'records_conflict';
 
 /** What `initializeAccount` writes; the lifecycle refuses to replace it. */
 const UNCONFIRMED_ITEMS = ['registry', 'device-secret', 'authority'];
@@ -1154,7 +1367,8 @@ export function bindBackups(host: BackupHost): Backups {
       const place = localPlace(from);
       return createBackupService({
         place,
-        vault: () => vaultServiceFromEnv(),
+        vault: () => vaultServiceAt(place),
+        account: () => localServiceAccount(place),
         follow: () => followChosenVault(place),
         leave: () => leaveVault(from),
         granted: vaultGrantedTo,
@@ -1188,6 +1402,7 @@ export function bindBackups(host: BackupHost): Backups {
     async stop() {
       await (await service?.catch(() => undefined))?.close();
       await stopFollowing();
+      if (runtime) closeServiceAccount(localPlace(runtime));
     },
 
     set(next) {
