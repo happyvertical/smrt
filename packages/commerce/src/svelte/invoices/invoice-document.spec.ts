@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+import { JSDOM } from 'jsdom';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { InvoiceDocumentData } from '../../invoice-document-types.js';
@@ -65,7 +65,8 @@ const invoice: InvoiceDocumentData = {
 
 /** The visible words, with `|` wherever one element ends and another starts. */
 function visibleText(html: string): string {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  const { document, NodeFilter } = new JSDOM(html).window;
+  const { body } = document;
   const collect = (filter: number) => {
     const walker = document.createTreeWalker(body, filter);
     const nodes: Node[] = [];
