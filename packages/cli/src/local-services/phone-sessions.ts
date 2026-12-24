@@ -134,14 +134,47 @@ export function createPhoneSessions(
 }
 
 /**
+ * Lets a host's session step sign a paired phone in on the pages it may open.
+ * The listener verified the phone and passes its session as a bearer; the
+ * session step reads a cookie, so until the returned undo is called the event
+ * shows that session as one. No other request is touched. Call the undo before
+ * any route runs: no route may see a phone as a browser with a cookie, and the
+ * bearer stays on the request, where checks for the owner's own browser refuse
+ * it.
+ */
+export async function presentPhoneSession(
+  event: {
+    platform?: unknown;
+    cookies: { get(name: string, options?: unknown): string | undefined };
+  },
+  cookieName: string,
+): Promise<() => void> {
+  if (!(await isPhoneRequest(event))) return () => undefined;
+  const { req } = event.platform as {
+    req: { headers: { authorization?: string } };
+  };
+  const session = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];
+  const { cookies } = event;
+  event.cookies = Object.assign(Object.create(cookies), {
+    get: (name: string) => (name === cookieName ? session : undefined),
+  });
+  return () => {
+    event.cookies = cookies;
+  };
+}
+
+/**
  * Whether a request carries a phone's session without coming through the phone
  * listener. The listener removes the cookies of a phone and passes its session
  * on as a bearer, so one that arrives as a cookie was taken from this
  * computer. A host asks right after its session step, before any route.
  */
-export const isPhoneSessionCookie = (locals: {
-  authMethod?: unknown;
-}): boolean => locals.authMethod === 'mobile';
+export const isPhoneSessionCookie = async (event: {
+  locals: object;
+  platform?: unknown;
+}): Promise<boolean> =>
+  (event.locals as { authMethod?: unknown }).authMethod === 'mobile' &&
+  !(await isPhoneRequest(event));
 
 /** The answer to it. */
 export const refusePhoneSession = (): Response =>

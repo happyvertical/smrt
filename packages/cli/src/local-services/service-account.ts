@@ -63,6 +63,26 @@ export function localServiceAccount(
   return client;
 }
 
+type AccountChange = (tenantId: string) => void;
+const listenersSlot = Symbol.for(
+  '@happyvertical/smrt-cli/service-account-changes',
+);
+const changeListeners = (): Set<AccountChange> => {
+  const all = globalThis as Record<symbol, Set<AccountChange> | undefined>;
+  all[listenersSlot] ??= new Set();
+  return all[listenersSlot];
+};
+
+/** Called after the owner connected or disconnected. Returns the undo. */
+export function onServiceAccountChange(listener: AccountChange): () => void {
+  changeListeners().add(listener);
+  return () => void changeListeners().delete(listener);
+}
+
+export function serviceAccountChanged(tenantId: string): void {
+  for (const listener of changeListeners()) listener(tenantId);
+}
+
 /** Shutdown. The computer stays connected. */
 export function closeServiceAccount(place: BackupPlace): void {
   const open = registry[slot];

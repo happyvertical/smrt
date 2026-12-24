@@ -52,6 +52,12 @@ export interface ServiceAccountView {
     | 'unreadable';
   /** Connecting was cut off; it can be finished without the code. */
   pending: boolean;
+  /**
+   * Set after a disconnect the service did not confirm: it may still hold this
+   * computer for the old account, and then refuses it to another one until the
+   * service's operator releases it.
+   */
+  mayBeHeld?: boolean;
 }
 
 export interface BackupState {
@@ -181,5 +187,10 @@ export type PhoneAccessRefusalCode =
   | 'no_endpoint'
   | 'tailnet_host_invalid'
   | 'relay_not_offered'
+  /** The service holds this computer for another account. */
+  | 'desktop_elsewhere'
+  | 'too_many_desktops'
+  /** The service did not register this computer, so its relay is of no use. */
+  | 'not_registered'
   | 'phone_not_found'
   | 'not_saved';

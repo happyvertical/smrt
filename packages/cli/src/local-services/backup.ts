@@ -90,7 +90,11 @@ import {
   mayUseServiceTools,
   serviceJson,
 } from './refusal.js';
-import { closeServiceAccount, localServiceAccount } from './service-account.js';
+import {
+  closeServiceAccount,
+  localServiceAccount,
+  serviceAccountChanged,
+} from './service-account.js';
 import type { VaultAccountRecords } from './vault-backup-host.js';
 import {
   followChosenVault,
@@ -854,6 +858,9 @@ export function createBackupService(
 
   // ---------- the hosted service
 
+  /** The last disconnect was not confirmed by the service. */
+  let mayBeHeld = false;
+
   async function accountView(): Promise<ServiceAccountView | null> {
     const account = options.account?.();
     if (!account) return null;
@@ -866,6 +873,7 @@ export function createBackupService(
             ? 'refused'
             : state,
         pending: enrolmentPending,
+        ...(state === 'not_connected' && mayBeHeld ? { mayBeHeld } : {}),
       };
     } catch {
       return { state: 'unreadable', pending: false };
@@ -1202,11 +1210,19 @@ export function createBackupService(
         else if (code === undefined)
           await account.resumeEnrolment().catch(accountRefusal);
         else await account.enrol(code).catch(accountRefusal);
+        mayBeHeld = false;
         await settleAccount();
+        serviceAccountChanged(tenantId);
       }),
 
     disconnect: (tenantId) =>
-      act(tenantId, () => accountNow().disconnect().catch(accountRefusal)),
+      act(tenantId, async () => {
+        const { desktop } = await accountNow()
+          .disconnect()
+          .catch(accountRefusal);
+        mayBeHeld = desktop === 'unconfirmed';
+        serviceAccountChanged(tenantId);
+      }),
 
     async prepareRestore(tenantId, choice) {
       const result = await act(tenantId, async () => {

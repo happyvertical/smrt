@@ -69,6 +69,7 @@ import {
 } from './backup-vault.js';
 import { copyTree } from './copy-tree.js';
 import { BACKUP_VAULT_FEATURE, GRANT_SOURCE_SLOT } from './feature-grants.js';
+import { onServiceAccountChange } from './service-account.js';
 import {
   installVaultBackupHost,
   type VaultAccountRecords,
@@ -1801,7 +1802,7 @@ describe('the hosted service', () => {
         writerStatus: async () => recordedVaultWriterStatus(place.stateRoot),
         leave: async () => leaveVaultAccount({ stateRoot: place.stateRoot }),
       });
-    return { place, vault, service: reopen(), reopen };
+    return { place, vault, client, service: reopen(), reopen };
   }
   const connected = async (name: string, code: string) => {
     const one = await open(name);
@@ -1851,6 +1852,28 @@ describe('the hosted service', () => {
       vaultOffered: false,
     });
     expect(sent).toEqual([]);
+  });
+
+  it('says when the service may still hold this computer, until another code', async () => {
+    const { service, client } = await connected('one', 'CODE-1');
+    const changed = vi.fn();
+    const undo = onServiceAccountChange(changed);
+    const { disconnect } = client;
+    vi.spyOn(client, 'disconnect').mockImplementation(async () => {
+      await disconnect();
+      return { desktop: 'unconfirmed' };
+    });
+    expect((await service.disconnect(TENANT)).account).toEqual({
+      state: 'not_connected',
+      pending: false,
+      mayBeHeld: true,
+    });
+    expect((await service.connect(TENANT, 'CODE-2')).account).toEqual({
+      state: 'connected',
+      pending: false,
+    });
+    expect(changed.mock.calls).toEqual([[TENANT], [TENANT]]);
+    undo();
   });
 
   it('lets two computers join at once', async () => {

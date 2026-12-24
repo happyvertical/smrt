@@ -17,12 +17,14 @@ import type {
   PairingTicket,
   PhoneAccess,
 } from '@happyvertical/smrt-desktop/lan';
+import type { RelayRegistrationKey } from '@happyvertical/smrt-desktop/remote';
 import type {
   PhoneAccessProblem,
   PhoneAccessRefusalCode,
   PhoneAccessState,
 } from '@happyvertical/smrt-types';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
+import type { BackupPlace } from './backup-store.js';
 import { grantedFeatures, REMOTE_ACCESS_FEATURE } from './feature-grants.js';
 import type { PhoneSessions } from './phone-sessions.js';
 import {
@@ -33,6 +35,10 @@ import {
   mayUseServiceTools,
   serviceJson,
 } from './refusal.js';
+import {
+  localServiceAccount,
+  onServiceAccountChange,
+} from './service-account.js';
 
 /** The first port tried. It is then saved: a paired phone returns to it. */
 export const DEFAULT_PHONE_PORT = 47110;
@@ -66,6 +72,9 @@ const REFUSALS: Record<PhoneAccessRefusalCode, [number, string]> = {
     'Enter only the name or address of this computer on the tailnet.',
   ],
   relay_not_offered: [409, 'The relay is not available for this app.'],
+  desktop_elsewhere: [409, 'Another account holds this computer.'],
+  too_many_desktops: [409, 'The account has no room for another computer.'],
+  not_registered: [503, 'The service did not register this computer.'],
   phone_not_found: [404, 'This phone is not paired.'],
   not_saved: [500, 'The phone access settings could not be saved.'],
 };
@@ -153,6 +162,17 @@ export interface PhoneAccessServiceOptions {
    * found out: the last answer then stands, and the relay checks for itself.
    */
   granted?: (tenantId: string) => Promise<boolean | undefined>;
+  /**
+   * The app's pages a paired phone may open besides `/api/mobile/`. None: no
+   * page. See "Pages on the phone" in the smrt-desktop README.
+   */
+  pages?: readonly string[];
+  /**
+   * Tells the service that grants the relay which desktop this is. The relay
+   * serves no phone before that, so a ticket waits for it. None: the product
+   * registers its desktops itself.
+   */
+  register?: (key: RelayRegistrationKey) => Promise<void>;
   /** The first port tried. Default {@link DEFAULT_PHONE_PORT}. */
   port?: number;
   /** One line for the operator, never a ticket, a phone or a key. */
@@ -172,6 +192,8 @@ export interface PhoneAccessService {
   ): Promise<PhoneAccessState>;
   /** Start again if it is not running, else try the relay again now. */
   retry(tenantId: string): Promise<PhoneAccessState>;
+  /** The account was connected or disconnected. Never rejects. */
+  accountChanged(tenantId: string): Promise<void>;
   /** A new single-use pairing ticket. A secret: see the module comment. */
   createTicket(): Promise<PairingTicket>;
   revoke(tenantId: string, phoneId: string): Promise<PhoneAccessState>;
@@ -192,6 +214,19 @@ function problemOf(error: unknown): PhoneAccessProblem {
       return 'port_in_use';
     default:
       return 'start_failed';
+  }
+}
+
+function refuseRegistration(error: unknown): never {
+  switch (codeOf(error)) {
+    case 'desktop_unavailable':
+      throw new PhoneAccessRefusal('desktop_elsewhere');
+    case 'too_many_desktops':
+      throw new PhoneAccessRefusal('too_many_desktops');
+    case 'not_included':
+      throw new PhoneAccessRefusal('relay_not_offered');
+    default:
+      throw new PhoneAccessRefusal('not_registered');
   }
 }
 
@@ -270,6 +305,7 @@ export function createPhoneAccessService(
       host: options.host,
       interfaces: options.interfaces,
       relay,
+      pages: options.pages,
       tailnetHost: current.tailnetHost,
       remoteEnabled: current.relayEnabled,
       relayGranted: current.relayGranted,
@@ -303,6 +339,7 @@ export function createPhoneAccessService(
       const port = on.status()?.port ?? null;
       const current = await load();
       if (port !== current.port) await save({ ...current, port });
+      registerSoon();
     } catch (error) {
       await stop().catch(() => undefined);
       problem = problemOf(error);
@@ -324,6 +361,30 @@ export function createPhoneAccessService(
         saved = next;
       });
     await access?.configure({ relayGranted: granted });
+  }
+
+  /** The owner uses the relay, and the account includes it. */
+  const relayWanted = (current: Saved) =>
+    relay !== undefined && current.relayEnabled && current.relayGranted;
+
+  async function register(on: PhoneAccess): Promise<void> {
+    if (!options.register || !relayWanted(await load())) return;
+    const key = await on.relayRegistrationKey();
+    if (key) await options.register(key);
+  }
+
+  /**
+   * For phones that are paired already, for example after the account changed.
+   * Nothing waits for it: phones at home need no service, and until it is done
+   * the relay is shown as not connected.
+   */
+  function registerSoon(): void {
+    const on = access;
+    if (!on?.status() || !options.register) return;
+    void register(on).then(
+      () => (access === on ? on.retryRelay() : undefined),
+      () => warn('This computer is not registered for access away from home'),
+    );
   }
 
   async function stateNow(): Promise<PhoneAccessState> {
@@ -409,6 +470,7 @@ export function createPhoneAccessService(
           tailnetHost: next.tailnetHost,
           remoteEnabled: next.relayEnabled,
         });
+        if (changes.relayEnabled) registerSoon();
         if (!next.enabled) {
           await stop();
           problem = null;
@@ -419,14 +481,25 @@ export function createPhoneAccessService(
     retry: (tenantId) =>
       inTurn(async () => {
         await refreshGrant(tenantId);
-        if (access?.status()) await access.retryRelay();
-        else if ((await load()).enabled) await start();
+        if (access?.status()) {
+          await access.retryRelay();
+          registerSoon();
+        } else if ((await load()).enabled) await start();
         return stateNow();
       }),
+
+    accountChanged: (tenantId) =>
+      inTurn(async () => {
+        await refreshGrant(tenantId);
+        registerSoon();
+      }).catch(() => undefined),
 
     createTicket: () =>
       inTurn(async () => {
         if (!access?.status()) throw new PhoneAccessRefusal('phone_access_off');
+        // Before the phone learns the relay's address, which is of no use to it
+        // until the service knows this computer.
+        await register(access).catch(refuseRegistration);
         try {
           return await access.createPairingTicket({
             lifetimeSeconds: TICKET_SECONDS,
@@ -509,6 +582,10 @@ export interface PhoneAccessHost {
   /** The live data root, known once the runtime is ready. */
   dataRoot(): Promise<string>;
   sessions(): PhoneSessions;
+  /** The app's pages a paired phone may open. None: no page. */
+  pages?(): Promise<readonly string[]>;
+  /** Where a hosted service's account is kept; see `localServiceAccount`. */
+  place?(): BackupPlace;
 }
 
 export interface PhoneAccessBinding {
@@ -541,9 +618,25 @@ export interface PhoneAccessBinding {
 export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
   let handler: LanRequestHandler | undefined;
   let service: Promise<PhoneAccessService> | undefined;
+  let unsubscribe: (() => void) | undefined;
+
+  /** Only where the product names a service; its client does the rest. */
+  async function registration() {
+    const account = host.place && localServiceAccount(host.place());
+    return (
+      account && ((key: RelayRegistrationKey) => account.registerDesktop(key))
+    );
+  }
 
   async function open(): Promise<PhoneAccessService> {
     await host.admit();
+    // A disconnected account's relay is left at once, not at the next look.
+    unsubscribe ??= onServiceAccountChange((tenantId) => {
+      void open().then(
+        (phones) => phones.accountChanged(tenantId),
+        () => undefined,
+      );
+    });
     service ??= (async () =>
       createPhoneAccessService({
         directory: join(await host.dataRoot(), 'lan'),
@@ -551,6 +644,8 @@ export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
         sessions: host.sessions(),
         relay: await relayFromEnv(),
         granted: relayGrantedTo,
+        pages: await host.pages?.(),
+        register: await registration(),
         port: portFromEnv(),
         warn: warnLine,
       }))();
@@ -573,6 +668,8 @@ export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
     },
 
     async stop() {
+      unsubscribe?.();
+      unsubscribe = undefined;
       await (await service?.catch(() => undefined))?.close();
     },
 

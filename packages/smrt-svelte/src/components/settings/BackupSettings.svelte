@@ -321,6 +321,9 @@ $effect(() => {
   {#if backup.account}
     <ServiceSection part="account" id="backup-account" title={t(M['ui.backup.account_title'])}>
       {#if backup.account.state === 'not_connected'}
+        {#if backup.account.mayBeHeld}
+          <ServiceNotice part="account-held" warning>{t(M['ui.backup.account_may_be_held'])}</ServiceNotice>
+        {/if}
         <p>{t(M['ui.backup.account_why'])}</p>
         {#if backup.account.pending}
           <ServiceNotice part="account-pending" warning>{t(M['ui.backup.account_cut_off'])}</ServiceNotice>

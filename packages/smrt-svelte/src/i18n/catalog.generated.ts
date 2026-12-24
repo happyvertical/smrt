@@ -517,6 +517,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Disconnect',
     },
     {
+      key: 'ui.backup.account_may_be_held',
+      locale: 'en',
+      template:
+        'The service did not confirm that it released this computer. It may still hold it for the old account. If another account cannot use this computer for phone access, ask your provider to release it.',
+    },
+    {
       key: 'ui.backup.account_not_included',
       locale: 'en',
       template:
@@ -5062,6 +5068,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Phone access is on.',
     },
     {
+      key: 'ui.phone_access.p_desktop_elsewhere',
+      locale: 'en',
+      template:
+        'Another account still holds this computer, so phones cannot reach it away from home. Ask your provider to release it. To pair a phone at home now, turn off the relay.',
+    },
+    {
+      key: 'ui.phone_access.p_not_registered',
+      locale: 'en',
+      template:
+        'The service did not answer, so phones cannot reach this computer away from home yet. Try again. To pair a phone at home now, turn off the relay.',
+    },
+    {
+      key: 'ui.phone_access.p_too_many_desktops',
+      locale: 'en',
+      template:
+        'Your account has no room for another computer. Ask your provider. To pair a phone at home now, turn off the relay.',
+    },
+    {
       key: 'ui.phone_access.pair_help',
       locale: 'en',
       template:
@@ -5318,6 +5342,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.phone_input.mic_aria_label',
       locale: 'en',
       template: 'Hold to speak',
+    },
+    {
+      key: 'ui.phone_pages.body',
+      locale: 'en',
+      template:
+        'This part of the app does not open on a phone. Open the app on your computer to use it.',
+    },
+    {
+      key: 'ui.phone_pages.setup',
+      locale: 'en',
+      template:
+        'This app is not set up yet. Finish the first steps on your computer, then open it here again.',
+    },
+    {
+      key: 'ui.phone_pages.title',
+      locale: 'en',
+      template: 'Do this on your computer',
     },
     {
       key: 'ui.phone_tab_bar.label',

@@ -1676,6 +1676,19 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Un servicio de retransmisión transmite la conexión cifrada entre tu teléfono y este equipo. No puede leerla.',
   'ui.phone_access.relay_switch':
     'Conectar mediante el servicio de retransmisión',
+  'ui.backup.account_may_be_held':
+    'El servicio no confirmó que liberó este ordenador. Puede que aún lo tenga para la cuenta anterior. Si otra cuenta no puede usar este ordenador para el acceso desde el teléfono, pide a tu proveedor que lo libere.',
+  'ui.phone_access.p_desktop_elsewhere':
+    'Otra cuenta todavía tiene este ordenador, así que los teléfonos no pueden llegar a él fuera de casa. Pide a tu proveedor que lo libere. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_access.p_too_many_desktops':
+    'Tu cuenta no admite más ordenadores. Consulta a tu proveedor. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_access.p_not_registered':
+    'El servicio no respondió, así que los teléfonos todavía no pueden llegar a este ordenador fuera de casa. Inténtalo de nuevo. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_pages.title': 'Hazlo en tu ordenador',
+  'ui.phone_pages.body':
+    'Esta parte de la app no se abre en un teléfono. Abre la app en tu ordenador para usarla.',
+  'ui.phone_pages.setup':
+    'Esta app todavía no está configurada. Termina los primeros pasos en tu ordenador y vuelve a abrirla aquí.',
   'ui.phone_access.relay_not_offered':
     'El servicio de retransmisión no está disponible para tu cuenta.',
   'ui.phone_access.relay_off':

@@ -47,6 +47,9 @@ const refusals = {
   no_endpoint: M['ui.phone_access.no_address'],
   tailnet_host_invalid: M['ui.phone_access.tailnet_invalid'],
   relay_not_offered: M['ui.phone_access.relay_not_offered'],
+  desktop_elsewhere: M['ui.phone_access.p_desktop_elsewhere'],
+  too_many_desktops: M['ui.phone_access.p_too_many_desktops'],
+  not_registered: M['ui.phone_access.p_not_registered'],
   phone_not_found: M['ui.phone_access.phone_gone'],
   not_saved: M['ui.phone_access.refused'],
 } satisfies Record<PhoneAccessRefusalCode, string>;

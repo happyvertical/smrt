@@ -192,6 +192,19 @@ export const M = defineMessages({
   'ui.phone_access.relay_help':
     'A relay passes the encrypted connection between your phone and this computer. It cannot read it.',
   'ui.phone_access.relay_switch': 'Connect through the relay',
+  'ui.backup.account_may_be_held':
+    'The service did not confirm that it released this computer. It may still hold it for the old account. If another account cannot use this computer for phone access, ask your provider to release it.',
+  'ui.phone_access.p_desktop_elsewhere':
+    'Another account still holds this computer, so phones cannot reach it away from home. Ask your provider to release it. To pair a phone at home now, turn off the relay.',
+  'ui.phone_access.p_too_many_desktops':
+    'Your account has no room for another computer. Ask your provider. To pair a phone at home now, turn off the relay.',
+  'ui.phone_access.p_not_registered':
+    'The service did not answer, so phones cannot reach this computer away from home yet. Try again. To pair a phone at home now, turn off the relay.',
+  'ui.phone_pages.title': 'Do this on your computer',
+  'ui.phone_pages.body':
+    'This part of the app does not open on a phone. Open the app on your computer to use it.',
+  'ui.phone_pages.setup':
+    'This app is not set up yet. Finish the first steps on your computer, then open it here again.',
   'ui.phone_access.relay_not_offered':
     'The relay is not available for your account.',
   'ui.phone_access.relay_off': 'The relay is not in use.',

@@ -18,8 +18,12 @@ the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`
 - Call `settlePendingRestore` before anything opens the data.
 - Give the runtime the vault writer connection, so its gate covers writes.
 - Start and stop both services with the app. Start must never fail the app.
-- Serve the routes to the owner's own session only, and a phone the mobile
-  contract only.
+- Serve the routes to the owner's own session only.
+- Give `bindPhoneAccess` the pages a phone may open (`pages`), and `place`, so
+  that this computer is registered before a pairing ticket while the relay is on.
+- Call `presentPhoneSession` around the session step only and undo it before any
+  route runs. Then refuse `isPhoneSessionCookie`. Refuse a restore approval when
+  `isPhoneRequest`.
 
 ## Rules
 
@@ -27,6 +31,8 @@ the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`
   With a hosted service configured, nothing is sent before a code is entered.
 - A recovery code, a one-time code and a pairing ticket are credentials: a page
   only, never an MCP tool, log or approval.
+- `mayBeHeld` after a disconnect is a notice, not a failure: the service may
+  still hold this computer for the old account.
 - `disconnect` keeps the chosen target. Backups then say that sign-in is needed.
 - Two computers can set up or join one vault at once. The one that loses joins
   with the recovery code; `backup.test.ts` ("the hosted service") pins this.

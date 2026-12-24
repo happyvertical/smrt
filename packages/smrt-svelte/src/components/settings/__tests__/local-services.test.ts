@@ -145,6 +145,21 @@ describe('the panels of the local services', () => {
     expect(gone.mock.calls[0]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 
+  it('say plainly that the service may still hold a disconnected computer', async () => {
+    const { container } = render(BackupSettings, {
+      props: {
+        initial: {
+          ...backup,
+          account: { state: 'not_connected', pending: false, mayBeHeld: true },
+        },
+      },
+    });
+    expect(container).toHaveTextContent('may still hold it');
+    // Not a failure: another code can be entered.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByLabelText('One-time code')).toBeEnabled();
+  });
+
   it('finish a connection that was cut off without the code', async () => {
     render(BackupSettings, {
       props: {
