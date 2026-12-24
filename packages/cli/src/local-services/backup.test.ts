@@ -30,10 +30,6 @@ import {
   recordedVaultWriterStatus,
   requireVaultRestore,
 } from '@happyvertical/smrt-app-runtime';
-import {
-  FEATURE_BACKUP_VAULT,
-  setFeatureGrantSource,
-} from '@happyvertical/smrt-features';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type BackupRefusal,
@@ -69,6 +65,7 @@ import {
   vaultWriterConnection,
 } from './backup-vault.js';
 import { copyTree } from './copy-tree.js';
+import { BACKUP_VAULT_FEATURE, GRANT_SOURCE_SLOT } from './feature-grants.js';
 import {
   installVaultBackupHost,
   type VaultAccountRecords,
@@ -82,6 +79,12 @@ import {
   vaultStatusNow,
   vaultWriterAtStart,
 } from './vault-follow.js';
+
+/** What a product registers through smrt-features. */
+const setFeatureGrantSource = (source: unknown) => {
+  (globalThis as Record<symbol, unknown>)[Symbol.for(GRANT_SOURCE_SLOT)] =
+    source;
+};
 
 const APP_ID = 'backup-test-app';
 const TENANT = 'tenant-1';
@@ -855,7 +858,7 @@ async function vaultProduct() {
       },
       entitlements: {
         status: async () => ({
-          featureKeys: plan.active ? [FEATURE_BACKUP_VAULT] : [],
+          featureKeys: plan.active ? [BACKUP_VAULT_FEATURE] : [],
         }),
       },
       fetch: (async (input, init) => {
@@ -905,7 +908,7 @@ describe('the vault', () => {
     setFeatureGrantSource({
       getGrants: async () => ({
         planKey: 'p',
-        featureKeys: [FEATURE_BACKUP_VAULT],
+        featureKeys: [BACKUP_VAULT_FEATURE],
       }),
     } as never);
     expect(await vaultGrantedTo(TENANT)).toBe(true);

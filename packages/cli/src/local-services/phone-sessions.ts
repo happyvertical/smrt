@@ -31,7 +31,7 @@ export interface PhoneSessions {
 }
 
 /** The one owner of this computer; null for none, or for more than one. */
-async function localOwner(
+export async function localOwner(
   db: DatabaseInterface,
 ): Promise<LocalServiceOwner | null> {
   const roles = await RoleCollection.create({ db });
@@ -152,6 +152,15 @@ export interface PhoneRouteEvent {
   platform?: unknown;
 }
 
+/** Whether the phone listener passed this request on; no header can say so. */
+export async function isPhoneRequest(
+  event: Pick<PhoneRouteEvent, 'platform'>,
+): Promise<boolean> {
+  const { req } = (event.platform ?? {}) as { req?: unknown };
+  const { pairedDeviceOf } = await import('@happyvertical/smrt-desktop/lan');
+  return Boolean(pairedDeviceOf(req));
+}
+
 /** One route of the mobile contract, for a paired phone only. */
 export type PhoneRoute = (
   event: PhoneRouteEvent,
@@ -169,9 +178,8 @@ export function createPhoneRoute(
   let mounted: { db: DatabaseInterface; handlers: MobileAuthHandlers } | null =
     null;
   return async (event, pick) => {
-    const { req } = (event.platform ?? {}) as { req?: unknown };
-    const { pairedDeviceOf } = await import('@happyvertical/smrt-desktop/lan');
-    if (!pairedDeviceOf(req)) return serviceJson({ error: 'not found' }, 404);
+    if (!(await isPhoneRequest(event)))
+      return serviceJson({ error: 'not found' }, 404);
     const db = await database();
     if (mounted?.db !== db)
       mounted = { db, handlers: createMobileAuthHandlers({ db }) };
