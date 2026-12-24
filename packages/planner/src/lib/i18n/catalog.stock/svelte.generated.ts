@@ -825,6 +825,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'This backup was made by another kind of app, so it cannot be opened here. Nothing was changed.',
     },
     {
+      key: 'ui.backup.p_path',
+      locale: 'en',
+      template:
+        'This backup holds file names that are too long for the app’s folder on this computer. Nothing was changed. Use a user account with a shorter name, then restore there.',
+    },
+    {
       key: 'ui.backup.p_refused',
       locale: 'en',
       template:
@@ -7732,6 +7738,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Esta copia la hizo otro tipo de aplicación, así que no se puede abrir aquí. No se cambió nada.',
+    },
+    {
+      key: 'ui.backup.p_path',
+      locale: 'es',
+      template:
+        'Esta copia contiene nombres de archivo demasiado largos para la carpeta de la aplicación en este equipo. No se cambió nada. Usa una cuenta de usuario con un nombre más corto y restaura allí.',
     },
     {
       key: 'ui.backup.p_refused',

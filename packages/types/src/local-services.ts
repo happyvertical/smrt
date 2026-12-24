@@ -26,6 +26,7 @@ export type BackupProblem =
   | 'head_mismatch'
   | 'head_rolled_back'
   | 'head_forked'
+  | 'path_too_long'
   | 'failed';
 
 /** One finished restore, or why it did not happen. */

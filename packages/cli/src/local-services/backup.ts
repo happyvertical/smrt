@@ -131,6 +131,10 @@ const REFUSALS: Record<BackupRefusalCode, [number, string]> = {
   invalid: [400, 'The request is not valid.'],
   busy: [409, 'A backup or a restore is running. Try again when it is done.'],
   no_target: [409, 'Choose where to back up first.'],
+  path_too_long: [
+    409,
+    'This backup holds file names that are too long for this computer.',
+  ],
   vault_not_offered: [409, 'The vault is not available for this app.'],
   code_not_kept: [409, 'The owner must create and confirm the recovery code.'],
   joined_elsewhere: [
@@ -785,6 +789,7 @@ export function createBackupService(
         : undefined;
     return {
       v: 1,
+      dataRoot: place.dataRoot,
       attempts: 0,
       snapshotAt: snapshot.createdAt.toISOString(),
       originRetired: choice.originRetired === true,
@@ -840,6 +845,7 @@ export function createBackupService(
     await downloadVaultSnapshot(place, open.restore, snapshot.sequence);
     return {
       v: 1,
+      dataRoot: place.dataRoot,
       attempts: 0,
       // The relay's own dates are not vouched for; the page says "latest".
       snapshotAt: null,

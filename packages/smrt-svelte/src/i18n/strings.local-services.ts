@@ -122,6 +122,8 @@ export const M = defineMessages({
     'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
   'ui.backup.p_forked':
     'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+  'ui.backup.p_path':
+    'This backup holds file names that are too long for the app’s folder on this computer. Nothing was changed. Use a user account with a shorter name, then restore there.',
   'ui.backup.account_title': 'Backup service',
   'ui.backup.account_why':
     'With a plan, this app can also back up to the vault, an encrypted store on the internet. Enter the one-time code you were given. Until then nothing is sent.',

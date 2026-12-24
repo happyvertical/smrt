@@ -15,7 +15,13 @@ the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`
 
 ## What a host does
 
-- Call `settlePendingRestore` before anything opens the data.
+- Call `settlePendingRestore` before anything opens the data. A start can die at
+  any point of it. `restore-request.json` in the state root names the data root
+  and, from just before the swap is final, what was put in place (`installed`).
+  The next start finishes from there or puts the old data back. The request stays
+  until this location has custody of the data in place: without it a desktop
+  shell would refuse to start the host (`interruptedRestoreOf`).
+  `restore-start.test.ts` cuts the start off at every change it makes.
 - Give the runtime the vault writer connection, so its gate covers writes.
 - Start and stop both services with the app. Start must never fail the app.
 - Serve the routes to the owner's own session only.

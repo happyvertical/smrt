@@ -825,6 +825,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'This backup was made by another kind of app, so it cannot be opened here. Nothing was changed.',
     },
     {
+      key: 'ui.backup.p_path',
+      locale: 'en',
+      template:
+        'This backup holds file names that are too long for the app’s folder on this computer. Nothing was changed. Use a user account with a shorter name, then restore there.',
+    },
+    {
       key: 'ui.backup.p_refused',
       locale: 'en',
       template:

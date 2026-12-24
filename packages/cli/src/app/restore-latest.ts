@@ -51,6 +51,7 @@ import {
   recoverDataRootSwap,
   removeStaleRestoreSiblings,
   restoreInstallation,
+  type SwapDataRootOptions,
   swapDataRoot,
   type VaultLeaseClient,
   VaultLeaseError,
@@ -217,6 +218,8 @@ export interface RestoreLatestOptions {
    * custody stays pending and the app refuses to start until declared.
    */
   originRetired?: boolean;
+  /** As for `swapDataRoot`: the data is in place, the swap not yet final. */
+  beforeCommit?: SwapDataRootOptions['beforeCommit'];
   /**
    * Fingerprint another device shows for the account's head. The restore
    * refuses any other head: the only full protection for a device that has
@@ -852,6 +855,7 @@ export async function restoreLatest(
         // after the last publish (#4810), so "published" cannot be proven from
         // the position record alone. Removed only by `smrt app prune`.
         keepPrevious: true,
+        beforeCommit: options.beforeCommit,
         assertWriter: () => {
           if (readActiveWriterLease(stateRoot)?.pid !== process.pid) {
             throw new RestoreLatestError(
@@ -863,8 +867,6 @@ export async function restoreLatest(
       });
       swapped = true;
       previousRoot = result.previousRoot;
-      // The read-only verdict the running app recorded is settled (#4810).
-      clearVaultWriterRecord(stateRoot);
       // Only after the commit: a rolled-back swap must never claim the new
       // base, or the next acquire would succeed on old data. A failure here
       // fails safe (the old base is refused), but say what to do.
@@ -887,6 +889,8 @@ export async function restoreLatest(
           { cause: error },
         );
       }
+      // The read-only verdict the running app recorded is settled (#4810).
+      clearVaultWriterRecord(stateRoot);
       // The restored position is now the base. Move the sealing counter past
       // the relay head, or the next backup is refused as behind it and
       // restoring again could not fix that. A failure here is safe (the

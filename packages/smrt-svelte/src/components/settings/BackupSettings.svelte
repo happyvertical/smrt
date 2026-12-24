@@ -66,6 +66,7 @@ const reasons = {
   head_mismatch: M['ui.backup.p_mismatch'],
   head_rolled_back: M['ui.backup.p_rolled_back'],
   head_forked: M['ui.backup.p_forked'],
+  path_too_long: M['ui.backup.p_path'],
 } satisfies Record<BackupRefusalCode, string>;
 const accounts = {
   connected: M['ui.backup.account_connected'],

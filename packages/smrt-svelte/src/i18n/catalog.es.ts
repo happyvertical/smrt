@@ -1601,6 +1601,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
   'ui.backup.p_forked':
     'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
+  'ui.backup.p_path':
+    'Esta copia contiene nombres de archivo demasiado largos para la carpeta de la aplicación en este equipo. No se cambió nada. Usa una cuenta de usuario con un nombre más corto y restaura allí.',
   'ui.backup.account_title': 'Servicio de copias',
   'ui.backup.account_why':
     'Con un plan, esta app también puede guardar copias en la bóveda, un almacén cifrado en internet. Introduce el código de un solo uso que recibiste. Hasta entonces no se envía nada.',

@@ -8,19 +8,32 @@
 // has; only the download happens early. A folder's snapshot has no history to
 // compare, so it is opened with the CLI's `decryptSnapshot`, checked the same
 // way and swapped in by the runtime's journalled swap.
-import { existsSync, renameSync } from 'node:fs';
+//
+// The start can be cut off at any point. Until the data in place is this
+// location's own and usable, the request stays and says how far it got
+// (`installed`): a desktop shell lets the host start on a half-restored data
+// root only because of that record (`interruptedRestoreOf`).
+import { existsSync } from 'node:fs';
 import { copyFile, readdir, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   acquireWriterLease,
+  clearVaultWriterRecord,
   dataRootSiblingPath,
   dataRootSwapPending,
+  fitsWindowsPathLimit,
   inspectDataRootInstallation,
+  inspectInstallationCustody,
+  MAX_RESTORE_REQUEST_BYTES,
+  RESTORE_REQUEST_FILENAME,
   readPrivateFileBounded,
+  readVaultSyncRecord,
   recoverDataRootSwap,
   removeStaleRestoreSiblings,
   restoreInstallation,
+  sameDataRoot,
+  setAsideStamp,
   swapDataRoot,
   withOperationLock,
   writePrivateFileAtomicSync,
@@ -46,7 +59,6 @@ import {
 
 /** The app-runtime's database file under the data root. */
 export const APPLICATION_DATABASE = 'application.sqlite';
-export const RESTORE_REQUEST_FILENAME = 'restore-request.json';
 const VAULT_DOWNLOAD_FILENAME = 'restore-download.hvsnap';
 /** A start that dies in the middle is tried again this often, then given up. */
 const MAX_ATTEMPTS = 3;
@@ -86,10 +98,24 @@ export const isCookbookData = (database: DatabaseSync): boolean =>
     )
     .get() !== undefined;
 
+/** Which data the swap put in place, written before the swap is final. */
+interface Installed {
+  /** Where the replaced data was moved to; null when there was none. */
+  previous: string | null;
+  /** The installation in the restored data, and the one in the replaced. */
+  installationId: string | null;
+  replacedId: string | null;
+  /** The old data goes back, for this reason. */
+  undo?: BackupProblem;
+}
+
 /** What waits for the next start. Holds no secret. */
 export interface RestoreRequest {
   v: 1;
+  /** The data root it is for; a request for another one is not followed. */
+  dataRoot: string;
   attempts: number;
+  installed?: Installed;
   /** When the snapshot was made; null: the vault's latest. */
   snapshotAt: string | null;
   /** The person said the computer the snapshot came from is out of use. */
@@ -116,10 +142,17 @@ const requestPath = (stateRoot: string) =>
 export async function readRestoreRequest(
   stateRoot: string,
 ): Promise<RestoreRequest | null> {
-  const text = await readPrivateFileBounded(requestPath(stateRoot), 16 * 1024);
+  const text = await readPrivateFileBounded(
+    requestPath(stateRoot),
+    MAX_RESTORE_REQUEST_BYTES,
+  );
   if (text === null) return null;
   const value = JSON.parse(text) as RestoreRequest;
-  if (value?.v !== 1 || !Number.isInteger(value.attempts))
+  if (
+    value?.v !== 1 ||
+    !Number.isInteger(value.attempts) ||
+    typeof value.dataRoot !== 'string'
+  )
     throw new Error('not a version 1 restore request');
   return value;
 }
@@ -160,6 +193,7 @@ export async function assertUsableCandidate(
   liveRoot: string,
   originRetired: boolean,
   rules: CandidateRules,
+  platformName: NodeJS.Platform = process.platform,
 ): Promise<void> {
   let database: DatabaseSync | undefined;
   try {
@@ -184,8 +218,41 @@ export async function assertUsableCandidate(
   }
   if (restored.status !== 'consistent' && restored.status !== 'unrecorded')
     throw new RestoreRefused('backup_damaged');
-  if (!originRetired && installationOf(liveRoot) !== restored.installationId)
+  const here = installationOf(liveRoot);
+  if (!originRetired && here !== restored.installationId)
     throw new RestoreRefused('other_computer');
+  // Without a record of its own, another installation's data can never be
+  // taken into custody here.
+  if (
+    restored.status === 'unrecorded' &&
+    here !== null &&
+    here !== restored.installationId
+  )
+    throw new RestoreRefused('backup_damaged');
+  if (!(await fitsHere(candidate, liveRoot, platformName)))
+    throw new RestoreRefused('path_too_long');
+}
+
+/**
+ * Whether every file still fits below the data root. A backup from a computer
+ * with a shorter user name can hold paths that are too long on this one.
+ */
+async function fitsHere(
+  candidate: string,
+  liveRoot: string,
+  platformName: NodeJS.Platform,
+): Promise<boolean> {
+  if (platformName !== 'win32') return true;
+  const entries = await readdir(candidate, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  const longest = entries.reduce(
+    (most, { parentPath, name }) =>
+      Math.max(most, join(parentPath, name).length - candidate.length - 1),
+    0,
+  );
+  return fitsWindowsPathLimit(liveRoot, longest);
 }
 
 function installationOf(root: string): string | null {
@@ -307,57 +374,136 @@ export async function downloadVaultSnapshot(
   await vault.snapshots.download(sequence, path);
 }
 
-async function installFolder(
-  place: BackupPlace,
-  request: RestoreRequest & { source: { kind: 'folder' } },
-  operationInstance: string,
-  rules: CandidateRules,
-): Promise<string | null> {
-  const { stateRoot, dataRoot: liveRoot } = place;
-  const { candidate } = request.source;
-  const swap = (candidateRoot: string) =>
-    swapDataRoot({ stateRoot, liveRoot, candidateRoot, keepPrevious: true });
-  let previousRoot: string | null = null;
-  // Gone after an earlier attempt: that start put it in place and was cut off
-  // before it could say so.
-  if (existsSync(candidate) || request.attempts === 0) {
-    await assertUsableCandidate(
-      candidate,
-      liveRoot,
-      request.originRetired,
-      rules,
-    );
-    ({ previousRoot } = await swap(candidate));
-  }
-  if (!request.originRetired) return previousRoot;
+/** Everything one start needs to carry out the request. */
+interface Carrying {
+  place: BackupPlace;
+  operationInstance: string;
+  rules: CandidateRules;
+  service: VaultService | undefined;
+  /** The request as it is on disk. */
+  request: RestoreRequest;
+}
+
+/**
+ * The data in place is not usable yet and could not be put right: the request
+ * stays, so that the next start, which the desktop shell then allows, goes on.
+ */
+class RestoreUnsettled extends Error {}
+
+function keep(work: Carrying, change: Partial<RestoreRequest>): void {
+  work.request = { ...work.request, ...change };
+  writeRestoreRequest(work.place.stateRoot, work.request);
+}
+
+/** Recorded before the swap is final, so a cut-off start is told apart. */
+const noteInstalled =
+  (work: Carrying) =>
+  (liveRoot: string, previous: string | null): void =>
+    keep(work, {
+      installed: {
+        previous,
+        installationId: installationOf(liveRoot),
+        replacedId: previous && installationOf(previous),
+      },
+    });
+
+/**
+ * Take custody of the data in place, if this location does not have it. Only
+ * of the installation this restore put there: anything else is not its to
+ * declare.
+ */
+async function takeCustody(
+  work: Carrying,
+  installationId: string | null,
+): Promise<void> {
+  const { appId, dataDirectory, sourceRoot, dataRoot } = work.place;
+  const location = { appId, dataDirectory, sourceRoot };
   try {
+    if (installationId === null || installationOf(dataRoot) !== installationId)
+      throw new Error('another installation is in place');
+    const { status } = await inspectInstallationCustody(location);
+    if (status === 'in-custody' || status === 'unrecorded') return;
+    // Agreed when the restore was prepared; an older backup of this very
+    // installation needs no agreement.
     await restoreInstallation({
-      ...place,
-      operationInstance,
+      ...location,
+      operationInstance: work.operationInstance,
       originRetired: true,
     });
   } catch (error) {
-    // The app would refuse to start on it: put the old data back.
-    if (previousRoot) {
-      const back = dataRootSiblingPath(liveRoot, 'restore');
-      renameSync(previousRoot, back);
-      const failed = await swap(back);
-      if (failed.previousRoot)
-        await rm(failed.previousRoot, { recursive: true, force: true });
-    }
-    throw error;
+    throw new RestoreUnsettled('custody', { cause: error });
   }
-  return previousRoot;
+}
+
+/** Put the replaced data back. The restored copy goes, anything else is kept. */
+async function putBack(work: Carrying, problem: BackupProblem): Promise<void> {
+  const { stateRoot, dataRoot: liveRoot } = work.place;
+  const { installed } = work.request;
+  if (!installed) return;
+  const { previous } = installed;
+  if (previous === null) throw new RestoreUnsettled('nothing to put back');
+  try {
+    keep(work, { installed: { ...installed, undo: problem } });
+    // Gone: an earlier start already put it back.
+    if (existsSync(previous)) {
+      await swapDataRoot({
+        stateRoot,
+        liveRoot,
+        candidateRoot: previous,
+        // Only the restored copy is disposable.
+        keepPrevious: installationOf(liveRoot) !== installed.installationId,
+      });
+      await rm(setAsideStamp(previous), { force: true });
+    }
+  } catch (error) {
+    throw new RestoreUnsettled('put back', { cause: error });
+  }
+  await takeCustody(work, installed.replacedId);
+  keep(work, { installed: undefined });
+}
+
+/** Whether the restored data and its place in the vault are both recorded. */
+function vaultPositionKept({ place, request }: Carrying): boolean {
+  if (request.source.kind !== 'vault') return false;
+  let sync: ReturnType<typeof readVaultSyncRecord>;
+  try {
+    sync = readVaultSyncRecord(place.stateRoot);
+  } catch {
+    return false;
+  }
+  return (
+    sync?.accountId === request.source.accountId &&
+    sync.baseSequence === request.source.sequence &&
+    !sync.localWritesPending
+  );
+}
+
+async function installFolder(work: Carrying, candidate: string): Promise<void> {
+  const { place, request, rules } = work;
+  const { stateRoot, dataRoot: liveRoot } = place;
+  await assertUsableCandidate(
+    candidate,
+    liveRoot,
+    request.originRetired,
+    rules,
+  );
+  await swapDataRoot({
+    stateRoot,
+    liveRoot,
+    candidateRoot: candidate,
+    keepPrevious: true,
+    // Cut off in the middle, the next start still has it.
+    keepCandidate: true,
+    beforeCommit: noteInstalled(work),
+  });
 }
 
 async function installVault(
-  place: BackupPlace,
-  request: RestoreRequest & { source: { kind: 'vault' } },
-  operationInstance: string,
-  service: VaultService | undefined,
-  rules: CandidateRules,
-): Promise<string | null> {
-  const { source, originRetired } = request;
+  work: Carrying,
+  source: RestoreRequest['source'] & { kind: 'vault' },
+): Promise<void> {
+  const { place, request, rules, service, operationInstance } = work;
+  const { originRetired } = request;
   const vault =
     service &&
     (await openVault(place, service, {
@@ -368,7 +514,7 @@ async function installVault(
     throw new RestoreRefused('sign_in_needed');
   const { restoreLatest } = await backupCli();
   const { snapshots } = vault.restore;
-  const report = await restoreLatest({
+  await restoreLatest({
     ...place,
     liveRoot: place.dataRoot,
     operationInstance,
@@ -391,15 +537,73 @@ async function installVault(
       verifyCandidate: (candidate) =>
         assertUsableCandidate(candidate, place.dataRoot, originRetired, rules),
     },
+    beforeCommit: noteInstalled(work),
     // The owner was shown what is replaced; the old data is always kept.
     discardLocal: true,
     replaceInstallation: true,
-    originRetired,
+    // Custody is taken here, where a failure is not swallowed.
+    originRetired: false,
     expectHead: source.expectHead,
     acceptUnverifiedHead: source.acceptUnverifiedHead,
     ...(rules.userAppEngine ? { userAppEngine: rules.userAppEngine } : {}),
   });
-  return report.previousRoot;
+}
+
+/**
+ * Do the restore, or what an earlier start left of it. Returns where the
+ * replaced data is kept. Whatever it throws, the old data is in place and
+ * usable, except for {@link RestoreUnsettled}.
+ */
+async function carryOut(work: Carrying): Promise<string | null> {
+  const { place, request } = work;
+  const { source } = request;
+  // Rolled back since: the swap it speaks of never became final.
+  const { installed } = request;
+  if (installed?.undo) {
+    await putBack(work, installed.undo);
+    throw new RestoreRefused(installed.undo);
+  }
+  if (
+    installed &&
+    (!existsSync(place.dataRoot) ||
+      (installed.previous !== null && !existsSync(installed.previous)))
+  )
+    keep(work, { installed: undefined });
+  try {
+    if (work.request.installed) {
+      // A vault restore whose place in the history was not recorded yet would
+      // be refused by the next backup: start it over from the old data.
+      if (source.kind === 'vault' && !vaultPositionKept(work))
+        await putBack(work, 'failed');
+    }
+    if (!work.request.installed) {
+      if (request.attempts >= MAX_ATTEMPTS) throw new RestoreRefused('failed');
+      keep(work, { attempts: request.attempts + 1 });
+      if (source.kind === 'folder') await installFolder(work, source.candidate);
+      else await installVault(work, source);
+    }
+  } catch (error) {
+    // Data that is in place and in the vault's history stays: putting the old
+    // data back there would publish it as the newest.
+    if (error instanceof RestoreUnsettled) throw error;
+    if (!work.request.installed) throw error;
+    if (!vaultPositionKept(work)) {
+      await putBack(work, restoreProblemOf(error));
+      throw error;
+    }
+  }
+  const done = work.request.installed;
+  // The vault's latest was already here.
+  if (!done) return null;
+  if (source.kind === 'vault') clearVaultWriterRecord(place.stateRoot);
+  try {
+    await takeCustody(work, done.installationId);
+  } catch (error) {
+    if (source.kind === 'vault' || done.previous === null) throw error;
+    await putBack(work, 'failed');
+    throw new RestoreRefused('failed');
+  }
+  return done.previous;
 }
 
 /**
@@ -422,7 +626,7 @@ export async function settlePendingRestore(
     previous: string | null,
     adopt?: { account: BackupAccount; folder: string },
   ) => {
-    await discardRestoreRequest(place);
+    // First, so that a start cut off here only says it again.
     await changeBackupSettings(stateRoot, ({ accounts, target, folder }) => ({
       ...(adopt
         ? {
@@ -434,6 +638,7 @@ export async function settlePendingRestore(
       restored: { at: new Date().toISOString(), problem, previous },
       ...(problem ? {} : { failure: null }),
     }));
+    await discardRestoreRequest(place);
     if (problem) warn(`The restore did not happen (${problem})`);
   };
   let owned = false;
@@ -443,6 +648,10 @@ export async function settlePendingRestore(
     let unreadable = false;
     try {
       request = await readRestoreRequest(stateRoot);
+      if (request && !sameDataRoot(request.dataRoot, place.dataRoot)) {
+        request = null;
+        unreadable = true;
+      }
     } catch {
       unreadable = true;
     }
@@ -471,29 +680,21 @@ export async function settlePendingRestore(
             if (unreadable) await done('failed', null);
             return;
           }
-          if (request.attempts >= MAX_ATTEMPTS)
-            throw new RestoreRefused('failed');
-          writeRestoreRequest(stateRoot, {
-            ...request,
-            attempts: request.attempts + 1,
+          previous = await carryOut({
+            place,
+            operationInstance: lock.instance,
+            rules: options.rules,
+            service: options.service ?? vaultServiceAt(place),
+            request,
           });
-          const { source } = request;
-          previous =
-            source.kind === 'folder'
-              ? await installFolder(
-                  place,
-                  { ...request, source },
-                  lock.instance,
-                  options.rules,
-                )
-              : await installVault(
-                  place,
-                  { ...request, source },
-                  lock.instance,
-                  options.service ?? vaultServiceAt(place),
-                  options.rules,
-                );
         } catch (error) {
+          // The request stays for the next start: see `RestoreUnsettled`. So
+          // does one next to a swap that cannot be settled.
+          if (
+            error instanceof RestoreUnsettled ||
+            dataRootSwapPending(stateRoot)
+          )
+            throw error;
           await done(restoreProblemOf(error), null);
           return;
         }
