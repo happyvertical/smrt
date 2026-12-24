@@ -57,6 +57,7 @@ import {
   createPhoneAccessService,
   PHONE_ACCESS_FILENAME,
   PHONE_ACCESS_PERMISSION,
+  PHONE_PAGES,
   type PhoneAccessService,
   type PhoneAccessServiceOptions,
   type PhoneAccessState,
@@ -376,6 +377,78 @@ describe('phone access', () => {
     });
   });
 
+  it('registers this computer before the first ticket, only while the relay is on', async () => {
+    const grant = (...featureKeys: string[]) =>
+      setFeatureGrantSource({ getGrants: async () => ({ featureKeys }) });
+    const register = vi.fn(async (_key: { desktopId: string }) => {});
+    grant(FEATURE_REMOTE_ACCESS);
+    const service = install({
+      granted: relayGrantedTo,
+      relay: { url: 'wss://127.0.0.1:1/' },
+      register,
+      host: undefined,
+      interfaces: () => ({
+        en: [{ address: '192.168.1.20', internal: false }] as never,
+      }),
+    });
+    // Phones at home need no service.
+    await ask(statePUT, h.owner, 'PUT', { enabled: true });
+    expect((await ask(ticketPOST, h.owner, 'POST')).status).toBe(200);
+    expect(register).not.toHaveBeenCalled();
+
+    const refusal = (code: string) =>
+      Object.assign(new Error('refused'), { code });
+    for (const [thrown, code, status] of [
+      ['desktop_unavailable', 'desktop_elsewhere', 409],
+      ['too_many_desktops', 'too_many_desktops', 409],
+      ['not_included', 'relay_not_offered', 409],
+      ['service_unreachable', 'not_registered', 503],
+    ] as const) {
+      register.mockRejectedValue(refusal(thrown));
+      const on = await ask(statePUT, h.owner, 'PUT', { relayEnabled: true });
+      expect(on.body.relay?.enabled).toBe(true);
+      const refused = await ask(ticketPOST, h.owner, 'POST');
+      expect([refused.status, refused.body.code]).toEqual([status, code]);
+      expect(refused.body.ticket).toBeUndefined();
+    }
+    // Turning the relay off pairs at home again.
+    await ask(statePUT, h.owner, 'PUT', { relayEnabled: false });
+    expect((await ask(ticketPOST, h.owner, 'POST')).status).toBe(200);
+
+    let done = () => {};
+    register.mockReset().mockResolvedValue(undefined);
+    await ask(statePUT, h.owner, 'PUT', { relayEnabled: true });
+    register.mockImplementation(
+      () => new Promise<void>((resolve) => (done = resolve)),
+    );
+    const before = register.mock.calls.length;
+    let made: Awaited<ReturnType<typeof ask>> | undefined;
+    const asked = ask(ticketPOST, h.owner, 'POST').then((got) => {
+      made = got;
+    });
+    await vi.waitFor(() =>
+      expect(register.mock.calls.length).toBeGreaterThan(before),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(made).toBeUndefined();
+    done();
+    await asked;
+    expect(made?.status).toBe(200);
+    register.mockReset().mockResolvedValue(undefined);
+    const { desktopId } = (await ask(stateGET, h.owner)).body.relay ?? {};
+    await service.accountChanged(h.owner.tenantId);
+    await vi.waitFor(() =>
+      expect(register.mock.calls[0]?.[0].desktopId).toBe(desktopId),
+    );
+    // Another account's plan has no relay: it is left, and nothing is sent.
+    register.mockClear();
+    grant();
+    await service.accountChanged(h.owner.tenantId);
+    expect((await ask(stateGET, h.owner)).body.relay).toBeNull();
+    expect((await ask(ticketPOST, h.owner, 'POST')).status).toBe(200);
+    expect(register).not.toHaveBeenCalled();
+  });
+
   it('reads the relay from the environment', async () => {
     const warn = vi.fn();
     expect(await relayFromEnv({}, warn)).toBeUndefined();
@@ -521,7 +594,7 @@ describe('what a phone reaches', () => {
     return [...new Set(out)];
   }
 
-  it('no route of the shell but the pinned ones: each other answers a paired phone 404 before any handler runs', async () => {
+  it('the listed pages of the shell; every other route answers a paired phone 404 before any handler runs', async () => {
     install();
     const { body } = await ask(statePUT, h.owner, 'PUT', { enabled: true });
     const service = services.at(-1) as PhoneAccessService;
@@ -529,6 +602,7 @@ describe('what a phone reaches', () => {
     expect(body.port).toBeTruthy();
     await service.close();
     install({
+      pages: PHONE_PAGES,
       host: undefined,
       interfaces: () => ({
         en: [{ address: '192.168.1.20', internal: false }] as never,
@@ -567,9 +641,88 @@ describe('what a phone reaches', () => {
     // adding a route there is a decision: review it, then pin it here.
     const served = all.filter((path) => path.startsWith('/api/mobile'));
     expect(served).toEqual(['/api/mobile/session']);
+    // A list entry with a slash at its end opens everything below it.
+    const listed = (path: string) =>
+      PHONE_PAGES.some((page) =>
+        page.length > 1 && page.endsWith('/')
+          ? path.startsWith(page)
+          : path === page,
+      );
+    // Each entry is there, and the phone opens `/` first.
+    expect(PHONE_PAGES).toContain('/');
+    for (const page of PHONE_PAGES.filter(
+      (page) => !/^\/(_app\/|favicon)/.test(page),
+    ))
+      expect(
+        all.some((path) =>
+          page.length > 1 && page.endsWith('/')
+            ? path.startsWith(page)
+            : path === page,
+        ),
+        page,
+      ).toBe(true);
+    // Below a listed address a new route is reachable too: review, then pin.
+    const pages = all.filter(listed).sort();
+    expect(pages).toEqual([
+      '/',
+      '/api/assistant/status',
+      '/api/assistant/threads',
+      '/api/assistant/threads/x',
+      '/api/assistant/turn',
+      '/api/events',
+      '/api/shell/approvals',
+      '/api/shell/approvals/x',
+      '/api/shell/attention',
+      '/api/shell/changes',
+      '/api/shell/changes/apply',
+      '/api/shell/changes/cards/x',
+      '/api/shell/changes/cards/x/comment',
+      '/api/shell/changes/cards/x/remove',
+      '/api/shell/changes/cards/x/remove-dependents',
+      '/api/shell/changes/cards/x/restore',
+      '/api/shell/changes/discard',
+      '/api/shell/changes/preview',
+      '/api/shell/changes/questions/x/answer',
+      '/api/shell/changes/restore',
+      '/api/shell/changes/undo',
+      '/api/shell/describe',
+      '/api/shell/help/context',
+      '/api/shell/history',
+      '/api/shell/invoice-drafts/x/x',
+      '/api/shell/limit-notices',
+      '/api/shell/records/x',
+      '/api/shell/records/x/x',
+      '/api/shell/reports/x',
+      '/api/shell/reports/x/csv',
+      '/api/shell/sales',
+      '/api/shell/sales/x/post',
+      '/api/shell/undo',
+      '/api/shell/undo-to',
+      '/approvals',
+      '/attention',
+      '/changes',
+      '/help',
+      '/help/x',
+      '/history',
+      '/m/x',
+      '/m/x/new',
+      '/m/x/x',
+      '/m/x/x/issue',
+      '/m/x/x/legacy-number',
+      '/m/x/x/print',
+      '/reports',
+      '/reports/x',
+    ]);
+    for (const path of pages)
+      expect(
+        (await send(await dial(), 'GET', path, { token })).raw,
+        path,
+      ).toContain('from the app');
+    expect(seen).toHaveLength(pages.length);
+    seen = [];
     for (const path of [
-      ...all.filter((path) => !served.includes(path)),
-      '/_app/version.json',
+      ...all.filter((path) => !served.includes(path) && !listed(path)),
+      '/_app/x',
       '/api/mobile/../shell/phone-access',
       '/api/mobile/%2e%2e/mcp',
     ])

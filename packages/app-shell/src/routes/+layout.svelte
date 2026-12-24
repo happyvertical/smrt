@@ -1,5 +1,6 @@
 <script lang="ts">
 import { AppShell } from '@happyvertical/smrt-svelte/app';
+import { opensOnPhone, PhonePages } from '@happyvertical/smrt-svelte/settings';
 import type {
   ShellNavItem,
   WorkspaceAccountMenuItem,
@@ -163,6 +164,8 @@ const focused = $derived(
   page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
 );
 const printing = $derived(page.route.id === transactionPrintRoute);
+/** A paired phone: it opens some pages only, and has no session to end. */
+const onPhone = $derived(!!data.phonePages);
 const accountItems: WorkspaceAccountMenuItem[] = $derived.by(() => {
   if (!isOwner) return [];
   const items: WorkspaceAccountMenuItem[] = userMenuItems(
@@ -184,7 +187,11 @@ const accountItems: WorkspaceAccountMenuItem[] = $derived.by(() => {
       reload: true,
     });
   }
-  return items;
+  return onPhone
+    ? items.filter(
+        ({ href }) => href && opensOnPhone(data.phonePages ?? [], href),
+      )
+    : items;
 });
 const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
@@ -334,10 +341,10 @@ onMount(() => {
   title={data.description?.name ?? data.productName ?? shellT(ShellM["app_shell.layout.my_app"])}
   {nav}
   currentHref={page.url.pathname}
-  runtimeDiagnostics={isOwner}
+  runtimeDiagnostics={isOwner && !onPhone}
   user={data.session.user}
-  onSignOut={signOutWithVoiceStopped}
-  settingsHref={isOwner ? '/settings' : undefined}
+  onSignOut={onPhone ? undefined : signOutWithVoiceStopped}
+  settingsHref={isOwner && !onPhone ? '/settings' : undefined}
   accountMenu={{ items: accountItems, theme: true }}
   colorSchemeToggle={false}
   edgeToggles={{ left: true, bottom: data.hideFooterByDefault }}
@@ -384,7 +391,8 @@ onMount(() => {
     <AssistantPanel {open} bind:draft={assistantDraft} beginVoiceReply={() => voice?.beginReply()} oncancelvoice={cancelVoice} owner={data.session.user} changes={data.changes} definition={data.description ?? undefined} onapply={applyFromChat} />
   {/snippet}
   {#if isOwner && !plugin && !onboarding}<LimitNotices notices={data.limitNotices} />{/if}
-  {#if isOwner}<AppearanceSync />{/if}
+  {#if data.phonePages}<PhonePages pages={data.phonePages} />{/if}
+  {#if isOwner && !onPhone}<AppearanceSync />{/if}
   {#if !focused && !plugin && data.description && helpContext && (isOwner || isStaff)}
     {#key page.url.pathname}
       <ContextHelp bind:this={contextHelp} context={helpContext} manualAvailable={hasHelp} version={data.description.version} externalTrigger />

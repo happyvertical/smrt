@@ -282,12 +282,18 @@ it('serves a paired phone with this process’s own handler, again after a resta
   // Owner-only and loopback-trusting routes: refused by the listener, before
   // the app, whatever the phone sends.
   for (const path of [
-    '/',
     '/mcp',
     '/setup',
+    '/welcome',
+    '/settings',
+    '/settings/backup',
+    '/settings/phone-access',
+    '/settings/inference',
+    '/import',
     '/api/_runtime/owner-link',
     `/api/_runtime/owner-link?launch=${secret}`,
-    '/api/shell/describe',
+    '/api/shell/templates',
+    '/api/shell/onboarding',
     '/api/shell/backup',
     '/api/shell/backup/restore',
     '/api/shell/phone-access',
@@ -298,6 +304,95 @@ it('serves a paired phone with this process’s own handler, again after a resta
       expect(await open(path, method), `${method} ${path}`).toMatch(
         /^HTTP\/1\.1 404 [\s\S]*Not found\n/,
       );
+  // The pages a phone may open. First setup is not one: before it, `/` says
+  // where to do it and sends the phone nowhere.
+  const page = (path: string) =>
+    send(
+      desktop,
+      `GET ${path} HTTP/1.1\r\nAccept: text/html\r\nAuthorization: Bearer ${token}`,
+    );
+  const early = await page('/');
+  expect(early, s.log()).toMatch(/^HTTP\/1\.1 503 /);
+  expect(early).toContain('Finish the first steps on your computer');
+  const owner = async (path: string, method = 'GET', body?: unknown) => {
+    const response = await fetch(`${s.origin}/api/shell/${path}`, {
+      method,
+      headers: {
+        cookie: s.cookie,
+        origin: s.origin,
+        'content-type': 'application/json',
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    expect(response.ok, `${path} ${s.log()}`).toBe(true);
+    return response.json();
+  };
+  await owner('templates', 'POST', { id: 'contacts' });
+  let waiting = await owner('changes');
+  for (let i = 0; i < 120 && !waiting.canApply; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    waiting = await owner('changes');
+  }
+  await owner('changes/apply', 'POST', { expect: waiting.digest });
+  const front = await page('/');
+  expect(front, s.log()).toMatch(/^HTTP\/1\.1 200 /);
+  // Nothing on it leads to what the phone cannot open, or signs it in.
+  expect(front).not.toMatch(/href="\/(settings|import|welcome)/);
+  expect(front).not.toMatch(/^set-cookie:/im);
+  const file = /\/_app\/immutable\/[\w./-]+\.js/.exec(front)?.[0];
+  expect(await open(file as string)).toMatch(/^HTTP\/1\.1 200 /);
+  const record = JSON.stringify({ name: 'Made on a phone' });
+  expect(
+    await send(
+      desktop,
+      `POST /api/shell/records/Contact HTTP/1.1\r\nContent-Type: application/json\r\nAuthorization: Bearer ${token}`,
+      record,
+    ),
+    s.log(),
+  ).toMatch(/^HTTP\/1\.1 201 /);
+  const list = await page('/m/Contact');
+  expect(list, s.log()).toMatch(/^HTTP\/1\.1 200 /);
+  expect(list).toContain('Made on a phone');
+  // A restore the assistant asked for is decided on the computer only.
+  const call = await fetch(`${s.origin}/mcp`, {
+    method: 'POST',
+    headers: {
+      cookie: s.cookie,
+      origin: s.origin,
+      accept: 'application/json, text/event-stream',
+      'content-type': 'application/json',
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': 'tools/call',
+      'mcp-name': 'app_restorebackup',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'app_restorebackup',
+        arguments: { source: 'folder', folder: work, set: 'a', snapshot: 'b' },
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': {},
+        },
+      },
+    }),
+  });
+  const called = await call.text();
+  const { approvals } = await owner('approvals');
+  const restore = approvals.find(
+    ({ action }: { action: { kind?: string } | null }) =>
+      action?.kind === 'restore-backup',
+  );
+  expect(restore, called).toMatchObject({ status: 'pending' });
+  expect(
+    await send(
+      desktop,
+      `POST /api/shell/approvals/${restore.id} HTTP/1.1\r\nContent-Type: application/json\r\nAuthorization: Bearer ${token}`,
+      JSON.stringify({ approve: true }),
+    ),
+  ).toMatch(/^HTTP\/1\.1 403 [\s\S]*on the computer/);
   // Not paired: refused before the app.
   for (const other of ['', 'Authorization: Bearer nobody\r\n'])
     expect(
@@ -372,7 +467,8 @@ it('serves a paired phone with this process’s own handler, again after a resta
   // Revoked: refused, and its session is over.
   const [{ id }] = (await s.api()).phones;
   expect((await s.api(`/phones/${id}`, 'DELETE')).phones).toEqual([]);
-  expect(await open('/api/mobile/session')).toMatch(/^HTTP\/1\.1 401 /);
+  for (const path of ['/api/mobile/session', '/', '/m/Contact'])
+    expect(await open(path)).toMatch(/^HTTP\/1\.1 401 /);
   expect(active()).toEqual([]);
   const off = await s.api('', 'PUT', { enabled: false });
   expect(off).toMatchObject({ running: false, phones: [] });

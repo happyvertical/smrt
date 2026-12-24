@@ -4,8 +4,10 @@ import {
   bindPhoneAccess,
   registerPhoneAccessPermissions,
 } from '@happyvertical/smrt-cli/local-services';
+import { localPlace } from './backup.ts';
 import { dataRoot, requireLocalProfile } from './host.ts';
-import { createPhoneSessions } from './phone-sessions.ts';
+import { createPhoneSessions, isPhoneRequest } from './phone-sessions.ts';
+import { runtime } from './smrt.ts';
 
 export {
   allowsPhoneAccessMcp,
@@ -33,6 +35,55 @@ export {
 
 registerPhoneAccessPermissions();
 
+/**
+ * What a paired phone may open besides `/api/mobile/`; anything else is a 404
+ * before the app runs. Left out: setup, settings, AI accounts, access, backup,
+ * phone access, import and templates, and what starts this computer's model.
+ */
+export const PHONE_PAGES: readonly string[] = [
+  '/_app/immutable/',
+  '/_app/version.json',
+  '/_app/env.js',
+  '/favicon.svg',
+  '/',
+  '/m/',
+  '/attention',
+  '/approvals',
+  '/changes',
+  '/history',
+  '/reports',
+  '/reports/',
+  '/help',
+  '/help/',
+  '/api/events',
+  '/api/shell/describe',
+  '/api/shell/records/',
+  '/api/shell/reports/',
+  '/api/shell/attention',
+  '/api/shell/limit-notices',
+  '/api/shell/approvals',
+  '/api/shell/approvals/',
+  '/api/shell/changes',
+  '/api/shell/changes/',
+  '/api/shell/history',
+  '/api/shell/undo',
+  '/api/shell/undo-to',
+  '/api/shell/sales',
+  '/api/shell/sales/',
+  '/api/shell/invoice-drafts/',
+  '/api/shell/help/context',
+  '/api/assistant/status',
+  '/api/assistant/turn',
+  '/api/assistant/threads',
+  '/api/assistant/threads/',
+];
+
+/** What a page on a phone may link to; null on this computer. */
+export const phonePagesFor = async (event: {
+  platform?: unknown;
+}): Promise<readonly string[] | null> =>
+  (await isPhoneRequest(event)) ? PHONE_PAGES : null;
+
 export const {
   open: phoneAccess,
   serve: servePhones,
@@ -45,4 +96,6 @@ export const {
   admit: () => requireLocalProfile('phone access'),
   dataRoot,
   sessions: () => createPhoneSessions(),
+  pages: async () => PHONE_PAGES,
+  place: () => localPlace(runtime),
 });

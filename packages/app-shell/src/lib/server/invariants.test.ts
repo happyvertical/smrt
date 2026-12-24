@@ -165,6 +165,7 @@ function layoutPolicyBody(raw: string): string | null {
             'accentCss',
             'accent',
             'appearance',
+            'phonePages',
           ].includes(node.name.text)
         ),
     )
@@ -1085,11 +1086,11 @@ describe('approval gate invariants', () => {
       'utf8',
     );
     expect(sessions).toMatch(
-      /if \(!pairedDeviceOf\(req\)\) return serviceJson\([^)]*404\)/,
+      /if \(!\(await isPhoneRequest\(event\)\)\)\s*return serviceJson\([^)]*404\)/,
     );
     // and its session is refused as a cookie before any route runs
     expect(files.find(([f]) => f === 'hooks.server.ts')?.[1]).toMatch(
-      /sequence\(\s*runtime\.handle,\s*refusePhoneSessionCookie,/,
+      /sequence\(\s*withPhoneSession\(runtime\.handle, \(\) => runtime\.sessionCookie\.name\),\s*refusePhoneSessionCookie,/,
     );
   });
 

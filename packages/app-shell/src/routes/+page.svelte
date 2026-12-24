@@ -181,7 +181,7 @@ const hello = $derived(greeting(data.session.user));
     {:else if models.length === 0}
       <div class="smrt-app-shell__empty" data-smrt-part="empty">
         <p><strong>{shellT(ShellM["app_shell.page.your_app_is_empty"])}</strong></p>
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</a>
+        {#if !data.phonePages}<a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="/import" data-smrt-part="trigger">{shellT(ShellM["app_shell.page.import_a_workbook"])}</a>{/if}
         <p class="smrt-app-shell__muted" data-smrt-part="description">
           {shellT(ShellM["app_shell.page.ask_the_assistant_to_build_something_for_example_track_my_chores_with_a_due"])}
         </p>

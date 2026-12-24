@@ -413,9 +413,16 @@ sidecar needs no code for it. A phone is paired by scanning the code on the page
 and stays paired until it is revoked there. A failure is a line on the page with
 **Try again**; it never stops the app from opening.
 
-A paired phone reaches paths under `/api/mobile/` and nothing else: every other
-path is a 404 before any handler runs. The shell serves the session of the
-mobile contract there (smrt-users `createMobileAuthHandlers`), and answers it to
+A paired phone opens the pages in `PHONE_PAGES` (`src/lib/server/phone-access.ts`):
+home, lists and records, attention, approvals, changes, history, reports, Help
+and what they call. Every other path is a 404 before any handler runs: setup,
+settings, AI accounts, backup, phone access, import, MCP. A link to one says to
+use the computer. Before the first setup is done the phone gets a 503 that says
+where to finish it. A restore is never approved from a phone. Pages on a phone
+load no images from other sites.
+
+Under `/api/mobile/` the shell serves the session of the
+mobile contract (smrt-users `createMobileAuthHandlers`), and answers it to
 a paired phone only, 404 to anyone else:
 
 | Route | Answer |
@@ -426,9 +433,10 @@ a paired phone only, 404 to anyone else:
 A paired phone acts as the owner. Its session does not expire, ends when the
 phone is revoked, and is never sent to the phone. It opens nothing without the
 phone listener: taken from this computer, it is a 401 as a cookie and as a
-bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
+bearer token. With the relay on, this computer is registered with the product's
+hosted service before a pairing ticket is made. There is no `/api/mobile/auth/*`: scanning the code is the
 sign-in. Before the owner exists a phone gets 503 `app_not_ready` and stays
-paired. The records and pages of the app are not served to a phone yet.
+paired.
 
 | Setting | Meaning |
 |---|---|

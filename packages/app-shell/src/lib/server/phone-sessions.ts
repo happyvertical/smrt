@@ -3,8 +3,10 @@
 import {
   createPhoneRoute,
   createPhoneSessions as createSessions,
+  isPhoneRequest,
   isPhoneSessionCookie,
   type PhoneSessions,
+  presentPhoneSession,
   refusePhoneSession,
 } from '@happyvertical/smrt-cli/local-services';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -18,9 +20,25 @@ export const createPhoneSessions = (
   database: () => Promise<DatabaseInterface> = getShellDb,
 ): PhoneSessions => createSessions(database);
 
+export { isPhoneRequest };
+
 /** Runs right after the runtime's session step, before any route. */
-export const refusePhoneSessionCookie: Handle = ({ event, resolve }) =>
-  isPhoneSessionCookie(event.locals) ? refusePhoneSession() : resolve(event);
+export const refusePhoneSessionCookie: Handle = async ({ event, resolve }) =>
+  (await isPhoneSessionCookie(event)) ? refusePhoneSession() : resolve(event);
+
+/** The runtime's own steps, with a paired phone signed in as its session. */
+export const withPhoneSession =
+  (handle: Handle, cookieName: () => string): Handle =>
+  async ({ event, resolve }) => {
+    const signedIn = await presentPhoneSession(event, cookieName());
+    return handle({
+      event,
+      resolve: (next, options) => {
+        signedIn();
+        return resolve(next, options);
+      },
+    });
+  };
 
 /** One route of the mobile contract, for a paired phone only. */
 export const phoneRoute = createPhoneRoute(getShellDb);
