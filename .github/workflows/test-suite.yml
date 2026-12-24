@@ -721,6 +721,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @happyvertical/smrt-mcp-openai test:e2e
 
+      - name: Run MCP OpenAI file browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-mcp-openai test:files:e2e
+
       - name: Run UI primitive browser tests
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm --filter @happyvertical/smrt-ui test:e2e

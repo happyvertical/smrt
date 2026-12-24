@@ -55,6 +55,15 @@ test('browser suite exceptions are reasoned and still needed', () => {
   }
 });
 
+test('suites outside test:e2e keep their steps', () => {
+  for (const command of [
+    'pnpm --filter @happyvertical/smrt-assets test:e2e:localization',
+    'pnpm --filter @happyvertical/smrt-mcp-openai test:files:e2e',
+  ]) {
+    assert.ok(commands.includes(command), command);
+  }
+});
+
 test('the package browser job blocks a merge', () => {
   const job = suite.jobs['package-browser'];
   assert.ok(job);
