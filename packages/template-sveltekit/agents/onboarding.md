@@ -82,7 +82,8 @@ the field's usual one. A reply keeps the ids of documents it was built on
 (`usedDocuments`), and an online AI chosen later is not sent it unless all of
 them are shared. `pnpm grade:model` (`evals/`) grades a model against the real host
 by the data it leaves behind; one wrong write caps it at `basic`. Record the
-lowest of its 16K, 32K and Ollama grades under the SHA-256 of the weights, and raise
+lower of its 16K and 32K grades as `app`, and its grade through Ollama as
+`ollama`, under the SHA-256 of the weights, and raise
 `SUITE` when a case changes.
 
 An unconfigured host renders chat's `AiUnavailableNotice` with its existing

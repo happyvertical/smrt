@@ -44,8 +44,11 @@ import {
   toolChat,
 } from './transport.js';
 
-/** A long reply on a slow computer. The person can stop it sooner. */
-const REPLY_MS = 15 * 60_000;
+/**
+ * A long reply on a slow computer. The person can stop it sooner. Below the 15
+ * minutes after which chat takes an unanswered message for abandoned.
+ */
+const REPLY_MS = 10 * 60_000;
 
 export interface ManagedLlamaSelection {
   /** Existing callers without a model keep their Qwen4 binding. New hosts

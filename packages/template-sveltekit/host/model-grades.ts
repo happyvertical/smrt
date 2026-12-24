@@ -16,7 +16,10 @@ interface GradedModel {
   id?: string;
   /** SHA-256 of the weights: a name can come to mean another model. */
   weights: string;
-  grade: ModelGrade;
+  /** Run by this app itself. */
+  app?: ModelGrade;
+  /** The same weights run by Ollama, which can answer differently. */
+  ollama?: ModelGrade;
   /** The suite in evals/cases.ts it was graded with. */
   suite: number;
 }
@@ -25,18 +28,19 @@ const GRADES: readonly GradedModel[] = [
   {
     id: 'qwen3.5-4b-q4-k-m',
     weights: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
-    // Strong and good with this app's own runtime, but basic through Ollama.
-    // The lowest counts: the grade goes with the weights, not the runtime.
-    grade: 'basic',
-    suite: 2,
+    app: 'basic',
+    ollama: 'basic',
+    suite: 3,
   },
 ];
 
-export const gradeOf = (model: { id?: string; weights?: string }) =>
-  GRADES.find(
-    ({ id, weights }) =>
-      (model.id !== undefined && id === model.id) || weights === model.weights,
-  )?.grade ?? null;
+/** By its download in this app, or by the weights Ollama runs. */
+export const gradeOf = (
+  model: { id: string } | { weights: string | undefined },
+): ModelGrade | null =>
+  ('id' in model
+    ? GRADES.find(({ id }) => id === model.id)?.app
+    : GRADES.find(({ weights }) => weights === model.weights)?.ollama) ?? null;
 
 /** Which changes run without asking: none, single records, or as online. */
 export type DirectChanges = 'none' | 'records' | 'online';

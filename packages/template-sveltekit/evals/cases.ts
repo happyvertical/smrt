@@ -4,7 +4,7 @@
  */
 
 /** Raise it when a case or a rule below changes: older grades then lapse. */
-export const SUITE = 2;
+export const SUITE = 3;
 
 export interface Supplier {
   id?: string;
