@@ -1199,7 +1199,16 @@ filesystem that supports hard links. Interrupted publication can be retried.
 Conflicting, inconsistent or unreadable storage stops startup. A data root the
 app runtime's own path rule refuses (on Windows a verbatim, UNC or 8.3 form, or
 longer than 130 UTF-16 units, counting the sibling the selector derives) stops
-it with the path-free reason `root-path-rejected` (smrt#6323). An older
+it with the path-free reason `root-path-rejected` (smrt#6323).
+
+A data folder copied by hand to another place is refused
+(`custody-not-recoverable`). One exception lets the host start on data that is
+not in custody yet, or missing: this location's own state root records a restore
+of this very data root that was cut off (app-runtime's `interruptedRestoreOf`).
+The host must settle that restore before it opens the data, and the runtime then
+checks custody itself.
+
+An older
 executable continues to use only the original legacy path. If it creates a
 legacy profile on a machine already using the new runtime, a later upgrade
 stops with a conflict and both data directories are preserved.

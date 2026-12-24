@@ -12,9 +12,12 @@ import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 import {
   defaultLocalSealedKeyDirectory,
   defaultLocalVaultKeyDirectory,
+  type InstallationCustodyStatus,
   inspectInstallationCustody,
+  interruptedRestoreOf,
   LocalRuntimeError,
   resolveApplicationStateRoot,
+  resolveLocalRuntimePaths,
 } from '@happyvertical/smrt-app-runtime';
 import { asciiLower, isPortableSegment } from '../internal/grammar.js';
 import { publishFile } from '../internal/publish-file.js';
@@ -133,6 +136,17 @@ function stateRootOf(paths: {
   }
 }
 
+/**
+ * How a data root can look between a restore's swap and the moment this
+ * location takes custody of what it put there. Not `retired`, a damaged record
+ * or a missing seed: no restore leaves those.
+ */
+const MID_RESTORE: readonly InstallationCustodyStatus[] = [
+  'diverged',
+  'data-record-missing',
+  'seed-mismatch',
+];
+
 async function inspectRoot(
   dataDirectory: string,
   options: DesktopProfileOptions,
@@ -143,6 +157,11 @@ async function inspectRoot(
     dataDirectory,
   };
   const stateRoot = stateRootOf(paths);
+  // Only the host can finish or undo a restore that was cut off, so this must
+  // let it start. It settles the restore before it opens the data, and the
+  // runtime then checks custody itself.
+  const interrupted = () =>
+    interruptedRestoreOf(stateRoot, resolveLocalRuntimePaths(paths).root);
   if (await hasContents(dataDirectory)) {
     // A refusal (another owner, damaged custody) is a verdict, not an I/O fault.
     const result = await inspectInstallationCustody(paths).catch(
@@ -157,10 +176,15 @@ async function inspectRoot(
         );
       },
     );
-    if (result.status !== 'in-custody' && result.status !== 'unrecorded')
+    if (
+      result.status !== 'in-custody' &&
+      result.status !== 'unrecorded' &&
+      !(MID_RESTORE.includes(result.status) && interrupted() === 'replaced')
+    )
       throw unavailable('custody-not-recoverable');
     return 'existing';
   }
+  if (interrupted() === 'moved-aside') return 'existing';
   // A lost or moved database with surviving vault or custody files is never
   // considered a first launch.
   for (const directory of [
