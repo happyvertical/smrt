@@ -630,7 +630,7 @@ export const stockCatalogProvenance = [
       'packages/content/src/i18n/enum-messages.ts':
         'b0e02b8fdd97105922bec34771247826652dc051b622b7da890b1b1475c7a80d',
       'packages/content/src/i18n/model-catalog.es.ts':
-        'e0a07c329864e3427a379d9fd33f7d399446ee9fee008431f03957468aa814a4',
+        '187f4fd2ff85152334f890e2e1ee7e68464223eb0fb6e8fd20e529d11bc500d1',
       'packages/content/src/i18n/model-context-catalog.es.ts':
         'a0a22b535f8140a709ef7850adc54f009577a04f731a5fab78de14ad94852147',
       'packages/content/src/i18n/model-context-messages.ts':
