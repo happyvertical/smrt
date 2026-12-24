@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.80.8
+
+### Patch Changes
+
+- ### Features
+  
+  - local AI, guided setup and Help for the Tricia 0.2.0 cookbook host (#6478)
+  - add can() and isInstallationOwner(), and warn about hand-written checks (#6475) (users)
+- @happyvertical/smrt-config@0.80.8
+  - @happyvertical/smrt-scanner@0.80.8
+  - @happyvertical/smrt-types@0.80.8
+
 ## 0.80.7
 
 ### Patch Changes

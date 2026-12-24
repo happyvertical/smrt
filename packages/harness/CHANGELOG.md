@@ -1,5 +1,13 @@
 # @happyvertical/smrt-harness
 
+## 0.80.8
+
+### Patch Changes
+
+- @happyvertical/smrt-agents@0.80.8
+  - @happyvertical/smrt-chat@0.80.8
+  - @happyvertical/smrt-inference@0.80.8
+
 ## 0.80.7
 
 ### Patch Changes

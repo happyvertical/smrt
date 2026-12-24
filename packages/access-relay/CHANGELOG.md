@@ -1,5 +1,11 @@
 # @happyvertical/smrt-access-relay
 
+## 0.80.8
+
+### Patch Changes
+
+- @happyvertical/smrt-connection-ticket@0.80.8
+
 ## 0.80.7
 
 ### Patch Changes
