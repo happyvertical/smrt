@@ -652,7 +652,7 @@ const PERMISSION_COLLECTION = ${JSON.stringify(permissionCollection)};
 // model's policy it is given. A super-admin bypass counts only on a model that
 // opts in with \`tenantScoped: { allowSuperAdminBypass: true }\`.
 const ALLOW_SUPER_ADMIN_BYPASS = ${JSON.stringify(allowsSuperAdminBypass(permissionObjectDef))};
-const TENANT_COLUMNS: ReadonlySet<string> = new Set(${JSON.stringify(manifestTenantColumns(permissionObjectDef))});
+const TENANT_COLUMNS: ReadonlySet<string> = new Set(${JSON.stringify(manifestTenantColumns(permissionObjectDef, manifest))});
 
 interface PublicJsonOptions {
   permissions?: Iterable<string>;
@@ -2629,9 +2629,6 @@ export async function getCollection<
   console.log(`[smrt] Generated configuration file: ${configFilePath}`);
 }
 
-/**
- * Generates route files for a single SMRT object
- */
 /** STI ancestors of a model that write into the same route directory. */
 function stiRouteAncestors(
   objectDef: SmartObjectDefinition,
@@ -2680,6 +2677,9 @@ export function stiAncestorHoldsRouteFile(
   });
 }
 
+/**
+ * Generates route files for a single SMRT object
+ */
 async function generateRoutesForObject(
   projectRoot: string,
   className: string,
@@ -3408,7 +3408,7 @@ function familyPolicyOf(
       publicAccess: getApiPublicAccess(member.decoratorConfig?.api),
       permissionCollection: resolvePermissionCollection(member),
       allowSuperAdminBypass: allowsSuperAdminBypass(member),
-      tenantColumns: manifestTenantColumns(member),
+      tenantColumns: manifestTenantColumns(member, manifest),
     };
     policy[readScopeModelName(member, member.className)] = entry;
     policy[member.className] ??= entry;
@@ -3592,7 +3592,7 @@ ${serializerImports ? `${serializerImports}\n` : ''}${hasPost ? "import { assert
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
 // Note: ${className} is auto-registered by the Vite plugin scanner
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !listUsesSerializer, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef, semanticManifest), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !listUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: tenant-scoped reads fail closed to global (NULL-tenant) rows when no
   // tenant context is active (public/anonymous read). The scope is resolved at
@@ -3806,7 +3806,7 @@ import { error${hasPut || hasDelete ? ', json' : ''} } from '@sveltejs/kit';
 ${serializerImports ? `${serializerImports}\n` : ''}${hasGet || hasPut || hasDelete ? "import { normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}${hasPut ? "import { applyUpdateInput, prepareWriteInput, ObjectRegistry } from '@happyvertical/smrt-core';\n" : ''}${hasGet ? "import { tenancyReadScope } from '@happyvertical/smrt-core';\n" : ''}
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !getUsesSerializer, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef, semanticManifest), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !getUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: a tenant-scoped single read fails closed to global (NULL-tenant)
   // rows when no tenant context is active, so a public/anonymous GET /:id can't

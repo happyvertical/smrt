@@ -11,6 +11,9 @@ item file only when it opens an operation there that no ancestor in that
 directory opens, so the base keeps its routes and serves its subtypes' rows.
 Limit: a subtype that does open such an operation still replaces the file.
 
+Emitted ownership columns follow `tenantScoped` from the model or its nearest
+ancestor, as the tenancy registry does; a manifest does not copy it down.
+
 ## Code Generators
 
 | Generator | Location | Output |

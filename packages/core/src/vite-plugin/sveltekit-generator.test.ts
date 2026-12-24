@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SmartObjectManifest } from '../scanner/types';
 import { selectApiClientEntries } from './api-client-entries.js';
+import { collectSyncApplyTargets } from './sync-apply-route.js';
 
 // Mock node:fs module
 vi.mock('node:fs', () => ({
@@ -2915,6 +2916,75 @@ describe('SvelteKit Route Generator', () => {
 
       expect(collection).toContain('export const POST');
       expect(item).toContain('export const PUT');
+    });
+  });
+
+  describe('STI subtypes inherit the base ownership column', () => {
+    const model = (
+      className: string,
+      collection: string,
+      base: string,
+      decoratorConfig: Record<string, unknown>,
+    ) =>
+      ({
+        className,
+        name: className,
+        filePath: '',
+        collection,
+        extends: base,
+        fields: {},
+        methods: {},
+        decoratorConfig: { api: true, ...decoratorConfig },
+      }) as any;
+    const manifest = (noteCollection: string): SmartObjectManifest => ({
+      version: '1.0.0',
+      timestamp: 1,
+      objects: {
+        Entry: model('Entry', 'entries', 'SmrtObject', {
+          tableStrategy: 'sti',
+          tenantScoped: { field: 'orgId' },
+        }),
+        Note: model('Note', noteCollection, 'Entry', {}),
+      },
+    });
+
+    async function routeFile(noteCollection: string, suffix: string) {
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      await generateSvelteKitRoutes('/test/project', manifest(noteCollection), {
+        enabled: true,
+        routesDir: 'src/routes/api',
+        objectsDir: 'src/lib/objects',
+      });
+      return [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) => call[0].toString().endsWith(suffix))?.[1] as string;
+    }
+
+    it('in the family policy of a shared route', async () => {
+      const item = await routeFile('entries', 'entries/[id]/+server.ts');
+      const policy = JSON.parse(
+        item.match(/const FAMILY_POLICY: [^\n]*? = (\{.*\});\n/)?.[1] ?? '{}',
+      );
+
+      expect(policy.Note.tenantColumns).toEqual(['org_id']);
+    });
+
+    it('in a route the subtype owns', async () => {
+      const item = await routeFile('notes', 'notes/[id]/+server.ts');
+
+      expect(item).toContain(
+        'const TENANT_COLUMNS: ReadonlySet<string> = new Set(["org_id"]);',
+      );
+    });
+
+    it('in the sync target of the subtype', () => {
+      const target = collectSyncApplyTargets(manifest('notes')).find(
+        (entry) => entry.segment === 'notes',
+      );
+
+      expect(target?.tenantColumns).toEqual(['org_id']);
     });
   });
 
