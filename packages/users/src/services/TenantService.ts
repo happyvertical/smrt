@@ -223,6 +223,7 @@ export class TenantService {
    * @param name - Tenant name
    * @param options - Optional slug override and trusted provisioning identities
    * @returns The created tenant and membership
+   * @throws If a tenant with the given `slug` exists; it is left as it was
    */
   async createTenantWithOwnership(
     userId: string,
@@ -250,7 +251,10 @@ export class TenantService {
     const identity = options?.reservedIdentity;
     const tenant = await this.tenantCollection.create({
       id: identity?.tenantId,
-      _insertOnly: identity !== undefined,
+      // A tenant upserts on its slug: without this, naming the slug of an
+      // existing tenant would make the caller an owner of it. A slug made from
+      // the name gets a suffix instead.
+      _insertOnly: identity !== undefined || Boolean(options?.slug),
       name,
       slug: options?.slug,
     });
