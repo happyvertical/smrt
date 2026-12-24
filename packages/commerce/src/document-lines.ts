@@ -13,6 +13,7 @@ import { ContractLineItemCollection } from './collections/ContractLineItemCollec
 import { InvoiceCollection } from './collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from './collections/InvoiceLineItemCollection.js';
 import { FROZEN_DOCUMENT_MESSAGE, MoneyValidationError } from './money.js';
+import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import { ContractStatus, ContractType, InvoiceStatus } from './types/index.js';
 
 export interface DocumentLineInput {
@@ -85,7 +86,9 @@ async function loadDocument(
       : await (await ContractCollection.create({ db })).get(where, {
           cache: false,
         });
-  if (!found) throw refuse('This record does not exist.');
+  // A credit note's lines come from the invoice it corrects.
+  if (!found || ('kind' in found && found.kind !== 'invoice'))
+    throw refuse('This record does not exist.');
   if ('contractType' in found && !LINE_CONTRACTS.has(found.contractType))
     throw refuse('The items on this order are changed with its stock.');
   return found;
@@ -139,17 +142,17 @@ export async function setDocumentLines(
   assertLines(input.lines);
   const isInvoice = input.document === 'invoice';
   return withTenant({ tenantId }, async () => {
-    const document = await loadDocument(db, tenantId, input);
-    if (
-      document.status !==
-      (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT)
-    )
-      throw new MoneyValidationError(
-        'FROZEN_DOCUMENT',
-        FROZEN_DOCUMENT_MESSAGE,
-      );
-    await document.withTransaction(async () => {
-      const tx = document.db;
+    // One locked transaction, so a document sent meanwhile keeps its lines.
+    await withTenantMoneyRuntime(db, tenantId, async ({ db: tx }) => {
+      const document = await loadDocument(tx, tenantId, input);
+      if (
+        document.status !==
+        (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT)
+      )
+        throw new MoneyValidationError(
+          'FROZEN_DOCUMENT',
+          FROZEN_DOCUMENT_MESSAGE,
+        );
       const owner = isInvoice ? 'invoiceId' : 'contractId';
       const items = isInvoice
         ? await InvoiceLineItemCollection.create({ db: tx })

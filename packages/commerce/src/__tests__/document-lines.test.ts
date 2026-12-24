@@ -98,6 +98,15 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     expect(await stored(model)).toEqual(before);
   });
 
+  it('does not touch a credit note', async () => {
+    const id = await make('Invoice');
+    await db.query("UPDATE invoices SET kind = 'credit_note' WHERE id = ?", id);
+    expect(await refused(set('Invoice', id, [loaves]))).toBe(
+      '400 This record does not exist.',
+    );
+    expect(await stored('Invoice')).toEqual([]);
+  });
+
   it('leaves stock orders and sent invoices alone', async () => {
     const order = await make('Order');
     expect(await refused(set('Order', order, [loaves]))).toBe(

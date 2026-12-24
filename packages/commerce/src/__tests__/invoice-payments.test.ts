@@ -6,10 +6,11 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomerCollection } from '../collections/CustomerCollection.js';
 import { InvoiceCollection } from '../collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
+import { PaymentAllocationCollection } from '../collections/PaymentAllocationCollection.js';
 import { PaymentCollection } from '../collections/PaymentCollection.js';
 import { ensureCommerceTenant } from '../index.js';
 import {
@@ -17,6 +18,9 @@ import {
   recordInvoiceSent,
 } from '../invoice-payments.js';
 import type { MoneyValidationError } from '../money.js';
+import * as settlement from '../settlement-accounts.js';
+
+vi.mock('../settlement-accounts.js', { spy: true });
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -26,6 +30,7 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
   'invoice payments',
   () => {
     let db: DatabaseInterface;
+    let number = 0;
     beforeEach(async () => {
       db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
       enableTenancy();
@@ -47,7 +52,7 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
         );
         const invoice = await (await InvoiceCollection.create({ db })).create({
           customerId: customer.id,
-          invoiceNumber: 'INV-1',
+          invoiceNumber: `INV-${++number}`,
           currency: 'AUD',
         });
         if (withLine)
@@ -105,20 +110,45 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
       );
     });
 
-    it('finishes a payment that was interrupted before it was applied', async () => {
+    it('keeps nothing when the money cannot be applied', async () => {
       const id = await draft();
       await recordInvoiceSent(db, TENANT, id);
-      const { paymentId } = await pay(id, 'cut-off', 3000);
-      await db.query('DELETE FROM payment_allocations');
-      await db.query(
-        "UPDATE invoices SET amount_paid = 0, status = 'sent' WHERE id = ?",
-        id,
-      );
-      expect(await pay(id, 'cut-off', 3000)).toMatchObject({
-        paymentId,
-        paidMinor: 3000,
-      });
+      const journals = await count(JournalCollection);
+      const apply = vi
+        .spyOn(PaymentAllocationCollection.prototype, 'allocatePayment')
+        .mockRejectedValueOnce(new Error('cut off'));
+      await expect(pay(id, 'cut-off', 3000)).rejects.toThrow('cut off');
+      apply.mockRestore();
+      expect(await count(PaymentCollection)).toBe(0);
+      expect(await count(JournalCollection)).toBe(journals);
+      expect(await pay(id, 'cut-off', 3000)).toMatchObject({ paidMinor: 3000 });
+    });
+
+    it('checks what is owed again once it holds the lock', async () => {
+      const id = await draft();
+      await recordInvoiceSent(db, TENANT, id);
+      // Another person pays in full after the first check, before the money moves.
+      const accounts = settlement.ensureTenantSettlementAccounts;
+      const between = vi
+        .spyOn(settlement, 'ensureTenantSettlementAccounts')
+        .mockImplementationOnce(async (...args) => {
+          await pay(id, 'other-person', 8875);
+          return accounts(...args);
+        });
+      const answer = await refused(pay(id, 'slow', 8875));
+      between.mockRestore();
+      expect(answer).toBe('409 Nothing is owed on this invoice.');
       expect(await count(PaymentCollection)).toBe(1);
+    });
+
+    it('treats the same request id on another invoice as its own payment', async () => {
+      const [one, two] = [await draft(), await draft()];
+      await recordInvoiceSent(db, TENANT, one);
+      await recordInvoiceSent(db, TENANT, two);
+      const first = await pay(one, 'same', 3000);
+      const second = await pay(two, 'same', 3000);
+      expect(second.paymentId).not.toBe(first.paymentId);
+      expect(second).toMatchObject({ invoiceId: two, paidMinor: 3000 });
     });
 
     it('says why in plain words, and changes nothing', async () => {

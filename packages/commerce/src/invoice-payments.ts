@@ -17,7 +17,8 @@ import type { Invoice } from './models/Invoice.js';
 import { MoneyValidationError } from './money.js';
 import { ensureTenantSettlementAccounts } from './settlement-accounts.js';
 import { deterministicSeedId } from './tax/identity.js';
-import { InvoiceStatus, PaymentMethod, PaymentStatus } from './types/index.js';
+import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
+import { InvoiceStatus, PaymentMethod } from './types/index.js';
 
 /** What is still owed on an invoice, in minor units of its currency. */
 export interface InvoiceBalance {
@@ -73,6 +74,21 @@ function balanceOf(invoice: Invoice): InvoiceBalance {
   };
 }
 
+function assertCanPay(invoice: Invoice, amountMinor: number): void {
+  if (invoice.status === InvoiceStatus.DRAFT)
+    throw conflict('Mark this invoice as sent before you record a payment.');
+  if (
+    invoice.status === InvoiceStatus.CANCELLED ||
+    invoice.status === InvoiceStatus.WRITTEN_OFF
+  )
+    throw conflict('This invoice is closed, so it cannot take a payment.');
+  const owed =
+    invoice.getPayableFacts().allocationCapMinor - invoice.amountPaid;
+  if (owed <= 0) throw conflict('Nothing is owed on this invoice.');
+  if (amountMinor > owed)
+    throw refuse('This is more than is still owed on the invoice.');
+}
+
 /** Record that a draft invoice went to the customer. It sends nothing. */
 export async function recordInvoiceSent(
   db: DatabaseInterface,
@@ -100,8 +116,9 @@ export async function recordInvoiceSent(
  * Record money received for one sent invoice, in full or in part.
  *
  * Creates the payment, settles it in the tenant's books and applies it to the
- * invoice. Ids follow from `operationId`, so a repeat finishes an interrupted
- * request or returns the same result; the same id with other values is refused.
+ * invoice, all or none. The payment's id follows from the invoice and
+ * `operationId`, so a repeat returns the same result; the same id with another
+ * amount is refused.
  */
 export async function recordInvoicePayment(
   db: DatabaseInterface,
@@ -118,73 +135,69 @@ export async function recordInvoicePayment(
     throw refuse('Choose how it was paid.');
 
   return withTenant({ tenantId }, async () => {
-    const invoice = await loadInvoice(db, tenantId, invoiceId);
-    const seed = (part: string) =>
-      deterministicSeedId(
-        'commerce-invoice-payment',
-        tenantId,
-        operationId,
-        part,
-      );
-    const paymentId = await seed('payment');
-    const allocationId = await seed('allocation');
-    const payments = await PaymentCollection.create({ db });
-    const allocations = await PaymentAllocationCollection.create({ db });
-    let payment = await payments.get({ id: paymentId }, { cache: false });
-    const applied = await allocations.get(
-      { id: allocationId },
-      { cache: false },
+    const paymentId = await deterministicSeedId(
+      'commerce-invoice-payment',
+      tenantId,
+      invoiceId,
+      operationId,
     );
-    if (
-      payment &&
-      (payment.amount !== amountMinor ||
-        payment.currency !== invoice.currency ||
-        (payment.customerId || null) !== (invoice.customerId || null) ||
-        (applied && applied.invoiceId !== String(invoice.id)))
-    )
-      throw conflict('This payment was already recorded with other details.');
-
-    if (!applied) {
-      if (invoice.status === InvoiceStatus.DRAFT)
-        throw conflict(
-          'Mark this invoice as sent before you record a payment.',
-        );
+    const existing = async (on: DatabaseInterface, invoice: Invoice) => {
+      const payment = await (await PaymentCollection.create({ db: on })).get(
+        { id: paymentId },
+        { cache: false },
+      );
       if (
-        invoice.status === InvoiceStatus.CANCELLED ||
-        invoice.status === InvoiceStatus.WRITTEN_OFF
+        payment != null &&
+        (payment.amount !== amountMinor ||
+          payment.currency !== invoice.currency)
       )
-        throw conflict('This invoice is closed, so it cannot take a payment.');
-      const owed =
-        invoice.getPayableFacts().allocationCapMinor - invoice.amountPaid;
-      if (owed <= 0) throw conflict('Nothing is owed on this invoice.');
-      if (amountMinor > owed)
-        throw refuse('This is more than is still owed on the invoice.');
+        throw conflict('This payment was already recorded with other details.');
+      return payment;
+    };
+    const first = await loadInvoice(db, tenantId, invoiceId);
+    if (!(await existing(db, first))) {
+      assertCanPay(first, amountMinor);
+      // Both open their own transaction, and both are safe to repeat.
       await postInvoiceRevenueToSettlementChart(db, tenantId, invoiceId);
       const accounts = await ensureTenantSettlementAccounts(db, tenantId, {
-        currency: invoice.currency,
+        currency: first.currency,
       });
-      payment ??= await payments.create({
-        id: paymentId,
-        tenantId,
-        customerId: invoice.customerId,
-        amount: amountMinor,
-        currency: invoice.currency,
-        method,
-        reference: input.reference?.trim() ?? '',
-        _insertOnly: true,
-      });
-      if (payment.status !== PaymentStatus.COMPLETED)
+      // One locked transaction checks what is owed, takes the money and applies
+      // it: two people paying at once can never leave money in the books that
+      // belongs to no invoice.
+      await withTenantMoneyRuntime(db, tenantId, async ({ db: tx }) => {
+        const invoice = await loadInvoice(tx, tenantId, invoiceId);
+        if (await existing(tx, invoice)) return;
+        assertCanPay(invoice, amountMinor);
+        const payment = await (
+          await PaymentCollection.create({ db: tx })
+        ).create({
+          id: paymentId,
+          tenantId,
+          customerId: invoice.customerId,
+          amount: amountMinor,
+          currency: invoice.currency,
+          method,
+          reference: input.reference?.trim() ?? '',
+          _insertOnly: true,
+        });
         await payment.recordPayment(accounts);
-      await allocations.allocatePayment({
-        paymentId,
-        allocations: [
-          {
-            id: allocationId,
-            invoiceId: String(invoice.id),
-            amount: amountMinor,
-          },
-        ],
-        allocatedBy: input.recordedBy,
+        await (
+          await PaymentAllocationCollection.create({ db: tx })
+        ).allocatePayment({
+          paymentId,
+          allocations: [
+            {
+              id: await deterministicSeedId(
+                'commerce-invoice-payment-allocation',
+                paymentId,
+              ),
+              invoiceId,
+              amount: amountMinor,
+            },
+          ],
+          allocatedBy: input.recordedBy,
+        });
       });
     }
     return {

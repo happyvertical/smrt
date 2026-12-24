@@ -378,14 +378,9 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
   }
   .smrt-document-lines-panel__root table {
     inline-size: 100%;
-    border-collapse: collapse;
   }
   .smrt-document-lines-panel__root :is(th, td) {
     padding: var(--smrt-spacing-2);
-    text-align: end;
-  }
-  .smrt-document-lines-panel__root :is(th, td):first-child {
-    text-align: start;
   }
   .smrt-document-lines-panel__root dl > div {
     display: flex;
@@ -394,6 +389,15 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
   }
 }
 @layer smrt.theme {
+  .smrt-document-lines-panel__root table {
+    border-collapse: collapse;
+  }
+  .smrt-document-lines-panel__root :is(th, td) {
+    text-align: end;
+  }
+  .smrt-document-lines-panel__root :is(th, td):first-child {
+    text-align: start;
+  }
   .smrt-document-lines-panel__root h2 {
     font: var(--smrt-typography-title-medium-font);
   }
