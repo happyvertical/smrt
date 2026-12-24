@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
+use tauri::webview::PageLoadEvent;
 #[cfg(target_os = "macos")]
-use tauri::{webview::PageLoadEvent, Url, WebviewWindow};
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
+use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, RunEvent, Url, WindowEvent, Wry};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
