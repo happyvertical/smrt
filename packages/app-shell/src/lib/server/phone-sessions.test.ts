@@ -33,6 +33,7 @@ import {
   UserCollection,
   UserStatus,
 } from '@happyvertical/smrt-users';
+import { grantInstallationOwner } from '@happyvertical/smrt-users/operator';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTicketUnverified } from '../../../../smrt-connection-ticket/src/index.ts';
 import { connectPinned } from '../../../../smrt-connection-ticket/src/node.ts';
@@ -41,7 +42,7 @@ import {
   GET as sessionGET,
 } from '../../routes/api/mobile/session/+server.ts';
 import { configureShell, resetShell } from './host.ts';
-import type { Principal } from './owner.ts';
+import { isOwner, type Principal } from './owner.ts';
 import {
   createPhoneAccessService,
   type PhoneAccessService,
@@ -353,6 +354,32 @@ describe('a phone when the owners of the installation change', () => {
       where: { authMethod: 'mobile', status: SessionStatus.ACTIVE },
     });
     expect(rows).toEqual([]);
+  });
+
+  it('opens the shell to a holder of the permission, not to the owner of another tenant', async () => {
+    const elsewhere = await otherTenantOwner();
+    expect(await isOwner(owner)).toBe(true);
+    expect(await isOwner(elsewhere)).toBe(false);
+    await endings['is suspended']();
+    expect(await isOwner(owner)).toBe(false);
+    expect(await isOwner(elsewhere)).toBe(false);
+
+    // An ordinary member of the main tenant, given the permission.
+    const member = await secondOwner();
+    const memberships = await MembershipCollection.create({ db: local.db });
+    const row = await memberships.findByUserAndTenant(
+      member.id,
+      member.tenantId,
+    );
+    if (!row) throw new Error('no member');
+    row.roleId = await roleId(DEFAULT_ROLE_SLUGS.MEMBER);
+    await row.save();
+    expect(await isOwner(member)).toBe(false);
+    await grantInstallationOwner(local.db, {
+      userId: member.id,
+      mainTenantId: member.tenantId,
+    });
+    expect(await isOwner(member)).toBe(true);
   });
 
   it('neither goes on as the old owner nor passes to the new one after a recovery', async () => {

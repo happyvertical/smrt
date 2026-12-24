@@ -111,8 +111,10 @@ export interface ShellContext {
   secretMasterKey?: () => Promise<string | null>;
   /**
    * Desktop only: whether this person, in this tenant, is the owner of this
-   * installation now (app-runtime's `mcpTokens.isOwnerSession`). Not the same
-   * as holding the owner role, which several people can. Absent: nobody is.
+   * installation now (app-runtime's `mcpTokens.isOwnerSession`): they hold
+   * `installation.owner` in the main tenant. The owner role of another tenant
+   * is not enough. The owner check of every route follows it. Absent (tests):
+   * no phone is served, and that check asks for the tenant's owner role.
    */
   installationOwner?: (person: {
     userId: string;
@@ -291,6 +293,17 @@ export async function isLocalInstallationOwner(person: {
 }): Promise<boolean> {
   if ((await shellProfile()) !== 'local') return false;
   return (await requireContext().installationOwner?.(person)) === true;
+}
+
+/**
+ * Whether the running shell can ask who owns the installation: the desktop,
+ * whose one app belongs to the installation. `smrt.ts` always configures it.
+ */
+export async function hasInstallationOwners(): Promise<boolean> {
+  return (
+    (await shellProfile()) === 'local' &&
+    requireContext().installationOwner !== undefined
+  );
 }
 
 /** The counterpart: a surface that only exists in the cloud profile. */

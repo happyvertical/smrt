@@ -64,8 +64,9 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
 
 ## Invariants
 
-- **Owner only.** Owner = ACTIVE membership holding the system `owner` role,
-  looked up in shell.db on every check (`isOwner`); nothing in a token, header
+- **Owner only.** Cloud: ACTIVE membership holding the system `owner` role.
+  Desktop: a holder of `installation.owner` in the main tenant. Looked up in
+  shell.db on every check (`isOwner`); nothing in a token, header
   or body is trusted. Every route calls `ownerOf(event)` (401/403, same-origin
   for writes). Every `App.*` builder method and `Approval.decide/pending`
   starts with `assertOwner()`, which reads the async scope's tenant context

@@ -4,9 +4,12 @@
 // `Approval.decide` and the owner's own review-page Publish (`publishOwnDraft`;
 // see approvals.ts).
 //
-// Owner = an ACTIVE membership holding the built-in system `owner` role in the
-// principal's tenant, looked up in shell.db on every check (no claim in a
-// token, header or request body is trusted).
+// Looked up in shell.db on every check (no claim in a token, header or request
+// body is trusted). In the cloud the owner is an ACTIVE membership holding the
+// built-in system `owner` role in the principal's tenant. The desktop has one
+// app for the whole installation, so there the owner is an owner of the
+// installation (`installation.owner` in its main tenant), never of some other
+// tenant.
 import {
   getCurrentTenant,
   type TenantContextData,
@@ -26,7 +29,11 @@ import {
   OWNER_SLUG,
 } from '../../engine/index.ts';
 import { ModelAccessGrantCollection } from '../objects/ModelAccessGrant.ts';
-import { getShellDb } from './host.ts';
+import {
+  getShellDb,
+  hasInstallationOwners,
+  isLocalInstallationOwner,
+} from './host.ts';
 import {
   type AccessAction,
   finalGuestSlugs,
@@ -59,6 +66,16 @@ export class PolicyError extends Error {
 export type OwnerCheck = (principal: Principal) => Promise<boolean>;
 
 async function ownerFromDatabase(principal: Principal): Promise<boolean> {
+  if (await hasInstallationOwners())
+    return isLocalInstallationOwner({
+      userId: principal.id,
+      tenantId: principal.tenantId,
+    });
+  return holdsOwnerRole(principal);
+}
+
+/** An ACTIVE membership with the system `owner` role in the principal's tenant. */
+export async function holdsOwnerRole(principal: Principal): Promise<boolean> {
   const db = await getShellDb();
   const roles = await RoleCollection.create({ db });
   const ownerRole = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
