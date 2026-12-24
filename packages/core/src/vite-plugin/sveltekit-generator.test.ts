@@ -14,6 +14,7 @@ import {
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SmartObjectManifest } from '../scanner/types';
+import { selectApiClientEntries } from './api-client-entries.js';
 
 // Mock node:fs module
 vi.mock('node:fs', () => ({
@@ -2894,6 +2895,19 @@ describe('SvelteKit Route Generator', () => {
       expectGetCollectionCall(collection, 'Entry', 'Entry');
       expect(collection).toContain('export const POST');
       expectGetCollectionCall(item, 'Entry', 'Entry');
+    });
+
+    it('advertises the handlers the base keeps to the typed client', () => {
+      const methods = selectApiClientEntries({
+        version: '1.0.0',
+        timestamp: 1,
+        objects: {
+          Entry: model('Entry', 'SmrtObject', ['list', 'get', 'create']),
+          Note: model('Note', 'Entry', ['list', 'get']),
+        },
+      }).find((entry) => entry.clientKey === 'sharedFamily')?.crudMethods;
+
+      expect(methods).toContain('create');
     });
 
     it('still writes the file a subtype opens more of', async () => {

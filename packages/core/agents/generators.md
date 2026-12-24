@@ -4,9 +4,12 @@ Module semantics for `src/generators/` + `src/vite-plugin/`. Package orientation
 invariants, and the traps that apply before editing anything live in
 [../AGENTS.md](../AGENTS.md) — read that first.
 
+## STI families sharing a route directory
+
 STI models that share their base's route directory write the collection or
-item file only when it opens an operation no ancestor in that directory opens,
-so the base keeps its routes and serves its subtypes' rows.
+item file only when it opens an operation there that no ancestor in that
+directory opens, so the base keeps its routes and serves its subtypes' rows.
+Limit: a subtype that does open such an operation still replaces the file.
 
 ## Code Generators
 

@@ -2653,6 +2653,25 @@ function stiRouteAncestors(
   return ancestors;
 }
 
+/**
+ * Whether an STI ancestor keeps the route file for `actions` in this model's
+ * directory: it opens every one of them the model would write there, so the
+ * model writing over it would narrow the base route to its own rows. The
+ * typed client reads the same rule.
+ */
+export function stiAncestorHoldsRouteFile(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+  actions: readonly string[],
+): boolean {
+  const included = resolveStandardCrudActions(objectDef.decoratorConfig?.api);
+  const own = actions.filter((action) => included.includes(action));
+  return stiRouteAncestors(objectDef, manifest).some((ancestor) => {
+    const open = resolveStandardCrudActions(ancestor.decoratorConfig?.api);
+    return own.every((action) => open.includes(action));
+  });
+}
+
 async function generateRoutesForObject(
   projectRoot: string,
   className: string,
@@ -2677,19 +2696,9 @@ async function generateRoutesForObject(
   // Determine which CRUD actions to include via the shared resolver.
   const includedActions = resolveStandardCrudActions(apiConfig);
 
-  // An STI subtype sharing its ancestor's route directory leaves a file to
-  // the ancestor when that one opens every operation this model would write
-  // there. Writing over it would narrow the base route to the subtype's rows.
-  const writesFile = (actions: readonly string[]) => {
-    const own = actions.filter((action) => includedActions.includes(action));
-    return (
-      own.length > 0 &&
-      !stiRouteAncestors(objectDef, routeManifest).some((ancestor) => {
-        const open = resolveStandardCrudActions(ancestor.decoratorConfig?.api);
-        return own.every((action) => open.includes(action));
-      })
-    );
-  };
+  const writesFile = (actions: readonly string[]) =>
+    actions.some((action) => includedActions.includes(action)) &&
+    !stiAncestorHoldsRouteFile(objectDef, routeManifest, actions);
 
   // Generate collection route (list, create)
   if (writesFile(['list', 'create'])) {
