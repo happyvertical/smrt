@@ -149,6 +149,9 @@ const press = async (text: string, within?: ParentNode) => {
   button(text, within).click();
   await settle();
 };
+/** The dialog exists only while it asks. */
+const confirm = () =>
+  press('Restore', container.querySelector('dialog') as HTMLDialogElement);
 async function fill(id: string, value: string) {
   const field = container.querySelector(`#${id}`) as HTMLInputElement;
   field.value = value;
@@ -319,17 +322,16 @@ describe('backup page', () => {
     expect(part('read-only')).toBeNull();
     await fill('backup-source', 'vault');
     await press('Restore…');
-    const dialog = container.querySelector('dialog') as HTMLDialogElement;
-    await press('Restore', dialog);
+    await confirm();
     expect(calls.at(-1)?.body).toEqual({ source: 'vault' });
     // The key is gone after all: the code can be typed then.
     refuse = 'code_needed';
     await press('Restore…');
-    await press('Restore', dialog);
+    await confirm();
     refuse = null;
     await fill('backup-restore-code', CODE);
     await press('Restore…');
-    await press('Restore', dialog);
+    await confirm();
     expect(calls.at(-1)?.body).toEqual({ source: 'vault', code: CODE });
   });
 
@@ -343,14 +345,13 @@ describe('backup page', () => {
     await press('Restore…');
     expect(calls.some(({ path }) => path.endsWith('/restore'))).toBe(false);
     refuse = 'other_computer';
-    const dialog = container.querySelector('dialog') as HTMLDialogElement;
-    await press('Restore', dialog);
+    await confirm();
     expect(part('restore')?.textContent).toContain('from another computer');
     refuse = null;
     (container.querySelector('#backup-retired') as HTMLInputElement).click();
     await settle();
     await press('Restore…');
-    await press('Restore', dialog);
+    await confirm();
     expect(calls.at(-1)).toEqual({
       method: 'POST',
       path: '/api/shell/backup/restore',
@@ -374,8 +375,7 @@ describe('backup page', () => {
     expect(container.querySelector('#backup-accept')).toBeNull();
     refuse = 'head_unverified';
     await press('Restore…');
-    const dialog = container.querySelector('dialog') as HTMLDialogElement;
-    await press('Restore', dialog);
+    await confirm();
     const accept = container.querySelector(
       '#backup-accept',
     ) as HTMLInputElement;
@@ -384,7 +384,7 @@ describe('backup page', () => {
     accept.click();
     await fill('backup-expect', 'ABCD-EFGH-JKMN');
     await press('Restore…');
-    await press('Restore', dialog);
+    await confirm();
     expect(calls.at(-1)?.body).toEqual({
       source: 'vault',
       expectHead: 'ABCD-EFGH-JKMN',

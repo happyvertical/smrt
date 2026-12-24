@@ -140,6 +140,21 @@ export type {
   DomainKnowledgeViewIntent,
   DomainKnowledgeWithheldSurface,
 } from './knowledge.js';
+// Backup and phone access of an app on its owner's computer: what the screens
+// and the services exchange
+export type {
+  BackupProblem,
+  BackupRefusalCode,
+  BackupSchedule,
+  BackupState,
+  BackupTargetId,
+  FoundBackups,
+  PhoneAccessProblem,
+  PhoneAccessRefusalCode,
+  PhoneAccessRelayStatus,
+  PhoneAccessState,
+  RestoreResult,
+} from './local-services.js';
 export type {
   ModuleComponentType,
   ModuleUIBaseProps,

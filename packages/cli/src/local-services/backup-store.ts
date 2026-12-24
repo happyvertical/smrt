@@ -16,6 +16,12 @@ import {
   type VaultKeyStore,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
 import type {
+  BackupProblem,
+  BackupSchedule,
+  BackupTargetId,
+  RestoreResult,
+} from '@happyvertical/smrt-types';
+import type {
   AppCommandDependencies,
   AppContext,
   BackupTargetDependencies,
@@ -27,43 +33,13 @@ export const BACKUP_SETTINGS_FILENAME = 'backup-settings.json';
 export const RECOVERY_FILENAME = 'recovery.json';
 const MAX_BYTES = 256 * 1024;
 
-export type BackupTargetId = 'folder' | 'vault';
-export type BackupSchedule = 'daily' | 'weekly' | 'off';
-
-/** Every reason a backup or a restore did not happen, for the page to word. */
-export type BackupProblem =
-  | 'settings_damaged'
-  | 'folder_unusable'
-  | 'sign_in_needed'
-  | 'lapsed'
-  | 'restore_first'
-  | 'vault_busy'
-  | 'vault_unreachable'
-  | 'vault_refused'
-  | 'backup_damaged'
-  | 'no_backups'
-  | 'other_computer'
-  | 'other_kind'
-  | 'newer_missing'
-  | 'head_unverified'
-  | 'head_mismatch'
-  | 'head_rolled_back'
-  | 'head_forked'
-  | 'failed';
+export type { BackupProblem, BackupSchedule, BackupTargetId, RestoreResult };
 
 export interface BackupAccount {
   accountId: string;
   deviceId: string;
   /** The person typed the recovery code back, so it was kept. */
   confirmed: boolean;
-}
-
-/** One finished restore, or why it did not happen. */
-export interface RestoreResult {
-  at: string;
-  problem: BackupProblem | null;
-  /** Where the replaced data was kept. */
-  previous: string | null;
 }
 
 /** The settings and results, as stored. */

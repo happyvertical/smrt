@@ -16,8 +16,12 @@ import type {
   LanRequestHandler,
   PairingTicket,
   PhoneAccess,
-  PhoneAccessRelayStatus,
 } from '@happyvertical/smrt-desktop/lan';
+import type {
+  PhoneAccessProblem,
+  PhoneAccessRefusalCode,
+  PhoneAccessState,
+} from '@happyvertical/smrt-types';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import type { PhoneSessions } from './phone-sessions.js';
 import {
@@ -49,51 +53,7 @@ export function registerPhoneAccessPermissions(): void {
   ]);
 }
 
-/** Why phone access is not running although the owner turned it on. */
-export type PhoneAccessProblem =
-  /** The saved choice cannot be read. Phone access is off until chosen again. */
-  | 'settings_damaged'
-  /** The list of paired phones cannot be read; it is left in place. */
-  | 'phones_damaged'
-  /** This computer's phone access key cannot be read; it is left in place. */
-  | 'identity_damaged'
-  | 'port_in_use'
-  | 'start_failed';
-
-export interface PhoneAccessState {
-  /** False when this server cannot serve phones (`vite dev`). */
-  available: boolean;
-  /** The owner's choice. */
-  enabled: boolean;
-  running: boolean;
-  problem: PhoneAccessProblem | null;
-  port: number | null;
-  /** Addresses on the home network now. */
-  lan: string[];
-  /** Addresses on a tailnet now. */
-  tailnet: string[];
-  tailnetHost: string | null;
-  /** Null unless the product has a relay and the account includes it. */
-  relay:
-    | null
-    | ({ enabled: boolean; desktopId: string | null } & PhoneAccessRelayStatus);
-  phones: {
-    id: string;
-    name: string;
-    pairedAt: string;
-    lastSeenAt: string | null;
-  }[];
-}
-
-export type PhoneAccessRefusalCode =
-  | 'invalid'
-  | 'unavailable'
-  | 'phone_access_off'
-  | 'no_endpoint'
-  | 'tailnet_host_invalid'
-  | 'relay_not_offered'
-  | 'phone_not_found'
-  | 'not_saved';
+export type { PhoneAccessProblem, PhoneAccessRefusalCode, PhoneAccessState };
 
 const REFUSALS: Record<PhoneAccessRefusalCode, [number, string]> = {
   invalid: [400, 'send { enabled?, tailnetHost?, relayEnabled? }'],

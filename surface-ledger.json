@@ -8906,5 +8906,15 @@
       "@happyvertical/smrt-app-shell#./embed"
     ],
     "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-cli#./local-services",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./vault-backup",
+      "@happyvertical/smrt-cli#./app"
+    ],
+    "reason": "One implementation of backup, restore and phone access for both app hosts, which the app shell alone used to carry. ./app is the operator's command line with its snapshot format and has no HTTP, owner session or MCP side; the app shell's entry is a host and cannot be a dependency of the cookbook host."
   }
 ]

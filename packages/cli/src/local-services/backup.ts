@@ -22,6 +22,11 @@ import type {
   VaultKeyLifecycle,
   VaultKeyStore,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
+import type {
+  BackupRefusalCode,
+  BackupState,
+  FoundBackups,
+} from '@happyvertical/smrt-types';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import type { SnapshotKeyProvider } from '../app/index.js';
 import {
@@ -110,58 +115,7 @@ export function registerBackupPermissions(): void {
   ]);
 }
 
-export interface BackupState {
-  target: BackupTargetId | null;
-  folder: string | null;
-  schedule: BackupSchedule;
-  /** Whether the vault may be chosen: a relay, an account and the plan. */
-  vaultOffered: boolean;
-  /**
-   * What the recovery code still needs before backups run: `create` one,
-   * `enter` the account's existing one, or nothing (`kept`).
-   */
-  code: 'create' | 'enter' | 'kept' | null;
-  running: boolean;
-  /** Null when nothing is scheduled. */
-  nextRunAt: string | null;
-  last: SavedBackup['last'];
-  problem: { code: BackupProblem; at: string | null } | null;
-  /** Null unless the vault is the target or keeps this computer read-only. */
-  vault: null | {
-    chain: 'unfollowed' | 'followed' | 'unreadable';
-    /** Compare with another device: equal codes mean the same history. */
-    fingerprint: string | null;
-    pending: boolean;
-    writable: boolean;
-    action: VaultWriterStatus['action'];
-    issue: NonNullable<VaultWriterStatus['vaultIssue']> | null;
-  };
-  restore: {
-    /** A restore waiting for the next start. */
-    prepared: null | { snapshotAt: string | null; restarts: boolean };
-    /** The last one that was tried. */
-    result: RestoreResult | null;
-    /**
-     * Whether the vault can be restored from: where it is offered, and also
-     * without the plan for a computer that belongs to the account, since the
-     * relay keeps restores open for a while after a plan ends. `needsCode`:
-     * this computer does not hold the account's key.
-     */
-    vault: null | { needsCode: boolean };
-  };
-}
-
-export type BackupRefusalCode =
-  | BackupProblem
-  | 'invalid'
-  | 'busy'
-  | 'no_target'
-  | 'vault_not_offered'
-  | 'code_not_kept'
-  | 'code_exists'
-  | 'code_needed'
-  | 'code_wrong'
-  | 'not_saved';
+export type { BackupRefusalCode, BackupState, FoundBackups };
 
 const REFUSALS: Record<BackupRefusalCode, [number, string]> = {
   invalid: [400, 'The request is not valid.'],
@@ -269,16 +223,6 @@ export function parseRestoreChoice(
   )
     throw new BackupRefusal('invalid');
   return body as unknown as RestoreChoice;
-}
-
-export interface FoundBackups {
-  sets: {
-    id: string;
-    /** False when this computer already holds the key. */
-    needsCode: boolean;
-    /** Newest first. */
-    snapshots: { id: string; at: string; byteSize: number }[];
-  }[];
 }
 
 export interface BackupServiceOptions {
