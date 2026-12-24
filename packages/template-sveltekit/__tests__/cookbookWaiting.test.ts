@@ -153,9 +153,10 @@ describe('raising: what the assistant can do', () => {
       'waiting_read',
     ]);
     // A member's own token never gets them (the listing refuses it outright).
-    await expect(h.mcp('tools/list', undefined, OTHER_TOKEN)).rejects.toThrow(
-      /forbidden/,
-    );
+    expect(await h.mcp('tools/list', undefined, OTHER_TOKEN)).toMatchObject({
+      status: 403,
+      body: { code: 'not_allowed' },
+    });
   });
 
   it('raises for the owner: an agent raiser, the human owner as owner, id/revision/status back', async () => {
@@ -223,9 +224,10 @@ describe('raising: what the assistant can do', () => {
   });
 
   it('a raise by a member is refused', async () => {
-    await expect(call('waiting_raise', RAISE, OTHER_TOKEN)).rejects.toThrow(
-      /forbidden/,
-    );
+    expect(await call('waiting_raise', RAISE, OTHER_TOKEN)).toMatchObject({
+      status: 403,
+      body: { code: 'not_allowed' },
+    });
     expect(
       (
         await h.db
