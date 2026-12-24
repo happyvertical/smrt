@@ -405,8 +405,6 @@ describe('Content API Endpoints', () => {
         tenantId: 'test-tenant',
       });
       await row.save();
-      // A subtype's rows are read by a signed-in principal, as a session is.
-      mockLocals.user = { id: 'test-user' };
       const at = {
         params: { id: row.id as string },
         url: new URL('http://localhost/api/v1/contents'),
@@ -421,7 +419,7 @@ describe('Content API Endpoints', () => {
           locals: mockLocals,
         } as any)
       ).json();
-      expect(JSON.stringify(list)).toContain(row.id);
+      expect(list.items.map((item: any) => item.id)).toContain(row.id);
       expect((await getSingle(at as any)).status).toBe(200);
       const updated = await updateContent({
         ...at,
