@@ -480,6 +480,9 @@ this person do this?".
 - `isInstallationOwner()` also requires a person (no service principal), a
   direct membership and a parentless main tenant. Never fall back to the only
   or first tenant, a role slug, an email or a count.
+- `ignoreRequestLimits` asks only who the person is, for a host that applies a
+  key's scopes itself (the app shell). Never let its answer alone open
+  something to a limited request.
 - The caller's own request can only narrow the answer (REST principal, session
   ceiling, principal run), and only when the caller is the person asked about.
   A REST principal bound to another tenant caps it too unless

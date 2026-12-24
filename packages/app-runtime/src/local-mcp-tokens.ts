@@ -191,9 +191,14 @@ export interface LocalMcpTokenStore {
    * hold `installation.owner` in the main tenant? True in the main tenant and in
    * every other tenant where they have the owner role; false for anybody else,
    * whatever tenant they own. Several people can be owners.
+   *
+   * Inside a request with a key or a permission ceiling, the answer is false
+   * unless that includes `installation.owner`. `ignoreRequestLimits` asks only
+   * who the person is, for a host that applies those limits itself.
    */
   isOwnerSession?(
     session: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+    options?: { readonly ignoreRequestLimits?: boolean },
   ): Promise<boolean>;
   /**
    * Narrower than {@link isOwnerSession}: also requires the main tenant. Use it for what the whole installation shares, such as one
@@ -406,12 +411,18 @@ export function createLocalMcpTokenStore(
    * The session's own person must own the installation. In another tenant than
    * the main one they must also hold the owner role: a key acts there.
    */
-  const resolveOwnerSession = async ({
-    userId,
-    tenantId,
-  }: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>) => {
+  const resolveOwnerSession = async (
+    {
+      userId,
+      tenantId,
+    }: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+    ignoreRequestLimits = false,
+  ) => {
     const mainTenantId = await deps.findMainTenantId();
-    if (!(await ownsInstallation(db, mainTenantId, userId))) return null;
+    if (
+      !(await ownsInstallation(db, mainTenantId, userId, ignoreRequestLimits))
+    )
+      return null;
     const ownTenant = tenantId === mainTenantId;
     if (!ownTenant && !(await hasOwnerRole(userId, tenantId))) return null;
     const held = await livePermissions(userId, tenantId);
@@ -436,8 +447,13 @@ export function createLocalMcpTokenStore(
     });
 
   return Object.freeze<LocalMcpTokenStore>({
-    async isOwnerSession(session) {
-      return (await resolveOwnerSession(session)) !== null;
+    async isOwnerSession(session, options) {
+      return (
+        (await resolveOwnerSession(
+          session,
+          options?.ignoreRequestLimits === true,
+        )) !== null
+      );
     },
     async isInstallationTenantOwnerSession(session) {
       return (await resolveOwnerSession(session))?.ownTenant === true;

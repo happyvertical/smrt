@@ -849,7 +849,10 @@ none and uses the tenant with the slug `ownerTenant.slug` (default `default`).
 `store.isOwnerSession({ userId, tenantId })` is a read-only check that the
 session's person is an installation owner. In a tenant other than the main one
 they must also have its `owner` role: a key issued there is bound to that
-tenant. It never issues a session or token.
+tenant. It never issues a session or token. Inside a request limited by a key's
+scopes or a session ceiling it answers `false` unless those include
+`installation.owner`; pass `{ ignoreRequestLimits: true }` to ask only who the
+person is, when your host applies those limits itself.
 
 `store.isInstallationTenantOwnerSession(...)` is narrower: it also requires the
 main tenant. Use it before exposing settings the whole installation shares, such

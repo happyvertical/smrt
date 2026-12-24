@@ -434,6 +434,27 @@ describe('who owns a local installation', () => {
     ).rejects.toMatchObject({ code: 'owner_unavailable' });
   });
 
+  it('tells who the person is from inside a key request, when asked to', async () => {
+    const { runtime, local, owner } = await installed();
+    const side = await ownTenant(
+      local.db,
+      await newPerson(local.db, 'robin'),
+      'side',
+    );
+    const asked = (person: { userId: string; tenantId: string }) =>
+      runtime.runAsPrincipal(
+        { id: person.userId, tenantId: person.tenantId, scopes: [SCOPE] },
+        async () => [
+          await local.mcpTokens?.isOwnerSession?.(person),
+          await local.mcpTokens?.isOwnerSession?.(person, {
+            ignoreRequestLimits: true,
+          }),
+        ],
+      );
+    expect(await asked(owner)).toEqual([false, true]);
+    expect(await asked(side)).toEqual([false, false]);
+  });
+
   it('names nobody among several others, until recovery names the person', async () => {
     const { local, owner } = await installed();
     const { db } = local;

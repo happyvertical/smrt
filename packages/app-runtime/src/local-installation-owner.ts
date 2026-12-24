@@ -52,13 +52,21 @@ export async function findMainTenantId(
   });
 }
 
-/** Asks about one person. The current request can only narrow the answer. */
+/**
+ * Asks about one person. The current request can only narrow the answer, unless
+ * the caller asks who the person is, whatever the request may do.
+ */
 export async function ownsInstallation(
   db: DatabaseInterface,
   mainTenantId: string | null,
   userId: string,
+  ignoreRequestLimits = false,
 ): Promise<boolean> {
-  return isInstallationOwner(userId, { db, mainTenant: mainTenantId });
+  return isInstallationOwner(userId, {
+    db,
+    mainTenant: mainTenantId,
+    ignoreRequestLimits,
+  });
 }
 
 /** Whom to pick, for {@link pickOwnerToActFor}. */

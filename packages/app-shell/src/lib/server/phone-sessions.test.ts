@@ -216,7 +216,9 @@ describe('a phone when the owners of the installation change', () => {
       db: async () => local.db,
       dataRoot: async () => local.paths.root,
       installationOwner: async (person) =>
-        (await local.mcpTokens?.isOwnerSession?.(person)) === true,
+        (await local.mcpTokens?.isOwnerSession?.(person, {
+          ignoreRequestLimits: true,
+        })) === true,
     });
   });
   afterEach(async () => {
@@ -360,6 +362,13 @@ describe('a phone when the owners of the installation change', () => {
     const elsewhere = await otherTenantOwner();
     expect(await isOwner(owner)).toBe(true);
     expect(await isOwner(elsewhere)).toBe(false);
+    // Also when the request comes with one of their keys, limited to a scope.
+    const byKey = (person: Principal) =>
+      runtime.runAsPrincipal({ ...person, scopes: ['accounts.read'] }, () =>
+        isOwner(person),
+      );
+    expect(await byKey(owner)).toBe(true);
+    expect(await byKey(elsewhere)).toBe(false);
     await endings['is suspended']();
     expect(await isOwner(owner)).toBe(false);
     expect(await isOwner(elsewhere)).toBe(false);
