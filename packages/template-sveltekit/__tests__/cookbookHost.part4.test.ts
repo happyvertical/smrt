@@ -15,7 +15,9 @@ import {
 } from '@happyvertical/smrt-chat/assistant-turn';
 import { Customer } from '@happyvertical/smrt-commerce';
 import {
+  crossPackageRef,
   field,
+  linkedWritePermissions,
   ObjectRegistry,
   readAiRunCheckpoint,
   resolveInferenceTarget,
@@ -89,6 +91,22 @@ vi.mock('@happyvertical/smrt-workflows', async (importOriginal) =>
     await importOriginal<typeof import('@happyvertical/smrt-workflows')>(),
   ),
 );
+
+/** Its name makes every change to it wait for the owner; it writes its contact. */
+@TenantScoped({ mode: 'optional' })
+@smrt({
+  packageName: '@fixture/host',
+  tableName: 'host_drop_offs',
+  collection: 'host_drop_offs',
+  writeThrough: { profileId: { fields: ['name'] } },
+  mcp: { include: ['list', 'get', 'update'] },
+})
+class HostDropOff extends SmrtObject {
+  @tenantField({ nullable: true }) tenantId: string | null = null;
+  @crossPackageRef(PROFILE) profileId: string | null = null;
+  @field() note = '';
+}
+const DROP_OFF = '@fixture/host:HostDropOff';
 
 let origin = 'http://127.0.0.1:4999';
 type Host = ReturnType<typeof createCookbookHost>;
@@ -1773,6 +1791,88 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       await ObjectRegistry.getCollection(PROFILE, { db })
     ).get(String(customer.toJSON().profileId));
     expect(contact?.toJSON()).toMatchObject({ name: 'After Edit' });
+  });
+
+  it('a held MCP change to a linked contact runs once the owner approves', async () => {
+    const { runtime } = host;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      app: {
+        cookbook,
+        catalog: {
+          recipes: [
+            ...catalog.recipes,
+            {
+              id: 'host.drops',
+              label: 'Drop-offs',
+              models: [DROP_OFF, PROFILE],
+              nav: [{ model: DROP_OFF, label: 'Drop-offs' }],
+              requires: [],
+            },
+          ],
+          models: [
+            ...catalog.models,
+            { id: DROP_OFF, name: 'HostDropOff', packageId: 'host' },
+          ],
+        },
+      },
+    });
+    await host.init();
+    await mcp('tools/call', {
+      name: 'recipes_enable',
+      arguments: { id: 'host.drops', expectedRevision: 0 },
+    });
+    const profiles = await ObjectRegistry.getCollection(PROFILE, { db });
+    const contact = await profiles.create({
+      name: 'Before Approval',
+      typeId: profileTypeId,
+      tenantId,
+    });
+    await contact.save();
+    const drops = await ObjectRegistry.getCollection(DROP_OFF, { db });
+    const drop = (await drops.create({
+      profileId: contact.id,
+      note: 'Gate 4',
+      tenantId,
+    })) as HostDropOff;
+    await drop.save();
+    const name = async () =>
+      (await profiles.get(contact.id!))?.toJSON().name as string;
+
+    const offered = (await mcp()).body.result.tools.find(
+      (t: { name: string }) => /drop_?off_?update$/i.test(t.name),
+    );
+    expect(offered).toBeTruthy();
+    const held = await mcp('tools/call', {
+      name: offered.name,
+      arguments: { id: drop.id, name: 'After Approval' },
+    });
+    const pending = JSON.parse(held.body.result.content[0].text);
+    expect(pending.status, JSON.stringify(held.body)).toBe('approval_required');
+    expect(await name()).toBe('Before Approval');
+
+    // The record allows the called tool and what its linked contact needs only.
+    const authority = new OwnerApprovalAuthority(
+      await createSqliteOwnerApprovalStore(db),
+      async () => true,
+    );
+    const saved = await authority.get(tenantId, pending.approvalId);
+    const { allowedTools } = saved!.continuation!.principal;
+    expect(allowedTools).toContain('profiles.update');
+    expect([...allowedTools!].sort()).toEqual(
+      [
+        'host_drop_offs.update',
+        ...(await linkedWritePermissions(DROP_OFF, 'update')),
+      ].sort(),
+    );
+
+    const decision = await chat(`approvals/${pending.approvalId}/decide`, {
+      approve: true,
+    });
+    expect((await decision.json()).approval.status).toBe('succeeded');
+    expect(await name()).toBe('After Approval');
   });
 
   it('MCP advertises and accepts Customer inline fields without changing createType dispatch', async () => {
