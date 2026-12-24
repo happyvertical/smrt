@@ -2081,6 +2081,8 @@ export const M = defineMessages({
   'app_shell.backup.p_none': 'No backup of this app was found there.',
   'app_shell.backup.p_other':
     'This backup is from another computer. If that one is no longer used with this app, say so below and restore again.',
+  'app_shell.backup.p_other_kind':
+    'This backup was made by another kind of app, so it cannot be opened here. Nothing was changed.',
   'app_shell.backup.p_newer':
     'A newer backup existed and is missing. Compare the fingerprint with another device, or accept this one below.',
   'app_shell.backup.p_unverified':

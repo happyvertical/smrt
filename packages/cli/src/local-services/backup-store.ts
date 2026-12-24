@@ -19,8 +19,8 @@ import type {
   AppCommandDependencies,
   AppContext,
   BackupTargetDependencies,
-} from '@happyvertical/smrt-cli/app';
-import type { VaultAccountRecords } from './vault-backup-host.ts';
+} from '../app/index.js';
+import type { VaultAccountRecords } from './vault-backup-host.js';
 
 export const BACKUP_SETTINGS_FILENAME = 'backup-settings.json';
 /** The wrapped keys beside a folder's snapshots; useless without the code. */
@@ -43,6 +43,7 @@ export type BackupProblem =
   | 'backup_damaged'
   | 'no_backups'
   | 'other_computer'
+  | 'other_kind'
   | 'newer_missing'
   | 'head_unverified'
   | 'head_mismatch'
@@ -378,7 +379,7 @@ export interface BackupPlace {
  * Loaded on use: an app that never backs up does not load it. The CLI owns the
  * snapshot format, the targets, retention and every restore refusal.
  */
-export const backupCli = () => import('@happyvertical/smrt-cli/app');
+export const backupCli = () => import('../app/index.js');
 
 /** The CLI's context for `place`, with only what backup and restore read. */
 export async function backupContext(

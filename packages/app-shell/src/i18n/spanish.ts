@@ -2163,6 +2163,8 @@ export const spanishMessages = {
   'app_shell.backup.p_none': 'No se encontró ninguna copia de esta aplicación.',
   'app_shell.backup.p_other':
     'Esta copia es de otro equipo. Si ese ya no se usa con esta aplicación, indícalo abajo y vuelve a restaurar.',
+  'app_shell.backup.p_other_kind':
+    'Esta copia la hizo otro tipo de aplicación, así que no se puede abrir aquí. No se cambió nada.',
   'app_shell.backup.p_newer':
     'Existía una copia más reciente y falta. Compara la huella con otro dispositivo o acepta esta abajo.',
   'app_shell.backup.p_unverified':

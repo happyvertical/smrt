@@ -6,6 +6,7 @@ import { M } from '../../i18n/messages.js';
 // Shared plumbing for the shell's JSON routes: owner session required,
 // same-origin for writes, bounded JSON bodies, errors without internals.
 
+import { LocalServiceRefusal as HttpError } from '@happyvertical/smrt-cli/local-services';
 import { error as kitError } from '@sveltejs/kit';
 import type { EnginePrincipal } from '../../engine/index.ts';
 import { EngineError, METHOD_CODE_DENIED } from '../../engine/index.ts';
@@ -31,14 +32,8 @@ import {
 
 export const MAX_BODY_BYTES = 1_000_000;
 
-export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+/** Shared, so a refusal of backup or phone access is one of these too. */
+export { HttpError };
 
 export function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   return new Response(JSON.stringify(data), {

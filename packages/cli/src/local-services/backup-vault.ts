@@ -22,7 +22,7 @@ import type {
   VaultDeviceSigner,
   VaultEntitlementSource,
   VaultRestoreProvider,
-} from '@happyvertical/smrt-cli/app';
+} from '../app/index.js';
 import {
   accountKeyStore,
   type BackupPlace,
@@ -31,8 +31,8 @@ import {
   backupContext,
   changeBackupSettings,
   readBackupSettings,
-} from './backup-store.ts';
-import { type VaultBackupHost, vaultBackupHost } from './vault-backup-host.ts';
+} from './backup-store.js';
+import { type VaultBackupHost, vaultBackupHost } from './vault-backup-host.js';
 
 /** The CLI target's name in `backup-targets.json`. */
 export const VAULT_TARGET = 'app-vault';

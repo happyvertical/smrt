@@ -1,7 +1,7 @@
-// Backup and restore through the shell's own service (#6445): real local
+// Backup and restore through the shared service (#6445): real local
 // installations, real encrypted snapshots, the real vault relay, and the real
-// swap at the start of the app. The packed test (`packed-start.test.ts`) runs
-// the folder path against the built server.
+// swap at the start of the app. The app shell's packed test
+// (`packed-start.test.ts`) runs the folder path against the built server.
 import { createHash } from 'node:crypto';
 import {
   existsSync,
@@ -45,13 +45,15 @@ import {
   parseBackupChanges,
   parseRestoreChoice,
   vaultGrantedTo,
-} from './backup.ts';
-import { copyTree } from './backup-copy.ts';
+} from './backup.js';
 import {
+  type CandidateRules,
+  isCookbookData,
+  RestoreRefused,
   readRestoreRequest,
   settlePendingRestore,
   writeRestoreRequest,
-} from './backup-restore.ts';
+} from './backup-restore.js';
 import {
   BACKUP_SETTINGS_FILENAME,
   type BackupPlace,
@@ -60,17 +62,18 @@ import {
   readRecoveryCode,
   setDirname,
   UNSET_BACKUP,
-} from './backup-store.ts';
+} from './backup-store.js';
 import {
   type VaultService,
   vaultServiceFromEnv,
   vaultWriterConnection,
-} from './backup-vault.ts';
+} from './backup-vault.js';
+import { copyTree } from './copy-tree.js';
 import {
   installVaultBackupHost,
   type VaultAccountRecords,
   type VaultBackupHost,
-} from './vault-backup-host.ts';
+} from './vault-backup-host.js';
 import {
   admitAppWrite,
   followChosenVault,
@@ -78,7 +81,7 @@ import {
   stopFollowing,
   vaultStatusNow,
   vaultWriterAtStart,
-} from './vault-follow.ts';
+} from './vault-follow.js';
 
 const APP_ID = 'backup-test-app';
 const TENANT = 'tenant-1';
@@ -140,15 +143,22 @@ function computer(name: string): BackupPlace {
   };
 }
 
+/** This app's snapshots are the ones without a cookbook host's table. */
+const rules: CandidateRules = {
+  verify: (_candidate, db) => {
+    if (isCookbookData(db)) throw new RestoreRefused('other_kind');
+  },
+};
+
 /** The app starts here, as `hooks.server.ts` does, and stops again. */
 async function boot(place: BackupPlace, service?: VaultService): Promise<void> {
   process.env.SMRT_DATA_DIR = place.dataRoot;
-  await settlePendingRestore(place, { service });
+  await settlePendingRestore(place, { rules, service });
   const { runtime } = await initializeLocalApplicationRuntime({
     ...place,
     dataDirectory: place.dataRoot,
     bindHost: '127.0.0.1',
-    createSchema: false,
+    createSchema: true,
   } as never);
   await runtime.db.close?.();
 }
@@ -184,9 +194,10 @@ function serve(
   const service = createBackupService({
     place,
     now: () => clock,
-    // The app is stopped here: its files are whole. `backup-copy.test.ts`
-    // copies a running one.
+    // The app is stopped here: its files are whole. Each host's own
+    // tests copy a running one.
     copy: (from, to) => copyTree(from, to, new Set()),
+    rules,
     ...options,
   });
   services.push(service);
@@ -541,6 +552,7 @@ describe('restore from a folder', () => {
     const warnings: string[] = [];
     try {
       await settlePendingRestore(place, {
+        rules,
         warn: (line) => warnings.push(line),
       });
     } finally {
@@ -658,6 +670,34 @@ describe('restore from a folder', () => {
     expect(note(place)).toBe('first');
   });
 
+  it('refuses a whole backup of another kind of app before anything is replaced', async () => {
+    const other = computer('one');
+    await boot(other);
+    const db = database(other);
+    db.exec('CREATE TABLE _smrt_cookbook_host (tenant_id TEXT)');
+    db.close();
+    const folder = join(root, 'drive');
+    const { code } = await enrolFolder(serve(other), folder);
+
+    const place = computer('two');
+    await boot(place);
+    write(place, 'mine');
+    const service = serve(place);
+    await expect(
+      service.prepareRestore(TENANT, {
+        source: 'folder',
+        folder,
+        code,
+        originRetired: true,
+      }),
+    ).rejects.toEqual(refusal('other_kind'));
+    expect((await service.state(TENANT)).restore.prepared).toBeNull();
+    await service.close();
+    await boot(place);
+    expect(note(place)).toBe('mine');
+    expect((await serve(place).state(TENANT)).restore.result).toBeNull();
+  });
+
   it('opens on the old data when a prepared restore cannot be done, and says so', async () => {
     const place = computer('one');
     await boot(place);
@@ -755,7 +795,7 @@ interface Device {
 // The relay's own test harness. Not a typed import: its sources are not checked
 // under this package's settings.
 const HARNESS = new URL(
-  '../../../../vault-relay/src/__tests__/helpers.ts',
+  '../../../vault-relay/src/__tests__/helpers.ts',
   import.meta.url,
 ).href;
 const { createHarness, newDevice, registerDevice } = (await import(

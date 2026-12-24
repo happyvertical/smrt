@@ -43,6 +43,7 @@ const reasons = {
   backup_damaged: ShellM['app_shell.backup.p_damaged'],
   no_backups: ShellM['app_shell.backup.p_none'],
   other_computer: ShellM['app_shell.backup.p_other'],
+  other_kind: ShellM['app_shell.backup.p_other_kind'],
   newer_missing: ShellM['app_shell.backup.p_newer'],
   head_unverified: ShellM['app_shell.backup.p_unverified'],
   head_mismatch: ShellM['app_shell.backup.p_mismatch'],

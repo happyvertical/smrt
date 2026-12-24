@@ -28,6 +28,10 @@
       "types": "./dist/app.d.ts",
       "import": "./dist/app.js"
     },
+    "./local-services": {
+      "types": "./dist/local-services.d.ts",
+      "import": "./dist/local-services.js"
+    },
     "./source-checkout": {
       "require": "./scripts/source-checkout.cjs",
       "default": "./scripts/source-checkout.cjs"
@@ -68,6 +72,7 @@
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-desktop": "workspace:*",
     "@happyvertical/smrt-dev-mcp": "workspace:*",
+    "@happyvertical/smrt-features": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
     "@happyvertical/smrt-ledgers": "workspace:*",
     "@happyvertical/smrt-playground": "workspace:*",

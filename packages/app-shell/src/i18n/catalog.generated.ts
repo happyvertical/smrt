@@ -1124,6 +1124,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'This backup is from another computer. If that one is no longer used with this app, say so below and restore again.',
     },
     {
+      key: 'app_shell.backup.p_other_kind',
+      locale: 'en',
+      template:
+        'This backup was made by another kind of app, so it cannot be opened here. Nothing was changed.',
+    },
+    {
       key: 'app_shell.backup.p_refused',
       locale: 'en',
       template:
