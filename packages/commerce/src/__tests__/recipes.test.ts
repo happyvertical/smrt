@@ -94,7 +94,7 @@ describe('commerce recipes (#3590)', () => {
         groups.add(operation.cli.command[0]);
       }
     }
-    expect(routes.size).toBe(7);
+    expect(routes.size).toBe(10);
     expect([...routes]).toEqual(
       expect.arrayContaining([
         '/commerce-market-stock/create-draft-order',

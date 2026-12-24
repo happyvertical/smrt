@@ -47,7 +47,12 @@ export class SimpleProductsRecipe extends SmrtRecipe {
         id: 'catalog-setup',
         interface: '@happyvertical/smrt-products:catalog-setup',
         version: 1,
-        operations: { setupStockProduct: 'setupStockProduct' },
+        operations: {
+          setupStockProduct: 'setupStockProduct',
+          correctStockProduct: 'correctStockProduct',
+          hideStockProduct: 'hideStockProduct',
+          showStockProduct: 'showStockProduct',
+        },
       },
     ],
   } as const;

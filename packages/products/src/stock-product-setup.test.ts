@@ -9,6 +9,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ProductCollection } from './lib/collections/ProductCollection.js';
 import { SkuCollection } from './lib/collections/SkuCollection.js';
+import type { ProductCodeGuard } from './lib/product-stock-corrections.js';
 import {
   productStockRecipeSurface,
   productStockSetupOperation,
@@ -242,5 +243,152 @@ describe(`Products native setup on ${databaseType}`, () => {
     expect(saved).toMatchObject({ name: 'Market beans' });
     expect((await rows()).products).toHaveLength(2);
     expect((await rows()).skus).toHaveLength(2);
+  });
+
+  describe('corrections', () => {
+    const owner = (codeGuard?: ProductCodeGuard) =>
+      productStockRecipeSurface({ codeGuard }).create(
+        { database: async () => db, secretMasterKey: async () => null },
+        { permit: ({ context }) => context.actor.id === actorId },
+      );
+    const add = async (
+      surface: Awaited<ReturnType<typeof owner>>,
+      operationId: string,
+      skuCode: string,
+    ) =>
+      surface.invoke(productStockSetupOperation.operation, context, {
+        operationId,
+        name: 'Market beans',
+        skuCode,
+      });
+
+    it('corrects the name and code of one product in place and keeps what they were', async () => {
+      const surface = await owner();
+      const saved = await add(surface, 'beans', 'BEANS-1');
+      const change = {
+        operationId: 'fix-beans',
+        skuId: saved.skuId,
+        name: ' Green beans ',
+        skuCode: 'GREEN-1',
+      };
+      const corrected = await surface.invoke(
+        'correctStockProduct',
+        context,
+        change,
+      );
+      expect(corrected).toEqual({
+        productId: saved.productId,
+        skuId: saved.skuId,
+        name: 'Green beans',
+        skuCode: 'GREEN-1',
+        hidden: false,
+        previous: { name: 'Market beans', skuCode: 'BEANS-1', hidden: false },
+      });
+      expect(await rows()).toMatchObject({
+        products: [{ id: saved.productId, name: 'Green beans' }],
+        skus: [{ id: saved.skuId, name: 'Green beans', code: 'GREEN-1' }],
+      });
+      expect(
+        await surface.invoke('correctStockProduct', context, change),
+      ).toEqual(corrected);
+      await expect(
+        surface.invoke('correctStockProduct', context, {
+          ...change,
+          name: 'Other beans',
+        }),
+      ).rejects.toMatchObject({ code: 'conflict' });
+      // Leaving the code out keeps it.
+      expect(
+        await surface.invoke('correctStockProduct', context, {
+          operationId: 'name-only',
+          skuId: saved.skuId,
+          name: 'Runner beans',
+        }),
+      ).toMatchObject({ name: 'Runner beans', skuCode: 'GREEN-1' });
+    });
+
+    it('refuses a code another product has, a guarded code and a bad name', async () => {
+      const reason = 'A draft sale still uses this product.';
+      const surface = await owner(async ({ skuId }) =>
+        skuId === guarded.skuId ? reason : undefined,
+      );
+      const guarded = await add(surface, 'beans', 'BEANS-1');
+      const other = await add(surface, 'peas', 'PEAS-1');
+      const change = {
+        operationId: 'fix',
+        skuId: other.skuId,
+        name: 'Peas',
+        skuCode: 'BEANS-1',
+      };
+      await expect(
+        surface.invoke('correctStockProduct', context, change),
+      ).rejects.toMatchObject({
+        code: 'conflict',
+        message: 'Another product already uses this SKU code.',
+      });
+      await surface.invoke('hideStockProduct', context, {
+        operationId: 'hide',
+        skuId: guarded.skuId,
+      });
+      await expect(
+        surface.invoke('correctStockProduct', context, change),
+      ).rejects.toMatchObject({
+        message: 'A hidden product already uses this SKU code.',
+      });
+      await expect(
+        surface.invoke('correctStockProduct', context, {
+          ...change,
+          skuId: guarded.skuId,
+          skuCode: 'NEW-1',
+        }),
+      ).rejects.toMatchObject({ code: 'conflict', message: reason });
+      // The name alone never waits for the code.
+      await expect(
+        surface.invoke('correctStockProduct', context, {
+          ...change,
+          operationId: 'name',
+          skuId: guarded.skuId,
+          name: 'Fava beans',
+        }),
+      ).resolves.toMatchObject({ name: 'Fava beans', skuCode: 'BEANS-1' });
+      for (const patch of [{ name: ' ' }, { skuCode: 'A\tB' }])
+        await expect(
+          surface.invoke('correctStockProduct', context, {
+            ...change,
+            ...patch,
+          }),
+        ).rejects.toMatchObject({ code: 'invalid' });
+      expect((await rows()).skus).toHaveLength(2);
+    });
+
+    it('hides and shows a product without touching its rows or another tenant', async () => {
+      const surface = await owner();
+      const saved = await add(surface, 'beans', 'BEANS-1');
+      const target = { operationId: 'hide', skuId: saved.skuId };
+      await expect(
+        surface.invoke(
+          'hideStockProduct',
+          { ...context, tenantId: otherTenant },
+          target,
+        ),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      await expect(
+        surface.invoke('hideStockProduct', context, target),
+      ).resolves.toMatchObject({ hidden: true, previous: { hidden: false } });
+      expect(await rows()).toMatchObject({
+        products: [{ id: saved.productId }],
+        skus: [{ id: saved.skuId, active: false, code: 'BEANS-1' }],
+      });
+      await expect(add(surface, 'again', 'BEANS-1')).rejects.toMatchObject({
+        message: expect.stringContaining('A hidden product'),
+      });
+      await expect(
+        surface.invoke('showStockProduct', context, {
+          ...target,
+          operationId: 'show',
+        }),
+      ).resolves.toMatchObject({ hidden: false });
+      expect((await rows()).skus).toMatchObject([{ active: true }]);
+    });
   });
 });

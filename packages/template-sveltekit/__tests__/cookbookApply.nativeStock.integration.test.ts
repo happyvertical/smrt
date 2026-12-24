@@ -576,6 +576,12 @@ it('executes scanner-approved market sales and PO receipts through real package 
           phase: 'transaction',
         },
         {
+          sourceOperation: 'reverseMarketSale',
+          operation: 'receive',
+          event: `${commerce}:sale-reversed`,
+          phase: 'transaction',
+        },
+        {
           sourceOperation: 'receiveStockedPurchaseLine',
           operation: 'receive',
           event: `${commerce}:purchase-line-received`,

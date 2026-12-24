@@ -15,7 +15,7 @@ afterEach(async () => {
   target.remove();
 });
 
-async function render(page: 'list' | 'review' | 'setup' | 'operation', data: unknown, form?: unknown) {
+async function render(page: 'list' | 'review' | 'setup' | 'operation' | 'sale' | 'product', data: unknown, form?: unknown) {
   const store = createI18nContext({ locale: 'en', messages: {} });
   instance = mount(Harness, { target, props: { store, page, data: data as never, form: form as never } });
   await tick();
@@ -226,4 +226,95 @@ it('operation: a saved draft leads on to posting it; anything else is done', asy
   instance = undefined;
   await render('operation', { ...data, next: null }, { success: 'Stock received.' });
   expect(primaries()).toEqual(['Done']);
+});
+
+const change = {
+  view: {
+    recipeId: 'commerce.market-stock', operation: 'changeDraftOrder', title: 'Change sale draft', consequence: '', success: 'Sale draft changed.',
+    record: 'contractId', list: 'lines', rows: 2,
+    fields: [
+      { name: 'contractId', label: 'Draft sale', required: true, kind: 'select', widget: 'reference', options: [{ id: 'sale-1', label: 'Saturday (Maya)' }] },
+      { name: 'lines.skuId', label: 'Product', required: true, kind: 'select', widget: 'reference', row: 0, options: [{ id: 'jam', label: 'Jam' }] },
+      { name: 'lines.skuId.1', label: 'Product', required: false, kind: 'select', widget: 'reference', row: 1, options: [{ id: 'jam', label: 'Jam' }] },
+    ],
+  },
+  paging: {}, missing: [], operationId: 'op-1', next: { title: 'Post sale', href: '/operations/r/postMarketSale' },
+  record: {
+    href: '/m/commerce/Order?record=sale-1',
+    values: { contractId: 'sale-1', 'lines.skuId': 'bread' },
+    selected: { contractId: { id: 'sale-1', label: 'Saturday (Maya)' }, 'lines.skuId': { id: 'bread', label: 'Bread' } },
+  },
+};
+
+it('operation: a draft opens filled in, tied to its sale, and keeps a product that is now hidden', async () => {
+  await render('operation', change);
+  // The sale cannot be swapped for another under content that is not its own.
+  expect(hidden('contractId')).toBe('sale-1');
+  expect(target.querySelector('select[name="contractId"]')).toBeNull();
+  expect(target.textContent).toContain('Saturday (Maya)');
+  const [first, extra] = [...target.querySelectorAll('fieldset')];
+  expect(first.querySelector('select')?.value).toBe('bread');
+  expect(first.querySelector('input[name="remove.0"]')).not.toBeNull();
+  expect(extra.querySelector('legend')?.textContent).toBe('Add a product (optional)');
+  expect(extra.querySelector('input[type="checkbox"]')).toBeNull();
+  expect(target.querySelector('a[href="/m/commerce/Order?record=sale-1"]')?.textContent).toContain('View sale');
+});
+
+it('operation: a change with no products left says what to do; a saved one leads on to the same sale', async () => {
+  await render('operation', change, { values: change.record.values, selected: change.record.selected, operationId: 'op-1', message: '', emptyList: true });
+  expect(target.querySelector('[role="alert"]')?.textContent).toContain('cancel the draft instead');
+  await unmount(instance!);
+  instance = undefined;
+  await render('operation', change, { success: 'Sale draft changed.', order: 'sale-1' });
+  expect(target.querySelector('a[href="/operations/r/postMarketSale?record=sale-1"]')?.textContent?.trim()).toBe('Post sale');
+  expect(target.textContent).not.toContain('Record another');
+});
+
+it('operation: a picker with nothing it can use points at the list, not at adding one', async () => {
+  await render('operation', { ...change, record: null, missing: [{ name: 'contractId', label: 'Draft sale', href: '/m/commerce/Order', choose: true }] });
+  expect(target.textContent).toContain('Draft sale: there is none right now.');
+  expect(target.querySelector('a[href="/m/commerce/Order"]')?.textContent?.trim()).toBe('Open the list');
+  expect(target.textContent).not.toContain('Add: ');
+});
+
+it('setup: a change opens on its product and stays on it through every step', async () => {
+  const data = {
+    view: { ...view, title: 'Change product', record: 'skuId', fields: [
+      { name: 'skuId', label: 'Product', required: true, kind: 'select' }, { name: 'name', label: 'Product name', required: true, kind: 'text' },
+    ] },
+    operationId: 'op-1', record: { id: 'sku-1', name: 'Bred', href: '/m/products/Product?record=p1', values: { skuId: 'sku-1', name: 'Bred' } },
+  };
+  await render('setup', data);
+  expect(target.querySelector('form')?.getAttribute('action')).toBe('?/preview&record=sku-1');
+  expect(hidden('skuId')).toBe('sku-1');
+  expect(target.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe('Bred');
+  await unmount(instance!);
+  instance = undefined;
+  await render('setup', data, { success: 'Product changed.' });
+  expect([...target.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual(Array(2).fill('/m/products/Product?record=p1'));
+});
+
+const sale = { id: 'sale-1', reference: 'Saturday', status: 'draft', party: 'Maya', purchase: false, currency: 'CAD', total: 900, lines: [] };
+it('sale: shows what can be done with it, and why nothing can while recording is off', async () => {
+  await render('sale', { detail: sale, backHref: '/m/commerce/Order', tasks: [{ title: 'Post sale', href: '/post' }, { title: 'Cancel sale draft', href: '/cancel' }] });
+  expect(primaries()).toEqual(['Post sale']);
+  expect(target.querySelector('a[href="/cancel"]')).not.toBeNull();
+  await unmount(instance!);
+  instance = undefined;
+  await render('sale', { detail: sale, backHref: '/m/commerce/Order', recordingOff: true, turnOnHref: '/operations/review' });
+  expect(target.textContent).toContain('Recording is off');
+  expect(target.querySelector('a[href="/operations/review"]')).not.toBeNull();
+});
+
+it('product: gives a plain reason when the unit is settled, and offers the owner the rest', async () => {
+  const item = { id: 'sku-1', name: 'Bread', code: 'B-1', hidden: false, unit: 'each', unitLocked: true, tasks: [{ title: 'Hide product', href: '/hide' }] };
+  await render('product', { detail: { name: 'Bread', items: [item] }, backHref: '/m/products/Product', unitHref: '/operations/review' });
+  expect(target.textContent).toContain('Stock is already counted in this unit');
+  expect(target.querySelector('a[href="/operations/review"]')).toBeNull();
+  expect(target.querySelector('a[href="/hide"]')).not.toBeNull();
+  await unmount(instance!);
+  instance = undefined;
+  await render('product', { detail: { name: 'Bread', items: [{ ...item, unitLocked: false, hidden: true, tasks: [] }] }, backHref: '/m/products/Product', unitHref: null });
+  expect(target.textContent).toContain('This product is hidden');
+  expect(target.textContent).toContain('Only the owner of this app can change products');
 });

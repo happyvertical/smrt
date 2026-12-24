@@ -463,6 +463,7 @@ export * from './order-actions.js';
 export {
   type CommerceStockLocationValidator,
   normalizeCommerceStockBindingSettings,
+  openOrderCodeReason,
   validateCommerceStockBindingSettings,
 } from './order-stock-binding.js';
 export { commerceStockForms } from './order-stock-forms.js';

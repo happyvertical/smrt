@@ -17,6 +17,8 @@ import { ContractLineItemCollection } from './collections/ContractLineItemCollec
 import { CustomerCollection } from './collections/CustomerCollection.js';
 import { FulfillmentCollection } from './collections/FulfillmentCollection.js';
 import { FulfillmentLineItemCollection } from './collections/FulfillmentLineItemCollection.js';
+import { InvoiceCollection } from './collections/InvoiceCollection.js';
+import { PaymentCollection } from './collections/PaymentCollection.js';
 import { VendorCollection } from './collections/VendorCollection.js';
 import { withLockedContract } from './contract-money.js';
 import {
@@ -29,13 +31,15 @@ import type { ContractLineItem } from './models/ContractLineItem.js';
 import { MoneyValidationError, numberDecimal } from './money.js';
 import {
   isCurrentCommerceStockProduct,
-  isCurrentCommerceStockSku,
+  isTenantCommerceStockSku,
 } from './order-stock-binding.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import {
   ContractStatus,
   FulfillmentStatus,
   FulfillmentType,
+  InvoiceStatus,
+  PaymentStatus,
 } from './types/index.js';
 
 /** Trusted identity supplied by the authorized host, separately from command input. */
@@ -88,6 +92,12 @@ export interface CommerceMarketDraftInput extends CommerceDraftInput {
 
 export interface CommercePurchaseDraftInput extends CommerceDraftInput {
   vendorId: string;
+}
+
+/** The full corrected content of a saved draft sale; anything left out is cleared. */
+export interface CommerceMarketDraftChangeInput
+  extends CommerceMarketDraftInput {
+  contractId: string;
 }
 
 /** Frozen Commerce line identity and quantity for recipe-owned effects. */
@@ -190,6 +200,36 @@ export interface MarketDraftReceipt extends DraftReceiptBase {
   customerId: string;
 }
 
+type DraftContent = Pick<
+  MarketDraftReceipt,
+  | 'customerId'
+  | 'currency'
+  | 'reference'
+  | 'subtotal'
+  | 'taxAmount'
+  | 'totalAmount'
+  | 'lines'
+>;
+
+/** A correction to a draft sale, with what the draft held before it. */
+export interface MarketDraftChangeReceipt extends DraftReceiptBase {
+  kind: 'market-order-change';
+  customerId: string;
+  previous: Omit<DraftContent, 'customerId'> & { customerId: string | null };
+}
+
+/** A draft sale closed without ever being posted. */
+export interface MarketDraftCancelReceipt extends ActionReceiptBase {
+  kind: 'market-order-cancel';
+}
+
+/** An undone sale, linked to the posting whose stock it puts back. */
+export interface SaleReversalReceipt extends ActionReceiptBase {
+  kind: 'sale-reverse';
+  saleActionId: string;
+  lines: CommerceStockLine[];
+}
+
 export interface PurchaseDraftReceipt extends DraftReceiptBase {
   kind: 'purchase-order-draft';
   vendorId: string;
@@ -204,6 +244,9 @@ export interface CommerceOrderActionResult<Receipt> {
 type Receipt =
   | MarketDraftReceipt
   | PurchaseDraftReceipt
+  | MarketDraftChangeReceipt
+  | MarketDraftCancelReceipt
+  | SaleReversalReceipt
   | SalePostReceipt
   | PurchaseIssueReceipt
   | PurchaseLineReceipt
@@ -215,12 +258,15 @@ type DraftRequest = {
   lines: readonly CommerceDraftLineInput[];
 } & (
   | { kind: 'market-order-draft'; customerId: string }
+  | { kind: 'market-order-change'; customerId: string }
   | { kind: 'purchase-order-draft'; vendorId: string }
 );
 
 type ActionRequest =
   | DraftRequest
   | { kind: 'sale-post' }
+  | { kind: 'market-order-cancel' }
+  | { kind: 'sale-reverse' }
   | { kind: 'fulfillment-ship'; fulfillmentId: string }
   | { kind: 'purchase-issue'; locationId: string | null }
   | {
@@ -374,6 +420,7 @@ async function runAction<Request extends ActionRequest>(
           'Operation ID is already used by a different order action';
         if (
           request.kind === 'market-order-draft' ||
+          request.kind === 'market-order-change' ||
           request.kind === 'purchase-order-draft'
         )
           throw new CommerceDraftOperationConflictError(message);
@@ -383,7 +430,7 @@ async function runAction<Request extends ActionRequest>(
       if (approval) {
         if (receipt.kind === 'purchase-receive') {
           approval.checkLines([receipt.line]);
-        } else {
+        } else if (receipt.kind !== 'market-order-cancel') {
           approval.checkLines(
             receipt.lines,
             receipt.kind === 'sale-post' || receipt.kind === 'purchase-issue'
@@ -462,17 +509,76 @@ function draftReference(value: string | undefined): { reference?: string } {
   return reference ? { reference } : {};
 }
 
-/** @internal Create a draft under the recipe's approved SKU-unit snapshot. */
-export async function createStockRecipeDraft(
+/** The party a draft names, which must still be an active record of this tenant. */
+async function draftParty(
+  db: DatabaseInterface,
+  tenantId: string,
+  request: { customerId: string } | { vendorId: string },
+) {
+  const party =
+    'customerId' in request
+      ? await (await CustomerCollection.create({ db })).get(
+          { id: request.customerId, tenantId },
+          { cache: false },
+        )
+      : await (await VendorCollection.create({ db })).get(
+          { id: request.vendorId, tenantId },
+          { cache: false },
+        );
+  if (party?.tenantId !== tenantId || !party.isActive())
+    invalid('The selected counterparty is not available in this tenant');
+  return party;
+}
+
+/** Snapshot one draft line from the current catalog and approved unit. */
+async function draftLineSnapshot(
+  db: DatabaseInterface,
+  tenantId: string,
+  approvedUnits: ReadonlyMap<string, string>,
+  inputLine: CommerceDraftLineInput,
+  /** A product hidden after it went on this draft may stay on it. */
+  alreadyOnDraft = false,
+) {
+  const { ProductCollection, SkuCollection } = await import(
+    '@happyvertical/smrt-products/collections'
+  );
+  const products = await ProductCollection.create({ db });
+  const skus = await SkuCollection.create({ db });
+  const unit = approvedUnits.get(inputLine.skuId);
+  if (!unit)
+    invalid(
+      'A product on this order has no unit in your recording settings. Set the unit there, or choose another product',
+    );
+  identifier(unit, 'Approved SKU unit');
+  const sku = await skus.get(
+    { id: inputLine.skuId, tenantId },
+    { cache: false },
+  );
+  if (
+    !isTenantCommerceStockSku(sku, tenantId, inputLine.skuId) ||
+    (!sku.active && !alreadyOnDraft)
+  )
+    invalid('A product on this order is hidden or no longer available');
+  const product = await products.get(
+    { id: sku.productId, tenantId },
+    { cache: false },
+  );
+  if (!isCurrentCommerceStockProduct(product, tenantId, sku.productId))
+    invalid('The selected SKU has no available product in this tenant');
+  return {
+    ...inputLine,
+    productId: product.id,
+    sku: sku.code,
+    description: product.name,
+    unit,
+  };
+}
+
+/** Drafts are written by hosts, so check who is asking before any lookup. */
+function draftPrincipal(
   root: DatabaseInterface,
   principal: CommerceOrderPrincipal,
-  input: CommerceMarketDraftInput | CommercePurchaseDraftInput,
-  kind: DraftRequest['kind'],
-  approvedUnits: ReadonlyMap<string, string>,
-  composition: StockOrderComposition,
-): Promise<
-  CommerceOrderActionResult<MarketDraftReceipt | PurchaseDraftReceipt>
-> {
+) {
   if (!isTransactionHandle(root))
     invalid('Order draft requires a trusted transaction');
   const tenantId = identifier(principal.tenantId, 'Tenant ID');
@@ -485,6 +591,21 @@ export async function createStockRecipeDraft(
         (active.userId && active.userId !== actorId)))
   )
     invalid('Order draft is outside the active tenant or actor');
+  return { tenantId, actorId };
+}
+
+/** @internal Create a draft under the recipe's approved SKU-unit snapshot. */
+export async function createStockRecipeDraft(
+  root: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: CommerceMarketDraftInput | CommercePurchaseDraftInput,
+  kind: 'market-order-draft' | 'purchase-order-draft',
+  approvedUnits: ReadonlyMap<string, string>,
+  composition: StockOrderComposition,
+): Promise<
+  CommerceOrderActionResult<MarketDraftReceipt | PurchaseDraftReceipt>
+> {
+  const { tenantId, actorId } = draftPrincipal(root, principal);
   const operationId = identifier(input.operationId, 'Operation ID');
   const contractId = await deterministicId([
     'commerce-order-draft-v1',
@@ -494,7 +615,7 @@ export async function createStockRecipeDraft(
   const currency = draftCurrency(input.currency);
   const lines = draftLines(input.lines);
   const reference = draftReference(input.reference);
-  const request: DraftRequest =
+  const request: Exclude<DraftRequest, { kind: 'market-order-change' }> =
     kind === 'market-order-draft'
       ? {
           kind,
@@ -533,18 +654,7 @@ export async function createStockRecipeDraft(
           status,
           ...reference,
         };
-        const party =
-          request.kind === 'market-order-draft'
-            ? await (await CustomerCollection.create({ db })).get(
-                { id: request.customerId, tenantId },
-                { cache: false },
-              )
-            : await (await VendorCollection.create({ db })).get(
-                { id: request.vendorId, tenantId },
-                { cache: false },
-              );
-        if (party?.tenantId !== tenantId || !party.isActive())
-          invalid('The selected counterparty is not available in this tenant');
+        const party = await draftParty(db, tenantId, request);
         const draft =
           request.kind === 'market-order-draft'
             ? new (ObjectRegistry.resolveEffectiveConstructor(Order))({
@@ -559,36 +669,15 @@ export async function createStockRecipeDraft(
         draft.requireInsertOnSave({ preserveDerivedSlug: true });
         await draft.save();
 
-        const { ProductCollection, SkuCollection } = await import(
-          '@happyvertical/smrt-products/collections'
-        );
-        const products = await ProductCollection.create({ db });
-        const skus = await SkuCollection.create({ db });
         const storage = await ContractLineItemCollection.create({ db });
         const snapshots: DraftReceiptBase['lines'] = [];
         for (const inputLine of lines) {
-          const unit = approvedUnits.get(inputLine.skuId);
-          if (!unit) invalid('The selected SKU is not approved for this draft');
-          identifier(unit, 'Approved SKU unit');
-          const sku = await skus.get(
-            { id: inputLine.skuId, tenantId },
-            { cache: false },
+          const line = await draftLineSnapshot(
+            db,
+            tenantId,
+            approvedUnits,
+            inputLine,
           );
-          if (!isCurrentCommerceStockSku(sku, tenantId, inputLine.skuId))
-            invalid('The selected SKU is not available in this tenant');
-          const product = await products.get(
-            { id: sku.productId, tenantId },
-            { cache: false },
-          );
-          if (!isCurrentCommerceStockProduct(product, tenantId, sku.productId))
-            invalid('The selected SKU has no available product in this tenant');
-          const line = {
-            ...inputLine,
-            productId: product.id,
-            sku: sku.code,
-            description: product.name,
-            unit,
-          };
           const saved = await storage.create({ ...line, tenantId, contractId });
           snapshots.push({
             ...line,
@@ -628,6 +717,258 @@ export async function createStockRecipeDraft(
       },
       composition,
     ),
+  );
+}
+
+const NOT_A_DRAFT =
+  'Only a sale that has not been posted can be changed or cancelled this way';
+
+/** @internal Replace the content of a draft sale under the current approval. */
+export async function changeStockRecipeDraft(
+  root: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: CommerceMarketDraftChangeInput,
+  approvedUnits: ReadonlyMap<string, string>,
+  composition: StockOrderComposition,
+): Promise<CommerceOrderActionResult<MarketDraftChangeReceipt>> {
+  const { tenantId, actorId } = draftPrincipal(root, principal);
+  const currency = draftCurrency(input.currency);
+  const lines = draftLines(input.lines);
+  const reference = draftReference(input.reference);
+  const customerId = identifier(input.customerId, 'Customer ID');
+  return withTenant({ tenantId, userId: actorId }, () =>
+    runAction(
+      root,
+      principal,
+      input,
+      {
+        kind: 'market-order-change',
+        currency,
+        lines,
+        ...reference,
+        customerId,
+      } as const,
+      (db, _actions, base) =>
+        withLockedContract(
+          db,
+          tenantId,
+          base.contractId,
+          async (order, stored) => {
+            if (
+              !(order instanceof Order) ||
+              order.status !== ContractStatus.DRAFT
+            )
+              invalid(NOT_A_DRAFT);
+            if (stored.some((line) => !line.skuId))
+              invalid(
+                'This sale has a line with no product, so it cannot be changed here. Cancel it and make a new one',
+              );
+            const party = await draftParty(db, tenantId, { customerId });
+            const previous = {
+              customerId: order.customerId,
+              currency: order.currency,
+              ...(order.reference ? { reference: order.reference } : {}),
+              subtotal: order.subtotal,
+              taxAmount: order.taxAmount,
+              totalAmount: order.totalAmount,
+              lines: stored.map((line) => ({
+                lineId: line.id ?? '',
+                skuId: line.skuId,
+                productId: line.productId ?? '',
+                sku: line.sku,
+                description: line.description,
+                unit: line.unit,
+                quantity: line.quantity,
+                unitPrice: line.unitPrice,
+              })),
+            };
+            // Resolve every line before the first write.
+            const kept = new Map(stored.map((line) => [line.skuId, line]));
+            const wanted = [];
+            for (const line of lines)
+              wanted.push(
+                await draftLineSnapshot(
+                  db,
+                  tenantId,
+                  approvedUnits,
+                  line,
+                  kept.has(line.skuId),
+                ),
+              );
+
+            order.customerId = customerId;
+            order.currency = currency;
+            order.reference = reference.reference ?? '';
+            await order.save();
+            const storage = await ContractLineItemCollection.create({ db });
+            const snapshots: DraftReceiptBase['lines'] = [];
+            const used = new Set<string | null | undefined>();
+            for (const line of wanted) {
+              // A line keeps its identity, discount and tax choice.
+              // Read it here: saving the order or another line rewrote it.
+              const id = kept.get(line.skuId)?.id;
+              const current = id
+                ? await storage.get({ id, tenantId }, { cache: false })
+                : null;
+              const saved = current
+                ? await Object.assign(current, line).save()
+                : await storage.create({
+                    ...line,
+                    tenantId,
+                    contractId: base.contractId,
+                  });
+              used.add(saved.id);
+              snapshots.push({
+                ...line,
+                lineId: identifier(saved.id ?? '', 'Order line ID'),
+              });
+            }
+            for (const line of stored)
+              if (line.id && !used.has(line.id))
+                await (
+                  await storage.get({ id: line.id, tenantId }, { cache: false })
+                )?.delete();
+
+            const persisted = await (
+              await ContractCollection.create({ db })
+            ).get({ id: base.contractId, tenantId }, { cache: false });
+            if (persisted?.status !== ContractStatus.DRAFT)
+              invalid('The order draft could not be saved');
+            return {
+              receipt: {
+                ...base,
+                kind: 'market-order-change',
+                status: ContractStatus.DRAFT,
+                customerId,
+                partyProfileId: party.profileId || null,
+                currency,
+                ...reference,
+                subtotal: persisted.subtotal,
+                taxAmount: persisted.taxAmount,
+                totalAmount: persisted.totalAmount,
+                lines: snapshots,
+                previous,
+              },
+            };
+          },
+        ),
+      composition,
+    ),
+  );
+}
+
+/** @internal Close a draft sale. It never touched stock, so nothing is put back. */
+export async function cancelStockRecipeDraft(
+  root: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: CommerceOrderActionInput,
+  composition: StockOrderComposition,
+): Promise<CommerceOrderActionResult<MarketDraftCancelReceipt>> {
+  return runAction(
+    root,
+    principal,
+    input,
+    { kind: 'market-order-cancel' } as const,
+    (tx, _actions, base) =>
+      withLockedContract(tx, base.tenantId, base.contractId, async (order) => {
+        if (!(order instanceof Order) || order.status !== ContractStatus.DRAFT)
+          invalid(NOT_A_DRAFT);
+        order.status = ContractStatus.CANCELLED;
+        await order.save();
+        return { receipt: { ...base, kind: 'market-order-cancel' } };
+      }),
+    composition,
+  );
+}
+
+/** Work recorded after posting has to be undone first, or it would be orphaned. */
+async function assertSaleStandsAlone(
+  db: DatabaseInterface,
+  tenantId: string,
+  contractId: string,
+) {
+  const where = { contractId, tenantId };
+  const invoices = await (await InvoiceCollection.create({ db })).list({
+    where: { ...where, 'status !=': InvoiceStatus.CANCELLED },
+    limit: 1,
+  });
+  if (invoices.length)
+    invalid('This sale has an invoice. Cancel the invoice first');
+  const payments = await (await PaymentCollection.create({ db })).list({
+    where: {
+      ...where,
+      kind: 'payment',
+      'status in': [PaymentStatus.PENDING, PaymentStatus.COMPLETED],
+    },
+    limit: 1,
+  });
+  if (payments.length)
+    invalid('This sale has a payment. Refund or cancel the payment first');
+  const fulfillments = await (await FulfillmentCollection.create({ db })).list({
+    where: { ...where, 'status !=': FulfillmentStatus.CANCELLED },
+    limit: 1,
+  });
+  if (fulfillments.length)
+    invalid('This sale has a delivery. Cancel the delivery first');
+}
+
+/** @internal Undo a posted sale; the caller puts back the lines on its receipt. */
+export async function reversePostedSale(
+  root: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: CommerceOrderActionInput,
+  composition: StockOrderComposition,
+): Promise<CommerceOrderActionResult<SaleReversalReceipt>> {
+  return runAction(
+    root,
+    principal,
+    input,
+    { kind: 'sale-reverse' } as const,
+    (tx, actions, base) =>
+      withLockedContract(tx, base.tenantId, base.contractId, async (order) => {
+        if (
+          !(order instanceof Order) ||
+          order.status !== ContractStatus.ACCEPTED
+        )
+          invalid('Only a posted sale can be undone');
+        const sale = await actions.get(
+          {
+            tenantId: base.tenantId,
+            contractId: base.contractId,
+            kind: 'sale-post',
+          },
+          { cache: false },
+        );
+        if (!sale)
+          invalid(
+            'This sale was not posted here, so there is no stock to put back',
+          );
+        const posted = retainedReceipt(sale, 'sale-post');
+        if (
+          !matchesComposition(
+            posted.compositionKey,
+            base.compositionKey,
+            composition,
+          )
+        )
+          invalid(
+            'This sale took stock from a different location. Choose that location in Recording settings, then undo the sale',
+          );
+        if (base.effectiveAt < posted.effectiveAt)
+          invalid('A sale cannot be undone before the day it was posted');
+        await assertSaleStandsAlone(tx, base.tenantId, base.contractId);
+        order.status = ContractStatus.CANCELLED;
+        await order.save();
+        return {
+          receipt: {
+            ...base,
+            kind: 'sale-reverse',
+            saleActionId: posted.id,
+            lines: posted.lines,
+          },
+        };
+      }),
+    composition,
   );
 }
 

@@ -4,6 +4,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import manifest from '@happyvertical/smrt-products/manifest' with { type: 'json' };
 import {
   productStockActivationModelIds,
+  productStockCorrectionOperations,
   productStockRecipeSurface,
   productStockSetupOperation,
 } from '@happyvertical/smrt-products/stock-setup';
@@ -19,7 +20,7 @@ test('plain Node mounts the built stock setup operation from the Products manife
   assert.equal(offer.operations.setupStockProduct, operation);
   assert.deepEqual(
     definition.operations.map(({ name }) => name),
-    [operation],
+    [operation, ...productStockCorrectionOperations.map((entry) => entry.operation)],
   );
 
   const tenantId = '00000000-0000-4000-8000-000000000627';

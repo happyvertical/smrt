@@ -27,8 +27,8 @@ The stock policy uses real Products SKU records with human-readable labels and
 existing customer and vendor profiles. In the synthetic proof, the fixture
 creates the product and its internal SKU through the Products API, and creates
 customer and vendor records using real profile identities. This profile supports
-one line for each owner draft form. Package draft operations also accept multiple
-lines. The owner selects the visible records by name. Stock history and order
+one line when the owner creates a draft; changing a saved draft can add more.
+Package draft operations also accept multiple lines. The owner selects the visible records by name. Stock history and order
 rows are readable through scoped views. Use **More results** and the available
 name searches to find records beyond the first page. The stock review keeps
 units already approved and any edits while you move between product pages.

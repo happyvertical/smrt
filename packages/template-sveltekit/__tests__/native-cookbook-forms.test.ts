@@ -1,7 +1,7 @@
 import { declaredSurfaceOffer } from '../cookbook-template/src/lib/native-operations/contracts.js';
 import type { HostOperationDefinition } from '@happyvertical/smrt-core/operation-surface';
 import { describe, expect, it } from 'vitest';
-import { priceInMinorUnits, type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
+import { fieldBase, priceInMinorUnits, priceText, recordValues, removeRowField, sentRows, type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
 import { compileCookbookNativeProfile } from '../host/native-profile.js';
 
 const definition: HostOperationDefinition = {
@@ -91,6 +91,83 @@ describe('native cookbook form projection', () => {
     expect(parseOperationForm(admitted, view, formData).input).toEqual({ operationId, partyType: 'organization' });
     formData.set('partyType', 'Organization');
     expect(parseOperationForm(admitted, view, formData).invalidField).toBe('Vendor type');
+  });
+
+  it('writes a stored price the way people type it', () => {
+    for (const [amount, currency, text] of [[350, 'CAD', '3.50'], [5, 'CAD', '0.05'], [0, 'CAD', '0.00'], [500, 'JPY', '500'], [1234567, 'KWD', '1234.567']] as const) {
+      expect(priceText(amount, currency)).toBe(text);
+      expect(priceInMinorUnits(text, currency)).toBe(amount);
+    }
+    expect(priceText(1.5, 'CAD')).toBe('');
+    expect(priceText(350, 'nope')).toBe('');
+  });
+
+  describe('a form that changes a stored record row by row', () => {
+    const text = { type: 'string' } as const;
+    const [admitted] = approvedOperationForms([{ recipeId: 'r', operations: [{
+      name: 'change', effect: 'write', idempotent: true,
+      inputSchema: { type: 'object', required: ['operationId', 'saleId', 'currency', 'lines'], properties: {
+        operationId: text, saleId: text, currency: text, reference: text,
+        lines: { type: 'array', items: { type: 'object', required: ['skuId', 'quantity', 'unitPrice'], properties: {
+          skuId: text, quantity: { type: 'number' }, unitPrice: { type: 'number' },
+        } } },
+      } },
+    }] }] as never, [{
+      recipeId: 'r', operation: 'change', title: 'Change', consequence: '', success: '', record: 'saleId', list: 'lines',
+      fields: {
+        saleId: { label: 'Sale', widget: 'reference', model: '@test/shop:Sale' },
+        currency: { label: 'Currency' }, reference: { label: 'Reference' },
+        'lines.skuId': { label: 'Product', widget: 'reference', model: '@test/shop:Sku' },
+        'lines.quantity': { label: 'Quantity' }, 'lines.unitPrice': { label: 'Price' },
+      },
+    }]);
+    const stored = recordValues(admitted.form, { id: 'sale-1', currency: 'CAD', reference: 'Saturday' }, [
+      { skuId: 'bread', quantity: 2, unitPrice: 450 }, { skuId: 'cake', quantity: 1, unitPrice: 2000 },
+    ]);
+    const sent = (changes: Record<string, string>) => {
+      const data = new FormData();
+      for (const [name, value] of Object.entries({ operationId, ...stored, 'lines.skuId.2': '', 'lines.quantity.2': '', 'lines.unitPrice.2': '', ...changes })) data.set(name, value);
+      return data;
+    };
+    const parse = async (changes: Record<string, string>) => {
+      const data = sent(changes);
+      const view = await operationFormView(admitted, async (model) =>
+        (model.endsWith('Sale') ? ['sale-1'] : ['bread', 'cake', 'jam']).map((id) => ({ id, label: id })), sentRows(admitted.form, data));
+      return parseOperationForm(admitted, view, data);
+    };
+
+    it('opens on what is stored, with one blank row to add to it', async () => {
+      expect(stored).toEqual({
+        saleId: 'sale-1', currency: 'CAD', reference: 'Saturday',
+        'lines.skuId': 'bread', 'lines.quantity': '2', 'lines.unitPrice': '4.50',
+        'lines.skuId.1': 'cake', 'lines.quantity.1': '1', 'lines.unitPrice.1': '20.00',
+      });
+      const asked: string[] = [];
+      const view = await operationFormView(admitted, async (_model, name) => { asked.push(fieldBase(name)); return []; }, 3);
+      expect(view.rows).toBe(3);
+      expect(view.fields.filter(({ required }) => required).map(({ name }) => name)).toEqual([
+        'saleId', 'currency', 'lines.skuId', 'lines.quantity', 'lines.unitPrice', 'lines.skuId.1', 'lines.quantity.1', 'lines.unitPrice.1',
+      ]);
+      expect(new Set(asked)).toEqual(new Set(['saleId', 'lines.skuId']));
+    });
+
+    it('sends every row, leaves out a blank or removed one, and adds a new one', async () => {
+      const bread = { skuId: 'bread', quantity: 2, unitPrice: 450 };
+      const cake = { skuId: 'cake', quantity: 1, unitPrice: 2000 };
+      expect(await parse({})).toMatchObject({
+        input: { saleId: 'sale-1', lines: [bread, cake] }, invalidField: undefined, emptyList: false,
+      });
+      expect((await parse({ [removeRowField(0)]: 'on' })).input.lines).toEqual([cake]);
+      expect((await parse({ 'lines.skuId.2': 'jam', 'lines.quantity.2': '3', 'lines.unitPrice.2': '5' })).input.lines)
+        .toEqual([bread, cake, { skuId: 'jam', quantity: 3, unitPrice: 500 }]);
+    });
+
+    it('names what is missing instead of dropping it, and never sends an empty sale', async () => {
+      expect((await parse({ 'lines.skuId.2': 'jam', 'lines.quantity.2': '3' })).invalidField).toBe('Price for one');
+      expect((await parse({ 'lines.quantity.2': '3', 'lines.unitPrice.2': '5' })).invalidField).toBe('Product');
+      expect((await parse({ 'lines.skuId.1': 'someone-elses' })).invalidField).toBe('Product');
+      expect(await parse({ [removeRowField(0)]: 'on', [removeRowField(1)]: 'on' })).toMatchObject({ emptyList: true });
+    });
   });
 
   it('compiles a fixed installed profile and refuses untrusted package selectors', () => {
