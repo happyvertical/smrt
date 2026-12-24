@@ -3,7 +3,7 @@
   "description": "smrt: agentic application framework for TypeScript",
   "author": "Will Griffin <willgriffin@gmail.com>",
   "type": "module",
-  "version": "0.80.6",
+  "version": "0.80.7",
   "files": [
     "AGENTS.md",
     "CLAUDE.md"
