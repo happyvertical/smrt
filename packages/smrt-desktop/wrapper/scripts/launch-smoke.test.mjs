@@ -896,10 +896,15 @@ test('the shell probe starts the packaged shell, returns its health body and lea
       if (known) res.setHeader('set-cookie', 'session=owner; Path=/; HttpOnly');
       return res.writeHead(known ? 302 : 403, known ? { location: '/' } : {}).end();
     }
+    if (url.pathname === '/setup') {
+      const owner = req.headers.cookie === 'session=owner' && process.env.SMOKE_FAULT !== 'session';
+      return res.writeHead(owner ? 303 : 200, owner ? { location: '/' } : {}).end();
+    }
     if (url.pathname === '/') return res.writeHead(303, { location: '/welcome' }).end();
     if (url.pathname === '/welcome') {
       if (req.headers.cookie !== 'session=owner') return res.writeHead(403).end();
-      if (process.env.SMOKE_BROKEN_PAGE) return res.writeHead(409).end('<title>URL_INVALID</title>');
+      if (process.env.SMOKE_FAULT === 'page') return res.writeHead(409).end('<title>URL_INVALID</title>');
+      if (process.env.SMOKE_FAULT === 'cut') { res.writeHead(200, { 'content-length': '99' }); res.write('<title>'); return setTimeout(() => res.destroy(), 50); }
       return res.end('<title>Welcome</title>');
     }
     res.setHeader('content-type', 'application/json');
@@ -907,7 +912,7 @@ test('the shell probe starts the packaged shell, returns its health body and lea
       data: process.env.SMRT_DATA_DIR, home: process.env.HOME, keychain: process.env.SMRT_DESKTOP_KEYCHAIN ?? null }));
   };`);
   try {
-    const manifest = { args: ['app/build/index.js'], healthRoute: '/api/_runtime/health', ownerClaimRoute: '/api/_runtime/owner-link', env: { SMRT_APP_SHELL_WORKER: 'auto' } };
+    const manifest = { args: ['app/build/index.js'], healthRoute: '/api/_runtime/health', ownerClaimRoute: '/custom/owner', env: { SMRT_APP_SHELL_WORKER: 'auto' } };
     const body = await probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 });
     const seen = JSON.parse(body);
     assert.equal(seen.workerMode.mode, 'bundle');
@@ -920,11 +925,18 @@ test('the shell probe starts the packaged shell, returns its health body and lea
       await verifyWorkerMode({ manifest: { env: manifest.env }, healthBody: '<html>', probeShell: () => probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }) }).then((lines) => lines.length),
       1,
     );
-    // Healthy, but no page opens after sign-in (smrt#6484).
-    await assert.rejects(
-      probeShellWorker({ manifest: { ...manifest, env: { ...manifest.env, SMOKE_BROKEN_PAGE: '1' } }, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }),
-      /^Error: the signed-in page \/welcome answered 409: URL_INVALID$/,
-    );
+    // Healthy, but unusable after sign-in (smrt#6484): the page fails, the
+    // session is not accepted, or the page is cut off.
+    for (const [fault, message] of [
+      ['page', /^Error: the signed-in page \/welcome answered 409: URL_INVALID$/],
+      ['session', /^Error: the owner session was not accepted \(\/setup answered 200\)$/],
+      ['cut', /aborted|cut off/],
+    ]) {
+      await assert.rejects(
+        probeShellWorker({ manifest: { ...manifest, env: { ...manifest.env, SMOKE_FAULT: fault } }, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }),
+        message,
+      );
+    }
     // A shell that cannot start fails the verification, with its reason.
     rmSync(join(shell, 'embed.js'));
     await assert.rejects(

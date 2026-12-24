@@ -403,6 +403,9 @@ function get(origin, path, headers = {}, timeout = 10_000) {
       (response) => {
         const chunks = [];
         response.on('data', (chunk) => chunks.push(chunk));
+        // A body cut off after its headers never ends: settle on the close.
+        response.on('error', rejectGet);
+        response.on('close', () => rejectGet(new Error('the response was cut off')));
         response.on('end', () =>
           resolveGet({
             status: response.statusCode,
@@ -614,24 +617,33 @@ export async function verifyWorkerMode({ manifest, healthBody, probeShell, force
   return lines;
 }
 
+/** Where the app shell mounts its owner link, whatever the product's route. */
+const SHELL_OWNER_LINK_ROUTE = '/api/_runtime/owner-link';
+
 /**
- * Sign in to `origin` through the owner link, as the wrapper window does, and
- * follow `/` to a page that answers 200. A healthy app can still fail here:
- * its own database first opens on a signed-in page (smrt#6484). Returns the
- * line to log. No message carries the secret or the cookie.
+ * Sign in to the app shell at `origin` through its owner link, as the wrapper
+ * window does, and follow `/` to a page that answers 200. A healthy shell can
+ * still fail here: its own database first opens on a signed-in page
+ * (smrt#6484). Returns the line to log. No message carries the secret or a
+ * cookie value.
  */
-export async function verifySignedInPage({ origin, ownerClaimRoute, secret, timeoutMs = 60_000 }) {
-  const claim = await get(origin, `${ownerClaimRoute}?launch=${secret}`, {}, timeoutMs);
+export async function verifySignedInPage({ origin, secret, timeoutMs = 60_000 }) {
+  const claim = await get(origin, `${SHELL_OWNER_LINK_ROUTE}?launch=${secret}`, {}, timeoutMs);
   const cookie = [claim.headers['set-cookie'] ?? []].flat().map((value) => value.split(';')[0]).join('; ');
   if (claim.status !== 302 || !cookie) {
     throw new Error(`the owner link did not sign in (${claim.status})`);
   }
+  // A signed-out visitor can get a 200 too; only an owner is sent on from /setup.
+  const setup = await get(origin, '/setup', { cookie }, timeoutMs);
+  if (setup.status !== 303) throw new Error(`the owner session was not accepted (/setup answered ${setup.status})`);
+  const secrets = [secret, ...cookie.split('; ').map((pair) => pair.slice(pair.indexOf('=') + 1))];
+  const shown = (value) => redact(value.split('?')[0], secrets);
   let path = '/';
   for (let hops = 0; hops <= 5; hops += 1) {
     const page = await get(origin, path, { cookie, accept: 'text/html' }, timeoutMs);
-    if (page.status === 200) return `signed-in page: 200 (${path.split('?')[0]})`;
-    const title = redact(/<title>([^<]*)<\/title>/i.exec(page.body)?.[1] ?? '', [secret, cookie]).slice(0, 200);
-    const failure = `the signed-in page ${path.split('?')[0]} answered ${page.status}${title ? `: ${title}` : ''}`;
+    if (page.status === 200) return `signed-in page: 200 (${shown(path)})`;
+    const title = redact(/<title>([^<]*)<\/title>/i.exec(page.body)?.[1] ?? '', secrets).slice(0, 200);
+    const failure = `the signed-in page ${shown(path)} answered ${page.status}${title ? `: ${title}` : ''}`;
     if (![302, 303, 307, 308].includes(page.status) || !page.headers.location) throw new Error(failure);
     const next = new URL(page.headers.location, new URL(path, origin));
     if (next.origin !== origin || next.pathname === '/setup') {
@@ -724,7 +736,7 @@ export async function probeShellWorker({ manifest, command, workingDirectory, ti
         return undefined;
       }
     }, timeoutMs, 'the probed app shell health', 250);
-    console.log(`${await verifySignedInPage({ origin, ownerClaimRoute: manifest.ownerClaimRoute, secret })} (packaged app shell probe)`);
+    console.log(`${await verifySignedInPage({ origin, secret })} (packaged app shell probe)`);
     return health.body;
   } finally {
     if (child) await stopSmokeWrapper(child, { windows: process.platform === 'win32', force: true }).catch(() => {});
