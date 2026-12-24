@@ -54,8 +54,10 @@ plain data with no record ids. `InvoiceDocument` (`./svelte`) shows it for
 - `billTo` comes from the host. Commerce freezes the customer's tax number but
   not their name or address, so keep your own copy if a reprint must match.
 - The sheet is always black on white, but component styles are layered, so an
-  app's own `html` or `body` colours win around it. An app that sets them adds
-  `@media print { html, body { background: #fff; color: #000 } }`.
+  app's own `html` or `body` rules win around it. An app that sets colours,
+  height, margin or overflow there adds this, or pages can be dark or cut off:
+  `@media print { html, body { background: #fff; color: #000; height: auto;
+  margin: 0; overflow: visible } }`.
 - Payment rows always add up to the stored paid amount. Money applied without a
   payment record, such as an imported deposit, is one last undated "Payment" row.
 - Only drafts use current settings, as a preview marked "Draft".
