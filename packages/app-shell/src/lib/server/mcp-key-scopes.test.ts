@@ -47,7 +47,7 @@ vi.mock('./smrt.ts', () => ({
 
 const ORIGIN = 'http://127.0.0.1:4173';
 const PROTOCOL = '2026-07-28';
-const HELP = [ASK_HELP_TOOL.name, LOCAL_HELP_TARGETS_TOOL.name];
+const HELP: string[] = [ASK_HELP_TOOL.name, LOCAL_HELP_TARGETS_TOOL.name];
 /** One of each kind the general key permission covers. */
 const GENERAL = {
   app_describe: {},
@@ -114,8 +114,6 @@ afterAll(async () => {
 
 async function key(...scopes: string[]): Promise<string> {
   const issued = await local.mcpTokens?.issue({
-    userId: owner.id,
-    tenantId: owner.tenantId,
     holder: `test:${scopes.join('+')}`,
     scopes,
   });
@@ -233,7 +231,7 @@ describe('a key on /mcp', () => {
   });
 
   it('cannot carry a record tool’s own permission, so those need the assistant one', async () => {
-    const slugs = appPermissionSlugs((await runAs(owner, getHost)).describe());
+    const slugs = appPermissionSlugs((await runAs(owner, getHost)).def);
     expect(slugs.length).toBeGreaterThan(0);
     for (const slug of slugs)
       await expect(key(slug), slug).rejects.toMatchObject({
