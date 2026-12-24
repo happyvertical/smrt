@@ -391,4 +391,47 @@ describe('Content API Endpoints', () => {
       });
     });
   });
+
+  // Promotion and feed sync write subtype rows, so the base routes serve them.
+  describe.each([
+    'Article',
+    'ContentDocument',
+    'Mirror',
+  ])('a %s row through the Content routes', (subtype) => {
+    it('is listed, read, updated and deleted', async () => {
+      const row = await currentContents!.create({
+        _meta_type: `@happyvertical/smrt-content:${subtype}`,
+        title: `A ${subtype}`,
+        tenantId: 'test-tenant',
+      });
+      await row.save();
+      // A subtype's rows are read by a signed-in principal, as a session is.
+      mockLocals.user = { id: 'test-user' };
+      const at = {
+        params: { id: row.id as string },
+        url: new URL('http://localhost/api/v1/contents'),
+        request: currentRequest() as any,
+        locals: mockLocals,
+      };
+
+      const list = await (
+        await getList({
+          url: new URL('http://localhost/api/v1/contents'),
+          request: currentRequest() as any,
+          locals: mockLocals,
+        } as any)
+      ).json();
+      expect(JSON.stringify(list)).toContain(row.id);
+      expect((await getSingle(at as any)).status).toBe(200);
+      const updated = await updateContent({
+        ...at,
+        request: new Request('http://localhost/api/v1/contents', {
+          method: 'PUT',
+          body: JSON.stringify({ title: 'Renamed' }),
+        }),
+      } as any);
+      expect(updated.status).toBe(200);
+      expect((await deleteContent(at as any)).status).toBe(200);
+    });
+  });
 });
