@@ -353,6 +353,36 @@ for (const pkg of shardPackages) {
     }
   }
 
+  if (pkg.name === '@happyvertical/smrt-access-relay') {
+    // The package's tests run from source; only the packed files show whether
+    // the relay and its clients run under plain Node (#6481).
+    const relayResult = spawnSync(
+      process.execPath,
+      [
+        join(scriptsDir, 'verify-packed-access-relay.mjs'),
+        '--package-dir',
+        pkg.dir,
+        '--tarball',
+        tarballPath,
+      ],
+      {
+        cwd: repoRoot,
+        stdio: 'inherit',
+        env: process.env,
+      },
+    );
+
+    if (relayResult.error) {
+      fail(
+        `Failed to verify packed access relay for ${pkg.name}: ${relayResult.error.message}`,
+      );
+    }
+
+    if (relayResult.status !== 0) {
+      fail(`Packed access relay verification failed for ${pkg.name}`);
+    }
+  }
+
   if (pkg.name === '@happyvertical/smrt-planner') {
     const plannerResult = spawnSync(
       process.execPath,

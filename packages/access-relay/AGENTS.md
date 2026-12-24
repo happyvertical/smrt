@@ -27,3 +27,8 @@ pnpm --filter @happyvertical/smrt-access-relay typecheck
 The end-to-end acceptance tests are in
 `packages/smrt-desktop/src/remote/acceptance.test.ts`; they use this package's
 `src/__tests__/fixtures.ts` and its built `./client`.
+
+The tests here run from source. The packed files are run under plain Node by
+`scripts/verify-packed-access-relay.mjs`, which `validate-publish-packages.js`
+calls for this package: `ws` must stay an external import (its `browser` entry
+is a stub that throws, and a bundled build picks it, #6481).
