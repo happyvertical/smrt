@@ -74,6 +74,10 @@ needs its own `minLength`.
   `update` on that surface. Before, it replaced the row. Any other unique value
   that is taken answers 409 too, also when another tenant holds it. Clients that
   create to overwrite must update instead, or need both.
+- Writing linked fields, such as a customer's name, needs the linked model's
+  `.create` for a new record (otherwise 403) and `.update` for an existing one
+  (otherwise 409), even if the values are unchanged. Refused `sync/apply` items
+  answer `forbidden` or `id_conflict`.
 - A subtype's row needs the subtype's own permission as well, for custom actions
   and `sync/apply` as for updates and deletes. Assistant reads leave out subtypes
   the caller may not read.
@@ -288,6 +292,8 @@ servers with `smrt generate-mcp`.
      tool they use
    - roles whose clients sync: the `.read` of each model they write. An offline
      client cannot settle a replayed create without it
+   - custom roles and tokens that write customers: `profiles.create` and
+     `profiles.update`
    - roles that act on a subtype's rows: the subtype's permissions too
    - roles whose clients create over existing rows: `.update`
    - `admin` and `member`, for writes on models that are new to the catalog
