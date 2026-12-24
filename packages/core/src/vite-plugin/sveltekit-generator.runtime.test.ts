@@ -367,7 +367,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
       // The fixture collections are fakes with no stored row to match; the real rule is tested over a database in `create-replace-permission.test.ts`.
       'export const customActionPermission = (...args) => globalThis.__smrtGeneratedRequestHelpers.customActionPermission(...args); export const readActionPermission = (...args) => globalThis.__smrtGeneratedRequestHelpers.readActionPermission(...args);',
-      'export const createForRequest = (collection, data) => collection.create(data); export const mayUpdateMatchedRow = async () => false;',
+      'export const createForRequest = (collection, data) => collection.create(data); export const mayUpdateMatchedRow = async () => false; export const writeForRequest = (_item, _decide, write) => write();',
       'export const writeReceipt = (...args) => globalThis.__smrtGeneratedRequestHelpers.writeReceipt(...args);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',

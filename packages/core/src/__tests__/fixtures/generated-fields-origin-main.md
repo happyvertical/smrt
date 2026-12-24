@@ -285,3 +285,11 @@ The emitted MCP servers (single file, and the modular handlers) of both cases
 changed on purpose: a custom action on a row, and the task started for one, is
 decided for the row's own model too. Four digests were replaced by hand; every
 other digest is unchanged.
+
+### A linked record is written as its own model allows
+
+The emitted item, list and `sync/apply` routes and the emitted MCP servers
+(single file, and the modular handlers) of both cases changed on purpose: an
+update goes through `writeForRequest`, and the one replace decision also covers
+linked records. Ten digests were replaced by hand; every other digest is
+unchanged.

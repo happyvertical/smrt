@@ -13,7 +13,9 @@ import {
   CreateConflictError,
   createForRequest,
   type MatchedRow,
+  writeForRequest,
 } from '../request-create.js';
+import { applyUpdateInput } from '../request-input.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
 import { getTestDatabase } from '../testing/database.js';
 
@@ -112,6 +114,8 @@ const MODELS = {
 };
 const deny = () => false;
 const allow = () => true;
+/** May create a linked record, and replace no stored row. */
+const createOnly = (row: MatchedRow) => row.id === undefined;
 
 const engine = process.env.SMRT_TEST_PGLITE === '1' ? 'pglite' : 'sqlite';
 
@@ -251,9 +255,9 @@ describe(`createForRequest on ${engine}`, () => {
     const asked: string[] = [];
     await expect(
       createForRequest(notes, { slug: 'moved', title: 'late' }, async (row) => {
-        asked.push(row.id);
+        asked.push(String(row.id));
         if (asked.length > 1) return false;
-        await notes.delete(row.id);
+        await notes.delete(String(row.id));
         second = await notes.create({
           slug: 'moved',
           title: 'second',
@@ -330,7 +334,7 @@ describe(`createForRequest on ${engine}`, () => {
       await clients.create(stored);
       const sent = { code: 'c1', title: 'new', name: 'Bea', email: 'b@x' };
       await expect(
-        createForRequest(clients, sent, deny),
+        createForRequest(clients, sent, createOnly),
       ).rejects.toBeInstanceOf(CreateConflictError);
       expect(await state()).toEqual({
         clients: ['c1:stored'],
@@ -345,7 +349,7 @@ describe(`createForRequest on ${engine}`, () => {
       await clients.create(stored);
       const sent = { code: 'c2', title: 'new', name: 'Bea', email: 'a@x' };
       await expect(
-        createForRequest(clients, sent, deny),
+        createForRequest(clients, sent, createOnly),
       ).rejects.toBeInstanceOf(CreateConflictError);
       expect(await state()).toEqual({
         clients: ['c1:stored'],
@@ -353,7 +357,7 @@ describe(`createForRequest on ${engine}`, () => {
       });
     });
 
-    it('asks about both rows a create matches', async () => {
+    it('asks about the linked record and both rows a create matches', async () => {
       const clients = await RcClientCollection.create({ db });
       await clients.create(stored);
       const asked: MatchedRow[] = [];
@@ -365,14 +369,75 @@ describe(`createForRequest on ${engine}`, () => {
           return true;
         },
       );
-      expect(asked.map(({ model }) => model?.split(':').at(-1))).toEqual([
-        'RcContact',
-        'RcClient',
+      expect(
+        asked.map(({ id, model, linked }) => [
+          id === undefined ? 'new' : 'stored',
+          model?.split(':').at(-1),
+          linked?.split(':').at(-1),
+        ]),
+      ).toEqual([
+        ['new', 'RcContact', 'RcContact'],
+        ['stored', 'RcContact', 'RcContact'],
+        ['stored', 'RcClient', undefined],
       ]);
       expect(await state()).toEqual({
         clients: ['c1:new'],
         contacts: ['Bea:a@x'],
       });
+    });
+
+    it('refuses a record stored while an update was being decided', async () => {
+      const contacts = await RcContactCollection.create({ db });
+      const clients = await RcClientCollection.create({ db });
+      const unlinked = await clients.create(stored);
+      unlinked.contactId = '';
+      const update = (decide: (row: MatchedRow) => Promise<boolean>) =>
+        writeForRequest(unlinked, decide, async () => {
+          applyUpdateInput(unlinked, { name: 'Bea', email: 'late@x' });
+          await unlinked.save();
+        });
+      await expect(
+        update(async (row) => {
+          if (row.id !== undefined) return false;
+          await contacts.create({ name: 'Cid', email: 'late@x' });
+          return true;
+        }),
+      ).rejects.toBeInstanceOf(CreateConflictError);
+      expect((await state()).contacts.sort()).toEqual([
+        'Ada:a@x',
+        'Cid:late@x',
+      ]);
+      expect(unlinked.contactId).toBe('');
+
+      await update(async () => true);
+      expect((await state()).contacts.sort()).toEqual([
+        'Ada:a@x',
+        'Bea:late@x',
+      ]);
+
+      const asked: MatchedRow[] = [];
+      await writeForRequest(
+        unlinked,
+        (row) => {
+          asked.push(row);
+          return true;
+        },
+        async () => {
+          applyUpdateInput(unlinked, { name: 'Bea' });
+          await unlinked.save();
+        },
+      );
+      expect(
+        asked.map(({ id, model }) => [id, model?.split(':').at(-1)]),
+      ).toEqual([[unlinked.contactId, 'RcContact']]);
+
+      // The decision ended with the call: an in-process save asks nobody.
+      applyUpdateInput(unlinked, { name: 'Dee' });
+      await unlinked.save();
+      expect((await state()).contacts.sort()).toEqual([
+        'Ada:a@x',
+        'Dee:late@x',
+      ]);
     });
   });
 });

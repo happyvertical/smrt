@@ -43,6 +43,7 @@ import {
   createForRequest,
   type MayReplaceRow,
   mayUpdateMatchedRow,
+  writeForRequest,
 } from '../request-create';
 import {
   applyUpdateInput,
@@ -2646,8 +2647,9 @@ export class APIGeneratorImpl {
   }
 
   /**
-   * Whether this create's caller may replace the stored row it matched: asked
-   * as an update of that row through the same route.
+   * Whether this write's caller may replace the stored row it matched: asked
+   * as an update of that row through the same route. A linked record is asked
+   * as a create or an update on its own model's route.
    */
   private replaceDecisionOf(
     req: Request,
@@ -2656,15 +2658,21 @@ export class APIGeneratorImpl {
   ): MayReplaceRow {
     return async (row) => {
       if (!objectName) return false;
-      return mayUpdateMatchedRow(objectName, row, 'api', async (model) => {
+      return mayUpdateMatchedRow(objectName, row, 'api', async (model, op) => {
         const url = new URL(req.url);
-        url.pathname = `${url.pathname.replace(/\/$/, '')}/${row.id}`;
-        const update = new Request(url, {
-          method: 'PUT',
+        const route = row.linked
+          ? `${this.config.basePath || ''}/${ObjectRegistry.getClass(row.linked)?.collection ?? ''}`
+          : url.pathname;
+        url.pathname = [
+          route.replace(/\/$/, ''),
+          ...(row.id ? [row.id] : []),
+        ].join('/');
+        const asked = new Request(url, {
+          method: op === 'create' ? 'POST' : 'PUT',
           headers: req.headers,
           body: rawBody,
         });
-        return !(await this.authorizeRowModel(update, model, 'update', req));
+        return !(await this.authorizeRowModel(asked, model, op, req));
       });
     };
   }
@@ -2715,10 +2723,15 @@ export class APIGeneratorImpl {
     );
     const sent = structuredClone(data);
     // The body sets declared fields and settable accessors, nothing else.
-    await collection.withAuditMutation(object, 'updated', async (bound) => {
-      applyUpdateInput(bound, data, objectName);
-      await bound.save();
-    });
+    await writeForRequest(
+      object,
+      this.replaceDecisionOf(req, objectName, rawBody),
+      () =>
+        collection.withAuditMutation(object, 'updated', async (bound) => {
+          applyUpdateInput(bound, data, objectName);
+          await bound.save();
+        }),
+    );
 
     return this.createJsonResponse(
       this.toWriteResult(object, sent, req, objectName),
@@ -2828,6 +2841,8 @@ export class APIGeneratorImpl {
     // The request `authMiddleware` admitted for this item; the tenant gate
     // reads the caller's tenant from it.
     let admitted = req;
+    const mayReplaceRow: MayReplaceRow = (row) =>
+      this.replaceDecisionOf(admitted, resolvedName, rawBody)(row);
     const rowAccess = (): SyncRowAccess => ({
       model: resolvedName,
       served: this.modelScope,
@@ -2909,21 +2924,24 @@ export class APIGeneratorImpl {
       // A tenant-scoped subtype row through an unscoped base is written
       // inside the subtype's tenant gate.
       mutate: async (row, op, data) => {
-        await resolvedCollection.withAuditMutation(
-          row as SmrtObject,
-          op === 'update' ? 'updated' : 'deleted',
-          async (bound) => {
-            if (op === 'update') {
-              applyUpdateInput(bound, data, resolvedName);
-              await bound.save();
-            } else {
-              await bound.delete({
-                expectedUpdatedAt: bound.updated_at ?? undefined,
-              });
-            }
-          },
+        await writeForRequest(row as SmrtObject, mayReplaceRow, () =>
+          resolvedCollection.withAuditMutation(
+            row as SmrtObject,
+            op === 'update' ? 'updated' : 'deleted',
+            async (bound) => {
+              if (op === 'update') {
+                applyUpdateInput(bound, data, resolvedName);
+                await bound.save();
+              } else {
+                await bound.delete({
+                  expectedUpdatedAt: bound.updated_at ?? undefined,
+                });
+              }
+            },
+          ),
         );
       },
+      mayReplaceRow,
       isOpAllowed: (op: SyncApplyOp) =>
         this.isApiActionEnabled(resolvedName, op),
       authorize: async (op: SyncApplyOp) => {

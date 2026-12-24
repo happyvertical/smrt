@@ -316,7 +316,7 @@ import {
   SyncApplyRejection,
   type SyncApplyTarget,
 } from '@happyvertical/smrt-core';
-import { admitSyncRow, apiPrincipalFromLocals, authorize, enforceRouteLimits, applyUpdateInput, assertCreateInput, assertUpdateInput, getRequestTenantContext as getCurrentTenant, isRuntimeModelEnabled, maySyncReadRow, modelRoutePolicy, ObjectRegistry, runInRequestTenancy, type SyncRowAccess } from '@happyvertical/smrt-core';
+import { admitSyncRow, apiPrincipalFromLocals, authorize, enforceRouteLimits, applyUpdateInput, assertCreateInput, assertUpdateInput, getRequestTenantContext as getCurrentTenant, isRuntimeModelEnabled, type MatchedRow, maySyncReadRow, mayUpdateMatchedRow, modelRoutePolicy, ObjectRegistry, runInRequestTenancy, type SyncRowAccess, writeForRequest } from '@happyvertical/smrt-core';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 ${collectionAccessImports}
@@ -358,20 +358,27 @@ function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp |
   });
 }
 
+function decideModel(locals: unknown, target: SyncTargetConfig, model: string, op: SyncApplyOp | 'get') {
+  const listed = target.family?.[model];
+  return authorize({
+    principal: routePrincipal(locals),
+    op,
+    mutating: op !== 'get',
+    ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
+  });
+}
+
+// A linked record an item writes needs what a request on its own model does.
+function mayReplaceRow(locals: unknown, target: SyncTargetConfig, row: MatchedRow): Promise<boolean> {
+  return mayUpdateMatchedRow(target.registryKey, row, 'api', (model, op) => decideModel(locals, target, model, op).allow, { surface: 'rest', locals, tenantId: requestTenantOf(locals) });
+}
+
 // What this caller may do with a stored row: a subtype's row is decided under
 // the subtype's own policy, as its item route and the REST handler decide it.
 function rowAccess(locals: unknown, target: SyncTargetConfig): SyncRowAccess {
   const enabled = (model: string) =>
     isRuntimeModelEnabled(ObjectRegistry.getExposureModel(model) ?? model, { surface: 'rest', locals, tenantId: requestTenantOf(locals) });
-  const decide = (model: string, op: SyncApplyOp | 'get') => {
-    const listed = target.family?.[model];
-    return authorize({
-      principal: routePrincipal(locals),
-      op,
-      mutating: op !== 'get',
-      ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
-    });
-  };
+  const decide = (model: string, op: SyncApplyOp | 'get') => decideModel(locals, target, model, op);
   return {
     model: target.registryKey,${servedModels}
     mayRead: (model) =>
@@ -452,7 +459,7 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
           ObjectRegistry.getTableStrategy(target.registryKey) !== 'sti' ||
           ['createType', '_meta_type'].every((selector) => payload[selector] === undefined || payload[selector] === target.registryKey),
         mutate: async (row, op, data) => {
-          await collection.withAuditMutation(row as import('@happyvertical/smrt-core').SmrtObject, op === 'update' ? 'updated' : 'deleted', async (bound) => {
+          await writeForRequest(row as import('@happyvertical/smrt-core').SmrtObject, (linked) => mayReplaceRow(locals, target, linked), () => collection.withAuditMutation(row as import('@happyvertical/smrt-core').SmrtObject, op === 'update' ? 'updated' : 'deleted', async (bound) => {
             if (op === 'update') {
               // A payload sets declared fields and settable accessors only.
               applyUpdateInput(bound, data, target.registryKey);
@@ -460,8 +467,9 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
             } else {
               await bound.delete({ expectedUpdatedAt: bound.updated_at ?? undefined });
             }
-          });
+          }));
         },
+        mayReplaceRow: (row) => mayReplaceRow(locals, target, row),
         isOpAllowed: (op: SyncApplyOp) => target.ops.includes(op),
         authorize: (op: SyncApplyOp) => {
           const decision = decideItem(locals, target, op);

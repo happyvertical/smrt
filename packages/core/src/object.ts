@@ -35,6 +35,7 @@ import {
   classifyDatabaseError,
   classifyDialectMessage,
   type DatabaseErrorClassification,
+  isUniqueViolationError,
 } from './db-errors';
 import {
   assertFiniteUnitInterval,
@@ -64,6 +65,7 @@ import {
   ValidationError,
 } from './errors';
 import { GeneratedFieldError } from './generated-fields.js';
+import { permissionDenied } from './generators/request-principal';
 import { buildWhere, NestedTransactionError } from './host.js';
 import type {
   InferenceCapabilityFallbackOption,
@@ -987,6 +989,20 @@ export class SmrtObject extends SmrtClass {
         });
         if (!permitted.length)
           throw new Error('The linked record is unavailable for editing');
+        if (this._mayReplaceRow) {
+          this.requireReplaceable(
+            {
+              ...target.matchedRowOf(
+                target as unknown as Record<string, unknown>,
+              ),
+              linked: targetName,
+            },
+            () =>
+              new CreateConflictError(
+                'The linked record cannot be changed by this request.',
+              ),
+          );
+        }
         for (const name of link.fields)
           if (Object.hasOwn(values, name))
             (target as unknown as Record<string, unknown>)[name] = values[name];
@@ -1012,19 +1028,34 @@ export class SmrtObject extends SmrtClass {
             throw new Error('Invalid write-through create type');
           scalar._meta_type = info.qualifiedName ?? info.name;
         }
-        target = await collection.create({
-          ...scalar,
-          ...(await this.writeThroughDefaults(via)),
-          tenantId: own.tenantId,
-          // A linked record that matches a stored one replaces it under the
-          // same decision, made once this save's transaction has ended.
-          ...(this._mayReplaceRow
-            ? {
-                _mayReplaceRow: (row: MatchedRow) =>
-                  this.requireReplaceable(row),
-              }
-            : {}),
-        });
+        const create = async (decision: Record<string, unknown> = {}) =>
+          collection.create({
+            ...scalar,
+            ...(await this.writeThroughDefaults(via)),
+            tenantId: own.tenantId,
+            ...decision,
+          });
+        if (this._mayReplaceRow) {
+          // The caller must be allowed to create the linked record, and to
+          // update a stored one it matches. Both are decided once this save's
+          // transaction has ended.
+          const model = scalar._meta_type ?? targetName;
+          this.requireReplaceable(
+            { id: undefined, model: String(model), linked: targetName },
+            permissionDenied,
+          );
+          try {
+            target = await create({
+              _mayReplaceRow: (row: MatchedRow) =>
+                this.requireReplaceable({ ...row, linked: targetName }),
+            });
+          } catch (error) {
+            if (isUniqueViolationError(error)) throw new CreateConflictError();
+            throw error;
+          }
+        } else {
+          target = await create();
+        }
         own[via] = target.id;
       }
       const virtual = Object.fromEntries(
@@ -1098,14 +1129,18 @@ export class SmrtObject extends SmrtClass {
   private _adoptNaturalKey = false;
 
   /**
-   * Set by a request-facing create ({@link createForRequest}): whether the
-   * caller may replace the stored row the natural key matches. Unset, the row
-   * is adopted.
+   * Set by a request-facing write ({@link createForRequest},
+   * {@link writeForRequest}): whether the caller may replace the stored row the
+   * natural key matches, and write the linked records. Unset, the row is
+   * adopted and the records are written.
    */
   private _mayReplaceRow: MayReplaceRow | null = null;
 
   /** The matched rows `_mayReplaceRow` allowed: each id, of that model. */
   private _replaceableRows: MatchedRow[] = [];
+
+  /** Whether a {@link settleReplacement} of this object is in progress. */
+  private _settlingReplacement = false;
 
   /**
    * Override options with SmrtObjectOptions type for proper type narrowing.
@@ -1457,29 +1492,62 @@ export class SmrtObject extends SmrtClass {
   }
 
   /**
+   * Run `write`, whose saves of this loaded object ask `mayReplaceRow` about
+   * each linked record they write. The decision ends with the call.
+   * @internal
+   */
+  public async withReplaceDecision<T>(
+    mayReplaceRow: MayReplaceRow,
+    write: () => Promise<T>,
+  ): Promise<T> {
+    const previous = this._mayReplaceRow;
+    const allowed = this._replaceableRows;
+    this._mayReplaceRow = mayReplaceRow;
+    this._replaceableRows = [];
+    try {
+      return await write();
+    } finally {
+      this._mayReplaceRow = previous;
+      this._replaceableRows = allowed;
+    }
+  }
+
+  /**
    * Run a save's write, and settle the decision on a stored row it matched.
    *
    * The write stops at the row it matched, inside the write queue or the
    * transaction that found it. The caller's decision may itself use the
    * database, so it is made here, after the write has let go of both, and the
    * write then runs again. It accepts the allowed row only: another row
-   * matched meanwhile is decided in turn.
+   * matched meanwhile is decided in turn. Inside another call for the same
+   * object, that outer one repeats its whole transaction instead.
+   * @internal
    */
-  private async settleReplacement<T>(write: () => Promise<T>): Promise<T> {
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      try {
-        return await write();
-      } catch (error) {
-        if (!(error instanceof UndecidedReplacement)) throw error;
-        // A write-through save repeats its whole transaction instead.
-        if (this._writingThrough) throw error;
-        if ((await this._mayReplaceRow?.(error.row)) !== true) {
-          throw new CreateConflictError();
+  public async settleReplacement<T>(write: () => Promise<T>): Promise<T> {
+    if (this._settlingReplacement) return write();
+    this._settlingReplacement = true;
+    try {
+      // A link takes two decisions at most: a new record, then the stored one
+      // it matches.
+      const links = Object.keys(
+        ObjectRegistry.getConfig(this.getResolvedQualifiedName())
+          .writeThrough ?? {},
+      ).length;
+      for (let attempt = 0; attempt < 5 + 2 * links; attempt += 1) {
+        try {
+          return await write();
+        } catch (error) {
+          if (!(error instanceof UndecidedReplacement)) throw error;
+          if ((await this._mayReplaceRow?.(error.row)) !== true) {
+            throw error.refusal();
+          }
+          this._replaceableRows.push(error.row);
         }
-        this._replaceableRows.push(error.row);
       }
+      throw new CreateConflictError();
+    } finally {
+      this._settlingReplacement = false;
     }
-    throw new CreateConflictError();
   }
 
   protected async verifyStorageReady(): Promise<void> {
@@ -5494,13 +5562,14 @@ export class SmrtObject extends SmrtClass {
   }
 
   /** Stop the write at a matched row that was not allowed yet. */
-  private requireReplaceable(row: MatchedRow): true {
+  private requireReplaceable(row: MatchedRow, refusal?: () => Error): true {
     if (
       !this._replaceableRows.some(
-        ({ id, model }) => id === row.id && model === row.model,
+        ({ id, model, linked }) =>
+          id === row.id && model === row.model && linked === row.linked,
       )
     ) {
-      throw new UndecidedReplacement(row);
+      throw new UndecidedReplacement(row, refusal);
     }
     return true;
   }

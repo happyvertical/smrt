@@ -270,25 +270,75 @@ export async function toolMayReadLinkedLabel(input: {
 }
 
 /**
- * Whether the caller of an MCP create may replace the stored row it matched:
+ * Whether the caller of an MCP write may replace the stored row it matched:
  * the update tool is open and permitted for the tool's model and for the row's
- * own, as an update of that row through the same model requires.
+ * own, as an update of that row through the same model requires. A linked
+ * record needs its own model's create or update tool.
+ *
+ * @param input.tenantId - The caller's tenant, for the runtime exposure gate
  */
 export function toolMayReplaceRow(input: {
   model: string;
   row: MatchedRow;
   permissions: Iterable<string>;
+  tenantId?: string | null;
 }): Promise<boolean> {
   const permissions = [...input.permissions];
-  return mayUpdateMatchedRow(input.model, input.row, 'mcp', (model) => {
-    try {
-      assertToolPermission({ model, action: 'update', permissions });
-      return true;
-    } catch (error) {
-      if (error instanceof RequestPrincipalRefusal) return false;
-      throw error;
+  return mayUpdateMatchedRow(
+    input.model,
+    input.row,
+    'mcp',
+    (model, action) => {
+      try {
+        assertToolPermission({ model, action, permissions });
+        return true;
+      } catch (error) {
+        if (error instanceof RequestPrincipalRefusal) return false;
+        throw error;
+      }
+    },
+    { surface: 'mcp', tenantId: input.tenantId },
+  );
+}
+
+/**
+ * The permissions a create or update of `model` may ask for on the models it
+ * writes linked records of (`writeThrough`): their create and update, and the
+ * update of each subtype a linked row may have. A host that narrows a
+ * credential to the operations it offers adds those the caller holds, or the
+ * offered operation is refused.
+ *
+ * @param action - The operation offered; any but `create` and `update` has none
+ */
+export async function linkedWritePermissions(
+  model: string,
+  action: string,
+): Promise<string[]> {
+  if (action !== 'create' && action !== 'update') return [];
+  const links = ObjectRegistry.getConfig(model).writeThrough ?? {};
+  const identity = ObjectRegistry.getClass(model)?.qualifiedName ?? model;
+  const permissions = new Set<string>();
+  const add = (target: string, operation: string) =>
+    permissions.add(
+      `${modelRoutePolicy(target).permissionCollection}.${operation}`,
+    );
+  for (const edge of ObjectRegistry.getRelationships(identity)) {
+    if (!Object.hasOwn(links, edge.fieldName)) continue;
+    const target = await resolveRelationshipTargetName(edge);
+    for (const type of new Set([
+      target,
+      links[edge.fieldName].createType ?? target,
+    ])) {
+      add(type, 'create');
+      add(type, 'update');
     }
-  });
+    if (ObjectRegistry.getTableStrategy(target) === 'sti') {
+      for (const subtype of ObjectRegistry.getDescendants(target)) {
+        add(subtype, 'update');
+      }
+    }
+  }
+  return [...permissions];
 }
 
 /**

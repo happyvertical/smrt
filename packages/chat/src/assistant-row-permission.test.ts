@@ -57,6 +57,19 @@ class AssistantMemo extends SmrtObject {
   @field() body = '';
 }
 
+/** Writes its owner in the same save. */
+@smrt({
+  packageName: '@happyvertical/smrt-chat',
+  collection: 'assistant_cards',
+  tableName: 'assistant_cards',
+  writeThrough: { ownerId: { fields: ['name'] } },
+})
+class AssistantCard extends SmrtObject {
+  @foreignKey(AssistantOwner) ownerId: string | null = null;
+  @field() title = '';
+}
+
+const card = '@happyvertical/smrt-chat:AssistantCard';
 const base = '@happyvertical/smrt-chat:AssistantRow';
 const special = '@happyvertical/smrt-chat:AssistantRowSpecial';
 const owner = '@happyvertical/smrt-chat:AssistantOwner';
@@ -98,11 +111,63 @@ describe('assistant writes to a stored row', () => {
 
   beforeEach(async () => {
     restore = snapshotObjectRegistryState();
-    db = await getTestDatabase({ classes: [base, special, owner, memo] });
+    db = await getTestDatabase({ classes: [base, special, owner, memo, card] });
   });
   afterEach(async () => {
     await db?.close?.();
     restore();
+  });
+
+  it('writes a linked record as its own model allows', async () => {
+    const tool = (action: string): ManifestTool => ({
+      slug: `assistant_cards.${action}`,
+      collection: 'assistant_cards',
+      action,
+      className: 'AssistantCard',
+      qualifiedName: card,
+    });
+    const names = async () =>
+      (await db.query('SELECT name FROM assistant_owners')).rows.map(
+        ({ name }) => name,
+      );
+    const own = ['assistant_cards.create', 'assistant_cards.update'];
+    const cards = await ObjectRegistry.getCollection(card, { db });
+    const id = String((await cards.create({ title: 'stored' })).id);
+
+    for (const [action, args] of [
+      ['create', { title: 'new', name: 'Ada' }],
+      ['update', { id, title: 'new', name: 'Ada' }],
+    ] as const) {
+      await expect(
+        invokeManifestTool(
+          runWith(...own, 'assistant_owners.update'),
+          tool(action),
+          args,
+        ),
+      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+    }
+    expect(await names()).toEqual([]);
+    await invokeManifestTool(
+      runWith(...own, 'assistant_owners.create'),
+      tool('update'),
+      { id, name: 'Ada' },
+    );
+    expect(await names()).toEqual(['Ada']);
+
+    await expect(
+      invokeManifestTool(
+        runWith(...own, 'assistant_owners.create'),
+        tool('update'),
+        { id, name: 'Bea' },
+      ),
+    ).rejects.toMatchObject({ code: 'CREATE_CONFLICT' });
+    expect(await names()).toEqual(['Ada']);
+    await invokeManifestTool(
+      runWith(...own, 'assistant_owners.update'),
+      tool('update'),
+      { id, name: 'Bea' },
+    );
+    expect(await names()).toEqual(['Bea']);
   });
 
   it.each([

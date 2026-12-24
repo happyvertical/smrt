@@ -114,9 +114,9 @@ HTTP 200
 | `rejected` | `unknown_object` | No model matches the `object` segment. |
 | `rejected` | `op_not_allowed` | The model's API config does not expose this op. |
 | `rejected` | `auth_required` | No authenticated principal (and the model is not `public: true`), or the auth middleware answered 401. Also an anonymous write to a tenant-scoped model with no tenant. |
-| `rejected` | `forbidden` | The auth middleware refused with a non-401 status, or (generated SvelteKit route) the principal lacks the `<collection>.<op>` permission. Also a signed-in caller with no tenant writing a tenant-scoped model, a tenant that does not match the active context, or an incomplete principal for an `api.principalContext` model. |
+| `rejected` | `forbidden` | The auth middleware refused with a non-401 status, or (generated SvelteKit route) the principal lacks the `<collection>.<op>` permission. Also a signed-in caller with no tenant writing a tenant-scoped model, a tenant that does not match the active context, or an incomplete principal for an `api.principalContext` model. Also a create or update that would create a linked record (`writeThrough`) of a model the caller may not create. |
 | `rejected` | `not_found` | Update target does not exist — or is not visible in the caller's tenant. |
-| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, a row of an STI subtype the route does not serve, or a row the caller may write but not read, their own included), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. |
+| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, a row of an STI subtype the route does not serve, or a row the caller may write but not read, their own included), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. Also a create or update that would change a stored linked record (`writeThrough`) the caller may not update. |
 | `rejected` | `write_failed` | Unexpected error applying this item; the batch continued. Safe to retry. |
 | `rejected` | `rate_limited` | The host throttled this item (runtime REST: an `APIConfig.onRequest` answer of 429 for the item, before any of it was applied); the batch continued. Safe to retry later. A per-item `Retry-After` is not carried. |
 
@@ -194,6 +194,14 @@ row, the subtype's own. Without it:
 Database state is still safe to replay. Grant a role that syncs `.read` as well
 as its writes to get the replay guarantees above. A custom host opts in with
 `SyncApplyTarget.mayRead`; both built-in hosts supply it.
+
+### Linked records
+
+An item that writes a linked record (`writeThrough`) needs what a request on the
+linked model needs: its `create` for a new record, its `update` for a stored one
+it matches or already links. A refused item writes nothing. A custom host decides
+with `SyncApplyTarget.mayReplaceRow` for a create and with `writeForRequest()`
+inside `mutate` for an update; both built-in hosts do.
 
 ## Conflict policy v1 (server-authoritative LWW)
 

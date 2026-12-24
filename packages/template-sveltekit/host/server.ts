@@ -58,6 +58,7 @@ import {
   type AiRunContext,
   apiPrincipalFromLocals,
   type InferenceTier,
+  linkedWritePermissions,
   ObjectRegistry,
   resolveOperationPermissionAlias,
   toSnakeCase,
@@ -293,6 +294,18 @@ export interface CookbookHostOptions {
    * definition's step count.
    */
   workflowBudget?: Partial<WorkflowRunBudget>;
+}
+
+/** What these write tools need on the models they write linked records of. */
+async function linkedPermissionsOf(
+  tools: readonly ManifestTool[],
+): Promise<string[]> {
+  const needed = await Promise.all(
+    tools.map((tool) =>
+      linkedWritePermissions(tool.qualifiedName ?? tool.className, tool.action),
+    ),
+  );
+  return needed.flat();
 }
 
 async function readHostApp(
@@ -2176,12 +2189,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
               local.mcpTokens!.issue(input, session),
             revokeHolder: local.mcpTokens.revokeHolder,
           };
+          const offered = [...new Set(names.values())];
           const credentials = tokenCredentials(async () => store, {
             holder,
             scopes: [
               // Mint only tools actually offered by this MCP bridge, not the
-              // larger API permission catalog (which can exceed the token bound).
-              ...new Set(names.values()),
+              // larger API permission catalog (which can exceed the token
+              // bound), and what those tools need on the records they link.
+              ...new Set([
+                ...offered,
+                ...(await linkedPermissionsOf(
+                  models.filter((tool) => offered.includes(tool.slug)),
+                )),
+              ]),
             ].filter((s) => !turn.permissions || turn.permissions.includes(s)),
             label: 'Assistant turn',
           });
@@ -3342,10 +3362,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 permissions: [...held],
               })
             : null;
+          const models = await manifest(verified.tenantId, verified.id, [
+            ...held,
+          ]);
           const offered = new Set([
-            ...(await manifest(verified.tenantId, verified.id, [...held])).map(
-              (tool) => tool.slug,
-            ),
+            ...models.map((tool) => tool.slug),
+            ...(await linkedPermissionsOf(models)),
             ...(
               await extra({
                 principal: {
@@ -3411,7 +3433,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       ...scope,
                     ])
                   )
-                    .filter((tool) => scope.has(tool.slug))
+                    .filter(
+                      (tool) =>
+                        scope.has(tool.slug) &&
+                        // A turn's token also holds what its tools need on
+                        // linked models; that offers no tool of those models.
+                        (!binding ||
+                          binding.turn.tools.some((v) => v.slug === tool.slug)),
+                    )
                     .map((tool) => ({
                       name: tool.functionName!,
                       slug: tool.slug,

@@ -139,6 +139,7 @@ export {
 export {
   assertToolPermission,
   changeFeedReadAccess,
+  linkedWritePermissions,
   mayReadLinkedLabel,
   toolMayReadLinkedLabel,
   toolMayReadRow,

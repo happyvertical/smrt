@@ -64,6 +64,7 @@ import {
   fieldTypeToJsonSchema,
   foreignRowModel,
   isCreateOpenOnSurface,
+  type MatchedRow,
   mayUpdateMatchedRow,
   modelRoutePolicy,
   ObjectRegistry,
@@ -74,6 +75,7 @@ import {
   toolMayReadLinkedLabel,
   toPublicResultValue,
   ValidationError,
+  writeForRequest,
   writeReceipt,
 } from '@happyvertical/smrt-core';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
@@ -693,6 +695,24 @@ async function holdsOperation(
 }
 
 /**
+ * Whether this principal may replace a stored row its write matched, or write a
+ * linked record: the operation is open and allowed on that row's own model.
+ */
+function mayReplaceRow(
+  run: PrincipalRun,
+  tool: ManifestTool,
+  row: MatchedRow,
+): Promise<boolean> {
+  return mayUpdateMatchedRow(
+    registryKeyFor(tool),
+    row,
+    ASSISTANT_CREATE_SURFACE,
+    (model, operation) => holdsOperation(run, model, operation),
+    { surface: 'assistant', tenantId: run.context.tenantId },
+  );
+}
+
+/**
  * Refuse a write on a row of a subtype of the tool's model without the
  * subtype's own permission for it (the tool's own is asked before the lookup).
  * A custom action asks for the alias the subtype declares.
@@ -1242,12 +1262,7 @@ export async function invokeManifestTool(
       assertCreateInput(createModel, createData, collection);
       const sent = structuredClone(createData);
       const item = (await createForRequest(collection, createData, (row) =>
-        mayUpdateMatchedRow(
-          registryKeyFor(tool),
-          row,
-          ASSISTANT_CREATE_SURFACE,
-          (model) => holdsOperation(run, model, 'update'),
-        ),
+        mayReplaceRow(run, tool, row),
       )) as unknown as OperableItem;
       await item.save();
       return writeObservation(run, registryKeyFor(tool), item, sent);
@@ -1274,8 +1289,14 @@ export async function invokeManifestTool(
         },
       );
       const sent = structuredClone(data);
-      applyUpdateInput(item, data, registryKeyFor(tool));
-      await item.save();
+      await writeForRequest(
+        item as unknown as SmrtObject,
+        (row) => mayReplaceRow(run, tool, row),
+        async () => {
+          applyUpdateInput(item, data, registryKeyFor(tool));
+          await item.save();
+        },
+      );
       return writeObservation(run, registryKeyFor(tool), item, sent);
     }
     case 'delete': {

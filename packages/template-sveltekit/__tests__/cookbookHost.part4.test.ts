@@ -1024,7 +1024,11 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect(refused.status, refused.text).toBe(403);
       expect(refused.text).toContain('PERMISSION_DENIED');
     }
+    // The customer's name is written to a linked profile.
     permissions = ['customers.create'];
+    const unlinked = await call('/api/customers', 'POST', customer);
+    expect(unlinked.status, unlinked.text).toBe(403);
+    permissions = ['customers.create', 'profiles.create'];
     const holder = await call('/api/customers', 'POST', customer);
     expect(holder.status, holder.text).toBe(201);
     expect(JSON.parse(holder.text)).toEqual({
@@ -1458,7 +1462,15 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       'customers.read',
       'customers.create',
       'customers.update',
+      'profiles.create',
     );
+    // The customer's name is written to a linked profile.
+    const refused = await call(
+      issue('customers.read', 'customers.create'),
+      'customer_create',
+      { name: 'Ada' },
+    );
+    expect(JSON.stringify(refused)).toContain('PERMISSION_DENIED');
     const created = await call(writer, 'customer_create', { name: 'Ada' });
     expect(created.isError, JSON.stringify(created)).not.toBe(true);
     const { id } = JSON.parse(created.content[0].text);

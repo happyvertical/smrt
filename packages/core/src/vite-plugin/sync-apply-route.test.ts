@@ -532,6 +532,7 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
         // The fixture rows belong to no registered model: each is a row of the
         // target's own (`generators/sync-row-permission.test.ts` runs the rest).
         'export const admitSyncRow = () => {}; export const modelRoutePolicy = () => ({});',
+        'export const mayUpdateMatchedRow = async () => false; export const writeForRequest = (_item: unknown, _decide: unknown, write: () => unknown) => write();',
         'export const maySyncReadRow = (_row: unknown, access: { model: string; mayRead(model: string): boolean }) => access.mayRead(access.model);',
         // Request tenancy (#5375): core's actor rule and write gate over the
         // tenancy shim's context, for the tenancy each model has at request
@@ -762,6 +763,7 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
           name: 'Widget',
           id: '0f8fad5b-d9cb-469f-a165-70867728950e',
           _insertOnly: true,
+          _mayReplaceRow: expect.any(Function),
         },
       ]);
     });
@@ -1106,7 +1108,12 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
       );
       expect(result).toMatchObject({ status: 'applied' });
       expect(createCalls).toEqual([
-        { name: 'Widget', id: ITEM_ID, _insertOnly: true },
+        {
+          name: 'Widget',
+          id: ITEM_ID,
+          _insertOnly: true,
+          _mayReplaceRow: expect.any(Function),
+        },
       ]);
     });
 
@@ -1122,6 +1129,7 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
           metrics: { from: 'metrics' },
           id: ITEM_ID,
           _insertOnly: true,
+          _mayReplaceRow: expect.any(Function),
         },
       ]);
     });

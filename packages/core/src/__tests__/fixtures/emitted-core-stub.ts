@@ -32,6 +32,7 @@ export const REQUEST_HELPER_NAMES = [
   'toolMayReadRow',
   'toolMayReplaceRow',
   'toPublicJSONValue',
+  'writeForRequest',
   'writeReceipt',
 ] as const;
 
