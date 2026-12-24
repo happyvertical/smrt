@@ -262,9 +262,9 @@ export function managedCookbookAI(input: {
         .map(({ content }) => content)
         .join('\n'),
     );
-    const ask = (request: typeof conversation, offered = tools) =>
+    const ask = async (request: typeof conversation, offered = tools) => {
       // biome-ignore lint/style/noNonNullAssertion: checked just above.
-      provider.chat!({
+      const reply = await provider.chat!({
         messages: request.messages,
         tools: offered,
         ...(schema ? { schema } : {}),
@@ -274,6 +274,11 @@ export function managedCookbookAI(input: {
         ),
         signal: options?.signal,
       });
+      // The model can name a tool it was not given; the caller would run it.
+      if (offered.length || !reply.toolCalls.length) return reply;
+      if (!reply.text.trim()) throw input.unavailable();
+      return { ...reply, toolCalls: [] };
+    };
     const codeOf = (error: unknown) =>
       (error as { code?: unknown } | null)?.code;
     const exceeded = (error: unknown) => codeOf(error) === 'context-exceeded';

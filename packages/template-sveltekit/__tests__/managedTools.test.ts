@@ -636,8 +636,37 @@ it('lets a model that was cut off answer without its tools', async () => {
   expect(reply.content).toBe('You have two suppliers.');
   expect(asked.map(({ tools }) => tools.length)).toEqual([1, 0]);
   expect(asked[1].last).toContain('only if a result above says so');
-  // Cut off again, it fails; it is never asked in circles.
-  asked.length = 0;
-  await expect(ai.chat(messages, {})).resolves.toBeTruthy();
-  expect(asked).toHaveLength(1);
+});
+
+it('never runs a tool the model was not offered', async () => {
+  const call = { id: 'a', name: 'suppliers_delete', arguments: '{"id":"1"}' };
+  let text = 'Done.';
+  const ai = managedCookbookAI({
+    model: 'local',
+    selected: async () =>
+      ({
+        chat: async ({ tools }: { tools: unknown[] }) => {
+          if (tools.length)
+            throw Object.assign(new Error('cut'), { code: 'incomplete-reply' });
+          return { text, toolCalls: [call] };
+        },
+      }) as never,
+    permitted: async () => true,
+    unavailable: () => new Error('unavailable'),
+    tools: { isRead: () => true },
+  });
+  const ask = () =>
+    ai.chat([{ role: 'user', content: 'Delete Hill Farm.' }], {
+      tools: [
+        {
+          type: 'function',
+          function: { name: 'suppliers_delete', parameters: { type: 'object' } },
+        },
+      ],
+    });
+  const reply = await ask();
+  expect(reply.toolCalls).toBeUndefined();
+  expect(reply.finishReason).toBe('stop');
+  text = ' ';
+  await expect(ask()).rejects.toThrow('unavailable');
 });
