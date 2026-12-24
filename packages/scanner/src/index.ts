@@ -56,6 +56,23 @@ export {
   parseSource,
 } from './oxc-parser.js';
 export {
+  checkProjectPermissionShortcuts,
+  comparePermissionShortcuts,
+  countPermissionShortcuts,
+  formatPermissionShortcut,
+  formatPermissionShortcutBaseline,
+  listServerSources,
+  PERMISSION_SHORTCUT_BASELINE,
+  type PermissionShortcutBaseline,
+  type PermissionShortcutFinding,
+  type PermissionShortcutRule,
+  parsePermissionShortcutBaseline,
+  readPermissionShortcutBaseline,
+  scanPermissionShortcuts,
+  scanProjectPermissionShortcuts,
+  sourceMayContainPermissionShortcut,
+} from './permission-shortcut-scan.js';
+export {
   deriveHelpFieldRefs,
   extractRecipes,
   type RawRecipe,

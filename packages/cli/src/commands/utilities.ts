@@ -126,6 +126,7 @@ import {
   resolveStiDiscriminatorUpgrade,
   type StiDiscriminatorRepairConflict,
 } from './sti-upgrade.js';
+import { usersGrantInstallationOwnerCommand } from './users-grant-installation-owner.js';
 import { usersProvisionOwnerCommand } from './users-provision-owner.js';
 
 /**
@@ -410,6 +411,7 @@ interface DoctorOptions {
   ai?: boolean;
   probe?: boolean;
   verbose?: boolean;
+  'update-permission-baseline'?: boolean;
   'generation-snapshot'?: string;
   'generation-snapshot-sha256'?: string;
   'generation-snapshot-provenance'?: string;
@@ -3342,6 +3344,12 @@ export default testManifest;
           "With --ai, call each candidate's list endpoint with a short timeout",
         default: false,
       },
+      'update-permission-baseline': {
+        type: 'boolean',
+        description:
+          'Record the permission shortcuts found today in smrt-permission-baseline.json, or drop the fixed ones; an existing baseline never grows',
+        default: false,
+      },
       verbose: {
         type: 'boolean',
         description: 'Show recommendations and informational findings',
@@ -3948,6 +3956,29 @@ export default testManifest;
         );
       }
 
+      // ========== Permission checks (#6470) ==========
+      // Warning-level: server code that decides access some other way than
+      // `can()` / `isInstallationOwner()`.
+      try {
+        const { runPermissionShortcutsDoctorSection } = await import(
+          './doctor-permission-shortcuts.js'
+        );
+        const section = runPermissionShortcutsDoctorSection(cwd, {
+          updateBaseline: options['update-permission-baseline'] === true,
+        });
+        if (section.applies) {
+          console.log('🔑 Permission Checks\n');
+          for (const line of section.lines) console.log(line);
+          warnings.push(...section.warnings);
+          passed.push(...section.passed);
+          console.log();
+        }
+      } catch (error) {
+        warnings.push(
+          `permission check scan skipped: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+
       // ========== Live Database Parity (opt-in) ==========
       // Off by default because it opens a connection and issues catalog
       // queries; `--db` is what turns doctor's database section from "a URL is
@@ -4165,6 +4196,7 @@ export default testManifest;
   'db:migrate-qualified-names': dbMigrateQualifiedNamesCommand,
   'db:materialize-tenant-hierarchy': dbMaterializeTenantHierarchyCommand,
   'users:provision-owner': usersProvisionOwnerCommand,
+  'users:grant-installation-owner': usersGrantInstallationOwnerCommand,
   'db:drop-framework-base-tables': dbDropFrameworkBaseTablesCommand,
   'db:orphans': dbOrphansCommand,
   'db:prune': dbPruneCommand,

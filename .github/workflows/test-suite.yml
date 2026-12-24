@@ -235,6 +235,16 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           node scripts/check-hand-written-ddl.mjs --against "$BASE_SHA"
 
+      # Known permission shortcuts (#6470) may only shrink. Compares the two
+      # baselines, no install; the scan itself runs with `pnpm lint`.
+      - name: Check permission shortcut baseline did not grow
+        if: github.event.pull_request.base.sha != ''
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          node scripts/check-permission-shortcuts.mjs --against "$BASE_SHA"
+
   affected-typecheck:
     name: Affected Typecheck
     needs: affected-scope

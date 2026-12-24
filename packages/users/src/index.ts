@@ -35,6 +35,11 @@
  * const resolver = await PermissionResolver.create({ persistence: { type: 'sql', url: 'app.db' } });
  * const hasAccess = await resolver.hasPermission(user.id, tenant.id, 'articles.create');
  *
+ * // May this person do this, in this tenant, right now?
+ * const allowed = await can(user, 'articles.create', tenant, { db });
+ * // Does this person run the whole installation?
+ * const owner = await isInstallationOwner(user, { db });
+ *
  * // Sync manifest-derived permissions into the Permission table
  * const syncResult = await syncPermissionCatalog({
  *   db: { type: 'postgres', url: process.env.DATABASE_URL! }
@@ -142,6 +147,10 @@ export {
   getGuestPermissionConfig,
   parseGuestPermissionConfig,
 } from './guest-config.js';
+export {
+  INSTALLATION_OWNER_PERMISSION,
+  INSTALLATION_OWNER_PERMISSION_DEFINITION,
+} from './installation-owner-permission.js';
 // Deploy-time data migrations
 export {
   type BackfillLegacyUserProfilesOptions,
@@ -604,6 +613,15 @@ export {
   MailboxEnrollmentService,
   type MailboxEnrollmentServiceOptions,
 } from './services/MailboxEnrollmentService.js';
+export {
+  can,
+  configuredMainTenantId,
+  type InstallationOwnerOptions,
+  type InstallationPackageConfig,
+  isInstallationOwner,
+  type PermissionSubject,
+  registerInstallationOwnerPermission,
+} from './services/PersonPermissionService.js';
 export * from './services/RecipientActionLinkService.js';
 export {
   type CreatedServicePrincipal,

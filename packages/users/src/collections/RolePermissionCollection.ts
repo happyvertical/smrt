@@ -5,6 +5,7 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { INSTALLATION_OWNER_PERMISSION } from '../installation-owner-permission.js';
 import { RolePermission } from '../models/RolePermission.js';
 import { withoutListBounds } from '../services/authorization-read-options.js';
 import {
@@ -48,6 +49,8 @@ export interface SeedRolePermissionsResult {
   unmatchedPatterns: Record<string, string[]>;
 }
 
+// smrt-permission-ok: seeds the stored grants that can() reads; nothing checks
+// access against this table.
 export const DEFAULT_ROLE_PERMISSION_PATTERNS: Record<
   DefaultRoleSlug,
   readonly string[]
@@ -352,6 +355,15 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
         }
         for (const slug of matches) {
           if (!shouldSeedDefaultRolePermission(roleSlug, slug)) {
+            continue;
+          }
+          // Never by wildcard, except for the built-in owner role: `admin`
+          // and custom `*` roles must not become installation owners.
+          if (
+            slug === INSTALLATION_OWNER_PERMISSION &&
+            pattern !== slug &&
+            !(roleSlug === DEFAULT_ROLE_SLUGS.OWNER && role.isSystem === true)
+          ) {
             continue;
           }
           matchedSlugs.add(slug);

@@ -13,6 +13,7 @@ smrt db:status               # Pending schema changes + failed migration classif
 smrt db:status --parity      # Same, plus live-schema parity (see below)
 smrt db:orphans              # agents/db-orphans.md
 smrt users:provision-owner   # Trusted PostgreSQL owner provisioning; password from private file/stdin, never argv/env (users README)
+smrt users:grant-installation-owner # Give an existing main-tenant member installation.owner; SQLite or PostgreSQL (users README)
 smrt db:migrate              # agents/type-drift.md, agents/db-migrate-concurrency.md; success (in-sync too) records core release/packages/schema fingerprint in _smrt_migrate_runs; stops/errors/dry runs never stamp; no record = first run (../core/agents/schema-paths.md)
 smrt db:migrate --postgres-safe # PostgreSQL concurrent-index mode (see below)
 smrt db:migrate --force-migration <exact-id> [--force-migration <exact-id>...] # Force exact generated migrations in one atomic batch
@@ -345,6 +346,10 @@ Workspace roots, AGENTS.md block: `agents/docs-agents.md`. The shipped text name
   vite.config on Vite 8+ and accepts tsconfig `experimentalDecorators` only
   below it. The old unconditional tsconfig check flagged correct Vite 8 projects
   and passed broken ones (#2368)
+- **Permission-checks section (#6470)**: `doctor-permission-shortcuts.ts` runs
+  the scanner package's `permission-shortcut-scan.ts`; warnings only.
+  `--update-permission-baseline` creates `smrt-permission-baseline.json`, then
+  only shrinks it.
 - **Cascade-layer section (#3862)**: `doctor` warns on unlayered universal resets
   (`*`, `html`/`body` margin/padding 0, unlayered reset imports) in `src/**` CSS,
   `.svelte` styles, and root `app.css` when the project depends on smrt-ui or
