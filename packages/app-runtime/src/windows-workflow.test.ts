@@ -125,6 +125,7 @@ describe.skipIf(!present)('app-runtime-windows workflow credentials', () => {
       expect.arrayContaining([
         'packages/app-runtime/**',
         'packages/cli/src/app/**',
+        'packages/cli/src/local-services/**',
         '.github/workflows/app-runtime-windows.yml',
       ]),
     );

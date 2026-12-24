@@ -32,12 +32,21 @@ import {
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { errorCode } from './error-code.js';
+import { isPrivateFileStat } from './private-files.js';
+import { foldWindowsCase } from './windows-paths.js';
 
 /** Journal file in the state root while a data-root swap is unfinished. */
 export const DATA_ROOT_SWAP_JOURNAL = 'data-root-swap.json';
 
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 const MAX_JOURNAL_BYTES = 8192;
+
+/** Windows spells one directory in several cases; elsewhere names are exact. */
+export function sameDataRoot(left: string, right: string): boolean {
+  return process.platform === 'win32'
+    ? foldWindowsCase(left) === foldWindowsCase(right)
+    : left === right;
+}
 
 type SwapPhase = 'prepared' | 'swapped' | 'committed';
 
@@ -49,6 +58,8 @@ interface SwapJournal {
   /** Where the old live root goes; `null` when there was none. */
   previous: string | null;
   keepPrevious: boolean;
+  /** A rollback leaves the candidate where it was, for another try. */
+  keepCandidate?: boolean;
 }
 
 function exists(path: string): boolean {
@@ -80,6 +91,25 @@ function fsyncDirectory(path: string): void {
 function siblingPattern(live: string, kind: 'restore' | 'previous'): RegExp {
   const name = basename(live).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^\\.${name}\\.${kind}-[a-f0-9]{16}$`);
+}
+
+/**
+ * What may be put in place: a restore's candidate, or a kept previous root
+ * that goes back ({@link swapDataRoot}).
+ */
+function isCandidateName(live: string, candidate: string): boolean {
+  return (
+    siblingPattern(live, 'restore').test(basename(candidate)) ||
+    siblingPattern(live, 'previous').test(basename(candidate))
+  );
+}
+
+/** Whether `path` is where a restore of `liveRoot` moves the old root to. */
+export function isPreviousDataRoot(liveRoot: string, path: string): boolean {
+  return (
+    sameDataRoot(dirname(path), dirname(liveRoot)) &&
+    siblingPattern(liveRoot, 'previous').test(basename(path))
+  );
 }
 
 /** A fresh, unused sibling path of `liveRoot` for a restore candidate. */
@@ -137,16 +167,8 @@ function readJournal(stateRoot: string): SwapJournal | null {
       journalPath(stateRoot),
       constants.O_RDONLY | NO_FOLLOW,
     );
-    const details = fstatSync(descriptor);
-    const uid = process.getuid?.();
-    if (
-      !details.isFile() ||
-      details.size > MAX_JOURNAL_BYTES ||
-      (details.mode & 0o077) !== 0 ||
-      (uid !== undefined && details.uid !== uid)
-    ) {
+    if (!isPrivateFileStat(fstatSync(descriptor), MAX_JOURNAL_BYTES))
       throw new Error('invalid');
-    }
     text = readFileSync(descriptor, 'utf8');
   } catch (error) {
     if (errorCode(error) === 'ENOENT') return null;
@@ -169,9 +191,10 @@ function readJournal(stateRoot: string): SwapJournal | null {
     typeof live !== 'string' ||
     !isAbsolute(live) ||
     typeof journal.keepPrevious !== 'boolean' ||
+    !['undefined', 'boolean'].includes(typeof journal.keepCandidate) ||
     typeof journal.candidate !== 'string' ||
     dirname(journal.candidate) !== dirname(live) ||
-    !siblingPattern(live, 'restore').test(basename(journal.candidate)) ||
+    !isCandidateName(live, journal.candidate) ||
     (journal.previous !== null &&
       (typeof journal.previous !== 'string' ||
         dirname(journal.previous) !== dirname(live) ||
@@ -212,7 +235,12 @@ function rollBack(stateRoot: string, journal: SwapJournal): void {
     renameSync(previous, live);
     fsyncDirectory(dirname(live));
   }
-  rmSync(candidate, { recursive: true, force: true });
+  // A previous root is the owner's own data, never disposable.
+  if (
+    !journal.keepCandidate &&
+    siblingPattern(live, 'restore').test(basename(candidate))
+  )
+    rmSync(candidate, { recursive: true, force: true });
   removeJournal(stateRoot);
 }
 
@@ -300,6 +328,26 @@ export function removeStaleRestoreSiblings(liveRoot: string): number {
   return removed;
 }
 
+/**
+ * The interrupted swap of `liveRoot` that `stateRoot` has on record, for a
+ * check that must not change anything. `null` when there is none, when the
+ * journal is damaged and when it names another data root.
+ */
+export function inspectDataRootSwap(
+  stateRoot: string,
+  liveRoot: string,
+): { previousPresent: boolean } | null {
+  let journal: SwapJournal | null;
+  try {
+    journal = readJournal(stateRoot);
+  } catch {
+    return null;
+  }
+  if (!journal || !sameDataRoot(journal.live, liveRoot)) return null;
+  const { previous } = journal;
+  return { previousPresent: previous !== null && exists(previous) };
+}
+
 /** Outcome of {@link recoverDataRootSwap}. */
 export type DataRootSwapRecovery = 'none' | 'rolled-back' | 'finished';
 
@@ -314,7 +362,7 @@ export function recoverDataRootSwap(
 ): DataRootSwapRecovery {
   const journal = readJournal(stateRoot);
   if (!journal) return 'none';
-  if (liveRoot !== undefined && journal.live !== liveRoot) {
+  if (liveRoot !== undefined && !sameDataRoot(journal.live, liveRoot)) {
     throw new Error(
       'The data-root swap journal names a different data root; inspect the private state directory.',
     );
@@ -331,14 +379,28 @@ export function recoverDataRootSwap(
 export interface SwapDataRootOptions {
   stateRoot: string;
   liveRoot: string;
-  /** Verified candidate from {@link dataRootSiblingPath}(live, 'restore'). */
+  /**
+   * Verified candidate from {@link dataRootSiblingPath}(live, 'restore'), or a
+   * kept previous root that goes back in place.
+   */
   candidateRoot: string;
   /** Keep the replaced root instead of deleting it (reported back). */
   keepPrevious?: boolean;
+  /**
+   * Leave the candidate in place when the swap is rolled back, now or by
+   * {@link recoverDataRootSwap}, so the next try still has it.
+   */
+  keepCandidate?: boolean;
   /** Re-checked just before the first rename; throw to abort. */
   assertWriter?: () => void;
-  /** Runs after both renames, before the commit; throw to roll back. */
-  beforeCommit?: (liveRoot: string) => void | Promise<void>;
+  /**
+   * Runs after both renames, before the commit; throw to roll back. Gets the
+   * path the replaced root was moved to, `null` when there was none.
+   */
+  beforeCommit?: (
+    liveRoot: string,
+    previousRoot: string | null,
+  ) => void | Promise<void>;
 }
 
 /**
@@ -355,7 +417,7 @@ export async function swapDataRoot(
   }
   if (
     dirname(candidateRoot) !== dirname(liveRoot) ||
-    !siblingPattern(liveRoot, 'restore').test(basename(candidateRoot)) ||
+    !isCandidateName(liveRoot, candidateRoot) ||
     !lstatSync(candidateRoot).isDirectory()
   ) {
     throw new Error('The restore candidate is not a sibling directory.');
@@ -369,6 +431,7 @@ export async function swapDataRoot(
       ? dataRootSiblingPath(liveRoot, 'previous')
       : null,
     keepPrevious: options.keepPrevious === true,
+    keepCandidate: options.keepCandidate === true,
   };
   writeJournal(stateRoot, journal);
   try {
@@ -380,7 +443,7 @@ export async function swapDataRoot(
     renameSync(candidateRoot, liveRoot);
     fsyncDirectory(dirname(liveRoot));
     writeJournal(stateRoot, { ...journal, phase: 'swapped' });
-    await options.beforeCommit?.(liveRoot);
+    await options.beforeCommit?.(liveRoot, journal.previous);
   } catch (error) {
     try {
       rollBack(stateRoot, journal);

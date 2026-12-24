@@ -673,7 +673,13 @@ writes.
   (`dataRootSwapRecovery`), so neither the web process nor an operator
   command can open or initialize a missing or half-swapped root.
   `recoverDataRootSwap` rolls an unfinished swap back or finishes a committed
-  one; journal paths must be generated siblings of the live root.
+  one; journal paths must be generated siblings of the live root. A kept
+  previous root can be swapped back in and is never deleted by a rollback;
+  `keepCandidate` keeps a restore candidate for another try.
+- **Interrupted restore** (`restore-pending.ts`): `interruptedRestoreOf` tells a
+  desktop shell, without changing anything, whether this location's state root
+  records a cut-off restore of exactly this data root. A damaged record, one
+  others can read or write, and one for another root count as none.
 - **Candidate check**: `inspectDataRootInstallation` judges a data root's own
   seed and custody record without a state root.
 - **Retired locations**: `inspectLocationCustodyRecord` reads only this
