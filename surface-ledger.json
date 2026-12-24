@@ -819,6 +819,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./service-account",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#./device-entitlements",
+      "@happyvertical/smrt-app-runtime#./vault-key-store"
+    ],
+    "reason": "The client a local install uses to join a hosted service account: enrolment, device signer, published account records and desktop registration. ./device-entitlements verifies and caches one signed snapshot and leaves the transport to its caller, and ./vault-key-store only keeps bytes; this composes both, and only a product with a service imports it."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./sveltekit",
     "grandfathered": true
   },
