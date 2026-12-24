@@ -284,8 +284,8 @@ servers with `smrt generate-mcp`.
 6. **Grant what the seed does not.** Nothing changes these for you:
 
    - custom and tenant-owned roles: the `.read` of every list they show and of
-     every model whose label it shows, and the write permissions of any MCP tool
-     they use
+     each linked model named in those lists, and the write permissions of any MCP
+     tool they use
    - roles whose clients sync: the `.read` of each model they write. An offline
      client cannot settle a replayed create without it
    - roles that act on a subtype's rows: the subtype's permissions too
@@ -314,7 +314,11 @@ servers with `smrt generate-mcp`.
    underscores; compare the `new:` list with the old names of that model. Change
    code, token scopes and handwritten policies that use an old name too. The
    stock-level lookup of `@happyvertical/smrt-inventory` now asks for
-   `stocklevels.read` and `inventorylocations.read`.
+   `stocklevels.read` and `inventorylocations.read`. An app made from the stock
+   template keeps its own copy of `src/lib/server/native-recipes.ts`: under
+   `references`, change `inventory_locations.read`, `contract_line_items.read`,
+   `stock_levels.read` and `stock_movements.read` to the names without
+   underscores.
 
    ```js
    // roleId: the role to extend
