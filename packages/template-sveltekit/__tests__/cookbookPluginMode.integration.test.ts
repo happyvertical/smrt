@@ -21,6 +21,7 @@ import { createSmrtSvelteKitRuntime } from '@happyvertical/smrt-app-runtime/svel
 import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
   field,
+  foreignKey,
   ObjectRegistry,
   SmrtObject,
   smrt,
@@ -89,20 +90,23 @@ it('loads the published host without CLI bridge SDKs and preserves the first-use
 
 @smrt({
   packageName: '@fixture/plugin',
-  collection: 'plugin_members',
-  tableName: 'plugin_members',
-  mcp: { include: ['list', 'get', 'create', 'delete'] },
-})
-class PluginMember extends SmrtObject {
-  @field() name = '';
-}
-@smrt({
-  packageName: '@fixture/plugin',
   collection: 'plugin_tasks',
-  mcp: { include: ['list', 'get'] },
+  mcp: { include: ['list', 'get', 'create', 'update'] },
 })
 class PluginTask extends SmrtObject {
   @field() name = '';
+  @field() title = '';
+}
+@smrt({
+  packageName: '@fixture/plugin',
+  collection: 'plugin_members',
+  tableName: 'plugin_members',
+  mcp: { include: ['list', 'get', 'create', 'delete'] },
+  writeThrough: { taskId: { fields: ['title'] } },
+})
+class PluginMember extends SmrtObject {
+  @field() name = '';
+  @foreignKey(() => PluginTask) taskId?: string;
 }
 void PluginMember;
 void PluginTask;
@@ -618,7 +622,11 @@ it.each([
     expect.arrayContaining(assistant.map((tool) => tool.definition)),
   );
   await call('members_read');
-  const created = await call('members_create', { name: 'Maya Plugin' });
+  // The connection offers no task tool, yet may write the member's linked task.
+  const created = await call('members_create', {
+    name: 'Maya Plugin',
+    title: 'First task',
+  });
   const members = await ObjectRegistry.getCollection(
     member,
     runtime.classOptions('PluginMember'),
@@ -627,6 +635,13 @@ it.each([
   expect(rows).toHaveLength(1);
   const id = rows[0].id!;
   expect(created).toBeTruthy();
+  const tasks = await ObjectRegistry.getCollection(
+    task,
+    runtime.classOptions('PluginTask'),
+  );
+  expect(await tasks.get((rows[0] as PluginMember).taskId!)).toMatchObject({
+    title: 'First task',
+  });
   const deletion = vi.spyOn(PluginMember.prototype, 'delete');
   const pending = payload(
     await client.callTool({

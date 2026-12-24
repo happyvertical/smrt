@@ -132,6 +132,76 @@ const customer = await request('/api/customers', cookie, { name: 'Maya Second Ho
 assert.equal(customer.status, 201, await customer.clone().text());
 assert.ok(JSON.stringify(await (await request('/api/customers', cookie)).json()).includes('Maya Second Host'));
 assert.equal((await request('/api/customers', cookie)).status, 200);
+// The default roles keep the ordinary flows. A customer's name is written to a
+// linked profile, so each role needs its grants on both.
+{
+  const { getDatabase } = await import('@happyvertical/sql');
+  const { withSystemContext } = await import('@happyvertical/smrt-tenancy');
+  const {
+    MembershipCollection, MembershipStatus, RoleCollection,
+    SessionCollection, SessionService, UserCollection, UserStatus,
+  } = await import('@happyvertical/smrt-users');
+  // The app's own SQLite engine: a second one can lose its writes.
+  const db = await getDatabase({ type: 'sqlite', url: paths.database, cache: false, secureFile: { driver: 'node:sqlite', custody: 'trusted-parent', root: paths.root } });
+  const sessions = { owner: cookie };
+  try {
+    const [cookieName, ownerToken] = cookie.split(';')[0].split('=');
+    await withSystemContext(async () => {
+      const { tenantId } = await (await SessionService.create({ db })).loadSessionContextByToken(ownerToken);
+      for (const name of ['admin', 'member']) {
+        const role = await (await RoleCollection.create({ db })).findSystemRoleBySlug(name);
+        const user = await (await UserCollection.create({ db })).create({ email: name + '@second-host.test', status: UserStatus.ACTIVE });
+        await (await MembershipCollection.create({ db })).create({ tenantId, userId: user.id, roleId: role.id, status: MembershipStatus.ACTIVE });
+        const { token } = await (await SessionCollection.create({ db })).createSession({ tenantId, userId: user.id, authMethod: 'password' });
+        sessions[name] = cookieName + '=' + token;
+      }
+    });
+  } finally {
+    await db.close();
+  }
+  const edit = (path, session, body) => server.respond(new Request(origin + path, {
+    method: 'PUT',
+    headers: { cookie: session, origin, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }), { getClientAddress: () => '127.0.0.1' });
+  const mcp = async (session, method, params) => {
+    const response = await request('/mcp', session, {
+      jsonrpc: '2.0', id: 1, method,
+      params: {
+        ...params,
+        _meta: {
+          [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+          [CLIENT_INFO_META_KEY]: { name: 'role-proof', version: '1' },
+          [CLIENT_CAPABILITIES_META_KEY]: {},
+        },
+      },
+    }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': method, ...(params?.name ? { 'mcp-name': params.name } : {}) });
+    assert.equal(response.status, 200, await response.clone().text());
+    return (await response.json()).result;
+  };
+  for (const [role, session] of Object.entries(sessions)) {
+    // By default a member adds records and does not edit them.
+    const edited = role === 'member' ? 403 : 200;
+    const added = await request('/api/customers', session, { name: 'Added by ' + role, email: role + '@customers.test' });
+    assert.equal(added.status, 201, role + ' adds a customer: ' + await added.clone().text());
+    const { id } = await added.json();
+    const renamed = await edit('/api/customers/' + id, session, { name: 'Renamed by ' + role });
+    assert.equal(renamed.status, edited, role + ' renames a customer: ' + await renamed.clone().text());
+    const listed = JSON.stringify(await (await request('/api/customers', session)).json());
+    assert.ok(listed.includes((edited === 200 ? 'Renamed by ' : 'Added by ') + role), role + ' reads the customer');
+    const invoice = await request('/api/invoices', session, { customerId: id, dueDate: '2027-01-31', notes: 'First' });
+    assert.equal(invoice.status, 201, role + ' adds an invoice: ' + await invoice.clone().text());
+    const noted = await edit('/api/invoices/' + (await invoice.json()).id, session, { notes: 'Second' });
+    assert.equal(noted.status, edited, role + ' edits an invoice: ' + await noted.clone().text());
+    // The local host serves MCP to the owner only.
+    if (role !== 'owner') continue;
+    const { tools } = await mcp(session, 'tools/list');
+    const tool = tools.find(({ name }) => /^customers?_create$/.test(name));
+    assert.ok(tool, role + ' is offered the customer tool: ' + tools.map(({ name }) => name).join(', '));
+    const called = await mcp(session, 'tools/call', { name: tool.name, arguments: { name: 'Told by ' + role } });
+    assert.ok(!called.isError, role + ' adds a customer by tool: ' + JSON.stringify(called));
+  }
+}
 // Identity is live/migrated for framework operations, but has no person-facing page.
 for (const collection of ['profiles', 'profiletypes'])
   assert.equal((await request('/api/' + collection, cookie)).status, 200, collection);
@@ -334,7 +404,7 @@ if (!existsSync(actorPath)) {
     DEFAULT_ROLE_SLUGS, MembershipCollection, MembershipStatus, RoleCollection,
     SessionCollection, SessionService, TenantCollection, TenantStatus, UserCollection, UserStatus,
   } = await import('@happyvertical/smrt-users');
-  const db = await getDatabase({ type: 'sqlite', url: paths.database, cache: false });
+  const db = await getDatabase({ type: 'sqlite', url: paths.database, cache: false, secureFile: { driver: 'node:sqlite', custody: 'trusted-parent', root: paths.root } });
   try {
     const [cookieName, ownerToken] = cookie.split(';')[0].split('=');
     const actors = await withSystemContext(async () => {
