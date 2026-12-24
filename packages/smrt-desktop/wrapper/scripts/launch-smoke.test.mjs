@@ -890,12 +890,24 @@ test('the shell probe starts the packaged shell, returns its health body and lea
   // A stand-in shell that echoes what the probe handed it, so the test sees
   // the environment the real shell would boot with.
   writeFileSync(join(shell, 'embed.js'), `export const handler = (req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/api/_runtime/owner-link') {
+      const known = url.searchParams.get('launch') === process.env.SMRT_DESKTOP_OWNER_LINK_SECRET;
+      if (known) res.setHeader('set-cookie', 'session=owner; Path=/; HttpOnly');
+      return res.writeHead(known ? 302 : 403, known ? { location: '/' } : {}).end();
+    }
+    if (url.pathname === '/') return res.writeHead(303, { location: '/welcome' }).end();
+    if (url.pathname === '/welcome') {
+      if (req.headers.cookie !== 'session=owner') return res.writeHead(403).end();
+      if (process.env.SMOKE_BROKEN_PAGE) return res.writeHead(409).end('<title>URL_INVALID</title>');
+      return res.end('<title>Welcome</title>');
+    }
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ ok: true, workerMode: { mode: process.env.SMRT_APP_SHELL_WORKER === 'auto' ? 'bundle' : 'source', reason: 'verified' },
       data: process.env.SMRT_DATA_DIR, home: process.env.HOME, keychain: process.env.SMRT_DESKTOP_KEYCHAIN ?? null }));
   };`);
   try {
-    const manifest = { args: ['app/build/index.js'], healthRoute: '/api/_runtime/health', env: { SMRT_APP_SHELL_WORKER: 'auto' } };
+    const manifest = { args: ['app/build/index.js'], healthRoute: '/api/_runtime/health', ownerClaimRoute: '/api/_runtime/owner-link', env: { SMRT_APP_SHELL_WORKER: 'auto' } };
     const body = await probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 });
     const seen = JSON.parse(body);
     assert.equal(seen.workerMode.mode, 'bundle');
@@ -907,6 +919,11 @@ test('the shell probe starts the packaged shell, returns its health body and lea
     assert.equal(
       await verifyWorkerMode({ manifest: { env: manifest.env }, healthBody: '<html>', probeShell: () => probeShellWorker({ manifest, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }) }).then((lines) => lines.length),
       1,
+    );
+    // Healthy, but no page opens after sign-in (smrt#6484).
+    await assert.rejects(
+      probeShellWorker({ manifest: { ...manifest, env: { ...manifest.env, SMOKE_BROKEN_PAGE: '1' } }, command: process.execPath, workingDirectory: root, timeoutMs: 30000 }),
+      /^Error: the signed-in page \/welcome answered 409: URL_INVALID$/,
     );
     // A shell that cannot start fails the verification, with its reason.
     rmSync(join(shell, 'embed.js'));

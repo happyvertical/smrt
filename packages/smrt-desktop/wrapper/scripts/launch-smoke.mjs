@@ -615,10 +615,33 @@ export async function verifyWorkerMode({ manifest, healthBody, probeShell, force
 }
 
 /**
- * Start the packaged app shell on its own, from the packaged runtime and the
- * manifest's own environment, in an owned scratch tree, and return the body of
- * its health route. Never touches the real user profile or data directory.
+ * Sign in to `origin` through the owner link, as the wrapper window does, and
+ * follow `/` to a page that answers 200. A healthy app can still fail here:
+ * its own database first opens on a signed-in page (smrt#6484). Returns the
+ * line to log. No message carries the secret or the cookie.
  */
+export async function verifySignedInPage({ origin, ownerClaimRoute, secret, timeoutMs = 60_000 }) {
+  const claim = await get(origin, `${ownerClaimRoute}?launch=${secret}`, {}, timeoutMs);
+  const cookie = [claim.headers['set-cookie'] ?? []].flat().map((value) => value.split(';')[0]).join('; ');
+  if (claim.status !== 302 || !cookie) {
+    throw new Error(`the owner link did not sign in (${claim.status})`);
+  }
+  let path = '/';
+  for (let hops = 0; hops <= 5; hops += 1) {
+    const page = await get(origin, path, { cookie, accept: 'text/html' }, timeoutMs);
+    if (page.status === 200) return `signed-in page: 200 (${path.split('?')[0]})`;
+    const title = redact(/<title>([^<]*)<\/title>/i.exec(page.body)?.[1] ?? '', [secret, cookie]).slice(0, 200);
+    const failure = `the signed-in page ${path.split('?')[0]} answered ${page.status}${title ? `: ${title}` : ''}`;
+    if (![302, 303, 307, 308].includes(page.status) || !page.headers.location) throw new Error(failure);
+    const next = new URL(page.headers.location, new URL(path, origin));
+    if (next.origin !== origin || next.pathname === '/setup') {
+      throw new Error(`${failure} and led back to setup or outside the app`);
+    }
+    path = `${next.pathname}${next.search}`;
+  }
+  throw new Error('the signed-in page redirected too many times');
+}
+
 /**
  * The directory whose `node_modules` holds the packaged app shell: the entry
  * point's own directory or the nearest ancestor up to the sidecar's working
@@ -639,6 +662,12 @@ export function locateShellApp(workingDirectory, manifest) {
   }
 }
 
+/**
+ * Start the packaged app shell on its own, from the packaged runtime and the
+ * manifest's own environment, in an owned scratch tree, open a signed-in page
+ * and return the body of its health route. Never touches the real user profile
+ * or data directory.
+ */
 export async function probeShellWorker({ manifest, command, workingDirectory, timeoutMs = 120000 }) {
   const appDirectory = locateShellApp(workingDirectory, manifest);
   // `.native` expands 8.3 short names (RUNNER~1): the app runtime refuses a
@@ -649,6 +678,7 @@ export async function probeShellWorker({ manifest, command, workingDirectory, ti
   try {
     writeFileSync(probe, SHELL_PROBE_SOURCE);
     const port = await freeLoopbackPort();
+    const secret = randomBytes(32).toString('hex');
     // What the wrapper gives the sidecar: this process's environment (Windows
     // needs SystemRoot and friends for the runtime's PowerShell ACL check),
     // the manifest's own environment and the loopback variables, in an owned
@@ -661,6 +691,7 @@ export async function probeShellWorker({ manifest, command, workingDirectory, ti
       PORT: String(port),
       ORIGIN: `http://127.0.0.1:${port}`,
       SMRT_DATA_DIR: join(scratch, 'data'),
+      SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
       SMRT_FORBIDDEN_STATE_BASES: process.env.SMRT_FORBIDDEN_STATE_BASES,
       HOME: scratch,
       USERPROFILE: scratch,
@@ -693,6 +724,7 @@ export async function probeShellWorker({ manifest, command, workingDirectory, ti
         return undefined;
       }
     }, timeoutMs, 'the probed app shell health', 250);
+    console.log(`${await verifySignedInPage({ origin, ownerClaimRoute: manifest.ownerClaimRoute, secret })} (packaged app shell probe)`);
     return health.body;
   } finally {
     if (child) await stopSmokeWrapper(child, { windows: process.platform === 'win32', force: true }).catch(() => {});
