@@ -23,7 +23,9 @@ export function encodeBase64url(bytes: Uint8Array): string {
  * the standard alphabet, whitespace, an impossible length, or non-zero
  * trailing bits (so every byte string has exactly one accepted encoding).
  */
-export function decodeBase64url(text: string): Uint8Array | undefined {
+export function decodeBase64url(
+  text: string,
+): Uint8Array<ArrayBuffer> | undefined {
   if (text.length % 4 === 1) return undefined;
   const out = new Uint8Array(Math.floor((text.length * 3) / 4));
   let bits = 0;

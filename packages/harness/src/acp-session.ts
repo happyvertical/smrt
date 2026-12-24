@@ -7,6 +7,7 @@ import {
   type NewSessionResponse,
   ndJsonStream,
   PROTOCOL_VERSION,
+  type PromptResponse,
   RequestError,
   type RequestPermissionResponse,
   type SessionNotification,
@@ -16,6 +17,9 @@ import {
 import type { RemoteSandboxProcess } from './remote-sandbox.js';
 
 const maxFrameBytes = 64 * 1024;
+/** Agent messages are larger than ours: one tool-call update carries the whole
+ * output of a command. The session byte budget still bounds the total. */
+const maxAgentFrameBytes = 4 * 1024 * 1024;
 const stopReasons: readonly StopReason[] = [
   'end_turn',
   'max_tokens',
@@ -92,6 +96,12 @@ function guardedTransport(stream: Stream): Stream {
   };
 }
 
+export class AcpTurnError extends Error {
+  constructor() {
+    super('ACP prompt turn failed');
+  }
+}
+
 /** ACP stable v1 ClientApp over a scoped, bidirectional non-TTY process. */
 export class AcpSession {
   private readonly connection: ClientConnection;
@@ -148,7 +158,7 @@ export class AcpSession {
     this.connection = app.connect(
       guardedTransport(
         ndJsonStream(output, byteStream(process.stdout, maxOutputBytes), {
-          maxMessageBytes: maxFrameBytes,
+          maxMessageBytes: Math.min(maxOutputBytes, maxAgentFrameBytes),
         }),
       ),
     );
@@ -196,17 +206,24 @@ export class AcpSession {
     }
   }
 
+  /** Throws `AcpTurnError` when the agent answered, so only the turn is over. */
   async prompt(text: string): Promise<StopReason> {
     if (!this.sessionId) throw new Error('ACP session not initialized');
-    const response = await this.connection.agent.request(
-      AGENT_METHODS.session_prompt,
-      {
-        sessionId: this.sessionId,
-        prompt: [{ type: 'text', text }],
-      },
-    );
-    if (!stopReasons.includes(response.stopReason))
-      throw new Error('Invalid ACP stop reason');
+    let response: PromptResponse;
+    try {
+      response = await this.connection.agent.request(
+        AGENT_METHODS.session_prompt,
+        {
+          sessionId: this.sessionId,
+          prompt: [{ type: 'text', text }],
+        },
+      );
+    } catch (error) {
+      if (error instanceof RequestError && !this.connection.signal.aborted)
+        throw new AcpTurnError();
+      throw error;
+    }
+    if (!stopReasons.includes(response?.stopReason)) throw new AcpTurnError();
     return response.stopReason;
   }
 

@@ -27,17 +27,21 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readTicketUnverified } from '../../smrt-connection-ticket/src/index.ts';
+import { connectPinned } from '../../smrt-connection-ticket/src/node.ts';
 
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
 let work = '';
@@ -137,9 +141,27 @@ function shellEnv(port: number, extra: Record<string, string> = {}) {
   };
 }
 
+/** The active phone sessions in the shell database under `root`. */
+function phoneSessions(root: string): string[] {
+  const file = readdirSync(root, { recursive: true, encoding: 'utf8' }).find(
+    (name) => basename(name) === 'application.sqlite',
+  );
+  const db = new DatabaseSync(join(root, file as string), { readOnly: true });
+  try {
+    return db
+      .prepare(
+        "SELECT id FROM sessions WHERE auth_method = 'mobile' AND status = 'active'",
+      )
+      .all()
+      .map((row) => String(row.id));
+  } finally {
+    db.close();
+  }
+}
+
 /** Start the packed server through the bin and wait for health. */
-async function startPacked(extra: Record<string, string> = {}) {
-  const port = await freePort();
+async function startPacked(extra: Record<string, string> = {}, at?: number) {
+  const port = at ?? (await freePort());
   let log = '';
   child = spawn(process.execPath, [join(installed, 'bin/smrt-app-shell.mjs')], {
     cwd: work,
@@ -177,6 +199,373 @@ it('starts from the tarball, answers /api/_runtime/health, drains on SIGTERM and
   expect(await s.exited, s.log()).toBe(0);
   expect(s.log()).toContain('[shutdown] SIGTERM: draining');
 });
+
+it('serves a paired phone with this process’s own handler, again after a restart, and nothing once turned off (#6447)', async () => {
+  const secret = 'e'.repeat(64);
+  const start = async () => {
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const s = await startPacked(
+      {
+        SMRT_DATA_DIR: join(dataRoot, 'phones'),
+        SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
+        SMRT_APP_SHELL_PHONE_PORT: String(await freePort()),
+        ORIGIN: origin,
+      },
+      port,
+    );
+    // Signed in as the desktop window is, by the wrapper's owner link.
+    const link = await fetch(
+      `${origin}/api/_runtime/owner-link?launch=${secret}`,
+      { redirect: 'manual' },
+    );
+    const cookie = link.headers
+      .getSetCookie()
+      .map((value) => value.split(';', 1)[0])
+      .join('; ');
+    const api = async (path = '', method = 'GET', body?: unknown) => {
+      const response = await fetch(`${origin}/api/shell/phone-access${path}`, {
+        method,
+        headers: { cookie, origin, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      expect(response.status, `${path} ${s.log()}`).toBe(200);
+      return response.json();
+    };
+    return { ...s, api, origin, cookie };
+  };
+  const send = async (
+    to: { port: number; pin: string },
+    head: string,
+    body = '',
+  ) => {
+    const socket: Socket = await connectPinned({ host: '127.0.0.1', ...to });
+    socket.write(
+      `${head}\r\nHost: desktop.lan\r\nConnection: close\r\nContent-Length: ${body.length}\r\n\r\n${body}`,
+    );
+    let text = '';
+    for await (const chunk of socket) text += chunk;
+    return text;
+  };
+
+  let s = await start();
+  expect(await s.api()).toMatchObject({ available: true, running: false });
+  const on = await s.api('', 'PUT', {
+    enabled: true,
+    // So that the ticket has an endpoint on a machine with no network.
+    tailnetHost: 'my-mac',
+  });
+  expect(on, s.log()).toMatchObject({ running: true, problem: null });
+  const { ticket } = await s.api('/ticket', 'POST');
+  const desktop = { port: on.port, pin: readTicketUnverified(ticket).pin };
+  const paired = await send(
+    desktop,
+    'POST /api/mobile/pair HTTP/1.1\r\nContent-Type: application/json',
+    JSON.stringify({ ticket, deviceName: 'Pixel' }),
+  );
+  const token = /"accessToken":"([^"]+)"/.exec(paired)?.[1];
+  expect(token, paired).toBeTruthy();
+  const open = (path: string, method = 'GET') =>
+    send(
+      desktop,
+      `${method} ${path} HTTP/1.1\r\nAccept: application/json\r\nAuthorization: Bearer ${token}`,
+    );
+  // The allowlisted prefix reaches SvelteKit, which has no such route: its own
+  // JSON 404, not the listener's plain text one.
+  expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
+
+  // The phone opens the app as this computer's owner (the desktop contract).
+  const session = await open('/api/mobile/session');
+  expect(session, s.log()).toMatch(/^HTTP\/1\.1 200 /);
+  expect(session).toMatch(/"user":\{"id":"[^"]+"[\s\S]*"activeTenant":\{/);
+
+  // Owner-only and loopback-trusting routes: refused by the listener, before
+  // the app, whatever the phone sends.
+  for (const path of [
+    '/',
+    '/mcp',
+    '/setup',
+    '/api/_runtime/owner-link',
+    `/api/_runtime/owner-link?launch=${secret}`,
+    '/api/shell/describe',
+    '/api/shell/backup',
+    '/api/shell/backup/restore',
+    '/api/shell/phone-access',
+    '/api/shell/phone-access/ticket',
+    '/api/mobile/../shell/backup',
+  ])
+    for (const method of ['GET', 'POST', 'PUT'])
+      expect(await open(path, method), `${method} ${path}`).toMatch(
+        /^HTTP\/1\.1 404 [\s\S]*Not found\n/,
+      );
+  // Not paired: refused before the app.
+  for (const other of ['', 'Authorization: Bearer nobody\r\n'])
+    expect(
+      await send(desktop, `GET /api/mobile/session HTTP/1.1\r\n${other}X-A: b`),
+    ).toMatch(/^HTTP\/1\.1 401 /);
+
+  // The session behind the phone, taken from this computer's disk, opens
+  // nothing on the loopback server: not as a cookie, not as a bearer.
+  const active = () => phoneSessions(join(dataRoot, 'phones'));
+  const [stolen, ...more] = active();
+  expect(stolen).toBeTruthy();
+  expect(more).toEqual([]);
+  expect(session).not.toContain(stolen);
+  const cookieName = s.cookie.split('=', 1)[0];
+  for (const path of [
+    '/',
+    '/api/shell/describe',
+    '/api/shell/backup',
+    '/api/shell/phone-access',
+    '/api/mobile/session',
+  ])
+    for (const headers of [
+      { cookie: `${cookieName}=${stolen}` },
+      { cookie: `sid=${stolen}` },
+    ])
+      expect(
+        (await fetch(`${s.origin}${path}`, { headers, redirect: 'manual' }))
+          .status,
+        path,
+      ).toBe(401);
+  const bearer = { authorization: `Bearer ${stolen}` };
+  for (const [path, status] of [
+    ['/api/shell/describe', 401],
+    ['/api/shell/backup', 401],
+    ['/api/shell/phone-access', 401],
+    // Not even its own route, without the phone listener.
+    ['/api/mobile/session', 404],
+  ] as const)
+    expect(
+      (await fetch(`${s.origin}${path}`, { headers: bearer })).status,
+      path,
+    ).toBe(status);
+  for (const headers of [bearer, { cookie: `${cookieName}=${stolen}` }])
+    expect(
+      (
+        await fetch(`${s.origin}/mcp`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            origin: s.origin,
+            accept: 'application/json, text/event-stream',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+        })
+      ).status,
+    ).toBe(401);
+
+  // The owner's choice, the port and the phone outlive the process.
+  s.proc.kill('SIGTERM');
+  expect(await s.exited, s.log()).toBe(0);
+  expect(s.log()).not.toContain(ticket);
+  expect(s.log()).not.toContain(token);
+  expect(s.log()).not.toContain(stolen);
+  s = await start();
+  expect(await s.api()).toMatchObject({ running: true, port: on.port });
+  expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
+  expect(await open('/api/mobile/session')).toMatch(/^HTTP\/1\.1 200 /);
+  // A new session after the restart; the old one ended.
+  expect(active()).toHaveLength(1);
+  expect(active()).not.toContain(stolen);
+  // Revoked: refused, and its session is over.
+  const [{ id }] = (await s.api()).phones;
+  expect((await s.api(`/phones/${id}`, 'DELETE')).phones).toEqual([]);
+  expect(await open('/api/mobile/session')).toMatch(/^HTTP\/1\.1 401 /);
+  expect(active()).toEqual([]);
+  const off = await s.api('', 'PUT', { enabled: false });
+  expect(off).toMatchObject({ running: false, phones: [] });
+  await expect(open('/api/mobile/x')).rejects.toThrow();
+  s.proc.kill('SIGTERM');
+  expect(await s.exited, s.log()).toBe(0);
+});
+
+it('backs up a running app, and restores it on another computer that then opens (#6445)', async () => {
+  const secret = 'f'.repeat(64);
+  // Seven server starts: over the default timeout on a loaded CI runner.
+  // Its own place per attempt, and every server it started ended whatever
+  // happens: a retry must not meet the last attempt's data or its writer.
+  const root = mkdtempSync(join(dataRoot, 'backup-'));
+  const started: Array<{ proc: { kill(signal: NodeJS.Signals): boolean } }> =
+    [];
+  try {
+    const drive = join(root, 'drive');
+    const start = async (computer: string) => {
+      const port = await freePort();
+      const origin = `http://127.0.0.1:${port}`;
+      const home = join(root, computer);
+      mkdirSync(home, { recursive: true, mode: 0o700 });
+      const s = await startPacked(
+        {
+          HOME: home,
+          SMRT_DATA_DIR: join(home, 'data'),
+          SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
+          ORIGIN: origin,
+        },
+        port,
+      );
+      started.push(s);
+      const link = await fetch(
+        `${origin}/api/_runtime/owner-link?launch=${secret}`,
+        { redirect: 'manual' },
+      );
+      const cookie = link.headers
+        .getSetCookie()
+        .map((value) => value.split(';', 1)[0])
+        .join('; ');
+      const api = async (
+        path: string,
+        method = 'GET',
+        body?: unknown,
+        status = 200,
+      ) => {
+        const response = await fetch(`${origin}/api/shell/${path}`, {
+          method,
+          headers: { cookie, origin, 'content-type': 'application/json' },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        const text = await response.text();
+        expect(response.status, `${path} ${text} ${s.log()}`).toBe(status);
+        return JSON.parse(text);
+      };
+      const stop = async () => {
+        s.proc.kill('SIGTERM');
+        expect(await s.exited, s.log()).toBe(0);
+      };
+      const page = await fetch(`${origin}/settings/backup`, {
+        headers: { cookie },
+      });
+      expect(page.status, s.log()).toBe(200);
+      expect(await page.text()).toContain('AppShellBackupSettings');
+      return { ...s, api, stop };
+    };
+
+    const one = await start('one');
+    // An app with one record in it, made as the owner makes it.
+    await one.api('templates', 'POST', { id: 'contacts' });
+    let waiting = await one.api('changes');
+    for (let i = 0; i < 120 && !waiting.canApply; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      waiting = await one.api('changes');
+    }
+    await one.api('changes/apply', 'POST', { expect: waiting.digest });
+    const name = 'Restored Goods';
+    await one.api('records/Contact', 'POST', { name }, 201);
+    await one.api('backup', 'PUT', { target: 'folder', folder: drive });
+    const { code } = await one.api('backup/code', 'POST', {});
+    await one.api('backup/code', 'PUT', { code });
+    let state = await one.api('backup');
+    for (let i = 0; i < 120 && !state.last && !state.problem; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      state = await one.api('backup');
+    }
+    expect(state, one.log()).toMatchObject({
+      problem: null,
+      last: { target: 'folder' },
+    });
+    await one.stop();
+    expect(one.log()).not.toContain(code);
+    rmSync(join(root, 'one'), { recursive: true });
+
+    const two = await start('two');
+    const { sets } = await two.api('backup/restore/find', 'POST', {
+      folder: drive,
+    });
+    expect(sets).toMatchObject([{ needsCode: true, snapshots: [{}] }]);
+    await two.api('backup/restore', 'POST', {
+      source: 'folder',
+      folder: drive,
+      code,
+      originRetired: true,
+    });
+    // Under the desktop wrapper the app ends by itself, to be started again.
+    expect(await two.exited, two.log()).toBe(0);
+    expect(two.log()).not.toContain(code);
+    const again = await start('two');
+    expect(await again.api('backup'), again.log()).toMatchObject({
+      target: 'folder',
+      code: 'kept',
+      restore: { prepared: null, result: { problem: null } },
+    });
+    // The person's app opens with its record.
+    const [kept] = (await again.api('records/Contact')).records;
+    expect(kept).toMatchObject({ name });
+    await again.stop();
+
+    // It follows a vault account that went on somewhere else (#4810): the
+    // person's app and the shell are read-only by the same rule, and Settings can
+    // still restore.
+    const file = readdirSync(join(root, 'two'), {
+      recursive: true,
+      encoding: 'utf8',
+    }).find((path) => basename(path) === 'backup-settings.json') as string;
+    expect(file).toBeTruthy();
+    const refuse = () =>
+      writeFileSync(
+        join(root, 'two', dirname(file), 'vault-writer.json'),
+        JSON.stringify({
+          schemaVersion: 1,
+          accountId: 'acct-a',
+          state: 'must-restore',
+          pid: 1,
+          validUntil: null,
+        }),
+        { mode: 0o600 },
+      );
+    refuse();
+    const settings = join(root, 'two', file);
+    writeFileSync(
+      settings,
+      JSON.stringify({
+        ...JSON.parse(readFileSync(settings, 'utf8')),
+        target: 'vault',
+      }),
+      { mode: 0o600 },
+    );
+    const behind = await start('two');
+    const readOnly = { code: 'must_restore_first' };
+    const path = `records/Contact/${kept.id}`;
+    expect(
+      await behind.api('records/Contact', 'POST', { name: 'x' }, 409),
+    ).toMatchObject({
+      ...readOnly,
+      error: expect.stringContaining('Restore the latest snapshot'),
+    });
+    expect(await behind.api(path, 'PUT', { name: 'x' }, 409)).toMatchObject(
+      readOnly,
+    );
+    expect(await behind.api(path, 'DELETE', undefined, 409)).toMatchObject(
+      readOnly,
+    );
+    expect((await behind.api('records/Contact')).records).toEqual([kept]);
+    await behind.api('backup/restore', 'POST', {
+      source: 'folder',
+      folder: drive,
+      code,
+      originRetired: true,
+    });
+    expect(await behind.exited, behind.log()).toBe(0);
+
+    // Another place for the backups is the other way out, at once.
+    const left = await start('two');
+    expect(await left.api('backup')).toMatchObject({
+      vault: { writable: false, action: 'restore-first' },
+    });
+    await left.api('records/Contact', 'POST', { name: 'x' }, 409);
+    await left.api('backup', 'PUT', { target: 'folder', folder: drive });
+    await left.api('records/Contact', 'POST', { name: 'at once' }, 201);
+    await left.stop();
+    // And a refusal an earlier version left behind is forgotten at the start.
+    refuse();
+    const later = await start('two');
+    await later.api('records/Contact', 'POST', { name: 'later' }, 201);
+    expect(await later.api('backup')).toMatchObject({ vault: null });
+    await later.stop();
+  } finally {
+    for (const s of started) s.proc.kill('SIGKILL');
+  }
+}, 300_000);
 
 it.each([
   ['an uncaught exception', "throw new Error('packed crash');"],

@@ -13,7 +13,7 @@ SMRT is a multi-context monorepo. Use this map to find the package-level contrac
 | Domain capabilities | `events`, `places`, `facts`, `sites`, `properties`, `tags`, `roadmaps` | Package `AGENTS.md` files |
 | Mobile | `smrt-mobile`, `smrt-android`, `smrt-ios`, `smrt-mobile-contract`, `smrt-connection-ticket` | Package `AGENTS.md` files |
 | Product kit | `smrt-product-kit`, `smrt-support-contract`, `smrt-manual` | Package `AGENTS.md` files |
-| Desktop | `smrt-desktop` | [Sidecar manifest, runtime bundler and plugin launcher](packages/smrt-desktop/README.md) |
+| Desktop | `smrt-desktop`, `access-relay` | [Sidecar manifest, runtime bundler and plugin launcher](packages/smrt-desktop/README.md), [phone relay](packages/access-relay/README.md) |
 | Web and application tooling | `smrt-web`, `smrt-svelte`, `attention`, `preferences`, `smrt-ui`, `smrt-app-cli`, `smrt-dev-mcp`, `smrt-app-mcp`, `planner`, templates | Package `AGENTS.md` files, [`docs/adr/0003-smrt-add-declarative-package-install.md`](docs/adr/0003-smrt-add-declarative-package-install.md) |
 | Admin Shell | `smrt-svelte` workspace and shell surfaces | Root `CONTEXT.md` |
 

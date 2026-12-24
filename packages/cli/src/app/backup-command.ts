@@ -24,7 +24,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { withOperationLock } from '@happyvertical/smrt-app-runtime';
+import {
+  type VaultLineageEntry,
+  vaultChainStatus,
+  vaultHeadView,
+  withOperationLock,
+} from '@happyvertical/smrt-app-runtime';
 import { FileBackupTarget } from './backup-target-file.js';
 import {
   assertDriveFolderName,
@@ -34,6 +39,7 @@ import {
 } from './backup-target-gdrive.js';
 import {
   normalizeRelayUrl,
+  STALE_SEQUENCE_MESSAGE,
   type VaultDeviceSigner,
   type VaultEntitlementSource,
   VaultRelayBackupTarget,
@@ -55,10 +61,11 @@ import { type AppContext, preparedStateRoot } from './runtime.js';
 import { planDataRootArchive } from './snapshot-archive.js';
 import {
   ENCRYPTED_SNAPSHOT_EXTENSION,
-  type EncryptedSnapshotSummary,
   type SnapshotKeyProvider,
+  snapshotReport,
   writeEncryptedSnapshot,
 } from './snapshot-framing.js';
+import { checkVaultHead, type VaultHeadState } from './vault-head.js';
 
 /** Collaborators for backup targets. All optional; absent means fail closed. */
 export interface BackupTargetDependencies {
@@ -388,11 +395,6 @@ export async function applyRetention(
   }
 }
 
-function snapshotReport(snapshot: EncryptedSnapshotSummary) {
-  const { digest: _digest, ...report } = snapshot;
-  return report;
-}
-
 function objectReport(object: BackupObject) {
   return {
     id: object.id,
@@ -468,12 +470,25 @@ async function backupToOpenTarget(
         'The device keys belong to a different vault account than this backup target; nothing was sealed or published. Finish the vault restart on this installation (switch it to the new account) or point the target at the account the keys belong to.',
       );
     }
+    let lineage: readonly VaultLineageEntry[] | undefined;
+    try {
+      lineage = await target.lineage?.(options.snapshotKeys);
+    } catch (error) {
+      sealing.key.fill(0);
+      throw error;
+    }
+    // The device's counter is behind the position it is based on.
+    if (lineage?.[0] && BigInt(lineage[0].sequence) >= sealing.sequence) {
+      sealing.key.fill(0);
+      throw new BackupTargetError('stale_sequence', STALE_SEQUENCE_MESSAGE);
+    }
     const snapshot = await writeEncryptedSnapshot({
       destination: staged,
       kind: 'data-root',
       totalLength: archive.totalLength,
       source: archive.chunks(),
       sealing,
+      ...(lineage ? { lineage } : {}),
       label: 'Backup staging file',
     });
     const { sha256, byteSize } = await digestFile(staged);
@@ -482,6 +497,7 @@ async function backupToOpenTarget(
       byteSize,
       sha256,
       source: readFileChunks(staged),
+      chain: snapshot.chain,
     });
     // One listing serves the ordering check and retention. A listing failure
     // must not fail a finished upload; retention reports it the same way.
@@ -526,6 +542,15 @@ async function backupToOpenTarget(
       encrypted: true,
       snapshot: snapshotReport(snapshot),
       object: objectReport(stored),
+      // Compare with another device: equal codes mean the same history.
+      ...(lineage
+        ? {
+            head: vaultHeadView(sealing.accountId, {
+              sequence: Number(stored.sequence),
+              digest: snapshot.chain.manifestDigest,
+            }),
+          }
+        : {}),
       retention,
       ...(warnings.length > 0 ? { warnings } : {}),
     };
@@ -548,6 +573,8 @@ Commands:
   list [--target <name>]          List snapshots on one or every target
   prune [--target <name>] [--dry-run]
                                   Apply each target's retention
+  status                          Show the vault head's fingerprint and check
+                                  the relay's history against this device's
 
 Retention options: --keep-last <n> (1 or more), --keep-within-days <n>.
 Back up with: smrt app backup --encrypted --target <name>
@@ -862,6 +889,38 @@ async function pruneSnapshots(
   return failed ? 1 : 0;
 }
 
+/** Relay answers that need no attention. */
+const HEALTHY_HEADS = new Set<VaultHeadState>([
+  'unfollowed',
+  'in-sync',
+  'restore-available',
+  'no-snapshot',
+]);
+
+/** `smrt app backups status`: the recorded chain, then the relay's head. */
+async function printVaultStatus(
+  context: AppContext,
+  stateRoot: string,
+  args: string[],
+): Promise<number> {
+  if (args.length) throw configError('Unexpected argument to backups status.');
+  const { vaultRestore: vault, snapshotKeys: keys } = context.deps;
+  const recorded = vaultChainStatus(stateRoot);
+  const check =
+    vault && keys ? await checkVaultHead({ stateRoot, vault, keys }) : null;
+  printJson(context, {
+    schemaVersion: 1,
+    status: 'vault-status',
+    recorded,
+    check,
+    secretValuesIncluded: false,
+  });
+  return recorded.state !== 'unreadable' &&
+    (check === null || HEALTHY_HEADS.has(check.state))
+    ? 0
+    : 1;
+}
+
 /** Entry point for `smrt app backups …`. Resolves to the exit code. */
 export async function runBackupsCommand(
   context: AppContext,
@@ -931,6 +990,7 @@ export async function runBackupsCommand(
     throw configError('Usage: backups targets [add|remove] …');
   }
   if (command === 'list') return listSnapshots(context, stateRoot, rest);
+  if (command === 'status') return printVaultStatus(context, stateRoot, rest);
   if (command === 'prune') {
     return withOperationLock(stateRoot, 'backups', () =>
       pruneSnapshots(context, stateRoot, rest),

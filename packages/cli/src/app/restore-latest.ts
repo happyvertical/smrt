@@ -12,7 +12,8 @@
  *    unreadable custody record, so a restore never undoes a retirement.
  *    Refuse to discard unpublished local writes without `--discard-local`,
  *    and refuse a latest sequence below this location's highest seen one
- *    (the relay is untrusted; the sequence is bound into every envelope).
+ *    (the relay is untrusted; the sequence is bound into every envelope), or
+ *    one the relay itself admits is not the newest that existed.
  * 3. Acquire the relay lease with base = the target sequence, so no other
  *    device can publish past it while this one restores.
  * 4. Download the ciphertext beside the data root, decrypt it into a new
@@ -21,7 +22,8 @@
  *    is renewed on a timer through the download and decrypt (the lease is
  *    shorter than a large download) and a lost lease aborts them. The snapshot
  *    must come from a device the adopted account head has not revoked and be
- *    sealed at or above that head's key-generation floor.
+ *    sealed at or above that head's key-generation floor, and its manifest's
+ *    history must contain the snapshot this location is based on (#4811).
  * 5. Swap the roots under the journal (rollback on failure) and record the
  *    new vault position. Installation custody moves here only on the
  *    operator's explicit `--origin-retired` (#4704): releasing the relay
@@ -35,9 +37,15 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   acquireWriterLease,
+  clearVaultWriterRecord,
+  compareVaultHead,
   dataRootSiblingPath,
+  extendVaultLineage,
   inspectDataRootInstallation,
   inspectLocationCustodyRecord,
+  matchesVaultHeadFingerprint,
+  missingNewerSnapshot,
+  pinVaultPosition,
   readActiveWriterLease,
   readVaultSyncRecord,
   recoverDataRootSwap,
@@ -47,15 +55,19 @@ import {
   type VaultLeaseClient,
   VaultLeaseError,
   type VaultLeaseTimers,
+  type VaultSnapshotHead,
+  type VaultSyncRecord,
+  vaultHeadFingerprint,
   vaultSyncFor,
   withOperationLock,
   writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
-import { errorCode } from './errors.js';
+import { AppCommandError, errorCode } from './errors.js';
 import { type AppContext, preparedStateRoot } from './runtime.js';
 import {
   decryptSnapshot,
   readSnapshotHeader,
+  type SnapshotByteSource,
   type SnapshotKeyProvider,
   type SnapshotOpenContext,
 } from './snapshot-framing.js';
@@ -65,10 +77,16 @@ import {
   type UserAppEngine,
   userAppDirectory,
 } from './user-app-portability.js';
+import {
+  isVaultHeadReport,
+  openVaultHead,
+  readAccountTrust,
+  snapshotHead,
+} from './vault-head.js';
 
 /** Usage of `smrt app restore-latest`. */
 export const RESTORE_LATEST_USAGE =
-  'Usage: smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]';
+  'Usage: smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--expect-head <fingerprint>] [--accept-unverified-head] [--recover]';
 
 /** Latest snapshot on a vault target, as the relay client reports it. */
 export interface VaultSnapshotReference {
@@ -77,13 +95,25 @@ export interface VaultSnapshotReference {
   deviceId: string;
 }
 
+/** The relay's answer to "what is the latest snapshot". */
+export interface VaultHeadReport {
+  /** Latest committed snapshot, or `null` when the account has none. */
+  snapshot: VaultSnapshotReference | null;
+  /** Highest sequence ever committed on this account, by its own account. */
+  highWaterSequence: number;
+}
+
 /**
  * Read side of a vault backup target (the relay client of #4804 implements
  * it). Values are untrusted: the snapshot's own authentication decides.
  */
 export interface VaultSnapshotSource {
-  /** Latest committed snapshot, or `null` when the account has none. */
-  latest(): Promise<VaultSnapshotReference | null>;
+  latest(): Promise<VaultHeadReport>;
+  /**
+   * Read parts of that snapshot's ciphertext, so its identity and history
+   * can be checked without downloading it.
+   */
+  open(sequence: number): Promise<SnapshotByteSource>;
   /**
    * Write that snapshot's ciphertext to `destination`, a new file. When
    * `signal` aborts (the relay lease was lost) the download stops and rejects.
@@ -150,7 +180,13 @@ export class RestoreLatestError extends Error {
     | 'generation_too_old'
     | 'account_state_unavailable'
     | 'relay_inconsistent'
-    | 'account_superseded';
+    | 'account_superseded'
+    | 'position_exists'
+    | 'newer_snapshot_missing'
+    | 'chain_missing'
+    | 'chain_forked'
+    | 'chain_unverified'
+    | 'head_mismatch';
 
   constructor(code: RestoreLatestError['code'], message: string) {
     super(message);
@@ -181,6 +217,18 @@ export interface RestoreLatestOptions {
    * custody stays pending and the app refuses to start until declared.
    */
   originRetired?: boolean;
+  /**
+   * Fingerprint another device shows for the account's head. The restore
+   * refuses any other head: the only full protection for a device that has
+   * never seen this account and so cannot notice an old copy.
+   */
+  expectHead?: string;
+  /**
+   * Accept a head although a newer snapshot once existed, or although too
+   * many snapshots passed to prove it follows this device's. Never accepts a
+   * rollback or a contradicting history.
+   */
+  acceptUnverifiedHead?: boolean;
   /** Only settle an interrupted swap. */
   recoverOnly?: boolean;
   /** Test seam: replace the loader of the app shell engine. */
@@ -200,6 +248,8 @@ export interface RestoreLatestReport {
    * `null` when the key provider does not manage a sealing counter.
    */
   sealingFloor: number | null;
+  /** Fingerprint of the restored head, to compare with another device. */
+  headFingerprint: string | null;
 }
 
 function exists(path: string): boolean {
@@ -328,6 +378,163 @@ async function supersededAware<T>(call: () => Promise<T>): Promise<T> {
       );
     }
     throw error;
+  }
+}
+
+type HeadConsent = Pick<
+  RestoreLatestOptions,
+  'expectHead' | 'acceptUnverifiedHead'
+>;
+
+/**
+ * The relay's latest snapshot, refused when it is older than this device has
+ * seen or, without consent, when the relay admits a newer one existed. The
+ * returned mark is what the person thereby accepts.
+ */
+async function offeredHead(
+  vault: VaultRestoreProvider,
+  stateRoot: string,
+  sync: VaultSyncRecord | null,
+  consent: HeadConsent,
+): Promise<{
+  latest: VaultSnapshotReference | null;
+  marks: Pick<VaultSyncRecord, 'relayHighWater' | 'acceptedHighWater'>;
+}> {
+  const report = await supersededAware(() => vault.snapshots.latest());
+  if (!isVaultHeadReport(report)) {
+    throw new RestoreLatestError(
+      'relay_inconsistent',
+      'The vault relay reports an unusable latest sequence.',
+    );
+  }
+  const latest = report.snapshot;
+  const sequence = latest?.sequence ?? 0;
+  const seen = sync?.highestSeenSequence ?? 0;
+  if (sequence < seen) {
+    throw new RestoreLatestError(
+      'downgrade_refused',
+      `The vault offered ${latest ? `sequence ${sequence}` : 'no snapshot'}, older than sequence ${seen} this device has already seen.`,
+    );
+  }
+  const relayHighWater = Math.max(
+    sync?.relayHighWater ?? 0,
+    report.highWaterSequence,
+  );
+  const missing = missingNewerSnapshot(
+    sync,
+    sequence,
+    report.highWaterSequence,
+  );
+  if (missing !== null && !consent.acceptUnverifiedHead) {
+    // Remembered, so the relay cannot make the gap disappear by not
+    // mentioning it again. Never creates a position where there is none.
+    if (
+      sync &&
+      relayHighWater > sync.relayHighWater &&
+      readVaultSyncRecord(stateRoot) !== null
+    ) {
+      writeVaultSyncRecord(stateRoot, { ...sync, relayHighWater });
+    }
+    throw new RestoreLatestError(
+      'newer_snapshot_missing',
+      `The vault offered ${latest ? `sequence ${sequence}` : 'no snapshot'}, but sequence ${missing} existed: that newer snapshot is gone, or its publish is just finishing or was cut off. Try again shortly and compare the head fingerprint with your other device ("smrt app backups status"); pass --accept-unverified-head to continue from the older one.`,
+    );
+  }
+  return {
+    latest,
+    marks: {
+      relayHighWater,
+      acceptedHighWater: Math.max(sync?.acceptedHighWater ?? 0, missing ?? 0),
+    },
+  };
+}
+
+/**
+ * Refuse an authenticated head that does not extend this device's position,
+ * or is not the one the person read from another device.
+ */
+function assertHead(
+  accountId: string,
+  sync: VaultSyncRecord | null,
+  head: VaultSnapshotHead,
+  consent: HeadConsent,
+): void {
+  switch (compareVaultHead(sync, head)) {
+    case 'not-chained':
+      throw new RestoreLatestError(
+        'chain_missing',
+        'The latest snapshot was not sealed as part of the vault history (a file or Drive backup, or an export), so the relay must not offer it as the head; it is not restored.',
+      );
+    case 'rolled-back':
+      throw new RestoreLatestError(
+        'downgrade_refused',
+        `The vault offered sequence ${head.sequence}, older than the one this device is based on.`,
+      );
+    case 'forked':
+      throw new RestoreLatestError(
+        'chain_forked',
+        'The latest snapshot belongs to a different history than the one this device has seen, so it is not restored and nothing was changed. The relay is presenting an alternative line, or its store was replaced. Compare the head fingerprint with your other devices ("smrt app backups status").',
+      );
+    case 'unverified':
+      if (consent.acceptUnverifiedHead) break;
+      throw new RestoreLatestError(
+        'chain_unverified',
+        head.legacy
+          ? 'The latest snapshot was written by an earlier release and carries no history, so it cannot prove that it is the newest one. Compare the head fingerprint with your other device ("smrt app backups status") and pass it as --expect-head together with --accept-unverified-head. The next backup of an upgraded device makes the history verifiable.'
+          : 'So many snapshots were published since this device last synchronized, or they were written by an earlier release, that the latest one cannot prove it follows from it. Compare the head fingerprint with your other device ("smrt app backups status") and pass it as --expect-head together with --accept-unverified-head.',
+      );
+  }
+  if (
+    consent.expectHead !== undefined &&
+    !matchesVaultHeadFingerprint(accountId, head, consent.expectHead)
+  ) {
+    throw new RestoreLatestError(
+      'head_mismatch',
+      `The vault's latest snapshot has the fingerprint ${vaultHeadFingerprint(accountId, head)}, not the expected one, so it is not used. Check that the other device finished its last backup, then compare again.`,
+    );
+  }
+}
+
+/** Judge the offered producer against the adopted signed account head. */
+async function trustedProducer(
+  vault: VaultRestoreProvider,
+  deviceId: string,
+): Promise<VaultAccountTrust> {
+  let trust: VaultAccountTrust;
+  try {
+    trust = await readAccountTrust(vault);
+  } catch {
+    throw new RestoreLatestError(
+      'account_state_unavailable',
+      'The vault account state (revoked devices and key generations) could not be read from this device, so the latest snapshot cannot be trusted; check "smrt app vault status".',
+    );
+  }
+  if (trust.rotationPending === true) {
+    throw new RestoreLatestError(
+      'rotation_pending',
+      'A device revocation on this account has not been rotated yet, so the revoked device still holds the current key and its snapshots cannot be told from real ones; rotate the vault keys first, then restore.',
+    );
+  }
+  if (trust.revokedDeviceIds.includes(deviceId)) {
+    throw new RestoreLatestError(
+      'revoked_device',
+      'The latest snapshot was produced by a device that has been revoked from this account, so it is not restored. A device that is still enrolled must publish a new snapshot first.',
+    );
+  }
+  return trust;
+}
+
+/** Refuse a downloaded snapshot sealed below the generation floor. */
+async function assertGeneration(
+  download: string,
+  trust: VaultAccountTrust,
+): Promise<void> {
+  const { generation } = await readSnapshotHeader(download);
+  if (generation < trust.minimumGeneration) {
+    throw new RestoreLatestError(
+      'generation_too_old',
+      `The latest snapshot is sealed under key generation ${generation}, below generation ${trust.minimumGeneration} that the adopted account head requires after a device revocation, so it is not restored. A device that is still enrolled must publish a new snapshot first.`,
+    );
   }
 }
 
@@ -479,6 +686,7 @@ export async function restoreLatest(
         previousRoot: null,
         custody: 'pending',
         sealingFloor: null,
+        headFingerprint: null,
       };
     }
     const { vault, keys } = options;
@@ -519,7 +727,12 @@ export async function restoreLatest(
         'This device may have writes that were never published; publish them, or pass --discard-local to replace them (the current data root is kept).',
       );
     }
-    const latest = await supersededAware(() => vault.snapshots.latest());
+    const { latest, marks } = await offeredHead(
+      vault,
+      stateRoot,
+      sync,
+      options,
+    );
     if (!latest) {
       throw new RestoreLatestError(
         'no_snapshot',
@@ -527,20 +740,17 @@ export async function restoreLatest(
       );
     }
     if (
-      !Number.isSafeInteger(latest.sequence) ||
-      latest.sequence < 1 ||
-      latest.sequence < sync.highestSeenSequence
-    ) {
-      throw new RestoreLatestError(
-        'downgrade_refused',
-        `The vault offered sequence ${latest.sequence}, older than sequence ${sync.highestSeenSequence} this device has already seen.`,
-      );
-    }
-    if (
       latest.sequence === sync.baseSequence &&
       exists(liveRoot) &&
       !unpublished
     ) {
+      // The same sequence is not yet the same snapshot.
+      const head = await openVaultHead(vault, keys, latest);
+      assertHead(vault.accountId, sync, head, options);
+      writeVaultSyncRecord(stateRoot, {
+        ...pinVaultPosition(sync, head),
+        ...marks,
+      });
       // Already at the latest, but a device whose sealing counter sits at or
       // below the head would be refused on every backup, and restoring again
       // is how it is told to recover: so move the counter here too.
@@ -553,6 +763,7 @@ export async function restoreLatest(
             ),
           )
         : null;
+      clearVaultWriterRecord(stateRoot);
       return {
         schemaVersion: 1,
         status: 'up-to-date',
@@ -561,39 +772,13 @@ export async function restoreLatest(
         previousRoot: null,
         custody: 'pending',
         sealingFloor,
+        headFingerprint: vaultHeadFingerprint(vault.accountId, head),
       };
     }
 
     // The relay is untrusted: who produced the snapshot and which key
     // generation it may use are judged against the adopted signed head.
-    let trust: VaultAccountTrust;
-    try {
-      trust = await vault.accountTrust();
-      if (
-        typeof trust?.minimumGeneration !== 'bigint' ||
-        trust.minimumGeneration < 1n ||
-        !Array.isArray(trust.revokedDeviceIds)
-      ) {
-        throw new Error('invalid');
-      }
-    } catch {
-      throw new RestoreLatestError(
-        'account_state_unavailable',
-        'The vault account state (revoked devices and key generations) could not be read from this device, so the latest snapshot cannot be trusted; check "smrt app vault status".',
-      );
-    }
-    if (trust.rotationPending === true) {
-      throw new RestoreLatestError(
-        'rotation_pending',
-        'A device revocation on this account has not been rotated yet, so the revoked device still holds the current key and its snapshots cannot be told from real ones; rotate the vault keys first, then restore.',
-      );
-    }
-    if (trust.revokedDeviceIds.includes(latest.deviceId)) {
-      throw new RestoreLatestError(
-        'revoked_device',
-        'The latest snapshot was produced by a device that has been revoked from this account, so it is not restored. A device that is still enrolled must publish a new snapshot first.',
-      );
-    }
+    const trust = await trustedProducer(vault, latest.deviceId);
 
     const acquiredAt = (vault.leaseMonotonicNow ?? (() => performance.now()))();
     const grant = await supersededAware(() =>
@@ -605,6 +790,7 @@ export async function restoreLatest(
     const candidate = dataRootSiblingPath(liveRoot, 'restore');
     let swapped = false;
     let previousRoot: string | null = null;
+    let head: VaultSnapshotHead;
     try {
       const floor = sealingFloorFor(latest.sequence, grant.headSequence);
       mkdirSync(dirname(liveRoot), { recursive: true, mode: 0o700 });
@@ -620,13 +806,7 @@ export async function restoreLatest(
       }
       await renewal.check();
       await vault.lease.renew(renewal.fencingToken);
-      const header = await readSnapshotHeader(download);
-      if (header.generation < trust.minimumGeneration) {
-        throw new RestoreLatestError(
-          'generation_too_old',
-          `The latest snapshot is sealed under key generation ${header.generation}, below generation ${trust.minimumGeneration} that the adopted account head requires after a device revocation, so it is not restored. A device that is still enrolled must publish a new snapshot first.`,
-        );
-      }
+      await assertGeneration(download, trust);
       // Optional at open (A2), never here: the relay path must always bind
       // the snapshot to the sequence it was offered at (rollback) and to its
       // producing device, and enforce the generation floor. `Required<…>`
@@ -637,7 +817,7 @@ export async function restoreLatest(
         deviceId: latest.deviceId,
         sequence: BigInt(latest.sequence),
       };
-      await decryptSnapshot({
+      const { chain } = await decryptSnapshot({
         source: download,
         destination: candidate,
         context,
@@ -645,6 +825,9 @@ export async function restoreLatest(
         minimumGeneration: trust.minimumGeneration,
         expectedKind: 'data-root',
       });
+      // Judged on the very bytes that are about to be installed.
+      head = snapshotHead(latest.sequence, chain);
+      assertHead(vault.accountId, sync, head, options);
       await renewal.check();
       rmSync(download, { force: true });
       verifyDatabase(candidate);
@@ -665,9 +848,9 @@ export async function restoreLatest(
         stateRoot,
         liveRoot,
         candidateRoot: candidate,
-        // Always kept: nothing in the running app marks writes made after the
-        // last recorded publish yet (#4810), so "published" cannot be proven
-        // from the position record alone. Never auto-deleted.
+        // Always kept: raw SQL and set-based deletes do not mark writes made
+        // after the last publish (#4810), so "published" cannot be proven from
+        // the position record alone. Removed only by `smrt app prune`.
         keepPrevious: true,
         assertWriter: () => {
           if (readActiveWriterLease(stateRoot)?.pid !== process.pid) {
@@ -680,6 +863,8 @@ export async function restoreLatest(
       });
       swapped = true;
       previousRoot = result.previousRoot;
+      // The read-only verdict the running app recorded is settled (#4810).
+      clearVaultWriterRecord(stateRoot);
       // Only after the commit: a rolled-back swap must never claim the new
       // base, or the next acquire would succeed on old data. A failure here
       // fails safe (the old base is refused), but say what to do.
@@ -692,6 +877,9 @@ export async function restoreLatest(
             latest.sequence,
           ),
           localWritesPending: false,
+          lineage: extendVaultLineage(head.lineage ?? [], head),
+          ...(head.legacy ? { legacyPosition: true } : {}),
+          ...marks,
         });
       } catch (error) {
         throw new Error(
@@ -743,17 +931,227 @@ export async function restoreLatest(
       previousRoot,
       custody,
       sealingFloor,
+      headFingerprint: vaultHeadFingerprint(vault.accountId, head),
     };
   } finally {
     writer.release();
   }
 }
 
-/** `smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]`. */
-export async function runRestoreLatestOperation(
+/** Options for {@link adoptVaultPosition}. */
+export type AdoptVaultPositionOptions = Pick<
+  RestoreLatestOptions,
+  | 'stateRoot'
+  | 'liveRoot'
+  | 'operationInstance'
+  | 'vault'
+  | 'keys'
+  | 'expectHead'
+  | 'acceptUnverifiedHead'
+>;
+
+/** Secret-free outcome of an adoption. */
+export interface AdoptVaultPositionReport {
+  schemaVersion: 1;
+  status: 'adopted';
+  /** The account sequence this device's data is now declared to be at. */
+  sequence: number;
+  sealingFloor: number | null;
+  /** Fingerprint of the adopted head; `null` for an account without one. */
+  headFingerprint: string | null;
+}
+
+/**
+ * Declare this device's current data as the vault account's position (#4826),
+ * for an existing account on a location with no `vault-sync.json`. Nothing
+ * local is replaced; the next backup publishes this data as the latest.
+ *
+ * The sequence is not taken on the relay's word: the latest snapshot is
+ * downloaded and authenticated at it (then discarded) before the downgrade
+ * floor is raised to it, under the same producer and history rules as a
+ * restore: the next backup links to it, so it must be a real head. The caller holds `operation.lock`.
+ */
+export async function adoptVaultPosition(
+  options: AdoptVaultPositionOptions,
+): Promise<AdoptVaultPositionReport> {
+  const { stateRoot, liveRoot, vault, keys } = options;
+  const writer = acquireWriterLease(stateRoot, {
+    operationInstance: options.operationInstance,
+  });
+  try {
+    if (!vault || !keys) {
+      throw new RestoreLatestError(
+        'vault_not_configured',
+        'Adopting a vault position needs a vault account and key provider, and none is configured for this installation.',
+      );
+    }
+    const location = inspectLocationCustodyRecord(stateRoot);
+    if (location === 'retired') {
+      throw new RestoreLatestError(
+        'location_retired',
+        'This location was retired, so it cannot adopt the vault account position.',
+      );
+    }
+    if (location === 'invalid') {
+      throw new RestoreLatestError(
+        'custody_unusable',
+        'The installation custody record of this location cannot be verified.',
+      );
+    }
+    if (readVaultSyncRecord(stateRoot) !== null) {
+      throw new RestoreLatestError(
+        'position_exists',
+        'This installation already records a vault position; adoption is only for one that records none.',
+      );
+    }
+    const { latest, marks } = await offeredHead(
+      vault,
+      stateRoot,
+      null,
+      options,
+    );
+    const sequence = latest?.sequence ?? 0;
+    const trust = latest ? await trustedProducer(vault, latest.deviceId) : null;
+    let head: VaultSnapshotHead | null = null;
+    const acquiredAt = (vault.leaseMonotonicNow ?? (() => performance.now()))();
+    const grant = await supersededAware(() => vault.lease.acquire(sequence));
+    const renewal = new LeaseRenewal(vault, grant, acquiredAt);
+    const download = dataRootSiblingPath(liveRoot, 'download');
+    const candidate = dataRootSiblingPath(liveRoot, 'restore');
+    try {
+      const floor = sealingFloorFor(sequence, grant.headSequence);
+      if (latest && trust) {
+        mkdirSync(dirname(liveRoot), { recursive: true, mode: 0o700 });
+        await vault.snapshots.download(sequence, download, {
+          signal: renewal.signal,
+        });
+        const context: Required<SnapshotOpenContext> = {
+          accountId: vault.accountId,
+          deviceId: latest.deviceId,
+          sequence: BigInt(sequence),
+        };
+        await assertGeneration(download, trust);
+        const { chain } = await decryptSnapshot({
+          source: download,
+          destination: candidate,
+          context,
+          keys,
+          minimumGeneration: trust.minimumGeneration,
+          expectedKind: 'data-root',
+        });
+        head = snapshotHead(sequence, chain);
+        assertHead(vault.accountId, null, head, options);
+      } else if (options.expectHead !== undefined) {
+        throw new RestoreLatestError(
+          'head_mismatch',
+          'The vault account has no snapshot, so there is no head to match the expected fingerprint.',
+        );
+      }
+      await renewal.check();
+      writeVaultSyncRecord(stateRoot, {
+        accountId: vault.accountId,
+        baseSequence: sequence,
+        highestSeenSequence: sequence,
+        localWritesPending: true,
+        lineage: head ? extendVaultLineage(head.lineage ?? [], head) : [],
+        ...(head?.legacy ? { legacyPosition: true } : {}),
+        ...marks,
+      });
+      const sealingFloor = await advanceSealing(keys, floor);
+      clearVaultWriterRecord(stateRoot);
+      return {
+        schemaVersion: 1,
+        status: 'adopted',
+        sequence,
+        sealingFloor,
+        headFingerprint: head
+          ? vaultHeadFingerprint(vault.accountId, head)
+          : null,
+      };
+    } finally {
+      await renewal.stop();
+      rmSync(download, { force: true });
+      rmSync(candidate, { recursive: true, force: true });
+      await vault.lease.release(renewal.fencingToken).catch(() => undefined);
+    }
+  } finally {
+    writer.release();
+  }
+}
+
+/** Split the head options out of `args`; the rest stays with the caller. */
+function headConsent(
+  args: string[],
+  usage: string,
+): { consent: HeadConsent; rest: string[] } {
+  const rest: string[] = [];
+  const consent: HeadConsent = {};
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] as string;
+    if (arg === '--accept-unverified-head') {
+      consent.acceptUnverifiedHead = true;
+    } else if (arg === '--expect-head') {
+      index += 1;
+      const value = args[index];
+      if (!value || value.startsWith('--') || consent.expectHead) {
+        throw new AppCommandError(
+          `--expect-head needs one fingerprint. ${usage}`,
+          2,
+        );
+      }
+      consent.expectHead = value;
+    } else {
+      rest.push(arg);
+    }
+  }
+  return { consent, rest };
+}
+
+/** `smrt app vault-adopt --yes`. */
+export async function runVaultAdoptOperation(
   context: AppContext,
   args: string[],
 ): Promise<number> {
+  const { consent, rest } = headConsent(
+    args,
+    'Usage: smrt app vault-adopt --yes [--expect-head <fingerprint>] [--accept-unverified-head]',
+  );
+  if (rest.length !== 1 || rest[0] !== '--yes') {
+    throw new AppCommandError(
+      "Usage: smrt app vault-adopt --yes [--expect-head <fingerprint>] [--accept-unverified-head]. It declares this device's current data as the vault account position: the next backup replaces the account's latest snapshot with it.",
+      2,
+    );
+  }
+  const runtime = await context.deps.resolveRuntime(context.sourceRoot);
+  if (runtime.profile !== 'local') {
+    throw new Error('app:vault-adopt is local-profile only.');
+  }
+  const paths = context.deps.runtime.resolveLocalRuntimePaths({
+    appId: context.appId,
+    dataDirectory: process.env.SMRT_DATA_DIR,
+    sourceRoot: context.sourceRoot,
+  });
+  const stateRoot = preparedStateRoot(context);
+  const report = await withOperationLock(stateRoot, 'vault-adopt', (lock) =>
+    adoptVaultPosition({
+      stateRoot,
+      liveRoot: paths.root,
+      operationInstance: lock.instance,
+      vault: context.deps.vaultRestore,
+      keys: context.deps.snapshotKeys,
+      ...consent,
+    }),
+  );
+  context.io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+  return 0;
+}
+
+/** `smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]`. */
+export async function runRestoreLatestOperation(
+  context: AppContext,
+  rawArgs: string[],
+): Promise<number> {
+  const { consent, rest: args } = headConsent(rawArgs, RESTORE_LATEST_USAGE);
   const known = new Set([
     '--discard-local',
     '--replace-installation',
@@ -789,6 +1187,7 @@ export async function runRestoreLatestOperation(
       replaceInstallation: args.includes('--replace-installation'),
       originRetired: args.includes('--origin-retired'),
       recoverOnly: args.includes('--recover'),
+      ...consent,
       userAppEngine: context.deps.userAppEngine,
     }),
   );

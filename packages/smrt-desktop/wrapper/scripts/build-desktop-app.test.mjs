@@ -71,6 +71,8 @@ test('the registry serves workspace packages locally and never proxies them', ()
   assert.ok(!config.slice(smrt, rest).includes('proxy'));
   assert.ok(config.slice(rest).includes('proxy: npmjs'));
   assert.ok(config.includes('publish: $authenticated'));
+  // The app shell's tarball, base64 in the publish body, is over the default.
+  assert.match(config, /^max_body_size: 100mb$/m);
 });
 
 test('the app resolves the default and the scope through the loopback registry', () => {

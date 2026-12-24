@@ -32,10 +32,12 @@ import {
 import type { AssistantThread } from '../../objects/AssistantThread.ts';
 import { GET_APPEARANCE_TOOL, SET_APPEARANCE_TOOL } from '../appearance.ts';
 import { approvalStatuses, getApprovalView } from '../approvals.ts';
+import { backupMcpTools } from '../backup.ts';
 import type { CatalogResponse, CatalogTool } from '../catalog.ts';
 import { getShellDb, hostFor } from '../host.ts';
 import { PolicyError, type Principal } from '../owner.ts';
 import { ownerText } from '../owner-text.ts';
+import { phoneAccessMcpTools } from '../phone-access.ts';
 import { callTool, toolsFor } from '../policy.ts';
 import { type CallScope, LIVE_SCOPE, type Target } from '../target.ts';
 import {
@@ -112,6 +114,10 @@ export const ASSISTANT_DENIED_TOOLS: ReadonlySet<string> = new Set([
   'approval_decide',
   GET_APPEARANCE_TOOL,
   SET_APPEARANCE_TOOL,
+  // Who may reach this computer is the owner's, never a model's (#6447).
+  ...phoneAccessMcpTools.map((tool) => tool.name),
+  // So is replacing its data and where copies of it go (#6445).
+  ...backupMcpTools.map((tool) => tool.name),
   // History is the owner's (changes waiting): undo and clean up are theirs.
   'app_undo',
   'app_undoto',

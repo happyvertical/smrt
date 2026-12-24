@@ -16,6 +16,7 @@ import {
 } from '@happyvertical/smrt-config';
 import {
   computeSchemaFingerprint,
+  GlobalInterceptors,
   registerBuildSchema,
 } from '@happyvertical/smrt-core';
 import {
@@ -48,12 +49,19 @@ import {
   LocalRuntimeError,
   MIGRATION_FAILED_MESSAGE,
   ONBOARDING_HANDOFF_FILES,
+  prepareApplicationStateRoot,
   projectRuntimeDiagnostics,
   readActiveWriterLease,
   readOriginFile,
+  readVaultSyncRecord,
+  readVaultWriterRecord,
+  requireVaultRestore,
   resolveApplicationId,
   resolveApplicationStateRoot,
   runtimeConfigurationFingerprint,
+  VAULT_WRITE_GATE_NAME,
+  VaultLeaseClient,
+  writeVaultSyncRecord,
 } from './index.js';
 import {
   composeSmrtSvelteKitRuntime,
@@ -3115,5 +3123,210 @@ describe('app-scoped session cookies', () => {
       (await runHandle(apps[0].runtime.handle, invalidNew)).locals.user,
     ).toBeNull();
     expect(invalidNew.setCookies).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Vault writer lease in the running app (#4810)
+// ---------------------------------------------------------------------------
+
+describe('vault writer lease in the running app', () => {
+  afterEach(() => {
+    GlobalInterceptors.unregister(VAULT_WRITE_GATE_NAME);
+  });
+
+  /** A relay that grants or refuses the lease as `held` says. */
+  function relayLease(state: { held: boolean }) {
+    return new VaultLeaseClient({
+      async send() {
+        return state.held
+          ? {
+              status: 200,
+              body: { fencingToken: 1, ttlMs: 600_000, headSequence: 0 },
+            }
+          : { status: 409, body: { error: 'must_restore_first' } };
+      },
+    });
+  }
+
+  async function claim(runtime: SmrtSvelteKitRuntime) {
+    await runtime.init();
+    const token = await bootstrapToken(runtime);
+    const event = testEvent(SETUP_URL, {
+      form: { token, name: 'Owner', email: 'owner@example.com' },
+    });
+    await runAction(createOwnerSetupPage(runtime), event);
+    return event.setCookies[0]?.value as string;
+  }
+
+  it('signs the owner in and serves reads, refusing writes until the lease is back', async () => {
+    const relay = { held: false };
+    const { runtime } = await localRuntime('vault-writer', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: relayLease(relay),
+        retryMs: 5,
+      },
+    });
+    // Owner setup writes identity records although the device is behind.
+    const sid = await claim(runtime);
+    const signedIn = await runHandle(
+      runtime.handle,
+      testEvent('http://127.0.0.1:5173/', { sid }),
+    );
+    expect(signedIn.locals.user).toBeTruthy();
+    const tenants = await TenantCollection.create(
+      runtime.classOptions('Tenant'),
+    );
+    const [tenant] = await tenants.list({});
+    expect(tenant).toBeTruthy();
+    tenant.name = 'Renamed';
+    await expect(tenant.save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+      status: 409,
+    });
+    expect(await runtime.vaultWriterStatus()).toEqual({
+      configured: true,
+      state: 'must-restore',
+      writable: false,
+      action: 'restore-first',
+    });
+    // The same rule for writes that do not pass this process's registry.
+    await expect(runtime.admitVaultWrite()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+
+    relay.held = true;
+    await vi.waitFor(async () =>
+      expect((await runtime.vaultWriterStatus()).writable).toBe(true),
+    );
+    await tenant.save();
+    await runtime.admitVaultWrite();
+  });
+
+  it('admitVaultWrite waits for the first answer of the relay after startup', async () => {
+    let answer: () => void = () => undefined;
+    const { runtime } = await localRuntime('vault-writer-late', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: new VaultLeaseClient({
+          send: () =>
+            new Promise((resolve) => {
+              answer = () =>
+                resolve({ status: 409, body: { error: 'must_restore_first' } });
+            }),
+        }),
+      },
+    });
+    await runtime.init();
+    const admitted = expect(runtime.admitVaultWrite()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer();
+    await admitted;
+  });
+
+  /** The state root of an app that was refused and then stopped. */
+  function refusedLocation(directories: {
+    sourceRoot: string;
+    dataDirectory: string;
+  }) {
+    const stateRoot = prepareApplicationStateRoot({
+      appId: 'vault-left',
+      ...directories,
+    });
+    writeVaultSyncRecord(stateRoot, {
+      accountId: 'acct-a',
+      baseSequence: 0,
+      highestSeenSequence: 0,
+      localWritesPending: false,
+      lineage: [],
+    });
+    requireVaultRestore(stateRoot, 'acct-a');
+    return stateRoot;
+  }
+  async function firstTenant(runtime: SmrtSvelteKitRuntime) {
+    const tenants = await TenantCollection.create(
+      runtime.classOptions('Tenant'),
+    );
+    return (await tenants.list({}))[0];
+  }
+
+  it('saves again after a restart once the owner moved away from the vault', async () => {
+    // Nobody can ask the relay: its recorded refusal stands.
+    const directories = await localDirectories('vault-left');
+    const stateRoot = refusedLocation(directories);
+    let answer: null | undefined;
+    const start = () => {
+      const runtime = createSmrtSvelteKitRuntime({
+        ...directories,
+        appId: 'vault-left',
+        runtime: LOCAL,
+        env: { NODE_ENV: 'development', TENANT_BASE_DOMAIN: 'example.test' },
+        acquireWriterLease: false,
+        vaultWriter: async () => answer,
+      });
+      openRuntimes.push(runtime);
+      return runtime;
+    };
+    const before = start();
+    await claim(before);
+    await expect((await firstTenant(before)).save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+
+    // The owner chose a folder, or nothing, and the app starts again.
+    answer = null;
+    const after = start();
+    await after.init();
+    const tenant = await firstTenant(after);
+    tenant.name = 'Renamed';
+    await tenant.save();
+    await after.admitVaultWrite();
+    expect(await after.vaultWriterStatus()).toMatchObject({ writable: true });
+    expect(readVaultWriterRecord(stateRoot)).toBeNull();
+    expect(readVaultSyncRecord(stateRoot)).toMatchObject({
+      accountId: 'acct-a',
+      localWritesPending: true,
+    });
+  });
+
+  it('leaveVaultAccount stops following while the app runs', async () => {
+    const relay = { held: false };
+    const { runtime } = await localRuntime('vault-leave', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: relayLease(relay),
+        retryMs: 5,
+      },
+    });
+    await claim(runtime);
+    const tenant = await firstTenant(runtime);
+    await expect(tenant.save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+    await runtime.leaveVaultAccount();
+    await tenant.save();
+    await runtime.admitVaultWrite();
+    // Its retry would have asked again by now.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await tenant.save();
+    expect((await runtime.vaultWriterStatus()).writable).toBe(true);
+  });
+
+  it('registers nothing without a vault account', async () => {
+    const { runtime } = await localRuntime('vault-none', {
+      vaultWriter: async () => null,
+    });
+    await claim(runtime);
+    await runtime.admitVaultWrite();
+    expect(
+      GlobalInterceptors.getAll().map((entry) => entry.name),
+    ).not.toContain(VAULT_WRITE_GATE_NAME);
+    expect(await runtime.vaultWriterStatus()).toMatchObject({
+      configured: false,
+      writable: true,
+    });
   });
 });

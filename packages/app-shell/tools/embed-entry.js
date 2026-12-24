@@ -3,7 +3,8 @@
 //
 // For a host that owns its HTTP listener, its signals and its exit: importing
 // this initialises the shell (the SvelteKit server and the runtime) WITHOUT
-// listening, and exports the request handler, the drain and a desktop menu opt-in.
+// listening for the app (phones, only if the owner turned phone access on,
+// have a listener of their own), and exports the request handler, the drain and a desktop menu opt-in.
 //
 //   import { handler, drain } from '@happyvertical/smrt-app-shell/embed';
 //   const server = http.createServer(handler);   // or app.use(handler)
@@ -39,6 +40,11 @@ export const handler = (req, res, next) =>
         res.end();
       }),
   );
+
+// Phone access (#6447): if the owner turned it on, phones are served by this
+// handler on a listener of its own, for whoever starts the shell. Off, the
+// default, this listens on nothing. Not awaited and it never rejects.
+void slot.servePhones?.(shell);
 
 /** The ordered drain; the same promise on every call. */
 export const drain = slot.drain;

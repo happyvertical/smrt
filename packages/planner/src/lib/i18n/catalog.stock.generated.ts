@@ -872,18 +872,18 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/features/dist/i18n/catalog.js',
     publicSha256:
-      'f78effd795a78cebc563058314b729a082a76ad9ca8f477f946001ea1931e3bf',
+      'e4bbe8cf3241a3750361fd1f177bcaefd21d0067c030848447bf1cf2d432466b',
     payloadSha256:
-      '1ef1041db9d274ddb14355743ef0128082b90f17467257bf3ccfe42ad10ca732',
+      'aa68284256e4c43d6933b6f7856e6136e0edeca8b1e0cb544447534423250eaf',
     sourceFiles: {
       'packages/features/src/i18n/catalog.es.ts':
-        '9b8dbed9281db211b7e9f23ed15c41756aec1097f4a9f5a9159f2ab3a7f18b44',
+        '9986a8aee02f6f8929d23c39cbb8ff2400d708bc8fc93726837122a0105087c8',
       'packages/features/src/i18n/catalog.generated.ts':
-        'cca6bc4866bdeef92e6a334ed4a5d50fbf464fb3140ef8ed7357dbc830d48a9d',
+        '097ebeb251373880d50fc4b9f807120d39af2bea5d994c78063147aea4f4ce0c',
       'packages/features/src/i18n/catalog.ts':
         'b2b20976582656472688f524e0d2702ba37a0f08515825684956a21d4f95605b',
       'packages/features/src/svelte/strings.ts':
-        '47d4acffdadfadc9b427e0c10d66a407d4a28376f9c26c64451faebc125a4572',
+        '0256eb6557ab93b590b8e33cf9a83a5d1ef9a2c780dcbe96fa618d104e772b09',
     },
   },
   {

@@ -17,6 +17,7 @@ template's scripts so an app's `package.json` scripts become one-liners.
 | — (new, #4804) | `smrt app backup --encrypted --target <name>`, `backups targets [add\|remove]`, `backups list`, `backups prune` |
 | — (new, #4704) | `smrt app installation [status]`, `restore --origin-retired`, `reseed --confirm-destroy-seed`, `recover-seed <file> [--unverified]`, `retire` |
 | — (new, #4805) | `smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]` |
+| — (new, #4826) | `smrt app vault-adopt --yes`, `smrt app prune [--keep <n>] [--older-than-days <d>] [--yes]` |
 | helper modules | `@happyvertical/smrt-cli/app` (side-effect-free subpath) |
 
 ## Source
@@ -109,7 +110,9 @@ Agent docs (#4878): `install` runs `docs:agents`, `dev` refreshes a missing or s
   connection is open, smrt#3379) it settles an interrupted swap and removes
   plaintext restore leftovers, refuses pending local writes (or a live root
   with no recorded vault position) without `--discard-local` and any latest
-  sequence below the location's highest seen, always keeps the replaced root
+  sequence below the location's highest seen or a head that does not extend the
+  recorded history ([checks and consent flags](encrypted-snapshots.md), #4811),
+  always keeps the replaced root
   as a `previous` sibling (the app does not yet mark writes made after the
   last publish, #4810; it is never deleted), takes the
   relay lease at the target, decrypts into a sibling candidate, checks SQLite
@@ -164,7 +167,9 @@ Agent docs (#4878): `install` runs `docs:agents`, `dev` refreshes a missing or s
   steps, backupAfterRotation, repairable }`. A step failure is reported, not
   thrown; call again to resume. A store on an account that is neither `from`
   nor `to` is a non-repairable mismatch and nothing runs. `inspectVaultRestart`
-  is the read-only form. `rotateVaultKeys` is `lifecycle.rotate` followed
+  is the read-only form. An owed backup is recorded in
+  `vault-backup-owed.json`; `resumeOwedVaultBackup` finishes it unattended.
+  `rotateVaultKeys` is `lifecycle.rotate` followed
   immediately by the host's `publish` and `backup`: restore refuses snapshots
   from the older generation until a new one is published, so a failed backup
   is the loud `backup_failed` state with `backupAfterRotation: 'failed'`.
@@ -174,7 +179,7 @@ Agent docs (#4878): `install` runs `docs:agents`, `dev` refreshes a missing or s
   for `decryptSnapshot`, refusing once `discardPreviousAccount()` ran.
   Contract: app-runtime README "Restarting when the recovery secret is lost".
 - **Encrypted snapshots** (#4797): `backup --encrypted` streams the data root
-  and `export --encrypted` the logical bundle into one HVSF v1 file (0600,
+  and `export --encrypted` the logical bundle into one HVSF v2 file (0600,
   published with `link()`, only ciphertext on disk). Keys come only from the
   injected `deps.snapshotKeys` provider; without one the flag fails closed.
   Plaintext stays the default, so `backup`, `export` and `import` refuse every

@@ -59,6 +59,8 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
 | `src/routes/settings/` | Settings menu (`ShellSettingsPage`), built-in sections, owner-only `inference/` (panel + actions over the shared controller). |
 | `src/routes/reports/`, `src/lib/ui/reports.ts`, `formula.ts` | Definition reports use shared `ReportResult`; owner-only result/CSV routes carry an explicit target. Display formulas in one place; never evaluate in the browser. `fields.ts` omits calculated values from save payloads; RecordForm shows outputs and RecordList sorts loaded values. See [draft UI](agents/draft-ui.md). |
 | `src/lib/server/attention.ts`, `manual.ts`, `src/lib/ui/accent.ts` | Attention queue, Help (`manual_search`) and the product accent: [product surfaces](agents/product-surfaces.md). |
+| `src/lib/server/backup*.ts`, `src/routes/settings/backup/` | Backup and restore to a folder or the vault (desktop only): [product surfaces](agents/product-surfaces.md). |
+| `src/lib/server/phone-access.ts`, `phone-sessions.ts`, `src/routes/settings/phone-access/` | Phone access over home network, tailnet or relay (desktop only): [product surfaces](agents/product-surfaces.md). |
 | `src/routes/` | `/api/shell/*`, `/api/app/[...path]`, `/api/events`, `/mcp`, `/setup`, health and owner data pages. |
 
 ## Invariants
@@ -71,9 +73,9 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   (the session handler sets it; routes and `dispatchTool` use `runAs`).
   `operationPermissions` only aliases the generated routes onto CRUD grants, a
   member role may hold those, so `assertOwner` is the rule.
-- **Approval gate.** A `<model>_delete` tool, REST `DELETE`, record delete, or
-  History's risky undo/clean up never runs: it becomes an `Approval`
-  (`pending_approval`, idempotent per identical pending action). Only
+- **Approval gate.** A `<model>_delete` tool, REST `DELETE`, record delete,
+  `app_restorebackup`, or History's risky undo/clean up never runs: it becomes
+  an `Approval` (`pending_approval`, idempotent per identical pending action). Only
   `decideApproval` passes the engine's `approved: true`, and it has exactly two
   callers: `Approval.decide` and `applyOwnBatch` (the owner's own Apply click,
   reachable only from the session route `POST /api/shell/changes/apply`);

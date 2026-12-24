@@ -13,6 +13,8 @@ export default createPackageConfig('smrt-desktop', {
     { name: 'profile', source: 'src/profile/index.ts' },
     // LAN listener for paired clients (smrt#6326). Node only; opt-in.
     { name: 'lan', source: 'src/lan/index.ts' },
+    // Outbound client of the access relay (smrt#6446). Node only; opt-in.
+    { name: 'remote', source: 'src/remote/index.ts' },
     // Idle-sleep leases, folder picker and wrapper-exit watch for the sidecar
     // (smrt#6421). Node only.
     { name: 'host', source: 'src/host/index.ts' },

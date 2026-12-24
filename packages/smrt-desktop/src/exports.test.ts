@@ -36,6 +36,7 @@ describe('the package subpaths', () => {
       './launcher',
       './profile',
       './lan',
+      './remote',
       './host',
       './package.json',
       './i18n/catalogs',
@@ -51,15 +52,16 @@ describe('the package subpaths', () => {
     });
   });
 
-  it('depends on app-runtime and connection tickets (never as peers) without importing them at the root', () => {
+  it('depends on app-runtime, connection tickets and the relay client (never as peers) without importing them at the root', () => {
     const manifest = JSON.parse(read('package.json'));
     expect(manifest.dependencies).toEqual({
+      '@happyvertical/smrt-access-relay': 'workspace:*',
       '@happyvertical/smrt-app-runtime': 'workspace:*',
       '@happyvertical/smrt-connection-ticket': 'workspace:*',
     });
     expect(manifest.peerDependencies).toBeUndefined();
     expect(read('src/index.ts')).not.toMatch(
-      /launcher|app-runtime|connection-ticket|\/lan\b|\/host\b/,
+      /launcher|app-runtime|connection-ticket|access-relay|\/lan\b|\/remote\b|\/host\b/,
     );
   });
 

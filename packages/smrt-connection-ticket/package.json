@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-connection-ticket",
-  "version": "0.80.4",
+  "version": "0.80.6",
   "description": "Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do",
   "author": "HappyVertical",
   "license": "MIT",
@@ -23,7 +23,8 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
     },
-    "./test-vectors/v1.json": "./test-vectors/v1.json"
+    "./test-vectors/v1.json": "./test-vectors/v1.json",
+    "./test-vectors/v2.json": "./test-vectors/v2.json"
   },
   "scripts": {
     "build": "vite build",

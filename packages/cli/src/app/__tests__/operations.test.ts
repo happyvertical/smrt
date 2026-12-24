@@ -1328,7 +1328,7 @@ describe('smrt app backup', () => {
       destination,
       encrypted: true,
       snapshot: {
-        format: 'hvsf-v1',
+        format: 'hvsf-v2',
         kind: 'data-root',
         generation: '1',
         sequence: '3',

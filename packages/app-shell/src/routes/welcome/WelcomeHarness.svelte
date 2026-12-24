@@ -2,6 +2,8 @@
 <script lang="ts">
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 import Page from './+page.svelte';
+
+const { data }: { data?: { hosted?: boolean } } = $props();
 </script>
 
-<ThemeProvider persist={false}><Page /></ThemeProvider>
+<ThemeProvider persist={false}><Page {data} /></ThemeProvider>

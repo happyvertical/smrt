@@ -6,8 +6,10 @@ import {
   isEnvPrefix,
   isLoopbackRoute,
   isPortablePath,
+  isRelayUrl,
   isSlug,
   isValidText,
+  vaultRelayOrigin,
 } from '../internal/grammar.js';
 import {
   hasClosedKeys,
@@ -16,6 +18,7 @@ import {
 } from '../internal/strict-json.js';
 import { type DisabledGroup, isPackagePattern } from './graph.js';
 import { readRegularText, type TreeFs } from './paths.js';
+import { isSecretName } from './prune.js';
 import type { AcknowledgedImport } from './scan-imports.js';
 import { BundleTreeError } from './tree-errors.js';
 
@@ -37,6 +40,8 @@ import { BundleTreeError } from './tree-errors.js';
  *   "exclude": [],
  *   "maxSizeMB": 350,
  *   "workerBundle": false,
+ *   "relay": { "url": "wss://relay.example/" },
+ *   "vault": { "url": "https://vault.example" },
  *   "nativeExceptions": [],
  *   "acknowledgedDynamicImports": []
  * }
@@ -213,6 +218,23 @@ export interface PrivateDocumentsPolicy {
   readonly routes: readonly string[];
 }
 
+/** The product's relay for phone access, handed to the app shell. */
+export interface ProductRelay {
+  /** The relay's own URL, for example `wss://relay.example/`. */
+  readonly url: string;
+  /**
+   * A private CA's certificate: a portable app-relative `.crt` or `.cer` path
+   * that is also listed in `runtimeFiles`.
+   */
+  readonly caFile?: string;
+}
+
+/** The product's vault backup relay, handed to the app shell. */
+export interface ProductVault {
+  /** The relay's origin, for example `https://vault.example`. */
+  readonly url: string;
+}
+
 /** Native window preference; unsupported platforms always remain opaque. */
 export interface ProductTheme {
   readonly preset?: string;
@@ -227,6 +249,10 @@ export interface ProductConfig {
   readonly appleFoundationModels?: boolean;
   readonly cloudOrigin?: string;
   readonly privateDocuments?: PrivateDocumentsPolicy;
+  /** Absent: the app shell is configured with no relay. */
+  readonly relay?: ProductRelay;
+  /** Absent: the app shell is configured with no vault backup. */
+  readonly vault?: ProductVault;
   readonly version: 1;
   readonly productId: string;
   readonly bundleId: string;
@@ -688,6 +714,41 @@ function parseCloudOrigin(value: unknown): string {
   return url.origin;
 }
 
+function parseRelay(value: unknown, runtimeFiles: unknown): ProductRelay {
+  if (
+    !isRecord(value) ||
+    !hasClosedKeys(value as Record<string, unknown>, ['url'], ['caFile'])
+  ) {
+    bad('relay');
+  }
+  const { url, caFile } = value as Record<string, unknown>;
+  if (!isRelayUrl(url)) bad('relay.url');
+  if (caFile === undefined) return { url: url as string };
+  if (
+    !isPortablePath(caFile) ||
+    !/\.(?:crt|cer)$/.test(caFile as string) ||
+    // A deny-listed name (a `.key` directory, say) would fail the bundle.
+    (caFile as string).split('/').some((name) => isSecretName(name, 'dir')) ||
+    !Array.isArray(runtimeFiles) ||
+    !runtimeFiles.includes(caFile)
+  ) {
+    bad('relay.caFile');
+  }
+  return { url: url as string, caFile: caFile as string };
+}
+
+function parseVault(value: unknown): ProductVault {
+  if (
+    !isRecord(value) ||
+    !hasClosedKeys(value as Record<string, unknown>, ['url'], [])
+  ) {
+    bad('vault');
+  }
+  const url = vaultRelayOrigin((value as Record<string, unknown>).url);
+  if (url === undefined) bad('vault.url');
+  return { url: url as string };
+}
+
 /**
  * Parse `smrt-desktop.json` text. Throws `BundleTreeError`:
  * `config_invalid_json`, `config_duplicate_keys`, `invalid_product_config`
@@ -722,6 +783,8 @@ export function parseProductConfig(text: string): ProductConfig {
         'appleFoundationModels',
         'cloudOrigin',
         'privateDocuments',
+        'relay',
+        'vault',
         'sidecar',
         'features',
         'exclude',
@@ -864,6 +927,10 @@ export function parseProductConfig(text: string): ProductConfig {
     ...(record.privateDocuments === undefined
       ? {}
       : { privateDocuments: parsePrivateDocuments(record.privateDocuments) }),
+    ...(record.relay === undefined
+      ? {}
+      : { relay: parseRelay(record.relay, record.runtimeFiles) }),
+    ...(record.vault === undefined ? {} : { vault: parseVault(record.vault) }),
     sidecar,
     features: parseFeatures(record.features),
     exclude,

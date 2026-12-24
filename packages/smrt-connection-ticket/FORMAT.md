@@ -1,4 +1,4 @@
-# Connection ticket format, version 1
+# Connection ticket format, versions 1 and 2
 
 A connection ticket tells a client where to connect, which key the endpoint
 there must hold, and what the client may do, until an expiry time. The issuer
@@ -6,8 +6,13 @@ signs it; the endpoint verifies it with the issuer's public key and cannot mint
 one. Transport is out of scope: the ticket travels over HTTPS, a WebSocket, a
 WebRTC data channel or a QR code alike.
 
-`test-vectors/v1.json` holds keys, tickets and expected results for every rule
-below. An implementation in another language should pass all of them.
+The versions differ in one claim, `ep`: version 1 names one endpoint, version 2
+an ordered list of them. Both are current. Issue version 2 when a client may need
+more than one way to reach the endpoint; a verifier accepts both.
+
+`test-vectors/v1.json` and `test-vectors/v2.json` hold keys, tickets and expected
+results for every rule below. An implementation in another language should pass
+all of them.
 
 ## Encoding
 
@@ -44,23 +49,24 @@ Exactly these members, in this order, with no whitespace:
 
 ```
 {"v":1,"iss":"…","sub":"…","aud":"…","ep":"…","pin":"…","scope":"…","iat":N,"exp":N,"jti":"…"}
+{"v":2,"iss":"…","sub":"…","aud":"…","ep":["…","…"],"pin":"…","scope":"…","iat":N,"exp":N,"jti":"…"}
 ```
 
 | Claim | Meaning |
 | --- | --- |
-| `v` | Format version, the number `1`. |
+| `v` | Format version, the number `1` or `2`. |
 | `iss` | The issuer: the id a verifier is configured to trust. |
 | `sub` | Whom it was issued to: a person, device or service id. |
 | `aud` | The endpoint it is for. An endpoint accepts only its own id. |
-| `ep` | Where to connect: an absolute URL in its WHATWG serialized form (`new URL(ep).href === ep`), with no user name, password or fragment (no `#` at all). Any scheme (`https`, `wss`, an application scheme). |
-| `pin` | SHA-256 of the endpoint key's DER SubjectPublicKeyInfo, base64url (32 bytes). |
+| `ep` | Where to connect. Version 1: one endpoint. Version 2: an array of 1 to 8 distinct endpoints, in the order a client tries them. An endpoint is an absolute URL in its WHATWG serialized form (`new URL(ep).href === ep`), with no user name, password or fragment (no `#` at all). Any scheme (`https`, `wss`, an application scheme); in version 2, `relay+` is reserved for [relay endpoints](#relay-endpoints). |
+| `pin` | SHA-256 of the endpoint key's DER SubjectPublicKeyInfo, base64url (32 bytes). One pin for all of `ep`: they are ways to reach one endpoint. |
 | `scope` | Space-separated scope tokens, distinct; may be empty. At most 64. |
 | `iat` | Issued at, integer seconds since the Unix epoch. |
 | `exp` | Expires at, integer seconds; greater than `iat`. |
 | `jti` | A unique id, so an endpoint can refuse a ticket it has seen. |
 
 `iss`, `sub`, `aud` and `jti` are 1–256 characters, scope tokens 1–128 and
-`ep` at most 2048, all drawn from visible ASCII except `"` and `\` (0x21,
+each endpoint at most 2048, all drawn from visible ASCII except `"` and `\` (0x21,
 0x23–0x5B, 0x5D–0x7E). With those characters a ticket's JSON has exactly one
 spelling in every language: no escapes, no Unicode normalization, no duplicate
 members, no number formats other than integers.
@@ -69,7 +75,28 @@ members, no number formats other than integers.
 values it parsed, byte for byte as above, and refuses the ticket unless both
 equal the decoded segments. This refuses duplicate members (which JSON parsers
 resolve differently), unknown members, reordered members, whitespace,
-`1.0` for `1`, and a future version.
+`1.0` for `1`, whitespace or `\/` in the endpoint list, a list in version 1, a
+string in version 2, and a future version.
+
+### Relay endpoints
+
+In version 2 an endpoint that begins with `relay+` is reached through a relay
+(`@happyvertical/smrt-access-relay`), and has exactly this form:
+
+```
+relay+<relay URL>v1/desktops/<desktop id>
+```
+
+- `<relay URL>` is a `wss:` URL that ends in `/`, has no query, and follows the
+  rules for `ep` **on its own**, without `relay+`: `new URL(url).href === url`.
+  URL parsers do not normalize the host and port of an unknown scheme, so
+  checking the whole string would accept two spellings.
+- `<desktop id>` is 32 bytes of base64url: the endpoint's id at that relay. It is
+  not the pin.
+
+Any other string that begins with `relay+` is refused (`malformed`). A client
+that cannot use relays skips the endpoint. List relays last, after every address
+that reaches the endpoint directly.
 
 ### Signature
 
@@ -103,13 +130,21 @@ it cannot be configured into something that signs.
 
 ## The client's side
 
-The client connects to `ep` and must establish that the endpoint holds the key
-`pin` names before it sends the ticket or anything else:
+The client connects to `ep`, for version 2 to each endpoint in order until one
+succeeds, and must establish that the endpoint holds the key `pin` names before
+it sends the ticket or anything else. An endpoint that does not answer, or
+answers with another key, is passed over for the next: away from home, a private
+address may belong to someone else's machine.
+
 
 - **TLS** (a LAN endpoint with a self-signed certificate): the pin is the
   certificate's key. Chain validation is replaced by the pin; the TLS
   handshake proves the endpoint holds the private key. A different machine at
   the same address presents another key and is refused.
+- **Relay**: the client opens a byte stream through the relay and runs TLS over
+  it as above. The pin is checked against the endpoint's certificate inside the
+  stream. The relay's own certificate is checked the ordinary way and says
+  nothing about the endpoint.
 - **Other transports**: the endpoint proves the pinned key at the application
   layer (it signs a challenge the client chose); the pin is computed the same
   way.

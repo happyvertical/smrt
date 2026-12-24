@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-harness",
-  "version": "0.80.4",
+  "version": "0.80.6",
   "description": "Principal-bound job orchestration, foreman and worker contracts",
   "author": "HappyVertical",
   "license": "MIT",

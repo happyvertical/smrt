@@ -353,8 +353,11 @@ app's `package.json` scripts are one-liners:
 | `smrt app doctor` | Secret-free findings (`invalid-runtime-profile`, `unsafe-local-bind`, `runtime-path-unavailable`, `migration-required`, …); exits 1 on any error (default operation) |
 | `smrt app open` | Open the app, or the pending onboarding launch file |
 | `smrt app backup [--encrypted] [destination]` | Local: copy the validated data root to a new private directory outside the checkout; `--encrypted` writes one encrypted snapshot file instead and needs a vault key provider, which the stock binary does not yet supply ([format](agents/encrypted-snapshots.md)); any other `-`/`--` option is refused rather than taken as a path. Refused on Windows for the local profile (`WindowsOperatorCopyUnsupportedError`) until the destination has custody |
-| `smrt app backup --encrypted --target <name>` / `smrt app backups targets\|list\|prune` | Local: store the encrypted snapshot on a configured local directory, your own Google Drive, or the vault relay (needs the `backup.vault` entitlement); retention per target; configuration holds no secrets and credentials come from an injected credential store ([targets](agents/backup-targets.md)) |
+| `smrt app backup --encrypted --target <name>` / `smrt app backups targets\|list\|prune\|status` | Local: store the encrypted snapshot on a configured local directory, your own Google Drive, or the vault relay (needs the `backup.vault` entitlement); retention per target; configuration holds no secrets and credentials come from an injected credential store ([targets](agents/backup-targets.md)). `status` shows the vault head's fingerprint, to compare on two devices, and checks the relay's history against this device's; it exits 1 when that needs attention |
 | `smrt app export [--encrypted] [path]` / `import <path>` | Logical, asset-aware bundle (carries the app shell's user app when present; refuses while a draft is open), optionally as an encrypted snapshot; import takes a plaintext bundle and requires an empty target (deployed: `SMRT_MAINTENANCE_MODE=true`). Local `export`/`import` are refused on Windows like `backup`; deployed ones are not |
+| `smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--expect-head <fingerprint>] [--accept-unverified-head] [--recover]` | Local: replace the data root with the vault account's latest snapshot; the replaced root is kept beside it. `--discard-local` is needed when this device wrote after its last backup, for example offline while another device took over ([recovering](agents/backup-targets.md)). A follower cannot restore while the primary holds a live lease (`lease_held`). A head that does not extend the history this device has seen is refused. On a new device pass the fingerprint another device shows as `--expect-head`; `--accept-unverified-head` continues although a newer snapshot is missing ([history checks](agents/encrypted-snapshots.md)) |
+| `smrt app vault-adopt --yes [--expect-head <fingerprint>] [--accept-unverified-head]` | Local: record the vault position of an install that has an account but no `vault-sync.json`, after authenticating the latest snapshot. Replaces nothing; local data counts as unpublished |
+| `smrt app prune [--keep <n>] [--older-than-days <d>] [--yes]` | Local: delete data roots that restores replaced. Without `--yes` it only lists them |
 | `smrt app migrate` | Establish local storage custody, then `smrt db:migrate`, under the operation lock |
 | `smrt app worker [task\|schedule]` | Deployed: imports `.smrt/runtime/register.js`, then runs the jobs runner until SIGTERM. The kind defaults to `task`; any other value is a usage error before anything starts |
 | `smrt app dev\|build\|vite [args]` | Run the app's installed Vite with `.env` loaded (shell wins); `build` validates `./mcp-apps` first |
@@ -381,8 +384,38 @@ the destination folder's ACL. Deployed profiles are not refused: a deployed
 and deployed `backup` is delegated to the operator. Unverified on a real
 Windows host until one green `windows-latest` run is recorded on smrt#4837.
 
-Success output is JSON on stdout; a failure is one JSON envelope on stderr with
-exit code 1 and never contains secret values. The same primitives (operation
+**Replaced data roots.** Each restore keeps the previous root as
+`.<name>.previous-*` beside the live one. It is a full plaintext copy, including
+the installation seed and local secrets, so treat it like the live data root.
+Nothing expires on its own; `prune` keeps the newest one and removes others set
+aside more than 30 days ago.
+
+Success output is JSON on stdout; a failure is one JSON envelope on stderr,
+never containing secret values, with exit code 1 unless it is a vault condition
+below. Vault failures carry the condition in `runtimeCode` (generated object
+commands print `{ "ok": false, "code": "must_restore_first" }`).
+
+| Exit | Code | Exit | Code |
+|---|---|---|---|
+| 20 | `must_restore_first` | 34 | `candidate_invalid` |
+| 21 | `lease_held` | 35 | `installation_mismatch` |
+| 22 | `publish_in_progress` | 36 | `location_retired` |
+| 23 | `lease_lost` | 37 | `custody_unusable` |
+| 24 | `vault_lease_lost` | 38 | `writer_lost` |
+| 25 | `account_superseded` | 39 | `revoked_device` |
+| 26 | `relay_error` | 40 | `rotation_pending` |
+| 30 | `vault_not_configured` | 41 | `generation_too_old` |
+| 31 | `local_writes_pending` | 42 | `account_state_unavailable` |
+| 32 | `no_snapshot` | 43 | `relay_inconsistent` |
+| 33 | `downgrade_refused` | 44 | `position_exists` |
+| 45 | `newer_snapshot_missing` | 48 | `chain_unverified` |
+| 46 | `chain_missing` | 49 | `head_mismatch` |
+| 47 | `chain_forked` | | |
+| 50 | `subscription_lapsed` | 53 | `account_mismatch` |
+| 51 | `retention_expired` | 54 | `position_unrecorded` |
+| 52 | `stale_sequence` | | |
+
+The same values are exported as `VAULT_EXIT_CODES`. The same primitives (operation
 lock, writer lease, state root, artifact-path custody, portability) are
 importable without side effects from `@happyvertical/smrt-cli/app`. Contract
 details: [agents/app-commands.md](agents/app-commands.md).

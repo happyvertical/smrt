@@ -21,13 +21,23 @@ service storing encrypted snapshot blobs per account. See
   entitled or operator-disabled stays `403`. Deletion is only the admin
   `lapse-sweep` (`sweepLapsedAccounts`), audited in the append-only
   `vault_relay_audit`; no device route deletes lapsed data. Do not slide the
-  recorded time.
+  recorded time. The sweep's delete is `removeLapsedSnapshots`: one transaction
+  that locks the lapse row and removes the snapshot rows. Chunk rows stay, named
+  by a fence row, until their object is deleted; `swept_at` is set only when
+  none is left.
 - **Security properties are single conditional SQL statements** in
   `metadata-store.ts` (quota reservation, high-water advance, publish, nonce
   insert), portable across SQLite and PostgreSQL. Do not split them into
   read-then-write. Counter drift may only over-count. The high-water advance
   also carries the `maxSequenceJump` bound; the admin reset is the only way
-  down.
+  down. Two decisions are transactions: supersession locks both account
+  rows and writes its audit record; the lapse sweep's delete locks the lapse row.
+- **Quota and limits** (#4819): the byte reservation credits only what
+  retention will prune after this publish; quota never overrides retention. `begin` resumes an identical pending upload. Per-account limits
+  apply after the signature check.
+- **Account handle** is an HMAC keyed by the configured `handleSecret`
+  (`VAULT_RELAY_HANDLE_SECRET`, `relay.accountHandle`); object keys depend on
+  it, so it is the same on every replica, never changed, logged or returned.
 - **Primary-writer lease** (#4805, `lease-store.ts`, `lease.ts`): one row per
   account; acquire, renew, release, revoke and the commit-time head advance
   are single conditional statements on it. Publishing needs the holder's

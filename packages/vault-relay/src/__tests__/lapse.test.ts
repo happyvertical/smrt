@@ -6,7 +6,7 @@
  */
 import { readdir } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { accountHandle } from '../encoding.js';
+import { type LapseRecord, VaultRelayStore } from '../metadata-store.js';
 import type { VaultRelayEntitlements } from '../relay.js';
 import {
   adminRequest,
@@ -28,6 +28,21 @@ const UUID = '00000000-0000-4000-8000-000000000000';
 let h: Harness;
 let enabled: Set<string>;
 let disabledByOperator: Set<string>;
+/** Runs on every entitlement lookup of the sweep or a request. */
+let onAsk: ((account: string) => void) | undefined;
+/** Runs right before the store removes a lapsed account's snapshots. */
+let beforeRemoval: ((lapse: LapseRecord) => Promise<void>) | undefined;
+/** Object deletes for which this returns true are refused by the store. */
+let refuseDelete: ((key: string) => boolean) | undefined;
+
+class RacingStore extends VaultRelayStore {
+  override async removeLapsedSnapshots(
+    ...args: Parameters<VaultRelayStore['removeLapsedSnapshots']>
+  ) {
+    await beforeRemoval?.(args[0] as LapseRecord);
+    return super.removeLapsedSnapshots(...args);
+  }
+}
 const devices: Record<string, TestDevice> = {};
 
 function entitlements(): VaultRelayEntitlements {
@@ -37,6 +52,7 @@ function entitlements(): VaultRelayEntitlements {
     resolver: {
       findGrantingPlan: base.resolver.findGrantingPlan,
       async explain(key, context) {
+        onAsk?.(context?.tenantId ?? '');
         if (context?.tenantId && disabledByOperator.has(context.tenantId)) {
           return { enabled: false, decidedBy: 'tenant_override' };
         }
@@ -49,8 +65,21 @@ function entitlements(): VaultRelayEntitlements {
 async function setup(accounts: string[], policyDays?: number): Promise<void> {
   enabled = new Set(accounts);
   disabledByOperator = new Set();
+  onAsk = undefined;
+  beforeRemoval = undefined;
+  refuseDelete = undefined;
   h = await createHarness({
     entitlements: entitlements(),
+    createStore: (db) => new RacingStore(db),
+    wrapObjects: (store) => ({
+      put: (key, data) => store.put(key, data),
+      get: (key) => store.get(key),
+      check: () => store.check(),
+      async delete(key) {
+        if (refuseDelete?.(key)) throw new Error('refused');
+        await store.delete(key);
+      },
+    }),
     policy: {
       ...DEFAULT_POLICY,
       retention: {
@@ -327,18 +356,17 @@ describe('lapse sweep', () => {
     const result = await sweep({ dryRun: true });
     expect(result.dryRun).toBe(true);
     expect(result.swept.map((entry) => entry.account).sort()).toEqual(
-      [accountHandle('acct-old'), accountHandle('acct-old2')].sort(),
+      [
+        await h.relay.accountHandle('acct-old'),
+        await h.relay.accountHandle('acct-old2'),
+      ].sort(),
     );
     expect(result.swept[0]).toMatchObject({ snapshots: 2, bytes: 16 });
     expect(await listObjects()).toBe(before);
     expect(await h.relay.operatorView('acct-old')).toMatchObject({
       snapshots: [{}, {}],
     });
-    expect(
-      await new (await import('../metadata-store.js')).VaultRelayStore(
-        h.db,
-      ).listAudit(10),
-    ).toEqual([]);
+    expect(await new VaultRelayStore(h.db).listAudit(10)).toEqual([]);
   });
 
   it('deletes only lapsed accounts past the window, with an audit trail', async () => {
@@ -347,7 +375,7 @@ describe('lapse sweep', () => {
     const skipped = Object.fromEntries(
       result.skipped.map((entry) => [entry.account, entry.reason]),
     );
-    expect(skipped[accountHandle('acct-back')]).toBe('entitled');
+    expect(skipped[await h.relay.accountHandle('acct-back')]).toBe('entitled');
 
     for (const account of ['acct-old', 'acct-old2']) {
       const view = await h.relay.operatorView(account);
@@ -360,7 +388,6 @@ describe('lapse sweep', () => {
     }
     expect(await listObjects()).toBe(6);
 
-    const { VaultRelayStore } = await import('../metadata-store.js');
     const audit = await new VaultRelayStore(h.db).listAudit(20);
     expect(audit).toHaveLength(4);
     const completed = audit.filter(
@@ -384,9 +411,175 @@ describe('lapse sweep', () => {
     expect((await call('acct-back', 'GET', '/v1/snapshots')).status).toBe(200);
   });
 
+  describe('a renewal between the check and the delete', () => {
+    async function expectKept(reason: string) {
+      const handle = await h.relay.accountHandle('acct-old');
+      const before = await listObjects();
+      enabled.add('acct-old2'); // Only acct-old is still due.
+      const result = await sweep();
+      expect(result.swept).toEqual([]);
+      expect(result.failed).toEqual([]);
+      expect(result.skipped).toContainEqual({ account: handle, reason });
+      expect(await listObjects()).toBe(before);
+      const view = await h.relay.operatorView('acct-old');
+      expect(view.snapshots).toHaveLength(2);
+      expect(view.usage).toMatchObject({ usedBytes: 16, usedSnapshots: 2 });
+      const audit = await new VaultRelayStore(h.db).listAudit(10);
+      expect(audit.map((entry) => entry.action).sort()).toEqual([
+        'lapse_sweep_cancelled',
+        'lapse_sweep_started',
+      ]);
+      enabled.add('acct-old');
+      expect(
+        (await call('acct-old', 'GET', '/v1/snapshots/2/chunks/0')).status,
+      ).toBe(200);
+    }
+
+    it('keeps everything when the entitlement answers granted the second time', async () => {
+      let asked = 0;
+      onAsk = (account) => {
+        if (account !== 'acct-old') return;
+        asked += 1;
+        if (asked === 2) enabled.add('acct-old');
+      };
+      await expectKept('entitled');
+      expect((await h.relay.operatorView('acct-old')).lapsedAt).toBeNull();
+    });
+
+    it('keeps everything when the lapse is cleared meanwhile', async () => {
+      beforeRemoval = async ({ accountId }) => {
+        await new VaultRelayStore(h.db).clearLapse(accountId);
+      };
+      await expectKept('lapse_cleared');
+    });
+
+    it('keeps everything when a request clears the lapse inside the transaction', async () => {
+      // SQLite has one connection: a request can run between two statements.
+      const transaction = h.db.transaction?.bind(h.db);
+      h.db.transaction = ((work: (tx: typeof h.db) => Promise<unknown>) =>
+        transaction?.((tx) =>
+          work(
+            new Proxy(tx, {
+              get(target, name) {
+                if (name !== 'query') return Reflect.get(target, name);
+                return async (sql: string, ...values: unknown[]) => {
+                  const result = await target.query(sql, ...values);
+                  if (sql.startsWith('UPDATE vault_relay_lapses'))
+                    await new VaultRelayStore(target).clearLapse('acct-old');
+                  return result;
+                };
+              },
+            }),
+          ),
+        )) as typeof h.db.transaction;
+      await expectKept('lapse_cleared');
+    });
+
+    it('keeps everything when the lapse is a newer one', async () => {
+      beforeRemoval = async ({ accountId }) => {
+        const store = new VaultRelayStore(h.db);
+        await store.clearLapse(accountId);
+        await store.recordLapse(accountId, h.clock.now);
+      };
+      await expectKept('lapse_cleared');
+    });
+  });
+
+  describe('an object the store refuses to delete', () => {
+    const swept = async (account: string) =>
+      (await new VaultRelayStore(h.db).getLapse(account))?.sweptAt;
+
+    it('leaves the account un-swept and reported until a later sweep deletes it', async () => {
+      const handle = await h.relay.accountHandle('acct-old');
+      let left = 1;
+      refuseDelete = (key) => key.includes(handle) && left-- > 0;
+      const first = await sweep();
+      expect(first.failed).toEqual([{ account: handle, objects: 1 }]);
+      expect(first.swept.map((entry) => entry.account)).toEqual([
+        await h.relay.accountHandle('acct-old2'),
+      ]);
+      expect(await swept('acct-old')).toBeNull();
+      expect(await listObjects()).toBe(7);
+      expect((await call('acct-old', 'GET', '/v1/snapshots')).status).toBe(410);
+
+      const dry = await sweep({ dryRun: true });
+      expect(dry.failed).toEqual([{ account: handle, objects: 1 }]);
+      expect(await listObjects()).toBe(7);
+
+      const second = await sweep();
+      expect(second.failed).toEqual([]);
+      expect(second.swept).toMatchObject([{ account: handle, snapshots: 0 }]);
+      expect(await swept('acct-old')).toBe(h.clock.now);
+      expect(await listObjects()).toBe(6);
+      const fences = await h.db.query(
+        'SELECT upload_id FROM vault_relay_upload_fences',
+      );
+      expect(fences.rows).toEqual([]);
+      const chunks = await h.db.query(
+        'SELECT upload_id FROM vault_relay_chunks',
+      );
+      expect(chunks.rows).toHaveLength(6);
+      const actions = (await new VaultRelayStore(h.db).listAudit(20))
+        .filter((entry) => entry.accountHandle === handle)
+        .map((entry) => entry.action);
+      expect(actions.sort()).toEqual([
+        'lapse_sweep_completed',
+        'lapse_sweep_incomplete',
+        'lapse_sweep_started',
+      ]);
+      expect((await sweep()).swept).toEqual([]);
+    });
+
+    it('does not hold up the other accounts', async () => {
+      const handle = await h.relay.accountHandle('acct-old');
+      refuseDelete = (key) => key.includes(handle);
+      await sweep({ limit: 1 });
+      await sweep({ limit: 1 });
+      await sweep({ limit: 1 });
+      expect(await swept('acct-old')).toBeNull();
+      expect(await swept('acct-old2')).toBe(h.clock.now);
+    });
+
+    it('is still deleted when the account is renewed, and nothing newer is', async () => {
+      const handle = await h.relay.accountHandle('acct-old');
+      refuseDelete = (key) => key.includes(handle);
+      await sweep();
+      refuseDelete = undefined;
+      enabled.add('acct-old');
+      expect((await call('acct-old', 'GET', '/v1/snapshots')).status).toBe(200);
+      await upload('acct-old', 3);
+      const run = await sweep();
+      expect(run.failed).toEqual([]);
+      expect(run.swept).toEqual([]);
+      expect(await listObjects()).toBe(7);
+      expect(
+        (await call('acct-old', 'GET', '/v1/snapshots/3/chunks/0')).status,
+      ).toBe(200);
+    });
+  });
+
+  it('clears a lapse whose renewal no device reported, so a later one gets a full window', async () => {
+    // acct-in lapsed inside the window; it renews, but no device calls.
+    enabled.add('acct-in');
+    const dry = await sweep({ dryRun: true, limit: 100 });
+    expect(dry.cleared).toBe(1);
+    expect((await h.relay.operatorView('acct-in')).lapsedAt).not.toBeNull();
+    const run = await sweep({ limit: 100 });
+    expect(run.cleared).toBe(1);
+    expect((await h.relay.operatorView('acct-in')).lapsedAt).toBeNull();
+
+    h.clock.now += (WINDOW_DAYS + 1) * DAY;
+    lapse('acct-in');
+    const later = await sweep({ limit: 100 });
+    expect(later.swept).toEqual([]);
+    expect((await h.relay.operatorView('acct-in')).snapshots).toHaveLength(2);
+    expect((await h.relay.operatorView('acct-in')).lapsedAt).toBe(
+      new Date(h.clock.now).toISOString(),
+    );
+  });
+
   it('is idempotent and never re-audits a swept account', async () => {
     await sweep();
-    const { VaultRelayStore } = await import('../metadata-store.js');
     const second = await sweep();
     expect(second.swept).toEqual([]);
     expect(await new VaultRelayStore(h.db).listAudit(20)).toHaveLength(4);
@@ -405,7 +598,10 @@ describe('lapse sweep', () => {
     }
     expect(runs).toBeGreaterThan(1);
     expect(swept.sort()).toEqual(
-      [accountHandle('acct-old'), accountHandle('acct-old2')].sort(),
+      [
+        await h.relay.accountHandle('acct-old'),
+        await h.relay.accountHandle('acct-old2'),
+      ].sort(),
     );
   });
 
@@ -422,7 +618,7 @@ describe('lapse sweep', () => {
     h.clock.now += (WINDOW_DAYS + 1) * DAY;
     const later = await sweep();
     expect(later.swept.map((entry) => entry.account)).toContain(
-      accountHandle('acct-ok'),
+      await h.relay.accountHandle('acct-ok'),
     );
   });
 

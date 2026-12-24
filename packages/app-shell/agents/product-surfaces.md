@@ -1,7 +1,7 @@
-# Attention, Help and product accent
+# Attention, Help, backup, phone access and product accent
 
-Three product-facing surfaces of the shell. Their user-facing contracts are in the
-README ("Needs your attention", "Help and `manual_search`", "Product accent").
+Four product-facing surfaces of the shell. Their user-facing contracts are in the
+README ("Needs your attention", "Help and `manual_search`", "Phone access", "Product accent").
 
 ## Attention (`@happyvertical/smrt-attention`)
 
@@ -66,6 +66,82 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   ownership. The assistant and workbook-planning tool catalogs omit these
   tools. Layout passes a saved density ahead of localStorage in both
   `themeScript` and `AppShell`; legacy rows retain the browser fallback.
+
+## Backup (`@happyvertical/smrt-cli/app`, #6445)
+
+- `src/lib/server/backup.ts` owns the owner's choice, the schedule, the code
+  step and the operations the routes and MCP tools share. Snapshot format,
+  targets, retention and every restore refusal are the CLI's: never copy or
+  relax one here. Contracts: README "Backup".
+- `backup-copy.ts` makes the private copy a backup reads. Each open database is
+  written by the connection that owns it (`VACUUM INTO`, `AppHost.copyDatabase`);
+  **never open a live database file with a second SQLite library**.
+- `backup-restore.ts`: a running app never replaces its own data.
+  `prepareRestore` leaves a checked request without secrets;
+  `settlePendingRestore` acts on it in `hooks.server.ts` **before**
+  `runtime.ready()`, never rejects, and is skipped for operator commands.
+  Nothing slow may be added there: the desktop's health probe gives up after
+  60 s, which is why the vault's snapshot is downloaded beforehand.
+- Settings and results are `backup-settings.json` (0600) in the **state root**,
+  not the data root: a restore must not replace them.
+- **Never log, store or return a recovery code** except from
+  `POST /api/shell/backup/code`. No MCP tool takes or makes one, and the tools
+  are in `ASSISTANT_DENIED_TOOLS`. `app_restorebackup` becomes a
+  `restore-backup` Approval; only `decideApproval` and the owner's own route
+  call `prepareRestore`.
+- No backup runs before the code was confirmed; vault account records are
+  published only then.
+- `vault-follow.ts` (#4810): the runtime's `vaultWriter` at the start of the
+  app, and `followChosenVault` for a vault chosen while it runs (another account
+  than the one already followed waits for the next start). The runtime's gate
+  covers this process's registry only; the person's app runs in a worker, so
+  its engine asks `admitAppWrite` through `HostOptions.admitWrite`, which runs
+  the gate's own step (`runtime.admitVaultWrite()`), including its wait of at
+  most 3 seconds for the relay's first answer. Only an answer of the relay (or
+  joining an account that has data) makes the app read-only, and only while
+  the vault is the target: `leaveVault` runs for every other choice, and
+  `vaultWriterConnection` answers `null` at the start, so app-runtime forgets
+  the refusal (its README, "Leaving the vault"). `BackupState.vault` is set
+  whenever writes are refused, whatever the target. Both refuse
+  with `VaultWriteRefusedError` (409 `must_restore_first`). Not gated: reads,
+  the private draft copy, repairs when the app opens, sign-in, and backup and
+  restore settings (files). Screens use `VaultWriterStatus.writable`, never
+  `state`.
+
+## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
+
+- `src/lib/server/phone-access.ts` owns the owner's choice, start and stop, the
+  entitlement read, the routes' and the MCP tools' shared operations. The
+  listener, identity, tickets and paired phones are the library's. Contracts:
+  README "Phone access".
+- Only the build's entry has adapter-node's handler: `tools/embed-entry.js`
+  passes it to `servePhones` through the embed slot, for `./start` and `./embed`
+  alike, unawaited. Every failure becomes `problem`; nothing here may reject
+  into startup. `stopWork` in `hooks.server.ts` stops it. Under `vite dev` there
+  is no handler and `available` is false.
+- State is `<data root>/lan/phone-access.json` (0600, replaced whole) beside the
+  library's identity and phone list. It must be readable at start, before any
+  sign-in, so it is not a preference.
+- The entitlement comes from the registered grant source, not `FeatureResolver`:
+  the desktop database has no feature tables. The last answer is saved and
+  stands while a lookup fails.
+- **Never log, store or return a pairing ticket** except from
+  `POST /api/shell/phone-access/ticket`. No MCP tool makes one, and the tools
+  are in `ASSISTANT_DENIED_TOOLS`.
+- A phone reaches `/api/mobile/` only. Every route added there is reachable by
+  any paired phone and must go through `phoneRoute` (`phone-sessions.ts`), which
+  is a 404 for a request the phone listener did not pass on. Add it to
+  `.gitignore` as authored, and to the pins in `phone-access.test.ts` (walks all
+  routes) and `invariants.test.ts`.
+- `phone-sessions.ts` maps a paired phone to a session of the one owner
+  (`authMethod: 'mobile'`, lifetime `'never'`). The id stays in memory; sessions
+  an earlier process left are ended before the first use. It is the owner's full
+  authority, so `refusePhoneSessionCookie` must stay right after
+  `runtime.handle`: without it the id works as a cookie on every route.
+- `runtime.handle` reads sessions from cookies only, and the listener removes a
+  phone's cookies: `event.locals` is anonymous on a phone's request. A new
+  mobile route uses the contract's `guard`, never `ownerOf(event)`.
+- `src/lib/ui/qr.ts` draws the code; the ticket is never sent anywhere to be drawn.
 
 ## Product accent
 

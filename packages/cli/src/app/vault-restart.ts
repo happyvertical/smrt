@@ -41,10 +41,14 @@
  * The caller holds the operation lock, as `switchVaultAccount` requires.
  */
 
+import { rmSync } from 'node:fs';
+import { join } from 'node:path';
 import {
+  readPrivateFileBounded,
   readVaultSyncRecord,
   type SwitchVaultAccountOptions,
   switchVaultAccount,
+  writePrivateFileAtomicSync,
 } from '@happyvertical/smrt-app-runtime';
 import type {
   VaultKeyLifecycle,
@@ -52,6 +56,77 @@ import type {
   VaultRotationResult,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
 import { redactSecrets } from './errors.js';
+
+/** Marker of a backup still owed after a key change (#4834). */
+export const VAULT_BACKUP_OWED_FILE = 'vault-backup-owed.json';
+
+function recordBackupOwed(stateRoot: string, publishOwed: boolean): void {
+  writePrivateFileAtomicSync(
+    join(stateRoot, VAULT_BACKUP_OWED_FILE),
+    `${JSON.stringify({ schemaVersion: 1, publishOwed })}\n`,
+  );
+}
+
+function clearBackupOwed(stateRoot: string): void {
+  rmSync(join(stateRoot, VAULT_BACKUP_OWED_FILE), { force: true });
+}
+
+/**
+ * What is still owed after a key change, or `null`. An unreadable marker
+ * counts as owed in full: an extra backup is harmless, a missing one is not.
+ */
+export async function readVaultBackupOwed(
+  stateRoot: string,
+): Promise<{ publishOwed: boolean } | null> {
+  try {
+    const bytes = await readPrivateFileBounded(
+      join(stateRoot, VAULT_BACKUP_OWED_FILE),
+      1024,
+    );
+    if (!bytes) return null;
+    const value = JSON.parse(Buffer.from(bytes).toString('utf8')) as {
+      publishOwed?: unknown;
+    };
+    return { publishOwed: value.publishOwed !== false };
+  } catch {
+    return { publishOwed: true };
+  }
+}
+
+export interface ResumeVaultBackupOptions {
+  /** Private state root that holds the marker. */
+  stateRoot: string;
+  /**
+   * Publish this account's current head, records and device grants again.
+   * Idempotent. Needed only when publishing the rotation itself failed.
+   */
+  publish(): Promise<void>;
+  /** Back up now under the host's normal path. */
+  backup(): Promise<void>;
+}
+
+/**
+ * Finish the backup a rotation or restart still owes. Unattended and safe to
+ * call at every start and on a timer: it does nothing when nothing is owed,
+ * never prompts and never throws.
+ */
+export async function resumeOwedVaultBackup(
+  options: ResumeVaultBackupOptions,
+): Promise<'none-owed' | 'done' | 'failed'> {
+  const owed = await readVaultBackupOwed(options.stateRoot);
+  if (!owed) return 'none-owed';
+  try {
+    if (owed.publishOwed) {
+      await options.publish();
+      recordBackupOwed(options.stateRoot, false);
+    }
+    await options.backup();
+    clearBackupOwed(options.stateRoot);
+    return 'done';
+  } catch {
+    return 'failed';
+  }
+}
 
 /** The host's trusted configuration for the account this location follows. */
 export interface VaultHostConfig {
@@ -419,6 +494,7 @@ export async function restartVault(
 
   const after = await inspectVaultRestart(options).catch(() => before);
   if (failed === undefined) {
+    clearBackupOwed(options.stateRoot);
     return report(
       resumed ? 'resumed' : 'complete',
       after.stores,
@@ -428,6 +504,7 @@ export async function restartVault(
     );
   }
   if (failedStep === 'backup') {
+    recordBackupOwed(options.stateRoot, false);
     return report(
       'backup_failed',
       after.stores,
@@ -457,6 +534,8 @@ export interface VaultRotationReport {
 }
 
 export interface VaultRotationOptions {
+  /** Private state root: a backup not yet taken is recorded there. */
+  stateRoot: string;
   lifecycle: Pick<VaultKeyLifecycle, 'rotate'>;
   recoverySecret: string;
   newRecoverySecret?: string;
@@ -490,6 +569,8 @@ export async function rotateVaultKeys(
       ? {}
       : { newRecoverySecret: options.newRecoverySecret }),
   });
+  // Recorded before anything can fail, so a crash from here on still resumes.
+  recordBackupOwed(options.stateRoot, true);
   const generation = rotation.generation.toString();
   const result = (
     state: VaultRotationState,
@@ -506,6 +587,7 @@ export async function rotateVaultKeys(
   });
   try {
     await options.publish(rotation);
+    recordBackupOwed(options.stateRoot, false);
   } catch (error) {
     return result(
       'publish_failed',
@@ -524,6 +606,7 @@ export async function rotateVaultKeys(
       failureOf(error, secrets),
     );
   }
+  clearBackupOwed(options.stateRoot);
   return result(
     'complete',
     'done',

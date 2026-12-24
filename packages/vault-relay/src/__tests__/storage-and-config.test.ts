@@ -14,9 +14,15 @@ import {
   FilesObjectStore,
   FilesystemObjectStore,
 } from '../object-store.js';
-import { loadServerConfig } from '../server.js';
+import {
+  loadDatabaseConfig,
+  loadServerConfig,
+  startVaultRelayServer,
+  VaultRelayConfigError,
+} from '../server.js';
 import {
   createHarness,
+  HANDLE_SECRET,
   type Harness,
   leaseToken,
   newDevice,
@@ -29,7 +35,7 @@ const OBJECT = '0123456789abcdef0123456789abcdef';
 
 describe('object keys', () => {
   it('derives keys only from the account hash, upload id, index, and attempt id', () => {
-    const handle = accountHandle('acct-a');
+    const handle = accountHandle('acct-a', HANDLE_SECRET);
     expect(chunkObjectKey(handle, UPLOAD, 7, OBJECT)).toBe(
       `v1/${handle}/${UPLOAD}/7.${OBJECT}`,
     );
@@ -54,10 +60,10 @@ describe('object keys', () => {
   it('rejects path segments in identifiers before they reach a key', () => {
     expect(() => chunkObjectKey('../../x', UPLOAD, 0, OBJECT)).toThrow();
     expect(() =>
-      chunkObjectKey(accountHandle('a'), '../x', 0, OBJECT),
+      chunkObjectKey(accountHandle('a', HANDLE_SECRET), '../x', 0, OBJECT),
     ).toThrow();
     expect(() =>
-      chunkObjectKey(accountHandle('a'), UPLOAD, 0, '../x'),
+      chunkObjectKey(accountHandle('a', HANDLE_SECRET), UPLOAD, 0, '../x'),
     ).toThrow();
   });
 });
@@ -73,7 +79,12 @@ describe('FilesystemObjectStore', () => {
 
   it('writes atomically, reads back, and deletes', async () => {
     const store = new FilesystemObjectStore(root);
-    const key = chunkObjectKey(accountHandle('a'), UPLOAD, 0, OBJECT);
+    const key = chunkObjectKey(
+      accountHandle('a', HANDLE_SECRET),
+      UPLOAD,
+      0,
+      OBJECT,
+    );
     const data = new Uint8Array(randomBytes(1000));
     await store.put(key, data);
     expect(Buffer.from((await store.get(key)) ?? [])).toEqual(
@@ -123,7 +134,12 @@ describe('FilesObjectStore (S3 adapter)', () => {
   it('stores bytes under the validated key and maps missing objects to null', async () => {
     const { objects, fs } = fakeFilesystem();
     const store = new FilesObjectStore(fs);
-    const key = chunkObjectKey(accountHandle('a'), UPLOAD, 3, OBJECT);
+    const key = chunkObjectKey(
+      accountHandle('a', HANDLE_SECRET),
+      UPLOAD,
+      3,
+      OBJECT,
+    );
     await store.put(key, new Uint8Array([1, 2, 3]));
     expect([...objects.keys()]).toEqual([key]);
     expect([...((await store.get(key)) ?? [])]).toEqual([1, 2, 3]);
@@ -169,6 +185,7 @@ describe('policy and environment configuration', () => {
     VAULT_RELAY_QUOTA_MAX_SNAPSHOTS: '5',
     VAULT_RELAY_RETENTION_KEEP_LAST: '3',
     VAULT_RELAY_RETENTION_KEEP_WITHIN_DAYS: '30',
+    VAULT_RELAY_HANDLE_SECRET: HANDLE_SECRET,
   };
 
   it('bounds the sequence step by default and reads an override', () => {
@@ -233,10 +250,37 @@ describe('policy and environment configuration', () => {
     'VAULT_RELAY_S3_BUCKET',
     'VAULT_RELAY_DATABASE_URL',
     'VAULT_RELAY_ENTITLEMENTS_DATABASE_URL',
+    'VAULT_RELAY_HANDLE_SECRET',
   ])('has no default for the owner input %s', (name) => {
     const partial: Record<string, string | undefined> = { ...env };
     delete partial[name];
     expect(() => loadServerConfig(partial)).toThrow(`${name} is required`);
+  });
+
+  it.each([
+    ['short', 'Zq7-Lm2_Vx9'],
+    ['one byte short', 'abcdefghij0123456789ABCDEFGHIJk'],
+    ['padded with spaces', `abcdefgh01234567${' '.repeat(40)}`],
+    ['a repeated filler', 'x'.repeat(64)],
+  ])('refuses a handle secret that is %s', async (_name, secret) => {
+    const load = () =>
+      loadServerConfig({ ...env, VAULT_RELAY_HANDLE_SECRET: secret });
+    expect(load).toThrow(VaultRelayConfigError);
+    expect(load).toThrow('VAULT_RELAY_HANDLE_SECRET');
+    expect(load).not.toThrow(secret.trim());
+    await expect(createHarness({ handleSecret: secret })).rejects.toThrow(
+      'account handle secret',
+    );
+  });
+
+  it('starts nothing without a usable handle secret', async () => {
+    await expect(
+      startVaultRelayServer({ ...loadServerConfig(env), handleSecret: '' }),
+    ).rejects.toThrow('VAULT_RELAY_HANDLE_SECRET');
+    // The migration job is given the database URL only.
+    expect(
+      loadDatabaseConfig({ VAULT_RELAY_DATABASE_URL: 'postgres://db/relay' }),
+    ).not.toHaveProperty('handleSecret');
   });
 
   it('never echoes a configured value in an error', () => {

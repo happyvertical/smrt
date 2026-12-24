@@ -558,6 +558,27 @@ it('hosted: no Import data card (the desktop’s workbook import is refused ther
   expect(document.body.textContent).not.toContain('Import data');
 });
 
+it.each([
+  [false, true],
+  [true, false],
+])('step 1 offers a restore on the desktop only (hosted %s, #6445)', async (hosted, offered) => {
+  page.url = new URL('http://localhost/welcome');
+  vi.stubGlobal('fetch', stub());
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+  component = mount(WelcomeHarness, {
+    target: document.body,
+    props: { data: { hosted } },
+  });
+  await settle();
+  expect(document.querySelector('a[href="/settings/backup"]') !== null).toBe(
+    offered,
+  );
+});
+
 it('step 1 is the look picker with a preselected default: Continue from first load, never Skip, and the stepper moves between steps', async () => {
   page.url = new URL('http://localhost/welcome');
   vi.stubGlobal(

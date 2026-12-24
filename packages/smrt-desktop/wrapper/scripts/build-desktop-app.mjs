@@ -143,6 +143,10 @@ export function registryConfig(storageDir) {
     "  '**':",
     '    access: $all',
     '    proxy: npmjs',
+    // A publish carries the tarball base64-encoded in its JSON body; the
+    // default limit (10mb) refuses a package of about 7.5 MB, which the app
+    // shell has passed. The registry is loopback-only and lives for this run.
+    'max_body_size: 100mb',
     'log: { type: stdout, format: pretty, level: warn }',
     '',
   ].join('\n');

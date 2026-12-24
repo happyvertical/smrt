@@ -18,6 +18,9 @@ export const L = defineMessages({
   'features.standard.app_methods.label': 'App method code',
   'features.standard.app_methods.description':
     'Run app-authored method code in a hosted app. Formulas do not need it.',
+  'features.standard.remote_access.label': 'Phone access away from home',
+  'features.standard.remote_access.description':
+    'Reach the desktop app from a phone through a relay.',
   'features.ui.enable': 'Enable',
   'features.ui.disable': 'Disable',
   'features.ui.tenant': 'Tenant',
@@ -79,5 +82,11 @@ export const standardFeatureCopy: Record<
       'Run app-authored method code in a hosted app. Formulas do not need it.',
     labelKey: 'features.standard.app_methods.label',
     descriptionKey: 'features.standard.app_methods.description',
+  },
+  'remote.access': {
+    label: 'Phone access away from home',
+    description: 'Reach the desktop app from a phone through a relay.',
+    labelKey: 'features.standard.remote_access.label',
+    descriptionKey: 'features.standard.remote_access.description',
   },
 };

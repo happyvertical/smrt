@@ -1,6 +1,12 @@
 {
   "compilerOptions": {
     "paths": {
+      "@happyvertical/smrt-access-relay": [
+        "./packages/access-relay/src/index.ts"
+      ],
+      "@happyvertical/smrt-access-relay/client": [
+        "./packages/access-relay/src/client.ts"
+      ],
       "@happyvertical/smrt-ads": [
         "./packages/ads/src/index.ts"
       ],
@@ -153,6 +159,9 @@
       ],
       "@happyvertical/smrt-app-shell/shutdown": [
         "./packages/app-shell/src/lib/server/shutdown.ts"
+      ],
+      "@happyvertical/smrt-app-shell/vault-backup": [
+        "./packages/app-shell/src/lib/server/vault-backup-host.ts"
       ],
       "@happyvertical/smrt-app-shell/worker-bundle-recipe": [
         "./packages/app-shell/src/engine/worker-bundle-recipe.ts"
@@ -543,6 +552,9 @@
       ],
       "@happyvertical/smrt-desktop/profile": [
         "./packages/smrt-desktop/src/profile/index.ts"
+      ],
+      "@happyvertical/smrt-desktop/remote": [
+        "./packages/smrt-desktop/src/remote/index.ts"
       ],
       "@happyvertical/smrt-dev-mcp": [
         "./packages/smrt-dev-mcp/src/index.ts"
