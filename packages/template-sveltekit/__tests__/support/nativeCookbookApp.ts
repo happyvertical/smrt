@@ -146,11 +146,13 @@ export async function application(
     >[0]['managedLocalModel'];
     /** Document intake seams: clock, extraction adapter, maintenance interval. */
     intake?: Parameters<typeof createCookbookApplication>[0]['intake'];
+    /** The same app on another computer has the same id. */
+    appId?: string;
   } = {},
 ) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
     data;
-  const appId = `workbook-${randomUUID()}`;
+  const appId = options.appId ?? `workbook-${randomUUID()}`;
   let release: (() => void) | undefined;
   let session: string | undefined;
   let host: Host;

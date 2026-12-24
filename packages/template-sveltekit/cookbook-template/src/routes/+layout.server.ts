@@ -12,7 +12,7 @@ export const load: LayoutServerLoad = async (event) => {
   if (
     data.onboarding &&
     !data.onboarding.completed &&
-    !['/onboarding', '/settings/inference', ...(workbookAvailable ? ['/workbook'] : [])].includes(event.url.pathname)
+    !['/onboarding', '/settings/inference', '/settings/backup', ...(workbookAvailable ? ['/workbook'] : [])].includes(event.url.pathname)
   )
     redirect(303, '/onboarding');
   return {
