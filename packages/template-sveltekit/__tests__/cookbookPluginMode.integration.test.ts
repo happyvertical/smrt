@@ -642,6 +642,10 @@ it.each([
   expect(await tasks.get((rows[0] as PluginMember).taskId!)).toMatchObject({
     title: 'First task',
   });
+  await call('members_update', { id, title: 'Changed task' });
+  expect(await tasks.get((rows[0] as PluginMember).taskId!)).toMatchObject({
+    title: 'Changed task',
+  });
   const deletion = vi.spyOn(PluginMember.prototype, 'delete');
   const pending = payload(
     await client.callTool({

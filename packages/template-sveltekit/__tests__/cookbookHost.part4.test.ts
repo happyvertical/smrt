@@ -1726,6 +1726,33 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(contact?.constructor.name).toBe('Profile');
   });
 
+  it("assistant changes the name of a stored Customer's linked contact", async () => {
+    const customers = await ObjectRegistry.getCollection(CUSTOMER, { db });
+    const customer = await customers.create({
+      name: 'Before Edit',
+      tenantId,
+    });
+    await customer.save();
+    let observed = '';
+    let round = 0;
+    response = (messages) => {
+      round++;
+      if (round === 1)
+        return tool('customers_update', {
+          id: customer.id,
+          name: 'After Edit',
+        });
+      observed = messages.filter((m) => m.role === 'tool').at(-1)!.content;
+      return text();
+    };
+    await turn(await thread(), 'Rename Before Edit');
+    expect(observed).toContain('After Edit');
+    const contact = await (
+      await ObjectRegistry.getCollection(PROFILE, { db })
+    ).get(String(customer.toJSON().profileId));
+    expect(contact?.toJSON()).toMatchObject({ name: 'After Edit' });
+  });
+
   it('MCP advertises and accepts Customer inline fields without changing createType dispatch', async () => {
     const offered = (await mcp()).body.result.tools;
     expect(

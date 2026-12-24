@@ -1965,14 +1965,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
       context.principal.permissions ??
         (context.event.locals as SmrtRuntimeLocals).permissions,
     );
+    const offered = tools.filter(
+      (t) => !workflowSteps.has(context.event.request) || t.action === 'read',
+    );
     return [
-      ...tools
-        .filter(
-          (t) =>
-            !workflowSteps.has(context.event.request) || t.action === 'read',
-        )
-        .map((t) => t.slug),
-      ...(await extra(context)).map((t) => t.slug),
+      ...new Set([
+        ...offered.map((t) => t.slug),
+        ...(await linkedPermissionsOf(offered)),
+        ...(await extra(context)).map((t) => t.slug),
+      ]),
     ];
   };
   // Exactly the execution memo generation. Never key a fallback by its resolved model.
@@ -3564,6 +3565,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   const tool = spec.model;
                   if (tool && !isManifestToolEnabled(tool, caller.tenantId))
                     throw new Error('Tool disabled');
+                  // The tool, and what it needs on the records it links.
+                  const modelAllowance = tool
+                    ? [spec.slug, ...(await linkedPermissionsOf([tool]))]
+                    : [];
                   const approvalPolicy =
                     binding?.turn.thread &&
                     !workflowSteps.has(binding.context.event.request)
@@ -3629,7 +3634,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                         id: caller.id,
                         tenantId: caller.tenantId,
                         permissions: [...(caller.scopes ?? [])],
-                        allowedTools: [spec.slug],
+                        allowedTools: modelAllowance,
                         ...(clientName ? { clientName } : {}),
                       },
                       () =>
@@ -3660,7 +3665,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                         principal: {
                           runAsUserId: caller.id,
                           tenantId: caller.tenantId,
-                          allowedTools: [spec.slug],
+                          allowedTools: modelAllowance,
                         },
                         db: runtime.databaseConfig(),
                         permissions: caller.scopes,
