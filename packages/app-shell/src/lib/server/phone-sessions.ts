@@ -41,4 +41,4 @@ export const withPhoneSession =
   };
 
 /** One route of the mobile contract, for a paired phone only. */
-export const phoneRoute = createPhoneRoute(getShellDb);
+export const phoneRoute = createPhoneRoute(() => getShellDb());

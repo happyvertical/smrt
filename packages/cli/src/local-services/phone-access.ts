@@ -585,7 +585,7 @@ export interface PhoneAccessHost {
   /** The app's pages a paired phone may open. None: no page. */
   pages?(): Promise<readonly string[]>;
   /** Where a hosted service's account is kept; see `localServiceAccount`. */
-  place?(): BackupPlace;
+  place?(): BackupPlace | Promise<BackupPlace>;
 }
 
 export interface PhoneAccessBinding {
@@ -622,7 +622,7 @@ export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
 
   /** Only where the product names a service; its client does the rest. */
   async function registration() {
-    const account = host.place && localServiceAccount(host.place());
+    const account = host.place && localServiceAccount(await host.place());
     return (
       account && ((key: RelayRegistrationKey) => account.registerDesktop(key))
     );

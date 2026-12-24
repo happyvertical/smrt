@@ -2,12 +2,11 @@
 // the MCP tools are shared with the cookbook host: `@happyvertical/smrt-cli/local-services`.
 import {
   bindPhoneAccess,
+  localPlace,
   registerPhoneAccessPermissions,
 } from '@happyvertical/smrt-cli/local-services';
-import { localPlace } from './backup.ts';
 import { dataRoot, requireLocalProfile } from './host.ts';
 import { createPhoneSessions, isPhoneRequest } from './phone-sessions.ts';
-import { runtime } from './smrt.ts';
 
 export {
   allowsPhoneAccessMcp,
@@ -97,5 +96,7 @@ export const {
   dataRoot,
   sessions: () => createPhoneSessions(),
   pages: async () => PHONE_PAGES,
-  place: () => localPlace(runtime),
+  // Loaded here: the runtime registers every object, and the tool catalog,
+  // which may come first, reaches this module.
+  place: async () => localPlace((await import('./smrt.ts')).runtime),
 });
