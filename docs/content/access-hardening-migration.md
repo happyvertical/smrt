@@ -400,8 +400,9 @@ variables. Then start it as usual:
 npx --package @happyvertical/smrt-cli smrt app recover
 ```
 
-That directory needs a `package.json`. If you start the server with `SMRT_APP_ID`
-and have none, create one that contains `{}`.
+Leave `NODE_ENV` unset for this command. The directory needs a `package.json`.
+If you start the server with `SMRT_APP_ID` and have none, create one that
+contains `{}`.
 
 `app:recover` shows a link on that terminal and nowhere else. Open it on the same
 machine once the application has started. It signs the existing owner in, in the
