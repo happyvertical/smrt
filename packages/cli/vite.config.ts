@@ -68,6 +68,9 @@ export default defineConfig({
         /^@happyvertical\/smrt-dev-mcp\//,
         '@happyvertical/smrt-scanner',
         '@happyvertical/smrt-types',
+        // Process-wide registries (permissions, grant source, sessions): an
+        // app that uses `./local-services` must share its own copy.
+        /^@happyvertical\/smrt-(?:features|users)(?:\/|$)/,
         '@happyvertical/sql',
         '@happyvertical/utils',
         /^@happyvertical\/encryption(?:\/|$)/,
