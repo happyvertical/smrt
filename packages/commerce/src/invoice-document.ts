@@ -106,6 +106,10 @@ function taxRows(
   return result;
 }
 
+/**
+ * One row per payment. Money the invoice counts as paid without a payment
+ * record, such as an imported deposit, is one last row with no date or method.
+ */
 async function loadPayments(
   db: DatabaseInterface,
   invoice: Invoice,
@@ -127,7 +131,14 @@ async function loadPayments(
       amountMinor: allocation.amount,
     });
   }
-  return rows.sort((left, right) => left.date.localeCompare(right.date));
+  rows.sort((left, right) => left.date.localeCompare(right.date));
+  const unlisted = rows.reduce(
+    (remaining, row) => remaining - row.amountMinor,
+    invoice.amountPaid,
+  );
+  if (unlisted !== 0)
+    rows.push({ date: '', method: '', amountMinor: unlisted });
+  return rows;
 }
 
 /**

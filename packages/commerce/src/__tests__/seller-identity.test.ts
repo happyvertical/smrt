@@ -27,6 +27,10 @@ import {
   approveContractBillingSchedule,
   issueContractMilestoneInvoice,
 } from '../contract-billing-schedule.js';
+import {
+  recordHistoricalCustomerAllocation,
+  recordHistoricalCustomerFunds,
+} from '../historical-customer-funds.js';
 import { loadInvoiceDocument } from '../invoice-document.js';
 import { getSellerIdentity, saveSellerIdentity } from '../seller-identity.js';
 import { readSellerIdentityForm } from '../seller-identity-form.js';
@@ -387,6 +391,78 @@ describe('seller identity and invoice document (#6340)', () => {
     });
     await withTenant({ tenantId: randomUUID() }, async () => {
       await expect(document(randomUUID())).rejects.toThrow('active principal');
+    });
+  });
+
+  it('lists an imported deposit beside a payment so the rows add up', async () => {
+    await saveDetails();
+    await inTenant(async () => {
+      const invoice = await issue();
+      const review = { actorId: 'importer', policyRef: 'books' };
+      const receipt = await recordHistoricalCustomerFunds({
+        db,
+        tenantId,
+        customerId,
+        requestId: 'deposit',
+        evidenceRef: 'deposit',
+        review,
+        source: {
+          namespace: 'old-books',
+          key: 'deposit',
+          version: 'v1',
+          effectiveOn: '2026-12-20',
+          depositedOn: null,
+          method: 'cheque',
+          reference: null,
+          originalActorRef: null,
+        },
+        kind: 'receipt',
+        polarity: 'magnitudes',
+        originalAmountMinor: 4000,
+        currency: 'CAD',
+        policy: {
+          version: 'v1',
+          mode: 'deposit-liability',
+          taxTiming: 'invoice-tax-point',
+          releaseEligibility: 'any-issued-invoice',
+        },
+        accounting: {
+          state: 'externally-recorded',
+          ownerRef: 'old-books',
+          originalJournalRef: null,
+        },
+      });
+      await recordHistoricalCustomerAllocation({
+        db,
+        tenantId,
+        invoiceId: String(invoice.id),
+        receiptId: String(receipt.id),
+        requestId: 'apply',
+        evidenceRef: 'apply',
+        review,
+        source: {
+          namespace: 'old-books',
+          key: 'apply',
+          version: 'v1',
+          effectiveOn: '2026-12-21',
+        },
+        amountMinor: 4000,
+        release: {
+          kind: 'issued-invoice',
+          invoiceSnapshotId: String(invoice.moneySnapshotId),
+          policyVersion: 'v1',
+          approvalEvidenceRef: 'released',
+        },
+      });
+      await pay(String(invoice.id), 1000);
+      expect(await document(invoice.id)).toMatchObject({
+        payments: [
+          { method: 'e_transfer', amountMinor: 1000 },
+          { date: '', method: '', amountMinor: 4000 },
+        ],
+        paidMinor: 5000,
+        balanceDueMinor: 5500,
+      });
     });
   });
 

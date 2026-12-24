@@ -219,20 +219,10 @@ function method(value: string) {
   @page smrt-invoice-a4 {
     size: A4 portrait;
     margin: 14mm;
-
-    @bottom-right {
-      content: counter(page) ' / ' counter(pages);
-      font: 9pt system-ui, sans-serif;
-    }
   }
   @page smrt-invoice-letter {
     size: letter portrait;
     margin: 0.55in;
-
-    @bottom-right {
-      content: counter(page) ' / ' counter(pages);
-      font: 9pt system-ui, sans-serif;
-    }
   }
 
   .smrt-invoice-document__root {
@@ -280,12 +270,9 @@ function method(value: string) {
   }
   .smrt-invoice-document__root table {
     inline-size: 100%;
-    border-collapse: collapse;
   }
   .smrt-invoice-document__root :is(th, td) {
     padding: 0.5em 0.42em;
-    vertical-align: top;
-    text-align: start;
   }
   .smrt-invoice-document__root tr > :first-child {
     padding-inline-start: 0;
@@ -295,7 +282,6 @@ function method(value: string) {
     padding-inline-end: 0;
   }
   .smrt-invoice-document__root tr > :not(:first-child) {
-    text-align: end;
     white-space: nowrap;
   }
   .smrt-invoice-document__quantity {
@@ -320,7 +306,6 @@ function method(value: string) {
   }
   .smrt-invoice-document__row dd {
     white-space: nowrap;
-    text-align: end;
   }
   .smrt-invoice-document__note {
     display: block;
@@ -335,12 +320,9 @@ function method(value: string) {
   @media print {
     :global(html:has(.smrt-invoice-document__root)),
     :global(body:has(.smrt-invoice-document__root)) {
-      block-size: auto !important;
-      margin: 0 !important;
-      overflow: visible !important;
-      color-scheme: only light;
-      background: Canvas !important;
-      color: CanvasText !important;
+      block-size: auto;
+      margin: 0;
+      overflow: visible;
     }
     .smrt-invoice-document__root {
       page: smrt-invoice-letter;
@@ -369,6 +351,21 @@ function method(value: string) {
 }
 
 @layer smrt.theme {
+  @page smrt-invoice-a4 {
+    @bottom-right {
+      content: counter(page) ' / ' counter(pages);
+      font: 9pt system-ui, sans-serif;
+    }
+  }
+  @page smrt-invoice-letter {
+    @bottom-right {
+      content: counter(page) ' / ' counter(pages);
+      font: 9pt system-ui, sans-serif;
+    }
+  }
+  .smrt-invoice-document__root table {
+    border-collapse: collapse;
+  }
   .smrt-invoice-document__root {
     color-scheme: only light;
     background: Canvas;
@@ -398,6 +395,14 @@ function method(value: string) {
   .smrt-invoice-document__root thead th {
     font-weight: var(--smrt-typography-weight-semibold, 600);
   }
+  .smrt-invoice-document__root :is(th, td) {
+    vertical-align: top;
+    text-align: start;
+  }
+  .smrt-invoice-document__root tr > :not(:first-child),
+  .smrt-invoice-document__row dd {
+    text-align: end;
+  }
   .smrt-invoice-document__heading,
   .smrt-invoice-document__root thead th {
     border-block-end: 1.5px solid CanvasText;
@@ -417,6 +422,12 @@ function method(value: string) {
   }
 
   @media print {
+    :global(html:has(.smrt-invoice-document__root)),
+    :global(body:has(.smrt-invoice-document__root)) {
+      color-scheme: only light;
+      background: Canvas;
+      color: CanvasText;
+    }
     .smrt-invoice-document__root {
       font-size: 10pt;
     }
