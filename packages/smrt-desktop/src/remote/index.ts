@@ -4,7 +4,11 @@
  * (smrt#6446). Node only; off until the app turns it on.
  */
 export { RELAYED_CLIENT_ADDRESS } from '../lan/gate.js';
-export { remoteDesktopId } from './key.js';
+export {
+  type RelayRegistrationKey,
+  relayRegistrationKey,
+  remoteDesktopId,
+} from './key.js';
 export {
   createRemoteAccess,
   type RemoteAccess,

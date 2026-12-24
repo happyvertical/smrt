@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- To look for the owner's computer again when the network changes. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- To scan the code of the owner's computer. Asked for then, not before. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Backup is off: a copy restored on another phone would fail SMRT's
          installation check. The app shell has no backup of its own yet. -->
@@ -33,5 +39,34 @@
             android:exported="false"
             android:foregroundServiceType="shortService"
             android:process=":server" />
+
+        <!-- Asks where the owner's data is: here, or on a computer. -->
+        <activity
+            android:name=".StartActivity"
+            android:exported="false" />
+
+        <!-- Another process has its own WebView storage, apart from the app's. -->
+        <activity
+            android:name=".ComputerActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:process=":computer"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".ComputerService"
+            android:exported="false"
+            android:foregroundServiceType="shortService"
+            android:process=":computer_server" />
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false" />
+
+        <!-- ML Kit reads the code on the phone, but would send usage figures to
+             Google. Without this backend they have nowhere to go. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            android:exported="false"
+            tools:node="replace" />
     </application>
 </manifest>

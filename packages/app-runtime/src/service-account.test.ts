@@ -38,6 +38,12 @@ import {
   serviceAccountOrigin,
 } from './service-account.js';
 import {
+  authorityPublicKey,
+  parseHead,
+  serializeHead,
+  signHead,
+} from './vault-account-head.js';
+import {
   createVaultKeyLifecycle,
   type VaultKeyLifecycle,
   type VaultKeyStore,
@@ -45,7 +51,7 @@ import {
 
 const ACCOUNT = 'acc0a1b2-0000-4000-8000-000000000001';
 const KEY_ID = 'test-key-1';
-const LABEL = 'test-desktop-claim-v1';
+const LABEL = 'smrt-service-account-desktop-claim-v1';
 const VAULT = 'backup.vault';
 const REMOTE = 'remote.access';
 const DAY = 86_400_000;
@@ -288,7 +294,6 @@ function computer(name = 'one') {
         },
         keyStore,
         stateDirectory,
-        desktopClaimLabel: LABEL,
         ...extra,
       });
       clients.push(client);
@@ -465,7 +470,6 @@ describe('configuration', () => {
         },
       },
       { stateDirectory: 'relative' },
-      { desktopClaimLabel: 'two\nlines' },
       { requestTimeoutMs: 0 },
       { refreshIntervalMs: Number.NaN },
       { gracePeriodMs: -1 },
@@ -751,6 +755,35 @@ describe('account records', () => {
     expect(service.records?.revision).toBe(2);
   });
 
+  it('refuses the same state, further along, under another authority', async () => {
+    const client = computer().client();
+    await client.enrol('CODE-ONE');
+    const mine = await recordsOf(await newAccount('here'));
+    await client.publishRecords(ACCOUNT, mine);
+    const stored = service.records;
+    // Valid, later and dropping nothing: only the authority differs.
+    const seed = randomBytes(32);
+    const head = parseHead(mine.head);
+    const taken = {
+      ...mine,
+      head: serializeHead(
+        signHead(
+          {
+            ...head,
+            sequence: head.sequence + 1n,
+            authorityPublicKey: b64(authorityPublicKey(seed)),
+          },
+          seed,
+        ),
+      ),
+    };
+    await expect(client.publishRecords(ACCOUNT, taken)).rejects.toMatchObject({
+      code: 'records_conflict',
+    });
+    expect(service.count('PUT', '/account/v1/records')).toBe(1);
+    expect(service.records).toEqual(stored);
+  });
+
   it('fails when someone publishes between the read and the write', async () => {
     const client = computer().client();
     await client.enrol('CODE-ONE');
@@ -955,14 +988,16 @@ describe('desktop registration', () => {
     await expect(client.releaseDesktop('../records')).rejects.toMatchObject({
       code: 'desktop_key_invalid',
     });
-    await expect(
-      one.client({ desktopClaimLabel: undefined }).registerDesktop(key),
-    ).rejects.toMatchObject({ code: 'invalid_config' });
     expect(service.seen).toHaveLength(sent);
 
-    await expect(
-      one.client({ desktopClaimLabel: 'another-label' }).registerDesktop(key),
-    ).rejects.toMatchObject({ code: 'desktop_refused' });
+    service.answer = () => ({
+      status: 403,
+      body: { error: 'desktop_proof_invalid' },
+    });
+    await expect(client.registerDesktop(key)).rejects.toMatchObject({
+      code: 'desktop_refused',
+    });
+    service.answer = undefined;
     service.desktops.set(key.desktopId, 'someone-else');
     await expect(client.registerDesktop(key)).rejects.toMatchObject({
       code: 'desktop_unavailable',
@@ -983,7 +1018,8 @@ describe('disconnect', () => {
     await client.enrol('CODE-ONE');
     const signer = await client.signer();
     const sent = service.seen.length;
-    await client.disconnect();
+    // Never registered a desktop: nothing to release, so nothing is sent.
+    expect(await client.disconnect()).toEqual({ desktop: 'none' });
     expect(service.seen).toHaveLength(sent);
     expect(await client.status()).toMatchObject({ state: 'not_connected' });
     expect(await client.signer()).toBeUndefined();
@@ -1000,6 +1036,77 @@ describe('disconnect', () => {
     expect(await client.enrol('CODE-TWO')).toMatchObject({
       state: 'connected',
     });
+  });
+
+  it('releases its desktop, so another account can register it', async () => {
+    const one = computer();
+    const client = one.client();
+    await client.enrol('CODE-ONE');
+    const key = relayKey();
+    await client.registerDesktop(key);
+    // After a restart too.
+    expect(await one.client().disconnect()).toEqual({ desktop: 'released' });
+    expect(service.desktops.size).toBe(0);
+    expect(await client.signer()).toBeUndefined();
+
+    // One given up earlier is not asked for again.
+    await client.enrol('CODE-TWO');
+    await client.registerDesktop(key);
+    await client.releaseDesktop(key.desktopId);
+    expect(await client.disconnect()).toEqual({ desktop: 'none' });
+  });
+
+  it('disconnects without a confirmed release, and says so', async () => {
+    const page = { status: 404, raw: '<html>portal</html>' };
+    const answers = [
+      'drop',
+      { status: 503, body: {} },
+      { status: 401, body: { error: 'unauthorized' } },
+      page,
+      { status: 200, raw: '<html>portal</html>' },
+    ] as const;
+    for (const [index, answer] of answers.entries()) {
+      service.codes.set(`CODE-N${index}`, null);
+      const client = computer().client();
+      await client.enrol(`CODE-N${index}`);
+      await client.registerDesktop(relayKey());
+      service.answer = () => answer;
+      expect(await client.disconnect()).toEqual({ desktop: 'unconfirmed' });
+      service.answer = undefined;
+      expect(await client.status()).toMatchObject({ state: 'not_connected' });
+    }
+  });
+
+  it('gives a silent service a few seconds, then disconnects', async () => {
+    const client = computer().client();
+    await client.enrol('CODE-ONE');
+    await client.registerDesktop(relayKey());
+    service.answer = () => 'hang';
+    const before = Date.now();
+    expect(await client.disconnect()).toEqual({ desktop: 'unconfirmed' });
+    expect(Date.now() - before).toBeLessThan(10_000);
+    expect(await client.signer()).toBeUndefined();
+  });
+
+  it('releases one whose registration lost its answer, not a refused one', async () => {
+    const client = computer().client();
+    await client.enrol('CODE-ONE');
+    const key = relayKey();
+    service.answer = (seen) => (seen.method === 'PUT' ? 'drop' : undefined);
+    await expect(client.registerDesktop(key)).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    service.answer = undefined;
+    expect(await client.disconnect()).toEqual({ desktop: 'released' });
+    expect(service.desktops.size).toBe(0);
+
+    await client.enrol('CODE-TWO');
+    service.desktops.set(key.desktopId, 'someone-else');
+    await expect(client.registerDesktop(key)).rejects.toMatchObject({
+      code: 'desktop_unavailable',
+    });
+    expect(await client.disconnect()).toEqual({ desktop: 'none' });
+    expect(service.desktops.get(key.desktopId)).toBe('someone-else');
   });
 
   it('signs nothing more for what was already under way', async () => {

@@ -24,8 +24,10 @@ names that directory (`SMRT_APP_PRIVATE_ROOT`) and the walk starts there. The
 variable is required on Android and refused everywhere else, so it cannot be
 used to relax a desktop or a server.
 
-Being a client of a cloud or desktop SMRT stays a goal, as a second mode of the
-same app.
+The same app is also a client of a desktop SMRT, as a second mode the owner
+chooses (#6455). It shows the desktop app's own pages, from a list the desktop
+host passes, through a small loopback server in the app that holds the pairing.
+The two modes share no data. Being a client of a cloud SMRT stays a goal.
 
 ## Alternatives
 

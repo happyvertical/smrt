@@ -39618,6 +39618,24 @@
       ],
       "owner": "users",
       "baseSourceSha256": "00753be03313675aa1633d991e1e205e70a8f4d61b974def6a95931718cba8fe"
+    },
+    {
+      "path": "packages/app-runtime/src/service-account-protocol.ts",
+      "package": "app-runtime",
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "owner": "app-runtime",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/app-runtime/src/service-account.ts",
+      "package": "app-runtime",
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "owner": "app-runtime",
+      "baseSourceSha256": null
     }
   ]
 }

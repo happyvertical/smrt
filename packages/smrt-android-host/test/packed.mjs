@@ -78,7 +78,12 @@ try {
   );
   const apk = join(dir, 'out/com.example.packed.dev-0.1.0.apk');
   const entries = run('unzip', ['-Z1', apk]).split('\n');
-  for (const name of ['assets/server.zip', 'lib/arm64-v8a/libnode.so'])
+  for (const name of [
+    'assets/server.zip',
+    'assets/computer/launch.mjs',
+    'assets/computer/computer.mjs',
+    'lib/arm64-v8a/libnode.so',
+  ])
     assert.ok(entries.includes(name), `${name} is missing from the APK`);
   run('unzip', ['-q', apk, 'assets/server.zip', '-d', dir]);
   assert.deepEqual(

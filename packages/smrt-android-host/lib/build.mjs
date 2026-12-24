@@ -18,6 +18,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { bundleComputer } from './computer-bundle.mjs';
 import { readConfig, versionCode } from './config.mjs';
 import { DEFAULT_NODE_VERSION, NODE_PINS } from './node-pins.mjs';
 import { stagePayload, writeServerDescription } from './payload.mjs';
@@ -176,6 +177,16 @@ async function zip(directory, files, archive) {
   ]);
 }
 
+/** "Connect to my computer": small, and apart from the packaged server. */
+export async function stageComputer(directory) {
+  await mkdir(directory, { recursive: true });
+  await copyFile(
+    join(PACKAGE, 'lib', 'launch.mjs'),
+    join(directory, 'launch.mjs'),
+  );
+  await bundleComputer(join(directory, 'computer.mjs'));
+}
+
 /**
  * Run a Gradle task. `gradlew` goes through `sh` because a published package
  * keeps the executable bit only for its `bin` entries.
@@ -234,6 +245,7 @@ export async function buildAndroid({
   await mkdir(assets, { recursive: true });
   await zip(stage, files, join(assets, 'server.zip'));
   await writeServerDescription(join(assets, 'server.json'), server);
+  await stageComputer(join(assets, 'computer'));
 
   log('building the native host');
   await buildNative({

@@ -5,6 +5,11 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LanDeviceRegistry, PairedDevice } from './devices.js';
+import {
+  PHONE_NOT_PAIRED,
+  PHONE_PAIRING_HEADER,
+  preparePhoneResponse,
+} from './page-response.js';
 import { type PairingDesk, PairingError } from './pairing.js';
 import type { LanRequestHandler } from './server.js';
 
@@ -57,6 +62,8 @@ export interface LanGateOptions {
   ) => string | null | Promise<string | null>;
   /** The app's own origin. Default: `ORIGIN`, which the wrapper sets. */
   readonly appOrigin?: string;
+  /** Phones also get the app's pages: prepare its answers for them. */
+  readonly pages?: boolean;
 }
 
 export interface LanGate {
@@ -104,11 +111,35 @@ function hideLoopbackPeer(request: IncomingMessage): void {
   });
 }
 
+/**
+ * Node also keeps the headers as sent, and makes `headersDistinct` from those.
+ * It counts them itself, so the values go and the entries stay.
+ */
+function blankRawCredentials(raw: string[]): void {
+  for (let i = 0; i < raw.length; i += 2)
+    if (/^(?:authorization|cookie)$/i.test(raw[i] ?? '')) raw[i + 1] = '';
+}
+
 export function createLanGate(options: LanGateOptions): LanGate {
   const { devices, pairing } = options;
   const active = new Map<string, Set<ServerResponse>>();
   const configuredOrigin = options.appOrigin ?? process.env.ORIGIN;
   const appOrigin = configuredOrigin && new URL(configuredOrigin).origin;
+
+  /** `known` when the phone showed a credential, which is not valid now. */
+  function refuseUnpaired(response: ServerResponse, known: boolean): void {
+    reply(
+      response,
+      401,
+      {
+        error: 'This phone is not paired with this computer.',
+        code: known ? 'invalid_bearer_token' : 'missing_bearer_token',
+      },
+      known && options.pages
+        ? { [PHONE_PAIRING_HEADER]: PHONE_NOT_PAIRED }
+        : {},
+    );
+  }
 
   async function pair(
     request: IncomingMessage,
@@ -174,10 +205,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
       )?.[1];
       const device = credential ? devices.authenticate(credential) : undefined;
       if (!device) {
-        reply(response, 401, {
-          error: 'This phone is not paired with this computer.',
-          code: credential ? 'invalid_bearer_token' : 'missing_bearer_token',
-        });
+        refuseUnpaired(response, credential !== undefined);
         return;
       }
 
@@ -185,6 +213,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
       // neither its credential nor a session cookie sent along with it.
       delete request.headers.authorization;
       delete request.headers.cookie;
+      blankRawCredentials(request.rawHeaders);
       // SvelteKit refuses uploads and requests without a content type unless
       // `Origin` is the app's own, to stop a web page from using the cookies
       // of a browser. Here there are none and the credential was sent on
@@ -202,10 +231,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
         }
         request.headers.authorization = `Bearer ${bearer}`;
         if (!devices.has(device.id)) {
-          reply(response, 401, {
-            error: 'This phone is not paired with this computer.',
-            code: 'invalid_bearer_token',
-          });
+          refuseUnpaired(response, true);
           return;
         }
       }
@@ -222,6 +248,12 @@ export function createLanGate(options: LanGateOptions): LanGate {
       });
       devices.touch(device.id);
       Object.defineProperty(request, DEVICE, { value: device });
+      if (options.pages) {
+        preparePhoneResponse(response, {
+          target: request.url ?? '/',
+          appOrigin: request.headers.origin,
+        });
+      }
       await options.handler(request, response, next);
     },
 

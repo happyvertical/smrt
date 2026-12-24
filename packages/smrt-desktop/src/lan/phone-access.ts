@@ -4,11 +4,16 @@
  * the three ways in: the local network, the owner's tailnet and a relay.
  */
 import { networkInterfaces } from 'node:os';
-import type { RemoteAccess, RemoteAccessStatus } from '../remote/index.js';
+import type {
+  RelayRegistrationKey,
+  RemoteAccess,
+  RemoteAccessStatus,
+} from '../remote/index.js';
 import { LanDeviceRegistry, type PairedDevice } from './devices.js';
 import { boundEndpoints, capEndpoints, parseTailnetHost } from './endpoints.js';
 import { createLanGate, type LanGate } from './gate.js';
 import { type LanIdentity, loadLanIdentity } from './identity.js';
+import { phonePages } from './pages.js';
 import {
   createPairingDesk,
   type PairingDesk,
@@ -56,6 +61,25 @@ export interface PhoneAccessOptions extends Partial<PhoneAccessSettings> {
   readonly directory: string;
   /** The app's request handler: adapter-node's `handler`. */
   readonly handler: LanRequestHandler;
+  /**
+   * The app's pages and routes a paired phone may reach, besides
+   * `/api/mobile/`. Default none: everything else is a 404 before the app
+   * runs. List what a phone needs, never what it must not have:
+   *
+   * - `'/approvals'` is that page only, with SvelteKit's data request for it;
+   *   `'/'` is the home page only.
+   * - `'/m/'` is everything below `/m`, but not `/m` itself.
+   *
+   * Paths are matched as they arrive, in their plain spelling and exact case.
+   * An entry that reaches a route which trusts this computer (`/setup`,
+   * `/mcp`, `/api/_runtime`, `/_app/remote`) throws a `TypeError`.
+   *
+   * With a list, the app's answers are prepared for a phone: no `Set-Cookie`,
+   * redirects inside the app become paths, and one to another address of this
+   * computer is a 502. The app must take the phone's identity from
+   * `bearerFor` or `pairedDeviceOf()`: a phone never has a session cookie.
+   */
+  readonly pages?: readonly string[];
   /**
    * The port to listen on. Keep it fixed: a paired phone returns to the
    * address it was given. 0 picks a free one.
@@ -198,6 +222,12 @@ export interface PhoneAccess {
    * phone access is off, and creates the identity if there is none yet.
    */
   relayDesktopId(): Promise<string | null>;
+  /**
+   * What registers this desktop with the service that grants access: the id,
+   * the public key, and a `sign` that accepts only that service's claim. Null
+   * without a relay. Like `relayDesktopId()`, it works while access is off.
+   */
+  relayRegistrationKey(): Promise<RelayRegistrationKey | null>;
   /** A new single-use pairing ticket. Needs phone access to be on. */
   createPairingTicket(
     options?: CreatePairingTicketOptions,
@@ -246,6 +276,7 @@ export async function createPhoneAccess(
   options: PhoneAccessOptions,
 ): Promise<PhoneAccess> {
   const { relay, interfaces = networkInterfaces } = options;
+  const pages = phonePages(options.pages ?? []);
   let settings = readSettings(
     { remoteEnabled: false, relayGranted: false, tailnetHost: null },
     options,
@@ -339,12 +370,14 @@ export async function createPhoneAccess(
           pairing,
           bearerFor: options.bearerFor,
           appOrigin: options.appOrigin,
+          pages: pages.length > 0,
         });
         const server = await startLanServer({
           identity,
           handler: gate.handler,
           port: options.port,
           host: options.host,
+          pages,
           maxConnections: options.maxConnections,
         });
         const on: Running = {
@@ -394,6 +427,12 @@ export async function createPhoneAccess(
       if (!relay) return null;
       const { remoteDesktopId } = await import('../remote/index.js');
       return remoteDesktopId(await loadLanIdentity(options));
+    },
+
+    async relayRegistrationKey() {
+      if (!relay) return null;
+      const { relayRegistrationKey } = await import('../remote/index.js');
+      return relayRegistrationKey(await loadLanIdentity(options));
     },
 
     async createPairingTicket({ endpoints, lifetimeSeconds } = {}) {

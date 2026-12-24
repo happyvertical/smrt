@@ -29,6 +29,7 @@ export {
   type LoadLanIdentityOptions,
   loadLanIdentity,
 } from './identity.js';
+export { PHONE_NOT_PAIRED, PHONE_PAIRING_HEADER } from './page-response.js';
 export {
   LAN_PAIRING_SCOPE,
   type PairingErrorCode,

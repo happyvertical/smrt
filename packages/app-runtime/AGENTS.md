@@ -182,9 +182,11 @@
 - Product-neutral client of a hosted account: enrolment, device signer, account
   records, entitlement refresh, desktop registration. Wiring and semantics:
   [README](README.md#service-account-client). Never name a service or product in
-  it; origin, trusted keys and claim label are product configuration.
+  it; origin and trusted keys are product configuration.
 - No connection and no timer while nobody is enrolled (tested). No failure
   disconnects, and a damaged key item is an error, never "not enrolled".
+- `disconnect` tries once to release the registered desktop, bounded, before the
+  key goes; its outcome is reported and never blocks.
 - `publishRecords` replaces only records whose signed head the new one contains;
   do not add an override. Only `404 no_records` means a new account.
 - `service-account-protocol.ts` restates the `smrt-vault-relay-v1` signature
