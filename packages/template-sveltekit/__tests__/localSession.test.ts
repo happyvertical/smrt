@@ -25,15 +25,18 @@ it('renews the owner session at launch, and nobody else’s', async () => {
   });
   await user.save();
   const sessions = await SessionCollection.create({ db });
-  const mint = async () =>
-    String(
-      (await sessions.createSession({ userId: user.id as string, ttl: 3600 }))
-        .id,
-    );
+  const mint = () =>
+    sessions.createSession({ userId: user.id as string, ttl: 3600 });
   const launch = async (
-    sessionId: string,
-    options: { status?: number; owner?: boolean; seconds?: number } = {},
+    created: Awaited<ReturnType<typeof mint>>,
+    options: {
+      status?: number;
+      owner?: boolean;
+      seconds?: number;
+      cookie?: string;
+    } = {},
   ) => {
+    const sessionId = created.session.id as string;
     const set = vi.fn();
     const response = new Response(null, { status: options.status ?? 302 });
     const link = renewingOwnerLink({
@@ -54,7 +57,7 @@ it('renews the owner session at launch, and nobody else’s', async () => {
       await link({
         url: new URL('http://127.0.0.1:4141/api/_runtime/owner-link'),
         locals: { sessionId, tenantId: 'tenant', user: { id: user.id } },
-        cookies: { set },
+        cookies: { get: () => options.cookie ?? created.token, set },
       } as never),
     ).toBe(response);
     const stored = await sessions.get(sessionId);
@@ -63,17 +66,20 @@ it('renews the owner session at launch, and nobody else’s', async () => {
     return { set, left };
   };
 
-  const renewed = await launch(await mint());
+  const session = await mint();
+  const renewed = await launch(session);
   expect(renewed.left).toBeGreaterThan(YEAR);
   expect(renewed.set).toHaveBeenCalledWith(
     'sid',
-    expect.any(String),
+    session.token,
     expect.objectContaining({ httpOnly: true, secure: false, maxAge: 2 * YEAR }),
   );
   for (const refused of [
     { status: 403 },
     { owner: false },
     { seconds: undefined },
+    // The link signed somebody in anew: that cookie is left as it is.
+    { cookie: (await mint()).token },
   ]) {
     const { left, set } = await launch(await mint(), refused);
     expect(left).toBeLessThan(3601);

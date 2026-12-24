@@ -82,7 +82,9 @@ beforeEach(async () => {
   vi.stubEnv('ORIGIN', origin);
   fake.control.mockReturnValue(control);
   fake.hasApplicationPermission.mockResolvedValue(true);
-  fake.restoreSession.mockImplementation(async () => ({
+  // The cookie holds a token; the session it belongs to has an id of its own.
+  fake.restoreSession.mockImplementation(async (token: string) => ({
+    sessionId: `${token}-id`,
     user: { id: shell.owner.id },
     tenantId: shell.owner.tenantId,
     parent: null,
@@ -110,7 +112,7 @@ function event(
     }),
     cookies: { get: () => sessionId },
     locals: {
-      sessionId,
+      sessionId: `${sessionId}-id`,
       user: { id: shell.owner.id },
       tenantId: shell.owner.tenantId,
     },
@@ -137,6 +139,7 @@ it('requires a live full owner session and native wrapper origin to offer activa
     (await POST(event(choose('made-up'), 'https://elsewhere.example'))).status,
   ).toBe(403);
   fake.restoreSession.mockResolvedValueOnce({
+    sessionId: 'synthetic-session-id',
     user: { id: shell.owner.id },
     tenantId: shell.owner.tenantId,
     parent: null,

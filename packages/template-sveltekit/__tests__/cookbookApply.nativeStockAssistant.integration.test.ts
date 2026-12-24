@@ -222,7 +222,7 @@ it('reviews a workbook-derived composition, rechecks the owner upload after rest
     ).rejects.toThrow('This record filter is unavailable.');
     // Naming rows needs the item permission and opens no item screen.
     expect(
-      await surface.modelRowsByIds(sku, localsFor(app, ['stock_levels.read']), [
+      await surface.modelRowsByIds(sku, localsFor(app, ['stocklevels.read']), [
         wanted.id,
       ]),
     ).toEqual([]);
