@@ -502,10 +502,17 @@ describe('REST conditional GET + cache-control policy (#1757)', () => {
                 description: 'Public venue name',
                 _meta: { ui: { basic: true, order: 1 } },
               },
+              // Choices, a refused field and an internal one (#3957, #6497).
+              stage: { type: 'text', enum: ['open', 'shut'] },
+              total: { type: 'integer', readonly: true },
+              trace: { type: 'text', _meta: { ui: { hidden: true } } },
             },
             methods: {},
             decoratorConfig: {
-              api: { public: true },
+              api: {
+                public: true,
+                writable: ['cityId', 'displayName', 'stage'],
+              },
             },
           },
           ParityContent: {
@@ -592,10 +599,16 @@ describe('REST conditional GET + cache-control policy (#1757)', () => {
                   },
                 },
               ],
+              ['stage', { type: 'text', _meta: { enum: ['open', 'shut'] } }],
+              ['total', { type: 'integer', _meta: { readonly: true } }],
+              ['trace', { type: 'text', _meta: { ui: { hidden: true } } }],
             ]),
             methods: new Map(),
             config: {
-              api: { public: true },
+              api: {
+                public: true,
+                writable: ['cityId', 'displayName', 'stage'],
+              },
             },
           } as RegisteredClass,
         ],

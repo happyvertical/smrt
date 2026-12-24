@@ -103,7 +103,7 @@ describe('orders and estimates saved from a form', () => {
       const frozen = {
         status: 409,
         message:
-          'This is no longer a draft, so its amounts and details cannot be changed. Cancel it and make a new one.',
+          'This is no longer a draft, so its amounts and details cannot be changed. Make a new one instead.',
       };
       const changed = await load();
       changed.currency = 'USD';
@@ -117,5 +117,26 @@ describe('orders and estimates saved from a form', () => {
         status: 409,
         message: 'This is already sent, so it cannot be changed to draft.',
       });
+    }));
+
+  it('lets an order the old form locked with a blank status be cancelled', () =>
+    inTenant(async () => {
+      const { id } = await newContract('WholesaleOrder');
+      await db.query(
+        "UPDATE contracts SET status = '', money_snapshot_id = 'old-snapshot' WHERE id = ?",
+        id,
+      );
+      const contracts = await ContractCollection.create({ db });
+      const load = () => contracts.get({ id }, { cache: false });
+      const old = await load();
+      expect(old?.status).toBe('');
+      if (old) old.currency = 'USD';
+      expect(await caught(old?.save() as Promise<unknown>)).toMatchObject({
+        status: 409,
+      });
+      const cancelled = await load();
+      if (cancelled) cancelled.status = ContractStatus.CANCELLED;
+      await cancelled?.save();
+      expect((await load())?.status).toBe(ContractStatus.CANCELLED);
     }));
 });

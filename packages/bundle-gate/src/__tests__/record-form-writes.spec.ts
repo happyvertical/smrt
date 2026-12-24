@@ -42,8 +42,6 @@ function typed(field: ScreenField): string | boolean {
     case 'decimal':
     case 'money':
       return '1';
-    case 'date':
-      return '2026-01-02';
     case 'datetime':
       return '2026-01-02T03:04';
     case 'json':

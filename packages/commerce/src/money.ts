@@ -83,7 +83,7 @@ const STATE_CONFLICTS: ReadonlySet<MoneyValidationCode> = new Set([
 
 /** What a person is told when a document that left draft is changed. */
 export const FROZEN_DOCUMENT_MESSAGE =
-  'This is no longer a draft, so its amounts and details cannot be changed. Cancel it and make a new one.';
+  'This is no longer a draft, so its amounts and details cannot be changed. Make a new one instead.';
 
 export interface TaxComponentInput {
   taxComponentId: string;

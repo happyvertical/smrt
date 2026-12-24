@@ -207,6 +207,7 @@ function assertConversionLineage(
 const NEEDS_LINES: ReadonlySet<ContractType> = new Set([
   ContractType.ESTIMATE,
   ContractType.WHOLESALE_ORDER,
+  ContractType.PURCHASE_ORDER,
 ]);
 function isFrozen(contract: Contract): boolean {
   return contract.status !== ContractStatus.DRAFT || !!contract.moneySnapshotId;
