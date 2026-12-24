@@ -1002,6 +1002,45 @@ describe('disconnect', () => {
     });
   });
 
+  it('signs nothing more for what was already under way', async () => {
+    const client = computer().client();
+    await client.enrol('CODE-ONE');
+    const key = relayKey();
+    await expect(
+      client.registerDesktop({
+        ...key,
+        sign: async (message) => {
+          await client.disconnect();
+          return key.sign(message);
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'not_connected' });
+    expect(service.desktops.size).toBe(0);
+  });
+
+  it('does not sign with a key that was read before it', async () => {
+    const one = computer();
+    let hold: (() => Promise<void>) | undefined;
+    const client = one.client({
+      keyStore: {
+        ...one.keyStore,
+        async get(name) {
+          const value = await one.keyStore.get(name);
+          const wait = hold;
+          hold = undefined;
+          await wait?.();
+          return value;
+        },
+      },
+    });
+    await client.enrol('CODE-ONE');
+    const signer = await client.signer();
+    hold = () => client.disconnect();
+    await expect(signer?.sign(new Uint8Array(1))).rejects.toMatchObject({
+      code: 'not_connected',
+    });
+  });
+
   it('does not wait for a refresh that hangs', async () => {
     const client = computer().client();
     await client.enrol('CODE-ONE');

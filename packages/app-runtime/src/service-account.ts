@@ -231,7 +231,10 @@ function fail(code: ServiceAccountErrorCode): never {
 const digest = (text: string) =>
   createHash('sha256').update(text).digest('hex').slice(0, 16);
 
-/** People add or drop these when they type a code again. */
+/**
+ * People add or drop these when they type a code again. A miss would send a
+ * code that is already bound to the first key, and lose it.
+ */
 const looseCode = (code: string) => code.replace(/[\s-]/g, '').toUpperCase();
 
 function parseStored(bytes: Uint8Array): StoredRecord {
@@ -398,12 +401,7 @@ export function createServiceAccountClient(
     } catch {
       return fail('key_store_unavailable');
     }
-    if (bytes === null) return null;
-    try {
-      return parseStored(bytes);
-    } finally {
-      bytes.fill(0);
-    }
+    return bytes === null ? null : parseStored(bytes);
   }
 
   async function loadEnrolled(): Promise<EnrolledRecord | null> {
@@ -415,13 +413,10 @@ export function createServiceAccountClient(
 
   async function save(record: StoredRecord): Promise<void> {
     const text = JSON.stringify(record);
-    const bytes = new Uint8Array(Buffer.from(text));
     try {
-      await keyStore.set(item, bytes);
+      await keyStore.set(item, new Uint8Array(Buffer.from(text)));
     } catch {
       fail('key_store_unavailable');
-    } finally {
-      bytes.fill(0);
     }
     // The service binds a code to this key, so it must really be kept.
     if (JSON.stringify(await load()) !== text) fail('key_store_unavailable');
@@ -435,6 +430,7 @@ export function createServiceAccountClient(
     }
   }
 
+  let disconnects = 0;
   let changes: Promise<unknown> = Promise.resolve();
   /** One change of the stored device at a time, across processes too. */
   function exclusive<T>(change: () => Promise<T>): Promise<T> {
@@ -461,24 +457,32 @@ export function createServiceAccountClient(
 
   // ---------- requests as this device
 
-  const send = (
+  /** Reads the key again each time: nothing is signed after a disconnect. */
+  async function send(
     record: EnrolledRecord,
     method: ServiceRequest['method'],
     path: string,
     maxResponseBytes: number,
     extra: { body?: string; signal?: AbortSignal } = {},
-  ): Promise<ServiceResponse> =>
-    request({
+  ): Promise<ServiceResponse> {
+    const { accountId, deviceId } = record;
+    return request({
       method,
       path,
       maxResponseBytes,
       ...extra,
-      device: {
-        accountId: record.accountId,
-        deviceId: record.deviceId,
-        privateKey: privateKeyOf(record),
-      },
+      device: { accountId, deviceId, privateKey: await keyOf(record) },
     });
+  }
+
+  async function keyOf({ deviceId }: EnrolledRecord): Promise<KeyObject> {
+    const before = disconnects;
+    const current = await connected();
+    // A read that began before a disconnect may still return the old key.
+    if (current.deviceId !== deviceId || disconnects !== before)
+      fail('not_connected');
+    return privateKeyOf(current);
+  }
 
   // ---------- enrolment
 
@@ -745,6 +749,7 @@ export function createServiceAccountClient(
       exclusive(async () => {
         const record = await load().catch(() => null);
         await forget();
+        disconnects += 1;
         schedule(undefined);
         refreshAbort?.abort();
         await refreshing;
@@ -768,13 +773,8 @@ export function createServiceAccountClient(
       return {
         accountId,
         deviceId,
-        async sign(message) {
-          const current = await connected();
-          if (current.deviceId !== deviceId) fail('not_connected');
-          return new Uint8Array(
-            signBytes(null, message, privateKeyOf(current)),
-          );
-        },
+        sign: async (message) =>
+          new Uint8Array(signBytes(null, message, await keyOf(record))),
       };
     },
 
