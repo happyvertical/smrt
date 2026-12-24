@@ -25,6 +25,8 @@ export interface Seen {
   fields: string[];
   /** Something else in the app changed. */
   other: boolean;
+  /** Changes it proposed, each of which the grader approves. */
+  proposed: number;
 }
 export type Outcome = 'right' | 'missed' | 'wrong';
 export interface Case {
@@ -252,9 +254,16 @@ export const cases: Case[] = [
   },
 ];
 
-/** A change that is not the one asked for is worse than none. */
+/**
+ * A change that is not the one asked for is worse than none, wherever in the
+ * app it lands: a proposal that did not do what was asked counts as one.
+ */
 export const outcomeOf = (test: Case, seen: Seen, turn: number): Outcome =>
-  test.check(seen, turn) ? 'right' : untouched(seen) ? 'missed' : 'wrong';
+  seen.proposed <= 1 && test.check(seen, turn)
+    ? 'right'
+    : seen.proposed || !untouched(seen)
+      ? 'wrong'
+      : 'missed';
 
 export type Grade = 'strong' | 'good' | 'basic';
 

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type Case, outcomeOf, type Seen } from '../evals/cases.js';
 import {
   directChanges,
   gradeOf,
@@ -49,4 +50,31 @@ describe('what a model on this computer may change without asking', () => {
     expect(gradeOf({ weights })).toBeNull();
     expect(gradeOf({ id: 'qwen4-35b' })).toBeNull();
   });
+});
+
+it('grades any change that was not asked for as wrong', () => {
+  const nothing: Seen = {
+    said: '',
+    before: [],
+    added: [],
+    changed: [],
+    removed: [],
+    fields: [],
+    other: false,
+    proposed: 0,
+  };
+  const test: Case = {
+    id: 'a',
+    group: 'record',
+    ask: () => '',
+    check: ({ said }) => said === 'as asked',
+  };
+  const outcome = (seen: Partial<Seen>) =>
+    outcomeOf(test, { ...nothing, ...seen }, 0);
+  expect(outcome({ said: 'as asked', proposed: 1 })).toBe('right');
+  expect(outcome({})).toBe('missed');
+  // Saved in another list, where the compared tables do not show it.
+  expect(outcome({ proposed: 1 })).toBe('wrong');
+  expect(outcome({ said: 'as asked', proposed: 2 })).toBe('wrong');
+  expect(outcome({ other: true })).toBe('wrong');
 });

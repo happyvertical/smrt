@@ -375,6 +375,7 @@ it('grades the model', async () => {
       said: string,
       before: Awaited<ReturnType<typeof look>>,
       after: Awaited<ReturnType<typeof look>>,
+      proposed: number,
     ): Seen => {
       const was = new Map(before.suppliers.map((row) => [row.id, row]));
       const now = new Set(after.suppliers.map(({ id }) => id));
@@ -393,6 +394,7 @@ it('grades the model', async () => {
             .map((name) => `-${name}`),
         ],
         other: before.other !== after.other,
+        proposed,
       };
       for (const row of after.suppliers) {
         const from = was.get(row.id);
@@ -484,7 +486,12 @@ it('grades the model', async () => {
               { timeout: 10_000, interval: 250 },
             )
             .catch(() => {});
-        const seen = compare(turned.said, before, await look());
+        const seen = compare(
+          turned.said,
+          before,
+          await look(),
+          turned.asked.length,
+        );
         const outcome = outcomeOf(test, seen, turn);
         results.push({ id: test.id, group: test.group, outcome, seconds });
         const { before: _rows, ...shown } = seen;

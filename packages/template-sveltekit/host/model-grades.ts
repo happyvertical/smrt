@@ -25,8 +25,10 @@ const GRADES: readonly GradedModel[] = [
   {
     id: 'qwen3.5-4b-q4-k-m',
     weights: '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+    // Strong and good with this app's own runtime, but basic through Ollama.
+    // The lowest counts: the grade goes with the weights, not the runtime.
     grade: 'basic',
-    suite: 1,
+    suite: 2,
   },
 ];
 
