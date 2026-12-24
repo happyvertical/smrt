@@ -37,7 +37,7 @@ describe('what a model on this computer may change without asking', () => {
     expect(weights).toBe(WEIGHTS);
     // Graded apart from the same weights run by this app.
     expect(gradeOf({ weights })).toBe('basic');
-    expect(gradeOf({ id: 'qwen3.5-4b-q4-k-m' })).not.toBeNull();
+    expect(gradeOf({ id: 'qwen3.5-4b-q4-k-m' })).toBe('good');
     await ollamaWeights('http://127.0.0.1:11434', 'mine');
     expect(reply).toHaveBeenCalledTimes(1);
   });
