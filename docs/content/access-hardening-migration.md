@@ -97,6 +97,10 @@ needs its own `minLength`.
   of `src/lib/server/native-recipes.ts`: under `references`, change
   `inventory_locations.read`, `contract_line_items.read`, `stock_levels.read` and
   `stock_movements.read` to the names without underscores.
+- An application on the cookbook template host: `/mcp` answers 403 `not_allowed`
+  to a signed-in person who does not have the `owner` role in the workspace they
+  use, such as a member. Give those people the application itself, or the
+  `/api/...` routes their role permits.
 - A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
   only the writes. A ceiling without `.read` leaves the person unable to list
   anything.
@@ -119,26 +123,43 @@ export const GET = createOwnerLinkHandler(runtime);
 
 Keep a route that is already there, whatever its options.
 
-**Check who the owners are before you upgrade.** With the application stopped,
+**Check who the owners are before you upgrade.** An owner of the installation is
+now a person who holds the permission `installation.owner` in its main
+workspace. The upgrade gives it to everybody with the built-in `owner` role
+there. Owning another workspace no longer counts. With the application stopped,
 run this on `application.sqlite` in the data folder:
 
 ```sql
-SELECT DISTINCT u.id, u.email, u.created_at FROM memberships m
+SELECT u.id, u.email, t.slug, t.id AS tenant_id, u.created_at
+  FROM memberships m
   JOIN roles r ON r.id = m.role_id
   JOIN users u ON u.id = m.user_id
+  JOIN tenants t ON t.id = m.tenant_id
   WHERE r.slug = 'owner' AND r.tenant_id IS NULL
     AND m.status = 'active' AND u.status = 'active'
-  ORDER BY u.created_at;
+    AND t.status = 'active' AND t.parent_tenant_id IS NULL
+  ORDER BY t.slug, u.created_at;
 ```
 
-- One row: that person can sign in, however many workspaces they own.
-- Several rows: the link and `autoClaim` sign in the person who set the
-  application up, normally the first row. The others need a password or another
-  sign-in of their own.
-- Several rows without that person: the link and `autoClaim` refuse, because they
-  never pick someone. Before you upgrade, give the owner role to one person only,
-  or make sure that one of them can sign in with a password.
-- No row: nobody can be signed in. Make a user active and owner again first.
+Look at the rows of the main workspace: its slug is `default`, or the
+`ownerTenant.slug` your application sets.
+
+- One row: that person is the owner.
+- Several rows: all of them are, with their own desktop keys and phones. The link
+  and `autoClaim` sign in the one who set the application up; when that person is
+  not among them, `smrt app recover --user-id <id>` signs in the one you name.
+  Take the `owner` role from anybody who should not run the installation.
+- No row: nobody can be signed in. Make that person's user and membership active
+  and give them the `owner` role there first. If the application was set up with
+  another slug than it uses now, set `ownerTenant.slug` to the old one.
+
+A desktop key, a phone or an assistant turn now acts as the person it was made
+for and stops when that person is no longer an owner. A session with a
+`permissionCeiling` passes `hasApplicationPermission()` only when the ceiling
+also lists `installation.owner`.
+
+`TenantService.createTenantWithOwnership()` now throws when a tenant with the
+`slug` you pass exists. Before, it made the caller an owner of that tenant.
 
 ### Background methods
 
@@ -410,16 +431,23 @@ workspace the application was set up with, works once and expires after ten
 minutes; run the command again for a new one. It never creates or replaces an
 owner. The same steps help an owner who signs out later.
 
-It refuses when nobody is an active owner, or when several people are and the one
-who set the application up is not among them. If one of those people can sign in
-another way, let them leave the owner role to one person. If nobody can, take a
-backup, find the ids with [the owner query](#local-owner), and with the
-application stopped end the ownership of each person who should not be the owner:
+It refuses when nobody is [an owner of the installation](#local-owner), or when
+several people are and the one who set the application up is not among them. It
+then lists their ids; run it again with the person to sign in:
 
-```sql
-UPDATE memberships SET status = 'suspended'
-  WHERE user_id = '<id>' AND role_id IN
-    (SELECT id FROM roles WHERE slug = 'owner' AND tenant_id IS NULL);
+```bash
+pnpm app:recover --user-id <id>
+```
+
+If nobody is, make the owner's user and membership active again, or give the
+permission to an active member of the main workspace. The refusal prints that
+workspace's id. Start the application once after the upgrade before you do this,
+stop it, and run:
+
+```bash
+DATABASE_TYPE=sqlite DATABASE_URL="<data folder>/application.sqlite" \
+  npx --package @happyvertical/smrt-cli smrt users:grant-installation-owner \
+  --user-id <id> --main-tenant-id <id>
 ```
 
 ### Pair phones again

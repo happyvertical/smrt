@@ -147,7 +147,9 @@ Agent docs (#4878): `install` runs `docs:agents`, `dev` refreshes a missing or s
   the token (`secretValuesIncluded: true`); list/revoke/error output never
   does. No `--expires` issues a renewable token (30 d window slides on use);
   `--expires` a fixed one; `--holder` rotates that holder's token (#4874).
-  `list` shows `holder`, `renewable`, `lastUsedAt`.
+  `list` shows `holder`, `renewable`, `lastUsedAt`. `--owner-tenant <slug>`, here
+  and on `recover`, is the app's `ownerTenant.slug`; only installations set up
+  with one at v0.60.9 or earlier need it.
 - **Artifacts**: backup/export/import paths go through
   `assertExternalArtifactPath` (real path of nearest existing ancestor, never
   in or over the checkout). Backup refuses an existing destination; export

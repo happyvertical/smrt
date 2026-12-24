@@ -268,10 +268,15 @@
   `runtime.signInLocalOwner` -> `LocalApplicationRuntime.signInOwner`
   (serialized): creates the owner through `claimOwner`'s transaction with an
   internal invitation and no email (`User.email = ''`, `emailKey` null), else
-  issues a session for the active owner unless the request has one. Count active
-  people, not owner memberships (`resolveLocalOwner`); with several, only the
-  installation's own owner, else fail closed (`owner_unavailable`, no session,
-  redirect `/`). Never add a second owner-creation path.
+  issues a session for an installation owner unless the request has one
+  (`pickOwnerToActFor`: signed in, else recorded, else the only holder; else
+  fail closed with `owner_unavailable`, no session, redirect `/`). Never add a
+  second owner-creation path.
+- Installation owner = `isInstallationOwner()` in the main tenant
+  (`local-installation-owner.ts`), asked live by sign-in, recovery,
+  `hasApplicationPermission`, key issue and key `verify()`. Never count owners,
+  read another tenant's role, or assume a tenant. `findExistingOwner` only says
+  whether setup is done.
 - Owner setup re-checks loopback peer and loopback URL host per request and
   returns only fixed `{ code, message }` failures.
 - Desktop signed-out recovery: [agents/desktop-signin.md](agents/desktop-signin.md).

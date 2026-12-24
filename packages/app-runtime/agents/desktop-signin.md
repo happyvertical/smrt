@@ -24,7 +24,8 @@ signs out, stops the process, then follows a fresh owner link and reaches the ap
 with the same data.
 
 Outside the wrapper, `smrt app recover` prints this route with a single-use
-`?token=` for an existing owner. The token's hash lives in the bootstrap record
+`?token=` for an installation owner. The token ends in that person's user id
+(covered by its hash), and redeeming checks them again. The token's hash lives in the bootstrap record
 with `consumed_at` kept set: clearing it would let anyone claim the installation
 again once the owner is inactive.
 

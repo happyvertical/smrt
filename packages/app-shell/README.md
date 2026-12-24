@@ -404,12 +404,12 @@ a paired phone only, 404 to anyone else:
 | `GET /api/mobile/session` | who the phone acts as: `{ user, activeTenant, tenants }` |
 | `DELETE /api/mobile/session` | ends the phone's session; the phone stays paired and gets a new one with its next request |
 
-A paired phone acts as the person who showed the code, who must be the owner of
-this installation: the person who set it up, also beside others with the owner
-role, who get a 403 for a code. That is checked again for each request. Once
-they are no longer the owner (`smrt app recover` can sign in another), their
-phone gets 503 `app_not_ready` and its session ends; it never passes to the next
-owner, who pairs their own phone and revokes the old one. A phone paired by a
+A paired phone acts as the person who showed the code, who must own this
+installation: hold `installation.owner` in its main workspace, as everybody with
+the owner role there does. Several people can, each with their own phone; anybody
+else gets a 403 for a code. That is checked again for each request. Once they no
+longer own it, their phone gets 503 `app_not_ready` and its session ends; it
+never passes to another owner. A phone paired by a
 version that did not record the person gets the same 503: revoke it and pair it
 again.
 

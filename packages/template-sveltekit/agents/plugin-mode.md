@@ -11,6 +11,8 @@ session in the installation's own tenant (`isInstallationTenantOwnerSession`) se
 connects or revokes it. In another tenant they own, `connections` is empty and
 `managedElsewhere: {code:'main_workspace_only',message}` holds the localized text
 to show; `connect` and `revoke` answer 403 with the same object and touch nothing.
+Several people can own the installation. The connection acts as the one who
+connected it last, and stops when that person is no longer an owner.
 Engine selection and embed updates preserve each other in the existing host store.
 
 Connect rotates one holder in app-runtime's existing token store. The one-time

@@ -488,11 +488,20 @@ describe('local application runtime', () => {
     const { session: allowedCeiling } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
-      data: { permissionCeiling: [permission] },
+      data: { permissionCeiling: [permission, 'installation.owner'] },
     });
     expect(
       await runtime.hasApplicationPermission(allowedCeiling.id!, permission),
     ).toBe(true);
+    // A ceiling without it is not a session of the installation's owner.
+    const { session: withoutOwner } = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      data: { permissionCeiling: [permission] },
+    });
+    expect(
+      await runtime.hasApplicationPermission(withoutOwner.id!, permission),
+    ).toBe(false);
     const { session: capped } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
@@ -581,9 +590,16 @@ describe('local application runtime', () => {
       roleId: canonicalOwner!.id!,
       status: MembershipStatus.ACTIVE,
     });
+    // The permission counts, not the row's id. A default installation still
+    // knows its reserved tenant and a configured one its slug. Leaving the
+    // tenant ended the old session.
+    const { session: returned } = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+    });
     expect(
-      await runtime.hasApplicationPermission(owner.sessionId, permission),
-    ).toBe(false);
+      await runtime.hasApplicationPermission(returned.id!, permission),
+    ).toBe(true);
   });
 
   it('rolls back an invalid initial password and allows retry with the same bootstrap token', async () => {

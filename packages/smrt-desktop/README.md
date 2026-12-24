@@ -200,7 +200,8 @@ resolves with an exit code; set `process.exitCode` from it.
 3. Only then takes a token with app-runtime's
    `openLocalMcpTokenStore(...).issue({ holder: 'plugin-launcher:<productId>', scopes })`.
    A holder has one active token, so each launch rotates the previous one and
-   two launchers of one product at the same time revoke each other.
+   two launchers of one product at the same time revoke each other. An app that
+   sets `ownerTenant.slug` passes the same `ownerTenant` to the launcher.
 4. Spawns the app's bundled Node (an absolute path, no `PATH`, no shell, inside
    `resourceRoot` after `realpath`) running the bundled `smrt-mcp-bridge` with
    `--env-prefix --mcp-path [--name --version]`, working directory
