@@ -8,7 +8,6 @@ import type {
 } from '@happyvertical/ocr';
 import type { PDFReader } from '@happyvertical/pdf';
 import type { Transcriber } from '@happyvertical/speech';
-import sharp from 'sharp';
 import type { IntakeFailure } from './dto.js';
 import type {
   EvidenceLocation,
@@ -281,6 +280,7 @@ export async function extractWithProviders(
     forceOCR = false,
   ) => {
     check();
+    const { default: sharp } = await import('sharp');
     const decoder = sharp(bytes, {
       page,
       pages: 1,
@@ -565,6 +565,7 @@ export async function extractWithProviders(
         'image/tiff',
       ].includes(mime)
     ) {
+      const { default: sharp } = await import('sharp');
       const metadata = await sharp(request.bytes, {
         limitInputPixels: request.limits.maxPixels,
         failOn: 'warning',
