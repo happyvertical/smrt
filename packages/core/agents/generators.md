@@ -29,6 +29,9 @@ data, stored?)` (`src/request-input.ts`, over `resolveWriteBody` in
   true (a service option key the model does not declare as a field, and
   `options`), and a projected `displayLabel` are skipped and never compared.
   A concurrent `updatedAt` change never refuses a write.
+- A `null` for a column only an STI sibling declares is left out on update:
+  a serialised base row carries its whole table's columns, so a fetched record
+  can be sent back. Any other value for such a key is still refused.
 - A protected field (read-only, including database-generated fields; outside
   the model's `api.writable` allowlist; any other `_`-prefixed key) is
   compared with the stored value:
