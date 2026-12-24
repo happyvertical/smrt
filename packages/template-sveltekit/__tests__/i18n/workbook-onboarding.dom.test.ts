@@ -1,6 +1,7 @@
 import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import HomePage from '../../cookbook-template/src/routes/+page.svelte';
 import OnboardingPage from './WorkbookOnboardingHarness.svelte';
 
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
@@ -228,4 +229,38 @@ it('sends the workbook itself, and sends it again when that stalls', async () =>
     expect(target.textContent).not.toContain('Reading your workbook');
     expect(target.querySelector('[role=alert]')).not.toBeNull();
   } finally { vi.unstubAllGlobals(); vi.useRealTimers(); await unmount(page); target.remove(); }
+});
+
+it('names the lists that will leave the menu before a blank start goes ahead', async () => {
+  const blank: OnboardingState = {
+    ...proposal, completed: true, rerunning: true,
+    proposal: { ...proposal.proposal!, uploadId: null, sourceDigest: null, evidence: [], mappingHints: [], uncertainties: [],
+      recipes: [{ id: 'orders', label: 'Wholesale orders', reason: '', selected: false, inUse: true, holdsRecords: true }] },
+    preview: { id: 'synthetic-proposal', previewToken: 'preview', revision: 1, before: ['Orders', 'Customers'], after: [] },
+  };
+  const { target, page } = render(blank);
+  try {
+    await tick();
+    const warning = [...target.querySelectorAll('[role=alert]')].find((node) => node.textContent?.includes('will leave your menu'));
+    expect(warning?.textContent).toContain('Orders · Customers');
+    expect(warning?.textContent).toContain('These tasks have records: Wholesale orders.');
+    // The warning comes before the button that goes ahead.
+    const apply = [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Create this app')!;
+    expect(warning!.compareDocumentPosition(apply) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(target.textContent).toContain('An app with no tasks has no lists');
+  } finally { await unmount(page); target.remove(); }
+});
+
+it('opens setup from the empty app, although setup was finished before', async () => {
+  const target = document.body.appendChild(document.createElement('div'));
+  const page = mount(HomePage, { target, props: { data: { onboarding: { ...start, step: 'done', completed: true }, workbookAvailable: true } as never } as never });
+  try {
+    await tick();
+    const link = [...target.querySelectorAll('a')].find((item) => item.textContent?.trim() === 'Set up your app')!;
+    let opened = '';
+    target.addEventListener('click', (event) => { event.preventDefault(); opened = (event.target as HTMLElement).closest('a')!.getAttribute('href')!; });
+    link.click();
+    // The same address, answered by the setup page's own server code, in cookbookOnboardingRoute.test.ts.
+    expect(opened).toBe('/onboarding?restart=1');
+  } finally { await unmount(page); target.remove(); }
 });
