@@ -1,5 +1,11 @@
 # @happyvertical/smrt-app-cli
 
+## 0.80.8
+
+### Patch Changes
+
+- @happyvertical/smrt-users@0.80.8
+
 ## 0.80.7
 
 ### Patch Changes
