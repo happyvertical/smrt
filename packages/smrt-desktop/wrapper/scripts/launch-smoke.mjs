@@ -634,16 +634,19 @@ export async function verifySignedInPage({ origin, secret, timeoutMs = 60_000 })
     throw new Error(`the owner link did not sign in (${claim.status})`);
   }
   // A signed-out visitor can get a 200 too; only an owner is sent on from /setup.
-  const setup = await get(origin, '/setup', { cookie }, timeoutMs);
-  if (setup.status !== 303) throw new Error(`the owner session was not accepted (/setup answered ${setup.status})`);
   const secrets = [secret, ...cookie.split('; ').map((pair) => pair.slice(pair.indexOf('=') + 1))];
   const shown = (value) => redact(value.split('?')[0], secrets);
+  const answered = ({ status, body }) => {
+    const title = redact(/<title>([^<]*)<\/title>/i.exec(body)?.[1] ?? '', secrets).slice(0, 200);
+    return `answered ${status}${title ? `: ${title}` : ''}`;
+  };
+  const setup = await get(origin, '/setup', { cookie, accept: 'text/html' }, timeoutMs);
+  if (setup.status !== 303) throw new Error(`the owner session was not accepted (/setup ${answered(setup)})`);
   let path = '/';
   for (let hops = 0; hops <= 5; hops += 1) {
     const page = await get(origin, path, { cookie, accept: 'text/html' }, timeoutMs);
     if (page.status === 200) return `signed-in page: 200 (${shown(path)})`;
-    const title = redact(/<title>([^<]*)<\/title>/i.exec(page.body)?.[1] ?? '', secrets).slice(0, 200);
-    const failure = `the signed-in page ${shown(path)} answered ${page.status}${title ? `: ${title}` : ''}`;
+    const failure = `the signed-in page ${shown(path)} ${answered(page)}`;
     if (![302, 303, 307, 308].includes(page.status) || !page.headers.location) throw new Error(failure);
     const next = new URL(page.headers.location, new URL(path, origin));
     if (next.origin !== origin || next.pathname === '/setup') {
