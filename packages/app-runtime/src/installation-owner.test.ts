@@ -412,6 +412,28 @@ describe('who owns a local installation', () => {
     );
   });
 
+  it('issues a key from work run as the owner, unless that work is capped', async () => {
+    const { runtime, local, owner } = await installed();
+    const side = await ownTenant(local.db, owner.userId, 'side');
+    // A workflow step runs as the owner with all they hold there, and asks for
+    // its key inside that scope.
+    for (const { userId: id, tenantId } of [owner, side]) {
+      const issued = await runtime.runAsPrincipal({ id, tenantId }, () =>
+        local.mcpTokens!.issue({ scopes: [SCOPE] }, { userId: id, tenantId }),
+      );
+      expect(await runtime.verifyLocalMcpToken(issued.token)).toMatchObject({
+        id,
+        tenantId,
+      });
+    }
+    await expect(
+      runtime.runAsPrincipal(
+        { id: owner.userId, tenantId: owner.tenantId, scopes: [SCOPE] },
+        () => local.mcpTokens!.issue({ scopes: [SCOPE] }, owner),
+      ),
+    ).rejects.toMatchObject({ code: 'owner_unavailable' });
+  });
+
   it('names nobody among several others, until recovery names the person', async () => {
     const { local, owner } = await installed();
     const { db } = local;

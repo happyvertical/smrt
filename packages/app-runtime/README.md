@@ -1208,9 +1208,13 @@ or, with the application stopped, grant the permission to an active member of
 the main tenant (`smrt app recover` prints its id):
 
 ```sh
-DATABASE_TYPE=sqlite DATABASE_URL="<data folder>/application.sqlite" \
+NODE_ENV=development DATABASE_TYPE=sqlite \
+  DATABASE_URL="<data folder>/application.sqlite" \
   smrt users:grant-installation-owner --user-id <id> --main-tenant-id <id>
 ```
+
+`NODE_ENV=development` is for this one command: in production mode the CLI refuses
+a database whose build it cannot identify.
 
 After an upgrade from a version without `installation.owner`, start the
 application once before you use that command: the first start is what gives the

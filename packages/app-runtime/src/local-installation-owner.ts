@@ -123,7 +123,7 @@ export async function pickOwnerToActFor(
     throw unavailable(
       `Several people own this installation, and the person who set it up is not one of them. Name the one to sign in: smrt app recover --user-id <id>${
         choice.operator ? ` (${holders.join(', ')})` : ''
-      }.`,
+      }. A key for one of them is made in the application, by that person signed in.`,
     );
   }
   return { userId: only, tenantId };
@@ -132,5 +132,5 @@ export async function pickOwnerToActFor(
 function howToGrant(tenantId: string, { operator }: OwnerChoice): string {
   return `Make the owner's user and membership active again, or grant the permission to a member with smrt users:grant-installation-owner --user-id <id> --main-tenant-id ${
     operator ? tenantId : '<id>'
-  }, with DATABASE_URL set to the application's database.`;
+  }, with NODE_ENV=development and DATABASE_URL set to the application's database.`;
 }
