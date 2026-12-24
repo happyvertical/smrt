@@ -127,7 +127,7 @@ export class RuntimeReport extends SmrtObject {
   spec: string = '';
 
   /** Hash of the normalized spec; detects out-of-band edits to `spec`. */
-  @field({ type: 'text' })
+  @field({ type: 'text', ui: { hidden: true } })
   specHash: string = '';
 
   @field({ type: 'text', required: true })

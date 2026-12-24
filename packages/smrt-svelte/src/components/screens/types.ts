@@ -47,6 +47,8 @@ export interface ScreenFieldUIHints {
   group?: string;
   order?: number;
   locked?: boolean;
+  /** Internal field: shown only when a policy says so. */
+  hidden?: boolean;
   /**
    * `currency` on a TEXT field is the currency-code picker (the manifest
    * meaning); on an INTEGER field it is read as the legacy money hint.
@@ -67,7 +69,7 @@ export interface ScreenFieldDefinition {
   type: ScreenFieldType;
   required?: boolean;
   nullable?: boolean;
-  /** Server-computed value: viewable, never an editable input or submit value. */
+  /** The server refuses writes to it: viewable, never an input or submitted. */
   readonly?: boolean;
   default?: unknown;
   /** Developer-authored `@field({ description })`; the code-seed help text. */

@@ -2786,15 +2786,20 @@ declare module '@happyvertical/smrt-virt-web' {
     group?: string;
     order?: number;
     locked?: boolean;
+    hidden?: boolean;
     widget?: 'textarea' | 'currency' | 'email' | 'url' | 'phone';
     format?: 'money' | 'date' | 'datetime' | 'percent';
   }
 
   export interface SmrtWebFieldDefinition {
     type: SmrtWebFieldType;
+    /** The server refuses writes to it. */
+    readonly?: boolean;
     required?: boolean;
     nullable?: boolean;
     default?: unknown;
+    /** The closed set of values a text field may hold. */
+    enum?: readonly string[];
     /** Developer-authored \`@field({ description })\` (#2046) — end-user help seed. */
     description?: string;
   descriptionKey?: string | null;

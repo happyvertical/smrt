@@ -45,6 +45,11 @@ export interface FieldUIHints {
    */
   locked?: boolean;
   /**
+   * Internal bookkeeping (a snapshot id, stored JSON, a hash): never on a
+   * generated form, list or record page. A policy row can still reveal it.
+   */
+  hidden?: boolean;
+  /**
    * Presentation widget for the field's input (#3599): one of
    * `'textarea' | 'currency' | 'email' | 'url' | 'phone'`. Validated against
    * the field type at build time (every widget needs a `text` field;

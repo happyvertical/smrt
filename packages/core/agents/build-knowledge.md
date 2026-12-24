@@ -39,6 +39,13 @@ money amount; amounts are integer minor units and take no widget); an unknown
 value or a non-text field is an error. `ui.widget` is a hint only — it never changes
 the column type or validation.
 
+`ui.hidden` (#6497) marks internal bookkeeping that generated forms, lists and
+record pages leave out. It hides nothing from the API.
+
+Web-collection definitions also carry `enum`, the choices of a text field
+(#3957), and `readonly` for every field the server refuses to write (#6497,
+`src/field-write-policy.ts`).
+
 `ui.format` (#3718) says how a value is presented: `money` (an `integer` of
 minor units — the amount hint record pages format and total), `date` (a
 business date on a `datetime`, shown without a time), `datetime`, `percent`

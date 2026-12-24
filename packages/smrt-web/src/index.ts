@@ -234,6 +234,8 @@ export interface SmrtWebFieldUIHints {
   group?: string;
   order?: number;
   locked?: boolean;
+  /** Internal field: never on a generated screen. */
+  hidden?: boolean;
   /** Presentation widget hint (#3599). */
   widget?: 'textarea' | 'currency' | 'email' | 'url' | 'phone';
 }
@@ -246,12 +248,14 @@ export interface SmrtWebFieldDefinition {
   /** Link edited by this virtual input; omitted when selecting a different existing record. */
   writeThrough?: string;
   type: SmrtWebFieldType;
-  /** Computed public value; consumers exclude it from edit forms. */
+  /** The server refuses writes to it; consumers exclude it from edit forms. */
   readonly?: boolean;
   required?: boolean;
   /** Whether the public field contract explicitly permits `null`. */
   nullable?: boolean;
   default?: unknown;
+  /** The closed set of values a text field may hold. */
+  enum?: readonly string[];
   /** Developer-authored `@field({ description })` (#2046) — end-user help seed. */
   description?: string;
   descriptionKey?: string | null;

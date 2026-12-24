@@ -161,7 +161,7 @@ export class Payment extends SmrtObject {
   kind: PaymentKind = 'payment';
 
   /** Command-owned customer advance policy, source lineage and append-only application evidence. */
-  @field({ type: 'text' })
+  @field({ type: 'text', ui: { hidden: true } })
   customerFundsJson = '';
 
   /** Immutable provider-refund source binding owned by retention commands. */

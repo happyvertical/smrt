@@ -225,6 +225,20 @@ below, and the edit form as a **mode** of the same screen. Props are
   relation exists. `items?: Snippet` (the host's line-items editor) renders
   under the form, in the edit column on desktop and inside the edit sheet on
   phones.
+- **What the form sends (`edit-payload.ts`, #6497).** A field the server
+  refuses is `readonly` in the definition (computed, `@field({ readonly })` or
+  outside `api.writable`; core's `field-write-policy.ts` is the one rule both
+  sides use). It is not on the form and never sent, except a calculated
+  subtotal / discount / tax / total, which shows read-only. On create, a blank
+  the person never filled is left out so the model's own starting value
+  applies, and a document with calculated totals does not offer its status.
+  A failed save shows beside Save; a field problem takes focus.
+  `bundle-gate`'s `record-form-writes.spec.ts` checks every recipe package's
+  models against `prepareWriteInput`.
+- **Internal fields.** `@field({ ui: { hidden: true } })` keeps bookkeeping
+  off generated forms, lists and record pages unless a policy shows it.
+- **Currency.** A list, detail or record formats money in the record's own
+  currency code; the `currency` prop is the fallback.
 - **`mode: 'edit'`** keeps the detail rendered and adds `EditForm`
   (`showHeader={false}`, keyed by record id, `fieldErrors` / `error` /
   `submitting` / `onsave` as `EditFormProps`): on desktop (`min-width: 48rem`,

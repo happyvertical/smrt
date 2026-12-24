@@ -18,7 +18,11 @@ import {
 } from '@happyvertical/smrt-core/ui-metadata';
 import { M } from '../../i18n/strings.screens.js';
 import { screenReferenceTarget } from './references.js';
-import { deriveFieldRoles, type FieldRole } from './roles.js';
+import {
+  deriveFieldRoles,
+  type FieldRole,
+  isCalculatedTotal,
+} from './roles.js';
 import type {
   ScreenCollectionDefinition,
   ScreenField,
@@ -37,6 +41,9 @@ const SYSTEM_FIELDS: ReadonlySet<string> = new Set([
   'updatedAt',
   'createdBy',
   'updatedBy',
+  // Shared-table models list the timestamp columns by their stored names.
+  'created_at',
+  'updated_at',
 ]);
 
 /** System timestamps that are informative (read-only) on a record view. */
@@ -292,6 +299,7 @@ function seedBasicSet(candidates: readonly Candidate[]): ReadonlySet<string> {
   const hasMarkers = candidates.some((c) => c.definition.ui?.basic === true);
   const basic = new Set<string>();
   for (const c of candidates) {
+    if (c.definition.ui?.hidden === true) continue;
     if (c.definition.ui?.basic === true) basic.add(c.name);
     else if (c.definition.ui?.basic !== false && !hasMarkers) basic.add(c.name);
   }
@@ -361,11 +369,12 @@ export function deriveScreenFields(
     if (policy && !policyField) return null;
     const tier = policyField
       ? policyField.visibility
-      : seedBasic?.has(c.name)
-        ? 'basic'
-        : 'advanced';
+      : c.definition.ui?.hidden === true
+        ? 'hidden'
+        : seedBasic?.has(c.name)
+          ? 'basic'
+          : 'advanced';
     if (tier === 'hidden') return null;
-    if (mode === 'edit' && c.definition.readonly === true) return null;
     const label =
       typeof policyField?.label === 'string'
         ? policyField.label.trim()
@@ -401,6 +410,14 @@ export function deriveScreenFields(
         : fallback;
     const fieldRoles = roles[c.name] ?? [];
     const kind = inputKindFor(c.definition, fieldRoles);
+    // The server refuses a read-only field, so a form leaves it out. A total
+    // it calculates stays, so nobody looks for where to type it.
+    if (
+      mode === 'edit' &&
+      c.definition.readonly === true &&
+      !isCalculatedTotal({ kind, definition: c.definition, roles: fieldRoles })
+    )
+      return null;
     return {
       name: c.name,
       readOnly:

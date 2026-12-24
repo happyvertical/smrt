@@ -28,6 +28,7 @@ import type { ContractLineItem } from './models/ContractLineItem.js';
 import type { TaxSettings } from './models/TaxSettings.js';
 import {
   calculateMoneyDocument,
+  FROZEN_DOCUMENT_MESSAGE,
   MoneyValidationError,
   resolveLineTaxCode,
 } from './money.js';
@@ -36,6 +37,7 @@ import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import {
   ContractStatus,
   type ContractTaxComponentSnapshot,
+  ContractType,
 } from './types/index.js';
 
 type DeleteOptions = { expectedUpdatedAt?: Date | string };
@@ -119,6 +121,7 @@ function assertUnchanged<T extends object>(
       throw new MoneyValidationError(
         'FROZEN_DOCUMENT',
         `${label} ${String(field)} is frozen`,
+        FROZEN_DOCUMENT_MESSAGE,
       );
 }
 /** Reserved source reference for quotations sealed by the RFQ commands. */
@@ -197,6 +200,14 @@ function assertConversionLineage(
       );
   }
 }
+/**
+ * Documents that are only their lines, so an empty one is unfinished. An
+ * `Order` can be billed on a schedule instead, so it may have none.
+ */
+const NEEDS_LINES: ReadonlySet<ContractType> = new Set([
+  ContractType.ESTIMATE,
+  ContractType.WHOLESALE_ORDER,
+]);
 function isFrozen(contract: Contract): boolean {
   return contract.status !== ContractStatus.DRAFT || !!contract.moneySnapshotId;
 }
@@ -528,6 +539,8 @@ export async function saveContract(
         contract.discountTotal = 0;
         contract.taxAmount = 0;
         contract.totalAmount = 0;
+        // A blank is not a status. Anything but draft freezes the document.
+        contract.status ||= ContractStatus.DRAFT;
         if (contract.status !== ContractStatus.DRAFT) {
           contract.moneySnapshotId = crypto.randomUUID();
           contract.sellerTaxRegistrations = structuredClone(
@@ -590,6 +603,16 @@ export async function saveContract(
             return contract.saveDerived(DOCUMENT_MONEY_WRITE, options);
           }
           const freezing = contract.status !== ContractStatus.DRAFT;
+          if (
+            freezing &&
+            contract.status !== ContractStatus.CANCELLED &&
+            lines.length === 0 &&
+            NEEDS_LINES.has(contract.contractType)
+          )
+            throw new MoneyValidationError(
+              'INVALID_MONEY_INPUT',
+              'Add at least one line before you change the status.',
+            );
           const snapshotId = freezing
             ? stored.moneySnapshotId || crypto.randomUUID()
             : '';
@@ -665,6 +688,7 @@ export async function saveContractLineItem(
               throw new MoneyValidationError(
                 'FROZEN_DOCUMENT',
                 'Cannot add a line to a frozen Contract',
+                FROZEN_DOCUMENT_MESSAGE,
               );
             assertUnchanged(
               line,
@@ -716,6 +740,7 @@ export async function deleteContractLineItem(
             throw new MoneyValidationError(
               'FROZEN_DOCUMENT',
               'Cannot delete a line from a frozen Contract',
+              FROZEN_DOCUMENT_MESSAGE,
             );
           await line.deleteDerived(DOCUMENT_MONEY_WRITE, options);
           await recompute(

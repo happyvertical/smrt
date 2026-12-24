@@ -144,10 +144,13 @@ export class ContractLineItem extends SmrtObject {
   @foreignKey('TaxCode', { nullable: true })
   taxCodeId: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxCodeCode: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxCodeName: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxComponentsJson: string | null = null;
 
   get taxComponents(): ContractTaxComponentSnapshot[] {
@@ -181,6 +184,7 @@ export class ContractLineItem extends SmrtObject {
   taxAmount = 0;
 
   /** Stable issue/freeze identity, independent of lifecycle updated_at. */
+  @field({ ui: { hidden: true } })
   moneySnapshotId = '';
 
   /**

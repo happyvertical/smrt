@@ -235,12 +235,13 @@ export class Invoice extends SmrtObject {
     description:
       'Whether amounts were calculated or retained from an original issued invoice.',
     descriptionKey: 'commerce.fields.invoice.moneyauthority.description',
+    ui: { hidden: true },
   })
   moneyAuthority: 'calculated' | 'historical' = 'calculated';
+  @field({ ui: { hidden: true } })
   historicalSalesMoneyJson = '';
-  @field({ type: 'text', nullable: true }) historicalSourceKeyHash:
-    | string
-    | null = null;
+  @field({ type: 'text', nullable: true, ui: { hidden: true } })
+  historicalSourceKeyHash: string | null = null;
 
   /** @internal Collection read guard returns this snapshot on its root DB. */
   rebindMoneyRead(
@@ -271,6 +272,7 @@ export class Invoice extends SmrtObject {
   creditedAmount = 0;
 
   /** Server-owned immutable retention policy and append-only release evidence. */
+  @field({ ui: { hidden: true } })
   retentionStateJson = '';
 
   /** Command-owned durable provider retention bundle; never caller-writable. */
@@ -439,9 +441,11 @@ export class Invoice extends SmrtObject {
   currency: string = 'CAD';
 
   /** Pricing interpretation fixed for the document before issue. */
+  @field({ ui: { hidden: true } })
   lineAmountType: 'exclusive' | 'inclusive' | 'none' = 'exclusive';
 
   /** Component rounding scope fixed for the document before issue. */
+  @field({ ui: { hidden: true } })
   taxRoundingScope: 'line' | 'document' = 'line';
 
   /** Informational sum of resolved line discounts, in minor units. */
@@ -449,6 +453,7 @@ export class Invoice extends SmrtObject {
   discountTotal = 0;
 
   /** Immutable seller registration snapshot once the invoice leaves draft. */
+  @field({ ui: { hidden: true } })
   sellerTaxRegistrationsJson = '[]';
 
   get sellerTaxRegistrations(): TaxRegistrationOptions[] {
@@ -474,9 +479,11 @@ export class Invoice extends SmrtObject {
   }
 
   /** Immutable customer tax identifier snapshot once issued. */
+  @field({ ui: { hidden: true } })
   partyTaxId = '';
 
   /** Stable issue/freeze identity, independent of lifecycle updated_at. */
+  @field({ ui: { hidden: true } })
   moneySnapshotId = '';
 
   // ============================================================================
@@ -504,7 +511,10 @@ export class Invoice extends SmrtObject {
   arJournalId: string = '';
 
   /** Posted journal that exactly reverses arJournalId on cancellation. */
-  @crossPackageRef('@happyvertical/smrt-ledgers:Journal', { nullable: true })
+  @crossPackageRef('@happyvertical/smrt-ledgers:Journal', {
+    nullable: true,
+    ui: { hidden: true },
+  })
   arReversalJournalId: string | null = null;
 
   /**

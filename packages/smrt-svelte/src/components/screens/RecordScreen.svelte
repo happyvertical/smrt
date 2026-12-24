@@ -54,7 +54,11 @@ import {
 } from './record-header.js';
 import { screenPresentationValue } from './record-presentation.js';
 import { relationKey, type ScreenRelation } from './relations.js';
-import { currencyCodeField, deriveFieldRoles } from './roles.js';
+import {
+  currencyCodeField,
+  deriveFieldRoles,
+  recordCurrencyCode,
+} from './roles.js';
 import type { RecordScreenProps } from './types.js';
 
 let {
@@ -168,10 +172,7 @@ const currencyField = $derived(currencyCodeField(definition));
 /** The record's currency: the prop, else its own currency-code field. */
 const recordCurrency = $derived.by(() => {
   if (currency) return currency;
-  const value = currencyField ? record[currencyField] : undefined;
-  return typeof value === 'string' && /^[A-Za-z]{3}$/.test(value.trim())
-    ? value.trim().toUpperCase()
-    : undefined;
+  return recordCurrencyCode(definition, record);
 });
 /** Derived fields of the edit form: the host's, else the totals under line items. */
 const formDerived = $derived(

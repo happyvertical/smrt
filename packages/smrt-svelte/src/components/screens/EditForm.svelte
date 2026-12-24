@@ -7,7 +7,9 @@
  * sit behind an "Advanced fields" disclosure (opened automatically when one
  * has a problem); hidden fields and fields outside the policy never render;
  * policy labels, help and order win over the manifest; on create, resolved
- * policy defaults prefill the draft. System fields are never editable.
+ * policy defaults prefill the draft. System fields are never editable, and a
+ * field the server refuses is neither shown nor sent, except a calculated
+ * total, which shows as calculated.
  *
  * The form is transport-neutral. `onsubmit` receives a payload already
  * converted to wire values (safe integers, integer minor units for money,
@@ -32,10 +34,11 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { PageHeader } from '@happyvertical/smrt-ui/layout';
 import { Button, Disclosure } from '@happyvertical/smrt-ui/ui';
 import { SmrtWebRequestError } from '@happyvertical/smrt-web';
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { M } from '../../i18n/strings.screens.js';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { statusLabel } from '../overview/widgets/record-table.js';
+import { editPayload } from './edit-payload.js';
 import {
   deriveScreenFields,
   groupScreenFields,
@@ -47,7 +50,12 @@ import {
 } from './fields.js';
 import ReferencePicker from './ReferencePicker.svelte';
 import { screenReferenceTarget } from './references.js';
-import { currencyCodeField } from './roles.js';
+import {
+  currencyCodeField,
+  deriveFieldRoles,
+  fieldsWithRole,
+  isCalculatedTotal,
+} from './roles.js';
 import type {
   EditFormProps,
   ScreenCollectionDefinition,
@@ -62,7 +70,6 @@ import {
   draftForCreate,
   draftFromRecord,
   formatScreenValue,
-  parseDraft,
 } from './values.js';
 
 let {
@@ -130,20 +137,28 @@ const heading = $derived(
     }),
 );
 
-const allFields = $derived(
-  sourceError
-    ? []
-    : deriveScreenFields(definition, policy, {
-        mode: 'edit',
-        translate: t,
-        hasMessage: screenI18n.hasMessage,
-        include,
-        references,
-      }),
-);
+function formFields(exclude: readonly string[] = []): ScreenField[] {
+  return deriveScreenFields(definition, policy, {
+    mode: 'edit',
+    translate: t,
+    hasMessage: screenI18n.hasMessage,
+    include,
+    exclude,
+    references,
+  });
+}
+const allFields = $derived.by(() => {
+  if (sourceError) return [];
+  const fields = formFields();
+  // A document whose total comes from its lines starts with none, so it
+  // cannot be sent or accepted yet: it starts in the model's own status.
+  return isNew && !include && fields.some(isCalculatedTotal)
+    ? formFields(fieldsWithRole(deriveFieldRoles(definition), 'status'))
+    : fields;
+});
 /** Derived fields (a total computed from line items) show but never submit. */
 const isDerived = (field: ScreenField): boolean =>
-  derivedFields.includes(field.name);
+  derivedFields.includes(field.name) || isCalculatedTotal(field);
 const isReadOnly = (field: ScreenField): boolean => field.readOnly === true;
 const basicFields = $derived(allFields.filter((f) => f.tier === 'basic'));
 const advancedFields = $derived(allFields.filter((f) => f.tier === 'advanced'));
@@ -159,6 +174,7 @@ let localErrors = $state<Record<string, ScreenFieldErrorCode>>({});
 let hostErrors = $state<Record<string, string>>({});
 let failed = $state<string | null>(null);
 let working = $state(false);
+let root = $state<HTMLElement>();
 let advancedOpen = $state(false);
 
 // Re-seed when the host swaps the record (or the field set) under a mounted
@@ -208,43 +224,47 @@ function label(field: ScreenField): string {
   return field.kind === 'money' ? `${field.label} (${currency})` : field.label;
 }
 
+/** Bring the first field with a problem into view; Save sits far below it. */
+async function showFirstProblem(): Promise<void> {
+  await tick();
+  const name = [...basicFields, ...advancedFields].find((f) =>
+    messageFor(f),
+  )?.name;
+  if (!name) return;
+  const control = root?.querySelector<HTMLElement>(
+    `[name="${CSS.escape(name)}"]`,
+  );
+  control?.focus();
+}
+
 async function submit(): Promise<void> {
   if (working || submitting) return;
   failed = null;
   hostErrors = {};
-  const parsed = parseDraft(
-    allFields.filter((f) => !isDerived(f) && !isReadOnly(f)),
+  const parsed = editPayload({
+    definition,
+    policy,
+    fields: allFields,
     draft,
-    { currency, record },
-  );
+    record,
+    currency,
+    derivedFields,
+  });
   localErrors = parsed.errors;
   if (Object.keys(parsed.errors).length > 0) {
     if (advancedFields.some((f) => parsed.errors[f.name])) advancedOpen = true;
+    await showFirstProblem();
     return;
   }
   working = true;
   try {
-    // A hidden value is not a blank control: edits omit it, and creates keep
-    // its resolved default. Never manufacture a null that clears stored data.
-    const defaults: Record<string, unknown> = {};
-    if (isNew) {
-      for (const [name, field] of Object.entries(policy?.fields ?? {})) {
-        if (
-          Object.hasOwn(definition.fields, name) &&
-          definition.fields[name]?.readonly !== true &&
-          field.hasDefault &&
-          (field.visibility === 'hidden' || field.readOnly) &&
-          !derivedFields.includes(name)
-        )
-          defaults[name] = field.defaultValue;
-      }
-    }
-    const result = await onsubmit({ ...defaults, ...parsed.values }, { isNew });
+    const result = await onsubmit(parsed.values, { isNew });
     if (result?.fieldErrors) {
       hostErrors = { ...result.fieldErrors };
       if (advancedFields.some((f) => result.fieldErrors?.[f.name])) {
         advancedOpen = true;
       }
+      await showFirstProblem();
     }
   } catch (cause) {
     failed =
@@ -368,7 +388,7 @@ const formError = $derived(error ?? failed);
   <PageHeader title={heading} />
 {/if}
 
-<section class="smrt-edit-form__root" aria-label={heading} data-smrt-component="EditForm">
+<section bind:this={root} class="smrt-edit-form__root" aria-label={heading} data-smrt-component="EditForm">
   {#if sourceError}
     <Alert variant="error">{screenPolicyErrorText(definition, policy, t)}</Alert>
   {:else if allFields.length === 0}
@@ -376,9 +396,6 @@ const formError = $derived(error ?? failed);
     {#if oncancel}<Button type="button" variant="ghost" onclick={oncancel}>{t(M['ui.screens.cancel'])}</Button>{/if}
   {:else}
     <Form onsubmit={submit} novalidate>
-      {#if formError}
-        <Alert variant="error">{formError}</Alert>
-      {/if}
       {@render fieldList(basicFields)}
       {#if advancedFields.length > 0}
         <Disclosure
@@ -387,6 +404,10 @@ const formError = $derived(error ?? failed);
         >
           {@render fieldList(advancedFields)}
         </Disclosure>
+      {/if}
+      {#if formError}
+        <!-- Beside Save, where the person is looking when a save fails. -->
+        <Alert variant="error">{formError}</Alert>
       {/if}
       <FormActionBar>
         {#if oncancel}
