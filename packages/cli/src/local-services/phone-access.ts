@@ -23,6 +23,7 @@ import type {
   PhoneAccessState,
 } from '@happyvertical/smrt-types';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
+import { grantedFeatures, REMOTE_ACCESS_FEATURE } from './feature-grants.js';
 import type { PhoneSessions } from './phone-sessions.js';
 import {
   isNotOffered,
@@ -498,11 +499,7 @@ function portFromEnv(): number | undefined {
  * No source means the account includes nothing.
  */
 export async function relayGrantedTo(tenantId: string): Promise<boolean> {
-  const { FEATURE_REMOTE_ACCESS, getFeatureGrantSource } = await import(
-    '@happyvertical/smrt-features'
-  );
-  const grants = await getFeatureGrantSource()?.getGrants(tenantId);
-  return grants?.featureKeys.includes(FEATURE_REMOTE_ACCESS) ?? false;
+  return (await grantedFeatures(tenantId)).includes(REMOTE_ACCESS_FEATURE);
 }
 
 /** What one host supplies; everything else is the same for all of them. */

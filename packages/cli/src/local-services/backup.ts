@@ -60,7 +60,6 @@ import {
   newDeviceId,
   newRecoveryCode,
   openAccount,
-  type RestoreResult,
   readBackupSettings,
   readRecoveryCode,
   type SavedBackup,
@@ -78,6 +77,7 @@ import {
   type VaultService,
   vaultServiceFromEnv,
 } from './backup-vault.js';
+import { BACKUP_VAULT_FEATURE } from './feature-grants.js';
 import {
   isNotOffered,
   type LocalServiceCaller,
@@ -1098,9 +1098,8 @@ export function localPlace(
 
 /** The plan, as the relay client itself will read it. */
 export async function vaultGrantedTo(tenantId: string): Promise<boolean> {
-  const { FEATURE_BACKUP_VAULT } = await import('@happyvertical/smrt-features');
   const { featureKeys } = await registeredEntitlements(tenantId).status();
-  return featureKeys.includes(FEATURE_BACKUP_VAULT);
+  return featureKeys.includes(BACKUP_VAULT_FEATURE);
 }
 
 /** What one host supplies; everything else is the same for all of them. */

@@ -72,7 +72,6 @@
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-desktop": "workspace:*",
     "@happyvertical/smrt-dev-mcp": "workspace:*",
-    "@happyvertical/smrt-features": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
     "@happyvertical/smrt-ledgers": "workspace:*",
     "@happyvertical/smrt-playground": "workspace:*",

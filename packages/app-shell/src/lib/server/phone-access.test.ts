@@ -9,7 +9,13 @@ import { networkInterfaces } from 'node:os';
 import { join, relative } from 'node:path';
 import type { McpAppPrincipal } from '@happyvertical/smrt-app-mcp';
 import { isLoopbackRequest } from '@happyvertical/smrt-app-runtime/sveltekit';
+import {
+  BACKUP_VAULT_FEATURE,
+  GRANT_SOURCE_SLOT,
+  REMOTE_ACCESS_FEATURE,
+} from '@happyvertical/smrt-cli/local-services';
 import { pairedDeviceOf } from '@happyvertical/smrt-desktop/lan';
+import * as features from '@happyvertical/smrt-features';
 import {
   FEATURE_REMOTE_ACCESS,
   setFeatureGrantSource,
@@ -702,4 +708,17 @@ describe('the hosted app', () => {
     });
     expect(listen).not.toHaveBeenCalled();
   });
+});
+
+// The CLI cannot depend on smrt-features, so it states these itself.
+it('reads the grants where smrt-features keeps them', () => {
+  expect([
+    GRANT_SOURCE_SLOT,
+    BACKUP_VAULT_FEATURE,
+    REMOTE_ACCESS_FEATURE,
+  ]).toEqual([
+    features.FEATURE_GRANT_SOURCE_SLOT_KEY,
+    features.FEATURE_BACKUP_VAULT,
+    features.FEATURE_REMOTE_ACCESS,
+  ]);
 });

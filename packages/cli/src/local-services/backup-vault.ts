@@ -32,6 +32,7 @@ import {
   changeBackupSettings,
   readBackupSettings,
 } from './backup-store.js';
+import { grantedFeatures } from './feature-grants.js';
 import { type VaultBackupHost, vaultBackupHost } from './vault-backup-host.js';
 
 /** The CLI target's name in `backup-targets.json`. */
@@ -60,11 +61,7 @@ export const registeredEntitlements = (
   tenantId: string,
 ): VaultEntitlementSource => ({
   async status() {
-    const { getFeatureGrantSource } = await import(
-      '@happyvertical/smrt-features'
-    );
-    const grants = await getFeatureGrantSource()?.getGrants(tenantId);
-    return { featureKeys: grants?.featureKeys ?? [] };
+    return { featureKeys: await grantedFeatures(tenantId) };
   },
 });
 
