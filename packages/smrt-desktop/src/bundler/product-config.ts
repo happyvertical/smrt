@@ -1,3 +1,4 @@
+import { createPublicKey } from 'node:crypto';
 import { parsePublicKey } from '../../wrapper/scripts/minisign.mjs';
 import { deepFreeze } from '../internal/freeze.js';
 import {
@@ -235,6 +236,14 @@ export interface ProductVault {
   readonly url: string;
 }
 
+/** The product's hosted service, where an owner may connect this computer. */
+export interface ProductServiceAccount {
+  /** The service's origin, for example `https://service.example`. */
+  readonly origin: string;
+  /** Keys that sign what a plan includes: key id to Ed25519 SPKI PEM. */
+  readonly entitlementKeys: Readonly<Record<string, string>>;
+}
+
 /** Native window preference; unsupported platforms always remain opaque. */
 export interface ProductTheme {
   readonly preset?: string;
@@ -253,6 +262,8 @@ export interface ProductConfig {
   readonly relay?: ProductRelay;
   /** Absent: the app shell is configured with no vault backup. */
   readonly vault?: ProductVault;
+  /** Absent: no hosted service is shown and none is ever asked. */
+  readonly serviceAccount?: ProductServiceAccount;
   readonly version: 1;
   readonly productId: string;
   readonly bundleId: string;
@@ -749,6 +760,58 @@ function parseVault(value: unknown): ProductVault {
   return { url: url as string };
 }
 
+const ENTITLEMENT_KEY_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const MAX_ENTITLEMENT_KEYS = 8;
+
+/** A public Ed25519 key as SPKI PEM; a private one is never taken. */
+function isEd25519PublicPem(value: unknown): value is string {
+  if (
+    typeof value !== 'string' ||
+    value.length > 1024 ||
+    !/^-----BEGIN PUBLIC KEY-----\n[A-Za-z0-9+/=\n]+-----END PUBLIC KEY-----\n?$/.test(
+      value,
+    )
+  )
+    return false;
+  try {
+    return createPublicKey(value).asymmetricKeyType === 'ed25519';
+  } catch {
+    return false;
+  }
+}
+
+function parseServiceAccount(value: unknown): ProductServiceAccount {
+  if (
+    !isRecord(value) ||
+    !hasClosedKeys(
+      value as Record<string, unknown>,
+      ['origin', 'entitlementKeys'],
+      [],
+    )
+  ) {
+    bad('serviceAccount');
+  }
+  const { origin: given, entitlementKeys } = value as Record<string, unknown>;
+  // The rule of `vault.url`.
+  const origin = vaultRelayOrigin(given);
+  if (origin === undefined) bad('serviceAccount.origin');
+  if (!isRecord(entitlementKeys)) bad('serviceAccount.entitlementKeys');
+  const keys = Object.entries(entitlementKeys as Record<string, unknown>);
+  if (
+    keys.length === 0 ||
+    keys.length > MAX_ENTITLEMENT_KEYS ||
+    keys.some(
+      ([id, pem]) => !ENTITLEMENT_KEY_ID.test(id) || !isEd25519PublicPem(pem),
+    )
+  ) {
+    bad('serviceAccount.entitlementKeys');
+  }
+  return {
+    origin: origin as string,
+    entitlementKeys: Object.fromEntries(keys) as Record<string, string>,
+  };
+}
+
 /**
  * Parse `smrt-desktop.json` text. Throws `BundleTreeError`:
  * `config_invalid_json`, `config_duplicate_keys`, `invalid_product_config`
@@ -785,6 +848,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'privateDocuments',
         'relay',
         'vault',
+        'serviceAccount',
         'sidecar',
         'features',
         'exclude',
@@ -931,6 +995,9 @@ export function parseProductConfig(text: string): ProductConfig {
       ? {}
       : { relay: parseRelay(record.relay, record.runtimeFiles) }),
     ...(record.vault === undefined ? {} : { vault: parseVault(record.vault) }),
+    ...(record.serviceAccount === undefined
+      ? {}
+      : { serviceAccount: parseServiceAccount(record.serviceAccount) }),
     sidecar,
     features: parseFeatures(record.features),
     exclude,

@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -315,6 +316,31 @@ describe('runBundle layout', () => {
     );
     expect(env?.SMRT_APP_SHELL_VAULT_URL).toBe('https://vault.example');
     expect(env?.SMRT_APP_SHELL_RELAY_URL).toBeUndefined();
+  });
+
+  it('hands the product service account to the app shell', async () => {
+    const { publicKey } = generateKeyPairSync('ed25519');
+    const pem = publicKey.export({ format: 'pem', type: 'spki' }).toString();
+    const item = fixture({
+      config: {
+        serviceAccount: {
+          origin: 'https://service.example/',
+          entitlementKeys: { 'key-1': pem },
+        },
+      },
+    });
+    await runBundle(await item.plan(), item.seams());
+    const { env } = parseSidecarManifest(
+      readFileSync(
+        join(item.outDir, 'resources/sidecar-manifest.json'),
+        'utf8',
+      ),
+    );
+    expect(JSON.parse(env?.SMRT_APP_SHELL_SERVICE_ACCOUNT ?? '')).toEqual({
+      origin: 'https://service.example',
+      entitlementKeys: { 'key-1': pem },
+    });
+    expect(env?.SMRT_APP_SHELL_VAULT_URL).toBeUndefined();
   });
 
   it('sets no accent or Help variable for a product without them', async () => {

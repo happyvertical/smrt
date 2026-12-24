@@ -360,6 +360,12 @@ function sidecarEnv(
     ...(shell?.vault === undefined
       ? {}
       : { SMRT_APP_SHELL_VAULT_URL: shell.vault.url }),
+    // The product's hosted service. Nothing is sent before a person connects.
+    ...(shell?.serviceAccount === undefined
+      ? {}
+      : {
+          SMRT_APP_SHELL_SERVICE_ACCOUNT: JSON.stringify(shell.serviceAccount),
+        }),
     // The product's relay. The app shell offers it only to an entitled account.
     ...(shell?.relay === undefined
       ? {}

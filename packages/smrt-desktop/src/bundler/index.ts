@@ -68,6 +68,7 @@ export type {
   PrivateDocumentsPolicy,
   ProductConfig,
   ProductRelay,
+  ProductServiceAccount,
   ProductVault,
 } from './product-config.js';
 export {

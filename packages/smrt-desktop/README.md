@@ -474,6 +474,26 @@ normalized origin. There is no CA file setting. The bundler sets
 when the product also installs its account host and the account includes it.
 With no `vault`, the bundle does not set it.
 
+`serviceAccount` is the hosted service where an owner may connect this computer
+with a one-time code, for a product that has one:
+
+```json
+"serviceAccount": {
+  "origin": "https://service.example",
+  "entitlementKeys": {
+    "key-1": "-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----\n"
+  }
+}
+```
+
+`origin` follows the rule of `vault.url`. `entitlementKeys` holds 1 to 8 public
+Ed25519 keys (SPKI PEM) by key id: they sign what a plan includes. The bundler
+sets `SMRT_APP_SHELL_SERVICE_ACCOUNT` for the sidecar. The app then is the
+vault's account host itself, so a product installs none. Without the field
+nothing about a hosted service is shown; with it, nothing is sent until the
+owner enters a code. Backup also needs `vault`, and phone access away from home
+`relay`: their addresses come from here, not from the service.
+
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
 (`{path, reason}` globs from the bundle's `resources` folder, such as

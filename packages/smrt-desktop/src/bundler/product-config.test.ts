@@ -1,3 +1,4 @@
+import { generateKeyPairSync, type KeyObject } from 'node:crypto';
 import {
   mkdtempSync,
   readFileSync,
@@ -234,6 +235,41 @@ describe('parseProductConfig', () => {
       const error = failure(() => parse({ vault }));
       expect(error.code, JSON.stringify(vault)).toBe('config_invalid_field');
       expect(error.field, JSON.stringify(vault)).toBe(field);
+    }
+  });
+
+  it('accepts a service account, and refuses any other shape of it', () => {
+    const pair = generateKeyPairSync('ed25519');
+    const pem = (key: KeyObject, type: 'spki' | 'pkcs8') =>
+      key.export({ format: 'pem', type } as never).toString();
+    const key = pem(pair.publicKey, 'spki');
+    const origin = 'https://service.example';
+    const good = { origin: `${origin}/`, entitlementKeys: { 'key-1': key } };
+    expect(parse({ serviceAccount: good }).serviceAccount).toEqual({
+      origin,
+      entitlementKeys: { 'key-1': key },
+    });
+    expect(parse(null).serviceAccount).toBeUndefined();
+    const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey;
+    const keys = 'serviceAccount.entitlementKeys';
+    for (const [field, serviceAccount] of [
+      ['serviceAccount', origin],
+      ['serviceAccount', null],
+      ['serviceAccount', { origin }],
+      ['serviceAccount', { ...good, extra: true }],
+      ['serviceAccount.origin', { ...good, origin: 'http://service.example' }],
+      ['serviceAccount.origin', { ...good, origin: `${origin}/account` }],
+      [keys, { origin, entitlementKeys: {} }],
+      [keys, { origin, entitlementKeys: [key] }],
+      [keys, { origin, entitlementKeys: { 'key 1': key } }],
+      [keys, { origin, entitlementKeys: { 'key-1': 'not a key' } }],
+      [keys, { origin, entitlementKeys: { 'key-1': pem(rsa, 'spki') } }],
+      // A private key must never ship.
+      [keys, { origin, entitlementKeys: { k: pem(pair.privateKey, 'pkcs8') } }],
+    ] as const) {
+      const error = failure(() => parse({ serviceAccount }));
+      expect(error.code, field).toBe('config_invalid_field');
+      expect(error.field).toBe(field);
     }
   });
 
