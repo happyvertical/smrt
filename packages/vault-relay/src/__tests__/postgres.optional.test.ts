@@ -20,6 +20,7 @@ import { VaultRelay } from '../relay.js';
 import {
   acquireRequest,
   captureLogger,
+  HANDLE_SECRET,
   type Harness,
   leaseStatus,
   leaseToken,
@@ -61,6 +62,7 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
         retention: { keepLast: 2, keepWithinMs: 0 },
         limits: { maxChunkBytes: 4096 },
       },
+      handleSecret: HANDLE_SECRET,
       logger,
       now: () => clock.now,
     });
@@ -115,7 +117,9 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
     );
     expect(replay.status).toBe(401);
 
-    const tooBig = await h.relay.handle(
+    // Fits only once publishing it prunes the committed snapshots (#4819):
+    // the credit subquery of the reservation, on PostgreSQL.
+    const fitsAfterPruning = await h.relay.handle(
       signed(h, device, 'POST', '/v1/uploads', {
         body: JSON.stringify({
           fencingToken: await leaseToken(h, device),
@@ -126,7 +130,13 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
         }),
       }),
     );
-    expect(tooBig.status).toBe(413);
+    expect(fitsAfterPruning.status).toBe(201);
+    expect(
+      await new VaultRelayStore(db).reserve(account, 6_000, 100_000, 10, {
+        keepLast: 2,
+        committedBefore: h.clock.now,
+      }),
+    ).toBe(false);
 
     // Expiry sweep (LIMIT parameter) and usage repair (SUM/COUNT subqueries).
     const pending = await h.relay.handle(
@@ -257,6 +267,79 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
     expect((await acquire(winner, next)).status).toBe(200);
   });
 
+  it('ties the lapse sweep to the lapse on PostgreSQL (#4819)', async () => {
+    const store = new VaultRelayStore(db);
+    const id = `sweep-${randomUUID().slice(0, 8)}`;
+    const upload = randomUUID();
+    await store.ensureAccount(id, 1);
+    await store.createPending({
+      accountId: id,
+      sequence: 1,
+      uploadId: upload,
+      deviceId: 'device-1',
+      byteSize: 8,
+      chunkSize: 8,
+      chunkCount: 1,
+      sha256: sha256Hex('x'),
+      createdAt: 1,
+    });
+    await store.addChunk(id, upload, {
+      index: 0,
+      byteSize: 8,
+      sha256: sha256Hex('x'),
+      objectId: 'object',
+    });
+    await store.markCommitted(id, upload, 1);
+    const page = async (cutoff: number) =>
+      (await store.listAccountsToCheck('', cutoff, 100)).filter(
+        (entry) => entry.accountId === id,
+      );
+    expect(await page(0)).toEqual([{ accountId: id, lapsed: false }]);
+    const lapse = await store.recordLapse(id, 1000);
+    expect(await page(999)).toEqual([{ accountId: id, lapsed: true }]);
+    expect(await page(1000)).toEqual([]);
+
+    // A renewal holds the lapse row; the removal waits for it and finds none.
+    let renewed: () => void = () => {};
+    const renewal = new Promise<void>((resolve) => {
+      renewed = resolve;
+    });
+    let locked: () => void = () => {};
+    const holding = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const clearing = db.transaction?.(async (tx) => {
+      await new VaultRelayStore(tx).clearLapse(id);
+      locked();
+      await renewal;
+    });
+    await holding;
+    let settled = false;
+    const removing = store.removeLapsedSnapshots(lapse).finally(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(settled).toBe(false);
+    renewed();
+    await clearing;
+    expect(await removing).toBeNull();
+    expect(await store.listSnapshots(id)).toHaveLength(1);
+
+    const again = await store.recordLapse(id, 2000);
+    expect(await store.markLapseSwept(id, 3000)).toBe(false);
+    expect(await store.removeLapsedSnapshots(again)).toHaveLength(1);
+    expect(await store.listSnapshots(id)).toEqual([]);
+    expect(await store.listAccountsWithLeftoverUploads(100)).toContain(id);
+    expect(await store.listLeftoverUploads(id)).toEqual([upload]);
+    expect(await store.markLapseSwept(id, 3000)).toBe(false);
+    expect(
+      (await store.listDueLapses(9000, 100)).map((entry) => entry.accountId),
+    ).not.toContain(id);
+    expect(await store.deleteChunkAttempt(upload, 0, 'object')).toBe(true);
+    expect(await store.listLeftoverUploads(id)).toEqual([]);
+    expect(await store.markLapseSwept(id, 3000)).toBe(true);
+  });
+
   it('runs the lapse and audit statements on PostgreSQL (#4819)', async () => {
     const store = new VaultRelayStore(db);
     const lapsed = `lapse-${randomUUID().slice(0, 8)}`;
@@ -295,5 +378,20 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
       snapshots: 2,
       bytes: 16,
     });
+  });
+
+  it('lets only one of two opposite supersede calls win (#4840)', async () => {
+    for (let round = 0; round < 10; round++) {
+      const one = `acct-${randomUUID().slice(0, 8)}`;
+      const two = `acct-${randomUUID().slice(0, 8)}`;
+      for (const id of [one, two]) {
+        await h.relay.registerDevice(id, 'd', newDevice(id, 'd').publicKey);
+      }
+      const results = await Promise.allSettled([
+        h.relay.supersedeAccount(one, two),
+        h.relay.supersedeAccount(two, one),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    }
   });
 });

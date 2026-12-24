@@ -241,6 +241,7 @@ function makeEnvironment() {
         totalLength: archive.totalLength,
         source: archive.chunks(),
         sealing: await keys.sealingKey(),
+        lineage: await vault.lineage(),
       });
       const bytes = readFileSync(staged);
       return await vault.put({
@@ -250,6 +251,7 @@ function makeEnvironment() {
         source: (async function* () {
           yield bytes;
         })(),
+        chain: summary.chain,
       });
     } finally {
       await vault.close();

@@ -25,6 +25,8 @@ export const FEATURE_INFERENCE_HOSTED = 'inference.hosted';
 export const FEATURE_PLUGINS_REMOTE = 'plugins.remote';
 /** App-authored method code running on hosted infrastructure (#5194, #5597). */
 export const FEATURE_APP_METHODS = 'app.methods';
+/** Reaching a desktop app from a phone through a hosted relay (#6447). */
+export const FEATURE_REMOTE_ACCESS = 'remote.access';
 
 /** The standard keys by name, for iteration and typed lookups. */
 export const STANDARD_FEATURE_KEYS = {
@@ -34,6 +36,7 @@ export const STANDARD_FEATURE_KEYS = {
   inferenceHosted: FEATURE_INFERENCE_HOSTED,
   pluginsRemote: FEATURE_PLUGINS_REMOTE,
   appMethods: FEATURE_APP_METHODS,
+  remoteAccess: FEATURE_REMOTE_ACCESS,
 } as const;
 
 export type StandardFeatureKey =
@@ -93,6 +96,14 @@ export const STANDARD_FEATURES: readonly FrameworkFeatureDefinition[] =
           label: 'App method code',
           description:
             'Run app-authored method code in a hosted app. Formulas do not need it.',
+          defaultEnabled: false,
+          metadata: { paid: true },
+        },
+        {
+          featureKey: FEATURE_REMOTE_ACCESS,
+          packageName: OWNER,
+          label: 'Phone access away from home',
+          description: 'Reach the desktop app from a phone through a relay.',
           defaultEnabled: false,
           metadata: { paid: true },
         },

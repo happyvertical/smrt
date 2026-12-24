@@ -1,4 +1,8 @@
 {
+  "access-relay": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
   "ads": {
     "kind": "interface",
     "reason": "Library-authored recipe/nav/field presentation is explicitly cataloged in English and Spanish; defaults, IDs, filters, model records and rich authored help remain unchanged."

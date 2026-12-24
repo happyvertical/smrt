@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.5
+
+### Patch Changes
+
+- ### Features
+  
+  - vault hardening, backup screens and phone access (#6458) (vault,desktop,app-shell)
+- @happyvertical/smrt-config@0.80.5
+  - @happyvertical/smrt-scanner@0.80.5
+  - @happyvertical/smrt-types@0.80.5
+
 ## 0.80.4
 
 ### Patch Changes

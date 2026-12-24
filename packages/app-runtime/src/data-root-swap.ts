@@ -27,6 +27,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  writeFileSync,
   writeSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
@@ -218,8 +219,57 @@ function rollBack(stateRoot: string, journal: SwapJournal): void {
 function finish(stateRoot: string, journal: SwapJournal): void {
   if (journal.previous !== null && !journal.keepPrevious) {
     rmSync(journal.previous, { recursive: true, force: true });
+  } else if (journal.previous !== null && exists(journal.previous)) {
+    try {
+      // Retention counts from the day it was replaced. A stamp beside the
+      // root, since opening a database inside it changes its own times.
+      writeFileSync(setAsideStamp(journal.previous), '', { mode: 0o600 });
+    } catch {
+      // Best effort: the root's own modification time then decides.
+    }
   }
   removeJournal(stateRoot);
+}
+
+/** The file beside a kept previous root that records when it was replaced. */
+export function setAsideStamp(previousRoot: string): string {
+  return `${previousRoot}.set-aside`;
+}
+
+/** A data root a restore replaced and kept. */
+export interface PreviousDataRoot {
+  path: string;
+  /** When it was set aside: its stamp, else its modification time. */
+  setAsideAt: Date;
+}
+
+/** The kept previous data roots beside `liveRoot`, newest first. */
+export function listPreviousDataRoots(liveRoot: string): PreviousDataRoot[] {
+  const parent = dirname(liveRoot);
+  const pattern = siblingPattern(liveRoot, 'previous');
+  let entries: string[];
+  try {
+    entries = readdirSync(parent);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') return [];
+    throw error;
+  }
+  return entries
+    .filter((entry) => pattern.test(entry))
+    .flatMap((entry) => {
+      const path = join(parent, entry);
+      // Never follow a link: only a directory this module renamed counts.
+      const details = lstatSync(path);
+      if (!details.isDirectory()) return [];
+      let setAsideAt = details.mtime;
+      try {
+        setAsideAt = lstatSync(setAsideStamp(path)).mtime;
+      } catch {
+        // Set aside by a release that wrote no stamp.
+      }
+      return [{ path, setAsideAt }];
+    })
+    .sort((a, b) => b.setAsideAt.getTime() - a.setAsideAt.getTime());
 }
 
 /**

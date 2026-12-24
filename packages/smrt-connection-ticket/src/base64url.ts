@@ -23,7 +23,9 @@ export function encodeBase64url(bytes: Uint8Array): string {
  * the standard alphabet, whitespace, an impossible length, or non-zero
  * trailing bits (so every byte string has exactly one accepted encoding).
  */
-export function decodeBase64url(text: string): Uint8Array | undefined {
+export function decodeBase64url(
+  text: string,
+): Uint8Array<ArrayBuffer> | undefined {
   if (text.length % 4 === 1) return undefined;
   const out = new Uint8Array(Math.floor((text.length * 3) / 4));
   let bits = 0;
@@ -48,7 +50,7 @@ const encoder = new TextEncoder();
 // one fails the canonical comparison instead of being silently stripped.
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-export function utf8(text: string): Uint8Array {
+export function utf8(text: string): Uint8Array<ArrayBuffer> {
   return encoder.encode(text);
 }
 

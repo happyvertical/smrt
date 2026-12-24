@@ -41,8 +41,14 @@ paths = [
   # Connection ticket test vectors (#5962): sample tickets (JWS, which the jwt
   # rule matches) and Ed25519 private JWKs generated from fixed, published TEST
   # seeds in vectors.test.ts, which rebuilds the file byte for byte. They exist
-  # so other implementations can check against them. One file only.
-  '''^packages/smrt-connection-ticket/test-vectors/v1\.json$''',
+  # so other implementations can check against them. One file per format version.
+  '''^packages/smrt-connection-ticket/test-vectors/v[12]\.json$''',
+  # Vault relay test support (#4819): `HANDLE_SECRET` is a fixed, made-up value
+  # that keys the account handle in the in-process test relay; it is test
+  # support beside the tests, not a `.test.ts` file, so the fixture rule above
+  # does not cover it. A deployment's secret comes from the environment. One
+  # file only.
+  '''^packages/vault-relay/src/__tests__/helpers\.ts$''',
   # This config documents example patterns; don't scan it.
   '''(^|/)\.gitleaks\.toml$''',
 ]

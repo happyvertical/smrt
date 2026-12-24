@@ -133,6 +133,12 @@ export interface ShellContext {
    */
   methodCode?: MethodCodeGate;
   /**
+   * Desktop only: asked before each write to the person's live app (#4810),
+   * which runs in a worker the runtime's own write gate cannot see
+   * (`vault-follow.ts`). A throw refuses the write. The cloud never has one.
+   */
+  admitAppWrite?: () => Promise<void>;
+  /**
    * Cloud only: where a tenant's method code runs. Absent: nowhere, so a cloud
    * tenant's app NEVER runs method code in this process, whatever its database
    * (the engine's own default covers PostgreSQL; this covers a cloud app on
@@ -1112,6 +1118,9 @@ async function openLive(holder: Holder): Promise<AppHost> {
           }
         : {}),
       ...(methodCodeOf(holder) ? { methodCode: methodCodeOf(holder) } : {}),
+      ...(holder.tenantId
+        ? {}
+        : { admitWrite: requireContext().admitAppWrite }),
       ...(methodsOf(holder) ? { methods: methodsOf(holder) } : {}),
       ...(database ? { database } : {}),
     }),

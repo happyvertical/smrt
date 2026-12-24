@@ -24,6 +24,7 @@ import {
   type PendingApproval,
   requestApproval,
 } from './approvals.ts';
+import type { RestoreChoice } from './backup.ts';
 import {
   addChangeCard,
   isMaintenanceCommand,
@@ -294,6 +295,22 @@ export async function requestCommandApproval(
       summary: commandSummary(command, host.def, undefined, preview),
       preview,
     },
+    owner.id,
+  );
+}
+
+/**
+ * A backup tool asks to replace everything on this computer (#6445): it waits
+ * for the owner like a delete does. The owner's own click in Settings does not
+ * come here (`POST /api/shell/backup/restore`).
+ */
+export function requestBackupRestore(
+  choice: RestoreChoice,
+  owner: Principal,
+): Promise<PendingApproval> {
+  return requestApproval(
+    { kind: 'restore-backup', choice },
+    { summary: 'Replace everything with a backup', risky: true },
     owner.id,
   );
 }

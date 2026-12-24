@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  approvalHeading,
   describeApproval,
   failureText,
   splitApprovals,
@@ -138,6 +139,31 @@ describe('approval descriptions', () => {
         view({ action: { kind: 'record-delete', model: 'Chore', id: 'x' } }),
       ).destructive,
     ).toBe(true);
+  });
+
+  it('says which backup a restore uses, what was claimed for it, and that it replaces everything', () => {
+    const restore = view({
+      action: {
+        kind: 'restore-backup',
+        choice: {
+          source: 'folder',
+          folder: '/drive/backups',
+          snapshot: 'snap-7',
+          originRetired: true,
+        },
+      },
+    });
+    expect(approvalHeading(restore)).toBe(
+      'Replace everything with this backup?',
+    );
+    const { destructive, lines } = describeApproval(restore);
+    expect(destructive).toBe(true);
+    expect(lines).toEqual([
+      'Restore from: /drive/backups',
+      'snap-7',
+      'The computer that made this backup is no longer used with this app',
+      'Changes made after the backup are not in it. The replaced data is kept on this computer.',
+    ]);
   });
 
   it('describes a decided apply-batch approval instead of crashing (#6059)', () => {

@@ -32,6 +32,7 @@ import { runAppCommand } from '../cli.js';
 import { resolveApplicationStateRoot } from '../identity.js';
 import type { AppCommandDependencies } from '../runtime.js';
 import { decryptSnapshot } from '../snapshot-framing.js';
+import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   ACCOUNT,
   DEVICE,
@@ -804,12 +805,55 @@ describe('smrt app backup --encrypted --target', () => {
           snapshotKeys: keys,
           ...vaultDeps(relay),
         }),
-      ).toBe(1);
+      ).toBe(VAULT_EXIT_CODES.must_restore_first);
       expect(f.error().message).toMatch(/restore-latest/);
       expect(keys.sealed).toBe(0);
       expect(relay.relay.snapshots.size).toBe(0);
       expect(existsSync(join(f.stateRoot, 'backup-staging'))).toBe(false);
       expect(existsSync(join(f.stateRoot, 'vault-sync.json'))).toBe(false);
+    });
+
+    it('chains one backup to the next and prints a comparable head (#4811)', async () => {
+      const f = await makeFixture();
+      await configure(f);
+      const relay = relayWithSigner();
+      const snapshotKeys = keyring();
+      const backup = async () => {
+        expect(
+          await f.run(['backup', '--encrypted', '--target', 'vault'], {
+            snapshotKeys,
+            ...vaultDeps(relay),
+          }),
+        ).toBe(0);
+        return f.json();
+      };
+      const first = await backup();
+      const second = await backup();
+      expect(second.head).toMatchObject({ sequence: 2 });
+      expect(second.head.fingerprint).toMatch(/^\w{4}-\w{4}-\w{4}$/);
+      expect(second.head.fingerprint).not.toBe(first.head.fingerprint);
+      expect(second.snapshot).not.toHaveProperty('chain');
+      const sync = JSON.parse(
+        readFileSync(join(f.stateRoot, 'vault-sync.json'), 'utf8'),
+      );
+      expect(
+        sync.lineage.map((entry: { sequence: number }) => entry.sequence),
+      ).toEqual([2, 1]);
+
+      // A counter that restarted below the position stores nothing.
+      expect(
+        await f.run(['backup', '--encrypted', '--target', 'vault'], {
+          snapshotKeys: keyring(2n),
+          ...vaultDeps(relay),
+        }),
+      ).toBe(VAULT_EXIT_CODES.stale_sequence);
+      expect(relay.relay.snapshots.size).toBe(2);
+
+      expect(await f.run(['backups', 'status'], {})).toBe(0);
+      expect(f.json()).toMatchObject({
+        recorded: { state: 'followed', head: second.head },
+        check: null,
+      });
     });
 
     it("threat: keys of another vault account never seal into this account's line (#4817)", async () => {
@@ -830,7 +874,7 @@ describe('smrt app backup --encrypted --target', () => {
           snapshotKeys: keys,
           ...vaultDeps(relay),
         }),
-      ).toBe(1);
+      ).toBe(VAULT_EXIT_CODES.account_mismatch);
       expect(f.error().message).toMatch(/different vault account/);
       expect(relay.relay.snapshots.size).toBe(0);
       expect(readdirSync(join(f.stateRoot, 'backup-staging'))).toEqual([]);

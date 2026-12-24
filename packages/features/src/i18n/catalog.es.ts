@@ -54,6 +54,17 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: 'Complementos remotos',
   },
   {
+    key: 'features.standard.remote_access.description',
+    locale: 'es',
+    template:
+      'Usa la aplicación de escritorio desde un teléfono a través de un servicio de retransmisión.',
+  },
+  {
+    key: 'features.standard.remote_access.label',
+    locale: 'es',
+    template: 'Acceso desde el teléfono fuera de casa',
+  },
+  {
     key: 'features.standard.sync_devices.description',
     locale: 'es',
     template: 'Sincroniza datos entre los dispositivos de un miembro.',

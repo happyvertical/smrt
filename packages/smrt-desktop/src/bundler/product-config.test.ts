@@ -8,8 +8,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isRelayUrl as isRuntimeRelayUrl } from '@happyvertical/smrt-connection-ticket';
 import { describe, expect, it } from 'vitest';
+import { normalizeRelayUrl } from '../../../cli/src/app/backup-target-vault.js';
 import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
+import { isRelayUrl, vaultRelayOrigin } from '../internal/grammar.js';
 import { isPackagePattern, matchPackageName } from './graph.js';
 import {
   DEFAULT_SIDECAR_ARGS,
@@ -138,6 +141,141 @@ describe('parseProductConfig', () => {
       { manual: '../help', runtimeFiles: ['../help/start.md'] },
     ])
       expect(failure(() => parse(bad)).code).toBe('config_invalid_field');
+  });
+
+  it('accepts a relay URL, with an optional CA certificate that ships', () => {
+    const url = 'wss://relay.example/';
+    expect(parse({ relay: { url } }).relay).toEqual({ url });
+    const relay = { url, caFile: 'certs/relay.crt' };
+    const config = parse({ relay, runtimeFiles: ['certs/relay.crt'] });
+    expect(config.relay).toEqual(relay);
+    expect(Object.isFrozen(config.relay)).toBe(true);
+    expect(parse(null).relay).toBeUndefined();
+  });
+
+  it('refuses any other relay shape', () => {
+    const url = 'wss://relay.example/';
+    for (const [field, relay, runtimeFiles] of [
+      ['relay', url],
+      ['relay', null],
+      ['relay', []],
+      ['relay', {}],
+      ['relay', { url, token: 'x' }],
+      ['relay.url', { url: 'https://relay.example/' }],
+      ['relay.url', { url: 'ws://relay.example/' }],
+      ['relay.url', { url: 'wss://relay.example' }],
+      ['relay.url', { url: 'wss://user@relay.example/' }],
+      ['relay.url', { url: `${url}?a=/` }],
+      ['relay.url', { url: `${url}#/` }],
+      ['relay.url', { url: 3 }],
+      ['relay.caFile', { url, caFile: 'relay.crt' }],
+      ['relay.caFile', { url, caFile: 'relay.crt' }, ['certs/relay.crt']],
+      ['relay.caFile', { url, caFile: '../relay.crt' }, ['../relay.crt']],
+      ['relay.caFile', { url, caFile: '/etc/relay.crt' }, ['/etc/relay.crt']],
+      ['relay.caFile', { url, caFile: 'relay.pem' }, ['relay.pem']],
+      ['relay.caFile', { url, caFile: 'ca.key/r.crt' }, ['ca.key/r.crt']],
+      ['relay.caFile', { url, caFile: null }],
+    ] as const) {
+      const error = failure(() =>
+        parse({ relay, ...(runtimeFiles ? { runtimeFiles } : {}) }),
+      );
+      expect(error.code, JSON.stringify(relay)).toBe('config_invalid_field');
+      expect(error.field, JSON.stringify(relay)).toBe(field);
+    }
+  });
+
+  it('accepts the same relay URLs as the desktop does at run time', () => {
+    const urls = [
+      'wss://relay.example/',
+      'wss://relay.example:8443/phones/',
+      'wss://127.0.0.1:9000/',
+      'wss://[::1]/',
+      'wss://relay.example',
+      'wss://relay.example:443/',
+      'wss://Relay.example/',
+      'WSS://relay.example/',
+      'wss://relay.example/a/../',
+      'wss://relay.example/a b/',
+      'wss://relay.example/\\/',
+      'wss://relay.example/é/',
+      'wss://u:p@relay.example/',
+      'wss://relay.example/?q=/',
+      'wss://relay.example/#/',
+      `wss://relay.example/${'a'.repeat(2048)}/`,
+      'https://relay.example/',
+      'ws://relay.example/',
+      'wss://',
+      '',
+    ];
+    for (const url of urls)
+      expect(isRelayUrl(url), url).toBe(isRuntimeRelayUrl(url));
+    expect(urls.filter(isRelayUrl)).toHaveLength(4);
+  });
+
+  it('accepts a vault relay, kept as its origin', () => {
+    const config = parse({ vault: { url: 'HTTPS://Vault.Example:443/' } });
+    expect(config.vault).toEqual({ url: 'https://vault.example' });
+    expect(Object.isFrozen(config.vault)).toBe(true);
+    expect(parse(null).vault).toBeUndefined();
+  });
+
+  it('refuses any other vault shape', () => {
+    const url = 'https://vault.example';
+    for (const [field, vault] of [
+      ['vault', url],
+      ['vault', null],
+      ['vault', []],
+      ['vault', {}],
+      ['vault', { url, caFile: 'certs/vault.crt' }],
+      ['vault.url', { url: 'http://vault.example' }],
+      ['vault.url', { url: `${url}/backups` }],
+      ['vault.url', { url: [url] }],
+    ] as const) {
+      const error = failure(() => parse({ vault }));
+      expect(error.code, JSON.stringify(vault)).toBe('config_invalid_field');
+      expect(error.field, JSON.stringify(vault)).toBe(field);
+    }
+  });
+
+  it('reads a vault relay URL as the app shell does at run time', () => {
+    const runtime = (url: string) => {
+      try {
+        return normalizeRelayUrl(url);
+      } catch {
+        return undefined;
+      }
+    };
+    const urls = [
+      'https://vault.example',
+      'https://vault.example/',
+      'https://vault.example:8443',
+      'HTTPS://Vault.Example:443',
+      'https://vault.example/?',
+      'https://vault.example/#',
+      'https://:@vault.example',
+      'https://vault.example/a/..',
+      'https://vault.exa\tmple',
+      'https://bücher.example',
+      'http://localhost:8787',
+      'http://127.0.0.1',
+      'http://127.1',
+      'http://[::1]:9000',
+      'http://vault.example',
+      'http://app.localhost',
+      'https://u@vault.example',
+      'https://u:p@vault.example',
+      'https://vault.example/a',
+      'https://vault.example//',
+      'https://vault.example/?q=1',
+      'https://vault.example/#part',
+      'wss://vault.example/',
+      'file:///vault',
+      'vault.example',
+      '',
+    ];
+    for (const url of urls)
+      expect(vaultRelayOrigin(url), url).toBe(runtime(url));
+    expect(urls.filter((url) => vaultRelayOrigin(url))).toHaveLength(14);
   });
 
   it('accepts the minimal document and fills defaults', () => {

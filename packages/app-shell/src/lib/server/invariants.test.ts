@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { ASSISTANT_DENIED_TOOLS } from './assistant/turn.ts';
+import { backupMcpTools } from './backup.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 function walk(dir: string, out: string[] = []): string[] {
@@ -531,6 +533,21 @@ describe('approval gate invariants', () => {
     ]);
   });
 
+  it('a restore starts only from the owner’s own route or an approved request (#6445)', () => {
+    const users = files
+      .filter(([, t]) => /\.prepareRestore\s*\(/.test(t))
+      .map(([f]) => f)
+      .sort();
+    expect(users).toEqual([
+      'lib/server/approvals.ts',
+      'routes/api/shell/backup/restore/+server.ts',
+    ]);
+    // No tool can answer the approval, and the assistant has no backup tool.
+    for (const { name } of backupMcpTools)
+      expect(ASSISTANT_DENIED_TOOLS.has(name), name).toBe(true);
+    expect(ASSISTANT_DENIED_TOOLS.has('approval_decide')).toBe(true);
+  });
+
   it('decideApproval has exactly two callers: Approval.decide and the owner-apply path', () => {
     const approvals =
       files.find(([f]) => f === 'lib/server/approvals.ts')?.[1] ?? '';
@@ -873,10 +890,14 @@ describe('approval gate invariants', () => {
       'routes/auth/[provider]/callback/+server.ts#GET',
       'routes/auth/[provider]/login/+server.ts#GET',
       'routes/sign-out/+server.ts#POST',
+      // a paired phone only, checked by the phone listener (pinned below)
+      'routes/api/mobile/session/+server.ts#GET',
+      'routes/api/mobile/session/+server.ts#DELETE',
       // the owner bootstrap and the pages that only read the profile
       'routes/setup/+page.server.ts#actions',
       'routes/setup/+page.server.ts#load',
       'routes/welcome/+page.server.ts#load',
+      'routes/settings/+page.server.ts#load',
       'routes/settings/assistant/+page.server.ts#load',
       // the home page only reads counts through the record routes (each is callerOf)
       'routes/+page.server.ts#load',
@@ -1036,6 +1057,31 @@ describe('approval gate invariants', () => {
     );
     expect(mcpServer).toMatch(/await authorizeCall\(who, name, scope\)/);
     expect(mcpServer).toMatch(/toolsFor\(who/);
+  });
+
+  it('every /api/mobile route answers a paired phone only (#6447)', () => {
+    const routes = files.filter(([f]) => f.startsWith('routes/api/mobile/'));
+    expect(routes.map(([f]) => f)).toEqual([
+      'routes/api/mobile/session/+server.ts',
+    ]);
+    for (const [f, t] of routes) {
+      const handlers = t.match(/^export const [A-Z]+/gm) ?? [];
+      const delegates =
+        t.match(
+          /^export const [A-Z]+: RequestHandler = \(event\) =>\s*phoneRoute\(event,/gm,
+        ) ?? [];
+      expect(handlers.length, f).toBeGreaterThan(0);
+      expect(delegates.length, f).toBe(handlers.length);
+    }
+    const sessions =
+      files.find(([f]) => f === 'lib/server/phone-sessions.ts')?.[1] ?? '';
+    expect(sessions).toMatch(
+      /if \(!pairedDeviceOf\(req\)\) return json\([^)]*404\)/,
+    );
+    // and its session is refused as a cookie before any route runs
+    expect(files.find(([f]) => f === 'hooks.server.ts')?.[1]).toMatch(
+      /sequence\(\s*runtime\.handle,\s*refusePhoneSessionCookie,/,
+    );
   });
 
   it('every onboarding route is a one-line delegate, and each handler checks the owner', () => {

@@ -56,6 +56,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Remote plugins',
     },
     {
+      key: 'features.standard.remote_access.description',
+      locale: 'en',
+      template: 'Reach the desktop app from a phone through a relay.',
+    },
+    {
+      key: 'features.standard.remote_access.label',
+      locale: 'en',
+      template: 'Phone access away from home',
+    },
+    {
       key: 'features.standard.sync_devices.description',
       locale: 'en',
       template: 'Sync data between a member’s devices.',
