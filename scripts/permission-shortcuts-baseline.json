@@ -1,0 +1,11 @@
+{
+  "comment": "Permission shortcuts this code already had. May only shrink: fix one, then refresh this file.",
+  "findings": {
+    "packages/app-runtime/src/index.ts::owner-count::active = activeOwners[0]": 1,
+    "packages/app-runtime/src/index.ts::owner-count::activeOwners.length === 1": 1,
+    "packages/app-runtime/src/index.ts::owner-count::owner = owners[0]": 1,
+    "packages/app-runtime/src/index.ts::owner-count::owners.length !== 1": 2,
+    "packages/app-shell/src/lib/server/phone-sessions.ts::owner-count::[owner] = owners": 1,
+    "packages/app-shell/src/lib/server/phone-sessions.ts::owner-count::owners.length === 1": 1
+  }
+}

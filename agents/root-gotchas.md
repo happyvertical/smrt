@@ -48,6 +48,11 @@ Vite plugins during a source check can publish stray manifests into UI packages.
   `scripts/check-runtime-managed-databases.mjs`, today the app-shell engine)
   fails, naming file and line. Existing ones sit in
   `scripts/hand-written-ddl-baseline.json`, which only shrinks (`--prune`).
+- `pnpm lint` also runs `scripts/check-permission-shortcuts.mjs` (#6470), the
+  scan `smrt doctor` and the `smrt()` plugin run: server code that decides
+  access by counting owners, an email list, a role table or an unset `NODE_ENV`.
+  It warns; `// smrt-permission-ok: <reason>` excuses a line. Known findings sit
+  in `scripts/permission-shortcuts-baseline.json`, which only shrinks (`--prune`).
   Declare the shape on a model instead.
 - `pnpm lint` also runs `scripts/check-runtime-managed-databases.mjs` (#4927):
   only its allow-list may call `declareRuntimeManagedDatabase` (exported from

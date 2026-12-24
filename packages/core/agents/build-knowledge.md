@@ -770,3 +770,9 @@ and CLI manifest discovery honour it (`manifest/package-entry.ts`); a listed
 entry with no manifest fails. The generated register does not import that
 package's root. An app or dependency that imports the root still registers
 every model.
+
+## Permission shortcut warning (#6470)
+
+On `vite build` (not dev, not `mode: test`) `buildStart` runs the scanner's
+`checkProjectPermissionShortcuts()` once per project root and prints one
+warning. It never fails a build; a scan error is itself a warning.

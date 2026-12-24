@@ -141,6 +141,24 @@ export interface ScannerModule {
       uiToolPrefixes?: readonly string[];
     },
   ): ScannerAgentSurface['diagnostics'];
+  /** Hand-written permission checks in a project's server code (#6470). */
+  checkProjectPermissionShortcuts(root: string): {
+    fresh: Array<{
+      severity: 'warning' | 'low';
+      file: string;
+      line: number;
+      message: string;
+      rule: string;
+    }>;
+    known: number;
+    stale: string[];
+  };
+  formatPermissionShortcut(finding: {
+    file: string;
+    line: number;
+    message: string;
+    rule: string;
+  }): string;
   /** Parse one module's source; used to locate decorated classes (#3490). */
   parseSource(
     sourceText: string,

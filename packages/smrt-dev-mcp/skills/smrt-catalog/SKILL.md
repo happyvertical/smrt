@@ -30,6 +30,20 @@ A request to add a model call, a prompt or a multi-step AI workflow, or to
 explain runs, evaluations, tiers or budgets, goes to the `smrt-ai-work` skill
 (`get-agent-skill`), not to a provider SDK.
 
+## Who may do this
+
+Never write an "is this person an admin?" check. `@happyvertical/smrt-users`
+answers both forms from live rows:
+
+```ts
+if (!(await can(user, 'invoices.approve', tenant, { db }))) error(403);
+if (!(await isInstallationOwner(user, { db }))) error(403); // whole installation
+```
+
+Do not decide by the number of owners, the first owner, an email list, a role
+name, a role-to-permission table, or `NODE_ENV`. The first installation owner is
+granted with `smrt users:grant-installation-owner`, never over HTTP or MCP.
+
 ## When the package lacks the behaviour
 
 The home package exists but does not do what is needed:

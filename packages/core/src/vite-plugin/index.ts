@@ -579,6 +579,41 @@ async function importScanner() {
   });
 }
 
+/** Projects already checked: SvelteKit builds client and server in one run. */
+const permissionCheckedRoots = new Set<string>();
+const MAX_PERMISSION_WARNINGS = 20;
+
+/**
+ * Warn about server code that decides access without a permission check
+ * (#6470). Never fails a build: a scan that cannot run says so and stops.
+ */
+async function warnAboutPermissionShortcuts(root: string): Promise<void> {
+  if (permissionCheckedRoots.has(root)) return;
+  permissionCheckedRoots.add(root);
+  try {
+    const scanner = await importScanner();
+    const { fresh } = scanner.checkProjectPermissionShortcuts(root);
+    const warnings = fresh.filter(({ severity }) => severity === 'warning');
+    const low = fresh.length - warnings.length;
+    if (warnings.length === 0) return;
+    const hidden = warnings.length - MAX_PERMISSION_WARNINGS;
+    console.warn(
+      [
+        `[smrt] ${warnings.length} place(s) decide access without a permission check:`,
+        ...warnings
+          .slice(0, MAX_PERMISSION_WARNINGS)
+          .map((finding) => `  ${scanner.formatPermissionShortcut(finding)}`),
+        ...(hidden > 0 ? [`  ... and ${hidden} more`] : []),
+        `  Run \`smrt doctor\` for the full list${low > 0 ? `, with ${low} low-priority finding(s)` : ''}.`,
+      ].join('\n'),
+    );
+  } catch (error) {
+    console.warn(
+      `[smrt] permission check scan skipped: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+
 /**
  * Matches a package's `__smrt-register__` self-registration shim by module id
  * (query strings stripped). node_modules is excluded: only the package's OWN
@@ -1438,6 +1473,9 @@ export function smrtPlugin(
         if (activeBuildStart === build) {
           activeBuildStart = undefined;
         }
+      }
+      if (config?.command === 'build' && config.mode !== 'test') {
+        await warnAboutPermissionShortcuts(projectRoot);
       }
     },
 

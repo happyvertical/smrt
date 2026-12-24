@@ -11,6 +11,7 @@ models, routes and permissions, then choose the pieces that fit the job.
 | Render a Cookbook | Use `CookbookApp` from `@happyvertical/smrt-svelte/cookbook` for recipe-driven navigation, routes and screens. See [Cookbook shell integration](../packages/smrt-svelte/agents/cookbook-shell.md). |
 | Inspect a dynamic shell example | See [smrt-app-shell](../packages/app-shell) for an installed application host that builds owner-defined sections from a versioned definition. |
 | Build or update an app-owned UI | Reuse `AppShell` from `@happyvertical/smrt-svelte/app` and the [model-driven screens](../packages/smrt-svelte/agents/screens.md) for list, detail and edit views. Keep the existing app's routes, session setup, preferences and authorized model exposure as the source of truth. |
+| Decide who may do something | `can(person, permission, tenant, { db })` and, for the whole installation, `isInstallationOwner(person, { db })`. See [May this person do this?](../packages/users/README.md#may-this-person-do-this). |
 
 A cookbook seeds the bundled starter. Add production navigation and features
 in the app's SvelteKit layout and routes, and declare hosted package models

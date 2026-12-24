@@ -199,6 +199,75 @@ const resolver = await PermissionResolver.create(db);
 await resolver.hasPermission(user.id, tenant.id, 'articles.create');
 ```
 
+### May this person do this?
+
+```typescript
+import { can, isInstallationOwner } from '@happyvertical/smrt-users';
+
+// One permission, in one tenant
+if (!(await can(user, 'invoices.approve', tenant, { db }))) error(403);
+
+// The whole installation
+if (!(await isInstallationOwner(user, { db }))) error(403);
+```
+
+Pass rows or ids. `can()` reads live rows on every call, so a disabled person,
+an inactive tenant, an ended membership and a denied permission all answer
+`false`. Unlike `PermissionResolver.hasPermission()`, it also checks that the
+person and the tenant are active. System context and super-admin bypass never
+make it answer `true`, and a permission ceiling on the person's own request
+still applies. Inside a generated REST request the principal's permissions cap
+the answer for the tenant it is bound to. They also cap it for any other tenant,
+unless the host's principal says `callerKind: 'user'`, so an agent or a reduced
+token gains nothing by naming another tenant. A failed read throws.
+
+An installation owner is a person who holds the permission
+`installation.owner` through their own active membership in the installation's
+main tenant. There can be several, and it can be taken away. Owning another
+tenant is not enough. Name the main tenant yourself:
+
+```typescript
+// smrt.config.ts
+export default defineConfig({
+  packages: { users: { installation: { mainTenantId: '<tenant id>' } } },
+});
+```
+
+or pass `{ db, mainTenant }`. With neither, or with an id that does not exist,
+is inactive, or sits under a parent tenant, everyone answers `false`.
+
+No role has this permission by default, not even `owner` or a role with `*`.
+Grant the first one from a shell that can reach the database (the person must
+already be an active member of the main tenant):
+
+```sh
+smrt users:grant-installation-owner --user-id <id> [--main-tenant-id <id>]
+```
+
+There is no HTTP or MCP equivalent. `grantInstallationOwner(db, input)` from
+`@happyvertical/smrt-users/operator` is the same operation for your own operator
+tools. Remove the grant with `MembershipOverrideCollection.removeOverride()`.
+The grant is an ordinary permission row: anybody allowed to edit roles or
+membership overrides in the main tenant can also give it, so keep that tenant's
+administration to people you trust with the installation.
+
+An application with one tenant, such as a local installation, can let its
+`owner` role carry the permission. Call `registerInstallationOwnerPermission()`
+before the runtime starts; role seeding then adds it to the built-in `owner`
+role only. A local runtime that already has an owner adds it at the next start. In an app built on `@happyvertical/smrt-app-runtime`, ask
+`runtime.hasApplicationPermission(sessionId, 'installation.owner')`: a local
+runtime checks it against its recorded owner, and a hosted one can answer from
+`isInstallationOwner()` in `applicationPermissionAuthorizer`.
+
+The `smrt()` Vite plugin (on build) and `smrt doctor` warn about server code
+that decides access some other way: counting owners or taking the first one,
+comparing an email with a configured list, a role-to-permission table, or
+sign-in that is open unless `NODE_ENV` is `production`. Doctor also lists role
+name comparisons as low priority. Excuse a line with
+`// smrt-permission-ok: <reason>`. For an existing app,
+`smrt doctor --update-permission-baseline` records today's findings in
+`smrt-permission-baseline.json`; run again, it only removes the fixed ones.
+
 ### Manifest-derived permission catalog
 
 smrt objects now contribute permissions automatically based on their public

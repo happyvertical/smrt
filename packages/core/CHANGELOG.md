@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.7
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - build and start apps with the published tool (#6477) (android)
+- @happyvertical/smrt-config@0.80.7
+  - @happyvertical/smrt-scanner@0.80.7
+  - @happyvertical/smrt-types@0.80.7
+
 ## 0.80.6
 
 ### Patch Changes
