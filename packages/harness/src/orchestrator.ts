@@ -11,7 +11,9 @@ import type {
   JobScope,
   JobStatus,
   JobTransport,
+  WorkerFailureDetail,
 } from './contracts.js';
+import { workerFailureDetails } from './contracts.js';
 import {
   type ExternalRunOptions,
   type HarnessRunAuthority,
@@ -365,12 +367,24 @@ export class HarnessOrchestrator {
           artifacts: structuredClone(artifacts),
         });
         this.assertActive(active);
+        const detail = (result as { detail?: WorkerFailureDetail }).detail;
         if (
           result.status === 'failed' &&
-          exactKeys(result, ['status', 'feedback'])
+          exactKeys(
+            result,
+            detail === undefined
+              ? ['status', 'feedback']
+              : ['status', 'feedback', 'detail'],
+          ) &&
+          (detail === undefined || workerFailureDetails.includes(detail))
         ) {
           feedback = await this.validateArtifacts(context, result.feedback);
-          report = { ...report, reason: 'worker-failed', evidence: feedback };
+          report = {
+            ...report,
+            reason: 'worker-failed',
+            ...(detail ? { detail } : {}),
+            evidence: feedback,
+          };
         } else if (
           result.status === 'completed' &&
           exactKeys(result, ['status', 'artifacts'])

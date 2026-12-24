@@ -83,9 +83,22 @@ export interface Worker {
   run(input: WorkerInput): Promise<WorkerResult>;
 }
 
+/** Why a worker session ended. Fixed codes only; never provider or model text. */
+export const workerFailureDetails = [
+  'agent-disconnected',
+  'cancel-timeout',
+  'event-delivery-failed',
+  'prompt-failed',
+] as const;
+export type WorkerFailureDetail = (typeof workerFailureDetails)[number];
+
 export type WorkerResult =
   | { status: 'completed'; artifacts: readonly ArtifactReference[] }
-  | { status: 'failed'; feedback: readonly ArtifactReference[] };
+  | {
+      status: 'failed';
+      feedback: readonly ArtifactReference[];
+      detail?: WorkerFailureDetail;
+    };
 
 /** Independent checks provide references to validation evidence. */
 export interface Checker {
@@ -129,6 +142,8 @@ export interface AttemptReport {
     | 'limit'
     | 'publish-failed'
     | 'publish-unknown';
+  /** Narrows `worker-failed` when the worker named a cause. */
+  detail?: WorkerFailureDetail;
   artifacts: readonly ArtifactReference[];
   evidence: readonly ArtifactReference[];
 }

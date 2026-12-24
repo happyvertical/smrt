@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.6
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - end only the turn when an ACP cancel is slow, late or badly answered (#6471) (harness)
+- @happyvertical/smrt-config@0.80.6
+  - @happyvertical/smrt-scanner@0.80.6
+  - @happyvertical/smrt-types@0.80.6
+
 ## 0.80.5
 
 ### Patch Changes

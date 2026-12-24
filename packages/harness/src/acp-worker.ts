@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { AcpSession, type AcpSessionTarget } from './acp-session.js';
-import type { Worker, WorkerInput, WorkerResult } from './contracts.js';
+import {
+  AcpSession,
+  type AcpSessionTarget,
+  AcpTurnError,
+} from './acp-session.js';
+import type {
+  Worker,
+  WorkerFailureDetail,
+  WorkerInput,
+  WorkerResult,
+} from './contracts.js';
 import {
   assertRemoteAuthority,
   type RemoteSandboxHandle,
@@ -57,7 +66,8 @@ function validTarget(target: unknown): target is AcpSessionTarget {
 const maxCommands = 512;
 const maxPendingEvents = 32;
 const authorityPollMs = 500;
-const cancelGraceMs = 5_000;
+/** Only an agent that never answers a cancelled prompt reaches this. */
+const cancelGraceMs = 60_000;
 const eventDeliveryTimeoutMs = 5_000;
 
 async function runSession(
@@ -101,6 +111,8 @@ async function runSession(
   let pollingAuthority = false;
   const binding = sessionBinding(input, randomUUID());
   const turns = new Set([initialTurn]);
+  let settledTurn: string | undefined;
+  let detail: WorkerFailureDetail | undefined;
   type Outcome =
     | { kind: 'finish'; turnId: string }
     | { kind: 'failed' | 'disconnected' };
@@ -110,9 +122,13 @@ async function runSession(
   });
   let turnStarted = Promise.resolve();
 
-  const fail = (kind: 'failed' | 'disconnected') => {
+  const fail = (
+    kind: 'failed' | 'disconnected',
+    cause?: WorkerFailureDetail,
+  ) => {
     if (closing) return;
     closing = true;
+    detail = cause;
     unregister();
     session?.close();
     resolveOutcome({ kind });
@@ -122,28 +138,37 @@ async function runSession(
 
   // SDK handlers start in message arrival order, but may settle concurrently.
   // Keep transcript order while merging adjacent updates awaiting delivery.
-  const emit = (detail: SessionEventDetails): Promise<void> => {
+  const emit = (event: SessionEventDetails): Promise<void> => {
     if (
-      detail.kind === 'update' &&
-      pendingUpdate?.turnId === detail.turnId &&
-      pendingUpdate.text.length + detail.text.length <= 16_384
+      event.kind === 'update' &&
+      pendingUpdate?.turnId === event.turnId &&
+      pendingUpdate.text.length + event.text.length <= 16_384
     ) {
-      pendingUpdate.text += detail.text;
+      pendingUpdate.text += event.text;
       return events;
     }
-    pendingUpdate = detail.kind === 'update' ? detail : undefined;
-    if (++queued > maxPendingEvents) {
+    pendingUpdate = event.kind === 'update' ? event : undefined;
+    // The terminal event is exempt: it is the one that says why the queue filled.
+    const last = event.kind === 'failed' || event.kind === 'disconnected';
+    if (++queued > maxPendingEvents && !last) {
       queued--;
-      fail('failed');
+      fail('failed', 'event-delivery-failed');
       return Promise.resolve();
     }
     events = events
       .then(async () => {
-        if (pendingUpdate === detail) pendingUpdate = undefined;
+        if (pendingUpdate === event) pendingUpdate = undefined;
         await authority();
         await whileActive(signal, () =>
-          host.send({ ...binding, sequence: ++outbound, ...detail }),
-        );
+          // A rejected event leaves no gap before the one that says why.
+          host.send({ ...binding, sequence: outbound + 1, ...event }),
+        ).catch((error) => {
+          // Also set while finishing, when `fail` no longer acts.
+          detail ??= 'event-delivery-failed';
+          fail('failed', 'event-delivery-failed');
+          throw error;
+        });
+        outbound++;
       })
       .catch(() => {
         deliveryFailed = true;
@@ -169,7 +194,11 @@ async function runSession(
       AbortSignal.timeout(eventDeliveryTimeoutMs),
     ]);
     await whileActive(delivery, () =>
-      emit({ kind, ...(activeTurn ? { turnId: activeTurn } : {}) }),
+      emit({
+        kind,
+        ...(activeTurn ? { turnId: activeTurn } : {}),
+        ...(detail ? { message: detail } : {}),
+      }),
     ).catch(() => {});
   };
 
@@ -184,10 +213,22 @@ async function runSession(
       if (!session) throw new Error('ACP session unavailable');
       const response = session.prompt(text);
       markStarted();
-      const stopReason = await response;
+      const stopReason = await response.catch((error: unknown) => {
+        // A cancelled turn may answer with an error; the session is still good.
+        if (cancelRequested && error instanceof AcpTurnError)
+          return 'cancelled' as const;
+        fail(
+          'failed',
+          error instanceof AcpTurnError
+            ? 'prompt-failed'
+            : 'agent-disconnected',
+        );
+        throw error;
+      });
+      settledTurn = turnId;
+      clearTimeout(cancellation);
       if (closing) return;
       await authority();
-      clearTimeout(cancellation);
       activeTurn = undefined;
       cancelRequested = false;
       if (stopReason === 'cancelled') await emit({ kind: 'cancelled', turnId });
@@ -204,16 +245,26 @@ async function runSession(
     if (closing || command.sequence !== inbound + 1 || inbound >= maxCommands)
       throw new Error('Stale session command');
     if (command.kind === 'cancel') {
-      if (command.turnId !== activeTurn || cancelRequested)
+      if (!turns.has(command.turnId))
         throw new Error('No matching active turn');
       inbound++;
+      const over = () =>
+        closing ||
+        activeTurn !== command.turnId ||
+        settledTurn === command.turnId;
+      // The owner cannot see that a turn just ended, and Work ends the attempt
+      // on a rejected command, so a late or repeated cancel does nothing.
+      if (over() || cancelRequested) return;
       cancelRequested = true;
-      cancellation = setTimeout(() => fail('failed'), cancelGraceMs);
+      cancellation = setTimeout(
+        () => fail('failed', 'cancel-timeout'),
+        cancelGraceMs,
+      );
       try {
         await turnStarted;
-        if (closing || activeTurn !== command.turnId) return;
+        if (over()) return;
         await authority();
-        if (closing || activeTurn !== command.turnId) return;
+        if (over()) return;
         if (!session) throw new Error('ACP session unavailable');
         await session.cancel();
       } catch {
@@ -242,6 +293,13 @@ async function runSession(
     void prompt(command.turnId, command.text);
   };
 
+  const failed = (): WorkerResult => ({
+    status: 'failed',
+    feedback: [],
+    // A revoked or expired attempt has its own cause, outside the worker.
+    ...(detail && !signal.aborted ? { detail } : {}),
+  });
+
   try {
     signal.throwIfAborted();
     session = new AcpSession(
@@ -251,7 +309,7 @@ async function runSession(
         if (!closing && activeTurn)
           void emit({ kind: 'update', turnId: activeTurn, text });
       },
-      () => fail('disconnected'),
+      () => fail('disconnected', 'agent-disconnected'),
     );
     await session.initialize(target);
     await authority();
@@ -297,18 +355,22 @@ async function runSession(
       await whileActive(signal, () =>
         host.send({
           ...binding,
-          sequence: ++outbound,
+          sequence: outbound + 1,
           kind: 'closed',
           turnId: result.turnId,
         }),
-      );
+      ).catch((error) => {
+        detail ??= 'event-delivery-failed';
+        throw error;
+      });
+      outbound++;
       return { status: 'completed', artifacts };
     }
     await terminal(result.kind);
-    return { status: 'failed', feedback: [] };
+    return failed();
   } catch {
     await terminal('failed');
-    return { status: 'failed', feedback: [] };
+    return failed();
   } finally {
     closing = true;
     unregister();
