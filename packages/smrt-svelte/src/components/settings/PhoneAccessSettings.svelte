@@ -413,19 +413,23 @@ onMount(() => {
   }
   .smrt-phone-access-settings__phones table {
     inline-size: 100%;
-    border-collapse: collapse;
-    text-align: start;
   }
   .smrt-phone-access-settings__phones th,
   .smrt-phone-access-settings__phones td {
     padding: var(--smrt-spacing-sm);
-    text-align: start;
   }
 }
 
 @layer smrt.theme {
   .smrt-phone-access-settings__root h3 {
     font-size: var(--smrt-typography-title-small-size);
+  }
+  .smrt-phone-access-settings__phones table {
+    border-collapse: collapse;
+  }
+  .smrt-phone-access-settings__phones th,
+  .smrt-phone-access-settings__phones td {
+    text-align: start;
   }
   .smrt-phone-access-settings__phones tbody tr {
     border-block-start: var(--smrt-hairline);
