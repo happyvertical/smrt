@@ -1496,6 +1496,51 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(JSON.parse(read.content[0].text)).toMatchObject({ notes: 'spare' });
   });
 
+  it('serves MCP to the owner and answers 403 to other signed-in people', async () => {
+    const roles = await RoleCollection.create({ db });
+    const profile = await (
+      await ObjectRegistry.getCollection(PROFILE, { db })
+    ).create({ name: 'Member', typeId: profileTypeId });
+    await profile.save();
+    const user = await (await UserCollection.create({ db })).create({
+      profileId: profile.id!,
+      email: `${randomUUID()}@test.invalid`,
+      status: UserStatus.ACTIVE,
+    });
+    await user.save();
+    const memberships = await MembershipCollection.create({ db });
+    const membership = await memberships.create({
+      userId: user.id!,
+      tenantId,
+      roleId: (await roles.findSystemRoleBySlug('member'))!.id!,
+      status: MembershipStatus.ACTIVE,
+    });
+    await membership.save();
+    const list = async (who: { id: string; profileId: string }) => {
+      const e = event('/mcp', 'POST', {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/list',
+        params: {
+          _meta: {
+            [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+            [CLIENT_INFO_META_KEY]: { name: 'host-test', version: '1' },
+            [CLIENT_CAPABILITIES_META_KEY]: {},
+          },
+        },
+      });
+      e.request.headers.set('mcp-protocol-version', '2026-07-28');
+      e.request.headers.set('mcp-method', 'tools/list');
+      (e.locals as unknown as { user: unknown }).user = who;
+      return request(e, host.mcp);
+    };
+
+    expect((await list(owner)).status, JSON.stringify(errors)).toBe(200);
+    const refused = await list({ id: user.id!, profileId: profile.id! });
+    expect(refused.status, JSON.stringify(errors)).toBe(403);
+    expect(await refused.json()).toEqual({ code: 'not_allowed' });
+  });
+
   it('opens a custom action over MCP with the permission its route asks for', async () => {
     const runtime = host.runtime;
     host.dispose();

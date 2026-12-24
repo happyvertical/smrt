@@ -194,7 +194,12 @@ assert.equal((await request('/api/customers', cookie)).status, 200);
     const noted = await edit('/api/invoices/' + (await invoice.json()).id, session, { notes: 'Second' });
     assert.equal(noted.status, edited, role + ' edits an invoice: ' + await noted.clone().text());
     // The local host serves MCP to the owner only.
-    if (role !== 'owner') continue;
+    if (role !== 'owner') {
+      const refused = await request('/mcp', session, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      assert.equal(refused.status, 403, role + ' is refused MCP');
+      assert.deepEqual(await refused.json(), { code: 'not_allowed' });
+      continue;
+    }
     const { tools } = await mcp(session, 'tools/list');
     const tool = tools.find(({ name }) => /^customers?_create$/.test(name));
     assert.ok(tool, role + ' is offered the customer tool: ' + tools.map(({ name }) => name).join(', '));

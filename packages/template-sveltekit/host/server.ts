@@ -3401,6 +3401,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
       const binding = bearer ? turns.get(digest(bearer)) : undefined;
       if (binding?.turn.signal.aborted)
         return json({ code: 'turn_ended' }, 401);
+      // This server is the owner's: its tools include their saved approvals.
+      if (
+        principal?.id &&
+        principal.tenantId &&
+        !binding &&
+        !pluginDelegated &&
+        !(await isOwner(principal.tenantId, principal.id))
+      )
+        return json({ code: 'not_allowed' }, 403);
       let workflows: McpWorkflowToolDefinition[] = [];
       if (principal?.id && principal.tenantId)
         await runtime.runAsPrincipal(
