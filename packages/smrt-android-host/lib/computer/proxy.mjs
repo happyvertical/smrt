@@ -252,6 +252,10 @@ export function createComputerProxy({
         signal: gone.signal,
       });
     } catch {
+      // An event stream tries again after a broken connection, but a status
+      // such as 503 ends it for good, and the page would stay out of date.
+      if (request.headers.accept === 'text/event-stream')
+        return response.destroy();
       return answer(response, 503, { code: 'computer_offline' });
     }
     // Before anything else: a stream may fail at any time from here on.

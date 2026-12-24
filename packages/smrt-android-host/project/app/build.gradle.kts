@@ -34,5 +34,11 @@ android {
 }
 
 dependencies {
+    // Only for scanning a computer's code: the versions of packages/smrt-android.
+    // CameraX is Apache-2.0. ML Kit is under Google's own terms.
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+    implementation("androidx.camera:camera-view:1.6.2")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     testImplementation("junit:junit:4.13.2")
 }

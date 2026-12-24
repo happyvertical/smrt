@@ -140,6 +140,15 @@ export function createLink({ pairing, onState, dialerOptions, timing = {} }) {
     return checking;
   }
 
+  /** The phone's network changed, or the owner asked to try again. */
+  function networkChanged() {
+    if (closed) return Promise.resolve();
+    failures = 0;
+    dialer.reset();
+    agent.dropIdle();
+    return check();
+  }
+
   return {
     state: () => state,
     /** `direct` or `relay`, or null before anything answered. */
@@ -166,19 +175,13 @@ export function createLink({ pairing, onState, dialerOptions, timing = {} }) {
         throw error;
       }
     },
-    /** The phone's network changed, or the owner asked to try again. */
-    networkChanged() {
-      if (closed) return Promise.resolve();
-      failures = 0;
-      dialer.reset();
-      agent.dropIdle();
-      return check();
-    },
+    networkChanged,
     /** While the app is not on screen, nothing is asked for its own sake. */
     setActive(next) {
       if (active === next) return;
       active = next;
-      if (active) void check();
+      // Away for a while, the connections that were open may be dead.
+      if (active) void networkChanged();
       else clearTimeout(timer);
     },
     close,

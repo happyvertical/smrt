@@ -11,6 +11,9 @@ reimplemented for the phone. Decision record:
   `lib/payload.mjs` turns a `smrt desktop bundle` output into the packaged
   server; `lib/build.mjs` adds Node, the native bridge and Gradle.
 - `lib/launch.mjs`: ships **inside** the app and runs before its server.
+- `lib/computer/`: "connect to my computer". Also ships inside the app, as one
+  file that `lib/computer-bundle.mjs` makes (esbuild, `platform: 'node'`: `ws`
+  gives other platforms a stub that throws). Apart from the packaged server.
 - `project/`: the Gradle project, copied to the output folder for each build.
   Never build in place from an installed package.
 
@@ -48,10 +51,27 @@ reimplemented for the phone. Decision record:
 - Node comes from a community build pinned in `lib/node-pins.mjs`, for test
   builds only. The tool builds debug APKs only until SMRT has its own.
 
+- **Two modes, two of everything.** `NodeService` and `HostActivity` are shared;
+  `ServerService` runs this phone's app and `ComputerService` the link to a
+  computer. Each service has its own process, and `ComputerActivity` has one too,
+  because Android separates WebView storage by process. Computer mode never reads
+  or writes `<data dir>/smrt`.
+- **Only the computer ends a pairing**: a 401 with `X-Smrt-Phone-Pairing: none`
+  over a connection whose key was checked. Never clear it on any other failure.
+- **The proxy has one destination.** Never add a way to name another, pass the
+  credential, the launch secret or the control secret to a page, or drop the
+  added content policy. An offline event stream is cut, not answered: a status
+  would end it for good.
+- Wrap a pinned socket in `Connection` (`dial.mjs`) before Node's HTTP client
+  gets it. Recent Node drops a new socket that has unread TLS session tickets.
+- `Place` is read and written in the main process only.
+- Text is in `values` and `values-es`; Node reports codes, never text.
+
 ## Validation
 
 ```bash
-pnpm test                       # build tool and launcher (no Android tools)
+pnpm test                       # build tool, launcher, and computer mode
+                                # against the real desktop listener and relay
 pnpm test:packed                # build an APK from the packed files (needs SDK, NDK)
 cd project && ./gradlew :app:testDebugUnitTest :app:assembleDebug   # host alone
 ```

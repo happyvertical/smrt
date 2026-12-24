@@ -373,6 +373,10 @@ describe('what ends a pairing', () => {
     const offline = await page.get('/');
     assert.equal(offline.status, 503);
     assert.deepEqual(JSON.parse(offline.body), { code: 'computer_offline' });
+    // A status would end a page's event stream for good.
+    await assert.rejects(page.get('/events', { accept: 'text/event-stream' }), {
+      code: 'ECONNRESET',
+    });
     assert.ok(existsSync(phone.file()));
     // The phone's app is closed and opened while the computer is away.
     phone.proxy.close();
