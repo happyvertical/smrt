@@ -2254,14 +2254,14 @@ it('reaches an older applied workbook receipt after many newer saved reviews', a
       expect(response.ok, await response.clone().text()).toBe(true);
       return response.json() as ReturnType<WorkbookApi[Key]>;
     }
-    const upload = async (quantity: number, filename: string) => ({
-      uploadId: (
-        await ok('inspect', { bytes: await opening(quantity), filename })
-      ).uploadId,
+    const upload = async (bytes: Uint8Array, filename: string) => ({
+      uploadId: (await ok('inspect', { bytes, filename })).uploadId,
       mapping,
       openingOn: '2026-12-02',
     });
-    const first = await upload(4, 'first.xlsx');
+    // Kept, because a second write of the same cells has another time in it.
+    const original = await opening(4);
+    const first = await upload(original, 'first.xlsx');
     const review = await ok('preview', first);
     const saved = await ok('save', { ...first, digest: review.digest });
     const applied = await ok('apply', {
@@ -2350,11 +2350,11 @@ it('reaches an older applied workbook receipt after many newer saved reviews', a
     // The original file still points at its receipt that paging no longer
     // shows. Another count of the same product is reviewed as a correction.
     const { priorAppliedProposalId } = await ok('inspect', {
-      bytes: await opening(4),
+      bytes: original,
       filename: 'again.xlsx',
     });
     expect(priorAppliedProposalId).toBe(saved.proposalId);
-    const copy = await upload(9, 'copy.xlsx');
+    const copy = await upload(await opening(9), 'copy.xlsx');
     expect(await ok('preview', copy)).toMatchObject({
       canSave: true,
       preview: { opening: [{ quantity: 9, onHand: 4 }] },
