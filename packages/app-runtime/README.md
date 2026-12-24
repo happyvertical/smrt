@@ -1498,7 +1498,6 @@ const account = createServiceAccountClient({
   keyStore, // the store that holds the vault keys (keychain, else files)
   stateDirectory: stateRoot, // private, outside the data root and backups
   tenantId, // optional: grants for this tenant only
-  desktopClaimLabel, // only for registerDesktop(), as the service defines it
 });
 installVaultBackupHost(account); // the app shell's VaultBackupHost
 account.start(); // feature grant source and background refresh
@@ -1535,21 +1534,29 @@ await account.status('backup.vault');
   lifecycle verify and adopt them, then publish again. The same records are
   always fine to publish twice.
 - **Desktops.** `registerDesktop({ desktopId, publicKey, sign })` proves the
-  desktop's relay key to the service; the key stays with its owner.
-  `releaseDesktop(desktopId)` gives the desktop up.
+  desktop's relay key to the service; the key stays with its owner. It signs
+  four lines joined with `\n`: `smrt-service-account-desktop-claim-v1`, the
+  service origin, the account id and the desktop id.
+  `releaseDesktop(desktopId)` gives the desktop up. A desktop that another
+  account holds is `desktop_unavailable`.
 - **Errors** are `ServiceAccountError` with a `code` and fixed text. Requests
   follow no redirect, end after 15 seconds, and read a bounded answer.
 - Create one client per process. Accounts are kept per origin, so a changed
   origin needs a new code and leaves the earlier account in place.
 
-**Disconnect.** `disconnect()` deletes this device's key, any unfinished
-enrolment and the cached entitlement, and sends nothing. Paid features stop on
-this device; connecting again takes a new code. It does not touch the vault keys
-or the recovery code on this device. On the service everything stays: the
-device's registration (its deleted key can no longer sign), registered desktops,
-the published records, the snapshots, and the subscription with its billing. The
-service has no route to remove a device. Call `releaseDesktop()` first to give a
-desktop up, and cancel the plan where it was bought.
+**Disconnect.** `disconnect()` first asks the service to release the desktop
+this device registered, if any, while it can still sign. That is one try of at
+most 5 seconds, and no answer to it stops the disconnect. Then it deletes this
+device's key, any unfinished enrolment and the cached entitlement. The result's
+`desktop` is `none` (nothing was registered), `released`, or `unconfirmed`: the
+service may still hold the desktop for the old account, so another account gets
+`desktop_unavailable` until the service's operator releases it.
+
+Paid features stop on this device; connecting again takes a new code. The vault
+keys on this device are not touched. The rest stays on the service: the device's
+registration (its deleted key can no longer sign), the published records, the
+snapshots, and the subscription with its billing. The service has no route to
+remove a device. Cancel the plan where it was bought.
 
 ## Preparing a vault key generation
 

@@ -68,12 +68,14 @@ const RECORDS_PATH = '/account/v1/records';
 const SMALL_RESPONSE_BYTES = 16 * 1024;
 const SNAPSHOT_RESPONSE_BYTES = 32 * 1024;
 const DEFAULT_TIMEOUT_MS = 15_000;
+/** Longest a disconnect waits for the service to release its desktops. */
+const RELEASE_TIMEOUT_MS = 5_000;
 const MAX_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_REFRESH_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_RETRY_MS = 5 * 60 * 1000;
 const MAX_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const SEED_BYTES = 32;
-const CLAIM_LABEL = /^[a-z0-9][a-z0-9.-]{0,127}$/;
+const DESKTOP_ID = /^[A-Za-z0-9_-]{43}$/;
 const CODE = /^[\x21-\x7e](?:[\x20-\x7e]{0,254}[\x21-\x7e])?$/;
 
 /**
@@ -111,6 +113,15 @@ export type ServiceAccountState =
   /** Connected, but with no valid answer about the plan to go by. */
   | 'unreachable';
 
+export interface ServiceAccountDisconnect {
+  /**
+   * What became of a desktop this device had registered. `unconfirmed`: the
+   * service may still hold it for the old account, which keeps another account
+   * from registering it until the service's operator releases it.
+   */
+  desktop: 'none' | 'released' | 'unconfirmed';
+}
+
 /** Holds no secret and no account or device id. */
 export interface ServiceAccountStatus {
   state: ServiceAccountState;
@@ -143,11 +154,6 @@ export interface ServiceAccountClientOptions {
   stateDirectory: string;
   /** Limits grants to this tenant. Default: every tenant on this device. */
   tenantId?: string;
-  /**
-   * First line of the text a desktop signs to register, as the service defines
-   * it. Without it `registerDesktop()` fails with `invalid_config`.
-   */
-  desktopClaimLabel?: string;
   /** How long an expired entitlement still counts. Default 0. */
   gracePeriodMs?: number;
   /** Time limit of one request. Default 15 seconds. */
@@ -169,8 +175,11 @@ export interface ServiceAccountClient {
   enrol(code: string): Promise<ServiceAccountStatus>;
   /** Finish an enrolment that was cut off, with the same three values. */
   resumeEnrolment(): Promise<ServiceAccountStatus>;
-  /** Forget the account on this device. Sends nothing; see the README. */
-  disconnect(): Promise<void>;
+  /**
+   * Release this device's registered desktop, then forget the account here.
+   * The release is one bounded try: no answer to it stops the disconnect.
+   */
+  disconnect(): Promise<ServiceAccountDisconnect>;
   /** Without a feature key, any granted feature counts. Sends nothing. */
   status(featureKey?: string): Promise<ServiceAccountStatus>;
   /** This device's signer, or undefined while it is not connected. */
@@ -215,6 +224,8 @@ interface EnrolledRecord {
   seed: string;
   accountId: string;
   vaultUrl: string;
+  /** Desktop ids this device registered, or began to. */
+  desktops: string[];
 }
 
 type StoredRecord = PendingRecord | EnrolledRecord;
@@ -243,7 +254,7 @@ function parseStored(bytes: Uint8Array): StoredRecord {
       string,
       unknown
     >;
-    const { deviceId, seed, accountId, vaultUrl, code } = value;
+    const { deviceId, seed, accountId, vaultUrl, desktops, code } = value;
     if (
       value.v === 1 &&
       typeof deviceId === 'string' &&
@@ -257,9 +268,19 @@ function parseStored(bytes: Uint8Array): StoredRecord {
         value.state === 'enrolled' &&
         typeof accountId === 'string' &&
         SERVICE_ID.test(accountId) &&
-        typeof vaultUrl === 'string'
+        typeof vaultUrl === 'string' &&
+        Array.isArray(desktops) &&
+        desktops.every((id) => typeof id === 'string' && DESKTOP_ID.test(id))
       )
-        return { v: 1, state: 'enrolled', deviceId, seed, accountId, vaultUrl };
+        return {
+          v: 1,
+          state: 'enrolled',
+          deviceId,
+          seed,
+          accountId,
+          vaultUrl,
+          desktops,
+        };
     }
   } catch {
     // Reported below.
@@ -334,6 +355,29 @@ const supersedes = (next: VaultHead, held: VaultHead) =>
   next.sequence > held.sequence &&
   containsState(next, held);
 
+/** `definite`: the service itself said that it did not register the desktop. */
+function desktopRefusal(response: ServiceResponse): {
+  error: ServiceAccountError;
+  definite: boolean;
+} {
+  const refused = (code: ServiceAccountErrorCode) => ({
+    error: new ServiceAccountError(code),
+    definite: true,
+  });
+  switch (errorCodeOf(response)) {
+    case 'desktop_proof_invalid':
+      return refused('desktop_refused');
+    case 'desktop_unavailable':
+      return refused('desktop_unavailable');
+    case 'too_many_desktops':
+      return refused('too_many_desktops');
+    case 'feature_upgrade_required':
+      return refused('not_included');
+    default:
+      return { error: refusalOf(response), definite: false };
+  }
+}
+
 function interval(
   value: number | undefined,
   fallback: number,
@@ -350,7 +394,7 @@ export function createServiceAccountClient(
   options: ServiceAccountClientOptions,
 ): ServiceAccountClient {
   const origin = serviceAccountOrigin(options.origin) ?? fail('invalid_config');
-  const { keyStore, stateDirectory, tenantId, desktopClaimLabel } = options;
+  const { keyStore, stateDirectory, tenantId } = options;
   const now = options.now ?? Date.now;
   const timeoutMs = interval(
     options.requestTimeoutMs,
@@ -365,11 +409,7 @@ export function createServiceAccountClient(
       : Object.entries(options.trustedKeys ?? {}),
   );
   const { gracePeriodMs } = options;
-  if (
-    typeof stateDirectory !== 'string' ||
-    !isAbsolute(stateDirectory) ||
-    (desktopClaimLabel !== undefined && !CLAIM_LABEL.test(desktopClaimLabel))
-  )
+  if (typeof stateDirectory !== 'string' || !isAbsolute(stateDirectory))
     fail('invalid_config');
   try {
     // The cache is built once an account is known; bad keys must fail here.
@@ -533,6 +573,7 @@ export function createServiceAccountClient(
       seed: record.seed,
       accountId,
       vaultUrl: vault,
+      desktops: [],
     });
   }
 
@@ -692,6 +733,46 @@ export function createServiceAccountClient(
     };
   }
 
+  // ---------- desktops
+
+  /** Whether the account held it. Throws unless the service itself said so. */
+  async function release(
+    record: EnrolledRecord,
+    desktopId: string,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const response = await send(
+      record,
+      'DELETE',
+      `/account/v1/desktops/${desktopId}`,
+      SMALL_RESPONSE_BYTES,
+      { signal },
+    );
+    if (response.status === 204) return true;
+    // The service sends no body here; a proxy's error page has one.
+    if (response.status === 404 && response.text === '') return false;
+    throw refusalOf(response);
+  }
+
+  async function releaseAll(
+    record: StoredRecord | null,
+  ): Promise<ServiceAccountDisconnect['desktop']> {
+    if (record?.state !== 'enrolled' || record.desktops.length === 0)
+      return 'none';
+    const signal = AbortSignal.timeout(RELEASE_TIMEOUT_MS);
+    const results = await Promise.allSettled(
+      record.desktops.map((id) => release(record, id, signal)),
+    );
+    return results.every(({ status }) => status === 'fulfilled')
+      ? 'released'
+      : 'unconfirmed';
+  }
+
+  const withoutDesktop = (record: EnrolledRecord, desktopId: string) => ({
+    ...record,
+    desktops: record.desktops.filter((id) => id !== desktopId),
+  });
+
   // ---------- the account records
 
   async function accountDevice(accountId: string): Promise<EnrolledRecord> {
@@ -747,7 +828,10 @@ export function createServiceAccountClient(
 
     disconnect: () =>
       exclusive(async () => {
-        const record = await load().catch(() => null);
+        const record = await load().catch(() => undefined);
+        // While this device can still sign. An unreadable key cannot.
+        const desktop =
+          record === undefined ? 'unconfirmed' : await releaseAll(record);
         await forget();
         disconnects += 1;
         schedule(undefined);
@@ -755,13 +839,14 @@ export function createServiceAccountClient(
         await refreshing;
         problem = null;
         held = null;
-        if (record?.state !== 'enrolled') return;
+        if (record?.state !== 'enrolled') return { desktop };
         // The key is gone, so these are only clutter: never a failure.
         const path = cachePath(record);
         for (const name of [path, `${path}.watermark`, `${path}.lock`])
           await rm(name, { recursive: true, force: true }).catch(
             () => undefined,
           );
+        return { desktop };
       }),
 
     status,
@@ -819,12 +904,11 @@ export function createServiceAccountClient(
     refresh,
 
     async registerDesktop(key) {
-      const label = desktopClaimLabel ?? fail('invalid_config');
       const record = await connected();
       const { desktopId, publicKey } = key;
       const known = desktopKey(publicKey);
       if (known?.desktopId !== desktopId) fail('desktop_key_invalid');
-      const claim = desktopClaim(label, origin, record.accountId, desktopId);
+      const claim = desktopClaim(origin, record.accountId, desktopId);
       let signature: Uint8Array;
       try {
         signature = await key.sign(claim);
@@ -833,42 +917,45 @@ export function createServiceAccountClient(
       } catch {
         return fail('desktop_key_invalid');
       }
-      const response = await send(
-        record,
-        'PUT',
-        `/account/v1/desktops/${desktopId}`,
-        SMALL_RESPONSE_BYTES,
-        {
-          body: JSON.stringify({
-            publicKey,
-            signature: Buffer.from(signature).toString('base64url'),
-          }),
-        },
-      );
-      if (isSuccess(response)) return;
-      switch (errorCodeOf(response)) {
-        case 'desktop_proof_invalid':
-          return fail('desktop_refused');
-        case 'desktop_unavailable':
-          return fail('desktop_unavailable');
-        case 'too_many_desktops':
-          return fail('too_many_desktops');
-        default:
-          throw refusalOf(response);
-      }
+      await exclusive(async () => {
+        const current = await connected();
+        if (current.deviceId !== record.deviceId) fail('not_connected');
+        const added = !current.desktops.includes(desktopId);
+        // Saved first: the service may register it and the answer be lost.
+        if (added)
+          await save({
+            ...current,
+            desktops: [...current.desktops, desktopId],
+          });
+        const response = await send(
+          current,
+          'PUT',
+          `/account/v1/desktops/${desktopId}`,
+          SMALL_RESPONSE_BYTES,
+          {
+            body: JSON.stringify({
+              publicKey,
+              signature: Buffer.from(signature).toString('base64url'),
+            }),
+          },
+        );
+        if (isSuccess(response)) return;
+        const refusal = desktopRefusal(response);
+        if (added && refusal.definite)
+          await save(withoutDesktop(current, desktopId));
+        throw refusal.error;
+      });
     },
 
     async releaseDesktop(desktopId) {
-      if (!/^[A-Za-z0-9_-]{43}$/.test(desktopId)) fail('desktop_key_invalid');
-      const response = await send(
-        await connected(),
-        'DELETE',
-        `/account/v1/desktops/${desktopId}`,
-        SMALL_RESPONSE_BYTES,
-      );
-      if (response.status === 404) return false;
-      if (!isSuccess(response)) throw refusalOf(response);
-      return true;
+      if (!DESKTOP_ID.test(desktopId)) fail('desktop_key_invalid');
+      return exclusive(async () => {
+        const record = await connected();
+        const released = await release(record, desktopId);
+        if (record.desktops.includes(desktopId))
+          await save(withoutDesktop(record, desktopId));
+        return released;
+      });
     },
 
     start() {

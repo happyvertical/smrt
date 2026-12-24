@@ -276765,6 +276765,57 @@
         "actual-base-semantic-reconciliation"
       ],
       "currentSourceSha256": "12822f54724b85b818eb6cb2eeeaf7cea11e2659dc743f85a817d70dbf5b11a2"
+    },
+    {
+      "path": "packages/app-runtime/src/service-account-protocol.ts",
+      "owner": "app-runtime",
+      "classification": "protocol",
+      "rationale": "Wire rules of the hosted service account client: origin rule, request signature, desktop claim and bounded transport. Error text is a fixed diagnostic beside a stable code; the app shell renders its own copy from the code.",
+      "evidence": [
+        {
+          "method": "Service account client source review",
+          "symbols": [
+            "ServiceAccountErrorCode",
+            "ServiceAccountError",
+            "serviceAccountOrigin",
+            "desktopClaim",
+            "createServiceTransport"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "currentSourceSha256": "c8c6412b14b2c004778dfc74d04c3f0ad6c87479b165672ff46c4a58b49dd7bf"
+    },
+    {
+      "path": "packages/app-runtime/src/service-account.ts",
+      "owner": "app-runtime",
+      "classification": "protocol",
+      "rationale": "Hosted service account client: enrolment, device signer, account records, entitlement state and desktop registration. It returns state and problem codes, and renders no copy.",
+      "evidence": [
+        {
+          "method": "Service account client source review",
+          "symbols": [
+            "createServiceAccountClient",
+            "ServiceAccountClient",
+            "ServiceAccountStatus",
+            "ServiceAccountRecords"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "currentSourceSha256": "3329bf31babb543ed6f63b336de830fde43e24f3181893df0dc33c9dd06c6fdd"
     }
   ]
 }

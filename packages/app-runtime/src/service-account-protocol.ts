@@ -50,7 +50,7 @@ const MESSAGES = {
     'The service holds other account records. Read and verify them, then publish again.',
   desktop_key_invalid: 'The desktop key does not match its id.',
   desktop_refused: 'The service did not accept the proof of the desktop key.',
-  desktop_unavailable: 'This desktop is registered elsewhere.',
+  desktop_unavailable: 'Another account at the service holds this desktop.',
   too_many_desktops: 'The account has no room for another desktop.',
 } as const;
 
@@ -125,15 +125,17 @@ export function desktopKey(
   }
 }
 
+/** First line of a desktop claim. The service checks the same text. */
+const DESKTOP_CLAIM_PROTOCOL = 'smrt-service-account-desktop-claim-v1';
+
 /** What a desktop's relay key signs to join an account at one service. */
 export function desktopClaim(
-  label: string,
   origin: string,
   accountId: string,
   desktopId: string,
 ): Uint8Array {
   return new TextEncoder().encode(
-    [label, origin, accountId, desktopId].join('\n'),
+    [DESKTOP_CLAIM_PROTOCOL, origin, accountId, desktopId].join('\n'),
   );
 }
 
