@@ -1,11 +1,13 @@
 // The published bundle: what is in it, and the real child under its real flags.
 import { spawn } from 'node:child_process';
 import {
+  cpSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -40,6 +42,35 @@ let bundle: RunnerBundle;
 let supervisor: Supervisor;
 let client: Client;
 
+/**
+ * The sandbox checks its time limit after every error too, so on a loaded
+ * machine any refusal can read "ran too long" on one side and not the other.
+ * What is not about time runs with a limit that load does not reach: in process
+ * as an argument, and in a second runner whose child differs in that number
+ * alone, because a child takes no limits from anybody.
+ */
+const UNHURRIED_MS = 50_000;
+/** The runner's own deadlines: a loaded machine must not fail on them. */
+const PATIENT = {
+  callMs: UNHURRIED_MS + 5_000,
+  bootMs: 30_000,
+  exitMs: 30_000,
+};
+let unhurriedSupervisor: Supervisor;
+let unhurried: Client;
+
+function unhurriedBundle(): string {
+  const copy = join(dir, '..', 'unhurried');
+  cpSync(dir, copy, { recursive: true });
+  const child = join(copy, 'child.mjs');
+  const parts = readFileSync(child, 'utf8').split(
+    `timeoutMs: ${SANDBOX_LIMITS.timeoutMs},`,
+  );
+  expect(parts, 'one time limit in the child').toHaveLength(2);
+  writeFileSync(child, parts.join(`timeoutMs: ${UNHURRIED_MS},`));
+  return copy;
+}
+
 beforeAll(async () => {
   dir = join(realpathSync(mkdtempSync(join(tmpdir(), 'smrt-runner-'))), 'app');
   bundle = await bundleMethodRunner(dir);
@@ -47,22 +78,34 @@ beforeAll(async () => {
     dir,
     audience: AUDIENCE,
     keys: new Map([[key.id, key.publicKey]]),
-    // A loaded machine must not fail what is not about time.
-    times: { callMs: 5_000 },
-    bodyMs: 5_000,
+    times: PATIENT,
+    bodyMs: PATIENT.callMs,
   });
   const { port } = await supervisor.start(0, '127.0.0.1');
   client = new Client(port, key);
-  await until('a ready child', () => supervisor.ready, 60_000);
+  unhurriedSupervisor = developmentRunner({
+    dir: unhurriedBundle(),
+    audience: AUDIENCE,
+    keys: new Map([[key.id, key.publicKey]]),
+    times: PATIENT,
+    bodyMs: PATIENT.callMs,
+  });
+  const second = await unhurriedSupervisor.start(0, '127.0.0.1');
+  unhurried = new Client(second.port, key);
+  await until(
+    'a ready child in each runner',
+    () => supervisor.ready && unhurriedSupervisor.ready,
+    60_000,
+  );
 });
 afterAll(async () => {
-  await supervisor?.drain();
+  await Promise.all([supervisor?.drain(), unhurriedSupervisor?.drain()]);
   if (dir) rmSync(join(dir, '..'), { recursive: true, force: true });
 });
 
 const EMPTY = '{"record":null,"params":{},"data":{}}';
-const run = async (code: string, inputJson = EMPTY) => {
-  const reply = await client.patiently(runBody(code, inputJson));
+const run = async (code: string, inputJson = EMPTY, by = client) => {
+  const reply = await by.patiently(runBody(code, inputJson));
   expect(reply.status).toBe(200);
   return reply.body;
 };
@@ -192,17 +235,28 @@ describe('the runner bundle', () => {
 });
 
 describe('method code through the runner', () => {
+  it('ends an array too large for the heap by its memory limit', async () => {
+    const heap = conformance.run.find(
+      ({ name }) => name === 'an array too large for the heap',
+    );
+    expect(await run(heap?.code ?? '', EMPTY, unhurried)).toContain(
+      'out of memory',
+    );
+  });
+
   it.each(conformance.run)('runs like the in-process sandbox: $name', async ({
     code,
     input,
   }) => {
     const inputJson = JSON.stringify(input ?? JSON.parse(EMPTY));
-    const local = await runMethod(code, JSON.parse(inputJson)).then(
+    const local = await runMethod(code, JSON.parse(inputJson), {
+      timeoutMs: UNHURRIED_MS,
+    }).then(
       (value) => ({ value }),
       // Text that has crossed a process is capped once more.
       (e: Error) => ({ error: safeSandboxText(e.message) }),
     );
-    const body = await run(code, inputJson);
+    const body = await run(code, inputJson, unhurried);
     let remote: unknown;
     try {
       remote = { value: parseMethodReply(body) };
@@ -278,7 +332,7 @@ describe('method code through the runner', () => {
   });
 
   it('refuses input the sandbox cannot parse, in its own words', async () => {
-    const reply = await client.patiently(
+    const reply = await unhurried.patiently(
       Buffer.from('{"code":"return 1","record":}'),
     );
     expect(() => parseMethodReply(reply.body)).toThrow(/method failed/);
@@ -314,6 +368,8 @@ describe('method code through the runner', () => {
 
   it('keeps a reply within the frame, whatever the characters', async () => {
     const n = SANDBOX_LIMITS.maxOutputBytes - 100;
-    expect(await run(`return '\\u4e2d'.repeat(${n})`)).toContain('too much');
+    expect(
+      await run(`return '\\u4e2d'.repeat(${n})`, EMPTY, unhurried),
+    ).toContain('too much');
   });
 });

@@ -92,11 +92,15 @@ export class Client {
     return send(this.port, path, this.sign(bytes, path), bytes);
   }
 
-  /** Call, and again while every slot is taken (429 says nothing ran). */
+  /**
+   * Call, and again while no child is free (429) or ready (503): nothing ran.
+   * A child whose own check takes too long on a loaded machine is replaced.
+   */
   async patiently(body: Uint8Array | string, path: RunnerPath = RUN_PATH) {
-    for (let i = 0; ; i++) {
+    const end = Date.now() + 40_000;
+    for (;;) {
       const reply = await this.call(body, path);
-      if (reply.status !== 429 || i > 400) return reply;
+      if (![429, 503].includes(reply.status) || Date.now() > end) return reply;
       await new Promise((r) => setTimeout(r, 15));
     }
   }
