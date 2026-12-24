@@ -2637,20 +2637,28 @@ function stiRouteAncestors(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest,
 ): SmartObjectDefinition[] {
-  const family = new Set(collectStiHierarchyObjects(objectDef, manifest));
   // A replaced ancestor writes nothing, so it holds no file.
   const emitted = new Set(
     orderedManifestObjectEntries(manifest).map(([, model]) => model),
   );
-  const ancestors: SmartObjectDefinition[] = [];
+  // `seen` ends the walk on a manifest whose parent names form a cycle.
+  const chain: SmartObjectDefinition[] = [];
+  const seen = new Set([objectDef]);
   let cursor = findManifestParent(objectDef, manifest);
-  while (cursor && family.has(cursor)) {
-    if (cursor.collection === objectDef.collection && emitted.has(cursor)) {
-      ancestors.push(cursor);
-    }
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor);
+    chain.push(cursor);
     cursor = findManifestParent(cursor, manifest);
   }
-  return ancestors;
+  const stiRoot = chain.findLastIndex(
+    (model) => model.decoratorConfig?.tableStrategy === 'sti',
+  );
+  return chain
+    .slice(0, stiRoot + 1)
+    .filter(
+      (model) =>
+        model.collection === objectDef.collection && emitted.has(model),
+    );
 }
 
 /**
