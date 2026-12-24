@@ -633,13 +633,13 @@ export async function verifySignedInPage({ origin, secret, timeoutMs = 60_000 })
   if (claim.status !== 302 || !cookie) {
     throw new Error(`the owner link did not sign in (${claim.status})`);
   }
-  // A signed-out visitor can get a 200 too; only an owner is sent on from /setup.
   const secrets = [secret, ...cookie.split('; ').map((pair) => pair.slice(pair.indexOf('=') + 1))];
   const shown = (value) => redact(value.split('?')[0], secrets);
   const answered = ({ status, body }) => {
     const title = redact(/<title>([^<]*)<\/title>/i.exec(body)?.[1] ?? '', secrets).slice(0, 200);
     return `answered ${status}${title ? `: ${title}` : ''}`;
   };
+  // A signed-out visitor can get a 200 too; only an owner is sent on from /setup.
   const setup = await get(origin, '/setup', { cookie, accept: 'text/html' }, timeoutMs);
   if (setup.status !== 303) throw new Error(`the owner session was not accepted (/setup ${answered(setup)})`);
   let path = '/';

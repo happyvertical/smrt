@@ -898,7 +898,7 @@ test('the shell probe starts the packaged shell, returns its health body and lea
     }
     if (url.pathname === '/setup') {
       const owner = req.headers.cookie === 'session=owner' && process.env.SMOKE_FAULT !== 'session';
-      return res.writeHead(owner ? 303 : 200, owner ? { location: '/' } : {}).end();
+      return res.writeHead(owner ? 303 : 200, owner ? { location: '/' } : {}).end('<title>Set up</title>');
     }
     if (url.pathname === '/') return res.writeHead(303, { location: '/welcome' }).end();
     if (url.pathname === '/welcome') {
@@ -929,7 +929,7 @@ test('the shell probe starts the packaged shell, returns its health body and lea
     // session is not accepted, or the page is cut off.
     for (const [fault, message] of [
       ['page', /^Error: the signed-in page \/welcome answered 409: URL_INVALID$/],
-      ['session', /^Error: the owner session was not accepted \(\/setup answered 200\)$/],
+      ['session', /^Error: the owner session was not accepted \(\/setup answered 200: Set up\)$/],
       ['cut', /aborted|cut off/],
     ]) {
       await assert.rejects(
