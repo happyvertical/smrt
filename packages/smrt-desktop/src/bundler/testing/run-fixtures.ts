@@ -20,7 +20,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { nodeTarGz } from '../../testing/tar-fixtures.js';
-import { machoThin, pe } from '../native/testing/native-fixtures.js';
+import { elf, machoThin, pe } from '../native/testing/native-fixtures.js';
 import {
   type AcquireNodeBinaryOptions,
   acquireNodeBinary,
@@ -307,10 +307,17 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
       layout.kind === 'exe'
         ? pe({ machine: arch === 'arm64' ? 'arm64' : 'x64' })
         : nodeTarGz(version, platform, arch, {
-            binary: machoThin({
-              cpu: arch === 'arm64' ? 'arm64' : 'x86_64',
-              filetype: 2,
-            }),
+            binary:
+              platform === 'linux'
+                ? elf({
+                    machine: arch === 'arm64' ? 'aarch64' : 'x86_64',
+                    type: 2,
+                    needed: ['libc.so.6'],
+                  })
+                : machoThin({
+                    cpu: arch === 'arm64' ? 'arm64' : 'x86_64',
+                    filetype: 2,
+                  }),
           });
     const archivePath = join(root, `archive-${layout.cacheName}`);
     if (!existsSync(archivePath)) writeFileSync(archivePath, archive);

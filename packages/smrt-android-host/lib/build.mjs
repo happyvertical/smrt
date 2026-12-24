@@ -111,7 +111,7 @@ async function bundleApp({ appDir, outDir, log }) {
     appDir,
     outDir,
     // The closest supported target: the same processor, and JavaScript is the
-    // same everywhere. `stagePayload` drops the two Linux binaries.
+    // same everywhere. `stagePayload` leaves out the Linux native addons.
     target: 'aarch64-unknown-linux-gnu',
     bridgeFile: bundlerTools.bridgeFile(),
     force: true,
@@ -176,10 +176,14 @@ async function zip(directory, files, archive) {
   ]);
 }
 
-async function gradle(projectDir, task) {
+/**
+ * Run a Gradle task. `gradlew` goes through `sh` because a published package
+ * keeps the executable bit only for its `bin` entries.
+ */
+export async function gradle(projectDir, task) {
   const child = spawn(
-    join(projectDir, 'gradlew'),
-    ['--console=plain', '--quiet', task],
+    'sh',
+    [join(projectDir, 'gradlew'), '--console=plain', '--quiet', task],
     { cwd: projectDir, stdio: 'inherit' },
   );
   const code = await new Promise((done, fail) => {
@@ -216,11 +220,13 @@ export async function buildAndroid({
 
   log('staging the server');
   const stage = join(work, 'server');
-  const { files, server } = await stagePayload({
+  const { files, omitted, server } = await stagePayload({
     bundleDir: bundle,
     stageDir: stage,
     launcher: join(PACKAGE, 'lib', 'launch.mjs'),
   });
+
+  for (const name of omitted) log(`left out, not made for Android: ${name}`);
 
   await cp(join(PACKAGE, 'project'), project, { recursive: true });
   const main = join(project, 'app/src/main');
