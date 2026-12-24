@@ -460,6 +460,458 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'To date',
     },
     {
+      key: 'ui.backup.accept',
+      locale: 'en',
+      template: 'Restore it even though it cannot be proven to be the latest',
+    },
+    {
+      key: 'ui.backup.action_leave',
+      locale: 'en',
+      template:
+        'To stop using the vault on this computer, choose another place, or nowhere, under “Where and when” and save. Your data stays as it is.',
+    },
+    {
+      key: 'ui.backup.action_restore',
+      locale: 'en',
+      template: 'Restore the latest backup below to continue here.',
+    },
+    {
+      key: 'ui.backup.cancel',
+      locale: 'en',
+      template: 'Do not restore',
+    },
+    {
+      key: 'ui.backup.chain_unfollowed',
+      locale: 'en',
+      template:
+        'Nothing has been backed up to the vault from this computer yet.',
+    },
+    {
+      key: 'ui.backup.chain_unreadable',
+      locale: 'en',
+      template:
+        'This computer’s record of the vault’s history could not be read. Restore from the vault to repair it.',
+    },
+    {
+      key: 'ui.backup.code_confirm',
+      locale: 'en',
+      template: 'Confirm',
+    },
+    {
+      key: 'ui.backup.code_create',
+      locale: 'en',
+      template: 'Create a recovery code',
+    },
+    {
+      key: 'ui.backup.code_enter',
+      locale: 'en',
+      template: 'Recovery code',
+    },
+    {
+      key: 'ui.backup.code_enter_why',
+      locale: 'en',
+      template:
+        'This vault already has backups. Enter its recovery code to use them on this computer.',
+    },
+    {
+      key: 'ui.backup.code_kept',
+      locale: 'en',
+      template: 'The recovery code is confirmed.',
+    },
+    {
+      key: 'ui.backup.code_new',
+      locale: 'en',
+      template: 'Create another code',
+    },
+    {
+      key: 'ui.backup.code_shown',
+      locale: 'en',
+      template: 'Your recovery code. This is the only time it is shown:',
+    },
+    {
+      key: 'ui.backup.code_title',
+      locale: 'en',
+      template: 'Recovery code',
+    },
+    {
+      key: 'ui.backup.code_type',
+      locale: 'en',
+      template: 'Type the code to confirm that you kept it',
+    },
+    {
+      key: 'ui.backup.code_why',
+      locale: 'en',
+      template:
+        'The recovery code opens your backups on another computer. Without it nobody can open them there, and it cannot be shown again. Keep it on paper or in a password manager, not on this computer.',
+    },
+    {
+      key: 'ui.backup.expect',
+      locale: 'en',
+      template: 'Fingerprint shown on your other device (optional)',
+    },
+    {
+      key: 'ui.backup.failed_at',
+      locale: 'en',
+      template: 'The last backup did not run ({when}).',
+    },
+    {
+      key: 'ui.backup.find',
+      locale: 'en',
+      template: 'Find backups',
+    },
+    {
+      key: 'ui.backup.fingerprint',
+      locale: 'en',
+      template: 'Fingerprint of the latest backup',
+    },
+    {
+      key: 'ui.backup.fingerprint_help',
+      locale: 'en',
+      template:
+        'Another device with the same fingerprint here has the same history.',
+    },
+    {
+      key: 'ui.backup.folder',
+      locale: 'en',
+      template: 'Folder',
+    },
+    {
+      key: 'ui.backup.folder_help',
+      locale: 'en',
+      template:
+        'The full path of a folder on another drive, or one that a sync program such as Google Drive keeps in the cloud. Backups are encrypted before they are written.',
+    },
+    {
+      key: 'ui.backup.issue_lapsed',
+      locale: 'en',
+      template:
+        'The plan no longer includes the vault. The app works as usual and changes stay on this computer. Renew the plan, or choose a folder.',
+    },
+    {
+      key: 'ui.backup.issue_position',
+      locale: 'en',
+      template:
+        'This computer’s place in the vault’s history could not be read. Restore from the vault to repair it.',
+    },
+    {
+      key: 'ui.backup.issue_unavailable',
+      locale: 'en',
+      template:
+        'The vault cannot be reached right now. The app works as usual and backs up when it answers again. Check the internet connection if this lasts.',
+    },
+    {
+      key: 'ui.backup.last',
+      locale: 'en',
+      template: 'Last backup',
+    },
+    {
+      key: 'ui.backup.last_value',
+      locale: 'en',
+      template: '{when}, {size} in total',
+    },
+    {
+      key: 'ui.backup.never',
+      locale: 'en',
+      template: 'Never',
+    },
+    {
+      key: 'ui.backup.next',
+      locale: 'en',
+      template: 'Next backup',
+    },
+    {
+      key: 'ui.backup.next_none',
+      locale: 'en',
+      template: 'Not scheduled',
+    },
+    {
+      key: 'ui.backup.next_soon',
+      locale: 'en',
+      template: 'Shortly',
+    },
+    {
+      key: 'ui.backup.not_restored',
+      locale: 'en',
+      template: 'The restore did not happen ({when}), and nothing was changed.',
+    },
+    {
+      key: 'ui.backup.p_busy',
+      locale: 'en',
+      template: 'A backup or a restore is running. Try again when it is done.',
+    },
+    {
+      key: 'ui.backup.p_code_exists',
+      locale: 'en',
+      template: 'The recovery code was already confirmed.',
+    },
+    {
+      key: 'ui.backup.p_code_needed',
+      locale: 'en',
+      template: 'These backups need their recovery code.',
+    },
+    {
+      key: 'ui.backup.p_code_not_kept',
+      locale: 'en',
+      template: 'Create a recovery code and confirm it first.',
+    },
+    {
+      key: 'ui.backup.p_code_wrong',
+      locale: 'en',
+      template: 'This recovery code does not match. Check it and try again.',
+    },
+    {
+      key: 'ui.backup.p_damaged',
+      locale: 'en',
+      template: 'This backup is damaged or incomplete. Choose another one.',
+    },
+    {
+      key: 'ui.backup.p_folder',
+      locale: 'en',
+      template:
+        'This folder cannot be used. Check that the drive is connected, that the folder is yours alone to write to, and that it is not the app’s own.',
+    },
+    {
+      key: 'ui.backup.p_forked',
+      locale: 'en',
+      template:
+        'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_mismatch',
+      locale: 'en',
+      template:
+        'The vault’s latest backup has another fingerprint, so it was not restored.',
+    },
+    {
+      key: 'ui.backup.p_newer',
+      locale: 'en',
+      template:
+        'A newer backup existed and is missing. Compare the fingerprint with another device, or accept this one below.',
+    },
+    {
+      key: 'ui.backup.p_no_target',
+      locale: 'en',
+      template: 'Choose where to back up first.',
+    },
+    {
+      key: 'ui.backup.p_none',
+      locale: 'en',
+      template: 'No backup of this app was found there.',
+    },
+    {
+      key: 'ui.backup.p_not_offered',
+      locale: 'en',
+      template: 'The vault is not available.',
+    },
+    {
+      key: 'ui.backup.p_other',
+      locale: 'en',
+      template:
+        'This backup is from another computer. If that one is no longer used with this app, say so below and restore again.',
+    },
+    {
+      key: 'ui.backup.p_other_kind',
+      locale: 'en',
+      template:
+        'This backup was made by another kind of app, so it cannot be opened here. Nothing was changed.',
+    },
+    {
+      key: 'ui.backup.p_refused',
+      locale: 'en',
+      template:
+        'The vault’s answer could not be trusted, so nothing was changed. If this lasts, contact support.',
+    },
+    {
+      key: 'ui.backup.p_rolled_back',
+      locale: 'en',
+      template:
+        'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
+    },
+    {
+      key: 'ui.backup.p_settings',
+      locale: 'en',
+      template:
+        'The saved backup settings could not be read, so nothing is backed up. Choose again and save.',
+    },
+    {
+      key: 'ui.backup.p_sign_in',
+      locale: 'en',
+      template:
+        'Nobody is signed in to the vault account. Sign in, then try again.',
+    },
+    {
+      key: 'ui.backup.p_unverified',
+      locale: 'en',
+      template:
+        'This backup cannot be proven to be the latest. Compare the fingerprint with another device, or accept it below.',
+    },
+    {
+      key: 'ui.backup.p_vault_busy',
+      locale: 'en',
+      template: 'Another device is using the vault. Try again shortly.',
+    },
+    {
+      key: 'ui.backup.pending',
+      locale: 'en',
+      template: 'There are changes that are not in the vault yet.',
+    },
+    {
+      key: 'ui.backup.previous',
+      locale: 'en',
+      template:
+        'The replaced data is in {path}. Delete it when you no longer need it.',
+    },
+    {
+      key: 'ui.backup.read_only',
+      locale: 'en',
+      template:
+        'Another device has newer data in the vault, so changes made on this computer cannot be backed up.',
+    },
+    {
+      key: 'ui.backup.refused',
+      locale: 'en',
+      template: 'That did not work. Try again.',
+    },
+    {
+      key: 'ui.backup.reopen',
+      locale: 'en',
+      template:
+        'The backup is ready. Close the app and open it again to finish.',
+    },
+    {
+      key: 'ui.backup.restarting',
+      locale: 'en',
+      template: 'The backup is ready. The app is starting again…',
+    },
+    {
+      key: 'ui.backup.restore',
+      locale: 'en',
+      template: 'Restore…',
+    },
+    {
+      key: 'ui.backup.restore_confirm',
+      locale: 'en',
+      template: 'Replace everything with this backup?',
+    },
+    {
+      key: 'ui.backup.restore_confirm_body',
+      locale: 'en',
+      template:
+        'Changes made after the backup are not in it. The replaced data is kept on this computer.',
+    },
+    {
+      key: 'ui.backup.restore_do',
+      locale: 'en',
+      template: 'Restore',
+    },
+    {
+      key: 'ui.backup.restore_from',
+      locale: 'en',
+      template: 'Restore from',
+    },
+    {
+      key: 'ui.backup.restore_help',
+      locale: 'en',
+      template:
+        'Replace everything in the app on this computer with a backup. What is replaced is kept beside it.',
+    },
+    {
+      key: 'ui.backup.restore_title',
+      locale: 'en',
+      template: 'Restore',
+    },
+    {
+      key: 'ui.backup.restored',
+      locale: 'en',
+      template: 'Restored ({when}).',
+    },
+    {
+      key: 'ui.backup.retired',
+      locale: 'en',
+      template:
+        'The computer that made this backup is no longer used with this app',
+    },
+    {
+      key: 'ui.backup.retries',
+      locale: 'en',
+      template: 'It is tried again by itself.',
+    },
+    {
+      key: 'ui.backup.run',
+      locale: 'en',
+      template: 'Back up now',
+    },
+    {
+      key: 'ui.backup.running',
+      locale: 'en',
+      template: 'Backing up…',
+    },
+    {
+      key: 'ui.backup.save',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'ui.backup.saved',
+      locale: 'en',
+      template: 'Saved.',
+    },
+    {
+      key: 'ui.backup.schedule',
+      locale: 'en',
+      template: 'How often',
+    },
+    {
+      key: 'ui.backup.schedule_daily',
+      locale: 'en',
+      template: 'Every day',
+    },
+    {
+      key: 'ui.backup.schedule_off',
+      locale: 'en',
+      template: 'Only when I ask',
+    },
+    {
+      key: 'ui.backup.schedule_weekly',
+      locale: 'en',
+      template: 'Every week',
+    },
+    {
+      key: 'ui.backup.status_title',
+      locale: 'en',
+      template: 'Status',
+    },
+    {
+      key: 'ui.backup.target',
+      locale: 'en',
+      template: 'Back up to',
+    },
+    {
+      key: 'ui.backup.target_folder',
+      locale: 'en',
+      template: 'A folder',
+    },
+    {
+      key: 'ui.backup.target_none',
+      locale: 'en',
+      template: 'Nowhere',
+    },
+    {
+      key: 'ui.backup.target_vault',
+      locale: 'en',
+      template: 'Vault',
+    },
+    {
+      key: 'ui.backup.where_title',
+      locale: 'en',
+      template: 'Where and when',
+    },
+    {
+      key: 'ui.backup.which',
+      locale: 'en',
+      template: 'Backup',
+    },
+    {
       key: 'ui.board.cancel',
       locale: 'en',
       template: 'Cancelled moving {card}.',
@@ -2494,6 +2946,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Re-order the list the way its column headers do. Payload: {payload} with exactly one rule; sortable columns: {columns}. The current order is state.sort.',
     },
     {
+      key: 'ui.local_services.now',
+      locale: 'en',
+      template: 'just now',
+    },
+    {
       key: 'ui.localized.a_i_loading_overlay.ai_ready',
       locale: 'en',
       template: 'AI Ready',
@@ -4453,6 +4910,275 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Local owner setup is unavailable or has already been completed.',
+    },
+    {
+      key: 'ui.phone_access.actions',
+      locale: 'en',
+      template: 'Actions',
+    },
+    {
+      key: 'ui.phone_access.home_none',
+      locale: 'en',
+      template: 'This computer has no address on a home network now.',
+    },
+    {
+      key: 'ui.phone_access.home_title',
+      locale: 'en',
+      template: 'Home network',
+    },
+    {
+      key: 'ui.phone_access.last_seen',
+      locale: 'en',
+      template: 'Last seen',
+    },
+    {
+      key: 'ui.phone_access.never',
+      locale: 'en',
+      template: 'Never',
+    },
+    {
+      key: 'ui.phone_access.no_address',
+      locale: 'en',
+      template:
+        'This computer is not on a network a phone can reach. Connect it to your network, then try again.',
+    },
+    {
+      key: 'ui.phone_access.now_off',
+      locale: 'en',
+      template: 'Phone access is off.',
+    },
+    {
+      key: 'ui.phone_access.now_on',
+      locale: 'en',
+      template: 'Phone access is on.',
+    },
+    {
+      key: 'ui.phone_access.pair_help',
+      locale: 'en',
+      template:
+        'Scan this code with the app on your phone. Each code pairs one phone, and a new one appears by itself. Show it only to someone who may use this app.',
+    },
+    {
+      key: 'ui.phone_access.pair_title',
+      locale: 'en',
+      template: 'Pair a phone',
+    },
+    {
+      key: 'ui.phone_access.paired',
+      locale: 'en',
+      template: 'Paired',
+    },
+    {
+      key: 'ui.phone_access.phone',
+      locale: 'en',
+      template: 'Phone',
+    },
+    {
+      key: 'ui.phone_access.phone_gone',
+      locale: 'en',
+      template: 'This phone is no longer paired.',
+    },
+    {
+      key: 'ui.phone_access.phones_none',
+      locale: 'en',
+      template: 'No phones are paired yet.',
+    },
+    {
+      key: 'ui.phone_access.phones_title',
+      locale: 'en',
+      template: 'Paired phones',
+    },
+    {
+      key: 'ui.phone_access.problem_identity',
+      locale: 'en',
+      template:
+        'This computer’s phone access key could not be read, so no phone can connect. The rest of the app works as usual.',
+    },
+    {
+      key: 'ui.phone_access.problem_phones',
+      locale: 'en',
+      template:
+        'The list of paired phones could not be read, so no phone can connect. The rest of the app works as usual.',
+    },
+    {
+      key: 'ui.phone_access.problem_port',
+      locale: 'en',
+      template:
+        'Another program is using the port your paired phones connect to. Close it, then try again.',
+    },
+    {
+      key: 'ui.phone_access.problem_settings',
+      locale: 'en',
+      template:
+        'The saved phone access settings could not be read, so phone access is off. Turn it on to choose again.',
+    },
+    {
+      key: 'ui.phone_access.problem_start',
+      locale: 'en',
+      template: 'Phone access is not running.',
+    },
+    {
+      key: 'ui.phone_access.qr_label',
+      locale: 'en',
+      template: 'Pairing code for your phone',
+    },
+    {
+      key: 'ui.phone_access.refused',
+      locale: 'en',
+      template: 'That did not work. Try again.',
+    },
+    {
+      key: 'ui.phone_access.relay_connected',
+      locale: 'en',
+      template: 'Connected to the relay.',
+    },
+    {
+      key: 'ui.phone_access.relay_connecting',
+      locale: 'en',
+      template: 'Connecting to the relay…',
+    },
+    {
+      key: 'ui.phone_access.relay_failed',
+      locale: 'en',
+      template: 'The relay could not be set up.',
+    },
+    {
+      key: 'ui.phone_access.relay_help',
+      locale: 'en',
+      template:
+        'A relay passes the encrypted connection between your phone and this computer. It cannot read it.',
+    },
+    {
+      key: 'ui.phone_access.relay_not_offered',
+      locale: 'en',
+      template: 'The relay is not available for your account.',
+    },
+    {
+      key: 'ui.phone_access.relay_off',
+      locale: 'en',
+      template: 'The relay is not in use.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_entitlement',
+      locale: 'en',
+      template: 'The relay says your account does not include it.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_limit',
+      locale: 'en',
+      template: 'The relay has reached its limit for your account.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_replaced',
+      locale: 'en',
+      template: 'Another copy of this app took over the relay connection.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_unauthorized',
+      locale: 'en',
+      template: 'The relay did not accept this computer.',
+    },
+    {
+      key: 'ui.phone_access.relay_switch',
+      locale: 'en',
+      template: 'Connect through the relay',
+    },
+    {
+      key: 'ui.phone_access.relay_title',
+      locale: 'en',
+      template: 'Away from home',
+    },
+    {
+      key: 'ui.phone_access.relay_waiting',
+      locale: 'en',
+      template: 'The relay cannot be reached. It is tried again by itself.',
+    },
+    {
+      key: 'ui.phone_access.retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'ui.phone_access.revoke',
+      locale: 'en',
+      template: 'Revoke',
+    },
+    {
+      key: 'ui.phone_access.revoke_body',
+      locale: 'en',
+      template:
+        'It is disconnected at once and must be paired again to connect.',
+    },
+    {
+      key: 'ui.phone_access.revoke_named',
+      locale: 'en',
+      template: 'Revoke {name}',
+    },
+    {
+      key: 'ui.phone_access.revoke_title',
+      locale: 'en',
+      template: 'Revoke {name}?',
+    },
+    {
+      key: 'ui.phone_access.revoked',
+      locale: 'en',
+      template: '{name} was revoked.',
+    },
+    {
+      key: 'ui.phone_access.save',
+      locale: 'en',
+      template: 'Save address',
+    },
+    {
+      key: 'ui.phone_access.saved',
+      locale: 'en',
+      template: 'Saved.',
+    },
+    {
+      key: 'ui.phone_access.switch',
+      locale: 'en',
+      template: 'Let paired phones connect to this computer',
+    },
+    {
+      key: 'ui.phone_access.tailnet_help',
+      locale: 'en',
+      template:
+        'Optional. Only needed to use a name, or when the address is not found. Phones already paired must be paired again to learn it.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_invalid',
+      locale: 'en',
+      template: 'Enter only a name or address, such as my-mac or 100.64.0.7.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_label',
+      locale: 'en',
+      template: 'This computer’s tailnet name or address',
+    },
+    {
+      key: 'ui.phone_access.tailnet_link',
+      locale: 'en',
+      template: 'How to set up a tailnet',
+    },
+    {
+      key: 'ui.phone_access.tailnet_none',
+      locale: 'en',
+      template: 'No tailnet address was found.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_title',
+      locale: 'en',
+      template: 'Your tailnet',
+    },
+    {
+      key: 'ui.phone_access.unavailable',
+      locale: 'en',
+      template: 'This server cannot serve phones.',
+    },
+    {
+      key: 'ui.phone_access.ways_title',
+      locale: 'en',
+      template: 'How phones connect',
     },
     {
       key: 'ui.phone_bottom_bar.label',
@@ -6488,6 +7214,461 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.audit.to',
       locale: 'es',
       template: 'Hasta la fecha',
+    },
+    {
+      key: 'ui.backup.accept',
+      locale: 'es',
+      template: 'Restaurarla aunque no se pueda demostrar que es la última',
+    },
+    {
+      key: 'ui.backup.action_leave',
+      locale: 'es',
+      template:
+        'Para dejar de usar la bóveda en este equipo, elige otro lugar, o ninguno, en «Dónde y cuándo» y guarda. Tus datos se quedan como están.',
+    },
+    {
+      key: 'ui.backup.action_restore',
+      locale: 'es',
+      template: 'Restaura la última copia más abajo para seguir aquí.',
+    },
+    {
+      key: 'ui.backup.cancel',
+      locale: 'es',
+      template: 'No restaurar',
+    },
+    {
+      key: 'ui.backup.chain_unfollowed',
+      locale: 'es',
+      template:
+        'Todavía no se ha guardado nada en la bóveda desde este equipo.',
+    },
+    {
+      key: 'ui.backup.chain_unreadable',
+      locale: 'es',
+      template:
+        'No se pudo leer el registro de este equipo sobre el historial de la bóveda. Restaura desde la bóveda para repararlo.',
+    },
+    {
+      key: 'ui.backup.code_confirm',
+      locale: 'es',
+      template: 'Confirmar',
+    },
+    {
+      key: 'ui.backup.code_create',
+      locale: 'es',
+      template: 'Crear un código de recuperación',
+    },
+    {
+      key: 'ui.backup.code_enter',
+      locale: 'es',
+      template: 'Código de recuperación',
+    },
+    {
+      key: 'ui.backup.code_enter_why',
+      locale: 'es',
+      template:
+        'Esta bóveda ya tiene copias. Introduce su código de recuperación para usarlas en este equipo.',
+    },
+    {
+      key: 'ui.backup.code_kept',
+      locale: 'es',
+      template: 'El código de recuperación está confirmado.',
+    },
+    {
+      key: 'ui.backup.code_new',
+      locale: 'es',
+      template: 'Crear otro código',
+    },
+    {
+      key: 'ui.backup.code_shown',
+      locale: 'es',
+      template: 'Tu código de recuperación. Solo se muestra esta vez:',
+    },
+    {
+      key: 'ui.backup.code_title',
+      locale: 'es',
+      template: 'Código de recuperación',
+    },
+    {
+      key: 'ui.backup.code_type',
+      locale: 'es',
+      template: 'Escribe el código para confirmar que lo has guardado',
+    },
+    {
+      key: 'ui.backup.code_why',
+      locale: 'es',
+      template:
+        'El código de recuperación abre tus copias en otro equipo. Sin él nadie puede abrirlas allí, y no se puede volver a mostrar. Guárdalo en papel o en un gestor de contraseñas, no en este equipo.',
+    },
+    {
+      key: 'ui.backup.expect',
+      locale: 'es',
+      template: 'Huella que muestra tu otro dispositivo (opcional)',
+    },
+    {
+      key: 'ui.backup.failed_at',
+      locale: 'es',
+      template: 'La última copia no se hizo ({when}).',
+    },
+    {
+      key: 'ui.backup.find',
+      locale: 'es',
+      template: 'Buscar copias',
+    },
+    {
+      key: 'ui.backup.fingerprint',
+      locale: 'es',
+      template: 'Huella de la última copia',
+    },
+    {
+      key: 'ui.backup.fingerprint_help',
+      locale: 'es',
+      template:
+        'Otro dispositivo que muestre la misma huella tiene el mismo historial.',
+    },
+    {
+      key: 'ui.backup.folder',
+      locale: 'es',
+      template: 'Carpeta',
+    },
+    {
+      key: 'ui.backup.folder_help',
+      locale: 'es',
+      template:
+        'La ruta completa de una carpeta en otra unidad, o de una que un programa de sincronización como Google Drive guarda en la nube. Las copias se cifran antes de escribirse.',
+    },
+    {
+      key: 'ui.backup.issue_lapsed',
+      locale: 'es',
+      template:
+        'El plan ya no incluye la bóveda. La aplicación funciona como siempre y los cambios se quedan en este equipo. Renueva el plan o elige una carpeta.',
+    },
+    {
+      key: 'ui.backup.issue_position',
+      locale: 'es',
+      template:
+        'No se pudo leer la posición de este equipo en el historial de la bóveda. Restaura desde la bóveda para repararla.',
+    },
+    {
+      key: 'ui.backup.issue_unavailable',
+      locale: 'es',
+      template:
+        'Ahora no se puede acceder a la bóveda. La aplicación funciona como siempre y hará la copia cuando responda. Revisa la conexión a internet si persiste.',
+    },
+    {
+      key: 'ui.backup.last',
+      locale: 'es',
+      template: 'Última copia',
+    },
+    {
+      key: 'ui.backup.last_value',
+      locale: 'es',
+      template: '{when}, {size} en total',
+    },
+    {
+      key: 'ui.backup.never',
+      locale: 'es',
+      template: 'Nunca',
+    },
+    {
+      key: 'ui.backup.next',
+      locale: 'es',
+      template: 'Próxima copia',
+    },
+    {
+      key: 'ui.backup.next_none',
+      locale: 'es',
+      template: 'Sin programar',
+    },
+    {
+      key: 'ui.backup.next_soon',
+      locale: 'es',
+      template: 'En breve',
+    },
+    {
+      key: 'ui.backup.not_restored',
+      locale: 'es',
+      template: 'La restauración no se hizo ({when}) y no se cambió nada.',
+    },
+    {
+      key: 'ui.backup.p_busy',
+      locale: 'es',
+      template:
+        'Hay una copia o una restauración en curso. Inténtalo cuando termine.',
+    },
+    {
+      key: 'ui.backup.p_code_exists',
+      locale: 'es',
+      template: 'El código de recuperación ya se confirmó.',
+    },
+    {
+      key: 'ui.backup.p_code_needed',
+      locale: 'es',
+      template: 'Estas copias necesitan su código de recuperación.',
+    },
+    {
+      key: 'ui.backup.p_code_not_kept',
+      locale: 'es',
+      template: 'Primero crea un código de recuperación y confírmalo.',
+    },
+    {
+      key: 'ui.backup.p_code_wrong',
+      locale: 'es',
+      template:
+        'Este código de recuperación no coincide. Revísalo e inténtalo de nuevo.',
+    },
+    {
+      key: 'ui.backup.p_damaged',
+      locale: 'es',
+      template: 'Esta copia está dañada o incompleta. Elige otra.',
+    },
+    {
+      key: 'ui.backup.p_folder',
+      locale: 'es',
+      template:
+        'No se puede usar esta carpeta. Comprueba que la unidad esté conectada, que solo tú puedas escribir en la carpeta y que no sea la de la propia aplicación.',
+    },
+    {
+      key: 'ui.backup.p_forked',
+      locale: 'es',
+      template:
+        'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
+    },
+    {
+      key: 'ui.backup.p_mismatch',
+      locale: 'es',
+      template:
+        'La última copia de la bóveda tiene otra huella, así que no se restauró.',
+    },
+    {
+      key: 'ui.backup.p_newer',
+      locale: 'es',
+      template:
+        'Existía una copia más reciente y falta. Compara la huella con otro dispositivo o acepta esta abajo.',
+    },
+    {
+      key: 'ui.backup.p_no_target',
+      locale: 'es',
+      template: 'Primero elige dónde guardar la copia.',
+    },
+    {
+      key: 'ui.backup.p_none',
+      locale: 'es',
+      template: 'No se encontró ninguna copia de esta aplicación.',
+    },
+    {
+      key: 'ui.backup.p_not_offered',
+      locale: 'es',
+      template: 'La bóveda no está disponible.',
+    },
+    {
+      key: 'ui.backup.p_other',
+      locale: 'es',
+      template:
+        'Esta copia es de otro equipo. Si ese ya no se usa con esta aplicación, indícalo abajo y vuelve a restaurar.',
+    },
+    {
+      key: 'ui.backup.p_other_kind',
+      locale: 'es',
+      template:
+        'Esta copia la hizo otro tipo de aplicación, así que no se puede abrir aquí. No se cambió nada.',
+    },
+    {
+      key: 'ui.backup.p_refused',
+      locale: 'es',
+      template:
+        'La respuesta de la bóveda no es fiable, así que no se cambió nada. Si persiste, contacta con el soporte.',
+    },
+    {
+      key: 'ui.backup.p_rolled_back',
+      locale: 'es',
+      template:
+        'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
+    },
+    {
+      key: 'ui.backup.p_settings',
+      locale: 'es',
+      template:
+        'No se pudieron leer los ajustes guardados, así que no se hace ninguna copia. Elige de nuevo y guarda.',
+    },
+    {
+      key: 'ui.backup.p_sign_in',
+      locale: 'es',
+      template:
+        'Nadie ha iniciado sesión en la cuenta de la bóveda. Inicia sesión e inténtalo de nuevo.',
+    },
+    {
+      key: 'ui.backup.p_unverified',
+      locale: 'es',
+      template:
+        'No se puede demostrar que esta copia sea la última. Compara la huella con otro dispositivo o acéptala abajo.',
+    },
+    {
+      key: 'ui.backup.p_vault_busy',
+      locale: 'es',
+      template:
+        'Otro dispositivo está usando la bóveda. Inténtalo en unos momentos.',
+    },
+    {
+      key: 'ui.backup.pending',
+      locale: 'es',
+      template: 'Hay cambios que aún no están en la bóveda.',
+    },
+    {
+      key: 'ui.backup.previous',
+      locale: 'es',
+      template:
+        'Los datos sustituidos están en {path}. Elimínalos cuando ya no los necesites.',
+    },
+    {
+      key: 'ui.backup.read_only',
+      locale: 'es',
+      template:
+        'Otro dispositivo tiene datos más recientes en la bóveda, así que los cambios hechos en este equipo no se pueden guardar en ella.',
+    },
+    {
+      key: 'ui.backup.refused',
+      locale: 'es',
+      template: 'No ha funcionado. Inténtalo de nuevo.',
+    },
+    {
+      key: 'ui.backup.reopen',
+      locale: 'es',
+      template:
+        'La copia está lista. Cierra la aplicación y vuelve a abrirla para terminar.',
+    },
+    {
+      key: 'ui.backup.restarting',
+      locale: 'es',
+      template: 'La copia está lista. La aplicación se está reiniciando…',
+    },
+    {
+      key: 'ui.backup.restore',
+      locale: 'es',
+      template: 'Restaurar…',
+    },
+    {
+      key: 'ui.backup.restore_confirm',
+      locale: 'es',
+      template: '¿Sustituir todo por esta copia?',
+    },
+    {
+      key: 'ui.backup.restore_confirm_body',
+      locale: 'es',
+      template:
+        'Los cambios posteriores a la copia no están en ella. Los datos sustituidos se conservan en este equipo.',
+    },
+    {
+      key: 'ui.backup.restore_do',
+      locale: 'es',
+      template: 'Restaurar',
+    },
+    {
+      key: 'ui.backup.restore_from',
+      locale: 'es',
+      template: 'Restaurar desde',
+    },
+    {
+      key: 'ui.backup.restore_help',
+      locale: 'es',
+      template:
+        'Sustituye todo lo que hay en la aplicación de este equipo por una copia. Lo sustituido se conserva al lado.',
+    },
+    {
+      key: 'ui.backup.restore_title',
+      locale: 'es',
+      template: 'Restaurar',
+    },
+    {
+      key: 'ui.backup.restored',
+      locale: 'es',
+      template: 'Restaurada ({when}).',
+    },
+    {
+      key: 'ui.backup.retired',
+      locale: 'es',
+      template:
+        'El equipo que hizo esta copia ya no se usa con esta aplicación',
+    },
+    {
+      key: 'ui.backup.retries',
+      locale: 'es',
+      template: 'Se vuelve a intentar automáticamente.',
+    },
+    {
+      key: 'ui.backup.run',
+      locale: 'es',
+      template: 'Hacer una copia ahora',
+    },
+    {
+      key: 'ui.backup.running',
+      locale: 'es',
+      template: 'Haciendo la copia…',
+    },
+    {
+      key: 'ui.backup.save',
+      locale: 'es',
+      template: 'Guardar',
+    },
+    {
+      key: 'ui.backup.saved',
+      locale: 'es',
+      template: 'Guardado.',
+    },
+    {
+      key: 'ui.backup.schedule',
+      locale: 'es',
+      template: 'Frecuencia',
+    },
+    {
+      key: 'ui.backup.schedule_daily',
+      locale: 'es',
+      template: 'Cada día',
+    },
+    {
+      key: 'ui.backup.schedule_off',
+      locale: 'es',
+      template: 'Solo cuando lo pida',
+    },
+    {
+      key: 'ui.backup.schedule_weekly',
+      locale: 'es',
+      template: 'Cada semana',
+    },
+    {
+      key: 'ui.backup.status_title',
+      locale: 'es',
+      template: 'Estado',
+    },
+    {
+      key: 'ui.backup.target',
+      locale: 'es',
+      template: 'Guardar en',
+    },
+    {
+      key: 'ui.backup.target_folder',
+      locale: 'es',
+      template: 'Una carpeta',
+    },
+    {
+      key: 'ui.backup.target_none',
+      locale: 'es',
+      template: 'Ningún lugar',
+    },
+    {
+      key: 'ui.backup.target_vault',
+      locale: 'es',
+      template: 'Bóveda',
+    },
+    {
+      key: 'ui.backup.where_title',
+      locale: 'es',
+      template: 'Dónde y cuándo',
+    },
+    {
+      key: 'ui.backup.which',
+      locale: 'es',
+      template: 'Copia',
     },
     {
       key: 'ui.board.cancel',
@@ -8541,6 +9722,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Cambia el orden de la lista como lo hacen sus encabezados de columna. Carga útil: {payload} con una sola regla; columnas ordenables: {columns}. El orden actual está en state.sort.',
     },
     {
+      key: 'ui.local_services.now',
+      locale: 'es',
+      template: 'ahora mismo',
+    },
+    {
       key: 'ui.localized.a_i_loading_overlay.ai_ready',
       locale: 'es',
       template: 'IA lista',
@@ -10512,6 +11698,283 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La configuración del propietario local no está disponible o ya se ha completado.',
+    },
+    {
+      key: 'ui.phone_access.actions',
+      locale: 'es',
+      template: 'Acciones',
+    },
+    {
+      key: 'ui.phone_access.home_none',
+      locale: 'es',
+      template:
+        'Este equipo no tiene ahora ninguna dirección en una red doméstica.',
+    },
+    {
+      key: 'ui.phone_access.home_title',
+      locale: 'es',
+      template: 'Red doméstica',
+    },
+    {
+      key: 'ui.phone_access.last_seen',
+      locale: 'es',
+      template: 'Última conexión',
+    },
+    {
+      key: 'ui.phone_access.never',
+      locale: 'es',
+      template: 'Nunca',
+    },
+    {
+      key: 'ui.phone_access.no_address',
+      locale: 'es',
+      template:
+        'Este equipo no está en una red a la que pueda llegar un teléfono. Conéctalo a tu red y vuelve a intentarlo.',
+    },
+    {
+      key: 'ui.phone_access.now_off',
+      locale: 'es',
+      template: 'El acceso desde el teléfono está desactivado.',
+    },
+    {
+      key: 'ui.phone_access.now_on',
+      locale: 'es',
+      template: 'El acceso desde el teléfono está activado.',
+    },
+    {
+      key: 'ui.phone_access.pair_help',
+      locale: 'es',
+      template:
+        'Escanea este código con la aplicación de tu teléfono. Cada código vincula un teléfono y el siguiente aparece solo. Muéstralo únicamente a quien pueda usar esta aplicación.',
+    },
+    {
+      key: 'ui.phone_access.pair_title',
+      locale: 'es',
+      template: 'Vincular un teléfono',
+    },
+    {
+      key: 'ui.phone_access.paired',
+      locale: 'es',
+      template: 'Vinculado',
+    },
+    {
+      key: 'ui.phone_access.phone',
+      locale: 'es',
+      template: 'Teléfono',
+    },
+    {
+      key: 'ui.phone_access.phone_gone',
+      locale: 'es',
+      template: 'Este teléfono ya no está vinculado.',
+    },
+    {
+      key: 'ui.phone_access.phones_none',
+      locale: 'es',
+      template: 'Todavía no hay teléfonos vinculados.',
+    },
+    {
+      key: 'ui.phone_access.phones_title',
+      locale: 'es',
+      template: 'Teléfonos vinculados',
+    },
+    {
+      key: 'ui.phone_access.problem_identity',
+      locale: 'es',
+      template:
+        'No se ha podido leer la clave de acceso de este equipo, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+    },
+    {
+      key: 'ui.phone_access.problem_phones',
+      locale: 'es',
+      template:
+        'No se ha podido leer la lista de teléfonos vinculados, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+    },
+    {
+      key: 'ui.phone_access.problem_port',
+      locale: 'es',
+      template:
+        'Otro programa usa el puerto al que se conectan tus teléfonos vinculados. Ciérralo y vuelve a intentarlo.',
+    },
+    {
+      key: 'ui.phone_access.problem_settings',
+      locale: 'es',
+      template:
+        'No se ha podido leer la configuración guardada, así que el acceso desde el teléfono está desactivado. Actívalo para volver a elegir.',
+    },
+    {
+      key: 'ui.phone_access.problem_start',
+      locale: 'es',
+      template: 'El acceso desde el teléfono no está en funcionamiento.',
+    },
+    {
+      key: 'ui.phone_access.qr_label',
+      locale: 'es',
+      template: 'Código de vinculación para tu teléfono',
+    },
+    {
+      key: 'ui.phone_access.refused',
+      locale: 'es',
+      template: 'No ha funcionado. Inténtalo de nuevo.',
+    },
+    {
+      key: 'ui.phone_access.relay_connected',
+      locale: 'es',
+      template: 'Conectado al servicio de retransmisión.',
+    },
+    {
+      key: 'ui.phone_access.relay_connecting',
+      locale: 'es',
+      template: 'Conectando con el servicio de retransmisión…',
+    },
+    {
+      key: 'ui.phone_access.relay_failed',
+      locale: 'es',
+      template: 'No se ha podido configurar el servicio de retransmisión.',
+    },
+    {
+      key: 'ui.phone_access.relay_help',
+      locale: 'es',
+      template:
+        'Un servicio de retransmisión transmite la conexión cifrada entre tu teléfono y este equipo. No puede leerla.',
+    },
+    {
+      key: 'ui.phone_access.relay_not_offered',
+      locale: 'es',
+      template:
+        'El servicio de retransmisión no está disponible para tu cuenta.',
+    },
+    {
+      key: 'ui.phone_access.relay_off',
+      locale: 'es',
+      template: 'El servicio de retransmisión no se está usando.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_entitlement',
+      locale: 'es',
+      template:
+        'El servicio de retransmisión indica que tu cuenta no lo incluye.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_limit',
+      locale: 'es',
+      template:
+        'El servicio de retransmisión ha alcanzado el límite de tu cuenta.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_replaced',
+      locale: 'es',
+      template:
+        'Otra copia de esta aplicación ha ocupado la conexión de retransmisión.',
+    },
+    {
+      key: 'ui.phone_access.relay_refused_unauthorized',
+      locale: 'es',
+      template: 'El servicio de retransmisión no ha aceptado este equipo.',
+    },
+    {
+      key: 'ui.phone_access.relay_switch',
+      locale: 'es',
+      template: 'Conectar mediante el servicio de retransmisión',
+    },
+    {
+      key: 'ui.phone_access.relay_title',
+      locale: 'es',
+      template: 'Fuera de casa',
+    },
+    {
+      key: 'ui.phone_access.relay_waiting',
+      locale: 'es',
+      template:
+        'No se puede acceder al servicio de retransmisión. Se volverá a intentar automáticamente.',
+    },
+    {
+      key: 'ui.phone_access.retry',
+      locale: 'es',
+      template: 'Reintentar',
+    },
+    {
+      key: 'ui.phone_access.revoke',
+      locale: 'es',
+      template: 'Revocar',
+    },
+    {
+      key: 'ui.phone_access.revoke_body',
+      locale: 'es',
+      template:
+        'Se desconecta de inmediato y debe vincularse otra vez para conectarse.',
+    },
+    {
+      key: 'ui.phone_access.revoke_named',
+      locale: 'es',
+      template: 'Revocar {name}',
+    },
+    {
+      key: 'ui.phone_access.revoke_title',
+      locale: 'es',
+      template: '¿Revocar {name}?',
+    },
+    {
+      key: 'ui.phone_access.revoked',
+      locale: 'es',
+      template: 'Se ha revocado {name}.',
+    },
+    {
+      key: 'ui.phone_access.save',
+      locale: 'es',
+      template: 'Guardar dirección',
+    },
+    {
+      key: 'ui.phone_access.saved',
+      locale: 'es',
+      template: 'Guardado.',
+    },
+    {
+      key: 'ui.phone_access.switch',
+      locale: 'es',
+      template:
+        'Permitir que los teléfonos vinculados se conecten a este equipo',
+    },
+    {
+      key: 'ui.phone_access.tailnet_help',
+      locale: 'es',
+      template:
+        'Opcional. Solo hace falta para usar un nombre o cuando no se encuentra la dirección. Los teléfonos ya vinculados deben vincularse otra vez para conocerla.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_invalid',
+      locale: 'es',
+      template:
+        'Escribe solo un nombre o una dirección, como my-mac o 100.64.0.7.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_label',
+      locale: 'es',
+      template: 'Nombre o dirección de este equipo en la tailnet',
+    },
+    {
+      key: 'ui.phone_access.tailnet_link',
+      locale: 'es',
+      template: 'Cómo configurar una tailnet',
+    },
+    {
+      key: 'ui.phone_access.tailnet_none',
+      locale: 'es',
+      template: 'No se ha encontrado ninguna dirección de tailnet.',
+    },
+    {
+      key: 'ui.phone_access.tailnet_title',
+      locale: 'es',
+      template: 'Tu tailnet',
+    },
+    {
+      key: 'ui.phone_access.unavailable',
+      locale: 'es',
+      template: 'Este servidor no puede atender teléfonos.',
+    },
+    {
+      key: 'ui.phone_access.ways_title',
+      locale: 'es',
+      template: 'Cómo se conectan los teléfonos',
     },
     {
       key: 'ui.phone_bottom_bar.label',
