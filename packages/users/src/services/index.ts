@@ -313,6 +313,15 @@ export {
   type TenantPermissionInheritanceResult,
 } from './PermissionResolver.js';
 export {
+  can,
+  configuredMainTenantId,
+  type InstallationOwnerOptions,
+  type InstallationPackageConfig,
+  isInstallationOwner,
+  type PermissionSubject,
+  registerInstallationOwnerPermission,
+} from './PersonPermissionService.js';
+export {
   applyPostgresPermissionPolicies,
   applyScopedPostgresPermissionPolicies,
   type GeneratePostgresPermissionSqlResult,

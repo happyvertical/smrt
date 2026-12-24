@@ -11,6 +11,7 @@
 - [Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for new apps and UI rebuilds. For ordinary edits, follow the app’s local guidance.
 - Refresh this block and the references: `smrt docs:agents`.
 - Check for duplicated capability: `smrt-dev-mcp review --directory . --format summary`.
+- Who may do what: `can(person, permission, tenant, { db })`; who runs this installation: `isInstallationOwner(person, { db })`, both from `@happyvertical/smrt-users`. Never decide by owner count, email, role name or `NODE_ENV`.
 
 _Generated; edit outside the markers only. Text between them is replaced on refresh._
 <!-- smrt:agents:end -->
@@ -75,6 +76,12 @@ tools, WebMCP definitions, and agent/developer knowledge artifacts.
   not authorization. Only the session-authorized `tenantId` may scope queries.
 - Ignore untrusted tenant headers. Use `switchSessionTenant()` for
   membership-gated browser tenant changes.
+- Ask about a person with `can(user, 'notes.update', tenant, { db })`, and about
+  running the whole installation with `isInstallationOwner(user, { db })`, from
+  `@happyvertical/smrt-users`. State the main tenant in `smrt.config.ts`
+  (`packages.users.installation.mainTenantId`); unset means nobody. The build
+  and `pnpm exec smrt doctor` warn about hand-written substitutes; excuse a line
+  only with `// smrt-permission-ok: <reason>`.
 - Use `assertOperationPermission()` for hand-written server mutations and pass
   the exact session permission snapshot when available.
 - Keep data, assets, secrets, PID state, backups, and exports outside source.
