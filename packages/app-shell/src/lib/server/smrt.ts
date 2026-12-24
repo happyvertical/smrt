@@ -120,6 +120,11 @@ configureShell({
     (await profileOfRuntime()) === 'cloud'
       ? cloudDataRoot()
       : (await runtime.localRuntime()).paths.root,
+  // Desktop only: the rule desktop credentials follow.
+  installationOwner: async (person) =>
+    (await (
+      await runtime.localRuntime()
+    ).mcpTokens?.isOwnerSession?.(person)) === true,
   // Local: the vault-held key. Cloud: `SMRT_SECRET_MASTER_KEY` only (null).
   secretMasterKey: () => runtime.secretMasterKey(),
   // Hosted only (the desktop ignores it): how many apps this process keeps.

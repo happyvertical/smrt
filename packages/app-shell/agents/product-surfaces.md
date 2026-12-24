@@ -133,11 +133,13 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   is a 404 for a request the phone listener did not pass on. Add it to
   `.gitignore` as authored, and to the pins in `phone-access.test.ts` (walks all
   routes) and `invariants.test.ts`.
-- `phone-sessions.ts` maps a paired phone to a session of the one owner
-  (`authMethod: 'mobile'`, lifetime `'never'`). The id stays in memory; sessions
-  an earlier process left are ended before the first use. It is the owner's full
-  authority, so `refusePhoneSessionCookie` must stay right after
-  `runtime.handle`: without it the id works as a cookie on every route.
+- `phone-sessions.ts` maps a paired phone to a session of the person who showed
+  its code (`PairedDevice.pairedBy`; `authMethod: 'mobile'`, lifetime
+  `'never'`), only while `isInstallationOwner` (`host.ts`) says they own the
+  installation. Ask that, never count owners. The token stays in memory;
+  sessions an earlier process left are ended before the first use. It is the
+  owner's full authority, so `refusePhoneSessionCookie` must stay right after
+  `runtime.handle`: without it the token works as a cookie on every route.
 - `runtime.handle` reads sessions from cookies only, and the listener removes a
   phone's cookies: `event.locals` is anonymous on a phone's request. A new
   mobile route uses the contract's `guard`, never `ownerOf(event)`.

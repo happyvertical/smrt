@@ -30,6 +30,12 @@ const CREDENTIAL = /^smrt_phone_[A-Za-z0-9_-]{43}$/;
 const DEVICE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
+/** Who showed the pairing code: the person a phone acts for. */
+export interface PairedBy {
+  readonly userId: string;
+  readonly tenantId: string;
+}
+
 /** A paired phone. Holds no credential, so it is safe to show. */
 export interface PairedDevice {
   readonly id: string;
@@ -39,6 +45,8 @@ export interface PairedDevice {
   readonly pairedAt: string;
   /** ISO time of its last accepted request, or null before the first. */
   readonly lastSeenAt: string | null;
+  /** Null when the app did not say who was pairing. */
+  readonly pairedBy: PairedBy | null;
 }
 
 interface StoredDevice extends PairedDevice {
@@ -78,6 +86,21 @@ export function deviceName(value: unknown): string {
   return [...text].slice(0, MAX_NAME_LENGTH).join('').trim() || 'Phone';
 }
 
+function pairedByOf(value: unknown): PairedBy | null {
+  // Absent in lists written before phones were tied to a person.
+  if (value === undefined || value === null) return null;
+  const { userId, tenantId } = value as Partial<PairedBy>;
+  if (
+    typeof userId !== 'string' ||
+    !userId ||
+    typeof tenantId !== 'string' ||
+    !tenantId
+  ) {
+    throw unusable('an entry is damaged');
+  }
+  return Object.freeze({ userId, tenantId });
+}
+
 function parse(text: string): StoredDevice[] {
   let value: unknown;
   try {
@@ -108,6 +131,7 @@ function parse(text: string): StoredDevice[] {
       name: deviceName(device.name),
       pairedAt: device.pairedAt,
       lastSeenAt: device.lastSeenAt,
+      pairedBy: pairedByOf(device.pairedBy),
       credentialHash: device.credentialHash,
     };
   });
@@ -127,6 +151,7 @@ function publicDevice(device: StoredDevice): PairedDevice {
     name: device.name,
     pairedAt: device.pairedAt,
     lastSeenAt: device.lastSeenAt,
+    pairedBy: device.pairedBy,
   });
 }
 
@@ -213,6 +238,7 @@ export class LanDeviceRegistry {
    */
   async add(
     name: unknown,
+    pairedBy: PairedBy | null = null,
   ): Promise<{ device: PairedDevice; credential: string }> {
     const credential = `${LAN_DEVICE_CREDENTIAL_PREFIX}${randomBytes(32).toString('base64url')}`;
     const device: StoredDevice = {
@@ -220,6 +246,7 @@ export class LanDeviceRegistry {
       name: deviceName(name),
       pairedAt: new Date(this.#now()).toISOString(),
       lastSeenAt: null,
+      pairedBy: pairedByOf(pairedBy),
       credentialHash: hash(credential),
     };
     await this.#save(device);

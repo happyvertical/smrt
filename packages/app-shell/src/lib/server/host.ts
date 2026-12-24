@@ -109,6 +109,15 @@ export interface ShellContext {
    * logged or sent anywhere.
    */
   secretMasterKey?: () => Promise<string | null>;
+  /**
+   * Desktop only: whether this person, in this tenant, is the owner of this
+   * installation now (app-runtime's `mcpTokens.isOwnerSession`). Not the same
+   * as holding the owner role, which several people can. Absent: nobody is.
+   */
+  installationOwner?: (person: {
+    userId: string;
+    tenantId: string;
+  }) => Promise<boolean>;
   /** Override the app worker entry (tests; defaults to the engine's own). */
   workerUrl?: URL | string;
   /** V8 limits of each app worker thread (engine default when absent). */
@@ -273,6 +282,15 @@ export async function requireLocalProfile(what: string): Promise<void> {
       `${what} is not available in the hosted app`,
       'not_found',
     );
+}
+
+/** Whether this person owns this desktop installation now; read live. */
+export async function isInstallationOwner(person: {
+  userId: string;
+  tenantId: string;
+}): Promise<boolean> {
+  if ((await shellProfile()) !== 'local') return false;
+  return (await requireContext().installationOwner?.(person)) === true;
 }
 
 /** The counterpart: a surface that only exists in the cloud profile. */

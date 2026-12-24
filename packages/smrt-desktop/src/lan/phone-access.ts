@@ -5,7 +5,11 @@
  */
 import { networkInterfaces } from 'node:os';
 import type { RemoteAccess, RemoteAccessStatus } from '../remote/index.js';
-import { LanDeviceRegistry, type PairedDevice } from './devices.js';
+import {
+  LanDeviceRegistry,
+  type PairedBy,
+  type PairedDevice,
+} from './devices.js';
 import { boundEndpoints, capEndpoints, parseTailnetHost } from './endpoints.js';
 import { createLanGate, type LanGate } from './gate.js';
 import { type LanIdentity, loadLanIdentity } from './identity.js';
@@ -135,6 +139,12 @@ export interface CreatePairingTicketOptions {
   readonly endpoints?: readonly string[];
   /** 1 second to 15 minutes; default 5 minutes. */
   readonly lifetimeSeconds?: number;
+  /**
+   * Who shows the code. Kept with the phone that uses it (`pairedBy`), so that
+   * `bearerFor` can stop serving it once that person may no longer be acted
+   * for. Not in the ticket and never sent to the phone.
+   */
+  readonly pairedBy?: PairedBy;
 }
 
 export type PhoneAccessErrorCode =
@@ -396,7 +406,7 @@ export async function createPhoneAccess(
       return remoteDesktopId(await loadLanIdentity(options));
     },
 
-    async createPairingTicket({ endpoints, lifetimeSeconds } = {}) {
+    async createPairingTicket({ endpoints, lifetimeSeconds, pairedBy } = {}) {
       if (!running) throw new PhoneAccessError('phone_access_off');
       const { lan, tailnet } = direct(running);
       const remote = running.remote?.endpoint;
@@ -407,7 +417,11 @@ export async function createPhoneAccess(
           (endpoint) => lan.includes(endpoint),
         );
       if (reachable.length === 0) throw new PhoneAccessError('no_endpoint');
-      return running.pairing.issue({ endpoints: reachable, lifetimeSeconds });
+      return running.pairing.issue({
+        endpoints: reachable,
+        lifetimeSeconds,
+        pairedBy,
+      });
     },
 
     listDevices: () => devices.list(),

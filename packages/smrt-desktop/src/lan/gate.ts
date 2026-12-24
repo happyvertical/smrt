@@ -146,8 +146,8 @@ export function createLanGate(options: LanGateOptions): LanGate {
       return;
     }
     try {
-      const { device, credential } = await pairing.redeem(ticket, () =>
-        devices.add(body?.deviceName),
+      const { device, credential } = await pairing.redeem(ticket, (pairedBy) =>
+        devices.add(body?.deviceName, pairedBy),
       );
       const answer: LanPairingResponse = {
         accessToken: credential,

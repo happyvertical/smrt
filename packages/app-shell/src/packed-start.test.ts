@@ -304,7 +304,7 @@ it('serves a paired phone with this process’s own handler, again after a resta
       await send(desktop, `GET /api/mobile/session HTTP/1.1\r\n${other}X-A: b`),
     ).toMatch(/^HTTP\/1\.1 401 /);
 
-  // The session behind the phone, taken from this computer's disk, opens
+  // The session row behind the phone, read from this computer's disk, opens
   // nothing on the loopback server: not as a cookie, not as a bearer.
   const active = () => phoneSessions(join(dataRoot, 'phones'));
   const [stolen, ...more] = active();
@@ -322,12 +322,19 @@ it('serves a paired phone with this process’s own handler, again after a resta
     for (const headers of [
       { cookie: `${cookieName}=${stolen}` },
       { cookie: `sid=${stolen}` },
-    ])
-      expect(
-        (await fetch(`${s.origin}${path}`, { headers, redirect: 'manual' }))
-          .status,
-        path,
-      ).toBe(401);
+    ]) {
+      const ask = async (init: RequestInit) =>
+        (await fetch(`${s.origin}${path}`, { ...init, redirect: 'manual' }))
+          .status;
+      // The page of a visitor who is not signed in; every other route refuses.
+      expect(await ask({ headers }), path).toBe(
+        path === '/'
+          ? await ask({})
+          : path === '/api/mobile/session'
+            ? 404
+            : 401,
+      );
+    }
   const bearer = { authorization: `Bearer ${stolen}` };
   for (const [path, status] of [
     ['/api/shell/describe', 401],
@@ -340,21 +347,26 @@ it('serves a paired phone with this process’s own handler, again after a resta
       (await fetch(`${s.origin}${path}`, { headers: bearer })).status,
       path,
     ).toBe(status);
-  for (const headers of [bearer, { cookie: `${cookieName}=${stolen}` }])
-    expect(
-      (
-        await fetch(`${s.origin}/mcp`, {
-          method: 'POST',
-          headers: {
-            ...headers,
-            origin: s.origin,
-            accept: 'application/json, text/event-stream',
-            'content-type': 'application/json',
-          },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
-        })
-      ).status,
-    ).toBe(401);
+  const listTools = async (headers: Record<string, string>) => {
+    const response = await fetch(`${s.origin}/mcp`, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        origin: s.origin,
+        accept: 'application/json, text/event-stream',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    return { status: response.status, body: await response.text() };
+  };
+  expect((await listTools(bearer)).status).toBe(401);
+  // As a cookie it is nobody: the refusal of a request with no credential.
+  const nobody = await listTools({});
+  expect(nobody.status).toBe(400);
+  expect(await listTools({ cookie: `${cookieName}=${stolen}` })).toEqual(
+    nobody,
+  );
 
   // The owner's choice, the port and the phone outlive the process.
   s.proc.kill('SIGTERM');

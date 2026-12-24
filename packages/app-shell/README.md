@@ -404,12 +404,19 @@ a paired phone only, 404 to anyone else:
 | `GET /api/mobile/session` | who the phone acts as: `{ user, activeTenant, tenants }` |
 | `DELETE /api/mobile/session` | ends the phone's session; the phone stays paired and gets a new one with its next request |
 
-A paired phone acts as the owner. Its session does not expire, ends when the
-phone is revoked, and is never sent to the phone. It opens nothing without the
-phone listener: taken from this computer, it is a 401 as a cookie and as a
-bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
-sign-in. Before the owner exists a phone gets 503 `app_not_ready` and stays
-paired. The records and pages of the app are not served to a phone yet.
+A paired phone acts as the person who showed the code, who must be the owner of
+this installation: the person who set it up, also beside others with the owner
+role, who get a 403 for a code. That is checked again for each request. Once
+they are no longer the owner (`smrt app recover` can sign in another), their
+phone gets 503 `app_not_ready` and its session ends; it never passes to the next
+owner, who pairs their own phone and revokes the old one. A phone paired by a
+version that did not record the person gets the same 503: revoke it and pair it
+again.
+
+Its session does not expire, ends when the phone is revoked, and is never sent
+to the phone. It opens nothing without the phone listener: taken from this
+computer, it is a 401 as a cookie and as a bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
+sign-in. The records and pages of the app are not served to a phone yet.
 
 | Setting | Meaning |
 |---|---|

@@ -137,6 +137,24 @@ async function pairPhone(
 }
 
 describe('phone access', () => {
+  it('keeps who showed the code with the phone, also after a restart, and tells the phone nothing', async () => {
+    const pairedBy = { userId: 'user-1', tenantId: 'tenant-1' };
+    const access = await open();
+    await access.start();
+    const issued = await access.createPairingTicket({ endpoints, pairedBy });
+    expect(JSON.stringify(readTicketUnverified(issued.ticket))).not.toMatch(
+      /user-1|tenant-1/,
+    );
+    const reply = await redeem(access, issued.ticket, 'Pixel');
+    expect(JSON.stringify(reply.json)).not.toMatch(/user-1|tenant-1/);
+    await send(access, 'GET', '/api/mobile/session', {
+      headers: bearer(reply.json.accessToken),
+    });
+    expect(seen[0]?.device?.pairedBy).toEqual(pairedBy);
+    await access.stop();
+    expect((await open()).listDevices()[0]?.pairedBy).toEqual(pairedBy);
+  });
+
   it('pairs a phone from a ticket and serves it from then on, also after a restart', async () => {
     const access = await open();
     const status = await access.start();
@@ -153,7 +171,12 @@ describe('phone access', () => {
     expect(paired).not.toHaveProperty('expiresAt');
     expect(seen).toHaveLength(0);
     expect(access.listDevices()).toEqual([
-      { ...paired.device, name: 'Ana’s phone', lastSeenAt: null },
+      {
+        ...paired.device,
+        name: 'Ana’s phone',
+        lastSeenAt: null,
+        pairedBy: null,
+      },
     ]);
 
     const headers = bearer(paired.accessToken);

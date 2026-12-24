@@ -195,7 +195,10 @@ describe('the person’s app follows the vault', () => {
     expect(await count()).toBe(1);
 
     const sessions = await SessionService.create({ db: h.db });
-    const id = await sessions.createSession(h.owner.id, h.owner.tenantId);
-    expect(await sessions.loadSessionContext(id)).not.toBeNull();
+    const { token } = await sessions.createSession(
+      h.owner.id,
+      h.owner.tenantId,
+    );
+    expect(await sessions.loadSessionContextByToken(token)).not.toBeNull();
   });
 });
