@@ -177,6 +177,20 @@
   must not import `smrt-features`: its dev tooling depends on `smrt-cli`, which
   depends on this package (a cycle). The transport for `refresh()` is injected.
 
+## Service account client (`./service-account`, #6445)
+
+- Product-neutral client of a hosted account: enrolment, device signer, account
+  records, entitlement refresh, desktop registration. Wiring and semantics:
+  [README](README.md#service-account-client). Never name a service or product in
+  it; origin, trusted keys and claim label are product configuration.
+- No connection and no timer while nobody is enrolled (tested). No failure
+  disconnects, and a damaged key item is an error, never "not enrolled".
+- `publishRecords` replaces only records whose signed head the new one contains;
+  do not add an override. Only `404 no_records` means a new account.
+- `service-account-protocol.ts` restates the `smrt-vault-relay-v1` signature
+  (importing `smrt-vault-relay` would be a cycle); the tests verify it with that
+  package's source. Errors carry a code and fixed text only.
+
 ## Deployed profiles
 
 - `initializeDeployedApplicationRuntime()` composes only `self-hosted` and

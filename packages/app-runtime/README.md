@@ -1482,6 +1482,75 @@ const status = await entitlements.status(); // { tier, state, reason?, featureKe
   this package). Its result is verified like a file; a thrown, timed-out, forged
   or replayed answer leaves the stored snapshot in place.
 
+## Service account client
+
+`@happyvertical/smrt-app-runtime/service-account` joins a local install to a
+hosted service that sells vault backup and remote access. The product names the
+service; nothing here knows one. Until a person enters a code it opens no
+connection and sets no timer, and no failure ever disconnects.
+
+```ts
+import { createServiceAccountClient } from '@happyvertical/smrt-app-runtime/service-account';
+
+const account = createServiceAccountClient({
+  origin, // product configuration; https, or http on loopback
+  trustedKeys, // product configuration: key id -> Ed25519 SPKI PEM
+  keyStore, // the store that holds the vault keys (keychain, else files)
+  stateDirectory: stateRoot, // private, outside the data root and backups
+  tenantId, // optional: grants for this tenant only
+  desktopClaimLabel, // only for registerDesktop(), as the service defines it
+});
+installVaultBackupHost(account); // the app shell's VaultBackupHost
+account.start(); // feature grant source and background refresh
+
+await account.enrol(code);
+await account.status('backup.vault');
+```
+
+- **Enrolment.** `enrol(code)` makes an Ed25519 key and a device id, saves them
+  with the code in `keyStore`, and only then sends the code, the id and the
+  public key. If that is cut off, `enrol()` with the same code or
+  `resumeEnrolment()` sends the same three values again, after a restart too.
+  Another code starts over with a new key. The code is dropped once connected.
+  A refused code (`code_refused`) is forgotten, so ask for a new one.
+- **Status.** `not_connected`; `connected`; `not_included` (the service answered
+  and the plan lacks the feature); `unreachable` (connected, but there is no
+  valid answer to go by). `problem` says why the latest refresh failed, also
+  while the last valid answer still counts. Status sends nothing and holds no
+  code, key, account id or device id.
+- **Entitlement.** The signed snapshot is verified and kept by the
+  [device entitlement cache](#device-entitlement-cache). Only `trustedKeys`
+  count; the key id in the enrolment answer is ignored. After `start()` it is
+  refreshed every 6 hours, or 5 minutes after a failure. A failure keeps the
+  last valid answer until it expires (`gracePeriodMs` extends that).
+- **Account records.** `readRecords()` returns `undefined` only when the service
+  says `no_records`; anything else it cannot use is an error, never "a new
+  account". It checks the head's signature and that both sealed records are the
+  ones the head signs. It cannot know whose account it is: the holder of the
+  recovery code verifies that by opening them.
+- **Publishing.** Records replace others by compare-and-swap, and only if they
+  are a later state under the same account authority that contains every key,
+  device and revocation the others hold. Anything else, or a write that lost a
+  race, is `records_conflict` and changes nothing: read the records, let the key
+  lifecycle verify and adopt them, then publish again. The same records are
+  always fine to publish twice.
+- **Desktops.** `registerDesktop({ desktopId, publicKey, sign })` proves the
+  desktop's relay key to the service; the key stays with its owner.
+  `releaseDesktop(desktopId)` gives the desktop up.
+- **Errors** are `ServiceAccountError` with a `code` and fixed text. Requests
+  follow no redirect, end after 15 seconds, and read a bounded answer.
+- Create one client per process. Accounts are kept per origin, so a changed
+  origin needs a new code and leaves the earlier account in place.
+
+**Disconnect.** `disconnect()` deletes this device's key, any unfinished
+enrolment and the cached entitlement, and sends nothing. Paid features stop on
+this device; connecting again takes a new code. It does not touch the vault keys
+or the recovery code on this device. On the service everything stays: the
+device's registration (its deleted key can no longer sign), registered desktops,
+the published records, the snapshots, and the subscription with its billing. The
+service has no route to remove a device. Call `releaseDesktop()` first to give a
+desktop up, and cancel the plan where it was bought.
+
 ## Preparing a vault key generation
 
 Use `prepareVaultKeyGeneration(options)` from
