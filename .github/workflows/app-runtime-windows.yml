@@ -17,11 +17,14 @@
 # code and never see it.
 #
 # The same job also runs the smrt-desktop profile selector tests
-# (packages/smrt-desktop/src/profile), which the filter lists for that reason.
+# (packages/smrt-desktop/src/profile), the data-folder swap, and restores
+# through a desktop start (packages/cli/src/local-services). The filter lists
+# those packages for that reason. The restore steps come last, so a dependency
+# that does not build on Windows cannot hide the custody results.
 #
 # Until one green run of this job is attached to the pull request or recorded
 # on smrt#4837, the Windows claims of @happyvertical/smrt-app-runtime are
-# unverified. The job runs only the app-runtime custody tests; the
+# unverified. Of packages/cli the job runs only the restore start tests; the
 # `smrt app` Windows gate in packages/cli/src/app is covered by seam tests on
 # any host. The filter lists packages/cli/src/app because that code decides
 # which app-runtime entry points a Windows host reaches.
@@ -34,6 +37,7 @@ on:
     paths:
       - 'packages/app-runtime/**'
       - 'packages/cli/src/app/**'
+      - 'packages/cli/src/local-services/**'
       - 'packages/smrt-desktop/src/profile/**'
       - '.github/workflows/app-runtime-windows.yml'
       - 'scripts/run-with-env.mjs'
@@ -42,6 +46,7 @@ on:
     paths:
       - 'packages/app-runtime/**'
       - 'packages/cli/src/app/**'
+      - 'packages/cli/src/local-services/**'
       - 'packages/smrt-desktop/src/profile/**'
       - '.github/workflows/app-runtime-windows.yml'
       - 'scripts/run-with-env.mjs'
@@ -94,6 +99,8 @@ jobs:
       # so the secret is never written to disk, and a trap deletes the file
       # when this step ends however it ends. HOME/.npmrc is not touched.
       #
+      # smrt-vault-relay's closure holds smrt-cli's, and the relay that the
+      # restore tests run against.
       # Install the package closure plus core's explicit test-manifest provider.
       # Turbo task dependencies can reach packages outside pnpm's dependency
       # graph: core#generate:test builds smrt-web before restoring the manifest.
@@ -112,7 +119,7 @@ jobs:
             echo "//npm.pkg.github.com/:always-auth=true"
           } > "${userconfig}"
           export NPM_CONFIG_USERCONFIG="${userconfig}"
-          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-app-runtime..." --filter "@happyvertical/smrt-desktop..." --filter "@happyvertical/smrt-web..."
+          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-app-runtime..." --filter "@happyvertical/smrt-desktop..." --filter "@happyvertical/smrt-web..." --filter "@happyvertical/smrt-vault-relay..."
 
       # Fails the job if the install step left a registry credential behind,
       # before any step that runs pull-request code.
@@ -149,3 +156,20 @@ jobs:
         env:
           NODE_ENV: test
         run: pnpm exec vitest run src/profile
+
+      # A real NTFS swap of the data folder, with the app's own files closed.
+      - name: Data folder swap tests
+        working-directory: packages/app-runtime
+        env:
+          NODE_ENV: test
+        run: pnpm exec vitest run src/data-root-swap
+
+      # smrt-cli itself runs from source: only what it imports is built.
+      - name: Build what the restore tests import
+        run: pnpm turbo run build --filter="@happyvertical/smrt-cli^..." --filter="@happyvertical/smrt-features" --filter="@happyvertical/smrt-subscriptions"
+
+      - name: Restore start tests
+        working-directory: packages/cli
+        env:
+          NODE_ENV: test
+        run: pnpm exec vitest run src/local-services/restore-start
