@@ -5390,6 +5390,13 @@ export class SmrtObject extends SmrtClass {
       return error;
     // An owner refusal is a tenant boundary, not a database failure.
     if (error instanceof TenantIsolationError) return error;
+    // A matched row the caller has not decided on yet, or may not replace:
+    // `settleReplacement` answers the first, and neither is retried.
+    if (
+      error instanceof UndecidedReplacement ||
+      error instanceof CreateConflictError
+    )
+      return error;
     const classification = classifyDatabaseError(error);
     if (classification.kind === 'unique_violation') {
       const field = this.extractConstraintFieldFromChain(error, classification);

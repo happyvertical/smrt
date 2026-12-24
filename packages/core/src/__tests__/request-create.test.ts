@@ -3,7 +3,7 @@
  * to, decided on the row the write matched. Runs on SQLite by default and on
  * PGlite under `pnpm test:pglite`.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SmrtCollection } from '../collection.js';
 import { field, foreignKey } from '../decorators/index.js';
 import { normalizeTypedHttpError } from '../generators/typed-http-error.js';
@@ -13,6 +13,7 @@ import {
   CreateConflictError,
   createForRequest,
   type MatchedRow,
+  UndecidedReplacement,
   writeForRequest,
 } from '../request-create.js';
 import { applyUpdateInput } from '../request-input.js';
@@ -269,6 +270,35 @@ describe(`createForRequest on ${engine}`, () => {
     expect(await rowsOf('rc_owned')).toMatchObject([
       { id: second?.id, title: 'second' },
     ]);
+  });
+
+  // The race itself needs PostgreSQL (create-replace-race-postgres).
+  it.each([
+    ['undecided', 1, 'CREATE_CONFLICT'],
+    ['refused', 0, 'CREATE_CONFLICT'],
+  ])('neither wraps nor retries a row found %s by the write itself', async (_name, asks, code) => {
+    const notes = await open('RcOwned');
+    const row = { id: 'found-late', model: 'RcOwned' };
+    const write = vi
+      .spyOn(
+        SmrtObject.prototype as unknown as {
+          writeNaturalKeyUpsert(): Promise<unknown>;
+        },
+        'writeNaturalKeyUpsert',
+      )
+      .mockRejectedValue(
+        asks ? new UndecidedReplacement(row) : new CreateConflictError(),
+      );
+    const decide = vi.fn(deny);
+    try {
+      await expect(
+        createForRequest(notes, { slug: 'late', title: 'late' }, decide),
+      ).rejects.toMatchObject({ status: 409, code });
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(decide.mock.calls).toEqual(asks ? [[row]] : []);
+    } finally {
+      write.mockRestore();
+    }
   });
 
   it('lets one of several concurrent creates through', async () => {
