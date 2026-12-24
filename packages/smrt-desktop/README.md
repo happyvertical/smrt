@@ -476,8 +476,9 @@ With no `vault`, the bundle does not set it.
 
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
-(`{path, reason}` globs under `app/node_modules`; a matching foreign native is
-**deleted**, never shipped, and recorded in the report), `maxSizeMB` (MiB)
+(`{path, reason}` globs from the bundle's `resources` folder, such as
+`app/node_modules/x/lib/x*.node`; a matching foreign native is **deleted**, never
+shipped, and recorded in the report), `maxSizeMB` (MiB)
 and `workerBundle` (boolean, default `false`; see Worker bundle) are optional.
 
 `sidecar.args` is what the wrapper passes to the bundled Node binary, so it ships
@@ -511,7 +512,8 @@ Cross bundling works: the install is
 `--frozen-lockfile --prod --ignore-scripts --ignore-pnpmfile` with
 `--os/--cpu/--libc`, `--config.node-linker=hoisted` and
 `--config.pm-on-fail=ignore`, and natives come from prebuilt optional
-packages. No package script, no pnpm hook and no other pnpm version runs on the
+packages. pnpm applies `--libc` only on Linux, so on another host the bundler
+itself drops optional packages declared for musl. No package script, no pnpm hook and no other pnpm version runs on the
 build host, and nothing is compiled there; the only code that runs is the host's
 own pnpm and, with `--measure`, the bundled app.
 
