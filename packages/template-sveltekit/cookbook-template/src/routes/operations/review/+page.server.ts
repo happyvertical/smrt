@@ -4,6 +4,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { operationSetupLink } from '../../../lib/native-operations/forms.js';
 import { nativePage } from '../../../lib/native-operations/paging.js';
 import { scopeModels } from '../../../lib/native-operations/profile-models.js';
+import { distinctProducts } from '../../../lib/server/product-labels.js';
 import { nativeRecordSetupForms, nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
 import type { Actions, PageServerLoad } from './$types';
 import { importedUnits, MAX_STOCK_PRODUCTS } from '../../../lib/imported-units.js';
@@ -145,7 +146,7 @@ export const load: PageServerLoad = async (event) => {
     setupOperationId: randomUUID(), active: !!current.active, approvalId: current.savedApprovalId, revision: current.revision,
     draft: visibleDraft?.draft ?? null, selectedLocation: visibleDraft?.location,
     omittedProducts: draft === saved ? visibleDraft?.omittedProducts ?? 0 : 0, omittedLocation: visibleDraft?.omittedLocation ?? false,
-    locations: labels(locationRead.rows), products: labels(productRead.rows),
+    locations: labels(locationRead.rows), products: await distinctProducts(surface, locals, productRead.rows, labels(productRead.rows)),
     locationPage: { ...locationPage, more: locationRead.more, searchable: locationRead.searchable },
     productPage: { ...productPage, more: productRead.more, searchable: productRead.searchable },
     setupLinks: nativeRecordSetupForms.flatMap(({ form }) => recipes.includes(form.recipeId) ? [operationSetupLink(form)] : []),

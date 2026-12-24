@@ -43,6 +43,7 @@ import {
   getRuntimeModelReadiness,
   isRuntimeModelEnabled,
 } from '@happyvertical/smrt-core/runtime-exposure';
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { PermissionResolver } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -840,6 +841,25 @@ export function createNativeCookbookRecipes(options: {
                 report: (period) => history.report(database, context, period),
               };
             },
+            async missing(needs) {
+              const { state, catalog } = await options.ready();
+              const saved = await state.nativeState(tenantId, database);
+              const active = new Set(saved?.cookbook.recipes ?? []);
+              const { cookbookRecipeId, operations, history } = workbookConfig;
+              return [
+                cookbookRecipeId,
+                operations.product.recipeId,
+                ...(needs.opening
+                  ? [operations.location.recipeId, operations.opening.recipeId]
+                  : []),
+                ...(needs.history && history ? [history.recipeId] : []),
+              ].flatMap((id, index, all) => {
+                const recipe = catalog.recipes.find((item) => item.id === id);
+                return recipe && !active.has(id) && all.indexOf(id) === index
+                  ? [{ id, label: recipe.label }]
+                  : [];
+              });
+            },
             async authority(executor, needs) {
               if (!(await owner(executor)))
                 throw new OperationError(
@@ -880,6 +900,7 @@ export function createNativeCookbookRecipes(options: {
               const names: WorkbookOperation[] = [
                 'product',
                 ...(needs.opening ? (['location', 'opening'] as const) : []),
+                ...(needs.correction ? (['correction'] as const) : []),
               ];
               for (const name of names) {
                 const target = workbookConfig.operations[name];
@@ -996,6 +1017,10 @@ export function createNativeCookbookRecipes(options: {
                   catalogLookup ??= workbookConfig.catalog(executor, tenantId);
                   return (await catalogLookup)(item);
                 },
+                records: () =>
+                  withTenant({ tenantId, userId: actor.id }, () =>
+                    workbookConfig.records(executor, tenantId),
+                  ),
                 async recordHistory(input) {
                   assertTransaction();
                   if (!history)
