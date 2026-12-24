@@ -129,7 +129,11 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   `mcp.test.ts` asserting that.
 - **One policy.** `toolsFor(principal)` / `authorizeCall(principal, name)` /
   `callTool(...)` in `policy.ts` are the only entry for MCP tools (the `/mcp`
-  route and the assistant). Non-owner: empty list, 403. App tools never shadow
+  route and the assistant). Non-owner: empty list, 403. A key (a principal with
+  `identity`) is also limited per tool by `mayUse`: appearance, on-device model,
+  phone and backup tools need their own permission on the key, all others
+  (records and Help too) `assistant.use`. Carry `identity` whenever you rebuild a
+  principal. Browser sessions carry none (`mcp-key-scopes.test.ts`). App tools never shadow
   shell tools (`app_*`, `approval_*`; `defineModel` refuses those names).
 - **Data layout.** `shell.db` is app-runtime's database file; the user app is
   `<data root>/user-app/` (`app.db`, `snapshots/`, archives inside app.db):

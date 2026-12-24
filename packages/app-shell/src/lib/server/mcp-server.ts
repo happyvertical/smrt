@@ -7,8 +7,6 @@ import {
   type McpAppPrincipal,
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
-import { allowsAppearanceMcp, isAppearanceTool } from './appearance.ts';
-import { allowsBackupMcp, isBackupTool } from './backup.ts';
 import { dispatchTool, shellMcpServer } from './catalog.ts';
 import { shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
@@ -18,21 +16,24 @@ import {
   describeLocalHelp,
   LOCAL_HELP_TARGETS_TOOL,
 } from './local-help.ts';
-import {
-  allowsManagedModelMcp,
-  isManagedModelTool,
-} from './managed-model-tools.ts';
 import { productManual } from './manual.ts';
 import { isOwner, PolicyError, type Principal } from './owner.ts';
 import { ownerError, ownerSafe } from './owner-text.ts';
-import { allowsPhoneAccessMcp, isPhoneAccessTool } from './phone-access.ts';
-import { authorizeCall, toolsFor } from './policy.ts';
+import { authorizeCall, mayUse, requireMayUse, toolsFor } from './policy.ts';
 import { type CallScope, LIVE_SCOPE } from './target.ts';
 
-function asPrincipal(p: McpAppPrincipal | null | undefined) {
-  return p?.id && p.tenantId
-    ? { id: p.id, tenantId: p.tenantId, scopes: p.scopes }
-    : null;
+function asPrincipal(p: McpAppPrincipal | null | undefined): Principal | null {
+  if (!p?.id || !p.tenantId) return null;
+  // Every key comes with a tenant binding and an identity. One whose identity
+  // got lost on the way must not pass for the signed-in browser: it is nobody.
+  if (p.tenantBinding && !p.identity) return null;
+  return {
+    id: p.id,
+    tenantId: p.tenantId,
+    scopes: p.scopes,
+    kind: p.kind ?? 'unknown',
+    ...(p.identity ? { identity: p.identity } : {}),
+  };
 }
 
 function denied(error: unknown): never {
@@ -81,6 +82,7 @@ export function createShellMcpServer(
       const includeHelp =
         options.localHelp &&
         who &&
+        mayUse(who, ASK_HELP_TOOL.name) &&
         (await isOwner(who)) &&
         (await shellProfile()) === 'local' &&
         productManual();
@@ -90,33 +92,14 @@ export function createShellMcpServer(
             ...LOCAL_HELP_TOOLS,
           ]
         : tools;
-      return advertised
-        .filter(
-          (tool) =>
-            !isAppearanceTool(tool.name) ||
-            (principal && allowsAppearanceMcp(principal)),
-        )
-        .filter(
-          (tool) =>
-            !isManagedModelTool(tool.name) ||
-            (principal && allowsManagedModelMcp(principal)),
-        )
-        .filter(
-          (tool) =>
-            !isPhoneAccessTool(tool.name) ||
-            (principal && allowsPhoneAccessMcp(principal)),
-        )
-        .filter(
-          (tool) =>
-            !isBackupTool(tool.name) ||
-            (principal && allowsBackupMcp(principal)),
-        )
-        .map(({ name, description, inputSchema, annotations }) => ({
+      return advertised.map(
+        ({ name, description, inputSchema, annotations }) => ({
           name,
           description,
           inputSchema,
           ...(annotations ? { annotations } : {}),
-        })) as never;
+        }),
+      ) as never;
     },
     async callTool({ name, arguments: args, principal, signal }) {
       if (options.tools === 'none')
@@ -129,6 +112,7 @@ export function createShellMcpServer(
       // which would require opening the app definition and engine.
       if (options.localHelp && isLocalHelpTool(name)) {
         try {
+          if (who) requireMayUse(who, name);
           const reply =
             name === ASK_HELP_TOOL.name
               ? await answerLocalHelp(who, args ?? {}, signal)
@@ -146,26 +130,6 @@ export function createShellMcpServer(
       let tool: Awaited<ReturnType<typeof authorizeCall>>;
       let scope: CallScope = LIVE_SCOPE;
       try {
-        if (
-          principal &&
-          isAppearanceTool(name) &&
-          !allowsAppearanceMcp(principal)
-        )
-          throw new PolicyError(403, 'appearance tool unavailable');
-        if (
-          principal &&
-          isManagedModelTool(name) &&
-          !allowsManagedModelMcp(principal)
-        )
-          throw new PolicyError(403, 'managed model tool unavailable');
-        if (
-          principal &&
-          isPhoneAccessTool(name) &&
-          !allowsPhoneAccessMcp(principal)
-        )
-          throw new PolicyError(403, 'phone access tool unavailable');
-        if (principal && isBackupTool(name) && !allowsBackupMcp(principal))
-          throw new PolicyError(403, 'backup tool unavailable');
         scope = who ? await resolveScope(who) : LIVE_SCOPE;
         tool = await authorizeCall(who, name, scope);
       } catch (e) {

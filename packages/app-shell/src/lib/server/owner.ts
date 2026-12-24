@@ -10,6 +10,7 @@
 // app for the whole installation, so there the owner is an owner of the
 // installation (`installation.owner` in its main tenant), never of some other
 // tenant.
+import type { McpAppPrincipal } from '@happyvertical/smrt-app-mcp';
 import {
   getCurrentTenant,
   type TenantContextData,
@@ -48,6 +49,14 @@ export interface Principal {
   id: string;
   tenantId: string;
   scopes?: readonly string[];
+  /** Who the MCP adapter says is calling; absent means a person. */
+  kind?: string;
+  /**
+   * Set when the request came with a key instead of a signed-in browser. The
+   * key's `scopes` then limit what it may do (`policy.ts`), so code that
+   * rebuilds a principal must carry this along.
+   */
+  identity?: McpAppPrincipal['identity'];
 }
 
 export class PolicyError extends Error {

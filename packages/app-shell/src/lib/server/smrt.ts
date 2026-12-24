@@ -121,7 +121,7 @@ configureShell({
       ? cloudDataRoot()
       : (await runtime.localRuntime()).paths.root,
   // Desktop only: the rule desktop credentials follow. It asks who the person
-  // is; what a key may do is checked where each tool runs (`catalog.ts`).
+  // is; what a key may do is checked per tool, before it runs (`policy.ts`).
   installationOwner: async (person) =>
     (await (
       await runtime.localRuntime()

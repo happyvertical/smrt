@@ -161,7 +161,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/shell/reports/<name>/csv` | | Server-generated RFC 4180 CSV, screen formatting, labels instead of ids, formula-safe text |
 | `POST /api/shell/reports/<name>` | `{ action: 'rename', label }` (display label) or `{ action: 'rename', to }` (definition key) or `{ action: 'remove' }` | Existing builder result or pending approval; live structure is frozen during a draft |
 | `GET /api/events` | | server-sent events |
-| `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
+| `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy; [what a key may do](#what-a-key-may-do-on-mcp) |
 
 Both sale routes return HTTP 409 with `code: "changes_waiting"` when an
 open change batch prevents posting. The sale composer keeps the entered
@@ -244,9 +244,30 @@ or an outside MCP client) can approve its own call. The risky ones
 `src/lib/server/policy.ts`:
 
 - `toolsFor(principal): Promise<CatalogTool[]>`: the merged catalog (`{ name, description, inputSchema, annotations?, side: 'shell'|'app', risky }`); empty unless `principal` is the owner.
-- `authorizeCall(principal, name): Promise<CatalogTool>`: throws `PolicyError` (`status` 401 no principal, 403 not the owner or unknown tool).
+- `authorizeCall(principal, name): Promise<CatalogTool>`: throws `PolicyError` (`status` 401 no principal, 403 not the owner, unknown tool or a tool the key does not cover).
 - `callTool(principal, name, args, scope?)`: authorize and run on the copies `scope` names (default: live). A risky call returns a `PendingApproval`.
-- `Principal = { id, tenantId, scopes? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`).
+- `Principal = { id, tenantId, scopes?, kind?, identity? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`). `identity` marks a request made with a key; keep it when you rebuild a principal.
+
+### What a key may do on `/mcp`
+
+A signed-in owner's browser may use every tool. A key (`smrt app token`) may use
+only the tools its permissions cover. `tools/list` leaves the others out and a
+call to one is refused:
+
+| Tools | Permission on the key |
+| --- | --- |
+| Appearance | `assistant.customize` |
+| On-device model | `inference.customize` |
+| Phone access | `phone-access.customize` |
+| Backup | `backup.customize` |
+| Everything else: builder, approvals, transcripts, model review, Help, the app's records and search | `assistant.use` |
+
+```bash
+smrt app token --scopes assistant.use --label "Claude Desktop"
+```
+
+List several separated by commas. The app's own record permissions cannot be put
+on a key.
 
 ## Workbook-designed Home
 

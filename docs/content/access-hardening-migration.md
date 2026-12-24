@@ -12,7 +12,7 @@ with the application stopped. Rehearse them on a copy of the database.
 | Self-hosted or cloud application | The code changes, then every step |
 | `local` profile (`smrt app start`) | The code changes and [the owner check](#local-owner), then [Local application](#local-application) in place of the steps |
 | App shell from the published package, hosted | Step 1, the backup of step 2 (the app shell reads no pepper) and step 9, with `smrt-app-shell migrate-schema` for step 3. It ends old sessions in the same run |
-| App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed, then [pair phones again](#pair-phones-again) |
+| App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed, then [check your keys](#give-app-shell-keys-the-assistant-permission) and [pair phones again](#pair-phones-again) |
 
 The app shell's own screens and tools check who owns an app, not role grants, and
 its package has no `.smrt/runtime/register.js`. Steps 4 to 8 therefore do not
@@ -459,6 +459,32 @@ NODE_ENV=development DATABASE_TYPE=sqlite \
 
 `NODE_ENV=development` is for this one command: in production mode the CLI refuses
 a database whose build it cannot identify.
+
+### Give app shell keys the assistant permission
+
+**Breaking**, app shell on a computer only. A key made with `smrt app token` now
+reaches only the tools its permissions cover. Before, any key could use the
+builder, approval, transcript, Help and record tools. Those now need
+`assistant.use`. Appearance, on-device model, phone and backup tools still need
+`assistant.customize`, `inference.customize`, `phone-access.customize` and
+`backup.customize`.
+
+A connection you made without `assistant.use` lists fewer tools or none. Make a
+new key, put it in that MCP client, then revoke the old one. Run this in the directory
+you start the app from, with the same variables and `NODE_ENV` unset, as for
+[the recovery link](#sign-the-local-owner-in):
+
+```bash
+npx --package @happyvertical/smrt-cli smrt app token --scopes assistant.use --label "Claude Desktop"
+npx --package @happyvertical/smrt-cli smrt app token list
+npx --package @happyvertical/smrt-cli smrt app token revoke <id>
+```
+
+To cover more, list the permissions together, such as
+`--scopes assistant.use,backup.customize`. The Claude and Codex engines in the
+assistant, and workbook import, make their own keys and need nothing. A desktop
+product that starts the MCP bridge itself with `runLauncher` for an app
+shell passes `assistant.use` in its `scopes`.
 
 ### Pair phones again
 

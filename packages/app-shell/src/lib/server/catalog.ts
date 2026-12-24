@@ -136,9 +136,9 @@ let shellServer: McpAppServer | null = null;
 /**
  * The permissions the shell's own tools ask for: every `App` and `Approval`
  * operation is an alias of `read` or `update` (`operationPermissions`). The
- * owner holds them whatever the scopes of the credential in use (the assistant
- * and a bearer token carry `assistant.use` alone), as `principalFor` gives the
- * owner every permission of the app itself.
+ * owner holds them once `policy.ts` has let the call through: a key needs
+ * `assistant.use` for these tools and carries that alone, as `principalFor`
+ * gives the owner every permission of the app itself.
  */
 const SHELL_TOOL_PERMISSIONS = [
   'apps.read',
