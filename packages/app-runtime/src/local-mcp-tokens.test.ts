@@ -379,7 +379,7 @@ describe('local MCP tokens', () => {
     }
     expect(await bound()).toMatchObject(own);
 
-    // Two people remain and neither set the installation up: name nobody.
+    // Others own tenants of their own, not the installation: name nobody.
     const users = await UserCollection.create({ db: local.db });
     const user = await users.get({ id: owner.userId });
     user!.status = UserStatus.SUSPENDED;
@@ -389,21 +389,12 @@ describe('local MCP tokens', () => {
     );
   });
 
-  it('refuses a second owner, through the runtime and the operator store', async () => {
+  it('refuses the owner of another tenant, through the runtime and the operator store', async () => {
     const { runtime, local, owner, directories } =
       await ownedRuntime('second-owner');
     const store = local.mcpTokens!;
     const other = await newUser(local.db, 'other@example.test');
     const theirs = await joinNewTenant(local.db, other.id!, 'theirs');
-    const roles = await RoleCollection.create({ db: local.db });
-    const role = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
-    const memberships = await MembershipCollection.create({ db: local.db });
-    const shared = await memberships.create({
-      userId: other.id!,
-      tenantId: owner.tenantId,
-      roleId: role!.id!,
-    });
-    await shared.save();
     for (const tenantId of [theirs.tenantId, owner.tenantId]) {
       const session = {
         userId: other.id!,
@@ -1889,13 +1880,14 @@ describe('desktop local MCP credential handler', () => {
     otherMembership.roleId = ownerRole.id;
     await otherMembership.save();
     const second = { ...put, id: randomUUID(), scopes: [EXPORT] };
-    // A second owner is refused and does not lock out the installation's own.
+    // A second owner of the main tenant has slots of their own, and cannot
+    // take over the first one's.
     expect((await desktop(second, { cookie: visitorSession })).status).toBe(
-      403,
+      200,
     );
-    expect(await tokenRows(local.db)).toHaveLength(1);
-    expect((await desktop(second)).status).toBe(200);
-    expect(await tokenRows(local.db)).toHaveLength(2);
+    expect((await desktop(second)).status).toBe(409);
+    expect((await desktop({ ...second, id: randomUUID() })).status).toBe(200);
+    expect(await tokenRows(local.db)).toHaveLength(3);
   });
 
   it('preserves the previous credential on failed rotation and converges after lost or concurrent responses', async () => {

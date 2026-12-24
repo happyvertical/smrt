@@ -3359,12 +3359,7 @@ describe('signed-out owner recovery link', () => {
     await db.query(
       "UPDATE memberships SET created_at = '2030-01-01T00:00:00Z'",
     );
-    const second = await ownAnotherTenant(db, userId, 'Second');
-    const third = await ownAnotherTenant(db, userId, 'Third');
-    await db.query(
-      "UPDATE memberships SET created_at = '2026-02-01T00:00:00Z' WHERE tenant_id = ?",
-      third,
-    );
+    await ownAnotherTenant(db, userId, 'Second');
 
     const link = await follow(app.runtime, await app.recover());
     expect(link.status).toBe(302);
@@ -3383,70 +3378,64 @@ describe('signed-out owner recovery link', () => {
       app.local.signInOwner?.({ currentUserId: userId }),
     ).resolves.toMatchObject({ outcome: 'session_present', tenantId });
 
-    // Without the installation membership: the tenant owned the longest.
+    // Without their place in the main tenant they own no installation,
+    // whatever other tenants they own.
     await setStatus(db, 'memberships', membershipId, 'inactive');
-    expect(second).not.toBe(third);
-    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
-      userId,
-      tenantId: third,
+    await expect(app.local.signInOwner?.({})).rejects.toMatchObject({
+      code: 'owner_unavailable',
     });
   });
 
-  it('prefers the installation owner among several, and otherwise refuses with advice', async () => {
-    const app = await signedOutOwner('recover-several-owners');
+  it('never signs in the owner of some other tenant, also when only they are left', async () => {
+    const app = await signedOutOwner('recover-other-owner');
     const { db } = app.local;
     const { userId, tenantId, membershipId } = app.claim;
     const robin = await anotherOwner(db, 'robin');
     const token = await app.recover();
-    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
-      userId,
-      tenantId,
-    });
-    // Another owner who is signed in already is left alone.
+    const mine = { outcome: 'session_issued', userId, tenantId };
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(mine);
     await expect(
       app.local.signInOwner?.({ currentUserId: robin.userId }),
-    ).resolves.toMatchObject({ outcome: 'session_present', ...robin });
+    ).resolves.toMatchObject(mine);
 
-    // The installation owner is gone; the one person left is not a guess.
+    const issued = await app.sessions();
+    const refused = async () => {
+      for (const attempt of [
+        () => app.recover(),
+        () => app.local.signInOwner?.({}),
+        () => app.local.signInOwner?.({ currentUserId: robin.userId }),
+      ]) {
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'owner_unavailable',
+        });
+      }
+      expect((await follow(app.runtime, token)).status).toBe(403);
+      const launch = testEvent(
+        `http://127.0.0.1:5173${OWNER_LINK_ROUTE}?launch=secret`,
+        { headers: { host: '127.0.0.1:5173' }, clientAddress: '127.0.0.1' },
+      );
+      const landed = await createOwnerLinkHandler(app.runtime, {
+        launchSecret: 'secret',
+        autoClaim: true,
+      })(launch as never);
+      expect(landed.headers.get('location')).toBe('/');
+      expect(launch.setCookies).toEqual([]);
+      expect(await app.sessions()).toBe(issued);
+    };
     await setStatus(db, 'users', userId, 'suspended');
-    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(robin);
+    await refused();
     await setStatus(db, 'users', userId, 'active');
     await setStatus(db, 'memberships', membershipId, 'inactive');
-    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(robin);
+    await refused();
+    await setStatus(db, 'memberships', membershipId, 'active');
 
-    // Two others are left: nobody is picked.
-    const kim = await anotherOwner(db, 'kim');
-    const issued = await app.sessions();
-    for (const attempt of [
-      () => app.recover(),
-      () => app.local.signInOwner?.({}),
-    ]) {
-      await expect(attempt()).rejects.toMatchObject({
-        code: 'owner_unavailable',
-        message: expect.stringMatching(/several people.*one of them/is),
-      });
-    }
-    expect((await follow(app.runtime, token)).status).toBe(403);
-    const launch = testEvent(
-      `http://127.0.0.1:5173${OWNER_LINK_ROUTE}?launch=secret`,
-      { headers: { host: '127.0.0.1:5173' }, clientAddress: '127.0.0.1' },
-    );
-    const landed = await createOwnerLinkHandler(app.runtime, {
-      launchSecret: 'secret',
-      autoClaim: true,
-    })(launch as never);
-    expect(landed.headers.get('location')).toBe('/');
-    expect(launch.setCookies).toEqual([]);
-    expect(await app.sessions()).toBe(issued);
-
-    // A disabled person does not count.
-    await setStatus(db, 'users', kim.userId, 'suspended');
+    // A refused attempt leaves the link to the person it was issued for.
     const link = await follow(app.runtime, token);
     expect(link.status).toBe(302);
     expect(
       (await app.local.restoreSession(link.cookies[0]?.value as string))?.user
         .id,
-    ).toBe(robin.userId);
+    ).toBe(userId);
   });
 
   it('marks an owner without a bootstrap record as claimed', async () => {

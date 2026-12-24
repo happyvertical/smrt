@@ -256,9 +256,10 @@ holds it.
 An application with one tenant, such as a local installation, can let its
 `owner` role carry the permission. Call `registerInstallationOwnerPermission()`
 before the runtime starts; role seeding then adds it to the built-in `owner`
-role only. A local runtime that already has an owner adds it at the next start. In an app built on `@happyvertical/smrt-app-runtime`, ask
+role only. `@happyvertical/smrt-app-runtime` does this for the `local` profile and
+knows its main tenant. In an app built on it, ask
 `runtime.hasApplicationPermission(sessionId, 'installation.owner')`: a local
-runtime checks it against its recorded owner, and a hosted one can answer from
+runtime asks `isInstallationOwner()`, and a hosted one can answer from
 `isInstallationOwner()` in `applicationPermissionAuthorizer`.
 
 The `smrt()` Vite plugin (on build) and `smrt doctor` warn about server code

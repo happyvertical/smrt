@@ -835,24 +835,35 @@ Not yet provided: hosted HTTP routes, a durable hosted link store, unlinking.
 
 ### Local MCP tokens
 
+An **installation owner** is a person who holds the permission
+`installation.owner` in the main tenant now, through their own active
+membership: `isInstallationOwner()` in `@happyvertical/smrt-users`. There can be
+several, and taking the permission away ends it. Owning some other tenant is not
+enough, and nobody becomes one because others are gone. The local runtime
+registers the permission and gives it to the built-in `owner` role, so everybody
+with that role in the main tenant is one; an existing installation gets it at
+its next start, and a grant you removed stays removed. The main tenant is the
+one recorded at setup. An installation set up at v0.60.9 or earlier recorded
+none and uses the tenant with the slug `ownerTenant.slug` (default `default`).
+
 `store.isOwnerSession({ userId, tenantId })` is a read-only check that the
-session is the installation's owner, in a tenant they own. The owner is the
-person local sign-in names, chosen without regard to the calling session, so
-another tenant owner is refused and no owner can pick themselves. The owner may
-own several tenants: the check passes in each, and a key issued there is bound
-to that tenant. It never issues a session or token, and fails closed when nobody
-can be named.
+session's person is an installation owner. In a tenant other than the main one
+they must also have its `owner` role: a key issued there is bound to that
+tenant. It never issues a session or token.
 
 `store.isInstallationTenantOwnerSession(...)` is narrower: it also requires the
-installation's own tenant. Use it before exposing settings the whole
-installation shares, such as a connection whose files every tenant would
-otherwise overwrite. Legacy custom stores may omit both; treat that as refused.
-Pass that same actor as `issue(input, ownerSession)` to recheck the binding at
-issuance and avoid minting for a different owner if ownership changes meanwhile.
-Without a session, `issue(input)` uses the installation's owner and own tenant,
-and fails with `owner_unavailable` when nobody can be named. A request that acts
-in a tenant must pass its session, or its key would act in the installation's
-own tenant instead.
+main tenant. Use it before exposing settings the whole installation shares, such
+as a connection whose files every tenant would otherwise overwrite. Such a
+connection acts as the owner who connected it last. Legacy custom stores may
+omit both; treat that as refused.
+
+Pass that same actor as `issue(input, ownerSession)`: the key then acts as that
+person in that tenant. Without a session, `issue(input)` is for an operator's
+command. It acts for the owner who set the installation up, else the only other
+one, in the main tenant, and fails with `owner_unavailable` when nobody or
+several others qualify. A request must always pass its session, or its key would
+act as somebody else. A key stops working as soon as its person is no longer an
+installation owner.
 
 `openLocalMcpTokenStore()` (and `smrt app token`) issue owner-bound, scoped
 bearer tokens; only a domain-separated HMAC keyed by the installation secret is
@@ -1167,26 +1178,47 @@ example after a sign-out. With the application stopped, `smrt app recover`
 issues a recovery token through
 `rotateBootstrapInvitation({ existingOwner: true })` and prints
 `OWNER_LINK_ROUTE?token=<token>` on the operator's terminal only. It needs an
-interactive terminal, the `local` profile, the data folder and an active owner
+interactive terminal, the `local` profile, the data folder and an installation owner
 ([which one](#which-owner-is-signed-in)). The route accepts the token instead of the launch secret, behind
 the same loopback and own-origin checks, and signs that owner in through
 `signInLocalOwner()`. The link works once and expires after ten minutes; a newer
 one replaces it. Only a hash is stored, in the bootstrap record, which stays
 marked as claimed, so the token cannot create an owner and setup never reopens.
+`--user-id <id>` names the owner when several qualify; the link stays with that
+person, who is checked again when it is used. `--owner-tenant <slug>` is the
+application's `ownerTenant.slug`, needed only when it was set up with one at
+v0.60.9 or earlier (`smrt app token` takes it too).
 Mount the route (the template does); `autoClaim` is not needed. While no owner
 exists the command still rotates the setup invitation.
 
 ##### Which owner is signed in
 
-Recovery and `autoClaim` count people, not memberships: users who are active and
-hold an active membership with the system `owner` role in any tenant.
+Recovery and `autoClaim` only sign in an [installation owner](#local-mcp-tokens),
+always in the main tenant:
 
-- One person, however many tenants they own: that person.
-- Several: the person who set this installation up, if they are one of them.
-- Several others, or nobody: `owner_unavailable`. Nobody is picked.
+1. the person signed in already, if they are one;
+2. else the person who set this installation up, if they still are one;
+3. else the only other one.
 
-The session is in the installation's own tenant. An owner who no longer owns that
-one lands in the tenant they have owned longest.
+This picks whom to sign in and grants nothing. With several others nobody is
+picked: `owner_unavailable`, and `smrt app recover` lists their ids for
+`--user-id`. When nobody holds the permission the answer is `owner_unavailable`
+too, and setup stays closed. Make the owner's user and membership active again,
+or, with the application stopped, grant the permission to an active member of
+the main tenant (`smrt app recover` prints its id):
+
+```sh
+NODE_ENV=development DATABASE_TYPE=sqlite \
+  DATABASE_URL="<data folder>/application.sqlite" \
+  smrt users:grant-installation-owner --user-id <id> --main-tenant-id <id>
+```
+
+`NODE_ENV=development` is for this one command: in production mode the CLI refuses
+a database whose build it cannot identify.
+
+After an upgrade from a version without `installation.owner`, start the
+application once before you use that command: the first start is what gives the
+permission to the `owner` role.
 
 ##### `autoClaim`: no form, never locked out
 
@@ -2049,7 +2081,8 @@ variable to children, including production-mode launchers and sidecars. See
 [the test-home contract](../vitest/agents/test-home.md).
 
 Application-wide settings must call `runtime.hasApplicationPermission(sessionId,
-permission)` on the server. Local installation identity is authoritative; hosted
+permission)` on the server. Locally it is true for an installation owner who holds
+the permission in the main tenant; hosted
 profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
 Both enforce persisted session validation and permission ceilings. See
 [application permission contract](agents/application-permissions.md).

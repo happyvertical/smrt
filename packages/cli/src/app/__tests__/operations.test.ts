@@ -694,6 +694,52 @@ describe('smrt app recover / open / install', () => {
     expectNoLocks(fixture);
   });
 
+  it('recovers the owner it names, with the owner tenant it is told', async () => {
+    const fixture = makeFixture();
+    fixture.interactive = true;
+    fixture.bootstrapStatus.value = 'claimed';
+    mountOwnerLink(fixture);
+    const real = await import('@happyvertical/smrt-app-runtime');
+    const initialize = fakeInitialize(fixture.bootstrapStatus);
+    const seen: unknown[] = [];
+    const runtime = {
+      ...real,
+      initializeLocalApplicationRuntime: async (
+        options: Parameters<typeof initialize>[0],
+      ) => {
+        const initialized = await initialize(options);
+        const { rotateBootstrapInvitation } = initialized.runtime;
+        initialized.runtime.rotateBootstrapInvitation = async (choice) => {
+          seen.push((options as { ownerTenant?: unknown }).ownerTenant, choice);
+          return rotateBootstrapInvitation(choice);
+        };
+        return initialized;
+      },
+    } as never;
+    const args = ['recover', '--user-id', 'u-1', '--owner-tenant=workspace'];
+    expect(await fixture.run(args, { runtime })).toBe(0);
+    expect(seen).toEqual([
+      { slug: 'workspace' },
+      { existingOwner: true, userId: 'u-1' },
+    ]);
+
+    for (const wrong of [
+      ['--user-id'],
+      ['--user-id='],
+      ['--email', 'x'],
+      ['x'],
+    ]) {
+      expect(await fixture.run(['recover', ...wrong], { runtime })).toBe(1);
+      expect(fixture.stderrJson().message).toContain('Usage: smrt app recover');
+    }
+    // Nobody to name before setup.
+    fixture.bootstrapStatus.value = 'available';
+    expect(await fixture.run(args, { runtime })).toBe(1);
+    expect(fixture.stderrJson().message).toContain('no owner yet');
+    expect(seen).toHaveLength(2);
+    expectNoLocks(fixture);
+  });
+
   it('releases the writer lease when closing the database fails', async () => {
     const fixture = makeFixture();
     const real = await import('@happyvertical/smrt-app-runtime');

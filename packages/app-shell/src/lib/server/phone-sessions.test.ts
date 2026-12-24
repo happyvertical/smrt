@@ -20,12 +20,16 @@ import {
 import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
   DEFAULT_ROLE_SLUGS,
+  INSTALLATION_OWNER_PERMISSION,
   MembershipCollection,
+  MembershipOverrideCollection,
   MembershipStatus,
+  PermissionCollection,
   RoleCollection,
   SessionCollection,
   SessionService,
   SessionStatus,
+  TenantService,
   UserCollection,
   UserStatus,
 } from '@happyvertical/smrt-users';
@@ -250,8 +254,31 @@ describe('a phone when the owners of the installation change', () => {
     return { id: user.id as string, tenantId: owner.tenantId };
   }
 
+  /** Somebody who owns a tenant of their own, and nothing here. */
+  async function otherTenantOwner(): Promise<Principal> {
+    const users = await UserCollection.create({ db: local.db });
+    const user = await users.create({ email: 'elsewhere@example.test' });
+    const service = await TenantService.create({ db: local.db });
+    const { tenant } = await service.createTenantWithOwnership(
+      user.id as string,
+      'Elsewhere',
+    );
+    return { id: user.id as string, tenantId: tenant.id as string };
+  }
+
   /** What ends ownership, each while the person's user row stays. */
   const endings = {
+    'is denied the permission': async () => {
+      const permission = await (
+        await PermissionCollection.create({ db: local.db })
+      ).findBySlug(INSTALLATION_OWNER_PERMISSION);
+      const membership = await (
+        await MembershipCollection.create({ db: local.db })
+      ).findByUserAndTenant(owner.id, owner.tenantId);
+      await (
+        await MembershipOverrideCollection.create({ db: local.db })
+      ).denyPermission(membership?.id as string, permission?.id as string);
+    },
     'is no longer an owner': async () => {
       const memberships = await MembershipCollection.create({ db: local.db });
       const row = await memberships.findByUserAndTenant(
@@ -277,7 +304,7 @@ describe('a phone when the owners of the installation change', () => {
     },
   };
 
-  it('acts as the recorded owner beside a second one, whose own phone is not served', async () => {
+  it('serves each owner of the installation as themselves, and no other person', async () => {
     const phones = createPhoneSessions();
     const mine = paired('mine', owner);
     const before = await phones.bearerFor(mine);
@@ -287,7 +314,11 @@ describe('a phone when the owners of the installation change', () => {
     // Also a phone that connects for the first time now.
     const late = await createPhoneSessions().bearerFor(mine);
     expect((await loadHere(late))?.user.id).toBe(owner.id);
-    expect(await phones.bearerFor(paired('theirs', second))).toBeNull();
+    const theirs = await phones.bearerFor(paired('theirs', second));
+    expect((await loadHere(theirs))?.user.id).toBe(second.id);
+    // Owning some other tenant is not owning the installation.
+    const elsewhere = await otherTenantOwner();
+    expect(await phones.bearerFor(paired('elsewhere', elsewhere))).toBeNull();
 
     service = createPhoneAccessService({
       directory: join(root, 'lan'),
@@ -298,12 +329,13 @@ describe('a phone when the owners of the installation change', () => {
       }),
     });
     await service.update('t', { enabled: true });
-    await expect(service.createTicket(second)).rejects.toMatchObject({
+    await expect(service.createTicket(elsewhere)).rejects.toMatchObject({
       status: 403,
     });
-    await expect(service.createTicket(owner)).resolves.toMatchObject({
-      ticket: expect.any(String),
-    });
+    for (const person of [owner, second])
+      await expect(service.createTicket(person)).resolves.toMatchObject({
+        ticket: expect.any(String),
+      });
   });
 
   it.each(

@@ -338,8 +338,9 @@ remove those again with `removePermission(roleId, permissionId)`, or skip the
 script and add only the grants you want with `addPermission`. It touches no
 other list and no custom role, and a second run adds nothing.
 
-`/mcp` serves the installation's owner. Another signed-in person gets 403
-`not_allowed`.
+`/mcp` serves the owner of the caller's own tenant: somebody with the `owner`
+role in the tenant of their session or key. It need not be the installation's
+main tenant. Any other signed-in person, such as a member, gets 403 `not_allowed`.
 
 ### Custom actions over `/mcp`
 

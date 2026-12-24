@@ -1175,9 +1175,8 @@ it.each([
     );
     own!.roleId = admin!.id!;
     await own!.save();
-    expect(
-      (await runtime.verifyLocalMcpToken(liveOwnerToken.token))?.scopes,
-    ).toEqual(['app.plugin']);
+    // They no longer own the installation, so the key itself ends too.
+    expect(await runtime.verifyLocalMcpToken(liveOwnerToken.token)).toBeNull();
     expect((await request('/api/plugin-mode', host.pluginMode)).status).toBe(
       403,
     );
