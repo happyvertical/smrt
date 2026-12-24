@@ -1,3 +1,4 @@
+import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
 import type { HostOperationDefinition } from '@happyvertical/smrt-core/operation-surface';
 
 export interface NativeOperationField {
@@ -77,8 +78,8 @@ function isPrice(name: string, form: NativeOperationForm) {
 /** "3.5" in a two-digit currency is 350. Undefined when it is not an exact price. */
 export function priceInMinorUnits(text: string, currency: string): number | undefined {
   const match = /^(\d+)(?:[.,](\d+))?$/.exec(text.trim());
-  if (!match || !/^[A-Z]{3}$/.test(currency)) return;
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const digits = ISO_4217_MINOR_UNITS.get(currency);
+  if (!match || digits == null) return;
   const [, whole, fraction = ''] = match;
   if (fraction.length > digits) return;
   const amount = Number(whole + fraction.padEnd(digits, '0'));

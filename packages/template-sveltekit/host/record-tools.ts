@@ -4,6 +4,7 @@ import {
   type OperationSchema,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
+import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
 
 /**
  * Two lookups over everything a person can already see: find records, and
@@ -169,18 +170,12 @@ const written = (value: number | string) => {
     : String(value);
 };
 
-/** Decimal places of a currency, 2 for one this computer does not know. */
+/**
+ * Decimal places a currency is stored with, 2 for an unlisted one. Not Intl's:
+ * that is how many are usually shown, 0 for forints stored in hundredths.
+ */
 export function currencyDigits(currency: unknown): number {
-  try {
-    return (
-      new Intl.NumberFormat('en', {
-        style: 'currency',
-        currency: String(currency),
-      }).resolvedOptions().maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
+  return ISO_4217_MINOR_UNITS.get(String(currency).toUpperCase()) ?? 2;
 }
 /** Minor units as people write them: 650 is "6.50 CAD". */
 export function moneyText(minor: number, currency?: unknown): string {
@@ -749,7 +744,9 @@ export function createRecordTools(
               const units = new Map<unknown, unknown[]>();
               for (const member of members) {
                 const key = member[unit as string] ?? '';
-                units.set(key, [...(units.get(key) ?? []), member[name]]);
+                const each = units.get(key);
+                if (each) each.push(member[name]);
+                else units.set(key, [member[name]]);
               }
               return [...units]
                 .map(([key, each]) =>

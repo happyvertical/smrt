@@ -1,6 +1,7 @@
 <script lang="ts">
   // One open question with its answer form. The form posts to the page's own
   // `answer` and `dismiss` actions.
+  import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
   import { Alert } from '@happyvertical/smrt-ui/feedback';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
   import { Button } from '@happyvertical/smrt-ui/ui';
@@ -26,9 +27,10 @@
 
   function money(spend: NonNullable<QuestionRow['spend']>): string {
     try {
-      const format = new Intl.NumberFormat(undefined, { style: 'currency', currency: spend.currency });
-      const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-      return format.format(spend.amountMinor / 10 ** digits);
+      const digits = ISO_4217_MINOR_UNITS.get(spend.currency) ?? 2;
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency', currency: spend.currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
+      }).format(spend.amountMinor / 10 ** digits);
     } catch {
       return `${spend.amountMinor} ${spend.currency}`;
     }

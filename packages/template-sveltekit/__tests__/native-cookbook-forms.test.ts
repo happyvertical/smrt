@@ -110,6 +110,8 @@ describe('native cookbook form projection', () => {
     expect(priceInMinorUnits('3,5', 'EUR')).toBe(350);
     expect(priceInMinorUnits('4', 'USD')).toBe(400);
     expect(priceInMinorUnits('500', 'JPY')).toBe(500);
+    expect(priceInMinorUnits('500', 'HUF')).toBe(50_000);
+    expect(priceInMinorUnits('500', 'IQD')).toBe(500_000);
     for (const [text, currency] of [['3.505', 'CAD'], ['1.5', 'JPY'], ['-1', 'CAD'], ['1,000.00', 'CAD'], ['x', 'CAD'], ['3', '']])
       expect(priceInMinorUnits(text, currency)).toBeUndefined();
   });

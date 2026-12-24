@@ -360,6 +360,9 @@ describe('records_find', () => {
 it('writes amounts with the currency’s own decimals', () => {
   expect(moneyText(650, 'CAD')).toBe('6.50 CAD');
   expect(moneyText(650, 'JPY')).toBe('650 JPY');
+  // Shown without decimals by Intl, stored with them.
+  expect(moneyText(50_000, 'HUF')).toBe('500.00 HUF');
+  expect(moneyText(500_000, 'IQD')).toBe('500.000 IQD');
   expect(moneyText(-5)).toBe('-0.05');
 });
 
