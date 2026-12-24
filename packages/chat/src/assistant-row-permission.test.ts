@@ -2,6 +2,8 @@
  * The assistant writes a stored row only for a principal allowed that write on
  * the row's own model: a create that matches a row needs its update permission.
  */
+
+import { PrincipalToolNotAllowedError } from '@happyvertical/smrt-agents';
 import {
   field,
   foreignKey,
@@ -100,6 +102,13 @@ describe('assistant writes to a stored row', () => {
         }
       },
     }) as unknown as Parameters<typeof invokeManifestTool>[0];
+  /** `runWith`, for a persona offered only `tools`. */
+  const offered = (tools: string[], ...permissions: string[]) => ({
+    ...runWith(...permissions),
+    assertToolAllowed: (tool: string) => {
+      if (!tools.includes(tool)) throw new PrincipalToolNotAllowedError(tool);
+    },
+  });
   const seed = async (model: string, code: string) => {
     const rows = await ObjectRegistry.getCollection(model, { db });
     return String((await rows.create({ code, title: 'stored' })).id);
@@ -167,6 +176,58 @@ describe('assistant writes to a stored row', () => {
       tool('update'),
       { id, name: 'Bea' },
     );
+    expect(await names()).toEqual(['Bea']);
+  });
+
+  it('replaces a matched row only for a persona offered its update', async () => {
+    await seed(base, 'taken');
+    const held = ['assistant_rows.create', 'assistant_rows.update'];
+    const args = { code: 'taken', title: 'new' };
+    const create = (...tools: string[]) =>
+      invokeManifestTool(offered(tools, ...held), toolFor('create'), {
+        ...args,
+      });
+    await expect(create('assistant_rows.create')).rejects.toMatchObject({
+      code: 'CREATE_CONFLICT',
+    });
+    expect(await titles()).toEqual(['stored']);
+    await create(...held);
+    expect(await titles()).toEqual(['new']);
+  });
+
+  it('changes a stored linked record only for a persona offered its update', async () => {
+    const tool: ManifestTool = {
+      slug: 'assistant_cards.update',
+      collection: 'assistant_cards',
+      action: 'update',
+      className: 'AssistantCard',
+      qualifiedName: card,
+    };
+    const cards = await ObjectRegistry.getCollection(card, { db });
+    const id = String((await cards.create({ title: 'stored' })).id);
+    const held = [
+      'assistant_cards.update',
+      'assistant_owners.create',
+      'assistant_owners.update',
+    ];
+    const update = (name: string, ...tools: string[]) =>
+      invokeManifestTool(
+        offered(['assistant_cards.update', ...tools], ...held),
+        tool,
+        { id, title: name, name },
+      );
+    const names = async () =>
+      (await db.query('SELECT name FROM assistant_owners')).rows.map(
+        ({ name }) => name,
+      );
+    // A new linked record is part of the offered tool.
+    await update('Ada');
+    expect(await names()).toEqual(['Ada']);
+    await expect(
+      update('Bea', 'assistant_owners.create'),
+    ).rejects.toMatchObject({ code: 'CREATE_CONFLICT' });
+    expect(await names()).toEqual(['Ada']);
+    await update('Bea', 'assistant_owners.update');
     expect(await names()).toEqual(['Bea']);
   });
 

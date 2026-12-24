@@ -696,13 +696,27 @@ async function holdsOperation(
 
 /**
  * Whether this principal may replace a stored row its write matched, or write a
- * linked record: the operation is open and allowed on that row's own model.
+ * linked record: the operation is open and allowed on that row's own model. A
+ * stored row also needs the persona to be offered the `update` that writes it
+ * directly (of the tool's own model, or the linked one). A new linked record is
+ * part of the tool the persona was offered.
  */
-function mayReplaceRow(
+async function mayReplaceRow(
   run: PrincipalRun,
   tool: ManifestTool,
   row: MatchedRow,
 ): Promise<boolean> {
+  if (row.id !== undefined) {
+    const { permissionCollection } = modelRoutePolicy(
+      row.linked ?? registryKeyFor(tool),
+    );
+    try {
+      run.assertToolAllowed(`${permissionCollection}.update`);
+    } catch (error) {
+      if (error instanceof PrincipalToolNotAllowedError) return false;
+      throw error;
+    }
+  }
   return mayUpdateMatchedRow(
     registryKeyFor(tool),
     row,

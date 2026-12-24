@@ -31,8 +31,9 @@ save is written on a refusal. A sync item is rejected as `forbidden` or
 `id_conflict`. `createForRequest()` and `writeForRequest()` carry the transport's
 one decision; in-process saves and the trusted operator are not asked. A host
 that narrows a credential to the tools it offers adds `linkedWritePermissions()` of
-those tools. The shared
-edit form sends a linked value only when it was changed.
+those tools. To change a stored linked record, the assistant also needs the linked model's
+`update` tool on the persona's `allowedTools`. The shared edit form sends a linked value
+only when it was changed, whether or not the caller could read the stored one.
 
 The owning source model can implement `writeThroughDefaults()`,
 `readWriteThroughVirtual()` and `saveWriteThroughVirtual()` for declared
