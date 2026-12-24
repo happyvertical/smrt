@@ -5,12 +5,19 @@ const PENDING_FIELD_DECORATORS_KEY = Symbol.for(
 );
 const standardDecoratorRegistrations = new WeakMap<
   Function,
-  WeakSet<(ctor: Function) => void>
+  WeakSet<DecoratorRegistration>
 >();
 
 type PendingDecoratorRegistration = {
-  register: (ctor: Function) => void;
+  register: DecoratorRegistration;
 };
+
+/**
+ * Applies one decorator to `ctor`, the class being registered. `owner` is the
+ * class whose body holds the decorated member: `ctor` itself or a class it
+ * extends, and `undefined` when that cannot be established.
+ */
+type DecoratorRegistration = (ctor: Function, owner?: Function) => void;
 
 export type LegacyPropertyDecoratorTarget = {
   constructor?: Function & {
@@ -82,7 +89,7 @@ function getDecoratorConstructor(target: unknown): Function | undefined {
 
 function markStandardDecoratorRegistration(
   target: unknown,
-  register: (ctor: Function) => void,
+  register: DecoratorRegistration,
 ): boolean {
   const ctor = getDecoratorConstructor(target);
   if (!ctor) {
@@ -145,17 +152,76 @@ function getClassDecoratorMetadata(
     : undefined;
 }
 
+/**
+ * The queue of the class `metadata` belongs to. A class's metadata inherits
+ * from its parent's, so a plain lookup would find the parent's queue, and a
+ * subclass's decorators would then reach every sibling.
+ */
+function ownPendingDecorators(
+  metadata: DecoratorMetadataStore,
+): PendingDecoratorRegistration[] | undefined {
+  return Object.hasOwn(metadata, PENDING_FIELD_DECORATORS_KEY)
+    ? (metadata[PENDING_FIELD_DECORATORS_KEY] as PendingDecoratorRegistration[])
+    : undefined;
+}
+
 function queuePendingFieldDecorator(
   metadata: DecoratorMetadataStore,
-  register: (ctor: Function) => void,
+  register: DecoratorRegistration,
 ): void {
-  const pendingDecorators =
-    (metadata[PENDING_FIELD_DECORATORS_KEY] as
-      | PendingDecoratorRegistration[]
-      | undefined) ?? [];
+  const pendingDecorators = ownPendingDecorators(metadata) ?? [];
 
   pendingDecorators.push({ register });
   metadata[PENDING_FIELD_DECORATORS_KEY] = pendingDecorators;
+}
+
+/** The class `target` extends whose own decorator metadata is `metadata`. */
+function ancestorOwningMetadata(
+  target: Function,
+  metadata: DecoratorMetadataStore,
+): Function | undefined {
+  // Builds that do not polyfill `Symbol.metadata` use the registered symbol.
+  const keys = [
+    (Symbol as typeof Symbol & { metadata?: symbol }).metadata,
+    Symbol.for('Symbol.metadata'),
+  ].filter((key) => key !== undefined);
+  let ancestor: unknown = Object.getPrototypeOf(target);
+  while (typeof ancestor === 'function') {
+    for (const key of keys) {
+      if (Object.getOwnPropertyDescriptor(ancestor, key)?.value === metadata) {
+        return ancestor;
+      }
+    }
+    ancestor = Object.getPrototypeOf(ancestor);
+  }
+  return undefined;
+}
+
+/**
+ * The class whose body declares the method `name` decorated as `value`,
+ * looked up from an instance (or, for a static method, a subclass) of it.
+ * A method replaced by a further decorator no longer matches `value`; the
+ * owner is then known only when a single class in the chain has the name.
+ */
+function classDeclaringMethod(
+  receiver: unknown,
+  name: string | symbol,
+  value: unknown,
+): Function | undefined {
+  const named: object[] = [];
+  let holder: unknown =
+    typeof receiver === 'function'
+      ? receiver
+      : Object.getPrototypeOf(receiver as object);
+  while (holder && holder !== Object.prototype) {
+    const own = Object.getOwnPropertyDescriptor(holder, name);
+    if (own) {
+      if (own.value === value) return getDecoratorConstructor(holder);
+      named.push(holder);
+    }
+    holder = Object.getPrototypeOf(holder);
+  }
+  return named.length === 1 ? getDecoratorConstructor(named[0]) : undefined;
 }
 
 export function resolveDecoratorClassName(target: unknown): string | undefined {
@@ -179,22 +245,42 @@ export function applyPendingDecoratorRegistrations(
     return;
   }
 
-  const pendingDecorators = metadata[PENDING_FIELD_DECORATORS_KEY] as
-    | PendingDecoratorRegistration[]
-    | undefined;
-  if (!pendingDecorators || pendingDecorators.length === 0) {
-    return;
-  }
-
-  for (const { register } of pendingDecorators) {
-    if (!markStandardDecoratorRegistration(target, register)) {
-      continue;
+  // A parent with no class decorator never applies its own queue, so each
+  // subclass applies it, parents first, and leaves it for the next one.
+  // Without a decorator context the metadata may be one the class inherited.
+  const ownsMetadata =
+    getDecoratorMetadata(decoratorContext) !== undefined ||
+    ancestorOwningMetadata(target, metadata) === undefined;
+  const queues: Array<{
+    owner: Function | undefined;
+    pending: PendingDecoratorRegistration[];
+  }> = [];
+  let store: DecoratorMetadataStore | null = metadata;
+  while (store) {
+    const pending = ownPendingDecorators(store);
+    if (pending) {
+      queues.unshift({
+        owner:
+          store === metadata && ownsMetadata
+            ? target
+            : ancestorOwningMetadata(target, store),
+        pending,
+      });
     }
-
-    register(target);
+    store = Object.getPrototypeOf(store) as DecoratorMetadataStore | null;
   }
 
-  Reflect.deleteProperty(metadata, PENDING_FIELD_DECORATORS_KEY);
+  for (const { owner, pending } of queues) {
+    for (const { register } of pending) {
+      if (markStandardDecoratorRegistration(target, register)) {
+        register(target, owner);
+      }
+    }
+  }
+
+  if (ownsMetadata) {
+    Reflect.deleteProperty(metadata, PENDING_FIELD_DECORATORS_KEY);
+  }
 }
 
 /**
@@ -214,6 +300,12 @@ export function applyPendingDecoratorRegistrations(
  * ownership from simple names. A name-keyed store would let one package's
  * `@method({ expose: false })` withhold the other's identically-named action.
  *
+ * `registerMethodDecorator` receives the class being registered and, last, the
+ * class whose body declares the method (`undefined` when a standard build
+ * cannot tell). They differ when a subclass applies the decorators of a parent
+ * that has no class decorator, or is constructed before that parent. A
+ * decorator that writes state subclasses inherit must write it to the owner.
+ *
  * Metadata-only: nothing is wrapped and nothing is returned, so the decorated
  * method keeps its identity and remains directly callable (#2686).
  */
@@ -227,6 +319,7 @@ export function registerCompatibleMethodDecorator<
     ctor: Function,
     methodName: string,
     isStatic: boolean,
+    owner?: Function,
   ) => void,
 ): void {
   if (
@@ -243,6 +336,7 @@ export function registerCompatibleMethodDecorator<
         ctor,
         String(propertyKeyOrContext),
         typeof targetOrValue === 'function',
+        ctor,
       );
     }
     return;
@@ -252,8 +346,8 @@ export function registerCompatibleMethodDecorator<
   const methodName = String(context.name);
   // Standard decorators state the receiver outright.
   const isStatic = context.static === true;
-  const register = (ctor: Function) =>
-    registerMethodDecorator(ctor, methodName, isStatic);
+  const register: DecoratorRegistration = (ctor, owner) =>
+    registerMethodDecorator(ctor, methodName, isStatic, owner);
   const metadata = getDecoratorMetadata(context);
 
   if (metadata) {
@@ -271,7 +365,7 @@ export function registerCompatibleMethodDecorator<
 
     const ctor = getDecoratorConstructor(this);
     if (ctor) {
-      register(ctor);
+      register(ctor, classDeclaringMethod(this, context.name, targetOrValue));
     }
   });
 }

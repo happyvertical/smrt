@@ -96,6 +96,7 @@ import { canonicalSvelteKitPath } from './sveltekit-path.js';
 import {
   collectSyncApplyTargets,
   generateSyncApplyRoute,
+  type SyncFamilyPolicy,
 } from './sync-apply-route.js';
 import {
   computeWebManifestHash,
@@ -1683,7 +1684,13 @@ export async function generateSvelteKitRoutes(
   }
 
   // Batch write contract route (#1759): {routesDir}/sync/apply/+server.ts.
-  generateSyncApplyRoute(projectRoot, utilityManifests.sync, options, plan);
+  generateSyncApplyRoute(
+    projectRoot,
+    utilityManifests.sync,
+    options,
+    plan,
+    familyPolicyOf,
+  );
   // Change-feed route (#1758) — cleanup rides the generated-route sweep.
   generateChangesRoute(projectRoot, utilityManifests.changes, options, plan);
   generateDevPlaneRoute(projectRoot, options, plan);
@@ -3343,16 +3350,8 @@ function smrtRouteErrorResponse(cause: unknown, request: Request) {
 function familyPolicyOf(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest | undefined,
-): Record<
-  string,
-  {
-    publicAccess: boolean | 'read';
-    permissionCollection: string;
-    allowSuperAdminBypass: boolean;
-    tenantColumns: string[];
-  }
-> {
-  const policy: ReturnType<typeof familyPolicyOf> = {};
+): SyncFamilyPolicy {
+  const policy: SyncFamilyPolicy = {};
   if (!tenancyFamilyScope(objectDef, manifest)) return policy;
   for (const member of collectStiHierarchyObjects(objectDef, manifest)) {
     const entry = {
@@ -3382,7 +3381,7 @@ function generateFamilyAccessHelper(
   manifest: SmartObjectManifest | undefined,
   options: { rowAccess: boolean },
 ): string {
-  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy, writeReceipt } from '@happyvertical/smrt-core';" : "\nimport { foreignRowModel, modelRoutePolicy, RequestPrincipalRefusal, writeReceipt } from '@happyvertical/smrt-core';"}
+  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy, writeReceipt } from '@happyvertical/smrt-core';" : "\nimport { createForRequest, foreignRowModel, type MatchedRow, mayUpdateMatchedRow, modelRoutePolicy, RequestPrincipalRefusal, writeReceipt } from '@happyvertical/smrt-core';"}
 
 // Policy of each STI family member the manifest lists (#5195).
 const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
@@ -3424,6 +3423,14 @@ function requireRowAccess(locals: unknown, row: object, op: string, body?: unkno
 }
 `
     : `
+// A create that matches a stored row replaces it only for a caller who may also
+// update that row through this route: its own model decides as well.
+function mayReplaceRow(locals: unknown, row: MatchedRow): Promise<boolean> {
+  return mayUpdateMatchedRow(TENANCY_MODEL, row, 'api', (model) =>
+    routeDecision(locals, 'update', true).allow && modelDecision(locals, model, 'update').allow,
+  );
+}
+
 // The create target is decided inside the handler's try block, so a refusal is
 // thrown as the typed error the block answers, with REST's envelope and code.
 function requireCreateTargetAccess(locals: unknown, model: string, body: unknown): void {
@@ -3432,6 +3439,40 @@ function requireCreateTargetAccess(locals: unknown, model: string, body: unknown
 }
 `
 }`;
+}
+
+/**
+ * Emit `requireActionRow`: an item action on a subtype's row reached through
+ * its base is decided for the subtype too, by the subtype's own alias for the
+ * action (else the action's name, or `read` on a GET route).
+ */
+function generateActionRowAccessHelper(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+): string {
+  return `
+import { customActionPermission, foreignRowModel, modelRoutePolicy, readActionPermission } from '@happyvertical/smrt-core';
+
+// Policy of each STI family member the manifest lists (#5195).
+const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
+
+// A row of a subtype, loaded through the base, is acted on under the subtype's
+// policy too; one whose own model cannot be resolved is refused.
+function requireActionRow(locals: unknown, row: object, action: string, mutating: boolean): void {
+  const model = foreignRowModel(row, TENANCY_MODEL);
+  if (model === null) routeDenial({ status: 403, code: 'PERMISSION_DENIED', message: 'Permission denied.' });
+  if (!model) return;
+  const listed = FAMILY_POLICY[model];
+  const decision = authorize({
+    principal: routePrincipal(locals),
+    op: action,
+    mutating,
+    permissionAction: mutating ? customActionPermission(model, action) : readActionPermission(model, action),
+    ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
+  });
+  if (!decision.allow) routeDenial(decision);
+}
+`;
 }
 
 /**
@@ -3646,7 +3687,7 @@ ${routeGuardPreamble(objectDef, true, 'create', undefined, generateGuestCreateBr
     // Create input names declared fields and settable accessors only.
     assertCreateInput(target.collectionName, data, collection);
     const sent = structuredClone(data);
-    const item = await collection.create(data);
+    const item = await createForRequest(collection, data, (row) => mayReplaceRow(locals, row));
     if (!mayReadWritten(locals, item)) {
       return json(writeReceipt(item, sent, publicJsonOptions), { status: 201 });
     }
@@ -4043,7 +4084,17 @@ ${generateAuthGuardHelper(
     ? firstSpec.lookupObjectDef
     : objectDef,
 )}${generateTenantContextHelper(principalContext, readScopeModelName(firstSpec.lookupObjectDef, firstSpec.lookupClassName), tenancyFamilyScope(firstSpec.lookupObjectDef, semanticManifest))}
-${generateTypedRouteErrorHelper()}
+${generateTypedRouteErrorHelper()}${
+  routeSpecs.some(
+    (spec) =>
+      spec.hostType === 'item' && spec.routeConfig.scope !== 'collection',
+  )
+    ? generateActionRowAccessHelper(
+        firstSpec.lookupObjectDef ?? objectDef,
+        semanticManifest,
+      )
+    : ''
+}
 ${handlers}`;
 }
 
@@ -4234,6 +4285,7 @@ ${authGuardLine}
 ${generateCollectionLoad(lookupClassName, { typeName: lookupTypeName })}
 ${scopedItemLoad}
 ${generateNotFoundError(lookupClassName)}
+  requireActionRow(locals, item, ${JSON.stringify(actionName)}, ${mutating});
 
 ${optionsLoad}${itemScopedOptions.source}  let result: unknown;
   try {

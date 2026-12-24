@@ -258,3 +258,30 @@ both cases changed on purpose: started with `SMRT_MCP_PERMISSIONS`, every tool
 needs the permission its generated route needs, and a write through an STI base
 also needs the row's own. Six digests were replaced by hand; the tool list and
 every other digest are unchanged.
+
+### A create over a stored row needs its update permission
+
+The emitted list routes and the emitted MCP servers (single file, and the
+modular handlers) of both cases changed on purpose: a create goes through
+`createForRequest`, which replaces a stored row the new one matches only for a
+caller who may update it. Six digests were replaced by hand; every other digest
+is unchanged.
+
+### A sync item is decided for the row it names
+
+The emitted `sync/apply` route of both cases changed on purpose: a subtype's
+row needs the subtype's own permission, and a caller who may not read a row is
+answered without its state. Two digests were replaced by hand; every other
+digest is unchanged.
+
+### An MCP list asks before it filters by a linked label
+
+The emitted MCP servers (single file, and the modular handlers) of both cases
+changed on purpose: a list filtered or sorted by a linked record's field needs
+that model's read permission. Four digests were replaced by hand; every other
+digest is unchanged.
+
+The emitted MCP servers (single file, and the modular handlers) of both cases
+changed on purpose: a custom action on a row, and the task started for one, is
+decided for the row's own model too. Four digests were replaced by hand; every
+other digest is unchanged.

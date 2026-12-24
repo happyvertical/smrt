@@ -101,7 +101,12 @@ export const POST = mountMcpAppRoute({
   re-apply the allow-list and `effects` filter to the task's originating
   action, the generated tool for the class (simple or qualified name) and
   method its job persists; a task whose action is excluded, or maps to no
-  allow-listed generated tool, is answered exactly like an unknown task.
+  allow-listed generated tool, is answered exactly like an unknown task. So is
+  one whose action the principal could not start now: its scopes must hold the
+  action's model permission (`<collection>.<method>`, its `operationPermissions`
+  alias, or `<collection>.read` for a read-effect action), and the subtype's own
+  for a subtype's row. This covers a task an application workflow created, so
+  grant a workflow's callers that permission.
   `toolPolicy` is not re-applied to lifecycle calls: a task created by an
   application workflow does not record which workflow created it, and such
   workflows often front a policy-hidden generated task tool. Owner and tenant

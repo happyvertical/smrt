@@ -241,8 +241,10 @@ describe('model records provider', () => {
       decodeURIComponent(String(url)),
     );
     expect(urls).toHaveLength(3);
-    expect(urls).toContain('/api/v1/customers?title[like]=%inc%&limit=2');
-    expect(urls).toContain('/api/v1/sales-invoices?number[like]=%inc%&limit=2');
+    expect(urls).toContain('/api/v1/customers?title[like]=%in\\%c%&limit=2');
+    expect(urls).toContain(
+      '/api/v1/sales-invoices?number[like]=%in\\%c%&limit=2',
+    );
     // Round robin across models: Customers first (sorted by label), not 3 invoices.
     expect(results.map((r) => r.title)).toEqual(['Acme Inc', 'INV-1', 'INV-2']);
     expect(results[0]).toMatchObject({
@@ -254,6 +256,21 @@ describe('model records provider', () => {
     expect(fetchSpy.mock.calls[0][1]).toMatchObject({
       credentials: 'same-origin',
     });
+  });
+
+  it('searches for typed text as it is, wildcards included', async () => {
+    const fetchSpy = fetchFake();
+    const [, records] = createModelProviders({
+      manifest,
+      fetch: fetchSpy as unknown as typeof fetch,
+      perModelLimit: 2,
+      pagesBasePath: '/app',
+    });
+    await search(records, 'a_b%c\\d');
+    const url = fetchSpy.mock.calls
+      .map(([called]) => new URL(String(called), 'https://app.example'))
+      .find(({ pathname }) => pathname.endsWith('/customers'));
+    expect(url?.searchParams.get('title[like]')).toBe('%a\\_b\\%c\\\\d%');
   });
 
   describe('default search response shapes', () => {

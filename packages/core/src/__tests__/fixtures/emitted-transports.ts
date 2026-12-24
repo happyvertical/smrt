@@ -74,6 +74,22 @@ export interface EmittedProject {
     call(name: string, args: unknown): Promise<EmittedToolResult>;
     tools(): Promise<Array<{ name: string; inputSchema?: unknown }>>;
   }>;
+  /**
+   * Run the emitted single-file server over a recorded stdio wire and answer
+   * one Tasks extension message, with `store` as its durable task store.
+   */
+  mcpTasks(options: {
+    store: object;
+    env?: Record<string, string | undefined>;
+  }): Promise<
+    (
+      method: string,
+      params: Record<string, unknown>,
+    ) => Promise<{
+      result?: Record<string, unknown>;
+      error?: { code: number; message: string };
+    }>
+  >;
   dispose(): void;
 }
 
@@ -153,9 +169,24 @@ async function installRuntime(directory: string): Promise<void> {
         exports: { '.': './index.js', './stdio': './stdio.js' },
       }),
       'index.js':
+        'export const specTypeSchemas = new Proxy({}, { get: () => ({ safeParse: () => ({ success: true }) }) });\n' +
         'export class Server { handlers = new Map(); setRequestHandler(name, handler) { this.handlers.set(name, handler); } async sendToolListChanged() {} }\n',
-      'stdio.js':
-        'export function serveStdio() { return { close: async () => {} }; }\n',
+      // The last transport started is left where `mcpTasks()` finds it.
+      'stdio.js': [
+        'export function serveStdio(_factory, options) { options?.transport?.start(); return { close: async () => {} }; }',
+        'export class StdioServerTransport { async start() { globalThis.__smrtEmittedWire = this; } async close() {} async send(message) { this.onsent?.(message); } }',
+      ].join('\n'),
+    },
+    // The durable task store a test supplies; nothing runs a task.
+    '@happyvertical/smrt-jobs': {
+      'package.json': JSON.stringify({
+        type: 'module',
+        exports: { '.': './index.js' },
+      }),
+      'index.js': [
+        'export const McpTaskStore = { create: async () => globalThis.__smrtEmittedTaskStore };',
+        'export class TaskRunner { async initialize() {} async start() {} async stop() {} }',
+      ].join('\n'),
     },
   };
   for (const [name, files] of Object.entries(packages)) {
@@ -352,7 +383,10 @@ export async function emitTransports(
   };
 
   let servers = 0;
-  const mcp: EmittedProject['mcp'] = async ({ modular, env = {} }) => {
+  const emitServer = async (
+    modular: boolean,
+    env: Record<string, string | undefined>,
+  ) => {
     const directory = join(root, `mcp-${++servers}`);
     await new MCPGenerator({ classNames: models }).generateServer({
       outputPath: join(directory, 'index.mjs'),
@@ -383,10 +417,12 @@ export async function emitTransports(
         }
       }
     };
+    return { file: join(directory, 'index.mjs'), withEnv };
+  };
+  const mcp: EmittedProject['mcp'] = async ({ modular, env = {} }) => {
+    const { file, withEnv } = await emitServer(modular, env);
     return withEnv(async () => {
-      const module = (await import(
-        pathToFileURL(join(directory, 'index.mjs')).href
-      )) as {
+      const module = (await import(pathToFileURL(file).href)) as {
         createServer(): Promise<{
           handlers: Map<string, (request: unknown) => Promise<unknown>>;
         }>;
@@ -411,12 +447,74 @@ export async function emitTransports(
     });
   };
 
+  const mcpTasks: EmittedProject['mcpTasks'] = async ({ store, env = {} }) => {
+    const { file, withEnv } = await emitServer(false, env);
+    type Wire = {
+      onmessage(message: unknown): void;
+      onsent(message: unknown): void;
+      onerror(error: Error): void;
+    };
+    const wire = await withEnv(async () => {
+      shared.__smrtEmittedWire = undefined;
+      const [, script] = process.argv;
+      const signals = ['SIGINT', 'SIGTERM'] as const;
+      const listeners = signals.map((signal) => process.listeners(signal));
+      try {
+        // The server starts only as the process's own script.
+        process.argv[1] = file;
+        await import(pathToFileURL(file).href);
+        for (let i = 0; i < 200 && !shared.__smrtEmittedWire; i += 1) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      } finally {
+        process.argv[1] = script;
+        signals.forEach((signal, index) => {
+          for (const listener of process.listeners(signal)) {
+            if (!listeners[index].includes(listener)) {
+              process.removeListener(signal, listener);
+            }
+          }
+        });
+      }
+      return shared.__smrtEmittedWire as Wire;
+    });
+    if (!wire) throw new Error('The emitted server did not start');
+    return (method, params) =>
+      withEnv(() => {
+        shared.__smrtEmittedTaskStore = store;
+        return new Promise((resolve, reject) => {
+          // What the task layer leaves to the SDK, or fails on, is no answer.
+          wire.onerror = reject;
+          wire.onsent = (message) => resolve(message as never);
+          wire.onmessage({
+            jsonrpc: '2.0',
+            id: 1,
+            method,
+            params: {
+              ...params,
+              _meta: {
+                'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+                'io.modelcontextprotocol/clientInfo': {
+                  name: 'test',
+                  version: '0',
+                },
+                'io.modelcontextprotocol/clientCapabilities': {
+                  extensions: { 'io.modelcontextprotocol/tasks': {} },
+                },
+              },
+            },
+          });
+        });
+      });
+  };
+
   return {
     root,
     models,
     route,
     http,
     mcp,
+    mcpTasks,
     dispose() {
       rmSync(root, { recursive: true, force: true });
       delete shared.__smrtEmittedDb;

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   parseEasyPeasyPage,
+  parseLessonMarker,
   validateEasyPeasyUrl,
 } from '../sources/easy-peasy-parser.js';
 
@@ -269,5 +270,37 @@ describe('parseEasyPeasyPage', () => {
     expect(parseEasyPeasyPage(html, pageUrl).lessons).toEqual([
       expect.objectContaining({ day: 1, worksheet: false }),
     ]);
+  });
+});
+
+describe('parseLessonMarker', () => {
+  it.each([
+    ['Lesson 1', 1, false],
+    ['lesson\t12 \n', 12, false],
+    ['Lesson 2*', 2, true],
+    ['Lesson\u00a03 (*)', 3, true],
+    ['Lesson 4 * (review)', 4, true],
+    ['Lesson 5(review) trailing text', 5, false],
+    ['Lesson 6 (*) (review)', 6, true],
+  ])('reads the day and worksheet mark of %j', (label, day, worksheet) => {
+    expect(parseLessonMarker(label)).toEqual({ day, worksheet });
+  });
+
+  it.each([
+    'Lesson',
+    'Lesson one',
+    'Lesson 1 review',
+    'Lesson 1 * review',
+  ])('rejects %j', (label) => {
+    expect(() => parseLessonMarker(label)).toThrow('malformed');
+  });
+
+  // Page text has its whitespace collapsed first, so only a direct call can
+  // hand the matcher a long run.
+  it('matches a long whitespace run in linear time', () => {
+    const label = `lesson\t0${'\t'.repeat(100_000)}x`;
+    const started = performance.now();
+    expect(() => parseLessonMarker(label)).toThrow('malformed');
+    expect(performance.now() - started).toBeLessThan(1_000);
   });
 });

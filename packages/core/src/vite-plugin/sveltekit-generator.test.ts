@@ -1509,7 +1509,7 @@ describe('SvelteKit Route Generator', () => {
 
       // Should include POST handler for create
       expect(content).toContain('export const POST: RequestHandler');
-      expect(content).toContain('await collection.create');
+      expect(content).toContain('await createForRequest(collection, data');
       expect(content).not.toContain('await item.save()');
       expect(content).toContain(
         "import { assertCreateInput, assertCreateTargetSurface, ObjectRegistry, normalizeTypedHttpError, prepareWriteInput, reportUnexpectedHttpError } from '@happyvertical/smrt-core';",

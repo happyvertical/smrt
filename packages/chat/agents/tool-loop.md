@@ -4,6 +4,14 @@
 `tool_call → observe → respond` turn. Both `runPersonaConversationTurn()` and
 `runAssistantTurn()` go through it, so every rule below holds for both.
 
+## Rows of a subtype
+
+A tool on an STI base serves a subtype's row only to a principal that holds the
+subtype's own permission as well, as the generated routes and MCP tools do: a
+read leaves out the subtypes it may not read, a create asks for the selected
+subtype's `.create`, and an update, delete or custom action asks again for the
+loaded row's model, by the alias that model declares for the action.
+
 ## Termination
 
 - Rounds that execute tools are capped by `maxSteps`

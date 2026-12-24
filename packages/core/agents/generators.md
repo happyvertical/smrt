@@ -1213,23 +1213,39 @@ grants nothing.
   Any other caller gets a receipt (`writeReceipt`): `id` plus the accepted
   fields with the values they sent, never a stored value; a `serializers.item`
   is not run. A protected field they name is refused whatever its value. REST,
-  SvelteKit, in-process MCP and emitted MCP servers share it; `sync/apply`
-  returns no row field but `updatedAt`. A custom action's result is the action's own: a
+  SvelteKit, in-process MCP, emitted MCP servers and the assistant share it; `sync/apply`
+  returns no row field but `updatedAt`, and to a non-reader not that either: a
+  create over a stored row is `id_conflict` and an update is never compared
+  with it (`maySyncReadRow`, `admitSyncRow`). A custom action's result is the action's own: a
   method that returns the model returns it to whoever may run the action.
+- **Create over a stored row**: in process, a save whose natural key matches a
+  stored row updates it. A request-facing create (`createForRequest`) does so
+  only when the caller may also update that row: `update` is open on the surface
+  and allowed, for the model the request names and for the row's own. Otherwise
+  it answers 409 `CREATE_CONFLICT` with nothing of the row, as it does for any
+  other unique constraint and for another tenant's row. The save decides on the
+  row its write matched, outside its transaction, and a linked record a
+  `writeThrough` create makes is decided the same way. Emitted servers without
+  `SMRT_MCP_PERMISSIONS`, the CLI and in-process `create()` keep replacing.
+  `sync/apply` only ever inserts.
 - **STI**: a base's list and get serve a member's rows only to a caller holding
   the member's own `.read`.
 - **Linked labels** (`display.label.via`): the label is joined only for a holder
   of the linked model's `.read` (`mayReadLinkedLabel`); filtering or sorting by
-  it is a 403. A public base publishes its label.
+  it is a 403, also in an MCP list and the assistant's read
+  (`toolMayReadLinkedLabel`). A public base publishes its label.
 - **Feeds**: `_changes` / `_events` ask sign-in alone, then serve the tables
   `changeFeedReadAccess` opens (`agents/change-feed.md`).
 - **MCP**: every tool, decided by `assertToolPermission` before any lookup:
   `.read` for list, get and read-effect custom tools, `<collection>.create`,
   `.update` or `.delete` for those writes, and `<collection>.<methodName>` (the
   declared case, or the `operationPermissions` alias) for any other custom tool.
-  A create through an STI base also needs the subtype's `.create`; an update or
-  delete also needs the permission of the loaded row's own type. `createTask`
-  asks the same before it stores a task. `api.public: true` stays open.
+  A create through an STI base also needs the subtype's `.create`; an update,
+  delete or item action also needs the permission of the loaded row's own type.
+  An action asks for the alias that type declares, on a SvelteKit item action
+  route too. `createTask` asks the same before it stores a task, and a task
+  server asks again before it answers for, resumes or cancels one
+  (`MCPGenerator.mayAccessTask`; emitted servers do it themselves). `api.public: true` stays open.
   In process the caller's grants are `MCPContext.permissions`; absent means none.
   A host whose only caller is its operator passes `trustedOperator: true`.
   Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own

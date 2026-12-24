@@ -59,15 +59,22 @@ import {
   assertCreateInput,
   assertCreateTargetSurface,
   assertQueryAccess,
+  createForRequest,
+  customActionPermission,
   fieldTypeToJsonSchema,
+  foreignRowModel,
   isCreateOpenOnSurface,
+  mayUpdateMatchedRow,
+  modelRoutePolicy,
   ObjectRegistry,
   type PublicJsonOptions,
   prepareWriteInput,
   type SmrtClassOptions,
   type SmrtObject,
+  toolMayReadLinkedLabel,
   toPublicResultValue,
   ValidationError,
+  writeReceipt,
 } from '@happyvertical/smrt-core';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import {
@@ -667,6 +674,117 @@ function registryKeyFor(tool: ManifestTool): string {
   return tool.qualifiedName ?? tool.className;
 }
 
+/** Whether the principal holds `action` on a model's own collection. */
+async function holdsOperation(
+  run: PrincipalRun,
+  model: string,
+  action: string,
+): Promise<boolean> {
+  try {
+    await run.assertOperation(
+      modelRoutePolicy(model).permissionCollection,
+      action,
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof OperationPermissionError) return false;
+    throw error;
+  }
+}
+
+/**
+ * Refuse a write on a row of a subtype of the tool's model without the
+ * subtype's own permission for it (the tool's own is asked before the lookup).
+ * A custom action asks for the alias the subtype declares.
+ */
+async function assertRowOperation(
+  run: PrincipalRun,
+  tool: ManifestTool,
+  row: object,
+): Promise<void> {
+  const own = foreignRowModel(row, registryKeyFor(tool));
+  if (own === undefined) return;
+  // A row whose own model cannot be resolved is never decided by the base's.
+  if (own === null) throw new PrincipalToolNotAllowedError(tool.slug);
+  await run.assertOperation(
+    modelRoutePolicy(own).permissionCollection,
+    tool.action === 'update' || tool.action === 'delete'
+      ? tool.action
+      : customActionPermission(own, tool.action),
+  );
+}
+
+/** Whether the principal may read rows of `model`, or anyone may. */
+async function mayReadModel(run: PrincipalRun, model: string) {
+  return (
+    modelRoutePolicy(model).publicAccess !== false ||
+    (await holdsOperation(run, model, 'read'))
+  );
+}
+
+/**
+ * The stored types a read of `model` answers this principal with, or
+ * `undefined` for all of them: a subtype's row needs the subtype's own read
+ * permission, as it does through every generated route and tool.
+ */
+async function readableTypes(
+  run: PrincipalRun,
+  model: string,
+): Promise<string[] | undefined> {
+  if (ObjectRegistry.getTableStrategy(model) !== 'sti') return undefined;
+  const members = ObjectRegistry.getDescendants(model);
+  const types = [ObjectRegistry.getClass(model)?.qualifiedName ?? model];
+  for (const member of members) {
+    if (await mayReadModel(run, member)) types.push(member);
+  }
+  return types.length > members.length ? undefined : types;
+}
+
+/**
+ * `where`, held to `types`; the caller's own list of types stays in force.
+ * `undefined` when no type is left to read.
+ */
+function scopeToTypes(
+  where: Record<string, unknown>,
+  types: string[] | undefined,
+): Record<string, unknown> | undefined {
+  if (!types) return where;
+  const key = '_meta_type in';
+  const asked = where[key];
+  const left = Array.isArray(asked)
+    ? types.filter((type) => asked.includes(type))
+    : types;
+  return left.length > 0 ? { ...where, [key]: left } : undefined;
+}
+
+/**
+ * Whether the principal may read a row a write names: the read permission of
+ * the tool's model and of the row's own type, unless their reads are public.
+ */
+async function mayReadWrittenRow(
+  run: PrincipalRun,
+  model: string,
+  row: object,
+): Promise<boolean> {
+  const own = foreignRowModel(row, model);
+  if (own === null) return false;
+  return (
+    (await mayReadModel(run, model)) && (!own || (await mayReadModel(run, own)))
+  );
+}
+
+/** A write's answer: the row for its reader, else a receipt of what was sent. */
+async function writeObservation(
+  run: PrincipalRun,
+  model: string,
+  row: object,
+  sent: Record<string, unknown>,
+): Promise<unknown> {
+  return (await mayReadWrittenRow(run, model, row))
+    ? itemToObservation(row, run)
+    : writeReceipt(row as SmrtObject, sent, { permissions: run.permissions });
+}
+
 /**
  * Resolve the generated CRUD write policy for a manifest tool.
  *
@@ -1059,6 +1177,12 @@ export async function invokeManifestTool(
       target,
       ASSISTANT_CREATE_SURFACE,
     );
+    if (target.collectionName !== registryKeyFor(tool)) {
+      await run.assertOperation(
+        modelRoutePolicy(target.collectionName).permissionCollection,
+        'create',
+      );
+    }
   }
   const collection = await ObjectRegistry.getCollection(
     target?.collectionName ?? registryKeyFor(tool),
@@ -1069,9 +1193,18 @@ export async function invokeManifestTool(
     case 'read': {
       assertReadArguments(tool.slug, args);
       const id = typeof args.id === 'string' ? args.id : undefined;
+      // A label that is a field of a linked record is joined only for a reader
+      // of that record's model, who alone may filter by it.
+      const displayLabel = await toolMayReadLinkedLabel({
+        model: registryKeyFor(tool),
+        permissions: run.permissions ?? [],
+        where: id ? undefined : args.where,
+      });
       if (id) {
-        const item = await collection.get(id, { displayLabel: true });
-        return item
+        const item = await collection.get(id, { displayLabel });
+        const own = item && foreignRowModel(item, registryKeyFor(tool));
+        const readable = own ? await mayReadModel(run, own) : own !== null;
+        return item && readable
           ? itemToObservation(
               item,
               run,
@@ -1087,9 +1220,14 @@ export async function invokeManifestTool(
         { where: args.where },
         { permissions: run.permissions },
       );
+      const where = scopeToTypes(
+        asRecord(args.where),
+        await readableTypes(run, registryKeyFor(tool)),
+      );
+      if (!where) return [];
       const items = await collection.list({
-        displayLabel: true,
-        where: asRecord(args.where),
+        displayLabel,
+        where,
         limit: typeof args.limit === 'number' ? args.limit : 50,
         offset: typeof args.offset === 'number' ? args.offset : 0,
       });
@@ -1102,11 +1240,17 @@ export async function invokeManifestTool(
       const createData = prepareWriteInput(createModel, target?.data ?? args);
       // Create input names declared fields and settable accessors only.
       assertCreateInput(createModel, createData, collection);
-      const item = (await collection.create(
-        createData,
+      const sent = structuredClone(createData);
+      const item = (await createForRequest(collection, createData, (row) =>
+        mayUpdateMatchedRow(
+          registryKeyFor(tool),
+          row,
+          ASSISTANT_CREATE_SURFACE,
+          (model) => holdsOperation(run, model, 'update'),
+        ),
       )) as unknown as OperableItem;
       await item.save();
-      return itemToObservation(item, run);
+      return writeObservation(run, registryKeyFor(tool), item, sent);
     }
     case 'update': {
       const { id, ...rest } = args;
@@ -1117,18 +1261,22 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       // A protected field is compared with the loaded row (unchanged is
       // accepted, changed refused), then arguments set declared fields and
       // settable accessors, nothing else: the rule REST and MCP apply.
-      applyUpdateInput(
-        item,
-        prepareWriteInput(registryKeyFor(tool), rest, item, {
-          permissions: run.permissions,
-        }),
+      const data = prepareWriteInput(
         registryKeyFor(tool),
+        rest,
+        item,
+        (await mayReadWrittenRow(run, registryKeyFor(tool), item)) && {
+          permissions: run.permissions,
+        },
       );
+      const sent = structuredClone(data);
+      applyUpdateInput(item, data, registryKeyFor(tool));
       await item.save();
-      return itemToObservation(item, run);
+      return writeObservation(run, registryKeyFor(tool), item, sent);
     }
     case 'delete': {
       const id = typeof args.id === 'string' ? args.id : undefined;
@@ -1139,6 +1287,7 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       await item.delete();
       return { success: true, id };
     }
@@ -1152,6 +1301,7 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       const method = (item as unknown as Record<string, unknown>)[tool.action];
       if (typeof method !== 'function') {
         throw new Error(

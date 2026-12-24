@@ -46,6 +46,7 @@ import type {
   RegisteredClass,
 } from '../registry/types.js';
 import { runToolInRequestTenancy } from '../request-actor';
+import { createForRequest, type MayReplaceRow } from '../request-create';
 import {
   applyUpdateInput,
   assertCreateInput,
@@ -114,7 +115,13 @@ import {
   type McpToolTarget,
   readOnlyToolNames,
 } from './mcp-tool-name.js';
-import { assertToolPermission, toolMayReadRow } from './read-access';
+import {
+  assertToolPermission,
+  toolMayReadLinkedLabel,
+  toolMayReadRow,
+  toolMayReplaceRow,
+} from './read-access';
+import { RequestPrincipalRefusal } from './request-principal';
 import {
   buildToolInputSchema,
   describeAction,
@@ -1378,6 +1385,7 @@ export class MCPGeneratorImpl {
       resolved.methodName,
       resolved.readOnly,
     );
+    await this.requireTaskRow(resolved);
     const task = await this.context.taskStore.createTask({
       objectType: resolved.objectType,
       objectId: resolved.objectId,
@@ -1391,6 +1399,81 @@ export class MCPGeneratorImpl {
       resultType: 'task',
       ...task,
     };
+  }
+
+  /**
+   * Whether the caller holds, now, what starting a stored task needs: the
+   * permission of the tool that runs it, and that of the row's own model. A
+   * task server asks before it answers for, resumes or cancels the task. A
+   * task whose row is gone is decided by the tool's permission alone.
+   *
+   * @param toolName - The generated tool for the class and method the task runs
+   * @param objectId - The id of the row it runs on
+   */
+  async mayAccessTask(toolName: string, objectId: string): Promise<boolean> {
+    const tool = (await this.generateTools()).find(
+      (candidate) => candidate.name === toolName,
+    );
+    const owner = tool && this.toolClass(tool);
+    if (!owner) return false;
+    const task = {
+      objectId,
+      objectName: owner.key,
+      methodName: await this.permissionActionOf(
+        owner.key,
+        this.toolTarget(tool).action,
+      ),
+      readOnly: tool.annotations?.readOnlyHint === true,
+    };
+    try {
+      this.requireToolPermission(
+        task.objectName,
+        task.methodName,
+        task.readOnly,
+      );
+      await this.requireTaskRow(task, true);
+      return true;
+    } catch (error) {
+      if (error instanceof RequestPrincipalRefusal) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * Decide a task for the row it runs on, as the tool's direct call does.
+   * Only a row of a subtype is decided again, so only a model with one loads
+   * its row here.
+   *
+   * @param stored - The task exists already: its row is looked up whether or
+   *   not the caller may read it, and may be gone
+   */
+  private async requireTaskRow(
+    task: {
+      objectId: string;
+      objectName: string;
+      methodName: string;
+      readOnly: boolean;
+    },
+    stored = false,
+  ): Promise<void> {
+    const { objectName, methodName, readOnly } = task;
+    if (!this.toolPermissions()) return;
+    if (ObjectRegistry.getDescendants(objectName).length === 0) return;
+    const classInfo = ObjectRegistry.getClass(objectName);
+    if (!classInfo) throw new Error('Object not found');
+    const collection = await this.getCollection(objectName, classInfo);
+    const row = await this.inToolTenancy(
+      objectName,
+      methodName,
+      readOnly,
+      () => collection.get(task.objectId),
+      !stored,
+    );
+    if (!row) {
+      if (stored) return;
+      throw new Error('Object not found');
+    }
+    this.requireToolPermission(objectName, methodName, readOnly, row);
   }
 
   private async resolveTaskAction(
@@ -1640,7 +1723,7 @@ export class MCPGeneratorImpl {
   /**
    * A tool needs the permission the model's routes need
    * (`assertToolPermission`), decided before any lookup, and again for the
-   * `row` an update or delete loaded.
+   * `row` an update, delete or item action loaded.
    */
   private requireToolPermission(
     objectName: string | undefined,
@@ -1696,6 +1779,20 @@ export class MCPGeneratorImpl {
       : writeReceipt(row, sent, this.getPublicJsonOptions());
   }
 
+  /**
+   * Whether the caller of a create may replace the stored row it matched, asked
+   * as an update of that row through the same model. The trusted operator's
+   * create is an in-process one.
+   */
+  private replaceDecisionOf(
+    model: string | undefined,
+  ): MayReplaceRow | undefined {
+    const permissions = this.toolPermissions();
+    if (!permissions) return undefined;
+    return (row) =>
+      model ? toolMayReplaceRow({ model, row, permissions }) : false;
+  }
+
   private async executeAction(
     collection: SmrtCollection<SmrtObject>,
     action: string,
@@ -1739,13 +1836,33 @@ export class MCPGeneratorImpl {
     // tenant-scoped model refuses a call with neither; the bound decision
     // holds every collection call of the tool.
     const run = () =>
-      this.runAction(targetCollection, action, args, targetObjectName);
-    if (!targetObjectName) return run();
+      this.runAction(
+        targetCollection,
+        action,
+        args,
+        targetObjectName,
+        objectName,
+        readOnly,
+      );
+    return targetObjectName
+      ? this.inToolTenancy(targetObjectName, action, readOnly, run)
+      : run();
+  }
+
+  /** Run `fn` in the request tenancy of a tool on `model` (#5375). */
+  private inToolTenancy<T>(
+    model: string,
+    action: string,
+    readOnly: boolean,
+    fn: () => Promise<T>,
+    /** Leave out the rows of subtypes the caller may not read. */
+    asReader = true,
+  ): Promise<T> {
+    const permissions = asReader ? this.toolPermissions() : undefined;
     const modelScope = this.resolveClassScope(ObjectRegistry.getAllClasses());
-    const permissions = this.toolPermissions();
     return runToolInRequestTenancy(
       {
-        model: targetObjectName,
+        model,
         action,
         principal: {
           tenantId: this.context.tenantId,
@@ -1765,7 +1882,7 @@ export class MCPGeneratorImpl {
             }
           : {}),
       },
-      run,
+      fn,
     );
   }
 
@@ -1872,6 +1989,10 @@ export class MCPGeneratorImpl {
     action: string,
     args: ToolArgs,
     objectName?: string,
+    /** The tool's own model, when `objectName` is a subtype it creates. */
+    routeModel?: string,
+    /** The tool declares the effect `read`. */
+    readOnly = false,
   ): Promise<unknown> {
     switch (action) {
       case 'list': {
@@ -1896,6 +2017,14 @@ export class MCPGeneratorImpl {
           { where: args.where, orderBy: args.orderBy },
           this.getPublicJsonOptions(),
         );
+        if (objectName) {
+          await toolMayReadLinkedLabel({
+            model: objectName,
+            permissions: this.toolPermissions(),
+            where: args.where,
+            orderBy: args.orderBy,
+          });
+        }
 
         if (args.where) {
           listOptions.where = args.where as (typeof listOptions)['where'];
@@ -1959,13 +2088,15 @@ export class MCPGeneratorImpl {
           createData.owner_id = this.context.user.id;
         }
 
-        // The writable-policy output is a dynamically-shaped record of caller
-        // data; cast to the collection's create input at this boundary.
-        const newItem = await collection.create(
-          createData as Parameters<typeof collection.create>[0],
+        const newItem = await createForRequest(
+          collection,
+          createData,
+          this.replaceDecisionOf(routeModel ?? objectName),
         );
 
-        return this.toWriteResult(newItem, sent, objectName);
+        // The row's own model is asked too: a subtype created through its base
+        // is answered to a reader of both.
+        return this.toWriteResult(newItem, sent, routeModel ?? objectName);
       }
 
       case 'update': {
@@ -2039,6 +2170,7 @@ export class MCPGeneratorImpl {
           action,
           args,
           objectName,
+          readOnly,
         );
         return this.toPublicData(result);
       }
@@ -2099,6 +2231,7 @@ export class MCPGeneratorImpl {
     action: string,
     args: ToolArgs,
     objectName?: string,
+    readOnly = false,
   ): Promise<unknown> {
     // The row a custom action runs on is named by a string id, like every
     // other tool's.
@@ -2135,6 +2268,7 @@ export class MCPGeneratorImpl {
         if (!object) {
           throw new Error('Object not found');
         }
+        this.requireToolPermission(objectName, methodName, readOnly, object);
 
         // Custom action names are resolved dynamically, so index the instance
         // through a record view and narrow the value to a callable after the
@@ -2207,7 +2341,12 @@ export class MCPGeneratorImpl {
         }
       }
     } catch (error) {
-      if (error instanceof CustomActionFailureError) throw error;
+      if (
+        error instanceof CustomActionFailureError ||
+        error instanceof RequestPrincipalRefusal
+      ) {
+        throw error;
+      }
       throw new Error(
         `Failed to execute custom action '${action}': ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
@@ -2635,6 +2774,8 @@ ${indent}  const offset = args.offset ?? 0;
 ${indent}  const where = args.where ?? {};
 ${indent}  // A filter may name only fields the configured permissions may read.
 ${indent}  assertQueryAccess(${JSON.stringify(lookup)}, { where: args.where }, PUBLIC_JSON_OPTIONS);
+${indent}  // Nor a linked record's field without that model's read permission.
+${indent}  await toolMayReadLinkedLabel({ model: ${JSON.stringify(lookup)}, permissions: MCP_PERMISSIONS, where: args.where });
 
 ${indent}  const collection = await ObjectRegistry.getCollection(${JSON.stringify(lookup)}, {
 ${indent}    persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
@@ -2677,7 +2818,7 @@ ${indent}  const createData = prepareWriteInput(targetObjectName, data);
 ${indent}  // Create input names declared fields and settable accessors only.
 ${indent}  assertCreateInput(targetObjectName, createData, collection);
 ${indent}  const sent = structuredClone(createData);
-${indent}  const newItem = await collection.create(createData);
+${indent}  const newItem = await createForRequest(collection, createData, replaceDecisionOf(${JSON.stringify(lookup)}));
 
 ${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, newItem, sent));
 ${indent}}`;
@@ -2798,7 +2939,12 @@ ${indent}    throw new Error(${JSON.stringify(
                   ? 'Object not found'
                   : 'Custom action target not found',
               )});
-${indent}  }
+${indent}  }${
+                metadata.scope === 'item'
+                  ? `
+${indent}  requireToolPermission('${tool.name}', ${JSON.stringify(registeredName)}, ${JSON.stringify(action)}, target);`
+                  : ''
+              }
 
 ${indent}  const actionMethod = target[${JSON.stringify(methodName)}];
 ${indent}  if (typeof actionMethod !== 'function') {
@@ -2865,7 +3011,7 @@ import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { assertToolPermission, runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `
@@ -2944,8 +3090,15 @@ function requirePermission(model: string, action: string, readOnly = false, row?
   if (!MCP_PERMISSIONS) return;
   assertToolPermission({ model, action, readOnly, permissions: MCP_PERMISSIONS, ...(row ? { row } : {}) });
 }
-function requireToolPermission(name: string, model: string, action: string): void {
-  requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name));
+function requireToolPermission(name: string, model: string, action: string, row?: object): void {
+  requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name), row);
+}
+
+// A create that matches a stored row replaces it only for a caller who may also
+// update that row. Unset permissions are the trusted operator's.
+function replaceDecisionOf(model: string) {
+  const permissions = MCP_PERMISSIONS;
+  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions }));
 }
 
 // A create or update answers the stored row only to a caller who may read it,

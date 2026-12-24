@@ -233,6 +233,17 @@ export class McpTaskStore {
     return { binding, inputRequests };
   }
 
+  /**
+   * What a stored task runs, for a server to decide again whether its caller
+   * may. Answers only for this store's principal, as {@link getTask} does.
+   */
+  async getTaskOrigin(
+    taskId: string,
+  ): Promise<{ objectType: string; objectId: string; method: string }> {
+    const { objectType, objectId, method } = await this.findTaskJob(taskId);
+    return { objectType, objectId: objectId ?? '', method };
+  }
+
   /** Get a task only when it belongs to this store's principal. */
   async getTask(taskId: string): Promise<McpTask> {
     const job = await this.findTaskJob(taskId);

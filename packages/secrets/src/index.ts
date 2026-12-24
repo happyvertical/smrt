@@ -76,6 +76,16 @@ export {
 } from './collections/SecretCollection.js';
 export { TenantKeyCollection } from './collections/TenantKeyCollection.js';
 
+// Maintenance operations (not exposed through API, MCP, CLI or agent tools)
+export {
+  AmkReplacementError,
+  type AmkReplacementReport,
+  type AmkRowCounts,
+  type AmkTableCounts,
+  type AmkWrappedTable,
+  type ReplaceApplicationMasterKeyOptions,
+  replaceApplicationMasterKey,
+} from './maintenance/replaceApplicationMasterKey.js';
 // Models
 export {
   Secret,

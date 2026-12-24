@@ -122,6 +122,21 @@ class HostActivity : Activity() {
         state.putString(STATE_TARGET, pendingTarget)
     }
 
+    /**
+     * Still visible here, which is when Android allows it: by `onStop` the app
+     * may count as in the background.
+     */
+    override fun onPause() {
+        super.onPause()
+        if (!isFinishing) tellServer(ServerService.ACTION_AWAY)
+    }
+
+    /** Every time: this activity may be new while the service is not. */
+    override fun onResume() {
+        super.onResume()
+        tellServer(ServerService.ACTION_BACK)
+    }
+
     override fun onStop() {
         super.onStop()
         CookieManager.getInstance().flush()
@@ -154,6 +169,16 @@ class HostActivity : Activity() {
     private fun disconnect() {
         if (bound) unbindService(connection)
         bound = false
+    }
+
+    /** Commands, unlike messages, arrive in the order they were sent. */
+    private fun tellServer(action: String) {
+        if (!bound) return
+        try {
+            startService(Intent(this, ServerService::class.java).setAction(action))
+        } catch (_: IllegalStateException) {
+            // Android already counts the app as in the background.
+        }
     }
 
     /** Count one failure; a long healthy run before it clears earlier ones. */

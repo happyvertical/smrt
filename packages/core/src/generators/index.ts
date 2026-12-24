@@ -140,7 +140,9 @@ export {
   assertToolPermission,
   changeFeedReadAccess,
   mayReadLinkedLabel,
+  toolMayReadLinkedLabel,
   toolMayReadRow,
+  toolMayReplaceRow,
 } from './read-access';
 // Request metering sink shared by REST and generated SvelteKit routes (#5199)
 export {
@@ -154,8 +156,10 @@ export {
 } from './request-metering';
 // The typed 403/401 a write refusal is thrown as (answered as a typed error).
 export {
+  customActionPermission,
   modelRoutePolicy,
   RequestPrincipalRefusal,
+  readActionPermission,
 } from './request-principal';
 export type {
   APIConfig,

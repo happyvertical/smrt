@@ -22,8 +22,10 @@ import { crossPackageRef, field } from '../decorators/index.js';
 import { setDispatchTenantResolver } from '../dispatch/tenant-resolver.js';
 import { mayReadLinkedLabel } from '../generators/read-access.js';
 import {
+  customActionPermission,
   modelRoutePolicy,
   RequestPrincipalRefusal,
+  readActionPermission,
 } from '../generators/request-principal.js';
 import {
   apiPrincipalFromLocals,
@@ -363,6 +365,9 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const modelRoutePolicy = (model) => globalThis.__smrtGeneratedRequestHelpers.modelRoutePolicy(model);',
       // This fixture loads plain-object rows, which no model owns; the real helper refuses a row it cannot resolve (fails closed), so only they are treated as the route's own.
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
+      // The fixture collections are fakes with no stored row to match; the real rule is tested over a database in `create-replace-permission.test.ts`.
+      'export const customActionPermission = (...args) => globalThis.__smrtGeneratedRequestHelpers.customActionPermission(...args); export const readActionPermission = (...args) => globalThis.__smrtGeneratedRequestHelpers.readActionPermission(...args);',
+      'export const createForRequest = (collection, data) => collection.create(data); export const mayUpdateMatchedRow = async () => false;',
       'export const writeReceipt = (...args) => globalThis.__smrtGeneratedRequestHelpers.writeReceipt(...args);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',
@@ -453,6 +458,8 @@ describe('generated SvelteKit helper runtime', () => {
       mayReadLinkedLabel,
       stripTenantFilters,
       modelRoutePolicy,
+      customActionPermission,
+      readActionPermission,
       foreignRowModel,
       writeReceipt,
       RequestPrincipalRefusal,
@@ -2606,7 +2613,7 @@ describe('generated SvelteKit helper runtime', () => {
       // a mocked factory. It must construct and initialize against this DB.
       writeFileSync(
         join(projectRoot, 'node_modules/@happyvertical/smrt-core/index.js'),
-        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
+        `export const { apiPrincipalFromLocals, authorize, enforceRouteLimits, meterRequest, refusalOfStatus, stripTenantFilters, modelRoutePolicy, customActionPermission, readActionPermission, foreignRowModel, RequestPrincipalRefusal, ObjectRegistry, isRuntimeModelEnabled, hasRuntimeExposureGate, createGeneratedCollectionAccess, normalizeCustomActionFailure, normalizeTypedHttpError, reportUnexpectedHttpError, canonicalReadRepresentation, computeTableVersionEtag, getTableVersion, ifNoneMatchHasConcreteMatch, ifNoneMatchSatisfied, parseRestListWhere, applyWhereScope, resolveAnonymousTenantReadScope, scopeTenantReadOptions, publicSerializerOf, toPublicJSONProjection, toPublicJSONValue, assertQueryAccess, assertCreateTargetSurface, assertCreateInput, isTenantScopedModel, enterRequestTenantContext, getRequestTenantContext, resolveTenantEtagDiscriminator, enterRequestTenancy, tenancyReadScope, scopeActionOptions, boundTenancyCacheScoped, boundTenancyEtagDiscriminator, runInRequestTenancy, GUEST_MAX_LIST_LIMIT, guestPrincipalOf, isGuestOperationAllowed, isGuestAllowedOnRoute, guestCreateAdmission, guestReadThrottle, handleGuestCreate } = globalThis.__smrt4320Core;`,
       );
       const objectFilePath = join(projectRoot, 'src/lib/objects/Widget.ts');
       writeFileSync(

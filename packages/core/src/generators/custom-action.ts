@@ -114,6 +114,7 @@ export const FRAMEWORK_LIFECYCLE_METHOD_NAMES: ReadonlySet<string> = new Set([
   'hydrateWriteThrough',
   'getPendingWriteThroughFields',
   'requireInsertOnSave',
+  'requireReplaceDecisionOnSave',
   'withTransaction',
   // `evaluate()` is a framework decision-provider operation. Unlike the
   // established overridable AI helpers above, exposing it would let generated
