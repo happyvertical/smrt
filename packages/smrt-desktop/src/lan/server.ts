@@ -165,7 +165,8 @@ export async function startLanServer(
       headersTimeout: 15_000,
       // Pages upload files, and a phone away from home can be slow.
       requestTimeout: pages.length > 0 ? 15 * 60_000 : 60_000,
-      keepAliveTimeout: 5_000,
+      // A page asks for many files; through a relay each connection is slow.
+      keepAliveTimeout: pages.length > 0 ? 30_000 : 5_000,
       maxHeaderSize: 16_384,
     },
     (request, response) => {
