@@ -1,5 +1,15 @@
 # @happyvertical/smrt-profiles
 
+## 0.80.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.9
+  - @happyvertical/smrt-assets@0.80.9
+  - @happyvertical/smrt-prompts@0.80.9
+  - @happyvertical/smrt-tenancy@0.80.9
+
 ## 0.80.8
 
 ### Patch Changes
