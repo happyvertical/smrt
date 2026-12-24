@@ -1394,7 +1394,7 @@ const phones = await createPhoneAccess({
 | `/` | the home page only, and its data request |
 | `/m/` | everything below `/m`, but not `/m` itself |
 
-There is no way to exclude something below a listed prefix: list the parts
+The phone app opens `/` first, so a list for it needs `/`. There is no way to exclude something below a listed prefix: list the parts
 instead. A path must arrive in its plain spelling and exact case. Encoded
 separators, dots and ordinary letters, also encoded twice, double slashes and
 backslashes are a 404. An entry that reaches a route which trusts this computer

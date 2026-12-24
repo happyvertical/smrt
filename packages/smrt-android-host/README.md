@@ -95,7 +95,8 @@ the credential and shows the pages to the app's WebView at `127.0.0.1`.
   out. No page or answer contains it.
 - A request can only go to the paired computer. There is no way to name another
   destination, `CONNECT` and upgrades are refused, and an added content policy
-  lets pages send data to their own address only.
+  lets pages load from and send to their own address only. A picture from
+  another site is therefore not shown.
 - Pairing and phone session routes (`/api/mobile/`) are refused to pages.
 
 Scanning uses CameraX (Apache 2.0) and ML Kit barcode scanning, as `smrt-android`

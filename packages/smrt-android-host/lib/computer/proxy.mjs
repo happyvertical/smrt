@@ -58,12 +58,12 @@ const RESPONSE_DROPPED = new Set([
 ]);
 
 /**
- * Added to the page's own policy, so it can only tighten it. A page talks to
- * this origin only; `http:` is left out, so it cannot load from another port
- * of the phone, which would receive this origin's cookie.
+ * Added to the page's own policy, so it can only tighten it. A page loads from
+ * and sends to this origin only: another site could be told the owner's data in
+ * an image address, and another port of the phone would get this cookie.
  */
 const POLICY = [
-  "default-src 'self' https: data: blob: 'unsafe-inline' 'unsafe-eval'",
+  "default-src 'self' data: blob: 'unsafe-inline' 'unsafe-eval'",
   "connect-src 'self' data: blob:",
   "worker-src 'self' blob:",
   "form-action 'self'",

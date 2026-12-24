@@ -140,6 +140,8 @@ describe('phone pages', () => {
     await send(access, '/m/Chore', { ...phone.headers, cookie: 'sid=owner' });
     expect(seen[0]?.headers).not.toHaveProperty('cookie');
     expect(seen[0]?.headers).not.toHaveProperty('authorization');
+    const raw = JSON.stringify([seen[0]?.rawHeaders, seen[0]?.headersDistinct]);
+    expect(raw).not.toMatch(/smrt_phone|Bearer|sid=owner/);
     expect(seen[0]?.headers.origin).toBe(ORIGIN);
     expect(seen[0]?.socket.remoteAddress).not.toMatch(/127\.|::1/);
   });

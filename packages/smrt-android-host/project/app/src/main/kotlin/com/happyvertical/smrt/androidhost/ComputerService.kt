@@ -14,6 +14,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import org.json.JSONObject
 
@@ -52,6 +53,7 @@ class ComputerService : NodeService() {
 
     override fun onReady(origin: String) {
         Control.origin = origin
+        Control.tellVisible()
         watchNetwork()
         var revision = 0
         while (true) {
@@ -93,7 +95,8 @@ class ComputerService : NodeService() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Control.post(if (intent?.action == ACTION_AWAY) "away" else "active")
+        Control.visible = intent?.action != ACTION_AWAY
+        Control.tellVisible()
         return super.onStartCommand(intent, flags, startId)
     }
 
@@ -116,6 +119,10 @@ class ComputerService : NodeService() {
         val secret = randomSecret()
         @Volatile var origin: String? = null
         @Volatile var state: Bundle? = null
+        @Volatile var visible = true
+
+        /** One at a time: a late "away" would stop the checks of a page on screen. */
+        private val inOrder = Executors.newSingleThreadExecutor()
 
         fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
             val home = origin ?: throw IOException("not ready")
@@ -135,9 +142,11 @@ class ComputerService : NodeService() {
             }
         }
 
+        fun tellVisible() = post(if (visible) "active" else "away")
+
         fun post(path: String) {
             if (origin == null) return
-            thread(name = path) {
+            inOrder.execute {
                 runCatching { call("POST", path) }.onFailure { Log.w(TAG, "$path failed", it) }
             }
         }

@@ -72,6 +72,7 @@ abstract class NodeService : Service() {
         Handler(Looper.getMainLooper()) { message ->
             when (message.what) {
                 MSG_WATCH -> watch(message.replyTo)
+                MSG_UNWATCH -> Server.clients -= message.replyTo
                 MSG_SAVE -> Server.save(this, message.data, message.replyTo)
                 else -> onMessage(message)
             }
@@ -146,7 +147,7 @@ abstract class NodeService : Service() {
 
     private fun watch(client: Messenger?) {
         if (client == null) return
-        Server.clients += client
+        if (client !in Server.clients) Server.clients += client
         Server.current?.let { Server.send(client, it) }
         onWatch(client)
         Server.start(this)
@@ -310,6 +311,7 @@ abstract class NodeService : Service() {
         const val MSG_NO_SPACE = 4
         const val MSG_SAVE = 5
         const val MSG_SAVED = 6
+        const val MSG_UNWATCH = 7
         const val KEY_ORIGIN = "origin"
         const val KEY_SIGN_IN = "signIn"
         const val KEY_PATH = "path"

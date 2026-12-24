@@ -72,6 +72,8 @@ open class HostActivity : Activity() {
 
     protected val replies = Messenger(
         Handler(Looper.getMainLooper()) { reply ->
+            // The service may live on, and so may an answer on its way.
+            if (isDestroyed) return@Handler true
             when (reply.what) {
                 NodeService.MSG_UNPACKING -> showProgress(R.string.unpacking)
                 NodeService.MSG_READY -> open(reply.data)
@@ -175,6 +177,12 @@ open class HostActivity : Activity() {
     }
 
     private fun disconnect() {
+        try {
+            server?.send(Message.obtain(null, NodeService.MSG_UNWATCH).also { it.replyTo = replies })
+        } catch (_: RemoteException) {
+            // It died already.
+        }
+        server = null
         if (bound) unbindService(connection)
         bound = false
     }

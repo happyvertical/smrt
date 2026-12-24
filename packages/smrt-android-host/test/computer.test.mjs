@@ -542,6 +542,7 @@ describe('the proxy', () => {
     // The page's own policy stays, and ours is added.
     assert.match(home.headers['content-security-policy'], /^script-src 'self' 'nonce-a', default-src /);
     assert.match(home.headers['content-security-policy'], /connect-src 'self'/);
+    assert.doesNotMatch(home.headers['content-security-policy'], /https?:/);
     const { headers } = app.seen.at(-1);
     assert.ok(!('x-forwarded-for' in headers) && !('cookie' in headers));
     assert.equal(headers.authorization, undefined);

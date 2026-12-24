@@ -106,7 +106,12 @@ export function isPhonePage(
     }
     const page = entry === '/' ? '' : entry;
     return (
-      path === entry || PAGE_REQUESTS.some((suffix) => path === page + suffix)
+      path === entry ||
+      PAGE_REQUESTS.some(
+        (suffix) =>
+          // SvelteKit asks for `/a.html__data.json`, without a slash.
+          path === page + (page.endsWith('.html') ? suffix.slice(1) : suffix),
+      )
     );
   });
 }

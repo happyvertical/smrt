@@ -111,6 +111,15 @@ function hideLoopbackPeer(request: IncomingMessage): void {
   });
 }
 
+/**
+ * Node also keeps the headers as sent, and makes `headersDistinct` from those.
+ * It counts them itself, so the values go and the entries stay.
+ */
+function blankRawCredentials(raw: string[]): void {
+  for (let i = 0; i < raw.length; i += 2)
+    if (/^(?:authorization|cookie)$/i.test(raw[i] ?? '')) raw[i + 1] = '';
+}
+
 export function createLanGate(options: LanGateOptions): LanGate {
   const { devices, pairing } = options;
   const active = new Map<string, Set<ServerResponse>>();
@@ -204,6 +213,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
       // neither its credential nor a session cookie sent along with it.
       delete request.headers.authorization;
       delete request.headers.cookie;
+      blankRawCredentials(request.rawHeaders);
       // SvelteKit refuses uploads and requests without a content type unless
       // `Origin` is the app's own, to stop a web page from using the cookies
       // of a browser. Here there are none and the credential was sent on
