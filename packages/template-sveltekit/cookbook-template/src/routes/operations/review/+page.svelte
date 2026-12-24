@@ -123,7 +123,7 @@ const paged = (state: NativePageState) => state.more || state.page > 1 || !!stat
         <h2>{t(M['cookbook.native.setup_records'])}</h2>
         {#if noProducts}<p>{t(M['cookbook.native.missing_products'])}</p>{/if}
         <div class="actions">
-          {#each data.setupLinks as link, index (link.href)}
+          {#each data.phonePages ? [] : data.setupLinks as link, index (link.href)}
             <Button href={link.href} variant={noProducts && !noLocations && index === 0 ? 'primary' : 'secondary'}>{link.title}</Button>
           {/each}
           {#if data.customers}<Button href="/m/commerce/Customer" variant="secondary">{t(M['cookbook.native.customers'])}</Button>{/if}

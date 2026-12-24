@@ -32,6 +32,7 @@ import {
   parsePhoneAccessChanges,
   parseRestoreChoice,
   phoneAccessMcpTools,
+  presentPhoneSession,
   type RestoreChoice,
   RestoreRefused,
   refusePhoneSession,
@@ -138,6 +139,47 @@ const restoreDetails = (choice: RestoreChoice) =>
     { label: 'Now', value: 'Everything in the app is replaced' },
   ] satisfies { label: string; value: string }[];
 
+/**
+ * What a paired phone may open besides `/api/mobile/`; anything else is a 404
+ * before the app runs. Left out: first setup, settings, AI accounts, backup,
+ * phone access, workbook and document intake, dictation and changes to the
+ * catalog (`/operations/setup/`). A path here needs `ownerOf`-style checks only
+ * if it must stay on this computer: a phone acts as the owner.
+ */
+export function cookbookPhonePages(
+  recipes: readonly string[],
+): readonly string[] {
+  return [
+    '/_app/immutable/',
+    '/_app/version.json',
+    '/_app/env.js',
+    '/favicon.svg',
+    '/',
+    '/s/',
+    '/m/',
+    '/attention',
+    '/approvals',
+    '/waiting',
+    '/operations',
+    '/operations/review',
+    '/reports',
+    '/reports/',
+    '/historical-sales',
+    '/historical-sales/',
+    '/help',
+    '/help/',
+    '/api/cookbook/preferences',
+    '/api/assistant/',
+    // Never a prefix of `/operations/setup/` or `/api/recipes/setup`.
+    ...recipes
+      .filter((id) => !['setup', 'review', 'approval'].includes(id))
+      .flatMap((id) => [
+        `/operations/${encodeURIComponent(id)}/`,
+        `/api/recipes/${encodeURIComponent(id)}/`,
+      ]),
+  ];
+}
+
 export type CookbookLocalServices = ReturnType<
   typeof createCookbookLocalServices
 >;
@@ -147,6 +189,8 @@ export function createCookbookLocalServices(options: {
   runtime: SmrtSvelteKitRuntime;
   /** Where the runtime was told its data is, if it was told. */
   dataDirectory?: string;
+  /** The app's recipes, once it is ready. */
+  recipes(): Promise<readonly string[]>;
 }) {
   const { runtime } = options;
   registerBackupPermissions();
@@ -182,10 +226,13 @@ export function createCookbookLocalServices(options: {
         ? () => void process.emit('SIGTERM', 'SIGTERM')
         : undefined,
   });
+  const pages = async () => cookbookPhonePages(await options.recipes());
   const phones = bindPhoneAccess({
     admit: local,
     dataRoot: async () => (await runtime.localRuntime()).paths.root,
     sessions: () => createPhoneSessions(database),
+    pages,
+    place,
   });
   const phoneRoute = createPhoneRoute(database);
 
@@ -282,7 +329,7 @@ export function createCookbookLocalServices(options: {
      * this computer must restore first.
      */
     async refuse(event: RequestEvent): Promise<Response | undefined> {
-      if (isPhoneSessionCookie(event.locals)) return refusePhoneSession();
+      if (await isPhoneSessionCookie(event)) return refusePhoneSession();
       if (
         ['GET', 'HEAD', 'OPTIONS'].includes(event.request.method) ||
         NOT_A_RECORD_WRITE.test(event.url.pathname)
@@ -301,6 +348,12 @@ export function createCookbookLocalServices(options: {
     },
     admitWrite: () => admitAppWrite(runtime),
     isPhone: isPhoneRequest,
+    /** Around the session step only; see `presentPhoneSession`. */
+    presentPhone: (event: RequestEvent) =>
+      presentPhoneSession(event, runtime.sessionCookie.name),
+    /** What a page on a phone may link to; null on this computer. */
+    phonePages: async (event: Pick<RequestEvent, 'platform'>) =>
+      (await isPhoneRequest(event)) ? pages() : null,
 
     // biome-ignore-start lint/style/useNamingConvention: SvelteKit HTTP method names.
     backup: {

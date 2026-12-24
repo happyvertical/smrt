@@ -15,18 +15,24 @@
     ((page.data ?? {}) as { attention?: { ok: boolean; count?: number } | null })
       .attention,
   );
+  /** Documents are taken in on the computer, not on a paired phone. */
+  const onPhone = $derived(!!(page.data as { phonePages?: unknown })?.phonePages);
   const count = $derived(attention?.ok ? (attention.count ?? 0) : 0);
   const label = $derived(t(M['cookbook.attention.nav_count'], { count }));
   const nav = $derived(
     attention
       ? [
           ...(shell.nav ?? []),
-          {
-            id: 'intake',
-            href: '/intake',
-            label: t(M['cookbook.intake.nav']),
-            icon: 'fileText',
-          },
+          ...(onPhone
+            ? []
+            : [
+                {
+                  id: 'intake',
+                  href: '/intake',
+                  label: t(M['cookbook.intake.nav']),
+                  icon: 'fileText',
+                },
+              ]),
           {
             id: 'attention',
             href: '/attention',

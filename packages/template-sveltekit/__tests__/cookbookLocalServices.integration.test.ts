@@ -7,20 +7,29 @@ import { type AddressInfo, createServer, Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import {
   admitVaultWrite,
   requireVaultRestore,
 } from '@happyvertical/smrt-app-runtime';
+import { signDeviceEntitlementSnapshot } from '@happyvertical/smrt-app-runtime/device-entitlements';
 import {
   backupMcpTools,
   phoneAccessMcpTools,
 } from '@happyvertical/smrt-cli/local-services';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
-import type { BackupState, FoundBackups } from '@happyvertical/smrt-types';
+import type {
+  BackupState,
+  FoundBackups,
+  PhoneAccessState,
+} from '@happyvertical/smrt-types';
 import { SessionService } from '@happyvertical/smrt-users';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { cookbookCandidates } from '../host/local-services.js';
+import {
+  cookbookCandidates,
+  cookbookPhonePages,
+} from '../host/local-services.js';
 import { PHONE_HANDLER_SLOT } from '../host/phone-handler-slot.js';
 import {
   type App,
@@ -348,6 +357,167 @@ it('connects to the product’s hosted service only when the owner enters a code
   } finally {
     asked.mockRestore();
   }
+});
+
+it('registers this computer with the service before the first pairing ticket', async () => {
+  const issuer = generateKeyPairSync('ed25519');
+  const service = 'https://service.example';
+  vi.stubEnv(
+    'SMRT_APP_SHELL_SERVICE_ACCOUNT',
+    JSON.stringify({
+      origin: service,
+      entitlementKeys: {
+        'key-1': issuer.publicKey
+          .export({ format: 'pem', type: 'spki' })
+          .toString(),
+      },
+    }),
+  );
+  // Nothing answers there, and it is on this computer.
+  vi.stubEnv('SMRT_APP_SHELL_RELAY_URL', 'wss://127.0.0.1:1/');
+  vi.stubEnv('SMRT_APP_SHELL_PHONE_PORT', String(await freePort()));
+  let holds = false;
+  const sent: string[] = [];
+  const asked = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input, init) => {
+      const { pathname } = new URL(String(input));
+      const headers = new Headers(init?.headers);
+      sent.push(`${init?.method ?? 'GET'} ${pathname}`);
+      if (pathname === '/account/v1/enrol')
+        return Response.json(
+          {
+            accountId: 'acct-a',
+            deviceId: JSON.parse(
+              Buffer.from(init?.body as Uint8Array).toString('utf8'),
+            ).deviceId,
+            vaultUrl: service,
+            entitlementKeyId: 'key-1',
+          },
+          { status: 201 },
+        );
+      if (pathname === '/account/v1/entitlements')
+        return Response.json(
+          signDeviceEntitlementSnapshot(
+            {
+              accountId: 'acct-a',
+              deviceId: headers.get('x-vault-device') as string,
+              featureKeys: ['remote.access'],
+              issuedAt: Date.now(),
+              expiresAt: Date.now() + 86_400_000,
+              keyId: 'key-1',
+            },
+            issuer.privateKey,
+          ),
+        );
+      if (pathname.startsWith('/account/v1/desktops/'))
+        return holds
+          ? Response.json({ error: 'desktop_unavailable' }, { status: 409 })
+          : Response.json({}, { status: 200 });
+      return Response.json({ error: 'no_records' }, { status: 404 });
+    });
+  const slot = (globalThis as Record<symbol, any>)[
+    Symbol.for(PHONE_HANDLER_SLOT)
+  ];
+  const app = await open('register');
+  slot.handler = (_request: unknown, response: { end(text: string): void }) =>
+    response.end('app');
+  slot.serve(slot.handler);
+  const phones = (body: unknown) =>
+    answer<PhoneAccessState>(call(app, (host) => host.phones.state.PUT, body));
+  const ticket = () => call(app, (host) => host.phones.ticket.POST, {});
+  const registrations = () =>
+    sent.filter((line) => line.startsWith('PUT /account/v1/desktops/'));
+  try {
+    // Nobody is connected: phones at home, and not one request.
+    expect(await phones({ enabled: true })).toMatchObject({
+      running: true,
+      relay: null,
+    });
+    expect((await ticket()).status).toBe(200);
+    expect(sent).toEqual([]);
+
+    await answer(
+      call(app, (host) => host.backup.account.POST, { code: 'CODE-1' }),
+    );
+    expect(registrations()).toEqual([]);
+    holds = true;
+    const { relay } = await phones({ relayEnabled: true });
+    const refused = await ticket();
+    expect([refused.status, (await refused.json()).code]).toEqual([
+      409,
+      'desktop_elsewhere',
+    ]);
+    holds = false;
+    sent.length = 0;
+    expect((await ticket()).status).toBe(200);
+    expect(registrations()).toEqual([
+      `PUT /account/v1/desktops/${relay?.desktopId}`,
+    ]);
+
+    await answer(call(app, (host) => host.backup.account.DELETE));
+    await vi.waitFor(async () =>
+      expect(
+        (
+          await answer<PhoneAccessState>(
+            call(app, (host) => host.phones.state.GET),
+          )
+        ).relay,
+      ).toBeNull(),
+    );
+    sent.length = 0;
+    expect((await ticket()).status).toBe(200);
+    expect(sent).toEqual([]);
+  } finally {
+    delete slot.handler;
+    asked.mockRestore();
+  }
+});
+
+it('lists only addresses that the app has, the home page first of all', async () => {
+  const routes = fileURLToPath(
+    new URL('../cookbook-template/src/routes', import.meta.url),
+  );
+  const served = (await readdir(routes, { recursive: true }))
+    .filter((name) =>
+      /(^|\/)\+(server\.ts|page\.svelte|page\.server\.ts)$/.test(name),
+    )
+    .map((name) => `/${name.replace(/(^|\/)\+[\w.]+$/, '')}`)
+    // An optional parameter is two addresses.
+    .flatMap((path) => [
+      path.replaceAll(/\/\[\[[^/]+\]\]/g, '') || '/',
+      path.replaceAll('[[', '[').replaceAll(']]', ']'),
+    ])
+    .map((path) =>
+      path.replaceAll(/\[\.\.\.[^/]+\]/g, 'x/x').replaceAll(/\[[^/]+\]/g, 'x'),
+    );
+  const pages = cookbookPhonePages(['x', 'setup', 'review', 'approval']);
+  expect(pages).toContain('/');
+  for (const page of pages.filter((page) => !/^\/(_app\/|favicon)/.test(page)))
+    expect(
+      served.some((path) =>
+        page !== '/' && page.endsWith('/')
+          ? path.startsWith(page)
+          : path === page,
+      ),
+      page,
+    ).toBe(true);
+  // Never a page or route of these, whatever a recipe is called.
+  const open = served.filter((path) =>
+    pages.some((page) =>
+      page !== '/' && page.endsWith('/')
+        ? path.startsWith(page)
+        : path === page,
+    ),
+  );
+  expect(open.length).toBeGreaterThan(15);
+  expect(
+    open.filter((path) =>
+      /setup|settings|onboarding|workbook|intake|mcp|shell|connect|qa/.test(
+        path,
+      ),
+    ),
+  ).toEqual([]);
 });
 
 it('refuses another kind of app’s data', () => {

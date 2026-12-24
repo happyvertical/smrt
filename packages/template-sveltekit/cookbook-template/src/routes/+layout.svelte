@@ -9,6 +9,7 @@ import ApplicationShell from '#lib/ApplicationShell.svelte';
 import FieldProblem from '#lib/components/FieldProblem.svelte';
 import QaOverlay from '#lib/components/QaOverlay.svelte';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';
+import { PhonePages } from '@happyvertical/smrt-svelte/settings';
 import { createCookbookAssistant } from '@happyvertical/smrt-template-sveltekit/host/client';
 import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
 import type { Cookbook } from '@happyvertical/smrt-types';
@@ -33,7 +34,9 @@ let dictation = $state.raw<LocalDictation | null>(null);
 // Probed on first use of the composer, never on load; see watchLocalDictation.
 // A reload with the same language keeps the microphone, and what it is hearing.
 const locale = $derived(data.i18n.locale);
-$effect(() => watchLocalDictation(locale, (next) => (dictation = next)));
+// A phone has no microphone here: this computer's would be the one listening.
+const onPhone = $derived(!!data.phonePages);
+$effect(() => { if (!onPhone) return watchLocalDictation(locale, (next) => (dictation = next)); });
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction, dictation: dictation?.source ?? null, transcribe: dictation?.transcribe ?? null, dictationSetup: dictation?.setup ?? null });
 // The assistant waits behind its button, so the first thing on screen is the
 // person's own records. A link that asks for it opens it, and it then stays as
@@ -63,9 +66,9 @@ async function saveEdits(next: Cookbook) {
     title={appTitle(data, shellT(ShellM["template_sveltekit.layout.my_app"]))}
     shellComponent={ApplicationShell}
     currentHref={page.url.pathname}
-    settingsHref="/settings"
+    settingsHref={onPhone ? undefined : '/settings'}
     user={data.session.user}
-    onSignOut={signOut}
+    onSignOut={onPhone ? undefined : signOut}
     accountMenu={{
       theme: true,
       items: [
@@ -87,13 +90,14 @@ async function saveEdits(next: Cookbook) {
     panelOpen={assistantOpen}
     embed={data.embed}
     phoneTabBar
-    runtimeDiagnostics={data.session.authenticated}
+    runtimeDiagnostics={data.session.authenticated && !onPhone}
     layoutEditing={data.session.authenticated}
     oncookbookchange={data.session.authenticated ? saveEdits : undefined}
     chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding') && (page.url.pathname !== '/workbook' || !data.onboarding || data.onboarding.completed)}
   >
     {@render children()}
     {#if data.qaAvailable && !data.embed}<QaOverlay />{/if}
+    {#if data.phonePages}<PhonePages pages={data.phonePages} />{/if}
   </CookbookApp>
 {/if}
 </LanguageLayout>

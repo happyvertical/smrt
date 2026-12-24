@@ -1213,6 +1213,15 @@ must use `cookbookAdapter(adapter())`. Without it, phone access is `unavailable`
 The app also needs `@happyvertical/smrt-cli` in `dependencies`: the server bundle
 leaves it external.
 
+A paired phone opens `cookbookPhonePages` (`host/local-services.ts`) and nothing
+else; the rest is a 404 in the phone listener. Never list setup, settings, AI
+accounts, backup, phone access, workbook, intake or MCP. `host.handle` signs the
+phone in with `presentPhoneSession`. Layout data `phonePages` hides links to what
+is left out, and `PhonePages` answers the rest. A phone is never sent to
+onboarding: until setup is done it gets a 503 that says to finish on the
+computer. It cannot approve a restore. `cookbookApply.localServices` proves this
+on a built app.
+
 ## Help
 
 A product's own Help is the `.md` files in the directory `SMRT_APP_SHELL_MANUAL_DIR`

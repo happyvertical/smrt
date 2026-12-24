@@ -581,9 +581,10 @@ export function createCookbookApplication(
   const replaced = running[APPLICATION]?.().catch(() => {});
   localServices = createCookbookLocalServices({
     runtime,
+    recipes: () => host.recipeIds(),
     dataDirectory: options.runtimeOptions?.dataDirectory,
   });
-  const { retire, ...host } = createHost(
+  const { retire, ...host }: ReturnType<typeof createHost> = createHost(
     { ...options, runtime, activation: () => activation },
     replaced,
     localServices,
@@ -595,6 +596,8 @@ export function createCookbookApplication(
     backup: localServices.backup,
     /** Phone access: the owner's pages, and a paired phone's own session. */
     phones: localServices.phones,
+    /** What a paired phone may open, for its pages; null on this computer. */
+    phonePages: localServices.phonePages,
   };
 }
 /** A century: until the owner decides. The approval store needs an end date. */
@@ -4574,6 +4577,21 @@ function createHost(
       // A decision that names what the owner saw (the /approvals page always
       // does) is refused, and nothing changes, when that has since changed.
       if (decision && event.request.method === 'POST') {
+        // A backup is restored from this computer only.
+        if (localServices && (await localServices.isPhone(event as never))) {
+          const owner = resolveAssistantPrincipalFromLocals(event.locals);
+          const record =
+            owner &&
+            (await (await ready()).authority.get(owner.tenantId, decision[1]));
+          if (record?.tool === localServices.restoreTool)
+            return json(
+              {
+                code: 'use_computer',
+                error: 'Decide this on the computer the app runs on.',
+              },
+              403,
+            );
+        }
         const stale = await staleApprovalRevision(event, decision[1]);
         if (stale) return stale;
       }
@@ -4737,7 +4755,7 @@ function createHost(
   assistant.GET = assistantHandler;
   assistant.POST = assistantHandler;
 
-  const handle: Handle = (input) => {
+  const handle: Handle = async (input) => {
     // Serve the browser's conventional icon request through the shipped icon.
     if (input.event.url.pathname === '/favicon.ico')
       return Promise.resolve(
@@ -4749,9 +4767,11 @@ function createHost(
           },
         }),
       );
+    const signedIn = await localServices?.presentPhone(input.event);
     return runtime.handle({
       ...input,
       resolve: async (event, resolveOptions) => {
+        signedIn?.();
         const refused = await localServices?.refuse(event);
         if (refused) return refused;
         // This computer's own address, for the tools that connect to it.
@@ -5585,6 +5605,8 @@ function createHost(
     pluginMode: pluginMode.handle,
     qa: qa.handle,
     qaAvailable: qa.available,
+    recipeIds: async () =>
+      (await ready()).catalog.recipes.map((recipe) => recipe.id),
     inferenceSettings,
     assistantSettings,
     /**

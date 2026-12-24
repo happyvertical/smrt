@@ -98,9 +98,10 @@ export const load: PageServerLoad = async (event) => {
     await names(linked[field], rows.flatMap((row) => typeof row[field] === 'string' && row[field] ? [row[field]] : [])),
   ] as const)));
   const canSetUpRecords = model === scopeModels.catalogProduct || model === scopeModels.product || model === scopeModels.vendor;
-  const recipes = (await event.parent()).cookbookApp?.cookbook.recipes ?? [];
+  const { cookbookApp, phonePages } = await event.parent();
+  const recipes = cookbookApp?.cookbook.recipes ?? [];
   const canReview = (await event.fetch('/api/recipes/approval')).ok;
-  const setupLink = canSetUpRecords && canReview
+  const setupLink = canSetUpRecords && canReview && !phonePages
     ? (await import('../../../../../lib/server/native-recipes.js')).nativeRecordSetupLink(model, recipes)
     : null;
   const { nativeOperationForms } = await import('../../../../../lib/server/native-recipes.js');

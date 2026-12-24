@@ -1,7 +1,7 @@
 // The built app, as the desktop runs it: `node build/index.js`, started again
 // whenever it ends. A backup made on one computer is restored from first run on
 // another, and a phone pairs with the built app. No outside connection is made.
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -41,7 +41,7 @@ beforeAll(async () => {
   const text = readFileSync(
     join(
       repository,
-      'packages/core/src/cookbook/__fixtures__/bakery.cookbook.json',
+      'packages/template-sveltekit/fixtures/native-stock-market/smrt.cookbook.json',
     ),
     'utf8',
   );
@@ -65,6 +65,21 @@ beforeAll(async () => {
     installOutput: 'stderr',
   });
   vi.unstubAllEnvs();
+  // The bundled lists and forms, as a product turns them on.
+  const file = join(root, 'package.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(file, 'utf8')),
+      smrtNativeProfile: 'stock-market',
+    }),
+  );
+  // Not `pnpm build`: it would install again, without the checkout's packages.
+  execFileSync(
+    process.execPath,
+    [join(root, 'node_modules/vite/bin/vite.js'), 'build'],
+    { cwd: root, stdio: 'pipe' },
+  );
 });
 const computers = new Set<Computer>();
 afterEach(async () => {
@@ -183,6 +198,40 @@ class Computer {
     return JSON.parse(text) as T;
   }
 
+  /** One tool, as the owner's own session. */
+  async tool(name: string, args: Record<string, unknown>) {
+    const response = await fetch(`${this.origin}/mcp`, {
+      method: 'POST',
+      headers: {
+        cookie: this.#cookie,
+        origin: this.origin,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'tools/call',
+        'mcp-name': name,
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name,
+          arguments: args,
+          _meta: {
+            'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+            'io.modelcontextprotocol/clientCapabilities': {},
+          },
+        },
+      }),
+    });
+    const text = await response.text();
+    expect(response.status, text).toBe(200);
+    const line = text.split('\n').find((entry) => entry.startsWith('data: '));
+    return JSON.parse(line ? line.slice('data: '.length) : text).result
+      .structuredContent;
+  }
+
   /** What the network guard stopped; the first line says that it ran. */
   attempts() {
     return readFileSync(this.network, 'utf8')
@@ -200,40 +249,67 @@ class Computer {
   }
 }
 
+/** The first run, as the owner clicks through it. */
+async function finishSetup(computer: Computer, template = 'fresh') {
+  let setup = await computer.json<{
+    revision: string;
+    step: string;
+    templates: { id: string }[];
+  }>('/api/onboarding');
+  for (const [action, extra] of [
+    ['welcome', {}],
+    ['skip', {}],
+    ['preview', { id: template }],
+    ['apply', {}],
+  ] as const)
+    setup = await computer.json('/api/onboarding', 'POST', {
+      action,
+      revision: setup.revision,
+      ...extra,
+    });
+  expect(setup.step).toBe('done');
+}
+
 /** A phone's request to the computer's phone listener. */
 const fromPhone = (
   port: number,
   path: string,
   options: { method?: string; token?: string; body?: unknown } = {},
 ) =>
-  new Promise<{ status: number; text: string }>((done, reject) => {
-    const outgoing = secureRequest(
-      {
-        host: '127.0.0.1',
-        port,
-        path,
-        method: options.method ?? 'GET',
-        rejectUnauthorized: false,
-        headers: {
-          ...(options.token
-            ? { authorization: `Bearer ${options.token}` }
-            : {}),
-          ...(options.body ? { 'content-type': 'application/json' } : {}),
+  new Promise<{ status: number; text: string; location?: string }>(
+    (done, reject) => {
+      const outgoing = secureRequest(
+        {
+          host: '127.0.0.1',
+          port,
+          path,
+          method: options.method ?? 'GET',
+          rejectUnauthorized: false,
+          headers: {
+            ...(options.token
+              ? { authorization: `Bearer ${options.token}` }
+              : {}),
+            ...(options.body ? { 'content-type': 'application/json' } : {}),
+          },
         },
-      },
-      (response) => {
-        let text = '';
-        response.setEncoding('utf8');
-        response.on('data', (chunk: string) => {
-          text += chunk;
-        });
-        response.on('end', () =>
-          done({ status: response.statusCode ?? 0, text }),
-        );
-      },
-    ).on('error', reject);
-    outgoing.end(options.body ? JSON.stringify(options.body) : undefined);
-  });
+        (response) => {
+          let text = '';
+          response.setEncoding('utf8');
+          response.on('data', (chunk: string) => {
+            text += chunk;
+          });
+          response.on('end', () =>
+            done({
+              status: response.statusCode ?? 0,
+              text,
+              location: response.headers.location,
+            }),
+          );
+        },
+      ).on('error', reject);
+      outgoing.end(options.body ? JSON.stringify(options.body) : undefined);
+    },
+  );
 
 it('restores a backup from first run on another computer, after a real restart', async () => {
   const folder = join(temp, 'backups');
@@ -243,21 +319,7 @@ it('restores a backup from first run on another computer, after a real restart',
   expect(existsSync(join(first.data, 'lan'))).toBe(false);
 
   // Finish setup, so there is something to find again.
-  let setup = await first.json<{ revision: string; step: string }>(
-    '/api/onboarding',
-  );
-  for (const [action, extra] of [
-    ['welcome', {}],
-    ['skip', {}],
-    ['preview', { id: 'fresh' }],
-    ['apply', {}],
-  ] as const)
-    setup = await first.json('/api/onboarding', 'POST', {
-      action,
-      revision: setup.revision,
-      ...extra,
-    });
-  expect(setup.step).toBe('done');
+  await finishSetup(first);
   for (const page of [
     '/settings',
     '/settings/backup',
@@ -343,8 +405,65 @@ it('pairs a phone with the built app, and serves it nothing else', async () => {
   const session = await fromPhone(phonePort, '/api/mobile/session', { token });
   expect(session.status, session.text + computer.output).toBe(200);
   expect(JSON.parse(session.text)).toHaveProperty('user');
+  // First setup is done on the computer: `/` says so and sends it nowhere.
+  const early = await fromPhone(phonePort, '/', { token });
+  expect(early.status, early.text).toBe(503);
+  expect(early.text).toContain('Finish the first steps on your computer');
+  await finishSetup(computer, 'stock-market');
+  // The home page leads to the app's first list, which the phone may open.
+  const home = await fromPhone(phonePort, '/', { token });
+  expect(home.status, home.text + computer.output).toBe(303);
+  expect(home.location).toMatch(/^\/s\//);
+  const front = await fromPhone(phonePort, home.location ?? '/', { token });
+  expect(front.status, front.text + computer.output).toBe(200);
+  // Nothing on it leads to what the phone cannot open, but for the panel's own
+  // way to set up AI: `PhonePages` answers that one on the page.
+  expect(
+    front.text.match(/href="\/(?!_app|favicon)[^"]*/g) ?? [],
+  ).not.toContainEqual(
+    expect.stringMatching(/\/(onboarding|workbook|intake|operations\/setup)/),
+  );
+  const file = /\/_app\/immutable\/[\w./-]+\.js/.exec(front.text)?.[0];
+  expect((await fromPhone(phonePort, file ?? '', { token })).status).toBe(200);
+  for (const path of [
+    '/m/commerce/Customer',
+    '/operations',
+    '/approvals',
+    '/attention',
+  ]) {
+    const list = await fromPhone(phonePort, path, { token });
+    expect(list.status, `${path}: ${list.text}\n${computer.output}`).toBe(200);
+  }
+  const written = await fromPhone(phonePort, '/api/cookbook/preferences', {
+    method: 'POST',
+    token,
+    body: { layout: { version: 1, hidden: ['item:commerce:Order'] } },
+  });
+  expect(written.status, written.text + computer.output).toBe(200);
+  expect(JSON.parse(written.text)).toEqual({ ok: true, saved: ['layout'] });
+  // A restore the assistant asked for is decided on the computer only.
+  const asked = await computer.tool('app_restorebackup', {
+    source: 'folder',
+    folder: temp,
+    set: 'a',
+    snapshot: 'b',
+  });
+  expect(asked, computer.output).toMatchObject({ status: 'approval_required' });
+  const decided = await fromPhone(
+    phonePort,
+    `/api/assistant/approvals/${asked.approvalId}/decide`,
+    { method: 'POST', token, body: { approve: true } },
+  );
+  expect(decided.status, decided.text).toBe(403);
+  expect(JSON.parse(decided.text).code).toBe('use_computer');
   for (const path of [
     '/setup',
+    '/onboarding',
+    '/workbook',
+    '/intake',
+    '/operations/setup',
+    '/settings/assistant',
+    '/api/onboarding',
     '/mcp',
     '/settings',
     '/settings/backup',
@@ -360,6 +479,14 @@ it('pairs a phone with the built app, and serves it nothing else', async () => {
     );
   // The same address on this computer's own listener is not there.
   expect((await computer.ask('/api/mobile/session')).status).toBe(404);
+  const [{ id }] = (
+    await computer.json<{ phones: { id: string }[] }>('/api/shell/phone-access')
+  ).phones;
+  await computer.json(`/api/shell/phone-access/phones/${id}`, 'DELETE');
+  for (const path of ['/', '/operations', '/api/mobile/session'])
+    expect((await fromPhone(phonePort, path, { token })).status, path).toBe(
+      401,
+    );
   expect(computer.output).not.toContain(ticket);
   expect(computer.output).not.toContain(token);
 }, 180_000);

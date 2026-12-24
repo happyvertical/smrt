@@ -98,7 +98,7 @@ const lineColumns = $derived<DataTableColumn<Line>[]>([
         {/snippet}
       </DataTable>
     {:else}
-      <EmptyState title={t(M[filtered ? 'cookbook.history.empty' : 'cookbook.history.none'])} description={filtered ? undefined : t(M['cookbook.history.none_help'])} actionLabel={filtered ? undefined : t(M['cookbook.history.import'])} actionHref={filtered ? undefined : '/workbook'} />
+      <EmptyState title={t(M[filtered ? 'cookbook.history.empty' : 'cookbook.history.none'])} description={filtered ? undefined : t(M['cookbook.history.none_help'])} actionLabel={filtered || data.phonePages ? undefined : t(M['cookbook.history.import'])} actionHref={filtered || data.phonePages ? undefined : '/workbook'} />
     {/if}
     {#if listing.nextHref}<div><Button href={listing.nextHref} variant="secondary">{t(M['cookbook.history.next'])}</Button></div>{/if}
   {/if}
