@@ -21,7 +21,11 @@ import type {
 } from '@happyvertical/smrt-desktop/lan';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import { EngineError } from '../../engine/index.ts';
-import { dataRoot, isInstallationOwner, requireLocalProfile } from './host.ts';
+import {
+  dataRoot,
+  isLocalInstallationOwner,
+  requireLocalProfile,
+} from './host.ts';
 import { HttpError, json } from './http.ts';
 import { PolicyError, type Principal } from './owner.ts';
 import { createPhoneSessions, type PhoneSessions } from './phone-sessions.ts';
@@ -464,7 +468,7 @@ export function createPhoneAccessService(
       inTurn(async () => {
         const pairedBy = { userId, tenantId };
         // Another person with the owner role: their phone would never be served.
-        if (!(await isInstallationOwner(pairedBy)))
+        if (!(await isLocalInstallationOwner(pairedBy)))
           throw new PolicyError(
             403,
             'only the owner of this computer can pair a phone',

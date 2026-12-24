@@ -285,7 +285,7 @@ export async function requireLocalProfile(what: string): Promise<void> {
 }
 
 /** Whether this person owns this desktop installation now; read live. */
-export async function isInstallationOwner(person: {
+export async function isLocalInstallationOwner(person: {
   userId: string;
   tenantId: string;
 }): Promise<boolean> {

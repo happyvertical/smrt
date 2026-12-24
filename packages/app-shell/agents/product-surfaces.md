@@ -135,7 +135,7 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   routes) and `invariants.test.ts`.
 - `phone-sessions.ts` maps a paired phone to a session of the person who showed
   its code (`PairedDevice.pairedBy`; `authMethod: 'mobile'`, lifetime
-  `'never'`), only while `isInstallationOwner` (`host.ts`) says they own the
+  `'never'`), only while `isLocalInstallationOwner` (`host.ts`) says they own the
   installation. Ask that, never count owners. The token stays in memory;
   sessions an earlier process left are ended before the first use. It is the
   owner's full authority, so `refusePhoneSessionCookie` must stay right after

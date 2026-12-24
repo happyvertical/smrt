@@ -23,7 +23,7 @@ import {
 } from '@happyvertical/smrt-users/sveltekit';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { getShellDb, isInstallationOwner } from './host.ts';
+import { getShellDb, isLocalInstallationOwner } from './host.ts';
 import { json } from './http.ts';
 
 type Phone = Pick<PairedDevice, 'id' | 'pairedBy'>;
@@ -91,7 +91,7 @@ export function createPhoneSessions(
     bearerFor: ({ id, pairedBy }) =>
       inTurn(id, async () => {
         if (ended.has(id)) return null;
-        if (!pairedBy || !(await isInstallationOwner(pairedBy))) {
+        if (!pairedBy || !(await isLocalInstallationOwner(pairedBy))) {
           await endCurrent(id);
           if (pairedBy) await sweep(pairedBy);
           return null;
