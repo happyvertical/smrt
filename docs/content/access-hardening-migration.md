@@ -89,6 +89,13 @@ needs its own `minLength`.
   the task is reported as unknown.
 - `sync/apply` tells a caller without `.read` nothing about a stored row: a
   replayed create answers `id_conflict` and results have no `updatedAt`.
+  Replayed sync items naming a field the caller cannot read answer `conflict`;
+  refetch the row.
+- Personas that change stored linked or matched rows need that model's `update`
+  in `allowedTools`, such as `profiles.update` to rename a stored customer. The
+  assistant write answers 409 `CREATE_CONFLICT` without it. A host that runs one
+  tool at a time adds `linkedWritePermissions(model, action)` from
+  `@happyvertical/smrt-core`.
 - A model with a two-word name now has one permission name, the one its routes
   use: `workorders.*`. Earlier builds could catalogue it as `work_orders.*`.
   Change code that uses such a name. The stock-level lookup of
@@ -104,6 +111,8 @@ needs its own `minLength`.
 - A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
   only the writes. A ceiling without `.read` leaves the person unable to list
   anything.
+- `TenantService.createTenantWithOwnership()` now throws when a tenant with the
+  `slug` you pass exists. Before, it made the caller an owner of that tenant.
 
 ### Local owner
 
@@ -157,9 +166,6 @@ A desktop key, a phone or an assistant turn now acts as the person it was made
 for and stops when that person is no longer an owner. A session with a
 `permissionCeiling` passes `hasApplicationPermission()` only when the ceiling
 also lists `installation.owner`.
-
-`TenantService.createTenantWithOwnership()` now throws when a tenant with the
-`slug` you pass exists. Before, it made the caller an owner of that tenant.
 
 ### Background methods
 
