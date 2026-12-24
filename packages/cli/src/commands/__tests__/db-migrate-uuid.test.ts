@@ -1038,6 +1038,46 @@ describePostgres('db:migrate-uuid default and retry (real Postgres)', () => {
   }, 30_000);
 });
 
+/**
+ * Forge or re-enable catalog state no ordinary role can touch: the suite runs
+ * as an unprivileged role in CI.
+ */
+async function queryAsAdmin(dbid: string, sql: string): Promise<void> {
+  const admin = await getDatabase({
+    type: 'postgres',
+    url:
+      process.env.SMRT_TEST_POSTGRES_ADMIN_URL ??
+      (process.env.DATABASE_URL as string),
+    dbid,
+    // Never let smrt-vitest provision tables as the superuser.
+    __smrtSkipVitestSchemaPreparation: true,
+  } as Parameters<typeof getDatabase>[0]);
+  try {
+    await admin.query(sql);
+  } finally {
+    await admin.close?.();
+  }
+}
+
+/**
+ * PostgreSQL 18.7/17.12/16.16/15.20/14.25 (CVE-2026-6460) store a
+ * server-internal `pg_attver` in `pg_attribute.attoptions`. Reproduce that
+ * catalog shape on older servers; patched ones already carry it.
+ */
+async function forgeAttributeVersion(table: string): Promise<void> {
+  await queryAsAdmin(
+    `mu-attver-admin-${table}`,
+    `UPDATE pg_attribute
+        SET attoptions = array_append(attoptions, 'pg_attver=1')
+      WHERE attrelid = 'public."${table}"'::regclass
+        AND attname = '_integrity_id_text'
+        AND NOT EXISTS (
+          SELECT 1 FROM unnest(attoptions) AS o
+           WHERE split_part(o, '=', 1) = 'pg_attver'
+        )`,
+  );
+}
+
 describePostgres(
   'db:migrate-uuid bounded generated TEXT bridge (real Postgres)',
   () => {
@@ -1312,6 +1352,25 @@ describePostgres(
       );
       logSpy.mockRestore();
       errorSpy.mockRestore();
+    }, 30_000);
+
+    it('converts a bridge carrying the server-internal pg_attver column option', async () => {
+      await forgeAttributeVersion(parent);
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      try {
+        await requireCommandHandler(dbMigrateUuidCommand)([], {});
+        expect(errorSpy).not.toHaveBeenCalled();
+      } finally {
+        errorSpy.mockRestore();
+        logSpy.mockRestore();
+      }
+      const { rows } = await (await freshDb()).query(
+        `SELECT data_type FROM information_schema.columns WHERE table_name = $1 AND column_name = 'id'`,
+        parent,
+      );
+      expect(rows).toEqual([{ data_type: 'uuid' }]);
     }, 30_000);
 
     it('preserves the server-default statistics target across PostgreSQL versions', async () => {
@@ -2614,7 +2673,12 @@ describePostgres(
         );
         if (indexSql) await connection.query(indexSql);
         if (statisticsSql) await connection.query(statisticsSql);
-        if (optionsSql) await connection.query(optionsSql);
+        if (optionsSql) {
+          await connection.query(optionsSql);
+          // A user-set option stays unsupported beside the server-internal
+          // one. Forged afterwards: older servers reject it in ALTER ... SET.
+          await forgeAttributeVersion(parent);
+        }
         await connection.query(
           `CREATE TABLE "${child}" (
                id text PRIMARY KEY,
@@ -2631,22 +2695,11 @@ describePostgres(
           '11111111-1111-1111-1111-111111111111',
         );
         if (foreignKeyTriggerSql) {
-          // Re-enabling an RI system trigger is superuser-only; the suite
-          // runs as an ordinary role in CI, so forge it as the admin.
-          const admin = await getDatabase({
-            type: 'postgres',
-            url:
-              process.env.SMRT_TEST_POSTGRES_ADMIN_URL ??
-              (process.env.DATABASE_URL as string),
-            dbid: `mu-bridge-reject-admin-${stem}`,
-            // Never let smrt-vitest provision tables as the superuser.
-            __smrtSkipVitestSchemaPreparation: true,
-          } as Parameters<typeof getDatabase>[0]);
-          try {
-            await admin.query(foreignKeyTriggerSql);
-          } finally {
-            await admin.close?.();
-          }
+          // Re-enabling an RI system trigger is superuser-only.
+          await queryAsAdmin(
+            `mu-bridge-reject-admin-${stem}`,
+            foreignKeyTriggerSql,
+          );
         }
         clearCache();
         setConfig({
