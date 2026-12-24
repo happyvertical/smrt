@@ -12,7 +12,7 @@ with the application stopped. Rehearse them on a copy of the database.
 | Self-hosted or cloud application | The code changes, then every step |
 | `local` profile (`smrt app start`) | The code changes and [the owner check](#local-owner), then [Local application](#local-application) in place of the steps |
 | App shell from the published package, hosted | Step 1, the backup of step 2 (the app shell reads no pepper) and step 9, with `smrt-app-shell migrate-schema` for step 3. It ends old sessions in the same run |
-| App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed |
+| App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed, then [pair phones again](#pair-phones-again) |
 
 The app shell's own screens and tools check who owns an app, not role grants, and
 its package has no `.smrt/runtime/register.js`. Steps 4 to 8 therefore do not
@@ -89,6 +89,14 @@ needs its own `minLength`.
   the task is reported as unknown.
 - `sync/apply` tells a caller without `.read` nothing about a stored row: a
   replayed create answers `id_conflict` and results have no `updatedAt`.
+- A model with a two-word name now has one permission name, the one its routes
+  use: `workorders.*`. Earlier builds could catalogue it as `work_orders.*`.
+  Change code that uses such a name. The stock-level lookup of
+  `@happyvertical/smrt-inventory` asks for `stocklevels.read` and
+  `inventorylocations.read`. An app made from the stock template has its own copy
+  of `src/lib/server/native-recipes.ts`: under `references`, change
+  `inventory_locations.read`, `contract_line_items.read`, `stock_levels.read` and
+  `stock_movements.read` to the names without underscores.
 - A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
   only the writes. A ceiling without `.read` leaves the person unable to list
   anything.
@@ -131,12 +139,6 @@ SELECT DISTINCT u.id, u.email, u.created_at FROM memberships m
   never pick someone. Before you upgrade, give the owner role to one person only,
   or make sure that one of them can sign in with a password.
 - No row: nobody can be signed in. Make a user active and owner again first.
-
-**Pair phones again.** In a desktop application with phone access, a phone now
-acts only for the person who showed its pairing code, and only while they own the
-installation. Phones paired before the upgrade have no such person and get 503
-`app_not_ready`. In **Settings → Phone access**, revoke each one and pair it
-again. Do the same after `smrt app recover` signs in a different owner.
 
 ### Background methods
 
@@ -286,10 +288,9 @@ servers with `smrt generate-mcp`.
    Run this before anything else calls `syncPermissionCatalog()`. If it is
    interrupted, run it again: it makes the grants that are missing.
 
-   Earlier builds could catalogue a model with a two-word name under another
-   name than its routes use: `work_orders.*` for the routes' `workorders.*`. The
-   new names appear in the `new:` list. The old rows stay and do nothing, and no
-   grant or denial made on them is carried over: see step 6.
+   The new names of [models with a two-word name](#permissions) appear in the
+   `new:` list. The old rows stay and do nothing, and no grant or denial made on
+   them is carried over: see step 6.
 
 6. **Grant what the seed does not.** Nothing changes these for you:
 
@@ -324,13 +325,7 @@ servers with `smrt generate-mcp`.
 
    It changes nothing. A model with its own table name can differ by more than
    underscores; compare the `new:` list with the old names of that model. Change
-   code, token scopes and handwritten policies that use an old name too. The
-   stock-level lookup of `@happyvertical/smrt-inventory` now asks for
-   `stocklevels.read` and `inventorylocations.read`. An app made from the stock
-   template keeps its own copy of `src/lib/server/native-recipes.ts`: under
-   `references`, change `inventory_locations.read`, `contract_line_items.read`,
-   `stock_levels.read` and `stock_movements.read` to the names without
-   underscores.
+   token scopes and handwritten policies that use an old name too.
 
    ```js
    // roleId: the role to extend
@@ -369,7 +364,8 @@ pnpm app:setup
 pnpm app:start
 ```
 
-If anyone but the owner uses the application, do this before `app:start`:
+If anyone but the owner uses the application, or it has MCP tokens limited by
+scopes, do this before `app:start`:
 
 1. Save the script of step 5 and run it, with `DATABASE_URL` unset. It finds the
    database in the data folder, prints its path and refuses while the application
@@ -382,7 +378,9 @@ If anyone but the owner uses the application, do this before `app:start`:
 
    `smrt-app` is the alias from step 3. Then do step 6, and step 7 if it applies.
 
-Steps 4 and 8 do not apply. Then [sign the owner in](#sign-the-local-owner-in).
+Steps 4 and 8 do not apply. Then [sign the owner in](#sign-the-local-owner-in),
+and in a desktop application with phone access [pair phones
+again](#pair-phones-again).
 
 ### Sign the local owner in
 
@@ -422,6 +420,14 @@ UPDATE memberships SET status = 'suspended'
   WHERE user_id = '<id>' AND role_id IN
     (SELECT id FROM roles WHERE slug = 'owner' AND tenant_id IS NULL);
 ```
+
+### Pair phones again
+
+Desktop applications with phone access only. Do this last, with the owner signed
+in. A phone now acts only for the person who showed its pairing code, and only
+while they own the installation. Phones paired before the upgrade have no such
+person and get 503 `app_not_ready`. In **Settings → Phone access**, revoke each
+one and pair it again. Do the same whenever a different person becomes the owner.
 
 ## Checks
 
