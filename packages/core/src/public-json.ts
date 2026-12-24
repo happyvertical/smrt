@@ -127,3 +127,29 @@ export function toPublicJSONProjection(
       : {}),
   };
 }
+
+/**
+ * Whether the caller reads each key of `stored` in their own response: the
+ * keys of the object's public projection for `read`. A `sensitive` field, a
+ * `readPermission` field the caller does not hold, or a field the object's
+ * class withholds is not readable. An object with no public serialiser has
+ * nothing hidden. Without `read`, no permission is held (fail closed).
+ */
+export function readabilityOf(
+  stored: object,
+  read: PublicJsonOptions | undefined,
+): (key: string) => boolean {
+  let visible: Set<string> | undefined;
+  return (key) => {
+    if (!visible) {
+      const serialize = publicSerializerOf(stored);
+      if (!serialize) return true;
+      const projected = serialize(read) as Record<string, unknown> | null;
+      visible = new Set(Object.keys(projected ?? {}));
+      const meta = projected?._meta_data;
+      if (meta && typeof meta === 'object')
+        for (const name of Object.keys(meta)) visible.add(name);
+    }
+    return visible.has(key);
+  };
+}

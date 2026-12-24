@@ -293,3 +293,9 @@ The emitted item, list and `sync/apply` routes and the emitted MCP servers
 update goes through `writeForRequest`, and the one replace decision also covers
 linked records. Ten digests were replaced by hand; every other digest is
 unchanged.
+
+### A sync payload is compared only on fields its caller may read
+
+The emitted `sync/apply` route of both cases changed on purpose: it hands the
+caller's read projection to the batch contract. Two digests were replaced by
+hand; every other digest is unchanged.

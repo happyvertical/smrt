@@ -450,6 +450,8 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
         // may not read a row is answered without its state.
         admitRow: (row, op) => admitSyncRow(row, op, rowAccess(locals, target)),
         mayRead: (row) => maySyncReadRow(row, rowAccess(locals, target)),
+        // A payload naming a field the caller may not read is not compared.
+        read: getPublicJsonOptions(locals),
         // A payload is checked against the row before replay or staleness.
         assertUpdate: (row, data) => assertUpdateInput(row, data, target.registryKey),
         assertCreate: (data) => assertCreateInput(target.registryKey, data, collection),
