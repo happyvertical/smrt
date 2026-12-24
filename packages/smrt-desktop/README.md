@@ -1242,7 +1242,11 @@ library knows no entitlements: the host passes `relayGranted`. `configure()`
 applies a change at once without disturbing phones on the local network.
 `retryRelay()` skips a wait, for example when the system wakes.
 `relayDesktopId()` is the id to register with the service that grants access,
-before the relay is first enabled. A ticket holds 8 endpoints; beyond that the
+before the relay is first enabled. `relayRegistrationKey()` is that id with the
+raw `publicKey` and a `sign` function, the shape `registerDesktop()` of a service
+account client takes. `sign` accepts only that service's claim to this desktop
+(`smrt-service-account-desktop-claim-v1`, origin, account id, desktop id) and
+throws for anything else; the private key is never returned. A ticket holds 8 endpoints; beyond that the
 last LAN addresses are left out first, never the relay. A phone knows only the
 endpoints of the ticket it paired with: after adding a tailnet name or the
 relay, pair it again.

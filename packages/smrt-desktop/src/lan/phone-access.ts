@@ -4,7 +4,11 @@
  * the three ways in: the local network, the owner's tailnet and a relay.
  */
 import { networkInterfaces } from 'node:os';
-import type { RemoteAccess, RemoteAccessStatus } from '../remote/index.js';
+import type {
+  RelayRegistrationKey,
+  RemoteAccess,
+  RemoteAccessStatus,
+} from '../remote/index.js';
 import { LanDeviceRegistry, type PairedDevice } from './devices.js';
 import { boundEndpoints, capEndpoints, parseTailnetHost } from './endpoints.js';
 import { createLanGate, type LanGate } from './gate.js';
@@ -218,6 +222,12 @@ export interface PhoneAccess {
    * phone access is off, and creates the identity if there is none yet.
    */
   relayDesktopId(): Promise<string | null>;
+  /**
+   * What registers this desktop with the service that grants access: the id,
+   * the public key, and a `sign` that accepts only that service's claim. Null
+   * without a relay. Like `relayDesktopId()`, it works while access is off.
+   */
+  relayRegistrationKey(): Promise<RelayRegistrationKey | null>;
   /** A new single-use pairing ticket. Needs phone access to be on. */
   createPairingTicket(
     options?: CreatePairingTicketOptions,
@@ -417,6 +427,12 @@ export async function createPhoneAccess(
       if (!relay) return null;
       const { remoteDesktopId } = await import('../remote/index.js');
       return remoteDesktopId(await loadLanIdentity(options));
+    },
+
+    async relayRegistrationKey() {
+      if (!relay) return null;
+      const { relayRegistrationKey } = await import('../remote/index.js');
+      return relayRegistrationKey(await loadLanIdentity(options));
     },
 
     async createPairingTicket({ endpoints, lifetimeSeconds } = {}) {
