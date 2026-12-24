@@ -1,0 +1,121 @@
+import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { ContractCollection } from '../collections/ContractCollection.js';
+import { ContractLineItemCollection } from '../collections/ContractLineItemCollection.js';
+import { CustomerCollection } from '../collections/CustomerCollection.js';
+import { InvoiceCollection } from '../collections/InvoiceCollection.js';
+import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
+import { type DocumentLineInput, setDocumentLines } from '../document-lines.js';
+import { ensureCommerceTenant } from '../index.js';
+import type { MoneyValidationError } from '../money.js';
+
+const TENANT = '11111111-1111-4111-8111-111111111111';
+const loaves = { description: 'Loaves', quantity: 5, unitPrice: 1775 };
+const rolls = { description: 'Rolls', quantity: 2, unitPrice: 100 };
+
+describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
+  let db: DatabaseInterface;
+  beforeEach(async () => {
+    db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    enableTenancy();
+    await ensureCommerceTenant(db, TENANT);
+  });
+  afterEach(async () => {
+    disableTenancy();
+    await db.close?.();
+  });
+  const inTenant = <T>(run: () => Promise<T>) =>
+    withTenant({ tenantId: TENANT }, run);
+  const make = (model: string) =>
+    inTenant(async () => {
+      const customer = await (await CustomerCollection.create({ db })).create({
+        name: 'Corner Cafe',
+      });
+      const facts = { customerId: customer.id, currency: 'AUD' };
+      const made =
+        model === 'Invoice'
+          ? await (await InvoiceCollection.create({ db })).create(facts)
+          : await (await ContractCollection.create({ db })).create({
+              ...facts,
+              _meta_type: model,
+            } as never);
+      return String(made.id);
+    });
+  const set = (model: string, documentId: string, lines: DocumentLineInput[]) =>
+    setDocumentLines(db, TENANT, {
+      document: model === 'Invoice' ? 'invoice' : 'contract',
+      documentId,
+      lines,
+    });
+  const stored = (model: string) =>
+    inTenant(async () => {
+      const items =
+        model === 'Invoice'
+          ? await InvoiceLineItemCollection.create({ db })
+          : await ContractLineItemCollection.create({ db });
+      const rows = await items.list({ orderBy: 'sortOrder ASC' });
+      return rows.map(({ id, description }) => ({ id, description }));
+    });
+  const refused = (run: Promise<unknown>) =>
+    run.then(
+      () => 'accepted',
+      (error: MoneyValidationError) => `${error.status} ${error.publicMessage}`,
+    );
+
+  it.each([
+    'Invoice',
+    'WholesaleOrder',
+    'Estimate',
+  ])('adds, changes and removes lines of a draft %s', async (model) => {
+    const id = await make(model);
+    expect(await set(model, id, [loaves, rolls])).toEqual({
+      totalMinor: 9075,
+      currency: 'AUD',
+    });
+    const [first] = await stored(model);
+    expect(
+      await set(model, id, [{ ...loaves, id: String(first.id), quantity: 1 }]),
+    ).toMatchObject({ totalMinor: 1775 });
+    expect(await stored(model)).toEqual([first]);
+  });
+
+  it.each([
+    'Invoice',
+    'WholesaleOrder',
+  ])('changes nothing on a %s when one line is refused', async (model) => {
+    const id = await make(model);
+    await set(model, id, [loaves]);
+    const before = await stored(model);
+    expect(
+      await refused(set(model, id, [rolls, { ...rolls, id: 'not-here' }])),
+    ).toBe('400 One of these lines is no longer here.');
+    expect(await stored(model)).toEqual(before);
+  });
+
+  it('leaves stock orders and sent invoices alone', async () => {
+    const order = await make('Order');
+    expect(await refused(set('Order', order, [loaves]))).toBe(
+      '400 The items on this order are changed with its stock.',
+    );
+    const id = await make('Invoice');
+    await set('Invoice', id, [loaves]);
+    await inTenant(async () => {
+      const invoice = await (await InvoiceCollection.create({ db })).get(
+        { id },
+        { cache: false },
+      );
+      invoice?.markSent();
+      await invoice?.save();
+    });
+    expect(await refused(set('Invoice', id, []))).toMatch(
+      /^409 This is no longer a draft/,
+    );
+    expect(await stored('Invoice')).toHaveLength(1);
+  });
+});
