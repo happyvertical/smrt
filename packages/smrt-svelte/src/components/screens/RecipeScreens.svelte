@@ -19,6 +19,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Component, untrack } from 'svelte';
 import { M } from '../../i18n/strings.screens.js';
+import CookbookSurface from '../cookbook/CookbookSurface.svelte';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { parseRecipeExportRef } from '../overview/recipe-widgets.js';
 import EditForm from './EditForm.svelte';
@@ -108,6 +109,15 @@ $effect(() => {
     cancelled = true;
   };
 });
+
+/** Panels the app's recipes add to this model's record page (#6497). */
+const recordPanels = $derived(
+  (cookbookContext?.shell.recordPanels ?? []).filter(
+    ({ model }) =>
+      model === definition.objectRef ||
+      definition.replacedQualifiedNames?.includes(model),
+  ),
+);
 
 const screenI18n = useI18n();
 const { t } = screenI18n;
@@ -311,6 +321,14 @@ async function update(values: Record<string, unknown>): Promise<void> {
   }
 }
 
+/** A panel changed the record: show its new status and amounts. */
+async function reread(): Promise<void> {
+  const id = recordId;
+  if (id === null) return;
+  await readRecord(source, definition.objectRef, id, ++fetchToken);
+  await refresh();
+}
+
 async function remove(): Promise<void> {
   if (recordId === null) return;
   deleting = true;
@@ -323,6 +341,17 @@ async function remove(): Promise<void> {
   }
 }
 </script>
+
+{#snippet panels()}
+  {#each recordPanels as panel (panel.export)}
+    <section aria-label={panel.label} data-recipe={panel.recipeId}>
+      <CookbookSurface
+        reference={panel.export}
+        props={{ record: current, source, locale, onchanged: reread }}
+      />
+    </section>
+  {/each}
+{/snippet}
 
 <div class="smrt-recipe-screens" data-smrt-component="RecipeScreens">
   {#if surfaceComponent && routeSurface}
@@ -359,6 +388,7 @@ async function remove(): Promise<void> {
           oncancel={() => navigate('view', recordId)}
           onsave={allowUpdate ? update : undefined}
           ondelete={allowDelete ? remove : undefined}
+          children={recordPanels.length > 0 ? panels : undefined}
           {...recordProps}
         />
       {/key}

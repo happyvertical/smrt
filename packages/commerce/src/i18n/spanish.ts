@@ -961,4 +961,48 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'El crédito supera el importe disponible de la línea.',
   'commerce.money_error.CREDIT_TARGET_NOT_ISSUED':
     'El destino del crédito no se ha emitido.',
+  'commerce.document_lines.title': 'Líneas',
+  'commerce.document_lines.item': 'Descripción',
+  'commerce.document_lines.quantity': 'Cantidad',
+  'commerce.document_lines.price': 'Precio unitario',
+  'commerce.document_lines.amount': 'Importe',
+  'commerce.document_lines.add': 'Añadir línea',
+  'commerce.document_lines.remove': 'Quitar la línea {number}',
+  'commerce.document_lines.save': 'Guardar líneas',
+  'commerce.document_lines.empty': 'Todavía no hay líneas.',
+  'commerce.document_lines.total': 'Total',
+  'commerce.document_lines.paid': 'Pagado',
+  'commerce.document_lines.owed': 'Pendiente de pago',
+  'commerce.document_lines.bad_quantity':
+    'Línea {number}: escriba una cantidad mayor que cero.',
+  'commerce.document_lines.bad_price':
+    'Línea {number}: escriba un precio, por ejemplo 12.50.',
+  'commerce.document_lines.bad_description':
+    'Línea {number}: escriba una descripción.',
+  'commerce.document_lines.mark_sent': 'Marcar como enviada',
+  'commerce.document_lines.mark_sent_hint':
+    'Esto anota que envió la factura. No la envía. Después no se pueden cambiar las líneas.',
+  'commerce.document_lines.save_first': 'Guarde primero las líneas.',
+  'commerce.document_lines.payment': 'Registrar un pago',
+  'commerce.document_lines.payment_amount': 'Importe recibido',
+  'commerce.document_lines.payment_method': 'Forma de pago',
+  'commerce.document_lines.payment_reference': 'Referencia (opcional)',
+  'commerce.document_lines.payment_save': 'Registrar pago',
+  'commerce.document_lines.payment_bad_amount':
+    'Escriba el importe recibido, por ejemplo 12.50.',
+  'commerce.document_lines.recorded': 'Pago registrado.',
+  'commerce.document_lines.failed':
+    'No se pudo completar. Compruebe la conexión e inténtelo de nuevo.',
+  'commerce.document_lines.failed_reference':
+    'No se pudo completar. Referencia: {requestId}.',
+  'commerce.document_lines.load_failed': 'No se pudieron cargar las líneas.',
+  'commerce.document_lines.retry': 'Reintentar',
+  'commerce.document_lines.method_cash': 'Efectivo',
+  'commerce.document_lines.method_check': 'Cheque',
+  'commerce.document_lines.method_credit_card': 'Tarjeta',
+  'commerce.document_lines.method_bank_transfer': 'Transferencia bancaria',
+  'commerce.document_lines.method_crypto': 'Criptomoneda',
+  'commerce.document_lines.method_other': 'Otra',
+  'commerce.recipes.lines_and_payments': 'Líneas y pagos',
+  'commerce.recipes.lines': 'Líneas',
 };

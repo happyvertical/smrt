@@ -1,0 +1,133 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DocumentLines } from '../src/document-lines.js';
+import Panel from '../src/svelte/components/DocumentLinesPanel.svelte';
+
+const loaves = {
+  id: 'line-1',
+  description: 'Loaves',
+  quantity: 5,
+  unitPrice: 1775,
+  amountMinor: 8875,
+};
+const draft: DocumentLines = {
+  editable: true,
+  status: 'draft',
+  currency: 'AUD',
+  totalMinor: 0,
+  paidMinor: 0,
+  owedMinor: 0,
+  lines: [],
+};
+const sent: DocumentLines = {
+  ...draft,
+  editable: false,
+  status: 'partial',
+  totalMinor: 8875,
+  paidMinor: 3000,
+  owedMinor: 5875,
+  lines: [loaves],
+};
+const show = (lines: DocumentLines, action = vi.fn()) => {
+  const run = vi.fn(async (_id: string, name: string, options?: unknown) =>
+    name === 'documentLines' ? lines : action(name, options),
+  );
+  const onchanged = vi.fn();
+  render(Panel, {
+    record: { id: 'doc-1', status: lines.status },
+    source: { action: run },
+    onchanged,
+  });
+  return { action, onchanged };
+};
+
+describe('DocumentLinesPanel', () => {
+  afterEach(cleanup);
+
+  it('adds a line and saves it in minor units', async () => {
+    const saved = { ...draft, totalMinor: 8875, lines: [loaves] };
+    const { action, onchanged } = show(
+      draft,
+      vi.fn(() => saved),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add line' }),
+    );
+    await userEvent.type(screen.getByLabelText('Description'), 'Loaves');
+    await userEvent.clear(screen.getByLabelText('Quantity'));
+    await userEvent.type(screen.getByLabelText('Quantity'), '5');
+    await userEvent.type(screen.getByLabelText('Price each (AUD)'), '17.75');
+    await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
+    await waitFor(() => expect(onchanged).toHaveBeenCalled());
+    expect(action).toHaveBeenCalledExactlyOnceWith('setDocumentLines', {
+      lines: [{ description: 'Loaves', quantity: 5, unitPrice: 1775 }],
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Mark as sent' }),
+    ).toBeEnabled();
+  });
+
+  it('says which line is wrong and sends nothing', async () => {
+    const { action } = show(draft);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Add line' }),
+    );
+    await userEvent.type(screen.getByLabelText('Description'), 'Loaves');
+    await userEvent.type(screen.getByLabelText('Price each (AUD)'), 'lots');
+    await userEvent.click(screen.getByRole('button', { name: 'Save lines' }));
+    expect(
+      await screen.findByText('Line 1: enter a price, such as 12.50.'),
+    ).toBeVisible();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('shows what is owed and records a part payment', async () => {
+    const { action } = show(sent);
+    const amount = await screen.findByLabelText('Amount received (AUD)');
+    expect(amount).toHaveValue('58.75');
+    expect(screen.getByText('Still owed')).toBeVisible();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '20');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Record payment' }),
+    );
+    expect(await screen.findByText('Payment recorded.')).toBeVisible();
+    expect(action).toHaveBeenCalledExactlyOnceWith('recordPayment', {
+      operationId: expect.any(String),
+      amountMinor: 2000,
+      method: 'bank_transfer',
+      reference: '',
+    });
+  });
+
+  it('keeps the request id when trying again, and shows the reason', async () => {
+    const refusal = Object.assign(new Error('internal'), {
+      publicMessage: 'This is more than is still owed on the invoice.',
+    });
+    const { action } = show(
+      sent,
+      vi.fn(() => Promise.reject(refusal)),
+    );
+    const save = await screen.findByRole('button', { name: 'Record payment' });
+    await userEvent.click(save);
+    expect(await screen.findByText(refusal.publicMessage)).toBeVisible();
+    await userEvent.click(save);
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    const ids = action.mock.calls.map(([, options]) => options.operationId);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
+  it('offers no payment or sending on an estimate', async () => {
+    show({
+      editable: true,
+      status: 'draft',
+      currency: 'AUD',
+      totalMinor: 8875,
+      lines: [loaves],
+    });
+    expect(await screen.findByLabelText('Description')).toHaveValue('Loaves');
+    expect(screen.queryByRole('button', { name: 'Mark as sent' })).toBeNull();
+    expect(screen.queryByText('Still owed')).toBeNull();
+  });
+});

@@ -211,6 +211,7 @@ export {
   refundCustomerFunds,
   reverseCustomerFundsAllocation,
 } from './customer-funds.js';
+export * from './document-lines.js';
 export {
   type GetInvoiceMoneyFactsInput,
   getInvoiceMoneyFacts,
@@ -284,6 +285,7 @@ export {
   type InvoiceMcpGetResult,
   serializeInvoiceMcpGet,
 } from './invoice-mcp.js';
+export * from './invoice-payments.js';
 // Collections
 export {
   type InvoiceRecordCreditNote,

@@ -13,6 +13,7 @@ import {
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import type { DocumentLineInput, DocumentLines } from '../document-lines.js';
 import {
   DOCUMENT_MONEY_READ_REBIND,
   DOCUMENT_MONEY_WRITE,
@@ -630,7 +631,35 @@ export abstract class PurchaseContract extends Contract {
  * Estimate - Quote or proposal for a customer
  */
 @TenantScoped({ mode: 'optional' })
-@smrt()
+@smrt({
+  // Lines are set as one list, so a draft is never left half changed (#6497).
+  api: {
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'documentLines',
+      'setDocumentLines',
+    ],
+    routes: {
+      documentLines: {
+        method: 'GET',
+        path: 'lines',
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+      },
+      setDocumentLines: {
+        method: 'POST',
+        path: 'lines',
+        effect: 'write',
+        idempotent: false,
+        openWorld: false,
+      },
+    },
+  },
+})
 export class Estimate extends SalesContract {
   @foreignKey(Customer)
   override customerId: string | null = null;
@@ -639,6 +668,34 @@ export class Estimate extends SalesContract {
   constructor(options: SalesContractOptions = {}) {
     super(options);
     if (options.customerId !== undefined) this.customerId = options.customerId;
+  }
+
+  /** Read this estimate's lines in the order they were entered (#6497). */
+  async documentLines(): Promise<DocumentLines> {
+    const { readDocumentLines } = await import('../document-lines.js');
+    return readDocumentLines(this.db, this.tenantId ?? '', {
+      document: 'contract',
+      documentId: String(this.id),
+    });
+  }
+
+  /** Replace this draft estimate's lines, all or none, and return them. */
+  async setDocumentLines(options: {
+    lines: DocumentLineInput[];
+  }): Promise<DocumentLines> {
+    const { readDocumentLines, setDocumentLines } = await import(
+      '../document-lines.js'
+    );
+    const target = {
+      document: 'contract' as const,
+      documentId: String(this.id),
+    };
+    const tenant = this.tenantId ?? '';
+    await setDocumentLines(this.db, tenant, {
+      ...target,
+      lines: options.lines,
+    });
+    return readDocumentLines(this.db, tenant, target);
   }
 }
 
@@ -776,7 +833,35 @@ export class PurchaseOrder extends PurchaseContract {
  * via the wholesale-portal channel rather than retail checkout.
  */
 @TenantScoped({ mode: 'optional' })
-@smrt()
+@smrt({
+  // Lines are set as one list, so a draft is never left half changed (#6497).
+  api: {
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'documentLines',
+      'setDocumentLines',
+    ],
+    routes: {
+      documentLines: {
+        method: 'GET',
+        path: 'lines',
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+      },
+      setDocumentLines: {
+        method: 'POST',
+        path: 'lines',
+        effect: 'write',
+        idempotent: false,
+        openWorld: false,
+      },
+    },
+  },
+})
 export class WholesaleOrder extends SalesContract {
   @foreignKey(Customer)
   override customerId: string | null = null;
@@ -785,6 +870,34 @@ export class WholesaleOrder extends SalesContract {
   constructor(options: SalesContractOptions = {}) {
     super(options);
     if (options.customerId !== undefined) this.customerId = options.customerId;
+  }
+
+  /** Read this wholesale order's lines in the order they were entered (#6497). */
+  async documentLines(): Promise<DocumentLines> {
+    const { readDocumentLines } = await import('../document-lines.js');
+    return readDocumentLines(this.db, this.tenantId ?? '', {
+      document: 'contract',
+      documentId: String(this.id),
+    });
+  }
+
+  /** Replace this draft wholesale order's lines, all or none, and return them. */
+  async setDocumentLines(options: {
+    lines: DocumentLineInput[];
+  }): Promise<DocumentLines> {
+    const { readDocumentLines, setDocumentLines } = await import(
+      '../document-lines.js'
+    );
+    const target = {
+      document: 'contract' as const,
+      documentId: String(this.id),
+    };
+    const tenant = this.tenantId ?? '';
+    await setDocumentLines(this.db, tenant, {
+      ...target,
+      lines: options.lines,
+    });
+    return readDocumentLines(this.db, tenant, target);
   }
 }
 

@@ -109,7 +109,8 @@ export async function recordInvoicePayment(
   input: RecordInvoicePaymentInput,
 ): Promise<InvoiceBalance & { readonly paymentId: string }> {
   const { invoiceId, operationId, amountMinor } = input;
-  if (!operationId.trim()) throw refuse('This payment has no request id.');
+  if (typeof operationId !== 'string' || !operationId.trim())
+    throw refuse('This payment has no request id.');
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0)
     throw refuse('Enter an amount more than zero.');
   const method = input.method ?? PaymentMethod.BANK_TRANSFER;

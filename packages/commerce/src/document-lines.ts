@@ -40,17 +40,94 @@ const refuse = (message: string) =>
   new MoneyValidationError('INVALID_MONEY_INPUT', message);
 
 function assertLines(lines: readonly DocumentLineInput[]): void {
+  if (!Array.isArray(lines)) throw refuse('Send the lines as a list.');
   if (lines.length > MAX_LINES) throw refuse(`Use at most ${MAX_LINES} lines.`);
   const ids = lines.flatMap(({ id }) => (id ? [id] : []));
   if (new Set(ids).size !== ids.length)
     throw refuse('The same line is listed twice.');
   for (const line of lines) {
-    if (!line.description.trim()) throw refuse('Describe every line.');
+    if (typeof line?.description !== 'string' || !line.description.trim())
+      throw refuse('Describe every line.');
     if (!Number.isFinite(line.quantity) || line.quantity <= 0)
       throw refuse('Enter a quantity more than zero on every line.');
     if (!Number.isSafeInteger(line.unitPrice) || line.unitPrice < 0)
       throw refuse('Enter a price of zero or more on every line.');
   }
+}
+
+/** A document's lines, and for an invoice what is still owed. */
+export interface DocumentLines {
+  /** Only a draft's lines can change. */
+  readonly editable: boolean;
+  readonly status: string;
+  readonly currency: string;
+  readonly totalMinor: number;
+  readonly paidMinor?: number;
+  readonly owedMinor?: number;
+  readonly lines: readonly (DocumentLineInput & {
+    readonly id: string;
+    readonly amountMinor: number;
+  })[];
+}
+
+async function loadDocument(
+  db: DatabaseInterface,
+  tenantId: string,
+  { document, documentId }: Omit<SetDocumentLinesInput, 'lines'>,
+) {
+  const where = { id: documentId, tenantId };
+  const found = !documentId
+    ? null
+    : document === 'invoice'
+      ? await (await InvoiceCollection.create({ db })).get(where, {
+          cache: false,
+        })
+      : await (await ContractCollection.create({ db })).get(where, {
+          cache: false,
+        });
+  if (!found) throw refuse('This record does not exist.');
+  if ('contractType' in found && !LINE_CONTRACTS.has(found.contractType))
+    throw refuse('The items on this order are changed with its stock.');
+  return found;
+}
+
+/** Read a document's lines in the order they were entered. */
+export async function readDocumentLines(
+  db: DatabaseInterface,
+  tenantId: string,
+  target: Omit<SetDocumentLinesInput, 'lines'>,
+): Promise<DocumentLines> {
+  return withTenant({ tenantId }, async () => {
+    const found = await loadDocument(db, tenantId, target);
+    const isInvoice = target.document === 'invoice';
+    const items = isInvoice
+      ? await InvoiceLineItemCollection.create({ db })
+      : await ContractLineItemCollection.create({ db });
+    const rows = await items.list({
+      where: {
+        [isInvoice ? 'invoiceId' : 'contractId']: target.documentId,
+      } as never,
+      orderBy: ['sortOrder ASC', 'created_at ASC', 'id ASC'],
+    });
+    return {
+      editable:
+        found.status ===
+        (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT),
+      status: found.status,
+      currency: found.currency,
+      totalMinor: found.totalAmount,
+      ...('amountPaid' in found
+        ? { paidMinor: found.amountPaid, owedMinor: found.getBalance() }
+        : {}),
+      lines: rows.map((line) => ({
+        id: String(line.id),
+        description: line.description,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        amountMinor: line.amount,
+      })),
+    };
+  });
 }
 
 /** Replace a draft's lines, all or none, and return its new total. */
@@ -62,31 +139,15 @@ export async function setDocumentLines(
   assertLines(input.lines);
   const isInvoice = input.document === 'invoice';
   return withTenant({ tenantId }, async () => {
-    const load = async (on: DatabaseInterface) => {
-      const where = { id: input.documentId, tenantId };
-      const found = !input.documentId
-        ? null
-        : isInvoice
-          ? await (await InvoiceCollection.create({ db: on })).get(where, {
-              cache: false,
-            })
-          : await (await ContractCollection.create({ db: on })).get(where, {
-              cache: false,
-            });
-      if (!found) throw refuse('This record does not exist.');
-      if ('contractType' in found && !LINE_CONTRACTS.has(found.contractType))
-        throw refuse('The items on this order are changed with its stock.');
-      if (
-        found.status !==
-        (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT)
-      )
-        throw new MoneyValidationError(
-          'FROZEN_DOCUMENT',
-          FROZEN_DOCUMENT_MESSAGE,
-        );
-      return found;
-    };
-    const document = await load(db);
+    const document = await loadDocument(db, tenantId, input);
+    if (
+      document.status !==
+      (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT)
+    )
+      throw new MoneyValidationError(
+        'FROZEN_DOCUMENT',
+        FROZEN_DOCUMENT_MESSAGE,
+      );
     await document.withTransaction(async () => {
       const tx = document.db;
       const owner = isInvoice ? 'invoiceId' : 'contractId';
@@ -126,7 +187,7 @@ export async function setDocumentLines(
         await line.save();
       }
     });
-    const saved = await load(db);
+    const saved = await loadDocument(db, tenantId, input);
     return { totalMinor: saved.totalAmount, currency: saved.currency };
   });
 }

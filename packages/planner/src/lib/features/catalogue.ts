@@ -155,6 +155,13 @@ export function describeSurface(surface: RecipeSurface): FeatureGets {
         kindLabel: 'Settings panel',
         label: surface.label,
       };
+    case 'record-panel':
+      return {
+        kind: surface.kind,
+        kindLabel: 'Record page panel',
+        label: surface.label,
+        where: humanize(surface.model),
+      };
     case 'playground':
       return {
         kind: surface.kind,
