@@ -10,7 +10,9 @@ A tool on an STI base serves a subtype's row only to a principal that holds the
 subtype's own permission as well, as the generated routes and MCP tools do: a
 read leaves out the subtypes it may not read, a create asks for the selected
 subtype's `.create`, and an update, delete or custom action asks again for the
-loaded row's model, by the alias that model declares for the action.
+loaded row's model, by the alias that model declares for the action. A subtype
+switched off for the assistant at runtime is left out of reads and refused for
+every write in the same way.
 
 ## Rows a tool writes besides its own
 

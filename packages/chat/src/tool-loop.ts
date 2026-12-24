@@ -726,10 +726,18 @@ async function mayReplaceRow(
   );
 }
 
+/** Whether a model is switched on for the assistant in the run's tenant. */
+function isModelEnabled(run: PrincipalRun, model: string): boolean {
+  return isRuntimeModelEnabled(
+    ObjectRegistry.getExposureModel(model) ?? model,
+    { surface: 'assistant', tenantId: run.context.tenantId },
+  );
+}
+
 /**
- * Refuse a write on a row of a subtype of the tool's model without the
- * subtype's own permission for it (the tool's own is asked before the lookup).
- * A custom action asks for the alias the subtype declares.
+ * Refuse a write on a row of a subtype of the tool's model that is switched
+ * off, or without the subtype's own permission for it (the tool's own is asked
+ * before the lookup). A custom action asks for the alias the subtype declares.
  */
 async function assertRowOperation(
   run: PrincipalRun,
@@ -739,7 +747,9 @@ async function assertRowOperation(
   const own = foreignRowModel(row, registryKeyFor(tool));
   if (own === undefined) return;
   // A row whose own model cannot be resolved is never decided by the base's.
-  if (own === null) throw new PrincipalToolNotAllowedError(tool.slug);
+  if (own === null || !isModelEnabled(run, own)) {
+    throw new PrincipalToolNotAllowedError(tool.slug);
+  }
   await run.assertOperation(
     modelRoutePolicy(own).permissionCollection,
     tool.action === 'update' || tool.action === 'delete'
@@ -748,11 +758,12 @@ async function assertRowOperation(
   );
 }
 
-/** Whether the principal may read rows of `model`, or anyone may. */
+/** Whether `model` is switched on, and its rows readable to the principal. */
 async function mayReadModel(run: PrincipalRun, model: string) {
   return (
-    modelRoutePolicy(model).publicAccess !== false ||
-    (await holdsOperation(run, model, 'read'))
+    isModelEnabled(run, model) &&
+    (modelRoutePolicy(model).publicAccess !== false ||
+      (await holdsOperation(run, model, 'read')))
   );
 }
 

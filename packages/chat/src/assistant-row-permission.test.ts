@@ -12,6 +12,7 @@ import {
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
+import { setRuntimeExposureGate } from '@happyvertical/smrt-core/runtime-exposure';
 import { OperationPermissionError } from '@happyvertical/smrt-users';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { snapshotObjectRegistryState } from '../../core/src/test-utils.js';
@@ -123,6 +124,7 @@ describe('assistant writes to a stored row', () => {
     db = await getTestDatabase({ classes: [base, special, owner, memo, card] });
   });
   afterEach(async () => {
+    setRuntimeExposureGate(undefined);
     await db?.close?.();
     restore();
   });
@@ -229,6 +231,38 @@ describe('assistant writes to a stored row', () => {
     expect(await names()).toEqual(['Ada']);
     await update('Bea', 'assistant_owners.update');
     expect(await names()).toEqual(['Bea']);
+  });
+
+  it('reaches no row of a subtype switched off for the assistant', async () => {
+    const id = await seed(special, 'one');
+    await seed(base, 'two');
+    const actions = ['read', 'update', 'delete', 'markDone'];
+    const run = runWith(
+      ...actions.map((action) => `assistant_rows.${action}`),
+      ...actions.map((action) => `assistant_row_specials.${action}`),
+    );
+    const call = (action: string, args: Record<string, unknown> = {}) =>
+      invokeManifestTool(run, toolFor(action), args);
+    let off = true;
+    setRuntimeExposureGate({
+      isEnabled: (model, { surface }) =>
+        !(off && surface === 'assistant' && model.qualifiedName === special),
+    });
+
+    for (const action of ['update', 'delete', 'markDone']) {
+      await expect(
+        call(action, { id, ...(action === 'update' ? { title: 'new' } : {}) }),
+      ).rejects.toBeInstanceOf(PrincipalToolNotAllowedError);
+    }
+    expect(await titles()).toEqual(['stored', 'stored']);
+    expect(await call('read', { id })).toEqual({ found: false });
+    expect(await call('read')).toMatchObject([{ code: 'two' }]);
+
+    off = false;
+    expect(await call('read', { id })).toMatchObject({ code: 'one' });
+    expect(await call('read')).toHaveLength(2);
+    await call('update', { id, title: 'new' });
+    expect((await titles()).sort()).toEqual(['new', 'stored']);
   });
 
   it.each([
