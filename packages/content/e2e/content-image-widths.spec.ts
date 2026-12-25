@@ -69,7 +69,9 @@ for (const tag of ['img', 'figure']) {
       surface.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
     });
     await page.locator(selector).blur();
+    const saved = page.waitForResponse((response) => response.request().method() === 'PUT' && response.url().endsWith(`/api/v1/contents/${articleId}`));
     await page.getByRole('button', { name: 'Update Content', exact: true }).click();
+    expect((await saved).status()).toBe(200);
     await expect(page.locator(selector)).toHaveCount(0);
     const savedResponse = await page.request.get(`/api/v1/contents/${articleId}`);
     const savedPayload = await savedResponse.json();

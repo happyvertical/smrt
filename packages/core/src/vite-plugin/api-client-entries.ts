@@ -21,7 +21,10 @@ import type {
   SmartObjectDefinition,
   SmartObjectManifest,
 } from '../scanner/types.js';
-import { resolveApiActionRouteConfig } from './sveltekit-generator.js';
+import {
+  resolveApiActionRouteConfig,
+  stiAncestorHoldsRouteFile,
+} from './sveltekit-generator.js';
 import {
   findManifestObjectByName,
   isCollectionManifestClass,
@@ -302,7 +305,8 @@ function resolveGeneratedClientCrudMethods(
  * Route generation processes manifest objects in the deterministic
  * qualified-identity order of {@link orderedManifestObjectEntries} (#2754):
  * collection and item handlers live in separate files, and the last model
- * that emits each file replaces the earlier file. Mirror that behavior here
+ * that emits each file replaces the earlier file, except where an STI
+ * ancestor holds it ({@link stiAncestorHoldsRouteFile}). Mirror that here
  * by iterating the same order, so every client alias for a shared endpoint
  * has the same, real action set regardless of manifest scan order.
  */
@@ -336,11 +340,15 @@ function resolveGeneratedEndpointCrudMethods(
     if (
       emittedCollectionMethods.some(
         (method) => method === 'list' || method === 'create',
-      )
+      ) &&
+      !stiAncestorHoldsRouteFile(obj, manifest, ['list', 'create'])
     ) {
       collectionMethods = emittedCollectionMethods;
     }
-    if (emittedItemMethods.length > 0) {
+    if (
+      emittedItemMethods.length > 0 &&
+      !stiAncestorHoldsRouteFile(obj, manifest, ['get', 'update', 'delete'])
+    ) {
       itemMethods = emittedItemMethods;
     }
   }

@@ -4,6 +4,16 @@ Module semantics for `src/generators/` + `src/vite-plugin/`. Package orientation
 invariants, and the traps that apply before editing anything live in
 [../AGENTS.md](../AGENTS.md) — read that first.
 
+## STI families sharing a route directory
+
+STI models that share their base's route directory write the collection or
+item file only when it opens an operation there that no ancestor in that
+directory opens, so the base keeps its routes and serves its subtypes' rows.
+Limit: a subtype that does open such an operation still replaces the file.
+
+Emitted ownership columns follow `tenantScoped` from the model or its nearest
+ancestor, as the tenancy registry does; a manifest does not copy it down.
+
 ## Code Generators
 
 | Generator | Location | Output |
@@ -29,6 +39,9 @@ data, stored?)` (`src/request-input.ts`, over `resolveWriteBody` in
   true (a service option key the model does not declare as a field, and
   `options`), and a projected `displayLabel` are skipped and never compared.
   A concurrent `updatedAt` change never refuses a write.
+- A `null` for a column only an STI sibling declares is left out on update:
+  a serialised base row carries its whole table's columns, so a fetched record
+  can be sent back. Any other value for such a key is still refused.
 - A protected field (read-only, including database-generated fields; outside
   the model's `api.writable` allowlist; any other `_`-prefixed key) is
   compared with the stored value:

@@ -1,5 +1,13 @@
 /** Spanish captions and sourced help for exposed stock Cookbook models. */
 export const modelSpanishMessages = {
+  'content.models.Article.label': 'Artículo',
+  'content.models.Article.description': 'Tipo de contenido de artículo',
+  'content.models.ContentDocument.label': 'Documento de contenido',
+  'content.models.ContentDocument.description':
+    'Tipo de contenido de documento',
+  'content.models.Mirror.label': 'Copia externa',
+  'content.models.Mirror.description':
+    'Tipo de contenido copiado de una fuente externa',
   'content.models.Content.label': 'Contenido',
   'content.models.Content.description':
     'Objeto de contenido estructurado con metadatos y texto del cuerpo',
