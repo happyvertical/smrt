@@ -140,6 +140,12 @@ export interface ExportUserAppOptions {
    * own config for the app (its schema comes from here, never from a bundle).
    */
   database?: DatabaseConfig;
+  /**
+   * The app's tenant (default: the tenant of a host given none, for its kind
+   * of database). A bundle never carries it: a shipped table's tenant column
+   * reads as none where it holds this one.
+   */
+  tenantId?: string;
 }
 
 export interface ImportUserAppOptions {
@@ -157,8 +163,15 @@ export interface ImportUserAppOptions {
    * import committed. Refused for SQLite.
    */
   completion?: { key: string; value: string };
-  /** PostgreSQL only: the app's tenant, which the imported rows carry (default: the engine's local tenant). */
+  /** The app's tenant, which the imported rows carry (default: the tenant of a host given none, for its kind of database). */
   tenantId?: string;
+  /**
+   * The SMRT packages the receiving host offers (`HostOptions.packages`,
+   * resolved from `packagesFrom`). A bundle whose app has a recipe of a
+   * package not named here is refused: a bundle cannot pick what is loaded.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
   /** Test seam: observe phases (`staged`, `verified`, `published`). */
   onPhase?: (phase: string) => void | Promise<void>;
   /** Test seam: runs inside the PostgreSQL transaction, after every row is in; throwing rolls it back. */
@@ -408,7 +421,7 @@ async function inDatabase<T>(
   database: DatabaseConfig,
   mode: 'read' | 'write',
   fn: (db: PortableDb) => Promise<T>,
-  /** PostgreSQL: the tenant new rows are stamped with (default: the engine's local tenant). */
+  /** The app's tenant: new rows are stamped with it, and a bundle never carries it (default: the tenant of a host given none). */
   tenantId?: string,
   /**
    * PostgreSQL server: the app's claim. The transaction then is a claim
@@ -418,7 +431,9 @@ async function inDatabase<T>(
   claim?: AppClaim,
 ): Promise<T> {
   if (database.kind === 'sqlite')
-    return inSqliteDatabase(dataDir, mode, (tx) => fn(sqlitePortable(tx)));
+    return inSqliteDatabase(dataDir, mode, (tx) =>
+      fn(sqlitePortable(tx, tenantFor(tenantId, 'sqlite'))),
+    );
   assertDatabaseConfig(database);
   const work = async (tx: any) => {
     await scopeForPortable(tx, database.schema);
@@ -571,8 +586,12 @@ export async function exportUserApp(
   const database = options.database ?? SQLITE;
   if (database.kind === 'sqlite' && !hasUserAppDatabase(options.dataDir))
     throw new EngineError('there is no user app database to export', 'refused');
-  const read = await inDatabase(options.dataDir, database, 'read', (db) =>
-    readAll(db),
+  const read = await inDatabase(
+    options.dataDir,
+    database,
+    'read',
+    (db) => readAll(db),
+    options.tenantId,
   );
   if (!read.meta)
     throw new EngineError(
@@ -659,7 +678,7 @@ export async function inspectUserApp(options: {
           rows: 0,
         };
       const read = await h.transaction(async (tx: unknown) =>
-        counts(sqlitePortable(tx)),
+        counts(sqlitePortable(tx, tenantFor(undefined, 'sqlite'))),
       );
       // Leave no -wal/-shm beside a database a restore is about to move.
       await sqlite.checkpoint(h);
@@ -867,6 +886,7 @@ async function startEngine(
   dataDir: string,
   database: DatabaseConfig,
   bundle: PortableUserApp,
+  offer: Pick<ImportUserAppOptions, 'packages' | 'packagesFrom'>,
   tenantId?: string,
 ): Promise<void> {
   const store = new MemoryVersionStore();
@@ -876,6 +896,9 @@ async function startEngine(
     store,
     ...(database.kind === 'sqlite' ? {} : { database }),
     ...(tenantId ? { tenantId } : {}),
+    // A bundle says which recipes are on; what may be on is the host's call.
+    ...(offer.packages ? { packages: offer.packages } : {}),
+    ...(offer.packagesFrom ? { packagesFrom: offer.packagesFrom } : {}),
     // A throwaway store for one start-up: there is no shell store to fence.
     allowUnfencedStore: true,
   });
@@ -968,11 +991,14 @@ async function importSqlite(
   try {
     // The engine builds the current tables exactly as on any start; the rows
     // then go in on top.
-    await startEngine(stage, SQLITE, bundle);
+    await startEngine(stage, SQLITE, bundle, options);
     await inSqliteDatabase(stage, 'write', async (tx) => {
       const sale = bundle.definition.salePosting;
       if (sale) await syncSaleGuards(tx, undefined, sale);
-      await populate(sqlitePortable(tx), bundle);
+      await populate(
+        sqlitePortable(tx, tenantFor(options.tenantId, 'sqlite')),
+        bundle,
+      );
       if (sale) {
         // Restore historical results from the snapshot without posting again.
         // This transaction commits the rows and their guards together.
@@ -1056,7 +1082,7 @@ async function importPostgres(
 
   mkdirSync(dataDir, { recursive: true });
   // The engine builds the current (empty) tables from the definition, as on any start.
-  await startEngine(dataDir, database, bundle, options.tenantId);
+  await startEngine(dataDir, database, bundle, options, options.tenantId);
   await options.onPhase?.('staged');
   // One host per app while the rows go in; the engine's own start released its claim.
   // The rows go in as one claim transaction (#5630). The claim's per-statement

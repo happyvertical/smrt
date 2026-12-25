@@ -346,6 +346,48 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
     ).toHaveLength(1);
   }, 180_000);
 
+  it('rewrites the policies of a package table when a second recipe gives it a list', async () => {
+    const schema = await newSchema('side');
+    const dir = mkdtempSync(join(tmpdir(), 'engine-rls-'));
+    dirs.push(dir);
+    const host = await AppHost.open(dir, {
+      allowUnfencedStore: true,
+      store: new MemoryVersionStore(),
+      packages: ['@happyvertical/smrt-products'],
+      database: config(schema),
+      tenantId: TENANT_A,
+    });
+    hosts.push(host);
+    /** How many policies of `table` are written for the owner alone. */
+    const ownersAlone = async (table: string) =>
+      Number(
+        (
+          await rows(
+            `SELECT count(*) AS n FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+              WHERE c.relnamespace = to_regnamespace('${schema}') AND c.relname = '${table}'
+                AND strpos(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''), '_engine.owner') > 0`,
+          )
+        )[0].n,
+      );
+    // The simple catalogue makes a list of products only: the package keeps
+    // its stock units to itself, and those rows are the owner's alone.
+    await run(host, { type: 'enableRecipe', recipe: 'products.simple' });
+    expect(await ownersAlone('products')).toBe(0);
+    expect(await ownersAlone('product_skus')).toBeGreaterThan(0);
+    // The clothing catalogue gives them a list, with no change to a column:
+    // the policies must follow, or the list's own permissions reach no row.
+    await run(host, { type: 'enableRecipe', recipe: 'products.clothing' });
+    expect(await ownersAlone('product_skus')).toBe(0);
+    expect(await flags(schema, 'product_skus')).toEqual({
+      rls: true,
+      forced: true,
+    });
+    // And back, when the list goes.
+    await run(host, { type: 'undo' });
+    expect(host.def.recipes).toEqual(['products.simple']);
+    expect(await ownersAlone('product_skus')).toBeGreaterThan(0);
+  }, 180_000);
+
   it("a second tenant cannot read, change or add to the first tenant's rows", async () => {
     const schema = await newSchema('x');
     const { host } = await open(schema, TENANT_A);

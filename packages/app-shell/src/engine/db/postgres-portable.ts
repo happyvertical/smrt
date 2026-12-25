@@ -87,10 +87,15 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
   /** The engine's own column: bundles never carry it, an import stamps it. */
   const TENANT_COLUMN = 'tenant_id';
   /**
-   * The tables whose `tenant_id` is the engine's: the app's own, which carry
-   * forced row-level-security policies (#5189) and a NOT NULL tenant column.
-   * A nullable column of that name (the shipped profiles table inherits one)
-   * or one on a core system table is data, which a bundle keeps.
+   * The app's own tables (`u_*`, `tableFor`), which carry forced
+   * row-level-security policies (#5189) and a NOT NULL tenant column that a
+   * SQLite app's tables do not have at all: a bundle leaves the column out
+   * and an import stamps it. A shipped table (the people recipe's, a
+   * package's) has the column on SQLite too, so there it stays a column of
+   * the bundle, but the app's own tenant in it reads as none and a row that
+   * arrives with none is given it: a bundle never names the app it came from
+   * (#6516). SQLite's side reads the same tables the same way, so a bundle
+   * digests alike from either.
    */
   let stamped: Set<string> | undefined;
   const stampedTables = async (): Promise<Set<string>> => {
@@ -99,7 +104,7 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
         await tx.query(
           `SELECT c.relname AS name FROM pg_class c
             WHERE c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
-              AND c.relkind = 'r' AND c.relforcerowsecurity
+              AND c.relkind = 'r' AND c.relforcerowsecurity AND left(c.relname, 2) = 'u_'
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = ${lit(TENANT_COLUMN)} AND a.attnotnull AND NOT a.attisdropped)`,
         )
       ).rows.map((r) => String(r.name)),
@@ -188,11 +193,14 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       const raw = (
         await tx.query(`SELECT ${items.join(', ')} FROM ${q(table)}`)
       ).rows as Array<Record<string, unknown>>;
+      const engineOwned = (await stampedTables()).has(table);
       return raw.map((r) => {
         const out: LogicalRow = {};
         columns.forEach((c, i) => {
           out[c.name] = decodeText(r[`c${i}`], c.family, `${table}.${c.name}`);
         });
+        if (!engineOwned && out[TENANT_COLUMN] === tenantId)
+          out[TENANT_COLUMN] = null;
         return out;
       });
     },
@@ -269,13 +277,19 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       assertIdentifier(table, 'table');
       const attrs = await attributesOf(table);
       const by = new Map(attrs.map((a) => [a.name, a]));
-      // The tenant of the app goes on every row of a table that has the column.
-      if (
-        (await stampedTables()).has(table) &&
-        !columns.some((c) => c.name === TENANT_COLUMN)
-      ) {
-        columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
-        rows = rows.map((r) => ({ ...r, [TENANT_COLUMN]: tenantId }));
+      // The tenant of the app goes on every row of a table that has the
+      // column: all of an app's own table, and in a shipped one each row that
+      // names none.
+      if (by.has(TENANT_COLUMN)) {
+        const carried = columns.some((c) => c.name === TENANT_COLUMN);
+        if (!carried)
+          columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
+        if (!carried || !(await stampedTables()).has(table))
+          rows = rows.map((r) =>
+            (r[TENANT_COLUMN] ?? null) === null
+              ? { ...r, [TENANT_COLUMN]: tenantId }
+              : r,
+          );
       }
       const types = columns.map((c) => {
         const a = by.get(assertIdentifier(c.name, 'column'));

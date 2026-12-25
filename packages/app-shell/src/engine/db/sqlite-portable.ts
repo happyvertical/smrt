@@ -41,8 +41,35 @@ const TYPE_OF: Record<ColumnFamily, string> = {
   text: 'TEXT',
 };
 
-/** The tables of `h` (an open transaction on app.db). */
-export function sqlitePortable(h: Handle): PortableDb {
+/**
+ * The tables of `h` (an open transaction on app.db), as the app of `tenantId`.
+ *
+ * A bundle never carries the app's own tenant: it is the engine's stamp, and
+ * the app is whoever the target says it is. The file holds one app, whose
+ * rows a shipped tenant-scoped table stamps (#6516), so in a table of the app
+ * (never core's own `_smrt_*`) the app's tenant reads as none, and a row that
+ * arrives with none is given it. PostgreSQL's side reads the same tables the
+ * same way, so a bundle digests alike from either.
+ */
+export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
+  const TENANT_COLUMN = 'tenant_id';
+  const tenanted = new Map<string, boolean>();
+  /** Does this table of the app carry the engine's tenant stamp? */
+  const isTenanted = async (table: string) => {
+    let known = tenanted.get(table);
+    if (known === undefined) {
+      known =
+        !table.startsWith('_smrt_') &&
+        (
+          await h.query(
+            `SELECT 1 AS x FROM pragma_table_xinfo(?) WHERE name = ?`,
+            [table, TENANT_COLUMN],
+          )
+        ).rows.length > 0;
+      tenanted.set(table, known);
+    }
+    return known;
+  };
   return {
     dialect: 'sqlite',
     async tables() {
@@ -78,10 +105,14 @@ export function sqlitePortable(h: Handle): PortableDb {
           `SELECT ${columns.map((c) => q(c.name)).join(', ')} FROM ${q(table)} ORDER BY rowid`,
         )
       ).rows as Array<Record<string, unknown>>;
+      const local = await isTenanted(table);
       return raw.map((r) => {
         const out: LogicalRow = {};
         for (const c of columns)
-          out[c.name] = logical(r[c.name], c.family, `${table}.${c.name}`);
+          out[c.name] =
+            local && c.name === TENANT_COLUMN && r[c.name] === tenantId
+              ? null
+              : logical(r[c.name], c.family, `${table}.${c.name}`);
         return out;
       });
     },
@@ -139,15 +170,27 @@ export function sqlitePortable(h: Handle): PortableDb {
           `${q(assertIdentifier(c.name, 'column'))} ${TYPE_OF[c.family]}${c.name === 'id' ? ' PRIMARY KEY' : ''}`,
       );
       await h.query(`CREATE TABLE ${q(table)} (${cols.join(', ')})`);
+      tenanted.delete(table);
     },
     async addColumn(table, column) {
       assertIdentifier(table, 'table');
       await h.query(
         `ALTER TABLE ${q(table)} ADD COLUMN ${q(assertIdentifier(column.name, 'column'))} ${TYPE_OF[column.family]}`,
       );
+      tenanted.delete(table);
     },
     async insert(table, columns, rows) {
       if (!rows.length) return;
+      // The app's tenant goes on every row that names none.
+      if (await isTenanted(table)) {
+        if (!columns.some((c) => c.name === TENANT_COLUMN))
+          columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
+        rows = rows.map((r) =>
+          (r[TENANT_COLUMN] ?? null) === null
+            ? { ...r, [TENANT_COLUMN]: tenantId }
+            : r,
+        );
+      }
       const sql = `INSERT INTO ${q(table)} (${columns.map((c) => q(c.name)).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
       for (const row of rows)
         await h.query(

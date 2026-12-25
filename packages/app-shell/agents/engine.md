@@ -97,7 +97,9 @@ for that package.
   holds: `tables` (every model table of the package and of the offered packages
   it builds on, in link order), `models` (the recipe's models whose `api` is not
   `false`, each with `replaces: true` and `actions` = the package's
-  `api.include`), `modules` (file URLs of the modules that register those
+  `api.include` less its `api.exclude`; the recipe's own narrowing in
+  `options[model].exposure.api` counts too, so a model the recipe closes is a
+  kept table and an excluded action is refused), `modules` (file URLs of the modules that register those
   classes, worked out from the package's own `exports`), `requires`,
   `requiresAny`, and `operationSurface` (`[module URL, export name]`, from the
   recipe's `static operationSurface`).
@@ -107,6 +109,12 @@ for that package.
   one engine file allowed a non-literal import (`entry-graph.test.ts`; it
   refuses a URL that is not in the catalog). `worker-loads.test.ts` proves an
   app with no package recipe loads no package, though the host offers them.
+- **What a host offers is its own.** The catalog is the process's; each
+  `AppHost` keeps the names it was opened with. Every worker it starts (the
+  app, a draft, a preview, a template being read) goes through `newWorker`,
+  which refuses a recipe of a package this host does not offer as an unknown
+  recipe, whatever a stored version, a template or a backup says is on.
+  `importUserApp` takes the same `packages` for the receiving host.
 - **Turning one on.** `enableRecipe` adds an empty app model per recipe model
   (`extends` the shipped class). `toRuntimeModel` registers it with core's
   `replaces`, so the app model takes the shipped model's place in the worker's
@@ -119,7 +127,10 @@ for that package.
 - **Tables the package keeps to itself** (a model with `api: false`, the rest
   of a catalogue the app did not turn on) are created but get no app model. On
   PostgreSQL they get a tenant policy that only the owner passes
-  (`applyRuntimeModelPolicies` `kept`).
+  (`applyRuntimeModelPolicies` `kept`). A second recipe of the package can give
+  such a table a list with no change to a column, so the check that skips
+  rewriting policies also reads which side each table's policies are written
+  for.
 - **Record writes.** A package list allows the record actions its `api.include`
   names. Any other create, update or delete is refused ("kept by its package")
   on every way in: the record calls, method writes, generated tools and REST
@@ -146,7 +157,18 @@ for that package.
 - **Tenant on SQLite.** Every operation runs in `tenantScope` on SQLite too:
   package code refuses to post without a tenant and stamps what it writes. An
   app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
-  gives the app's tenant to shipped-table rows that predate this.
+  gives the app's tenant, at every boot, to shipped-table rows that carry none
+  or another's (nobody else's rows live in the file).
+- **A backup never names the app's tenant.** The stamp is the engine's, and the
+  desktop's is not a UUID. Both `PortableDb` sides read a shipped table the
+  same way: `tenant_id` stays a column of the bundle, the app's own tenant in
+  it reads as none, and a row that arrives with none is given the target's.
+  (An app's own `u_*` tables have the column on PostgreSQL only: there it is
+  left out and stamped, as before.) So an app with people or a package on
+  moves between SQLite and PostgreSQL and between tenants, and digests alike
+  from either (`portable-export-postgres.test.ts`). A package that keys its own
+  records by the tenant (Inventory's receipts) keeps them, but in another
+  tenant an operation id from before the move is a new one.
 - **Row rights.** On a PostgreSQL server with the app's roles, an operation's
   permission is not yet a right to the rows it writes (#6517): only the owner
   can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the

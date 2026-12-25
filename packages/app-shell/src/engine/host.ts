@@ -767,6 +767,8 @@ export class AppHost extends EventEmitter {
   /** Set when this host is a draft copy (its directory holds the draft marker). */
   readonly draft: DraftMarker | null;
   /** Record/tool/REST calls currently inside the worker (see {@link drainInflight}). */
+  /** The packages whose recipes an app of this host may have on (`HostOptions.packages`). */
+  private readonly offered: ReadonlySet<string>;
   private inflight = 0;
   private idleWaiters: (() => void)[] = [];
   /** Changes are applied one at a time. Work inside the queue must not wait on it. */
@@ -780,6 +782,7 @@ export class AppHost extends EventEmitter {
   ) {
     super();
     this.dataDir = dataDir;
+    this.offered = new Set(opts.packages ?? []);
     this.tenantId = tenantFor(opts.tenantId, database.config.kind);
     this.#system = mintSystemPrincipal(this.tenantId);
     this.database = database.config;
@@ -1148,17 +1151,33 @@ export class AppHost extends EventEmitter {
    * with a registry error nobody can act on.
    */
   private assertPackageLoadable(recipe: string): void {
-    if (this.workerMode.mode === 'bundle' && isPackageRecipe(recipe))
+    if (!isPackageRecipe(recipe)) return;
+    // The catalogue is the process's; what an app here may turn on is this
+    // host's own list. Another host's packages are unknown to this one, also
+    // in a definition a template or a stored version brings.
+    if (!this.offered.has(RECIPES[recipe].package?.name as string))
+      throw new EngineError(`unknown recipe '${recipe}'`, 'refused');
+    if (this.workerMode.mode === 'bundle')
       throw new EngineError(
         `${RECIPES[recipe].label ?? recipe} cannot run in this packed build of the app yet.`,
         'refused',
       );
   }
 
+  /**
+   * Every worker of this host starts here, whatever it is for (the app, a
+   * draft, a preview, a template being read), so none loads a package this
+   * host does not offer or cannot run.
+   */
+  private newWorker(init: ConstructorParameters<typeof AppWorker>[1]) {
+    for (const recipe of init.def.recipes ?? [])
+      this.assertPackageLoadable(recipe);
+    return new AppWorker(this.workerUrl, init);
+  }
+
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
-    for (const recipe of def.recipes) this.assertPackageLoadable(recipe);
     this.dataGeneration++;
-    const worker = new AppWorker(this.workerUrl, {
+    const worker = this.newWorker({
       tenantId: this.tenantId,
       dataDir: this.dataDir,
       def,
@@ -3058,7 +3077,7 @@ export class AppHost extends EventEmitter {
       for (const report of Object.values(def.reports ?? {}))
         report.spec = parseRuntimeReportSpec(report.spec);
       // Plan against the imported registry, without touching app.db or creating tables.
-      const worker = new AppWorker(this.workerUrl, {
+      const worker = this.newWorker({
         tenantId: this.tenantId,
         dataDir: this.dataDir,
         def,
@@ -4199,7 +4218,7 @@ export class AppHost extends EventEmitter {
         ) {
           const preview =
             carried ??
-            new AppWorker(this.workerUrl, {
+            this.newWorker({
               tenantId: this.tenantId,
               dataDir: dir,
               def: chain.base.definition,
@@ -4269,7 +4288,7 @@ export class AppHost extends EventEmitter {
           });
         }
         dataSteps.push(impacts);
-        const w = new AppWorker(this.workerUrl, {
+        const w = this.newWorker({
           tenantId: this.tenantId,
           dataDir: dir,
           def: rec.definition,
@@ -4783,7 +4802,7 @@ export class AppHost extends EventEmitter {
       );
     return this.run(async () => {
       await this.drainInflight();
-      const worker = new AppWorker(this.workerUrl, {
+      const worker = this.newWorker({
         tenantId: this.tenantId,
         dataDir: this.dataDir,
         def: this.def,

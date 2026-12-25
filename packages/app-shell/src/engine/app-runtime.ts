@@ -661,11 +661,14 @@ export class AppRuntime {
   }
 
   /**
-   * SQLite: rows of the shipped tables an app's recipes bring that carry no
-   * tenant (written before every operation ran in the app's tenant) belong to
-   * the app, as on PostgreSQL (`fillNullTenants`): nobody else's rows live in
-   * its file. Without one, a read in the app's tenant would no longer find
-   * them. A guarded update per table, at every boot.
+   * SQLite: rows of the shipped tables an app's recipes bring that do not
+   * carry the app's tenant belong to the app all the same, as on PostgreSQL
+   * (`fillNullTenants`): nobody else's rows live in its file. They carry none
+   * when written before every operation ran in the app's tenant or restored
+   * from a backup (which never names a tenant), and another's when an older
+   * backup of a hosted app brought it along. Without the app's own, a read in
+   * its tenant would no longer find them. A guarded update per table, at
+   * every boot.
    */
   private async adoptUntenantedRows(h: Handle): Promise<void> {
     const tables = new Set(
@@ -680,8 +683,8 @@ export class AppRuntime {
       const columns = await tableColumns(h, table);
       if (!columns.some((c) => c.name === 'tenant_id')) continue;
       await h.query(
-        `UPDATE ${q(table)} SET tenant_id = ? WHERE tenant_id IS NULL`,
-        [this.tenantId],
+        `UPDATE ${q(table)} SET tenant_id = ? WHERE tenant_id IS NULL OR tenant_id <> ?`,
+        [this.tenantId, this.tenantId],
       );
     }
   }

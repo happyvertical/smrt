@@ -99,7 +99,7 @@ interface ManifestObject {
   importPath?: string;
   collectionOf?: string;
   fields?: Record<string, ManifestField>;
-  decoratorConfig?: { api?: false | { include?: unknown } };
+  decoratorConfig?: { api?: false | { include?: unknown; exclude?: unknown } };
   schema?: {
     tableName?: string;
     columns?: Record<string, { foreignKey?: { table?: string } }>;
@@ -112,7 +112,15 @@ interface ManifestRecipe {
   requires?: unknown;
   requiresAny?: unknown;
   operationSurface?: unknown;
+  /** Per model (qualified name): the recipe's narrowing of what it exposes. */
+  options?: Record<
+    string,
+    { exposure?: { api?: false | { exclude?: unknown } } } | undefined
+  >;
 }
+
+/** The record actions a list has when its package names none. */
+const RECORD_ACTIONS = ['list', 'get', 'create', 'update', 'delete'] as const;
 interface PackageManifest {
   packageName: string;
   packageVersion: string;
@@ -327,17 +335,31 @@ export function installRecipePackages(
       for (const qn of strings(recipe.models)) {
         const object = manifest.objects[qn];
         const api = object?.decoratorConfig?.api;
-        // A model closed to every generated surface is the package's own
-        // bookkeeping: a table, not a list.
-        if (!object || !isModel(object) || api === false) continue;
-        const include = api && Array.isArray(api.include) ? api.include : null;
+        // The recipe may narrow what its model declares, never widen it.
+        const narrowed = recipe.options?.[qn]?.exposure?.api;
+        // A model closed to every generated surface, by itself or by the
+        // recipe, is the package's own bookkeeping: a table, not a list.
+        if (!object || !isModel(object) || api === false || narrowed === false)
+          continue;
+        const without = new Set([
+          ...strings(api ? api.exclude : undefined),
+          ...strings(narrowed ? narrowed.exclude : undefined),
+        ]);
+        const include =
+          api && Array.isArray(api.include)
+            ? strings(api.include)
+            : without.size
+              ? [...RECORD_ACTIONS]
+              : null;
         entry.models[object.className as string] = {
           parent: qn,
           table: object.schema?.tableName as string,
           className: object.className as string,
           builtIn: builtInFields(object),
           replaces: true,
-          ...(include ? { actions: strings(include) } : {}),
+          ...(include
+            ? { actions: include.filter((action) => !without.has(action)) }
+            : {}),
         };
       }
       if (typeof recipe.operationSurface === 'string') {

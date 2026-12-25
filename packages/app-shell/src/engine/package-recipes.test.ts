@@ -227,6 +227,14 @@ describe.skipIf(packed)('an app with a package turned on', () => {
         rows: [{ skuId, locationId, qty: 99 }],
       }),
     ).rejects.toThrow(kept);
+    await expect(
+      run({
+        type: 'mergeRecords',
+        model: 'StockLevel',
+        keep: id,
+        merge: [randomUUID()],
+      }),
+    ).rejects.toThrow(kept);
 
     // A method is the agent's code: its writes go the same way.
     await run({
@@ -446,9 +454,13 @@ describe.skipIf(packed)('an app with a package turned on', () => {
       ),
     );
     const target = tmp('engine-packages-restore-');
-    expect(await importUserApp({ dataDir: target, bundle })).toMatchObject({
-      status: 'imported',
-    });
+    // A host that does not offer the package does not take the app in.
+    await expect(
+      importUserApp({ dataDir: tmp('engine-packages-refused-'), bundle }),
+    ).rejects.toThrow(/unknown recipe/);
+    expect(
+      await importUserApp({ dataDir: target, bundle, packages: PACKAGES }),
+    ).toMatchObject({ status: 'imported' });
     const restored = await AppHost.open(target, {
       store,
       tenantId: TENANT,
@@ -580,6 +592,100 @@ describe.skipIf(packed)('a recipe an app already has a list for', () => {
   }, 120_000);
 });
 
+describe.skipIf(packed)('a list named like a table the package keeps', () => {
+  it("is the app's own, and the package still posts", async () => {
+    const host = await AppHost.open(tmp('engine-packages-lot-'), {
+      store: new MemoryVersionStore(),
+      tenantId: TENANT,
+      packages: PACKAGES,
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const run = (command: Command) =>
+      host.execute(owner(), command, { author: 'owner', approved: true });
+    try {
+      await run({ type: 'enableRecipe', recipe: 'products.clothing' });
+      await run({ type: 'enableRecipe', recipe: STOCK });
+      // The package has a `Lot` of its own, which this recipe makes no list of.
+      await run({
+        type: 'defineModel',
+        name: 'Lot',
+        fields: { label: { type: 'text' } },
+      });
+      await host.create(owner(), 'Lot', { label: 'Auction lot 7' });
+      const product = await host.create(owner(), 'Product', { name: 'Mug' });
+      const sku = await host.create(owner(), 'Sku', {
+        productId: product.id,
+        code: 'MUG-1',
+      });
+      const location = (await host.packageOperation(
+        owner(),
+        STOCK,
+        'setupLocation',
+        { operationId: randomUUID(), name: 'Shop' },
+      )) as { id: string };
+      await host.packageOperation(owner(), STOCK, 'postReceipt', {
+        operationId: randomUUID(),
+        skuId: sku.id,
+        locationId: location.id,
+        qty: 2,
+      });
+      expect(await host.list(owner(), 'StockLevel')).toMatchObject([
+        { qty: 2 },
+      ]);
+      expect(await host.list(owner(), 'Lot')).toMatchObject([
+        { label: 'Auction lot 7' },
+      ]);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
+describe('a host that does not offer a package', () => {
+  it('does not know its recipes, whatever another host offers', async () => {
+    // The catalogue is the process's; what a host offers is its own.
+    installRecipePackages(PACKAGES);
+    const dir = tmp('engine-packages-none-');
+    const store = new MemoryVersionStore();
+    const host = await AppHost.open(dir, { store, tenantId: TENANT });
+    try {
+      await expect(
+        host.execute(
+          hostOwner(host, OWNER_ID),
+          { type: 'enableRecipe', recipe: 'products.simple' },
+          { author: 'owner', approved: true },
+        ),
+      ).rejects.toThrow(/unknown recipe/);
+      expect(host.def.recipes).toEqual([]);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+
+  it.skipIf(packed)(
+    'does not start an app that has one on',
+    async () => {
+      const dir = tmp('engine-packages-moved-');
+      const store = new MemoryVersionStore();
+      const offering = await AppHost.open(dir, {
+        store,
+        tenantId: TENANT,
+        packages: PACKAGES,
+      });
+      await offering.execute(
+        hostOwner(offering, OWNER_ID),
+        { type: 'enableRecipe', recipe: 'products.simple' },
+        { author: 'owner', approved: true },
+      );
+      await offering.close();
+      await expect(
+        AppHost.open(dir, { store, tenantId: TENANT }),
+      ).rejects.toThrow(/unknown recipe/);
+    },
+    120_000,
+  );
+});
+
 describe('the packed worker', () => {
   const bundle = bundledWorkerUrl();
   it.skipIf(!bundle || onPglite)(
@@ -636,5 +742,15 @@ describe('the recipe catalog', () => {
     });
     // The receipts are the package's own bookkeeping: a table, not a list.
     expect(Object.keys(recipe.models)).not.toContain('StockOperationReceipt');
+  });
+
+  it('takes a recipe at its word when it closes a model the class leaves open', () => {
+    // Sessions answer `get` and `delete` as a class; the sign-in recipe
+    // withdraws them from every surface, so here they are a table, not a list.
+    installRecipePackages(['@happyvertical/smrt-users']);
+    const recipe = RECIPES['users.sign-in'];
+    expect(Object.keys(recipe.models)).toContain('User');
+    expect(Object.keys(recipe.models)).not.toContain('Session');
+    expect(recipe.tables).toContain('@happyvertical/smrt-users:Session');
   });
 });
