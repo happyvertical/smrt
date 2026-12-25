@@ -182,7 +182,7 @@ export interface UpdateInputRules {
    * (`displayLabel`): a body read from the API carries them, and they are
    * skipped without an error or a comparison.
    */
-  isEmittedOnly?(key: string): boolean;
+  isEmittedOnly?(key: string, value?: unknown): boolean;
   /**
    * Keys the caller may not write: read-only fields, keys outside the model's
    * `api.writable` allowlist, `_`-prefixed keys. Such a key is accepted only
@@ -438,7 +438,7 @@ export function resolveUpdateInput(
 ): string[] {
   const keys: string[] = [];
   for (const key of Object.keys(data)) {
-    if (rules.isEmittedOnly?.(key)) continue;
+    if (rules.isEmittedOnly?.(key, data[key])) continue;
     if (rules.isProtected?.(key)) {
       if (rules.isReadable && !rules.isReadable(key))
         throw new FieldNotWritableError(key);
