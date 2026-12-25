@@ -3162,6 +3162,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Proposed',
     },
     {
+      key: 'ui.staged_control_review.agent_actor',
+      locale: 'en',
+      template: 'an AI assistant',
+    },
+    {
       key: 'ui.staged_control_review.applied_status',
       locale: 'en',
       template: 'Applied proposed change.',
@@ -3254,7 +3259,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.staged_control_review.provenance',
       locale: 'en',
-      template: 'Proposed by {actor} · staged {date}',
+      template: 'Proposed by {actor} · {date}',
+    },
+    {
+      key: 'ui.staged_control_review.provenance_compact',
+      locale: 'en',
+      template: 'Proposed by {actor}',
     },
     {
       key: 'ui.staged_control_review.redacted',
