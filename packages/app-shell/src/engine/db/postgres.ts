@@ -10,13 +10,19 @@
 // without a transaction of its own.
 
 import { randomUUID } from 'node:crypto';
-import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/app-engine';
+import {
+  declarePermissionIndependentScan,
+  declareRuntimeManagedDatabase,
+} from '@happyvertical/smrt-core/app-engine';
 import { getDatabase } from '@happyvertical/sql';
 import { EngineError, StaleFenceError } from '../errors.ts';
 import {
   BrokeredDatabase,
   brokerClient,
   createTransport,
+  currentOp,
+  pin,
+  scanClient,
 } from './broker-client.ts';
 import { createClaim } from './claim.ts';
 import { releaseAppLock, tryAppLock } from './postgres-copy.ts';
@@ -261,10 +267,11 @@ export async function openBrokered(
   // The url is a `postgres:` marker, unique to this worker: core then tracks
   // "system tables exist" once per worker (not once per operation's handle) and
   // does not treat the handle as an embedded, single-connection database.
-  const scoped = scopeDatabase(raw, schema, {
+  const brokered = {
     brokered: true,
     serverUrl: `postgres://broker.invalid/${schema}/${randomUUID()}`,
-  });
+  };
+  const scoped = scopeDatabase(raw, schema, brokered);
   // As `openAppDatabase` does for SQLite: the engine versions its own schema.
   // The per-operation handles share this handle's `client`, which is what core reads.
   declareRuntimeManagedDatabase(scoped as any, {
@@ -272,6 +279,21 @@ export async function openBrokered(
     reason:
       "The engine builds app.db's schema from the app definition with its own versioned steps (_app_meta.version); core's migrate never runs against it.",
   });
+  // A package cannot open a connection of its own from the marker url. A scan
+  // that must not depend on the caller's row permissions runs through the
+  // broker instead (#6515), on the same adapter and scope as `scoped`.
+  const scanning = scopeDatabase(
+    (await getDatabase({
+      type: 'pglite',
+      client: scanClient(transport),
+      cache: false,
+    } as any)) as Handle,
+    schema,
+    brokered,
+  );
+  declarePermissionIndependentScan(scoped as any, async (scan) =>
+    scan(pin(currentOp(), scanning)),
+  );
   // The schema must exist before anything runs (the host creates it).
   return new BrokeredDatabase(transport, scoped, async (db) => {
     const found = (
