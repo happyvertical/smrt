@@ -73,6 +73,32 @@ describe('resolveCookbookFieldPolicy with recipes', () => {
     expect(fields.total).toMatchObject({ required: false, hasDefault: false });
   });
 
+  it('keeps a required field in view, and lets the first recipe decide', () => {
+    const optional: RecipeFieldCuration = {
+      id: 'walk-in',
+      options: { [objectRef]: { fields: { customerId: { required: false } } } },
+    };
+    const customer = (enabled: string[]) =>
+      resolveCookbookFieldPolicy(
+        definition,
+        {
+          recipes: enabled,
+          policies: [
+            { objectRef, fieldName: 'customerId', visibility: 'advanced' },
+          ] as never,
+        },
+        [...recipes, optional],
+      ).fields.customerId;
+    expect(customer(['orders', 'walk-in'])).toMatchObject({
+      required: true,
+      visibility: 'basic',
+    });
+    expect(customer(['walk-in', 'orders'])).toMatchObject({
+      required: false,
+      visibility: 'advanced',
+    });
+  });
+
   it('keeps an internal field off the form', () => {
     expect(resolve([]).snapshot.visibility).toBe('hidden');
   });

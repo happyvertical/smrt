@@ -55,6 +55,7 @@ import {
   deriveFieldRoles,
   fieldsWithRole,
   isCalculatedTotal,
+  recordCurrencyCode,
 } from './roles.js';
 import type {
   EditFormProps,
@@ -104,11 +105,14 @@ const { t } = screenI18n;
 
 const isNew = $derived(record === undefined);
 const currency = $derived.by(() => {
+  // An amount is read in the currency it is stored in.
+  const own = record && recordCurrencyCode(definition, record);
+  if (own) return own;
   if (suppliedCurrency) return suppliedCurrency;
   const name = currencyCodeField(definition);
   const field = name ? policy?.fields[name] : undefined;
   const value = record
-    ? record[name ?? '']
+    ? undefined
     : field?.hasDefault
       ? field.defaultValue
       : name

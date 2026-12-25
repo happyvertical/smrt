@@ -237,7 +237,7 @@ below, and the edit form as a **mode** of the same screen. Props are
   models against `prepareWriteInput`.
 - **Internal fields.** `@field({ ui: { hidden: true } })` keeps bookkeeping
   off generated forms, lists and record pages unless a policy shows it.
-- **Currency.** A list, detail or record formats money in the record's own
+- **Currency.** A list, detail, record or edit form uses the record's own
   currency code; the `currency` prop is the fallback.
 - **`mode: 'edit'`** keeps the detail rendered and adds `EditForm`
   (`showHeader={false}`, keyed by record id, `fieldErrors` / `error` /
