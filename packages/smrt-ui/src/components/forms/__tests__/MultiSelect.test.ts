@@ -95,9 +95,7 @@ describe('MultiSelect native form values', () => {
       { source: 'agent' },
     );
     expect([...data()]).toEqual([]);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Apply valid changes' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Apply / }));
     expect(data().getAll('roles')).toEqual(['42', 'admin']);
     expect(registry.get(identity)?.state.value).toEqual([42, 'admin']);
   });
