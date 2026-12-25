@@ -181,12 +181,20 @@ it('the package modules a worker loads for a recipe reach no shell UI or Svelte 
     .map((url) => {
       const built = realpathSync(fileURLToPath(url));
       const source = built.replace('/dist/', '/src/').replace(/\.js$/, '');
-      return [`${source}.ts`, `${source}/index.ts`].find(existsSync) ?? built;
+      // Products builds `src/stock-setup.ts` to `dist/lib/stock-setup.js`.
+      const flat = source.replace('/src/lib/', '/src/');
+      return (
+        [`${source}.ts`, `${source}/index.ts`, `${flat}.ts`].find(existsSync) ??
+        built
+      );
     });
   expect(entries.length).toBeGreaterThan(1);
   expect(entries.every((file) => file.includes('/src/'))).toBe(true);
   const { seen, forbidden } = inspectGraph(entries);
   expect(seen).toContain(resolve(packages, 'inventory/src/stock/surface.ts'));
+  expect(seen).toContain(
+    resolve(packages, 'products/src/lib/product-stock-setup.ts'),
+  );
   expect(forbidden).toEqual([]);
 });
 

@@ -592,6 +592,128 @@ describe.skipIf(packed)('a recipe an app already has a list for', () => {
   }, 120_000);
 });
 
+describe.skipIf(packed)('an app whose first operation is refused', () => {
+  it('still runs the next one', async () => {
+    const host = await AppHost.open(tmp('engine-packages-first-'), {
+      store: new MemoryVersionStore(),
+      tenantId: TENANT,
+      packages: PACKAGES,
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const turnOn = (recipe: string) =>
+      host.execute(
+        owner(),
+        { type: 'enableRecipe', recipe },
+        { author: 'owner', approved: true },
+      );
+    try {
+      await turnOn('products.clothing');
+      await turnOn(STOCK);
+      // Nothing has run in this app yet, and the first thing asked is refused:
+      // whatever the package set up on the way is rolled back with it.
+      await expect(
+        host.packageOperation(owner(), STOCK, 'postReceipt', {
+          operationId: randomUUID(),
+          skuId: randomUUID(),
+          locationId: randomUUID(),
+          qty: 1,
+        }),
+      ).rejects.toThrow();
+      await expect(
+        host.packageOperation(owner(), STOCK, 'setupLocation', {
+          operationId: randomUUID(),
+          name: 'Shop',
+        }),
+      ).resolves.toMatchObject({ id: expect.any(String) });
+      expect(await host.list(owner(), 'InventoryLocation')).toHaveLength(1);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(packed)('an app with simple products', () => {
+  it('makes a stock product through Products and receives stock for it', async () => {
+    const host = await AppHost.open(tmp('engine-packages-simple-'), {
+      store: new MemoryVersionStore(),
+      tenantId: TENANT,
+      packages: PACKAGES,
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const turnOn = (recipe: string) =>
+      host.execute(
+        owner(),
+        { type: 'enableRecipe', recipe },
+        { author: 'owner', approved: true },
+      );
+    try {
+      await turnOn('products.simple');
+      await turnOn(STOCK);
+      // A simple catalogue has no list of stock units: Products keeps them
+      // and offers the one operation that makes a product with its unit.
+      expect(Object.keys(host.def.models)).not.toContain('Sku');
+      expect(
+        (await host.packageOperations(owner())).map((o) => o.name),
+      ).toContain('setupStockProduct');
+      const setup = { operationId: randomUUID(), name: 'Mug' };
+      const made = (await host.packageOperation(
+        owner(),
+        'products.simple',
+        'setupStockProduct',
+        setup,
+      )) as { productId: string; skuId: string; skuCode: string };
+      expect(await host.list(owner(), 'Product')).toMatchObject([
+        { id: made.productId, name: 'Mug' },
+      ]);
+      // The same request again makes nothing new.
+      await expect(
+        host.packageOperation(
+          owner(),
+          'products.simple',
+          'setupStockProduct',
+          setup,
+        ),
+      ).resolves.toMatchObject({ skuId: made.skuId });
+      expect(await host.list(owner(), 'Product')).toHaveLength(1);
+
+      const location = (await host.packageOperation(
+        owner(),
+        STOCK,
+        'setupLocation',
+        { operationId: randomUUID(), name: 'Shop' },
+      )) as { id: string };
+      await host.packageOperation(owner(), STOCK, 'postReceipt', {
+        operationId: randomUUID(),
+        skuId: made.skuId,
+        locationId: location.id,
+        qty: 3,
+      });
+      expect(await host.list(owner(), 'StockLevel')).toMatchObject([
+        { skuId: made.skuId, locationId: location.id },
+      ]);
+      expect(Number((await host.list(owner(), 'StockLevel'))[0].qty)).toBe(3);
+
+      // Someone without the operation's permission is refused.
+      await expect(
+        host.packageOperation(
+          enginePrincipal({
+            kind: 'user',
+            tenantId: TENANT,
+            userId: STAFF_ID,
+            permissions: ['inventory.stock.receive'],
+          }),
+          'products.simple',
+          'setupStockProduct',
+          { operationId: randomUUID(), name: 'Cup' },
+        ),
+      ).rejects.toBeInstanceOf(PermissionDeniedError);
+      expect(await host.list(owner(), 'Product')).toHaveLength(1);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
 describe.skipIf(packed)('a list named like a table the package keeps', () => {
   it("is the app's own, and the package still posts", async () => {
     const host = await AppHost.open(tmp('engine-packages-lot-'), {
