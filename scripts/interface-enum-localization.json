@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fields": 436,
-  "values": 1670,
-  "translated": 1660,
+  "values": 1671,
+  "translated": 1661,
   "blanks": 10,
   "rows": [
     {
@@ -1806,7 +1806,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "connectedRefundState",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
       "values": [
         "",
         "requested",
@@ -1827,7 +1827,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "kind",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
       "values": [
         "payment",
         "refund"
@@ -1842,7 +1842,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "method",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
       "values": [
         "cash",
         "check",
@@ -1867,20 +1867,22 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
       "values": [
         "pending",
         "completed",
         "failed",
         "refunded",
-        "cancelled"
+        "cancelled",
+        "reversed"
       ],
       "keys": [
         "commerce.fields.Payment.status.values.pending.label",
         "commerce.fields.Payment.status.values.completed.label",
         "commerce.fields.Payment.status.values.failed.label",
         "commerce.fields.Payment.status.values.refunded.label",
-        "commerce.fields.Payment.status.values.cancelled.label"
+        "commerce.fields.Payment.status.values.cancelled.label",
+        "commerce.fields.Payment.status.values.reversed.label"
       ]
     },
     {
@@ -1928,7 +1930,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payout",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Payout.ts",
-      "sourceSha256": "c1669e22a6b3129bf66a97edd7b5e18a3a91fa4cca39fee37b898a0ebf206026",
+      "sourceSha256": "c045d50a97fdcb11acad6be4084a690ae9238d3a5743be752dba56a546b67845",
       "values": [
         "pending",
         "sent",

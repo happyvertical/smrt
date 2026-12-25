@@ -615,12 +615,18 @@ export const fieldEnglishMessages: Readonly<Record<string, string>> = {
     'Connected refund state',
   'commerce.fields.Payment.applicationFeeRefunded.label':
     'Application fee refunded',
+  'commerce.fields.Payment.reversedAt.label': 'Reversed at',
+  'commerce.fields.Payment.reversedBy.label': 'Reversed by',
+  'commerce.fields.Payment.reversalReason.label': 'Reversal reason',
+  'commerce.fields.Payment.reversalJournalId.label': 'Reversal journal',
+  'commerce.fields.Payment.reversalRequestId.label': 'Reversal request id',
   'commerce.fields.PaymentAllocation.paymentId.label': 'Payment',
   'commerce.fields.PaymentAllocation.invoiceId.label': 'Invoice',
   'commerce.fields.PaymentAllocation.amount.label': 'Amount',
   'commerce.fields.PaymentAllocation.allocatedAt.label': 'Allocated at',
   'commerce.fields.PaymentAllocation.allocatedBy.label': 'Allocated by',
   'commerce.fields.PaymentAllocation.notes.label': 'Notes',
+  'commerce.fields.PaymentAllocation.reversedAt.label': 'Reversed at',
   'commerce.fields.PaymentInstrument.customerId.label': 'Customer',
   'commerce.fields.PaymentInstrument.backendId.label': 'Backend id',
   'commerce.fields.PaymentInstrument.providerCustomerId.label':

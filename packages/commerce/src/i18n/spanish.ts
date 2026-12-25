@@ -823,12 +823,16 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'commerce.fields.payment.method.description':
     'Cómo se pagó: efectivo, cheque, tarjeta, transferencia bancaria u otro.',
   'commerce.fields.payment.status.description':
-    'Si el pago está pendiente, completado, fallido o reembolsado.',
+    'Si el pago está pendiente, completado, fallido, reembolsado o anulado.',
   'commerce.fields.payment.reference.description':
     'Una nota de referencia, como un número de cheque.',
   'commerce.fields.payment.paidat.description': 'Cuándo se recibió el dinero.',
   'commerce.fields.payment.notes.description':
     'Cualquier cosa que convenga recordar sobre este pago.',
+  'commerce.fields.payment.reversedat.description':
+    'Cuándo se anuló este pago, si se anuló.',
+  'commerce.fields.payment.reversalreason.description':
+    'Por qué se anuló este pago.',
   'commerce.fields.paymentallocation.paymentid.description':
     'El pago que se aplica.',
   'commerce.fields.paymentallocation.invoiceid.description':
@@ -839,6 +843,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Cuándo se aplicó.',
   'commerce.fields.paymentallocation.notes.description':
     'Cualquier cosa que convenga recordar sobre esta asignación.',
+  'commerce.fields.paymentallocation.reversedat.description':
+    'Cuándo se anuló el pago. Una fila anulada no cuenta para nada.',
   'commerce.fields.taxcode.code.description':
     'Un código corto estable, por ejemplo gst-pst-bc.',
   'commerce.fields.taxcode.name.description':
