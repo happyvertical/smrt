@@ -29,11 +29,13 @@ import CustomerForm from './components/CustomerForm.svelte';
 import CustomerSelect from './components/CustomerSelect.svelte';
 import InvoiceActions from './components/InvoiceActions.svelte';
 import InvoiceCard from './components/InvoiceCard.svelte';
+import InvoiceDocument from './components/InvoiceDocument.svelte';
 import InvoiceHeader from './components/InvoiceHeader.svelte';
 import InvoiceLineItems from './components/InvoiceLineItems.svelte';
 import type InvoiceRecordScreen from './components/InvoiceRecordScreen.svelte';
 import InvoiceTotals from './components/InvoiceTotals.svelte';
 import PartyContactFields from './components/PartyContactFields.svelte';
+import SellerIdentityForm from './components/SellerIdentityForm.svelte';
 import UnbilledItems from './components/UnbilledItems.svelte';
 import VendorDetail from './components/VendorDetail.svelte';
 import VendorDirectory from './components/VendorDirectory.svelte';
@@ -56,6 +58,8 @@ export type InvoiceActionsProps = ComponentProps<typeof InvoiceActions>;
 export { default as InvoiceActions } from './components/InvoiceActions.svelte';
 export type InvoiceCardProps = ComponentProps<typeof InvoiceCard>;
 export { default as InvoiceCard } from './components/InvoiceCard.svelte';
+export type InvoiceDocumentProps = ComponentProps<typeof InvoiceDocument>;
+export { default as InvoiceDocument } from './components/InvoiceDocument.svelte';
 export type InvoiceHeaderProps = ComponentProps<typeof InvoiceHeader>;
 export { default as InvoiceHeader } from './components/InvoiceHeader.svelte';
 export type InvoiceLineItemsProps = ComponentProps<typeof InvoiceLineItems>;
@@ -66,6 +70,8 @@ export type InvoiceRecordScreenProps = ComponentProps<
 export { default as InvoiceRecordScreen } from './components/InvoiceRecordScreen.svelte';
 export type InvoiceTotalsProps = ComponentProps<typeof InvoiceTotals>;
 export { default as InvoiceTotals } from './components/InvoiceTotals.svelte';
+export type SellerIdentityFormProps = ComponentProps<typeof SellerIdentityForm>;
+export { default as SellerIdentityForm } from './components/SellerIdentityForm.svelte';
 export type UnbilledItemsProps = ComponentProps<typeof UnbilledItems>;
 export { default as UnbilledItems } from './components/UnbilledItems.svelte';
 export type PartyContactFieldsProps = ComponentProps<typeof PartyContactFields>;
@@ -75,6 +81,15 @@ export { default as VendorDetail } from './components/VendorDetail.svelte';
 export type VendorDirectoryProps = ComponentProps<typeof VendorDirectory>;
 export { default as VendorDirectory } from './components/VendorDirectory.svelte';
 export type VendorFormProps = ComponentProps<typeof VendorForm>;
+export type {
+  InvoiceDocumentData,
+  InvoiceDocumentLine,
+  InvoiceDocumentParty,
+  InvoiceDocumentPayment,
+  InvoiceDocumentRegistration,
+  InvoiceDocumentTax,
+} from '../invoice-document-types.js';
+export type { SellerSnapshot } from '../seller-snapshot.js';
 export { default as VendorForm } from './components/VendorForm.svelte';
 export type {
   InvoiceMinorAmount,
@@ -179,6 +194,16 @@ ModuleUIRegistry.register(
   '@happyvertical/smrt-commerce',
   'invoice-totals',
   InvoiceTotals,
+);
+ModuleUIRegistry.register(
+  '@happyvertical/smrt-commerce',
+  'invoice-document',
+  InvoiceDocument,
+);
+ModuleUIRegistry.register(
+  '@happyvertical/smrt-commerce',
+  'seller-identity-form',
+  SellerIdentityForm,
 );
 ModuleUIRegistry.register(
   '@happyvertical/smrt-commerce',
