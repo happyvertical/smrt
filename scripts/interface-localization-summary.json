@@ -3,8 +3,8 @@
   "packageCount": 94,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20914,
-  "spanish": 20914,
+  "english": 20915,
+  "spanish": 20915,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -423,8 +423,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 231,
-      "spanish": 231
+      "english": 232,
+      "spanish": 232
     },
     "tenancy": {
       "kind": "interface",
