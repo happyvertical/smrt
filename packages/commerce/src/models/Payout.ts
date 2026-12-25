@@ -30,7 +30,11 @@ import {
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { assertIntegerMinorUnits } from '../money.js';
-import { type PayoutOptions, PayoutStatus } from '../types/index.js';
+import {
+  PaymentStatus,
+  type PayoutOptions,
+  PayoutStatus,
+} from '../types/index.js';
 import { Vendor } from './Vendor.js';
 
 /*
@@ -432,11 +436,12 @@ export class Payout extends SmrtObject {
       );
     }
 
-    await this.assertCappedBySourcePayment();
-
-    const result = (await super.save(options)) as this;
-    loadedPayoutStatus.set(this, this.status);
-    return result;
+    return this.withTransaction(async () => {
+      await this.assertCappedBySourcePayment();
+      const result = (await super.save(options)) as this;
+      loadedPayoutStatus.set(this, this.status);
+      return result;
+    });
   }
 
   /**
@@ -508,8 +513,20 @@ export class Payout extends SmrtObject {
     const { PaymentCollection } = await import(
       '../collections/PaymentCollection.js'
     );
-    const payments = await PaymentCollection.create(this.options);
-    const payment = await payments.get({ id: this.paymentId });
+    const payments = await PaymentCollection.create({
+      ...this.options,
+      db: this.db,
+    });
+    // Hold the payment row until this payout commits, so a reversal (#6512)
+    // either sees the payout or is seen here. The revision does not move.
+    await this.db.query(
+      `UPDATE ${payments.tableName} SET updated_at = updated_at WHERE id = ?`,
+      this.paymentId,
+    );
+    const payment = await payments.get(
+      { id: this.paymentId },
+      { cache: false },
+    );
     if (!payment) {
       throw new Error(
         `Payout ${this.id ?? '<new>'}: referenced source Payment ` +
@@ -517,6 +534,9 @@ export class Payout extends SmrtObject {
           'missing payment (the gross-amount cap cannot be enforced otherwise).',
       );
     }
+
+    if (payment.status === PaymentStatus.REVERSED)
+      throw new Error('A reversed payment cannot fund a supplier payout');
 
     if (payment.customerFundsJson)
       throw new Error(

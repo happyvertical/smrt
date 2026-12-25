@@ -3760,6 +3760,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Refund of payment id',
     },
     {
+      key: 'commerce.fields.Payment.reversalJournalId.label',
+      locale: 'en',
+      template: 'Reversal journal',
+    },
+    {
+      key: 'commerce.fields.Payment.reversalReason.label',
+      locale: 'en',
+      template: 'Reversal reason',
+    },
+    {
+      key: 'commerce.fields.Payment.reversalRequestId.label',
+      locale: 'en',
+      template: 'Reversal request id',
+    },
+    {
+      key: 'commerce.fields.Payment.reversedAt.label',
+      locale: 'en',
+      template: 'Reversed at',
+    },
+    {
+      key: 'commerce.fields.Payment.reversedBy.label',
+      locale: 'en',
+      template: 'Reversed by',
+    },
+    {
       key: 'commerce.fields.Payment.status.label',
       locale: 'en',
       template: 'Status',
@@ -3788,6 +3813,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.Payment.status.values.refunded.label',
       locale: 'en',
       template: 'Refunded',
+    },
+    {
+      key: 'commerce.fields.Payment.status.values.reversed.label',
+      locale: 'en',
+      template: 'Reversed',
     },
     {
       key: 'commerce.fields.Payment.syncedAt.label',
@@ -3838,6 +3868,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.PaymentAllocation.paymentId.label',
       locale: 'en',
       template: 'Payment',
+    },
+    {
+      key: 'commerce.fields.PaymentAllocation.reversedAt.label',
+      locale: 'en',
+      template: 'Reversed at',
     },
     {
       key: 'commerce.fields.PaymentInstrument.backendId.label',
@@ -6532,10 +6567,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'A reference note, such as a check number.',
     },
     {
+      key: 'commerce.fields.payment.reversalreason.description',
+      locale: 'en',
+      template: 'Why this payment was reversed.',
+    },
+    {
+      key: 'commerce.fields.payment.reversedat.description',
+      locale: 'en',
+      template: 'When this payment was reversed, if it was.',
+    },
+    {
       key: 'commerce.fields.payment.status.description',
       locale: 'en',
       template:
-        'Whether the payment is pending, completed, failed or refunded.',
+        'Whether the payment is pending, completed, failed, refunded or reversed.',
     },
     {
       key: 'commerce.fields.paymentallocation.allocatedat.description',
@@ -6561,6 +6606,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.paymentallocation.paymentid.description',
       locale: 'en',
       template: 'The payment being applied.',
+    },
+    {
+      key: 'commerce.fields.paymentallocation.reversedat.description',
+      locale: 'en',
+      template:
+        'When the payment was reversed. A reversed row counts for nothing.',
     },
     {
       key: 'commerce.fields.purchasecontract.vendorid.description',
@@ -14165,6 +14216,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'ID del pago reembolsado',
     },
     {
+      key: 'commerce.fields.Payment.reversalJournalId.label',
+      locale: 'es',
+      template: 'Asiento de anulación',
+    },
+    {
+      key: 'commerce.fields.Payment.reversalReason.label',
+      locale: 'es',
+      template: 'Motivo de la anulación',
+    },
+    {
+      key: 'commerce.fields.Payment.reversalRequestId.label',
+      locale: 'es',
+      template: 'ID de solicitud de anulación',
+    },
+    {
+      key: 'commerce.fields.Payment.reversedAt.label',
+      locale: 'es',
+      template: 'Fecha de anulación',
+    },
+    {
+      key: 'commerce.fields.Payment.reversedBy.label',
+      locale: 'es',
+      template: 'Anulado por',
+    },
+    {
       key: 'commerce.fields.Payment.status.label',
       locale: 'es',
       template: 'Estado',
@@ -14193,6 +14269,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.Payment.status.values.refunded.label',
       locale: 'es',
       template: 'Reembolsado',
+    },
+    {
+      key: 'commerce.fields.Payment.status.values.reversed.label',
+      locale: 'es',
+      template: 'Anulado',
     },
     {
       key: 'commerce.fields.Payment.syncedAt.label',
@@ -14243,6 +14324,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.PaymentAllocation.paymentId.label',
       locale: 'es',
       template: 'Pago',
+    },
+    {
+      key: 'commerce.fields.PaymentAllocation.reversedAt.label',
+      locale: 'es',
+      template: 'Fecha de anulación',
     },
     {
       key: 'commerce.fields.PaymentInstrument.backendId.label',
@@ -16945,9 +17031,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Una nota de referencia, como un número de cheque.',
     },
     {
+      key: 'commerce.fields.payment.reversalreason.description',
+      locale: 'es',
+      template: 'Por qué se anuló este pago.',
+    },
+    {
+      key: 'commerce.fields.payment.reversedat.description',
+      locale: 'es',
+      template: 'Cuándo se anuló este pago, si se anuló.',
+    },
+    {
       key: 'commerce.fields.payment.status.description',
       locale: 'es',
-      template: 'Si el pago está pendiente, completado, fallido o reembolsado.',
+      template:
+        'Si el pago está pendiente, completado, fallido, reembolsado o anulado.',
     },
     {
       key: 'commerce.fields.paymentallocation.allocatedat.description',
@@ -16973,6 +17070,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.paymentallocation.paymentid.description',
       locale: 'es',
       template: 'El pago que se aplica.',
+    },
+    {
+      key: 'commerce.fields.paymentallocation.reversedat.description',
+      locale: 'es',
+      template:
+        'Cuándo se anuló el pago. Una fila anulada no cuenta para nada.',
     },
     {
       key: 'commerce.fields.purchasecontract.vendorid.description',

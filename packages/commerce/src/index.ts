@@ -521,6 +521,14 @@ export {
   savePartyContacts,
   validatePartyContactRows,
 } from './party-contacts.js';
+export {
+  type PaymentReversalRefusalCode,
+  PaymentReversalRefusedError,
+  type ReversedPayment,
+  type ReversedPaymentInvoice,
+  type ReverseRecordedPaymentInput,
+  reverseRecordedPayment,
+} from './payment-reversal.js';
 export * from './procurement-rfq.js';
 export * from './procurement-rfq-types.js';
 export {

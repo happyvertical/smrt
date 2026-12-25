@@ -53,6 +53,11 @@ atomic takeover) so the provider's dedup still covers a slow original; if the
 facts changed since, every later retry throws `RECONCILIATION_REQUIRED` and
 sends nothing.
 
+A payment [reversed](payment-reversal.md) before its push is sent is never pushed:
+after claiming the row, the push re-reads the payment under the tenant money lock
+and records `rejected` / `PAYMENT_REVERSED` (`NOT_SENT` when that read fails). A payment already pushed cannot be
+reversed.
+
 The local `Payment` row is not edited; `AccountingPaymentSync.externalId` is the
 provider id. Payments cannot be un-applied by this module: if allocations change
 after the push, readback reports drift.
