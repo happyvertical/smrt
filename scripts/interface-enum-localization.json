@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fields": 436,
-  "values": 1669,
-  "translated": 1659,
+  "values": 1670,
+  "translated": 1660,
   "blanks": 10,
   "rows": [
     {
@@ -326,7 +326,7 @@
       "objectRef": "@happyvertical/smrt-chat:AgentSession",
       "field": "status",
       "sourcePath": "packages/chat/src/models/AgentSession.ts",
-      "sourceSha256": "15f622131b1dadf0fcaf3a65e0fe01f9b89673e382fa91b829cb410ebf2e8e24",
+      "sourceSha256": "a2df79cbb6402eda329d6eac1d37da5e2e7cd0d3c44c848045bff8db3434b3be",
       "values": [
         "active",
         "closed",
@@ -1365,7 +1365,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "collectionMethod",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "",
         "send_invoice",
@@ -1382,7 +1382,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "kind",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "invoice",
         "credit_note"
@@ -1397,7 +1397,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "lineAmountType",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "exclusive",
         "inclusive",
@@ -1414,7 +1414,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "moneyAuthority",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "calculated",
         "historical"
@@ -1429,7 +1429,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "draft",
         "sent",
@@ -1456,7 +1456,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
       "field": "taxRoundingScope",
       "sourcePath": "packages/commerce/src/models/Invoice.ts",
-      "sourceSha256": "051150a7e0504d9de496a8b92ffe297c3087b9f3d1de1a7a1df42d8684a3e672",
+      "sourceSha256": "1ecf3e767ed5c8e498ff0e4b89cf1f9c02fffe2f94e031a9653c220f8ea2ffbd",
       "values": [
         "line",
         "document"
@@ -1848,6 +1848,7 @@
         "check",
         "credit_card",
         "bank_transfer",
+        "e_transfer",
         "crypto",
         "other"
       ],
@@ -1856,6 +1857,7 @@
         "commerce.fields.Payment.method.values.check.label",
         "commerce.fields.Payment.method.values.credit_card.label",
         "commerce.fields.Payment.method.values.bank_transfer.label",
+        "commerce.fields.Payment.method.values.e_transfer.label",
         "commerce.fields.Payment.method.values.crypto.label",
         "commerce.fields.Payment.method.values.other.label"
       ]
@@ -2486,7 +2488,7 @@
       "objectRef": "@happyvertical/smrt-commerce:TaxSettings",
       "field": "defaultLineAmountType",
       "sourcePath": "packages/commerce/src/models/TaxSettings.ts",
-      "sourceSha256": "da1319234289de95b4a56fc41f641cf2d3ce2fea0a15d7d94f5e1118a35cbe34",
+      "sourceSha256": "b4eede787fa93c7a5ca5ec23841a256a25bbceffc150b4294bbecf55230381ad",
       "values": [
         "exclusive",
         "inclusive",
@@ -2503,7 +2505,7 @@
       "objectRef": "@happyvertical/smrt-commerce:TaxSettings",
       "field": "taxRoundingScope",
       "sourcePath": "packages/commerce/src/models/TaxSettings.ts",
-      "sourceSha256": "da1319234289de95b4a56fc41f641cf2d3ce2fea0a15d7d94f5e1118a35cbe34",
+      "sourceSha256": "b4eede787fa93c7a5ca5ec23841a256a25bbceffc150b4294bbecf55230381ad",
       "values": [
         "line",
         "document"
@@ -4779,7 +4781,7 @@
       "objectRef": "@happyvertical/smrt-messages:Email",
       "field": "sendStatus",
       "sourcePath": "packages/messages/src/models/Email.ts",
-      "sourceSha256": "4e5af5b7236a5805b65a2cabc33c52dfc0c58579aca21803151bcb5fa23387df",
+      "sourceSha256": "10c65cd4416006d53ca5a5dc82a970c9c35fd8f6577166be6c5d7a3d25216a56",
       "values": [
         "draft",
         "pending",
@@ -7320,7 +7322,7 @@
       "objectRef": "@happyvertical/smrt-users:User",
       "field": "principalKind",
       "sourcePath": "packages/users/src/models/User.ts",
-      "sourceSha256": "463c9a1ef1fb8a4916394a97711ca1cfa1d819ca6991b9b4a1951769a25cd2b6",
+      "sourceSha256": "1907bfd3e0e966ab278c80c56ee1f0d72773aced3708d6fe0fdd4780ef7c2678",
       "values": [
         "service"
       ],

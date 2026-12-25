@@ -276816,6 +276816,708 @@
         "service-account-client"
       ],
       "currentSourceSha256": "3329bf31babb543ed6f63b336de830fde43e24f3181893df0dc33c9dd06c6fdd"
+    },
+    {
+      "path": "packages/app-runtime/src/restore-pending.ts",
+      "owner": "app-runtime",
+      "classification": "no-copy",
+      "rationale": "Reads which restore was cut off, as state and codes, from a file in the state root. It holds no sentence and renders nothing.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "RESTORE_REQUEST_FILENAME",
+            "MAX_RESTORE_REQUEST_BYTES",
+            "InterruptedRestore",
+            "interruptedRestoreOf"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "fac8bcc189c136ce7e01412da43362328d2a3bcc8da9916c92eccaf107164fe7"
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/shell/backup/account/+server.ts",
+      "owner": "app-shell",
+      "classification": "no-copy",
+      "rationale": "JSON route for connecting and disconnecting the hosted service account. It hands the body to the shared backup service and holds no sentence of its own.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "POST",
+            "DELETE"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "05b416cbb43c123fbd7337cf975d9f4a1bf1ae27acd3bc612ba1ac3b29ff6be2"
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-restore.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Restore of a snapshot at the next start. Its texts are log lines and errors that carry a problem code; the backup screen writes its own translated sentence for each code.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "APPLICATION_DATABASE",
+            "RestoreRefused",
+            "CandidateRules",
+            "isCookbookData",
+            "RestoreRequest",
+            "readRestoreRequest",
+            "writeRestoreRequest",
+            "discardRestoreRequest",
+            "assertUsableCandidate",
+            "openCandidate",
+            "restoreProblemOf",
+            "downloadVaultSnapshot"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "7aecadc69aa2f2dbfb8d6321d14f5e6d15cb55ce7a2396b9cbbf5efea3d7604b"
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-store.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Settings file and account records of backup. Its texts are internal errors, mapped to a refusal code before anything is answered.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "BACKUP_SETTINGS_FILENAME",
+            "RECOVERY_FILENAME",
+            "BackupAccount",
+            "SavedBackup",
+            "UNSET_BACKUP",
+            "isSchedule",
+            "readBackupSettings",
+            "changeBackupSettings",
+            "newRecoveryCode",
+            "readRecoveryCode",
+            "accountKeyStore",
+            "memoryKeyStore"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "e0d23c792103effe299b1f395a9b49cfdf8ab390b2b3da73ad3b864804ad0aa0"
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-vault.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Opens the vault and its writer connection. Its one text is an internal error for a target of another kind.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "VAULT_TARGET",
+            "VaultService",
+            "vaultServiceFromEnv",
+            "vaultServiceAt",
+            "registeredEntitlements",
+            "accountLifecycle",
+            "snapshotKeys",
+            "OpenVault",
+            "openVault",
+            "vaultWriterConnection"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "7f38ebabc7571d2e424874197c4b3dec7d1aa1d2ebda9363e0c881b59168ecf7"
+    },
+    {
+      "path": "packages/cli/src/local-services/backup.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Backup service, MCP tools and permission metadata. Refusal sentences are for tool callers and stand beside a code; the backup screen maps every BackupRefusalCode to a translated catalog key and never shows the sentence. Tool descriptions are read by a model.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "BACKUP_PERMISSION",
+            "registerBackupPermissions",
+            "BackupRefusal",
+            "BackupChanges",
+            "parseBackupChanges",
+            "parseConnect",
+            "RestoreChoice",
+            "parseRestoreChoice",
+            "ServiceAccount",
+            "BackupServiceOptions",
+            "BackupService",
+            "nextRun"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "93fde51768fdd2b2b5afd975f82b7226fd762bf9ffe4a46b9d2e8eb3c21add94"
+    },
+    {
+      "path": "packages/cli/src/local-services/copy-tree.ts",
+      "owner": "cli",
+      "classification": "no-copy",
+      "rationale": "Copies a directory tree for a backup. It holds no sentence and renders nothing.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "copyTree"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "cd1b9c811ea2cf46e4802f2b003ab68755e6ae9c0bd873bdaee8ad58331b1a45"
+    },
+    {
+      "path": "packages/cli/src/local-services/feature-grants.ts",
+      "owner": "cli",
+      "classification": "no-copy",
+      "rationale": "Reads the granted feature keys from the registered source. It holds machine keys only.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "GRANT_SOURCE_SLOT",
+            "BACKUP_VAULT_FEATURE",
+            "REMOTE_ACCESS_FEATURE",
+            "grantedFeatures"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "bcf81129b163b80570ab95e2b98223e7e6e64f3702661f66263175cfb69a226b"
+    },
+    {
+      "path": "packages/cli/src/local-services/index.ts",
+      "owner": "cli",
+      "classification": "no-copy",
+      "rationale": "Export list of the local services. It holds no text.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "index.ts"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "7616ea0513dca6fe0e1b616e651a7e66e82414a1c4ea4517ffbcf06cf50770c0"
+    },
+    {
+      "path": "packages/cli/src/local-services/phone-access.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Phone access service, MCP tools and permission metadata. Refusal sentences are for tool callers and stand beside a code; the phone access screen maps every PhoneAccessRefusalCode and problem to a translated catalog key. Other texts are log lines.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "DEFAULT_PHONE_PORT",
+            "PHONE_ACCESS_FILENAME",
+            "PHONE_ACCESS_PERMISSION",
+            "registerPhoneAccessPermissions",
+            "PhoneAccessRefusal",
+            "PhoneAccessChanges",
+            "parsePhoneAccessChanges",
+            "PhoneAccessServiceOptions",
+            "PhoneAccessService",
+            "createPhoneAccessService",
+            "relayFromEnv",
+            "relayGrantedTo"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "ba53c55ed33a4a0309af9ccfbb5d238e60afedb669f08a444b742b8038a5dffd"
+    },
+    {
+      "path": "packages/cli/src/local-services/phone-sessions.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Sessions of paired phones. Its two texts are the short canonical errors of the 401 and 404 answers of the mobile contract, which a page never shows.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "PhoneSessions",
+            "createPhoneSessions",
+            "presentPhoneSession",
+            "isPhoneSessionCookie",
+            "refusePhoneSession",
+            "PhoneRouteEvent",
+            "isPhoneRequest",
+            "PhoneRoute",
+            "createPhoneRoute"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "ae07081649ee80e01a4b2edc4c2b99a64e3b359f1692b861630f0151b06acb3e"
+    },
+    {
+      "path": "packages/cli/src/local-services/refusal.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Refusal error, JSON answer and caller check shared by the local services. The caller passes the message in; this file holds none.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "LocalServiceRefusal",
+            "serviceJson",
+            "LocalServiceOwner",
+            "LocalServiceCaller",
+            "mayUseServiceTools",
+            "isNotOffered"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "d2902823d2f907f2e54a89acaaa5cd9e2e9a6525c3c569f01526a956472edcbd"
+    },
+    {
+      "path": "packages/cli/src/local-services/service-account.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "One hosted service client per process. Its one text is a start-up diagnostic for a configuration value that somebody set by hand.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "SERVICE_ACCOUNT_ENV",
+            "localServiceAccount",
+            "onServiceAccountChange",
+            "serviceAccountChanged",
+            "closeServiceAccount"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "edec447e828780a7bf2033472db0fdd45b643b06d27325f2d3e0cba500b42df0"
+    },
+    {
+      "path": "packages/cli/src/local-services/vault-backup-host.ts",
+      "owner": "cli",
+      "classification": "protocol",
+      "rationale": "Registration of a vault account host by trusted start-up code. Its one text is a programming error for a second registration.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "VaultAccountRecords",
+            "VaultBackupHost",
+            "installVaultBackupHost",
+            "vaultBackupHost"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "3330ae33fdfe1ff38fb74f543b21bc8c55191101c55033551fdaecfa84014200"
+    },
+    {
+      "path": "packages/cli/src/local-services/vault-follow.ts",
+      "owner": "cli",
+      "classification": "no-copy",
+      "rationale": "Follows the chosen vault and admits writes. It holds no sentence; the refusal text comes from app-runtime with its code.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "vaultWriterAtStart",
+            "followChosenVault",
+            "leaveVault",
+            "stopFollowing",
+            "WriterSource",
+            "vaultStatusNow",
+            "admitAppWrite"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "e3887761ff36502dfe405c1d9a7713da2bdf2879f0fd1c0a0e7a346840fc49ed"
+    },
+    {
+      "path": "packages/smrt-desktop/src/lan/page-response.ts",
+      "owner": "smrt-desktop",
+      "classification": "no-copy",
+      "rationale": "Rewrites response headers for a paired phone. It holds header names and values only.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "PHONE_PAIRING_HEADER",
+            "PHONE_NOT_PAIRED",
+            "phoneLocation",
+            "preparePhoneResponse"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "d3bad8b8773ee07dd928b332cf08a7625a0c7c14cbbdd5f46ca5eba202c71ed1"
+    },
+    {
+      "path": "packages/smrt-desktop/src/lan/pages.ts",
+      "owner": "smrt-desktop",
+      "classification": "protocol",
+      "rationale": "Checks the list of pages a phone may open. Its texts are errors for the developer of a host that passes a wrong entry.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "phonePages",
+            "isPhonePage"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "264d1b4851de75960418d3d7e80530186d139a4ada51c7c27974002ad29ed184"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/BackupSettings.svelte",
+      "owner": "smrt-svelte",
+      "classification": "translated",
+      "rationale": "Backup screen. Every sentence, label and refusal comes from strings.local-services through t(), with Spanish in catalog.es; remaining literals are routes, ids, parts and state names.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "BackupSettings.svelte"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-message-catalog-node.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "738fa3d24426add4d534abb34badaf2f7e6c44d7456954bc3de2bfbb2037ce5b"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/PhoneAccessSettings.svelte",
+      "owner": "smrt-svelte",
+      "classification": "translated",
+      "rationale": "Phone access screen. Every sentence, label and refusal comes from strings.local-services through t(), with Spanish in catalog.es; remaining literals are routes, ids, parts and state names. Phone names are the owner's own data.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "PhoneAccessSettings.svelte"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-message-catalog-node.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "3fdb27325b36bf42f83fc366d51af813a211a2dde98471aab3cf62a8287a65e8"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/PhonePages.svelte",
+      "owner": "smrt-svelte",
+      "classification": "translated",
+      "rationale": "Notice that a page opens on the computer only. Its title and sentence come from strings.local-services through t(), with Spanish in catalog.es.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "PhonePages.svelte"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-message-catalog-node.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "729fb5e78c4a222800264bf624888e8bd0311abb9868a96fd66c68954fce17d2"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/ServiceNotice.svelte",
+      "owner": "smrt-svelte",
+      "classification": "no-copy",
+      "rationale": "Layout of a remark in a settings panel. The caller passes the remark as a snippet.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "ServiceNotice.svelte"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "a2bc798e1ba33093146dcc7816ca2c38d9e9efc42c0f1cbf6da9384ed5d216ba"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/ServiceSection.svelte",
+      "owner": "smrt-svelte",
+      "classification": "no-copy",
+      "rationale": "Layout of one titled card in a settings panel. The caller passes the translated title and the content.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "ServiceSection.svelte"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "381d3622fdf6ea907f269a4be9aa0386e50ad352803ebcf50b6212c730fd77ac"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/phone-pages.ts",
+      "owner": "smrt-svelte",
+      "classification": "no-copy",
+      "rationale": "Decides whether a link opens on a phone, from a list of paths. It holds no sentence.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "opensOnPhone"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "1a1266d74cfda7f52b9f1c45f3b3093194527f5a46bcab8727607e9ba3217d82"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/qr.ts",
+      "owner": "smrt-svelte",
+      "classification": "no-copy",
+      "rationale": "QR code generator. Its one text is a programming error for input that does not fit; the screen passes a ticket of bounded size.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "qrModules",
+            "qrPath"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "c75f53e61c4dbdafb38fed9488887be7c6f714dac165897adcf18d57c7f7c506"
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/service-client.ts",
+      "owner": "smrt-svelte",
+      "classification": "protocol",
+      "rationale": "Fetch and format helpers of the settings panels. Its one text is a diagnostic beside a code; the panels show their own translated sentence for the code.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "ServiceError",
+            "callService",
+            "serviceFormat"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "ad705bb8c7da4c59b74afbbf7af24a56a13fb4b520df066e936b0271d5e9e4e8"
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.local-services.ts",
+      "owner": "smrt-svelte",
+      "classification": "translated",
+      "rationale": "English source of the backup, phone access and phone page texts. Each key has a Spanish text with the same variables in catalog.es, checked by the published catalog check.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "M"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs",
+            "scripts/check-message-catalog-node.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "bbb89753e692e72575cb0ae43966cd55b45b30dd3bc501ccc847ea88e842fe73"
+    },
+    {
+      "path": "packages/types/src/local-services.ts",
+      "owner": "types",
+      "classification": "no-copy",
+      "rationale": "Type-only state and refusal codes of backup and phone access. It holds no executable text.",
+      "evidence": [
+        {
+          "method": "Backup and phone access source review",
+          "symbols": [
+            "BackupTargetId",
+            "BackupSchedule",
+            "BackupProblem",
+            "RestoreResult",
+            "ServiceAccountView",
+            "BackupState",
+            "BackupRefusalCode",
+            "FoundBackups",
+            "PhoneAccessProblem",
+            "PhoneAccessRelayStatus",
+            "PhoneAccessState",
+            "PhoneAccessRefusalCode"
+          ],
+          "checks": [
+            "scripts/check-hardcoded-strings.mjs"
+          ],
+          "acceptedBoundaryProof": null
+        }
+      ],
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "currentSourceSha256": "9a3700c47fef585c8b1756ca2c9f7790792e4298dcbf12e38335f649ba680528"
     }
   ]
 }

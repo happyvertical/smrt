@@ -48,6 +48,8 @@ bootstrap is `ensureCommerceTenant(db, tenantId, { cookbook })`, which returns
 `{ tenantId }`. Money data written by an earlier version is refused with
 `COMMERCE_DATA_NEEDS_UPGRADE` until `smrt db:upgrade-commerce-money` converts
 it; see [money data upgrade](agents/money-upgrade.md).
+See [seller identity](agents/seller-identity.md) for seller details, their
+issue-time snapshot and the printable invoice.
 See [Contract money persistence](agents/contract-money.md) for the Contract
 aggregate and purchase recoverability.
 See [order actions](agents/order-actions.md).

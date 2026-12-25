@@ -221,6 +221,51 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'El cliente está exento; esta línea tributa por una excepción explícita.',
   'commerce.invoice_money.includes_discounts': 'Incluye descuentos de',
   'commerce.invoice_money.rounded_document': 'Redondeado por documento',
+  'commerce.invoice_document.invoice': 'Factura',
+  'commerce.invoice_document.credit_note': 'Nota de crédito',
+  'commerce.invoice_document.draft': 'Borrador — sin emitir',
+  'commerce.invoice_document.cancelled': 'Anulada',
+  'commerce.invoice_document.number': 'Número',
+  'commerce.invoice_document.date': 'Fecha',
+  'commerce.invoice_document.due': 'Vence',
+  'commerce.invoice_document.reference': 'Referencia',
+  'commerce.invoice_document.credited_invoice': 'De la factura',
+  'commerce.invoice_document.bill_to': 'Facturar a',
+  'commerce.invoice_document.customer_tax_number': 'Número fiscal: {number}',
+  'commerce.invoice_document.registration': 'N.º de registro {number}',
+  'commerce.invoice_document.registration_named': '{label} n.º {number}',
+  'commerce.invoice_document.description': 'Descripción',
+  'commerce.invoice_document.quantity': 'Cantidad',
+  'commerce.invoice_document.unit_price': 'Precio unitario',
+  'commerce.invoice_document.amount': 'Importe',
+  'commerce.invoice_document.discount': 'Descuento incluido: {amount}',
+  'commerce.invoice_document.subtotal': 'Subtotal',
+  'commerce.invoice_document.tax': 'Impuesto',
+  'commerce.invoice_document.total': 'Total ({currency})',
+  'commerce.invoice_document.includes_tax':
+    'Los importes de las líneas incluyen impuestos.',
+  'commerce.invoice_document.payment': 'Pago',
+  'commerce.invoice_document.credits': 'Créditos',
+  'commerce.invoice_document.holdback': 'Retención, se factura después',
+  'commerce.invoice_document.balance_due': 'Saldo pendiente',
+  'commerce.invoice_document.how_to_pay': 'Cómo pagar',
+  'commerce.invoice_document.terms': 'Condiciones',
+  'commerce.invoice_document.method_cash': 'Pago en efectivo',
+  'commerce.invoice_document.method_check': 'Pago con cheque',
+  'commerce.invoice_document.method_credit_card': 'Pago con tarjeta de crédito',
+  'commerce.invoice_document.method_bank_transfer': 'Transferencia bancaria',
+  'commerce.invoice_document.method_e_transfer': 'Transferencia e-Transfer',
+  'commerce.invoice_document.method_crypto': 'Pago con criptomoneda',
+  'commerce.seller_identity.legal_name': 'Razón social',
+  'commerce.seller_identity.address': 'Dirección',
+  'commerce.seller_identity.email': 'Correo de contacto',
+  'commerce.seller_identity.phone': 'Teléfono de contacto',
+  'commerce.seller_identity.tax_number': 'Número de {tax}',
+  'commerce.seller_identity.payment_instructions': 'Instrucciones de pago',
+  'commerce.seller_identity.payment_instructions_hint':
+    'Se imprimen en cada factura nueva, por ejemplo a dónde enviar una transferencia. Las facturas ya enviadas no cambian.',
+  'commerce.seller_identity.actions': 'Acciones de los datos de la empresa',
+  'commerce.seller_identity.save': 'Guardar datos',
   'commerce.unbilled_items.select_all': 'Seleccionar todo',
   'commerce.unbilled_items.selected_count':
     '{selected} de {total} seleccionados',
@@ -460,6 +505,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'commerce.metadata.invoice_totals': 'Totales de factura',
   'commerce.metadata.invoice_subtotal_tax_and_total_display':
     'Vista del subtotal, los impuestos y el total de factura',
+  'commerce.metadata.printable_invoice': 'Factura imprimible',
+  'commerce.metadata.invoice_or_credit_note_laid_out_for_a4_or_letter_paper':
+    'Factura o nota de crédito para papel A4 o Carta',
+  'commerce.metadata.business_details_form':
+    'Formulario de datos de la empresa',
+  'commerce.metadata.seller_details_and_payment_instructions_printed_on_invoices':
+    'Datos del vendedor e instrucciones de pago impresos en las facturas',
   'commerce.metadata.invoice_actions': 'Acciones de factura',
   'commerce.metadata.action_buttons_for_invoice_operations':
     'Botones de acciones para operaciones de factura',
@@ -746,6 +798,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Notas privadas que no se muestran al cliente.',
   'commerce.fields.invoice.customernotes.description':
     'Un mensaje mostrado al cliente en la factura.',
+  'commerce.fields.invoice.paymentinstructions.description':
+    'Cómo pagar esta factura. Déjelo en blanco para usar sus instrucciones habituales.',
   'commerce.fields.invoice.terms.description':
     'Las condiciones de pago, como Net 30.',
   'commerce.fields.invoicelineitem.invoiceid.description':
@@ -817,6 +871,16 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Si los componentes se redondean por línea o por documento.',
   'commerce.fields.taxsettings.taxregistrations.description':
     'Números de registro por componente fiscal para instantáneas de documentos emitidos.',
+  'commerce.fields.taxsettings.sellerlegalname.description':
+    'La razón social impresa en las facturas.',
+  'commerce.fields.taxsettings.selleraddress.description':
+    'La dirección de la empresa impresa en las facturas.',
+  'commerce.fields.taxsettings.selleremail.description':
+    'El correo de contacto impreso en las facturas.',
+  'commerce.fields.taxsettings.sellerphone.description':
+    'El teléfono de contacto impreso en las facturas.',
+  'commerce.fields.taxsettings.sellerpaymentinstructions.description':
+    'Cómo deben pagar los clientes, salvo que la factura tenga sus propias instrucciones.',
   'commerce.fields.taxsummaryreport.periodfrom.description':
     'El inicio inclusivo de este período de informe.',
   'commerce.fields.taxsummaryreport.periodto.description':

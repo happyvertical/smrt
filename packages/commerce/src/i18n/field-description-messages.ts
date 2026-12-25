@@ -135,6 +135,8 @@ export const fieldMessages = defineMessages({
     'Private notes, not shown to the customer.',
   'commerce.fields.invoice.customernotes.description':
     'A message shown to the customer on the invoice.',
+  'commerce.fields.invoice.paymentinstructions.description':
+    'How to pay this invoice. Leave blank to use your usual instructions.',
   'commerce.fields.invoice.terms.description':
     'The payment conditions, such as Net 30.',
   'commerce.fields.invoicelineitem.invoiceid.description':
@@ -206,6 +208,16 @@ export const fieldMessages = defineMessages({
     'Whether components round per line or per document.',
   'commerce.fields.taxsettings.taxregistrations.description':
     'Registration numbers by tax component, for issued-document snapshots.',
+  'commerce.fields.taxsettings.sellerlegalname.description':
+    'The legal name printed on invoices.',
+  'commerce.fields.taxsettings.selleraddress.description':
+    'The business address printed on invoices.',
+  'commerce.fields.taxsettings.selleremail.description':
+    'The contact email printed on invoices.',
+  'commerce.fields.taxsettings.sellerphone.description':
+    'The contact phone number printed on invoices.',
+  'commerce.fields.taxsettings.sellerpaymentinstructions.description':
+    'How customers should pay, unless an invoice has its own instructions.',
   'commerce.fields.taxsummaryreport.periodfrom.description':
     'The inclusive start of this report period.',
   'commerce.fields.taxsummaryreport.periodto.description':

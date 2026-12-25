@@ -10,6 +10,7 @@ import {
   TenantScoped,
   tenantId,
 } from '@happyvertical/smrt-tenancy';
+import { normalizeSellerDetail } from '../seller-snapshot.js';
 import type { TaxSettingsOptions } from '../types/index.js';
 
 export interface TaxRegistration {
@@ -18,7 +19,7 @@ export interface TaxRegistration {
   label: string;
 }
 
-/** Tenant-level defaults and registration numbers for tax determination. */
+/** Tenant-level tax defaults, registration numbers and seller details. */
 @TenantScoped({ mode: 'required' })
 @smrt({
   conflictColumns: ['tenant_id'],
@@ -30,6 +31,11 @@ export interface TaxRegistration {
       'defaultLineAmountType',
       'taxRoundingScope',
       'taxRegistrations',
+      'sellerLegalName',
+      'sellerAddress',
+      'sellerEmail',
+      'sellerPhone',
+      'sellerPaymentInstructions',
     ],
   },
   mcp: { include: ['get'] },
@@ -99,6 +105,40 @@ export class TaxSettings extends SmrtObject {
       typeof value === 'string' ? value : JSON.stringify(value);
   }
 
+  @field({
+    description: 'The legal name printed on invoices.',
+    descriptionKey: 'commerce.fields.taxsettings.sellerlegalname.description',
+  })
+  sellerLegalName: string = '';
+
+  @field({
+    description: 'The business address printed on invoices.',
+    descriptionKey: 'commerce.fields.taxsettings.selleraddress.description',
+    ui: { widget: 'textarea' },
+  })
+  sellerAddress: string = '';
+
+  @field({
+    description: 'The contact email printed on invoices.',
+    descriptionKey: 'commerce.fields.taxsettings.selleremail.description',
+  })
+  sellerEmail: string = '';
+
+  @field({
+    description: 'The contact phone number printed on invoices.',
+    descriptionKey: 'commerce.fields.taxsettings.sellerphone.description',
+  })
+  sellerPhone: string = '';
+
+  @field({
+    description:
+      'How customers should pay, unless an invoice has its own instructions.',
+    descriptionKey:
+      'commerce.fields.taxsettings.sellerpaymentinstructions.description',
+    ui: { widget: 'textarea' },
+  })
+  sellerPaymentInstructions: string = '';
+
   constructor(options: TaxSettingsOptions = {}) {
     super(options);
     if (options.tenantId !== undefined) this.tenantId = options.tenantId;
@@ -112,6 +152,16 @@ export class TaxSettings extends SmrtObject {
       this.taxRoundingScope = options.taxRoundingScope;
     if (options.taxRegistrations !== undefined)
       this.taxRegistrations = structuredClone(options.taxRegistrations);
+    if (options.sellerLegalName !== undefined)
+      this.sellerLegalName = options.sellerLegalName;
+    if (options.sellerAddress !== undefined)
+      this.sellerAddress = options.sellerAddress;
+    if (options.sellerEmail !== undefined)
+      this.sellerEmail = options.sellerEmail;
+    if (options.sellerPhone !== undefined)
+      this.sellerPhone = options.sellerPhone;
+    if (options.sellerPaymentInstructions !== undefined)
+      this.sellerPaymentInstructions = options.sellerPaymentInstructions;
   }
 
   override async save(options?: SmrtSaveOptions): Promise<this> {
@@ -121,6 +171,17 @@ export class TaxSettings extends SmrtObject {
       throw new Error('Tax settings defaultLineAmountType is invalid');
     if (!['line', 'document'].includes(this.taxRoundingScope))
       throw new Error('Tax settings taxRoundingScope is invalid');
+    this.sellerLegalName = normalizeSellerDetail(
+      'legalName',
+      this.sellerLegalName,
+    );
+    this.sellerAddress = normalizeSellerDetail('address', this.sellerAddress);
+    this.sellerEmail = normalizeSellerDetail('email', this.sellerEmail);
+    this.sellerPhone = normalizeSellerDetail('phone', this.sellerPhone);
+    this.sellerPaymentInstructions = normalizeSellerDetail(
+      'paymentInstructions',
+      this.sellerPaymentInstructions,
+    );
     const registrations = this.parsedRegistrations();
     if (!registrations)
       throw new Error('Tax registrations must be a valid JSON array');
