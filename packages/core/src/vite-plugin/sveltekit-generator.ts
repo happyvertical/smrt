@@ -652,7 +652,7 @@ const PERMISSION_COLLECTION = ${JSON.stringify(permissionCollection)};
 // model's policy it is given. A super-admin bypass counts only on a model that
 // opts in with \`tenantScoped: { allowSuperAdminBypass: true }\`.
 const ALLOW_SUPER_ADMIN_BYPASS = ${JSON.stringify(allowsSuperAdminBypass(permissionObjectDef))};
-const TENANT_COLUMNS: ReadonlySet<string> = new Set(${JSON.stringify(manifestTenantColumns(permissionObjectDef))});
+const TENANT_COLUMNS: ReadonlySet<string> = new Set(${JSON.stringify(manifestTenantColumns(permissionObjectDef, manifest))});
 
 interface PublicJsonOptions {
   permissions?: Iterable<string>;
@@ -1673,6 +1673,7 @@ export async function generateSvelteKitRoutes(
       semanticManifest,
       options,
       plan,
+      routeManifest,
     );
     generatedCount++;
   }
@@ -2628,6 +2629,54 @@ export async function getCollection<
   console.log(`[smrt] Generated configuration file: ${configFilePath}`);
 }
 
+/** STI ancestors of a model that write into the same route directory. */
+function stiRouteAncestors(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition[] {
+  // A replaced ancestor writes nothing, so it holds no file.
+  const emitted = new Set(
+    orderedManifestObjectEntries(manifest).map(([, model]) => model),
+  );
+  // `seen` ends the walk on a manifest whose parent names form a cycle.
+  const chain: SmartObjectDefinition[] = [];
+  const seen = new Set([objectDef]);
+  let cursor = findManifestParent(objectDef, manifest);
+  while (cursor && !seen.has(cursor)) {
+    seen.add(cursor);
+    chain.push(cursor);
+    cursor = findManifestParent(cursor, manifest);
+  }
+  const stiRoot = chain.findLastIndex(
+    (model) => model.decoratorConfig?.tableStrategy === 'sti',
+  );
+  return chain
+    .slice(0, stiRoot + 1)
+    .filter(
+      (model) =>
+        model.collection === objectDef.collection && emitted.has(model),
+    );
+}
+
+/**
+ * Whether an STI ancestor keeps the route file for `actions` in this model's
+ * directory: it opens every one of them the model would write there, so the
+ * model writing over it would narrow the base route to its own rows. The
+ * typed client reads the same rule.
+ */
+export function stiAncestorHoldsRouteFile(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+  actions: readonly string[],
+): boolean {
+  const included = resolveStandardCrudActions(objectDef.decoratorConfig?.api);
+  const own = actions.filter((action) => included.includes(action));
+  return stiRouteAncestors(objectDef, manifest).some((ancestor) => {
+    const open = resolveStandardCrudActions(ancestor.decoratorConfig?.api);
+    return own.every((action) => open.includes(action));
+  });
+}
+
 /**
  * Generates route files for a single SMRT object
  */
@@ -2638,6 +2687,7 @@ async function generateRoutesForObject(
   semanticManifest: SmartObjectManifest,
   options: SvelteKitOptions,
   plan: RouteFilePlan,
+  routeManifest: SmartObjectManifest,
 ): Promise<string[]> {
   const collectionName = objectDef.collection;
   const routesRoot = join(projectRoot, options.routesDir);
@@ -2654,8 +2704,12 @@ async function generateRoutesForObject(
   // Determine which CRUD actions to include via the shared resolver.
   const includedActions = resolveStandardCrudActions(apiConfig);
 
+  const writesFile = (actions: readonly string[]) =>
+    actions.some((action) => includedActions.includes(action)) &&
+    !stiAncestorHoldsRouteFile(objectDef, routeManifest, actions);
+
   // Generate collection route (list, create)
-  if (includedActions.includes('list') || includedActions.includes('create')) {
+  if (writesFile(['list', 'create'])) {
     const collectionRoute = generateCollectionRouteTemplate(
       projectRoot,
       className,
@@ -2679,11 +2733,7 @@ async function generateRoutesForObject(
   }
 
   // Generate item route (get, update, delete)
-  if (
-    includedActions.includes('get') ||
-    includedActions.includes('update') ||
-    includedActions.includes('delete')
-  ) {
+  if (writesFile(['get', 'update', 'delete'])) {
     const itemRoute = generateItemRouteTemplate(
       projectRoot,
       className,
@@ -3358,7 +3408,7 @@ function familyPolicyOf(
       publicAccess: getApiPublicAccess(member.decoratorConfig?.api),
       permissionCollection: resolvePermissionCollection(member),
       allowSuperAdminBypass: allowsSuperAdminBypass(member),
-      tenantColumns: manifestTenantColumns(member),
+      tenantColumns: manifestTenantColumns(member, manifest),
     };
     policy[readScopeModelName(member, member.className)] = entry;
     policy[member.className] ??= entry;
@@ -3542,7 +3592,7 @@ ${serializerImports ? `${serializerImports}\n` : ''}${hasPost ? "import { assert
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
 // Note: ${className} is auto-registered by the Vite plugin scanner
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !listUsesSerializer, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPost ? generateTypedRouteErrorHelper() : ''}${hasPost ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: false }) : ''}${hasGet ? generateListBoundsHelper(objectDef) : ''}${hasGet ? generateListQueryHelper(className) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef, semanticManifest), permissionScoped: listUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: listUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !listUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: tenant-scoped reads fail closed to global (NULL-tenant) rows when no
   // tenant context is active (public/anonymous read). The scope is resolved at
@@ -3756,7 +3806,7 @@ import { error${hasPut || hasDelete ? ', json' : ''} } from '@sveltejs/kit';
 ${serializerImports ? `${serializerImports}\n` : ''}${hasGet || hasPut || hasDelete ? "import { normalizeTypedHttpError, reportUnexpectedHttpError } from '@happyvertical/smrt-core';\n" : ''}${hasPut ? "import { applyUpdateInput, prepareWriteInput, ObjectRegistry } from '@happyvertical/smrt-core';\n" : ''}${hasGet ? "import { tenancyReadScope } from '@happyvertical/smrt-core';\n" : ''}
 ${modelType.importStatement ? `${modelType.importStatement}\n` : ''}import type { RequestHandler } from './$types';
 ${collectionAccessImports}
-${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !getUsesSerializer, manifestHash: webManifestHash }) : ''}`;
+${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHelper(usesPrincipalContext(objectDef), readScopeModelName(objectDef, className), tenancyFamilyScope(objectDef, semanticManifest))}${hasPut || hasDelete ? generateTypedRouteErrorHelper() : ''}${hasGet || hasPut || hasDelete ? generateRouteReadErrorHelper() : ''}${hasPut || hasDelete ? generateFamilyAccessHelper(objectDef, semanticManifest, { rowAccess: true }) : ''}${hasGet ? generateConditionalGetRouteHelper(objectDef.decoratorConfig?.api, { runtimeExposure: true, tenantScoped: isTenantScoped(objectDef, semanticManifest), permissionScoped: getUsesPermissionScopedBody, modelName: className, readScopeModel: readScopeModelName(objectDef, className), useBodyHash: getUsesBodyHash, displayLabelPresentation: !!objectDef.displayLabelProjection && !getUsesSerializer, manifestHash: webManifestHash }) : ''}`;
 
   // #1782: a tenant-scoped single read fails closed to global (NULL-tenant)
   // rows when no tenant context is active, so a public/anonymous GET /:id can't

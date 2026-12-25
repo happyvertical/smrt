@@ -135,7 +135,7 @@ describe('qualified Planner caption projection', () => {
       Object.keys(captionEnglishMessages).filter(
         (key) => key.endsWith('.plural_label') && !key.includes('.contexts.'),
       ),
-    ).toHaveLength(298);
+    ).toHaveLength(301);
     const workItem = getModelByQualifiedName(
       '@happyvertical/smrt-projects:WorkItem',
     )?.model;
@@ -188,7 +188,7 @@ describe('qualified Planner caption projection', () => {
           shortened++;
       }
     }
-    expect(screens).toHaveLength(282);
+    expect(screens).toHaveLength(285);
     expect(ids.has('@happyvertical/smrt-projects:ProjectBoard')).toBe(true);
     expect([...childIds]).toEqual(
       expect.arrayContaining([
@@ -196,8 +196,8 @@ describe('qualified Planner caption projection', () => {
         '@happyvertical/smrt-projects:WorkItemWorkflowPlacement',
       ]),
     );
-    expect(ids.size).toBe(290);
-    expect(shortened).toBe(52);
+    expect(ids.size).toBe(293);
+    expect(shortened).toBe(55);
     const projectBoard = getModelByQualifiedName(
       '@happyvertical/smrt-projects:ProjectBoard',
     )?.model;
