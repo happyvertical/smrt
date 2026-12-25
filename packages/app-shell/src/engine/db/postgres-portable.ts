@@ -92,10 +92,11 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
    * SQLite app's tables do not have at all: a bundle leaves the column out
    * and an import stamps it. A shipped table (the people recipe's, a
    * package's) has the column on SQLite too, so there it stays a column of
-   * the bundle, but the app's own tenant in it reads as none and a row that
-   * arrives with none is given it: a bundle never names the app it came from
-   * (#6516). SQLite's side reads the same tables the same way, so a bundle
-   * digests alike from either.
+   * the bundle, but it always reads as none and every row written gets the
+   * app's tenant: a bundle never names the app it came from (#6516), and
+   * nobody else's rows live in the app's schema. SQLite's side treats the same
+   * tables the same way, so a bundle is the same whichever tenant its app ran
+   * in.
    */
   let stamped: Set<string> | undefined;
   const stampedTables = async (): Promise<Set<string>> => {
@@ -199,8 +200,7 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
         columns.forEach((c, i) => {
           out[c.name] = decodeText(r[`c${i}`], c.family, `${table}.${c.name}`);
         });
-        if (!engineOwned && out[TENANT_COLUMN] === tenantId)
-          out[TENANT_COLUMN] = null;
+        if (!engineOwned && TENANT_COLUMN in out) out[TENANT_COLUMN] = null;
         return out;
       });
     },
@@ -278,18 +278,13 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       const attrs = await attributesOf(table);
       const by = new Map(attrs.map((a) => [a.name, a]));
       // The tenant of the app goes on every row of a table that has the
-      // column: all of an app's own table, and in a shipped one each row that
-      // names none.
+      // column, whatever an older bundle carried in a shipped one.
       if (by.has(TENANT_COLUMN)) {
         const carried = columns.some((c) => c.name === TENANT_COLUMN);
         if (!carried)
           columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
         if (!carried || !(await stampedTables()).has(table))
-          rows = rows.map((r) =>
-            (r[TENANT_COLUMN] ?? null) === null
-              ? { ...r, [TENANT_COLUMN]: tenantId }
-              : r,
-          );
+          rows = rows.map((r) => ({ ...r, [TENANT_COLUMN]: tenantId }));
       }
       const types = columns.map((c) => {
         const a = by.get(assertIdentifier(c.name, 'column'));

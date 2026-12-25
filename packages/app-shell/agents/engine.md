@@ -159,16 +159,22 @@ for that package.
   app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
   gives the app's tenant, at every boot, to shipped-table rows that carry none
   or another's (nobody else's rows live in the file).
-- **A backup never names the app's tenant.** The stamp is the engine's, and the
-  desktop's is not a UUID. Both `PortableDb` sides read a shipped table the
-  same way: `tenant_id` stays a column of the bundle, the app's own tenant in
-  it reads as none, and a row that arrives with none is given the target's.
-  (An app's own `u_*` tables have the column on PostgreSQL only: there it is
-  left out and stamped, as before.) So an app with people or a package on
-  moves between SQLite and PostgreSQL and between tenants, and digests alike
-  from either (`portable-export-postgres.test.ts`). A package that keys its own
-  records by the tenant (Inventory's receipts) keeps them, but in another
-  tenant an operation id from before the move is a new one.
+- **A backup never names the app's tenant.** The stamp is the engine's, a
+  desktop app runs in its installation's tenant (or `desktop`, which is not a
+  UUID), and no export caller says which tenant is the app's. So both
+  `PortableDb` sides treat a shipped table alike: `tenant_id` stays a column of
+  the bundle, always reads as none, and every row written gets the target's
+  tenant; nobody else's rows live in an app's file or schema. (An app's own
+  `u_*` tables have the column on PostgreSQL only: there it is left out and
+  stamped, as before.) An app with people or a package on moves between SQLite
+  and PostgreSQL and between tenants (`portable-export-postgres.test.ts`). A
+  bundle an earlier version exported from a PostgreSQL app with people on
+  carries a tenant in that column and no longer verifies: export it again. A
+  package that keys its own records by the tenant (Inventory's receipts) keeps
+  them, but in another tenant an operation id from before the move is a new
+  one. `importUserApp` and `migrateUserAppToPostgres` take the receiving
+  host's `packages`; without them an app with a package recipe on is refused
+  as an unknown recipe, the migration before a schema is made.
 - **Row rights.** On a PostgreSQL server with the app's roles, an operation's
   permission is not yet a right to the rows it writes (#6517): only the owner
   can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the

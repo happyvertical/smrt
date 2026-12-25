@@ -140,12 +140,6 @@ export interface ExportUserAppOptions {
    * own config for the app (its schema comes from here, never from a bundle).
    */
   database?: DatabaseConfig;
-  /**
-   * The app's tenant (default: the tenant of a host given none, for its kind
-   * of database). A bundle never carries it: a shipped table's tenant column
-   * reads as none where it holds this one.
-   */
-  tenantId?: string;
 }
 
 export interface ImportUserAppOptions {
@@ -421,7 +415,7 @@ async function inDatabase<T>(
   database: DatabaseConfig,
   mode: 'read' | 'write',
   fn: (db: PortableDb) => Promise<T>,
-  /** The app's tenant: new rows are stamped with it, and a bundle never carries it (default: the tenant of a host given none). */
+  /** The app's tenant, which rows written here are stamped with (default: the tenant of a host given none, for its kind of database). */
   tenantId?: string,
   /**
    * PostgreSQL server: the app's claim. The transaction then is a claim
@@ -586,12 +580,8 @@ export async function exportUserApp(
   const database = options.database ?? SQLITE;
   if (database.kind === 'sqlite' && !hasUserAppDatabase(options.dataDir))
     throw new EngineError('there is no user app database to export', 'refused');
-  const read = await inDatabase(
-    options.dataDir,
-    database,
-    'read',
-    (db) => readAll(db),
-    options.tenantId,
+  const read = await inDatabase(options.dataDir, database, 'read', (db) =>
+    readAll(db),
   );
   if (!read.meta)
     throw new EngineError(

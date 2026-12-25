@@ -44,12 +44,13 @@ const TYPE_OF: Record<ColumnFamily, string> = {
 /**
  * The tables of `h` (an open transaction on app.db), as the app of `tenantId`.
  *
- * A bundle never carries the app's own tenant: it is the engine's stamp, and
- * the app is whoever the target says it is. The file holds one app, whose
- * rows a shipped tenant-scoped table stamps (#6516), so in a table of the app
- * (never core's own `_smrt_*`) the app's tenant reads as none, and a row that
- * arrives with none is given it. PostgreSQL's side reads the same tables the
- * same way, so a bundle digests alike from either.
+ * A bundle never names the app's tenant: the stamp is the engine's, and the
+ * app is whoever the target says it is. The file holds one app, whose rows a
+ * shipped tenant-scoped table stamps (#6516) with whatever tenant its host
+ * runs in, so in a table of the app (never core's own `_smrt_*`) the column
+ * always reads as none and every row written gets `tenantId`. PostgreSQL's
+ * side treats the same tables the same way, so a bundle is the same whichever
+ * tenant its app ran in.
  */
 export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
   const TENANT_COLUMN = 'tenant_id';
@@ -110,7 +111,7 @@ export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
         const out: LogicalRow = {};
         for (const c of columns)
           out[c.name] =
-            local && c.name === TENANT_COLUMN && r[c.name] === tenantId
+            local && c.name === TENANT_COLUMN
               ? null
               : logical(r[c.name], c.family, `${table}.${c.name}`);
         return out;
@@ -181,15 +182,11 @@ export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
     },
     async insert(table, columns, rows) {
       if (!rows.length) return;
-      // The app's tenant goes on every row that names none.
+      // The app's tenant goes on every row, whatever an older bundle carried.
       if (await isTenanted(table)) {
         if (!columns.some((c) => c.name === TENANT_COLUMN))
           columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
-        rows = rows.map((r) =>
-          (r[TENANT_COLUMN] ?? null) === null
-            ? { ...r, [TENANT_COLUMN]: tenantId }
-            : r,
-        );
+        rows = rows.map((r) => ({ ...r, [TENANT_COLUMN]: tenantId }));
       }
       const sql = `INSERT INTO ${q(table)} (${columns.map((c) => q(c.name)).join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`;
       for (const row of rows)

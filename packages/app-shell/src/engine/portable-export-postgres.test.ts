@@ -24,6 +24,7 @@ import {
   importUserApp,
   inspectUserApp,
   MemoryVersionStore,
+  migrateUserAppToPostgres,
   type PortableUserApp,
   verifyUserApp,
 } from './index.ts';
@@ -407,12 +408,17 @@ describe.each(
       '@happyvertical/smrt-products',
       '@happyvertical/smrt-inventory',
     ];
+    // A desktop app runs in its installation's own tenant, and the hosted
+    // copy in the account's: neither is the default of its kind.
+    const INSTALLED = 'c0000000-0000-4000-8000-0000000000d1';
+    const HOSTED = 'c0000000-0000-4000-8000-0000000000b2';
     const store = new MemoryVersionStore();
     const dataDir = dir();
     const desktop = await AppHost.open(dataDir, {
       allowUnfencedStore: true,
       store,
       packages,
+      tenantId: INSTALLED,
     });
     // The package records who posted, in a UUID column on PostgreSQL.
     const owner = (host: AppHost) =>
@@ -466,6 +472,7 @@ describe.each(
     const reopen = async (
       bundle: PortableUserApp,
       at: string,
+      tenantId: string,
       database?: DatabaseConfig,
     ) => {
       const versions = new MemoryVersionStore();
@@ -475,6 +482,7 @@ describe.each(
         allowUnfencedStore: true,
         store: versions,
         packages,
+        tenantId,
         ...(database ? { database } : {}),
       });
     };
@@ -499,10 +507,11 @@ describe.each(
           database,
           bundle: local,
           packages,
+          tenantId: HOSTED,
         })
       ).status,
     ).toBe('imported');
-    const hosted = await reopen(local, hostedDir, database);
+    const hosted = await reopen(local, hostedDir, HOSTED, database);
     await holds(hosted);
     await hosted.close();
 
@@ -519,7 +528,7 @@ describe.each(
     expect(
       (await importUserApp({ dataDir: back, bundle: out, packages })).status,
     ).toBe('imported');
-    const again = await reopen(out, back);
+    const again = await reopen(out, back, INSTALLED);
     await holds(again);
     // Home again, the package knows its own receipt: the same posting a
     // second time changes nothing. (Inventory keys a receipt by the tenant,
@@ -532,6 +541,28 @@ describe.each(
     );
     await holds(again);
     await again.close();
+
+    // The one-step move says the same: a host that does not offer the
+    // packages refuses before a schema is made for the app.
+    let provisioned = 0;
+    const moved = config(await newSchema('mv'));
+    const move = (offer: readonly string[] | undefined) =>
+      migrateUserAppToPostgres({
+        dataDir,
+        database: moved,
+        versions: local.versions,
+        tenantId: HOSTED,
+        ...(offer ? { packages: offer } : {}),
+        provision: async () => {
+          provisioned++;
+        },
+      });
+    await expect(move(undefined)).rejects.toThrow(/unknown recipe/);
+    expect(provisioned).toBe(0);
+    expect((await move(packages)).status).toBe('migrated');
+    const there = await reopen(local, dataDir, HOSTED, moved);
+    await holds(there);
+    await there.close();
   }, 240_000);
 
   it('is idempotent, and refuses a schema that holds other data', async () => {
