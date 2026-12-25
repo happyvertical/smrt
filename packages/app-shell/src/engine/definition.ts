@@ -21,6 +21,7 @@ import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import { WORKBOOK_LOOKUP, WORKBOOK_ROW } from './import-bookkeeping.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
+import { RECIPES, type RecipeModel } from './recipe-catalog.ts';
 import type { ReportDef } from './reports.ts';
 import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
 import {
@@ -169,49 +170,8 @@ export const EMPTY_APP: AppDefinition = {
   models: {},
 };
 
-export interface RecipeModel {
-  /** Qualified name of the shipped parent class. */
-  parent: string;
-  /** The parent's (shared, STI) table. */
-  table: string;
-  /**
-   * Class name the app subclass is registered under. It cannot be `Profile`
-   * yet: a second class named `Profile` makes the real package's own
-   * `Person`/`Organization` subclasses lose their STI base in the registry
-   * (see AGENTS.md, "Known core gap"). Flip this to the model name when core
-   * resolves a parent by qualified name.
-   */
-  className: string;
-  /** Fields the parent already has, in app terms. */
-  builtIn: Record<string, FieldDef>;
-}
-
-export interface Recipe {
-  /** Shipped classes whose tables are created first. */
-  tables: string[];
-  models: Record<string, RecipeModel>;
-}
-
-export const RECIPES: Record<string, Recipe> = {
-  profiles: {
-    tables: [
-      '@happyvertical/smrt-profiles:ProfileType',
-      '@happyvertical/smrt-profiles:Profile',
-    ],
-    models: {
-      Profile: {
-        parent: '@happyvertical/smrt-profiles:Profile',
-        table: 'profiles',
-        className: 'Profile',
-        builtIn: {
-          name: { type: 'text', required: true },
-          email: { type: 'text' },
-          description: { type: 'text' },
-        },
-      },
-    },
-  },
-};
+export type { Recipe, RecipeModel } from './recipe-catalog.ts';
+export { RECIPES };
 
 /** The recipe model an app model extends, if it does. */
 export function recipeModelFor(
@@ -574,8 +534,21 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
   )
     errs.push('invalid app business settings');
   const d = def as unknown as AppDefinition;
-  for (const r of d.recipes)
-    if (!Object.hasOwn(RECIPES, r)) errs.push(`unknown recipe '${r}'`);
+  for (const r of d.recipes) {
+    if (!Object.hasOwn(RECIPES, r)) {
+      errs.push(`unknown recipe '${r}'`);
+      continue;
+    }
+    // What a package's recipe builds on must be on too.
+    for (const needed of RECIPES[r].requires ?? [])
+      if (!d.recipes.includes(needed))
+        errs.push(`recipe '${r}' needs '${needed}' to be on`);
+    for (const any of RECIPES[r].requiresAny ?? [])
+      if (any.length && !any.some((id) => d.recipes.includes(id)))
+        errs.push(
+          `recipe '${r}' needs one of ${any.map((id) => `'${id}'`).join(', ')} to be on`,
+        );
+  }
   const names = Object.keys(d.models);
   if (names.length > MAX_MODELS) errs.push(`at most ${MAX_MODELS} models`);
   const known = new Set(names);
@@ -603,10 +576,21 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
     let builtIn: Record<string, FieldDef> = {};
     if (md.extends !== undefined) {
       const rm = recipeModelFor(m, md);
-      if (!rm || !d.recipes.some((r) => RECIPES[r]?.models[m] === rm))
+      // Two recipes of one package may bring the same shipped model.
+      if (
+        !rm ||
+        !d.recipes.some((r) => RECIPES[r]?.models[m]?.parent === rm.parent)
+      )
         errs.push(`${m}: cannot extend '${md.extends}'`);
       builtIn = builtInFields(m, md);
-    } else if (Object.values(RECIPES).some((r) => Object.hasOwn(r.models, m))) {
+    } else if (
+      // Only the hand-written recipes reserve their names: a package's model
+      // names are ordinary words (Product) an app may already use for a list
+      // of its own, and turning that package on later is refused instead.
+      Object.values(RECIPES).some(
+        (r) => !r.package && Object.hasOwn(r.models, m),
+      )
+    ) {
       errs.push(`${m}: reserved for a recipe; enable the recipe instead`);
     }
     const fieldNames = Object.keys(md.fields);
@@ -929,7 +913,36 @@ export function toRuntimeModel(
     ...(md.extends
       ? { extends: md.extends }
       : { tableName: tableFor(model, md) }),
+    // A package's model is replaced, not subclassed: one list, one table.
+    ...(recipeModelFor(model, md)?.replaces ? { replaces: true } : {}),
   };
+}
+
+/**
+ * Why a record of `model` cannot be created, updated or deleted from outside
+ * its package (null: it can). A shipped model lists the record actions it
+ * allows; the rest happen only through the package's own operations, which
+ * keep its books straight (a stock level is the sum of its movements). The
+ * fields an app added to the list are the app's: an update through the
+ * engine's own record call or a method that names only those (`fields`) is
+ * allowed. The generated REST routes and tools are the package's declared
+ * surface and take no `fields`: there its list of actions is the whole answer.
+ */
+export function packageWriteProblem(
+  def: AppDefinition,
+  model: string,
+  action: 'create' | 'update' | 'delete',
+  fields?: readonly string[],
+): string | null {
+  const md = Object.hasOwn(def.models, model) ? def.models[model] : undefined;
+  const actions = recipeModelFor(model, md)?.actions;
+  if (!md || !actions || actions.includes(action)) return null;
+  if (
+    action === 'update' &&
+    fields?.every((field) => Object.hasOwn(md.fields, field))
+  )
+    return null;
+  return `${md.label ?? model} is kept by its package: use the package's own actions to change it.`;
 }
 
 // ---------- migrations ----------

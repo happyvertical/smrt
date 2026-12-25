@@ -44,6 +44,26 @@ function loadedModules(mode: string, entry?: string): string[] {
 const reports = (urls: string[]) =>
   urls.filter((u) => /\/packages\/reports\/|smrt-reports/.test(u));
 
+const packages = (urls: string[]) =>
+  urls.filter((u) =>
+    /\/packages\/(inventory|products)\/|smrt-(inventory|products)\//.test(u),
+  );
+
+describe('the worker loads a package only for an app that has it on (#6516)', () => {
+  it('an app with no package recipe loads none, though the host offers them', () => {
+    const urls = loadedModules('plain');
+    expect(urls.some((u) => u.endsWith('/engine/app-runtime.ts'))).toBe(true);
+    // Neither thread: the host reads a manifest, it never imports a package.
+    expect(packages(urls)).toEqual([]);
+  }, 150_000);
+
+  it('does load them for an app that has one on (the log can see them)', () => {
+    const urls = packages(loadedModules('package'));
+    expect(urls.some((u) => /inventory/.test(u))).toBe(true);
+    expect(urls.some((u) => /products/.test(u))).toBe(true);
+  }, 150_000);
+});
+
 describe('the worker loads the reports package only for reports (#5214)', () => {
   it('a worker that served only reads and writes has not loaded it', () => {
     const urls = loadedModules('plain');

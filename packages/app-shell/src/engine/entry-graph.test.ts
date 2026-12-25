@@ -3,6 +3,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { expect, it } from 'vitest';
+import { installRecipePackages, RECIPES } from './recipe-catalog.ts';
 
 const src = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -45,7 +46,13 @@ function inspectGraph(
           imports.push(argument.text);
         // Core's workspace/plugin loaders have runtime-selected dependencies.
         // Engine modules themselves must keep every dependency statically auditable.
-        else if (file.startsWith(`${src}/engine/`))
+        // The one exception (#6516): `package-import.ts` loads a module of a
+        // package an app turned on, from the list the host read out of that
+        // package's manifest. No other engine file may import by a variable.
+        else if (
+          file.startsWith(`${src}/engine/`) &&
+          relative(src, file) !== 'engine/package-import.ts'
+        )
           forbidden.push(`${relative(src, file)}: non-static import`);
       }
       ts.forEachChild(node, visit);
@@ -151,6 +158,35 @@ it('keeps both engine entry graphs independent of shell UI and SvelteKit', () =>
   const { seen, forbidden } = inspectGraph(entries);
   expect(seen).toContain(resolve(packages, 'core/src/index.ts'));
   expect(seen).toContain(resolve(packages, 'core/src/runtime-model.ts'));
+  expect(forbidden).toEqual([]);
+});
+
+it('the package modules a worker loads for a recipe reach no shell UI or Svelte either (#6516)', () => {
+  // What `package-import.ts` loads is outside the graph above. These are the
+  // packages this suite turns on: the same walk, from the modules the catalog
+  // names for them, as their sources.
+  installRecipePackages([
+    '@happyvertical/smrt-products',
+    '@happyvertical/smrt-inventory',
+  ]);
+  const urls = new Set(
+    Object.values(RECIPES).flatMap((recipe) =>
+      recipe.package
+        ? [...(recipe.modules ?? []), ...(recipe.operationSurface ?? [])]
+        : [],
+    ),
+  );
+  const entries = [...urls]
+    .filter((url) => url.startsWith('file:'))
+    .map((url) => {
+      const built = realpathSync(fileURLToPath(url));
+      const source = built.replace('/dist/', '/src/').replace(/\.js$/, '');
+      return [`${source}.ts`, `${source}/index.ts`].find(existsSync) ?? built;
+    });
+  expect(entries.length).toBeGreaterThan(1);
+  expect(entries.every((file) => file.includes('/src/'))).toBe(true);
+  const { seen, forbidden } = inspectGraph(entries);
+  expect(seen).toContain(resolve(packages, 'inventory/src/stock/surface.ts'));
   expect(forbidden).toEqual([]);
 });
 

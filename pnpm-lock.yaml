@@ -617,6 +617,12 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.5.16
         version: 0.5.16
+      '@happyvertical/smrt-inventory':
+        specifier: workspace:*
+        version: link:../inventory
+      '@happyvertical/smrt-products':
+        specifier: workspace:*
+        version: link:../products
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
