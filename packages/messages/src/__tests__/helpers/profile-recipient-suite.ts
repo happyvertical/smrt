@@ -442,6 +442,23 @@ export function defineProfileRecipientSuite(
       expect(rows[0].delivery.id).toBe(rows[1].delivery.id);
       expect(rows[2].delivery.id).not.toBe(rows[0].delivery.id);
     });
+    it('returns the delivery another process recorded after this one looked for it', async () => {
+      await migrateNotificationProfileRecipients(db, engine);
+      const other = service({ now: () => new Date('2026-11-05T12:00:00Z') });
+      let winner: NotificationDelivery | undefined;
+      // The recipient is resolved after the lookup and before the insert.
+      const late = service({
+        now: () => new Date('2026-11-05T12:00:01Z'),
+        resolveProfileRecipient: async () => {
+          winner = (await other.enqueueEmail(input())).delivery;
+          return { address: contact.email!, name: contact.name };
+        },
+      });
+      const result = await late.enqueueEmail(input());
+      expect(result.created).toBe(false);
+      expect(result.delivery.id).toBe(winner?.id);
+      expect(result.delivery.nextAttemptAt).toEqual(winner?.nextAttemptAt);
+    });
     it('refuses ordinary late natural-key adoption after a second executor inserts protected intent', async () => {
       const sourceRef = 'race:protected-late-insert';
       const approved = new NotificationDelivery({
