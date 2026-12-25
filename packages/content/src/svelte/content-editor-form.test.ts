@@ -9,6 +9,20 @@ import {
 } from './content-editor-form';
 
 describe('content editor form helpers', () => {
+  it('leaves an unset tenant out of the save payload', () => {
+    // A tenant caller's write is refused when the body names another tenant,
+    // and a tenantless record echoes `tenantId: null`.
+    const unset = getContentEditorSavePayload(
+      getContentEditorInitialFormData({ title: 'A', tenantId: null }),
+    );
+    expect(unset).not.toHaveProperty('tenantId');
+
+    const owned = getContentEditorSavePayload(
+      getContentEditorInitialFormData({ title: 'A', tenantId: 'tenant-1' }),
+    );
+    expect(owned.tenantId).toBe('tenant-1');
+  });
+
   it('creates normalized initial form data from content records', () => {
     const formData = getContentEditorInitialFormData({
       title: 'Council update',

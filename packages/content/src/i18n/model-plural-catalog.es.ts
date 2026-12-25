@@ -1,5 +1,8 @@
 /** Explicit Spanish plural captions for exposed stock model list titles. */
 export const modelPluralSpanishMessages: Record<string, string> = {
+  'content.models.Article.plural_label': 'Artículos',
+  'content.models.ContentDocument.plural_label': 'Documentos de contenido',
+  'content.models.Mirror.plural_label': 'Copias externas',
   'content.models.ContentContributionAttachment.plural_label':
     'Adjuntos de aportaciones de contenido',
   'content.models.ContentContributionRevision.plural_label':

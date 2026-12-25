@@ -617,9 +617,9 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/content/dist/i18n/catalog.js',
     publicSha256:
-      'b6af895bf0788062db283b184d98044b3d04ddc2e1af5eb73be096481ff7b511',
+      '8b4e828ec200db6c540238a7e6d20bcab020648ee21ebbda960c39a5e7e544b7',
     payloadSha256:
-      '82df895a40806c2dd499d5d6af2ef24c01f44156f5971e3625fa97f57025fbcd',
+      '347a2086d4a1dfb05ba16eec5fdefd3d5c0b4dac46cddd48cbfcbcfc969b54c1',
     sourceFiles: {
       'packages/content/src/i18n/catalog.generated.ts':
         'd812514f003adfa863a7c5818329d3c4b8ed0b0b4488c26c8c4b101811019059',
@@ -630,17 +630,17 @@ export const stockCatalogProvenance = [
       'packages/content/src/i18n/enum-messages.ts':
         'b0e02b8fdd97105922bec34771247826652dc051b622b7da890b1b1475c7a80d',
       'packages/content/src/i18n/model-catalog.es.ts':
-        'e10f8e546e7b29d48e2a9bb4329e85277b2de7e6675ebbbe88790dd56046bcb6',
+        '187f4fd2ff85152334f890e2e1ee7e68464223eb0fb6e8fd20e529d11bc500d1',
       'packages/content/src/i18n/model-context-catalog.es.ts':
         'a0a22b535f8140a709ef7850adc54f009577a04f731a5fab78de14ad94852147',
       'packages/content/src/i18n/model-context-messages.ts':
         'd4d291b5158896f83646727b9911ace919ae8d959065557bc28fbfca3ceb7211',
       'packages/content/src/i18n/model-messages.ts':
-        '9d1608f82b12ab46926a0cdde4ccf2570b1230a646fcd9beab2efe1fc8afbf66',
+        '9e5f235202c4e30dfe1e1ba6f3f0609c90490a59993a2f6dae437689e6120569',
       'packages/content/src/i18n/model-plural-catalog.es.ts':
-        'b2b114632219ccf74abb1bc50e135bd5af86d7af1ecc5037d63bb4604b9151a6',
+        'b583e4f5337e1c0fe8b42f83286801ce9b131debf6b620ab7b95fca96dc3161b',
       'packages/content/src/i18n/model-plural-messages.ts':
-        'bf0281497a063712fe81b449cada27bd9e93eaa3a142e79b5c58f1814aa6e8e4',
+        '05f3a7b66275fbe85a00d9641fc38fbc28c68634380739ac977c6253d603a454',
       'packages/content/src/i18n/package-catalog.es.ts':
         '42d87a446990a8004582ab0c69a52be143c0c1b83309037e4b9a8b512999f4e8',
       'packages/content/src/i18n/package-messages.ts':
