@@ -1,11 +1,8 @@
 /** Internal capabilities shared by commerce document-money persistence. */
 
-import {
-  isEmbeddedDatabase,
-  withEmbeddedWriteTransaction,
-} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { MoneyValidationError } from './money.js';
+import { writeTransaction } from './write-transaction.js';
 
 const activeMoneyTransactions = new WeakSet<object>();
 /** Each open money transaction executor and the root database it came from. */
@@ -92,21 +89,15 @@ export async function withDocumentMoneyTransaction<T>(
       'Document money persistence requires transaction support',
     );
   }
-  // Take the embedded write queue before the transaction, as every model save
-  // does. The other order deadlocks two writers on one SQLite file (#6497).
-  return withEmbeddedWriteTransaction(
-    db,
-    isEmbeddedDatabase(db),
-    async (tx) => {
-      activeMoneyTransactions.add(tx as object);
-      transactionRoots.set(tx as object, rootMoneyDatabase(db));
-      try {
-        return await operation(tx);
-      } finally {
-        activeMoneyTransactions.delete(tx as object);
-      }
-    },
-  );
+  return writeTransaction(db, async (tx) => {
+    activeMoneyTransactions.add(tx as object);
+    transactionRoots.set(tx as object, rootMoneyDatabase(db));
+    try {
+      return await operation(tx);
+    } finally {
+      activeMoneyTransactions.delete(tx as object);
+    }
+  });
 }
 
 interface DocumentMoneyTransactionalObject {

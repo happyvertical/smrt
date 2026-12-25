@@ -50,6 +50,7 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from './types/index.js';
+import { writeTransaction } from './write-transaction.js';
 
 /** Default backend id: the payments SDK's Stripe adapter. */
 export const CONNECTED_PAYMENTS_DEFAULT_BACKEND = 'stripe';
@@ -1743,7 +1744,7 @@ async function applyDisputeUpdate(args: {
   return tenantCommand(args.tenantId, async () => {
     if (!args.db.transaction)
       throw invalid('Dispute reconciliation requires transactions');
-    return args.db.transaction(async (db) => {
+    return writeTransaction(args.db, async (db) => {
       // Routing happened before this transaction. Fence the current mapping too,
       // so a concurrent explicit relink cannot authorize the former account.
       const account = await findTenantAccount({

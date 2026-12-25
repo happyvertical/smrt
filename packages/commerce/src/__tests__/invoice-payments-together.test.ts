@@ -19,6 +19,7 @@ import {
 } from '../invoice-payments.js';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
+const OTHER = '22222222-2222-4222-8222-222222222222';
 
 /**
  * A desktop app keeps its data in one SQLite file, where every write waits its
@@ -81,6 +82,7 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
       const paid = await Promise.all([
         ...ids.map((id) => pay(id, `pay-${id}`)),
         customer('Saved meanwhile'),
+        ensureCommerceTenant(db, OTHER),
       ]);
       expect(paid.slice(0, 3)).toMatchObject(
         ids.map(() => ({ paidMinor: 3000 })),

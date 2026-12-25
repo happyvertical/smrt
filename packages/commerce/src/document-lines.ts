@@ -12,6 +12,7 @@ import { ContractCollection } from './collections/ContractCollection.js';
 import { ContractLineItemCollection } from './collections/ContractLineItemCollection.js';
 import { InvoiceCollection } from './collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from './collections/InvoiceLineItemCollection.js';
+import { isFrozen } from './document-money.js';
 import { DOCUMENT_MONEY_WRITE } from './document-money-internal.js';
 import {
   assertInvoiceLineSource,
@@ -124,7 +125,8 @@ export async function readDocumentLines(
     return {
       editable:
         found.status ===
-        (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT),
+          (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT) &&
+        !(isInvoice && isFrozen(found as Invoice)),
       status: found.status,
       currency: found.currency,
       totalMinor: found.totalAmount,
@@ -156,7 +158,9 @@ export async function setDocumentLines(
       const document = await loadDocument(tx, tenantId, input);
       if (
         document.status !==
-        (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT)
+          (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT) ||
+        // A draft can keep fixed money, after a payment on it is taken back.
+        (isInvoice && isFrozen(document as Invoice))
       )
         throw new MoneyValidationError(
           'FROZEN_DOCUMENT',

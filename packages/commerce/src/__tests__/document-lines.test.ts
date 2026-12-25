@@ -110,6 +110,14 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     expect(await stored('Invoice')).toHaveLength(1);
   }, 60_000);
 
+  it('leaves a draft alone when its money is already fixed', async () => {
+    const id = await make('Invoice');
+    await set('Invoice', id, [loaves]);
+    await db.query("UPDATE invoices SET money_snapshot_id = 'fixed'");
+    expect(await refused(set('Invoice', id, []))).toMatch(/^409 /);
+    expect(await stored('Invoice')).toHaveLength(1);
+  });
+
   it('refuses a line that is not a line', async () => {
     const id = await make('Invoice');
     expect(await refused(set('Invoice', id, [null as never]))).toBe(
