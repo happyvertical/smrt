@@ -621,7 +621,11 @@ export function resolveCookbookFieldPolicy(
         ...field,
         required: true,
         // A field a person must fill in is never tucked away.
-        visibility: field.hasDefault ? field.visibility : 'basic',
+        visibility: isUsableRequiredDefault(
+          field.hasDefault ? { value: field.defaultValue } : undefined,
+        )
+          ? field.visibility
+          : 'basic',
       };
   }
   return resolved;
