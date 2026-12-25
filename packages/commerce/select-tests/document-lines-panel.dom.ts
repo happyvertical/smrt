@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DocumentLines } from '../src/document-lines.js';
+import { PaymentMethod } from '../src/types/index.js';
 import Panel from '../src/svelte/components/DocumentLinesPanel.svelte';
 
 const loaves = {
@@ -99,6 +100,14 @@ describe('DocumentLinesPanel', () => {
       method: 'bank_transfer',
       reference: '',
     });
+  });
+
+  it('offers every way to pay', async () => {
+    show(sent);
+    const choices = await screen.findByLabelText('How it was paid');
+    expect(
+      [...choices.querySelectorAll('option')].map((option) => option.value),
+    ).toEqual(expect.arrayContaining(Object.values(PaymentMethod)));
   });
 
   it('keeps the request id when trying again, and shows the reason', async () => {

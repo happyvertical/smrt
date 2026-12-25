@@ -103,3 +103,8 @@ a model-driven caller must never make for the owner.
   route serves the owner's own desktop session on the same origin; a bearer
   token gets 403. A tool has no microphone, and only the owner decides on a
   download. `dictation.test.ts` pins the files that may name the control.
+
+- **Seller details** (commerce `TaxSettings`, #6340): changing the business name,
+  tax numbers or payment instructions is on the UI and REST surfaces only. MCP
+  can read them. Every later invoice prints them, so a changed payment
+  instruction could send customers' money elsewhere.

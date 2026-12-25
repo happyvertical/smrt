@@ -281,12 +281,24 @@ export {
   syncFrozenInvoiceToAccounting,
   toFrozenInvoiceAccountingInput,
 } from './invoice-accounting-sync.js';
+// Collections
+export {
+  type LoadInvoiceDocumentInput,
+  loadInvoiceDocument,
+} from './invoice-document.js';
+export type {
+  InvoiceDocumentData,
+  InvoiceDocumentLine,
+  InvoiceDocumentParty,
+  InvoiceDocumentPayment,
+  InvoiceDocumentRegistration,
+  InvoiceDocumentTax,
+} from './invoice-document-types.js';
 export {
   type InvoiceMcpGetResult,
   serializeInvoiceMcpGet,
 } from './invoice-mcp.js';
 export * from './invoice-payments.js';
-// Collections
 export {
   type InvoiceRecordCreditNote,
   type InvoiceRecordScreenData,
@@ -592,6 +604,19 @@ export {
   type RevenueJournalResult,
   type RevenueJournalTaxInput,
 } from './revenue-journal.js';
+export {
+  type GetSellerIdentityInput,
+  getSellerIdentity,
+  type SaveSellerIdentityInput,
+  type SellerIdentity,
+  saveSellerIdentity,
+} from './seller-identity.js';
+export {
+  readSellerIdentityForm,
+  SELLER_IDENTITY_FIELD_NAMES,
+  type SellerIdentityFormInput,
+} from './seller-identity-form.js';
+export type { SellerSnapshot } from './seller-snapshot.js';
 export {
   type EnsureTenantSettlementAccountsOptions,
   ensureTenantSettlementAccounts,

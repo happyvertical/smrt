@@ -3,8 +3,8 @@
   "packageCount": 94,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20881,
-  "spanish": 20881,
+  "english": 20943,
+  "spanish": 20943,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -98,8 +98,8 @@
     },
     "commerce": {
       "kind": "interface",
-      "english": 1997,
-      "spanish": 1997
+      "english": 2059,
+      "spanish": 2059
     },
     "config": {
       "kind": "framework",

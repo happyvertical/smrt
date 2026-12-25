@@ -42,6 +42,7 @@ type Row = {
 };
 const METHODS = [
   'bank_transfer',
+  'e_transfer',
   'cash',
   'credit_card',
   'check',

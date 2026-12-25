@@ -30,6 +30,10 @@ import type { InvoiceBalance } from '../invoice-payments.js';
 import { assertIntegerMinorUnits, MoneyValidationError } from '../money.js';
 import { calculateInvoicePayable } from '../retention-money.js';
 import {
+  parseSellerSnapshot,
+  type SellerSnapshot,
+} from '../seller-snapshot.js';
+import {
   type AccountingInvoiceInput,
   type CancelRevenueOptions,
   type InvoiceCollectionMethod,
@@ -243,6 +247,7 @@ const loadedInvoiceStatus = new WeakMap<Invoice, InvoiceStatus>();
       'notes',
       'customerNotes',
       'terms',
+      'paymentInstructions',
       'externalId',
       'customerExternalId',
       'externalProvider',
@@ -523,6 +528,22 @@ export class Invoice extends SmrtObject {
     this.sellerTaxRegistrationsJson = JSON.stringify(value);
   }
 
+  /**
+   * Seller details stamped when the invoice is issued. Blank on a draft and on
+   * an invoice issued before seller details were stamped. Server-owned: every
+   * save that does not issue the invoice clears a value supplied by a caller.
+   */
+  @field({ ui: { hidden: true } })
+  sellerSnapshotJson: string = '';
+
+  /**
+   * The seller details this invoice was issued with, or null when it has none.
+   * Never replace null with current settings on an issued invoice.
+   */
+  getSellerSnapshot(): SellerSnapshot | null {
+    return parseSellerSnapshot(this.sellerSnapshotJson);
+  }
+
   /** Immutable customer tax identifier snapshot once issued. */
   @field({ ui: { hidden: true } })
   partyTaxId = '';
@@ -664,6 +685,18 @@ export class Invoice extends SmrtObject {
   })
   terms: string = '';
 
+  /**
+   * Payment instructions for this invoice only. Blank uses the tenant's
+   * default. Frozen, with the resolved text in the seller snapshot, at issue.
+   */
+  @field({
+    description:
+      'How to pay this invoice. Leave blank to use your usual instructions.',
+    descriptionKey: 'commerce.fields.invoice.paymentinstructions.description',
+    ui: { widget: 'textarea' },
+  })
+  paymentInstructions: string = '';
+
   constructor(options: InvoiceOptions = {}) {
     super(options);
     if (options.kind !== undefined) this.kind = options.kind;
@@ -736,6 +769,8 @@ export class Invoice extends SmrtObject {
     if (options.customerNotes !== undefined)
       this.customerNotes = options.customerNotes;
     if (options.terms !== undefined) this.terms = options.terms;
+    if (options.paymentInstructions !== undefined)
+      this.paymentInstructions = options.paymentInstructions;
   }
 
   /**
