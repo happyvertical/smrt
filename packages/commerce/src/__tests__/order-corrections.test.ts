@@ -10,6 +10,8 @@ import { ContractLineItemCollection } from '../collections/ContractLineItemColle
 import { CustomerCollection } from '../collections/CustomerCollection.js';
 import { FulfillmentCollection } from '../collections/FulfillmentCollection.js';
 import { InvoiceCollection } from '../collections/InvoiceCollection.js';
+import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
+import { PaymentAllocationCollection } from '../collections/PaymentAllocationCollection.js';
 import { PaymentCollection } from '../collections/PaymentCollection.js';
 import { CommerceOrderActionCollection } from '../models/CommerceOrderAction.js';
 import { openOrderCodeReason } from '../order-stock-binding.js';
@@ -18,11 +20,14 @@ import type {
   CommerceRecipeStockScope,
 } from '../order-stock-recipes.js';
 import { commerceStockRecipeSurface } from '../order-stock-surface.js';
+import { reverseRecordedPayment } from '../payment-reversal.js';
+import { ensureTenantSettlementAccounts } from '../settlement-accounts.js';
 import {
   ContractStatus,
   FulfillmentStatus,
   FulfillmentType,
   InvoiceStatus,
+  PaymentMethod,
   PaymentStatus,
 } from '../types/index.js';
 import {
@@ -476,6 +481,130 @@ describe('Correcting market sales', () => {
     await invoke('changeDraftOrder', change);
     await invoke('cancelDraftOrder', { contractId });
     expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
+  });
+
+  /** A payment someone typed in, as received, with nobody else involved. */
+  async function recordByHand(customerId: string, contractId: string | null) {
+    const accounts = await ensureTenantSettlementAccounts(db, V2_TENANT, {
+      currency: 'CAD',
+    });
+    const payment = await (await PaymentCollection.create({ db })).create({
+      contractId,
+      customerId,
+      amount: 100,
+      currency: 'CAD',
+      method: PaymentMethod.CASH,
+    });
+    await payment.recordPayment({
+      ledgerId: accounts.ledgerId,
+      cashAccountId: accounts.cashAccountId,
+      receivablesAccountId: accounts.receivablesAccountId,
+      effectiveOn: '2026-12-14',
+    });
+    return String(payment.id);
+  }
+  const reversePayment = (paymentId: string) =>
+    reverseRecordedPayment({
+      db,
+      tenantId: V2_TENANT,
+      paymentId,
+      actorId: 'test-clerk',
+      reason: 'Typed in by mistake',
+      requestId: `reverse-${paymentId}`,
+    });
+
+  it('stops holding a sale for a payment once that payment is reversed', async () => {
+    const bread = await product('Bread');
+    const buyer = await customer();
+    const change = {
+      customerId: buyer,
+      currency: 'CAD',
+      lines: [{ skuId: bread, quantity: 1, unitPrice: 300 }],
+    };
+    for (const [name, input] of [
+      ['changeDraftOrder', change],
+      ['cancelDraftOrder', {}],
+      ['reverseMarketSale', {}],
+    ] as const) {
+      const contractId = await draft(bread, buyer);
+      if (name === 'reverseMarketSale')
+        await invoke('postMarketSale', { contractId });
+      const correction = () => invoke(name, { contractId, ...input });
+      const paymentId = await recordByHand(buyer, contractId);
+      await expect(correction()).rejects.toMatchObject({
+        code: 'invalid',
+        message: expect.stringContaining('Refund, reverse or cancel'),
+      });
+      await reversePayment(paymentId);
+      expect((await correction()).replayed).toBe(false);
+
+      // Reversing again only repeats its answer; the sale stays corrected.
+      const corrected = await order(contractId);
+      const moved = effects.length;
+      expect((await reversePayment(paymentId)).replayed).toBe(true);
+      expect(await order(contractId)).toMatchObject({
+        status:
+          name === 'changeDraftOrder'
+            ? ContractStatus.DRAFT
+            : ContractStatus.CANCELLED,
+        totalAmount: corrected?.totalAmount,
+      });
+      expect(effects).toHaveLength(moved);
+    }
+    expect(effects.map(({ action }) => action)).toEqual(['issue', 'receive']);
+  });
+
+  it('leaves an undone sale alone when a payment on its cancelled invoice is reversed', async () => {
+    const buyer = await customer();
+    const contractId = await draft(await product('Bread'), buyer);
+    await invoke('postMarketSale', { contractId });
+    const invoices = await InvoiceCollection.create({ db });
+    const load = async (id: string) => {
+      const row = await invoices.get({ id }, { cache: false });
+      if (!row) throw new Error('Missing invoice');
+      return row;
+    };
+    const invoiceId = String(
+      (
+        await invoices.create({
+          contractId,
+          customerId: buyer,
+          invoiceNumber: 'INV-1',
+          currency: 'CAD',
+        })
+      ).id,
+    );
+    await (await InvoiceLineItemCollection.create({ db })).create({
+      invoiceId,
+      description: 'Bread',
+      quantity: 2,
+      unitPrice: 300,
+    });
+    const sent = await load(invoiceId);
+    sent.markSent();
+    await sent.save();
+    // The payment names only the invoice, and the invoice is then cancelled.
+    const paymentId = await recordByHand(buyer, null);
+    await (await PaymentAllocationCollection.create({ db })).allocatePayment({
+      paymentId,
+      allocations: [{ id: crypto.randomUUID(), invoiceId, amount: 100 }],
+    });
+    const cancelled = await load(invoiceId);
+    cancelled.cancel();
+    await cancelled.save();
+    await invoke('reverseMarketSale', { contractId });
+
+    await reversePayment(paymentId);
+    expect(await load(invoiceId)).toMatchObject({
+      status: InvoiceStatus.CANCELLED,
+      amountPaid: 0,
+    });
+    expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
+    expect(effects.map(({ action }) => action)).toEqual(['issue', 'receive']);
+    for (const name of ['reverseMarketSale', 'postMarketSale'])
+      await expect(invoke(name, { contractId })).rejects.toMatchObject({
+        code: 'invalid',
+      });
   });
 
   it('undoes a sale on the day it was posted, whatever the time of day', async () => {

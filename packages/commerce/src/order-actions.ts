@@ -905,7 +905,9 @@ async function assertSaleStandsAlone(
     limit: 1,
   });
   if (payments.length)
-    invalid('This sale has a payment. Refund or cancel the payment first');
+    invalid(
+      'This sale has a payment. Refund, reverse or cancel the payment first',
+    );
   const fulfillments = await (await FulfillmentCollection.create({ db })).list({
     where: { ...where, 'status !=': FulfillmentStatus.CANCELLED },
     limit: 1,
