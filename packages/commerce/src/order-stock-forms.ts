@@ -1,8 +1,23 @@
 const date = { label: 'Effective date', widget: 'date' } as const;
-const purchaseOrder = {
+const purchaseOrder = (...status: string[]) => ({
   label: 'Purchase order',
-  widget: 'reference',
+  widget: 'reference' as const,
   model: '@happyvertical/smrt-commerce:PurchaseOrder',
+  among: { field: 'status', values: status },
+});
+
+/** Pickers offer only orders the task can act on. */
+const orderIn = (label: string, ...status: string[]) => ({
+  label,
+  widget: 'reference' as const,
+  model: '@happyvertical/smrt-commerce:Order',
+  among: { field: 'status', values: status },
+});
+const customer = {
+  label: 'Customer',
+  widget: 'reference',
+  model: '@happyvertical/smrt-commerce:Customer',
+  among: { field: 'status', values: ['active'] },
 } as const;
 
 const draftFields = {
@@ -24,15 +39,39 @@ export const commerceStockForms = [
     operation: 'createDraftOrder',
     title: 'Create sale draft',
     consequence:
-      'Save a one-line draft sale. Available stock changes when you post the sale.',
+      'Save a draft sale with one product; you can add more by changing the draft. Available stock changes when you post the sale.',
     success: 'Sale draft created.',
     fields: {
-      customerId: {
-        label: 'Customer',
-        widget: 'reference',
-        model: '@happyvertical/smrt-commerce:Customer',
-      },
+      customerId: customer,
       ...draftFields,
+    },
+  },
+  {
+    recipeId: 'commerce.market-stock',
+    operation: 'changeDraftOrder',
+    title: 'Change sale draft',
+    consequence:
+      'Correct a sale that has not been posted. Stock does not change until you post it.',
+    success: 'Sale draft changed.',
+    record: 'contractId',
+    list: 'lines',
+    fields: {
+      contractId: orderIn('Draft sale', 'draft'),
+      customerId: customer,
+      ...draftFields,
+    },
+  },
+  {
+    recipeId: 'commerce.market-stock',
+    operation: 'cancelDraftOrder',
+    title: 'Cancel sale draft',
+    consequence:
+      'Close a sale that has not been posted. Stock does not change, and the sale stays in your list as cancelled.',
+    success: 'Sale draft cancelled.',
+    record: 'contractId',
+    fields: {
+      contractId: orderIn('Draft sale', 'draft'),
+      effectiveAt: date,
     },
   },
   {
@@ -54,16 +93,26 @@ export const commerceStockForms = [
   {
     recipeId: 'commerce.market-stock',
     operation: 'postMarketSale',
+    record: 'contractId',
     title: 'Post sale',
     consequence:
       'Post this draft sale and deduct the quantities on its lines from available stock.',
     success: 'Sale posted and stock deducted.',
     fields: {
-      contractId: {
-        label: 'Draft sale',
-        widget: 'reference',
-        model: '@happyvertical/smrt-commerce:Order',
-      },
+      contractId: orderIn('Draft sale', 'draft'),
+      effectiveAt: date,
+    },
+  },
+  {
+    recipeId: 'commerce.market-stock',
+    operation: 'reverseMarketSale',
+    title: 'Undo posted sale',
+    consequence:
+      'Cancel this sale and put everything on it back into available stock. The sale stays in your list as cancelled.',
+    success: 'Sale undone and stock put back.',
+    record: 'contractId',
+    fields: {
+      contractId: orderIn('Posted sale', 'accepted'),
       effectiveAt: date,
     },
   },
@@ -74,7 +123,7 @@ export const commerceStockForms = [
     consequence:
       'Mark the purchase order as issued. Stock changes when you record a delivery.',
     success: 'Purchase order issued.',
-    fields: { contractId: purchaseOrder, effectiveAt: date },
+    fields: { contractId: purchaseOrder('draft'), effectiveAt: date },
   },
   {
     recipeId: 'commerce.purchase-stock',
@@ -84,7 +133,7 @@ export const commerceStockForms = [
       'Record the delivered quantity against the issued order line and add it to available stock.',
     success: 'Delivery received and stock added.',
     fields: {
-      contractId: purchaseOrder,
+      contractId: purchaseOrder('sent', 'accepted'),
       lineId: {
         label: 'Order line',
         widget: 'reference',

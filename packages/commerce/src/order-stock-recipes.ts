@@ -3,16 +3,20 @@ import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import { deterministicId } from './billing/units.js';
 import {
+  type CommerceMarketDraftChangeInput,
   type CommerceMarketDraftInput,
   type CommerceOrderActionInput,
   type CommerceOrderPrincipal,
   type CommercePurchaseDraftInput,
   type CommerceStockLine,
+  cancelStockRecipeDraft,
+  changeStockRecipeDraft,
   createStockRecipeDraft,
   issuePurchaseOrder,
   postSale,
   type ReceivePurchaseOrderLineInput,
   receivePurchaseOrderLine,
+  reversePostedSale,
   type ShipPostedOrderInput,
   type StockOrderComposition,
   shipPostedOrderFulfillment,
@@ -111,7 +115,7 @@ async function recipeContext(
         if (approvedUnits.get(line.skuId) !== line.unit)
           throw new OperationError(
             'invalid',
-            'Commerce order SKU and unit must match the approved stock binding',
+            'A product on this order has no unit in your recording settings, or a different one. Set the unit there, or change the order',
           );
       }
     },
@@ -139,6 +143,70 @@ export async function createMarketDraftOrder(
     approved.skuUnits,
     approved.composition,
   );
+}
+
+/** Correct a market order draft. Its lines take the units approved now. */
+export async function changeMarketDraftOrder(
+  scope: CommerceRecipeStockScope,
+  principal: CommerceOrderPrincipal,
+  binding: CommerceRecipeStockBinding,
+  input: CommerceMarketDraftChangeInput,
+) {
+  const approved = await recipeContext(scope, binding, 'market-draft');
+  return changeStockRecipeDraft(
+    scope.database,
+    principal,
+    input,
+    approved.skuUnits,
+    approved.composition,
+  );
+}
+
+/** Undoing follows the recorded lines, whatever units are approved today. */
+function withoutLineChecks({
+  composition,
+}: Awaited<ReturnType<typeof recipeContext>>): StockOrderComposition {
+  return { ...composition, checkLines: () => undefined };
+}
+
+/** Cancel a market order draft, even one that can no longer be posted. */
+export async function cancelMarketDraftOrder(
+  scope: CommerceRecipeStockScope,
+  principal: CommerceOrderPrincipal,
+  binding: CommerceRecipeStockBinding,
+  input: CommerceOrderActionInput,
+) {
+  return cancelStockRecipeDraft(
+    scope.database,
+    principal,
+    input,
+    withoutLineChecks(await recipeContext(scope, binding, 'market-draft')),
+  );
+}
+
+/** Undo a posted market sale and put its stock back in the owning transaction. */
+export async function reverseMarketSale(
+  scope: CommerceRecipeStockScope,
+  principal: CommerceOrderPrincipal,
+  binding: CommerceRecipeStockBinding,
+  input: CommerceOrderActionInput,
+) {
+  const approved = await recipeContext(scope, binding, 'market-sale');
+  const result = await reversePostedSale(
+    scope.database,
+    principal,
+    input,
+    withoutLineChecks(approved),
+  );
+  const { receipt } = result;
+  if (!result.replayed)
+    for (const line of receipt.lines)
+      await scope.invoke(
+        'stock',
+        'receive',
+        await movement('receive', receipt, approved, line, 'sale-reversal'),
+      );
+  return result;
 }
 
 /** Create a purchase order draft without issuing it or receiving stock. */
@@ -179,6 +247,7 @@ async function movement(
   receipt: { id: string; effectiveAt: string },
   approved: ApprovedStock,
   line: CommerceStockLine,
+  reasonCode = operation === 'receive' ? 'purchase' : 'sale',
 ): Promise<CommerceRecipeStockMovement> {
   return {
     operationId: await stockOperationId(operation, receipt.id, line.lineId),
@@ -188,7 +257,7 @@ async function movement(
     effectiveAt: receipt.effectiveAt,
     sourceType: 'CommerceOrderAction',
     sourceId: receipt.id,
-    reasonCode: operation === 'receive' ? 'purchase' : 'sale',
+    reasonCode,
   };
 }
 

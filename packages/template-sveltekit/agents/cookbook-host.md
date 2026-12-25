@@ -1207,3 +1207,16 @@ names, one chapter each, in file-name order. With any, the host serves `/help`, 
 Help to the account menu and offers every AI the read-only `manual_search` tool under
 `app.help`. Without, none of these exist. Help is public product text: never put
 records or credentials in it.
+
+## Corrections by hand (#6496)
+
+- The product page (`/m/products/Product?record=`) and the sale page link to the
+  package's own approved operations. Pages add no write path of their own, so a
+  correction by hand and one by the assistant leave the same history.
+- `references[model].hidden` says which rows the owner has hidden. `modelPage`
+  leaves them out unless asked (`'only'`, `'include'`); reads by id still answer,
+  so past sales and stock keep their names.
+- A package form may set `record` (the field naming what it changes), `list` (the
+  list a person fills in row by row), and per field `among` (offer only records
+  with these values) and `from`. A form with both `record` and `list` opens only
+  from its record and is left off `/operations`.
