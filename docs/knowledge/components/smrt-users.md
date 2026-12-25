@@ -5,10 +5,10 @@ description: "Multi-tenant user management for the SMRT framework - users, tenan
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-20T12:49:22Z"
+  at: "2026-12-24T07:35:43Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:57e28cff45d42d0f16bdd212e47e68385fb483ea624974d1d8472b040c892b98"
+source_revision: "sha256:ae4baf4f389cb8a4bb3b6d7be0429ade106683caedfa1f00a171b69847ffa86f"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/users/package.json"

@@ -5,10 +5,10 @@ description: "Inference alias chains with classified failures, recorded fallback
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2026-12-23T08:56:16Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d244764eacc8c8c477b5d1cc707fc721c5f7a5e6cc01940ec93c0d710e0365d4"
+source_revision: "sha256:2dfe09ab114f8a0853dfead88ec69cd25d88e8220f57e7ff830432cbf7af7629"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inference/package.json"

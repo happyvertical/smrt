@@ -5,10 +5,10 @@ description: "Production-ready multi-tenancy framework for SMRT with automatic t
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-23T08:56:16Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:dc00ec302e374ba418c1cf6c4593a4795c3ebfefb663e7c55a545096e432a757"
+source_revision: "sha256:a532150ff21db47be1fbaf98e623373c911183e2cc67348162ae51712571e23c"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/tenancy/package.json"

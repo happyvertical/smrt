@@ -5,10 +5,10 @@ description: "Chat rooms, DMs, threads, and agent conversations for the SMRT fra
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T10:20:26Z"
+  at: "2026-12-24T11:26:18Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:74d44c2a72b747b7cff52d8292e167107f1458252fd3d9c9b47a5c76306a1fe8"
+source_revision: "sha256:ffc92e4d4a1a3204cc31aef7b23f97ed68ce376cc1189ff8e9152bd702343778"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/chat/package.json"

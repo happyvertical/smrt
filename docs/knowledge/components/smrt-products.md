@@ -5,10 +5,10 @@ description: "SMRT products module: triple-purpose microservice template for sta
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T14:21:16Z"
+  at: "2026-12-25T11:22:43Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3fb221c5ce4cac9ebda0d4d7cb200e7d25cf6a5db8e737d49ba8265ab020e53c"
+source_revision: "sha256:090b6d68b13fba748bee383d10e15b552abb02734f68dcee456c7171f67913b6"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/products/package.json"

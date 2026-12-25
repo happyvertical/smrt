@@ -5,10 +5,10 @@ description: "Svelte 5 components for SMRT user management - auth, users, tenant
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-21T00:15:33Z"
+  at: "2026-12-24T11:26:18Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:306c6b13e6e5637a7148b75f67c2220769509cc0446d861cc5f07a21b499d0c8"
+source_revision: "sha256:9ab9ab2c85a93abccf0d8e66f8dd76f591c17cfe571eab3d9a9619b04e96b238"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/package.json"
@@ -137,6 +137,7 @@ sources:
 - `./mcp-apps`
 - `./notifications`
 - `./onboarding`
+- `./onboarding/product-accent`
 - `./overview`
 - `./overview/server`
 - `./playground`

@@ -5,10 +5,10 @@ description: "Commerce models for the SMRT framework - contracts, fulfillments, 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-20T12:49:22Z"
+  at: "2026-12-25T11:22:43Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:6a1da08d1f8dc08c270dc588284b0884118f8f844595961b98e28c9237b7ec63"
+source_revision: "sha256:1427d087bb8800106106a67a1c6efbdf10a728b9c150e4835b7fee66f63b6072"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/package.json"
@@ -92,18 +92,24 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/payment-allocations.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/payment-allocations.md"
   - id: "agents-27"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/payment-reversal.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/payment-reversal.md"
+  - id: "agents-28"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/purchasing-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/purchasing-ui.md"
-  - id: "agents-28"
+  - id: "agents-29"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/quote-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/quote-ui.md"
-  - id: "agents-29"
+  - id: "agents-30"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/received-sales-contract-money.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/received-sales-contract-money.md"
-  - id: "agents-30"
+  - id: "agents-31"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/seller-identity.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/seller-identity.md"
+  - id: "agents-32"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/settlement-accounts.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/settlement-accounts.md"
-  - id: "agents-31"
+  - id: "agents-33"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/tax-codes.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/tax-codes.md"
 ---
@@ -145,9 +151,11 @@ sources:
 - `packages/commerce/agents/order-actions.md`
 - `packages/commerce/agents/ordinary-accounting.md`
 - `packages/commerce/agents/payment-allocations.md`
+- `packages/commerce/agents/payment-reversal.md`
 - `packages/commerce/agents/purchasing-ui.md`
 - `packages/commerce/agents/quote-ui.md`
 - `packages/commerce/agents/received-sales-contract-money.md`
+- `packages/commerce/agents/seller-identity.md`
 - `packages/commerce/agents/settlement-accounts.md`
 - `packages/commerce/agents/tax-codes.md`
 
