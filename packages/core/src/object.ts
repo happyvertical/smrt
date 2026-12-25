@@ -65,7 +65,7 @@ import {
   ValidationError,
 } from './errors';
 import { GeneratedFieldError } from './generated-fields.js';
-import { permissionDenied } from './generators/request-principal';
+import { permissionDenied } from './generators/request-refusal';
 import { buildWhere, NestedTransactionError } from './host.js';
 import type {
   InferenceCapabilityFallbackOption,

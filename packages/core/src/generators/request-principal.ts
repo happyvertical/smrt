@@ -31,6 +31,8 @@ import type { SettledRequestPrincipal } from '../request-actor';
 import { tenantOwnershipFields } from '../tenant-read-scope';
 import { getApiPublicAccess } from '../vite-plugin/route-policy';
 
+export { permissionDenied, RequestPrincipalRefusal } from './request-refusal';
+
 /**
  * Who one REST request acts for, as the host decided it. See
  * `APIConfig.resolvePrincipal`.
@@ -104,33 +106,6 @@ export interface ResolvedRequestPrincipal {
   /** Permission slugs held; `undefined` when none were supplied. */
   readonly permissions: ReadonlySet<string> | undefined;
   readonly superAdminBypass: boolean;
-}
-
-/**
- * A refusal decided from the principal. Carries the HTTP status and code the
- * REST error boundary (`normalizeTypedHttpError`) answers with.
- */
-export class RequestPrincipalRefusal extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly publicMessage: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = 'RequestPrincipalRefusal';
-    this.status = status;
-    this.code = code;
-    this.publicMessage = message;
-  }
-}
-
-/** 403 `PERMISSION_DENIED`. */
-export function permissionDenied(): RequestPrincipalRefusal {
-  return new RequestPrincipalRefusal(
-    403,
-    'PERMISSION_DENIED',
-    'Permission denied.',
-  );
 }
 
 /**
