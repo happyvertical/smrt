@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fields": 436,
-  "values": 1670,
-  "translated": 1660,
+  "values": 1671,
+  "translated": 1661,
   "blanks": 10,
   "rows": [
     {
@@ -1806,7 +1806,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "connectedRefundState",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "",
         "requested",
@@ -1827,7 +1827,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "kind",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "payment",
         "refund"
@@ -1842,7 +1842,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "method",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "cash",
         "check",
@@ -1867,20 +1867,22 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "7be2c35bfd45a7038ac66e4c5a4e38c6450d9b488b65f540e7e12bee9db9443d",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "pending",
         "completed",
         "failed",
         "refunded",
-        "cancelled"
+        "cancelled",
+        "reversed"
       ],
       "keys": [
         "commerce.fields.Payment.status.values.pending.label",
         "commerce.fields.Payment.status.values.completed.label",
         "commerce.fields.Payment.status.values.failed.label",
         "commerce.fields.Payment.status.values.refunded.label",
-        "commerce.fields.Payment.status.values.cancelled.label"
+        "commerce.fields.Payment.status.values.cancelled.label",
+        "commerce.fields.Payment.status.values.reversed.label"
       ]
     },
     {
@@ -1928,7 +1930,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payout",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Payout.ts",
-      "sourceSha256": "c1669e22a6b3129bf66a97edd7b5e18a3a91fa4cca39fee37b898a0ebf206026",
+      "sourceSha256": "c045d50a97fdcb11acad6be4084a690ae9238d3a5743be752dba56a546b67845",
       "values": [
         "pending",
         "sent",
@@ -2706,7 +2708,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -2721,7 +2723,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -2738,7 +2740,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",
@@ -2952,7 +2954,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -2967,7 +2969,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -2984,7 +2986,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",
@@ -3117,7 +3119,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -3132,7 +3134,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -3149,7 +3151,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",
