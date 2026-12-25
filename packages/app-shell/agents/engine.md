@@ -159,6 +159,16 @@ for that package.
   app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
   gives the app's tenant, at every boot, to shipped-table rows that carry none
   or another's (nobody else's rows live in the file).
+- **Core's own tables are made before the first operation.** Package code
+  uses core's framework tables (`runOnce` keeps its claims in
+  `_smrt_run_once_claims`). Core makes them the first time a collection is
+  used on a database and then remembers that it did, so made inside an
+  operation that is refused they would be rolled back while core still
+  counted them as made, and every later operation would fail on a missing
+  table. On SQLite `readyCoreTables` makes them once per worker, before its
+  first package operation and outside its transaction. Not at boot: an import
+  boots the engine on an empty database and then restores those tables from
+  the bundle. A brokered database gets them at boot, as before.
 - **A backup never names the app's tenant.** The stamp is the engine's, a
   desktop app runs in its installation's tenant (or `desktop`, which is not a
   UUID), and no export caller says which tenant is the app's. So both

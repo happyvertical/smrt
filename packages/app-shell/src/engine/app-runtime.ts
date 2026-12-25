@@ -744,13 +744,16 @@ export class AppRuntime {
   }
 
   /**
-   * Brokered databases only: core creates its framework system tables the
-   * first time a collection is used on a handle. Do that here, in the boot
-   * operation (the schema owner's role), so a user operation, which runs as
-   * the runtime role and may not create anything, finds them.
+   * Core creates its framework system tables the first time a collection is
+   * used on a handle, and then remembers that it did. Do that outside any
+   * user operation:
+   * - brokered: at boot (the schema owner's role), because a user operation
+   *   runs as the runtime role and may not create anything;
+   * - SQLite (`always`): before a worker's first package operation
+   *   ({@link readyCoreTables}).
    */
-  private async warmCollections(): Promise<void> {
-    if (!this.brokered) return;
+  private async warmCollections(always = false): Promise<void> {
+    if (!this.brokered && !always) return;
     const first = [
       ...this.def.recipes.flatMap((r) => RECIPES[r]?.tables ?? []),
       ...Object.keys(this.def.models).map((m) => this.qualified(m)),
@@ -3374,6 +3377,25 @@ export class AppRuntime {
     return surface;
   }
 
+  private coreTablesReady = false;
+
+  /**
+   * Package code uses core's framework tables (`runOnce` keeps its claims in
+   * `_smrt_run_once_claims`). On SQLite core would first make them inside the
+   * operation's transaction; were that operation then refused, they would be
+   * rolled back with it while core still counted them as made, and every
+   * later operation of this worker would fail on a missing table. So they are
+   * made once per worker, before its first package operation and outside its
+   * transaction. Not at boot: an import boots the engine on an empty database
+   * and then restores those tables from the bundle. A brokered database got
+   * them at boot.
+   */
+  private async readyCoreTables(): Promise<void> {
+    if (this.coreTablesReady || this.brokered) return;
+    await this.warmCollections(true);
+    this.coreTablesReady = true;
+  }
+
   /** The owner may run every operation; anyone else needs its own permission. */
   private mayRunPackageOperation(
     caller: EnginePrincipal,
@@ -3451,8 +3473,9 @@ export class AppRuntime {
     // What the operation itself answered, when it refused.
     let refusal: unknown;
     try {
-      return await this.locked(() =>
-        this.tx(async (tx) => {
+      return await this.locked(async () => {
+        await this.readyCoreTables();
+        return this.tx(async (tx) => {
           const before = await this.caps?.counts(tx, true);
           const surface = await definition.create(
             {
@@ -3489,8 +3512,8 @@ export class AppRuntime {
             });
           if (before) await this.caps?.checkGrowth(before, tx);
           return result;
-        }),
-      );
+        });
+      });
     } catch (e) {
       // A package that works in a nested transaction leaves that one's failure
       // behind too, and the database reports both: the operation's own answer
