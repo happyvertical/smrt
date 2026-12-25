@@ -89,8 +89,8 @@ export interface CandidateRules {
 }
 
 /**
- * Whether an application database belongs to the cookbook host. Told by its
- * own table, so it also holds for a backup made before this was asked.
+ * Whether an application database was made by a generated cookbook app, which
+ * the app shell cannot open. Told by its own table, so a backup needs no mark.
  */
 export const isCookbookData = (database: DatabaseSync): boolean =>
   database

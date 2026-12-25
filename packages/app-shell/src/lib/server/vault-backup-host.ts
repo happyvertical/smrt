@@ -1,5 +1,5 @@
 // The published `./vault-backup` entry. The interface and its process-wide
-// registration are shared with the cookbook host.
+// registration are in `@happyvertical/smrt-cli/local-services`.
 export {
   installVaultBackupHost,
   type VaultAccountRecords,

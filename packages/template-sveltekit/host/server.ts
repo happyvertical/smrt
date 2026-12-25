@@ -240,10 +240,6 @@ import {
   cookbookOllamaModels,
   createCookbookLocalSelection,
 } from './local-inference.js';
-import {
-  type CookbookLocalServices,
-  createCookbookLocalServices,
-} from './local-services.js';
 import { localSessionSeconds, renewingOwnerLink } from './local-session.js';
 import {
   LOCAL_TOO_LONG,
@@ -511,12 +507,8 @@ export function createCookbookApplication(
   },
 ) {
   let activation: ActivationCoordinator;
-  let localServices: CookbookLocalServices | undefined;
   const runtime = createSmrtSvelteKitRuntime({
     sessionTtlSeconds: localSessionSeconds(),
-    // The vault's writer lease, once the owner backs up to it. No answer from
-    // the relay never makes the app read-only.
-    vaultWriter: async () => localServices?.vaultWriter(),
     ...options.runtimeOptions,
     createSchema: false,
     prepareDatabase: async (db, context) => {
@@ -579,26 +571,12 @@ export function createCookbookApplication(
   // has to stop first; until then the new one only waits.
   const running = globalThis as { [APPLICATION]?: () => Promise<void> };
   const replaced = running[APPLICATION]?.().catch(() => {});
-  localServices = createCookbookLocalServices({
-    runtime,
-    recipes: () => host.recipeIds(),
-    dataDirectory: options.runtimeOptions?.dataDirectory,
-  });
-  const { retire, ...host }: ReturnType<typeof createHost> = createHost(
+  const { retire, ...host } = createHost(
     { ...options, runtime, activation: () => activation },
     replaced,
-    localServices,
   );
   running[APPLICATION] = retire;
-  return {
-    ...host,
-    /** Backup and restore: the owner's pages only. */
-    backup: localServices.backup,
-    /** Phone access: the owner's pages, and a paired phone's own session. */
-    phones: localServices.phones,
-    /** What a paired phone may open, for its pages; null on this computer. */
-    phonePages: localServices.phonePages,
-  };
+  return host;
 }
 /** A century: until the owner decides. The approval store needs an end date. */
 const APPROVAL_LIFETIME_MS = 100 * 365 * 24 * 60 * 60_000;
@@ -625,11 +603,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
   return host;
 }
 
-function createHost(
-  options: CookbookHostOptions,
-  after?: Promise<void>,
-  localServices?: CookbookLocalServices,
-) {
+function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const { runtime } = options;
   const managedControl = () =>
     options.nativeRecipes && !options.assistant?.ai
@@ -1130,9 +1104,6 @@ function createHost(
       : canManageModel(context.event as RequestEvent, context.principal);
 
   async function initialize() {
-    // A restore the owner prepared, or a swap that was cut off, is settled
-    // while nothing is open yet. The app opens either way.
-    await localServices?.settle();
     await runtime.init();
     if ((await runtime.resolvedRuntime()).profile !== 'local')
       throw new Error(
@@ -1343,11 +1314,6 @@ function createHost(
       },
       model: async (record) =>
         executeSaved(record, async (run) => {
-          if (localServices && record.tool === localServices.restoreTool) {
-            if (!(await isOwner(record.tenantId, record.requestedBy)))
-              throw new Error('Only the owner can restore');
-            return localServices.restore(record.tenantId, record.args);
-          }
           if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
             const setup = (
               await setupTools({
@@ -1404,8 +1370,6 @@ function createHost(
       ) => Promise<unknown>,
     ) => {
       const principal = record.continuation!.principal;
-      if (record.tool !== localServices?.restoreTool)
-        await localServices?.admitWrite();
       await prepare(principal.tenantId, false);
       return executeAsPrincipal(
         {
@@ -2028,8 +1992,6 @@ function createHost(
         // partially-started resources without reporting the same error twice.
       }
       try {
-        // Phones have a listener of their own; a backup in progress finishes.
-        await localServices?.stop();
         await intake.stop();
         await taskRunner?.stop();
       } finally {
@@ -2057,11 +2019,7 @@ function createHost(
       return Promise.reject(new Error('Cookbook host is shutting down'));
     starting ??= Promise.resolve(after)
       .then(initialize)
-      .then((value) => {
-        current = value;
-        localServices?.start();
-        return value;
-      });
+      .then((value) => (current = value));
     return starting;
   };
   const recipeSurfaces = options.nativeRecipes
@@ -3642,12 +3600,6 @@ function createHost(
       return presentChatChange(record);
     if (record.continuation?.executor !== 'model' || !binding) return undefined;
     if (!binding.allowedTools.includes(record.tool)) return undefined;
-    if (localServices && record.tool === localServices.restoreTool) {
-      const shown = localServices.describeRestore(record.args);
-      return binding.clientName
-        ? { ...shown, summary: `${binding.clientName}: ${shown.summary}` }
-        : shown;
-    }
     if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
       const shown = await presentChatChange(record, binding.permissions);
       return client
@@ -4577,21 +4529,6 @@ function createHost(
       // A decision that names what the owner saw (the /approvals page always
       // does) is refused, and nothing changes, when that has since changed.
       if (decision && event.request.method === 'POST') {
-        // A backup is restored from this computer only.
-        if (localServices && (await localServices.isPhone(event as never))) {
-          const owner = resolveAssistantPrincipalFromLocals(event.locals);
-          const record =
-            owner &&
-            (await (await ready()).authority.get(owner.tenantId, decision[1]));
-          if (record?.tool === localServices.restoreTool)
-            return json(
-              {
-                code: 'use_computer',
-                error: 'Decide this on the computer the app runs on.',
-              },
-              403,
-            );
-        }
         const stale = await staleApprovalRevision(event, decision[1]);
         if (stale) return stale;
       }
@@ -4755,7 +4692,7 @@ function createHost(
   assistant.GET = assistantHandler;
   assistant.POST = assistantHandler;
 
-  const handle: Handle = async (input) => {
+  const handle: Handle = (input) => {
     // Serve the browser's conventional icon request through the shipped icon.
     if (input.event.url.pathname === '/favicon.ico')
       return Promise.resolve(
@@ -4767,15 +4704,10 @@ function createHost(
           },
         }),
       );
-    const signedIn = await localServices?.presentPhone(input.event);
     return runtime.handle({
       ...input,
       resolve: async (event, resolveOptions) => {
-        signedIn?.();
-        const refused = await localServices?.refuse(event);
-        if (refused) return refused;
-        // This computer's own address, for the tools that connect to it.
-        if (!(await localServices?.isPhone(event))) origin = event.url.origin;
+        origin = event.url.origin;
         const locals = event.locals as SmrtRuntimeLocals;
         if (
           /^\/api\/inference\/(history|compare|transcripts)$/.test(
@@ -5605,8 +5537,6 @@ function createHost(
     pluginMode: pluginMode.handle,
     qa: qa.handle,
     qaAvailable: qa.available,
-    recipeIds: async () =>
-      (await ready()).catalog.recipes.map((recipe) => recipe.id),
     inferenceSettings,
     assistantSettings,
     /**
@@ -6722,38 +6652,6 @@ function createHost(
                 createInferenceTranscriptMcpTool(() => runtime.database()),
               );
             }
-            if (!localServices) return;
-            // The vault's writer gate, for changes that arrive as a tool call.
-            workflows = workflows.map((tool) =>
-              tool.effect === 'read'
-                ? tool
-                : {
-                    ...tool,
-                    execute: async (input) => {
-                      await localServices.admitWrite();
-                      return tool.execute(input);
-                    },
-                  },
-            );
-            if (
-              !binding &&
-              !pluginDelegated &&
-              principal.id &&
-              principal.tenantId &&
-              (await isOwner(principal.tenantId, principal.id))
-            )
-              workflows.push(
-                ...localServices.tools(
-                  { id: principal.id, tenantId: principal.tenantId },
-                  scope,
-                  (args) =>
-                    holdForOwner(
-                      { slug: localServices.restoreTool, args },
-                      localServices.describeRestore(args).summary,
-                      [localServices.restoreTool],
-                    ),
-                ),
-              );
           },
         );
       return mountMcpAppRoute({

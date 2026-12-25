@@ -1200,28 +1200,6 @@ Connect AI always offers "Run a model on this computer" when the host can use a
 local server, even before one runs. Where no model can be downloaded (today
 everything except Apple silicon Macs), the screen says to install Ollama.
 
-## Backup and phone access
-
-`host/local-services.ts` wires the shared services of smrt-cli
-(`packages/cli/agents/local-services.md`) to this host: Settings, Backup and
-Phone access, their routes, the MCP tools, the restore on the first onboarding
-step and the prepared restore at start. They work only when the host's data
-directory is `SMRT_DATA_DIR`; otherwise they are off.
-
-The phone listener needs adapter-node's handler, so the app's `vite.config.ts`
-must use `cookbookAdapter(adapter())`. Without it, phone access is `unavailable`.
-The app also needs `@happyvertical/smrt-cli` in `dependencies`: the server bundle
-leaves it external.
-
-A paired phone opens `cookbookPhonePages` (`host/local-services.ts`) and nothing
-else; the rest is a 404 in the phone listener. Never list setup, settings, AI
-accounts, backup, phone access, workbook, intake or MCP. `host.handle` signs the
-phone in with `presentPhoneSession`. Layout data `phonePages` hides links to what
-is left out, and `PhonePages` answers the rest. A phone is never sent to
-onboarding: until setup is done it gets a 503 that says to finish on the
-computer. It cannot approve a restore. `cookbookApply.localServices` proves this
-on a built app.
-
 ## Help
 
 A product's own Help is the `.md` files in the directory `SMRT_APP_SHELL_MANUAL_DIR`

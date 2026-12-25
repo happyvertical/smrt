@@ -65,7 +65,7 @@ import { createCookbookHostState } from '../host/state.js';
 const APP = '@fixture/onboard';
 const origin = 'http://127.0.0.1:4996';
 let root: string;
-let host: ReturnType<typeof createCookbookHost> | undefined;
+let host: ReturnType<typeof createCookbookApplication> | undefined;
 let release: (() => void) | undefined;
 let db:
   | Awaited<ReturnType<NonNullable<typeof host>['runtime']['database']>>

@@ -15,6 +15,6 @@ const description = $derived(
 <EmptyState
   title={t(M['cookbook.fresh.title'])}
   description={t(M[description])}
-  actionLabel={data.onboarding && !data.phonePages ? t(M['cookbook.fresh.set_up']) : undefined}
+  actionLabel={data.onboarding ? t(M['cookbook.fresh.set_up']) : undefined}
   actionHref="/onboarding"
 />

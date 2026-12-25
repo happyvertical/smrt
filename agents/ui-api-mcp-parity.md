@@ -37,7 +37,7 @@ a model-driven caller must never make for the owner.
   no memory or disk figures), so the assistant
   can explain why a model is unavailable.
 
-- **Credentials of Backup and Phone access** (app-shell and the cookbook host,
+- **Credentials of Backup and Phone access** (app-shell,
   `@happyvertical/smrt-cli/local-services`): creating, confirming or typing the
   recovery code, connecting to or disconnecting from the hosted service, and the
   phone's pairing ticket are UI-only, through the owner's same-origin routes.

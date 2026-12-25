@@ -46,7 +46,7 @@ import { copyTree } from './copy-tree.js';
 
 const APP_ID = 'restore-app';
 const TENANT = 'tenant-1';
-const DIRECTORY = 'cookbook-runtime';
+const DIRECTORY = 'app-runtime';
 const rules: CandidateRules = { verify: () => undefined };
 const windows = platform() === 'win32';
 // The runtime asks PowerShell about access lists, for seconds each time.

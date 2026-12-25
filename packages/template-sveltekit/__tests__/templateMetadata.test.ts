@@ -115,10 +115,7 @@ describe('SvelteKit 3 scaffold contract', () => {
       const root = join(__dirname, '..', directory);
       expect(existsSync(join(root, 'svelte.config.js'))).toBe(false);
       const vite = readFileSync(join(root, 'vite.config.ts'), 'utf8');
-      // The cookbook host also takes the built app's handler, for paired phones.
-      const adapter =
-        directory === 'template' ? 'adapter()' : 'cookbookAdapter(adapter())';
-      expect(vite).toContain(`sveltekit({ adapter: ${adapter}, preprocess: vitePreprocess() })`);
+      expect(vite).toContain('sveltekit({ adapter: adapter(), preprocess: vitePreprocess() })');
     }
   });
 

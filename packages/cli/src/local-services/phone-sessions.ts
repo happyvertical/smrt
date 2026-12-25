@@ -31,7 +31,7 @@ export interface PhoneSessions {
 }
 
 /** The one owner of this computer; null for none, or for more than one. */
-export async function localOwner(
+async function localOwner(
   db: DatabaseInterface,
 ): Promise<LocalServiceOwner | null> {
   const roles = await RoleCollection.create({ db });

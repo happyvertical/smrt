@@ -75,11 +75,8 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 const actions = $derived([
   ...(data.hasNativeRecipes ? [{ href: '/operations', label: t(M['cookbook.native.operations']), help: t(M['cookbook.settings.operations_help']) }] : []),
   ...(data.canImportWorkbook ? [{ href: '/workbook', label: t(M['cookbook.workbook.title']), help: t(M['cookbook.settings.workbook_help']) }] : []),
-  { href: '/settings/backup', label: t(M['cookbook.backup.title']), help: t(M['cookbook.backup.description']) },
-  { href: '/settings/phone-access', label: t(M['cookbook.phone_access.title']), help: t(M['cookbook.phone_access.description']) },
   { href: '/onboarding?restart=1', label: t(M['cookbook.settings.template']), help: t(M['cookbook.settings.template_help']) },
 ]);
-const rowId = (href: string) => `settings${href.replace(/\W+/g, '-')}`;
 </script>
 
 <svelte:window onhashchange={aim} />
@@ -107,8 +104,8 @@ const rowId = (href: string) => `settings${href.replace(/\W+/g, '-')}`;
       <ul class="settings__rows">
         {#each actions as action (action.href)}
           <li class="settings__row">
-            <p id={rowId(action.href)}>{action.help}</p>
-            <Button href={action.href} variant="secondary" size="sm" aria-describedby={rowId(action.href)}>{action.label}</Button>
+            <p id="settings-{action.href.split(/\W/)[1]}">{action.help}</p>
+            <Button href={action.href} variant="secondary" size="sm" aria-describedby="settings-{action.href.split(/\W/)[1]}">{action.label}</Button>
           </li>
         {/each}
         <li class="settings__row">

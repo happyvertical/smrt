@@ -1488,17 +1488,6 @@ names the loopback `ORIGIN`, so a check of the host name alone proves nothing.
 An app with no records redirects to `/welcome`. Do not redirect a phone there:
 show it a page that says to finish the setup on the computer.
 
-For a cookbook app, start from the same files, then `/`, `/s/`, `/m/`,
-`/attention`, `/approvals`, `/waiting`, `/operations`, `/operations/review`,
-`/reports`, `/reports/`, `/historical-sales`, `/historical-sales/`, `/help`,
-`/help/`, `/api/cookbook/preferences` and `/api/assistant/`. Add
-`/operations/<recipe>/` and `/api/recipes/<recipe>/` for each installed recipe,
-because `/operations/setup/` and `/api/recipes/setup` lie beside them and change
-the app. Leave out `/onboarding`, `/settings`, `/api/onboarding`,
-`/api/connect-ai`, `/api/cookbook/prebuilt` and `/api/cookbook/qa` as above,
-`/api/dictation`, which uses this computer's speech model, and `/intake`, which
-accepts only the owner's own browser session.
-
 #### Reach the desktop over your own tailnet
 
 For the person using the app. It needs a tailnet of your own (Tailscale, or a

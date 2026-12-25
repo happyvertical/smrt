@@ -1,5 +1,5 @@
 // Backup and restore of the app shell (#6445). The service, its schedule, the
-// routes' answers and the MCP tools are shared with the cookbook host:
+// routes' answers and the MCP tools are in
 // `@happyvertical/smrt-cli/local-services`. This is what only the shell knows.
 import {
   type BackupHost,

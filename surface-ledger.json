@@ -8925,6 +8925,6 @@
       "@happyvertical/smrt-app-shell#./vault-backup",
       "@happyvertical/smrt-cli#./app"
     ],
-    "reason": "One implementation of backup, restore and phone access for both app hosts, which the app shell alone used to carry. ./app is the operator's command line with its snapshot format and has no HTTP, owner session or MCP side; the app shell's entry is a host and cannot be a dependency of the cookbook host."
+    "reason": "Backup, restore and phone access of an app on its owner's computer, beside the snapshot code they drive. ./app is the operator's command line with its snapshot format and has no HTTP, owner session or MCP side; the app shell's ./vault-backup only registers a product's vault account."
   }
 ]

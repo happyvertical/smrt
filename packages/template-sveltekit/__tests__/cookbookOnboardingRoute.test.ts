@@ -11,7 +11,6 @@ const fixture = vi.hoisted(() => ({
     },
     onboarding: vi.fn(async () => Response.json({ step: 'ai' })),
     qaAvailable: vi.fn(async () => false),
-    phonePages: vi.fn(async () => null),
     attention: { state: vi.fn(async () => null) },
   },
 }));

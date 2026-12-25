@@ -120,17 +120,6 @@ export const spanishMessages = {
   'cookbook.settings.operations_help': 'Registra ventas, compras y entregas.',
   'cookbook.settings.workbook_help':
     'Añade listas y registros desde un archivo de Excel.',
-  'cookbook.backup.title': 'Copia de seguridad',
-  'cookbook.backup.description':
-    'Guarda una copia de todo lo que hay en la aplicación y restáurala.',
-  'cookbook.backup.intro':
-    'Guarda en otro lugar una copia cifrada de todo lo que hay en la aplicación. Las copias se hacen solas mientras la aplicación está abierta.',
-  'cookbook.backup.from_backup': 'Restaurar desde una copia',
-  'cookbook.phone_access.title': 'Acceso desde el teléfono',
-  'cookbook.phone_access.description':
-    'Usa la aplicación desde tu teléfono, en casa o fuera.',
-  'cookbook.phone_access.intro':
-    'Permite que tu teléfono acceda a la aplicación de este equipo. Un teléfono vinculado sigue vinculado hasta que lo revoques.',
   'cookbook.settings.template_help':
     'Repasa los pasos de configuración. Tus registros se conservan.',
   'cookbook.settings.prebuilt_help':

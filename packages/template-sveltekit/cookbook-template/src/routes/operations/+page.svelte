@@ -26,7 +26,7 @@ const choices = $derived([
   >
     {#snippet actions()}
       {#if data.canReview}
-        {#if data.workbook && !data.phonePages}<Button href="/workbook" variant="secondary">{t(M['cookbook.workbook.title'])}</Button>{/if}
+        {#if data.workbook}<Button href="/workbook" variant="secondary">{t(M['cookbook.workbook.title'])}</Button>{/if}
         {#if data.commands.length}
           <Button href="/operations/review" variant="secondary">{t(M['cookbook.native.recording_settings'])}</Button>
         {/if}

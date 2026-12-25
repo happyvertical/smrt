@@ -206,27 +206,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
     },
     {
-      key: 'cookbook.backup.description',
-      locale: 'en',
-      template: 'Keep a copy of everything in the app, and restore it.',
-    },
-    {
-      key: 'cookbook.backup.from_backup',
-      locale: 'en',
-      template: 'Restore from a backup',
-    },
-    {
-      key: 'cookbook.backup.intro',
-      locale: 'en',
-      template:
-        'Keep an encrypted copy of everything in the app somewhere else. Backups run by themselves while the app is open.',
-    },
-    {
-      key: 'cookbook.backup.title',
-      locale: 'en',
-      template: 'Backup',
-    },
-    {
       key: 'cookbook.fresh.description',
       locale: 'en',
       template:
@@ -513,22 +492,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.onboarding.title',
       locale: 'en',
       template: 'Welcome',
-    },
-    {
-      key: 'cookbook.phone_access.description',
-      locale: 'en',
-      template: 'Use the app from your phone, at home or away.',
-    },
-    {
-      key: 'cookbook.phone_access.intro',
-      locale: 'en',
-      template:
-        'Let your phone reach the app on this computer. A phone you pair stays paired until you revoke it.',
-    },
-    {
-      key: 'cookbook.phone_access.title',
-      locale: 'en',
-      template: 'Phone access',
     },
     {
       key: 'cookbook.settings.ai',

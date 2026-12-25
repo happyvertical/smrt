@@ -10,7 +10,6 @@ import {
   readInstalledManifests,
 } from '@happyvertical/smrt-svelte/cookbook/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
-import type { Adapter } from '@sveltejs/kit';
 import type { Plugin } from 'vite';
 import {
   hostCompositionIdentity,
@@ -19,7 +18,6 @@ import {
 import { withoutHostOwned } from './host-owned.js';
 import { INTAKE_PACKAGES } from './intake-models.js';
 import { compileCookbookNativeProfile } from './native-profile.js';
-import { PHONE_HANDLER_SLOT } from './phone-handler-slot.js';
 
 const cookbookFile = 'smrt.cookbook.json';
 const applicationFile = 'smrt.application.json';
@@ -407,41 +405,6 @@ export async function prepareCookbookHost(
   };
 }
 
-/**
- * The app's Node adapter, whose `build/handler.js` also offers the request
- * handler to the host: it serves paired phones with it, on a listener of its
- * own, if the owner turned phone access on. `build/index.js` loads that file
- * too. Without this the app runs the same, and phone access says that this
- * server cannot serve phones.
- */
-export function cookbookAdapter(
-  adapter: Adapter,
-  options: { out?: string } = {},
-): Adapter {
-  return {
-    ...adapter,
-    async adapt(builder) {
-      await adapter.adapt(builder);
-      const out = options.out ?? 'build';
-      const handler = await readFile(join(out, 'handler.js'), 'utf8');
-      await writeFile(
-        join(out, 'handler.js'),
-        `${handler}
-import { handler as serve } from './handler.js';
-const phones = (globalThis[Symbol.for(${JSON.stringify(PHONE_HANDLER_SLOT)})] ??= {});
-phones.handler = serve;
-phones.serve?.(serve);
-`,
-      );
-      const index = await readFile(join(out, 'index.js'), 'utf8');
-      await writeFile(
-        join(out, 'index.js'),
-        `import './handler.js';\n${index}`,
-      );
-    },
-  };
-}
-
 /** Vite entry for a complete lazy cookbook host, with no app-owned snapshot script. */
 export async function cookbookHostVite(
   options: Parameters<typeof prepareCookbookHost>[0] = {},
@@ -468,7 +431,6 @@ export async function cookbookHostVite(
           external: [
             '@happyvertical/smrt-app-mcp',
             '@happyvertical/smrt-app-cli',
-            '@happyvertical/smrt-cli',
           ],
         },
       };

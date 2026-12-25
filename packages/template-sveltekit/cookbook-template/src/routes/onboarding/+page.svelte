@@ -264,10 +264,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
 
-{#snippet fromBackup()}
-  {#if !progress?.rerunning}<p class="from-backup"><Button href="/settings/backup" variant="ghost" size="sm">{t(M['cookbook.backup.from_backup'])}</Button></p>{/if}
-{/snippet}
-
 {#snippet keyForm()}
   {#if data.inference}<ApiKeyForm inference={data.inference} client={connectAi} bind:busy={savingKey} onready={keyReady} />{/if}
 {/snippet}
@@ -275,7 +271,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
 {#if !data.workbookAvailable}
   {#if data.onboarding}
     <FirstRunOnboarding {client} {connectAi} {approvalTransport} initialState={data.onboarding} {appName} description={t(M['cookbook.onboarding.description'])} apiKeyHref="/settings/inference?returnTo=onboarding" oncomplete={() => goto('/', { invalidateAll: true })} />
-    {@render fromBackup()}
   {/if}
 {:else}
 {#if !needsRestart && (!proposal || hasUnreviewedUpload || (unavailable && !pending))}
@@ -290,7 +285,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   </header>
   {#if step === 1}
     <Card padding="md"><p>{t(M['cookbook.wizard.look_intro'])}</p><AppearancePicker labels={appearanceLabels} accent={data.accent} /></Card>
-    {@render fromBackup()}
   {:else if step === 2}
     <Card padding="md">
       {#if ai.screen === 'choices'}<p>{t(M['cookbook.wizard.connect_intro'])}</p>{/if}
@@ -415,7 +409,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   .wizard-footer :global(button) { font: inherit; padding-inline: var(--smrt-spacing-6); }
   .wizard-footer :global(button.smrt-button__secondary) { border-color: var(--smrt-color-outline); color: var(--smrt-color-on-surface); background: var(--smrt-color-surface-container-low); }
   .wizard-footer :global(.wizard-back) { margin-inline-end: auto; }
-  .from-backup { margin-block: var(--smrt-spacing-3) 0; text-align: center; }
   .options { display: grid; gap: var(--smrt-spacing-3); }
   .option { display: grid; gap: var(--smrt-spacing-1); padding: var(--smrt-spacing-4); cursor: pointer; border: 1px solid var(--smrt-color-outline-variant); border-radius: var(--smrt-radius-md); background: var(--smrt-color-surface); color: var(--smrt-color-on-surface); text-align: start; font: inherit; }
   .option span { color: var(--smrt-color-on-surface-variant); }

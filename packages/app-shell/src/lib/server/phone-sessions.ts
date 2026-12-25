@@ -1,5 +1,5 @@
-// The sessions paired phones act with (#6447), over the shell database. Shared
-// with the cookbook host: `@happyvertical/smrt-cli/local-services`.
+// The sessions paired phones act with (#6447), over the shell database. The
+// sessions themselves are in `@happyvertical/smrt-cli/local-services`.
 import {
   createPhoneRoute,
   createPhoneSessions as createSessions,

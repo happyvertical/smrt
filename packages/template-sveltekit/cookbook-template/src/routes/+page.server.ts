@@ -5,12 +5,10 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, parent, url }) => {
   if (!locals.user) redirect(303, '/setup');
-  const { compositionConfigured, cookbookApp, i18n, phonePages } = await parent();
+  const { compositionConfigured, cookbookApp, i18n } = await parent();
   if (!cookbookApp) error(404, templateText(i18n, 'app.cookbook.missing'));
   if (!compositionConfigured) return { fresh: true };
   // A link that asks for the assistant still opens it on the home page.
-  const first = homePath(cookbookApp);
-  // Without lists that is Settings, which a paired phone cannot open.
-  const home = phonePages && first === '/settings' ? '/attention' : first;
+  const home = homePath(cookbookApp);
   redirect(303, url.searchParams.get('assistant') === '1' ? `${home}${home.includes('?') ? '&' : '?'}assistant=1` : home);
 };

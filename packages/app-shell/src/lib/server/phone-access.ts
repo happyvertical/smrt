@@ -1,5 +1,5 @@
 // Phone access of the app shell (#6447). The service, the routes' answers and
-// the MCP tools are shared with the cookbook host: `@happyvertical/smrt-cli/local-services`.
+// the MCP tools are in `@happyvertical/smrt-cli/local-services`.
 import {
   bindPhoneAccess,
   localPlace,

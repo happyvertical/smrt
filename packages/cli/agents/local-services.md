@@ -1,7 +1,7 @@
-# Backup and phone access for a desktop host (`./local-services`)
+# Backup and phone access of the app shell (`./local-services`)
 
 The services behind Settings, Backup and Settings, Phone access. The app shell
-and the cookbook host both call them; neither keeps a copy. The screens are
+calls them and keeps no copy. The screens are
 `BackupSettings` and `PhoneAccessSettings` in `@happyvertical/smrt-svelte/settings`;
 the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`).
 
@@ -47,4 +47,4 @@ the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`
 - A snapshot of another kind of app is refused and changes nothing.
 
 A third service goes beside these: a module here, a panel in smrt-svelte
-`settings`, and its routes and start in each host.
+`settings`, and its routes and start in the app shell.

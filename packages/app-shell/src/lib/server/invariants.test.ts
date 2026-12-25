@@ -1077,7 +1077,7 @@ describe('approval gate invariants', () => {
       expect(handlers.length, f).toBeGreaterThan(0);
       expect(delegates.length, f).toBe(handlers.length);
     }
-    // The route itself is shared with the cookbook host.
+    // The route itself is in smrt-cli's local services.
     const sessions = readFileSync(
       new URL(
         '../../../../cli/src/local-services/phone-sessions.ts',
