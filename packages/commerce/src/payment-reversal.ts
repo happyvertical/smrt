@@ -135,9 +135,10 @@ function reversalDate(effectiveOn: string | undefined, recorded: Date): Date {
 }
 
 /**
- * A provider names itself or its reference on every payment it collects. A
- * transaction id alone is not proof: hosts also keep a typed reference there,
- * so it counts only for methods a processor must have handled.
+ * A provider names itself on every payment it collects. A transaction id or
+ * backend reference alone is not proof: hosts also keep a typed cheque or
+ * transfer reference there, so it counts only for methods a processor must
+ * have handled.
  */
 function assertRecordedByHand(payment: Payment): void {
   if (payment.kind !== 'payment')
@@ -169,13 +170,13 @@ function assertRecordedByHand(payment: Payment): void {
     refuseSynced();
   if (
     payment.backendId ||
-    payment.backendTxRef ||
     payment.externalProvider ||
     payment.externalId ||
     payment.connectedAccountId ||
     payment.connectedRefundState ||
     payment.nativeCurrency ||
-    (isProcessorMethod(payment.method) && payment.transactionId)
+    (isProcessorMethod(payment.method) &&
+      (payment.transactionId || payment.backendTxRef))
   )
     refuseProviderCollected();
 }

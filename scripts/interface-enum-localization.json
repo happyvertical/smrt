@@ -1806,7 +1806,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "connectedRefundState",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "",
         "requested",
@@ -1827,7 +1827,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "kind",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "payment",
         "refund"
@@ -1842,7 +1842,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "method",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "cash",
         "check",
@@ -1867,7 +1867,7 @@
       "objectRef": "@happyvertical/smrt-commerce:Payment",
       "field": "status",
       "sourcePath": "packages/commerce/src/models/Payment.ts",
-      "sourceSha256": "fc7485e4b2612499908018064e67239bd88e30dd207d6488e53b0a41e2dcd538",
+      "sourceSha256": "8ae8967c14daee08ad00c431b3bc98aa69ac93023dca132fa26ae66351c226eb",
       "values": [
         "pending",
         "completed",
@@ -2708,7 +2708,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -2723,7 +2723,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -2740,7 +2740,7 @@
       "objectRef": "@happyvertical/smrt-content:Article",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",
@@ -2954,7 +2954,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -2969,7 +2969,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -2986,7 +2986,7 @@
       "objectRef": "@happyvertical/smrt-content:ContentDocument",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",
@@ -3119,7 +3119,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "bodyFormat",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "markdown",
         "html"
@@ -3134,7 +3134,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "state",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "deprecated",
         "active",
@@ -3151,7 +3151,7 @@
       "objectRef": "@happyvertical/smrt-content:Mirror",
       "field": "status",
       "sourcePath": "packages/content/src/content-types.ts",
-      "sourceSha256": "214f0c69b796a9e5954df2edfc380255e30cda349a0aa9b4d66b2754fe4a4e08",
+      "sourceSha256": "8c3edffc400675c3444f5e702810babb3c1fa45f8895c6fb6f9131517e2d7b4b",
       "values": [
         "published",
         "draft",

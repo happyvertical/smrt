@@ -917,10 +917,10 @@ export class Payment extends SmrtObject {
       ['backendId', priorRow.backend_id, this.backendId],
       ['backendTxRef', priorRow.backend_tx_ref, this.backendTxRef],
       ['transactionId', priorRow.transaction_id, this.transactionId],
-      // With a transaction id, the method says whether a processor was involved.
+      // With either reference, the method says whether a processor was involved.
       [
         'method',
-        priorRow.transaction_id &&
+        (priorRow.transaction_id || priorRow.backend_tx_ref) &&
         isProcessorMethod(priorRow.method as PaymentMethod) &&
         !isProcessorMethod(this.method)
           ? priorRow.method

@@ -32,7 +32,7 @@ reason returns the first result with `replayed: true`. Anything else gets
 
 | Code | When |
 | --- | --- |
-| `PROVIDER_COLLECTED` | `backendId`, `backendTxRef`, `externalProvider`, `externalId`, a connected account or a native currency is set; a card or crypto payment has a `transactionId`; a `PaymentIntent` or billing payment attempt points at it |
+| `PROVIDER_COLLECTED` | `backendId`, `externalProvider`, `externalId`, a connected account or a native currency is set; a card or crypto payment has a `transactionId` or `backendTxRef`, even if a person typed it; a `PaymentIntent` or billing payment attempt points at it |
 | `ALREADY_SYNCED` | `syncedAt` or a QuickBooks reference is set, or an `AccountingPaymentSync` row could exist at the provider (anything but a plain rejection) |
 | `ALREADY_REVERSED` | reversed by another request |
 | `HAS_REFUND_OR_CREDIT` | the payment was refunded, has a refund against it, or settled an invoice with an issued or refunded credit note |
@@ -43,7 +43,7 @@ reason returns the first result with `replayed: true`. Anything else gets
 | `ACCOUNT_INACTIVE` | an account in the original ledger journal has been turned off |
 | `DATE_BEFORE_PAYMENT`, `INVALID_INPUT` | a date before the payment; a missing reason, actor or request id |
 
-A `transactionId` on any other method is taken as a typed reference, because
+A `transactionId` or `backendTxRef` on any other method is taken as a typed reference, because
 hosts store cheque and transfer references there. A host that collects bank
 transfers through a provider must set `backendId` or `externalProvider`. Once a
 payment is completed these references can be added or changed but not cleared.

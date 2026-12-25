@@ -490,7 +490,10 @@ describe('reverseRecordedPayment (#6512)', () => {
 
   it.each([
     ['backendId', { backendId: 'stripe' }],
-    ['backendTxRef', { backendTxRef: '0xabc' }],
+    [
+      'crypto backend reference',
+      { method: PaymentMethod.CRYPTO, backendTxRef: '0xabc' },
+    ],
     ['externalProvider', { externalProvider: 'stripe' }],
     ['externalId', { externalId: 'in_1' }],
     ['nativeCurrency', { nativeCurrency: 'BTC' }],
@@ -551,11 +554,12 @@ describe('reverseRecordedPayment (#6512)', () => {
     });
   });
 
-  it('accepts a typed reference kept as the transaction id', async () => {
+  it('accepts a typed reference kept as the transaction id and backend reference', async () => {
     await inTenant(async () => {
       const paymentId = await pay([[await invoice(), 10500]], {
         method: PaymentMethod.BANK_TRANSFER,
         transactionId: 'manual:cheque-42',
+        backendTxRef: 'cheque-42',
       });
       expect((await reverse(paymentId)).replayed).toBe(false);
     });
