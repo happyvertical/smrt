@@ -55,6 +55,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Foundation',
     },
     {
+      key: 'playground.host.frame_title',
+      locale: 'en',
+      template: '{title}, phone preview',
+    },
+    {
       key: 'playground.host.inputs',
       locale: 'en',
       template: 'Inputs & controls',
@@ -138,6 +143,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'playground.host.unavailable',
       locale: 'en',
       template: 'Preview unavailable',
+    },
+    {
+      key: 'playground.host.width',
+      locale: 'en',
+      template: 'Preview width',
+    },
+    {
+      key: 'playground.host.width_full',
+      locale: 'en',
+      template: 'Full width',
+    },
+    {
+      key: 'playground.host.width_phone',
+      locale: 'en',
+      template: 'Phone (375 px)',
     },
   ],
 };

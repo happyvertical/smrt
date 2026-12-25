@@ -13,7 +13,8 @@ documented here: instruction chains are additive, so a nested `AGENTS.md` under
 Paths are relative to `host/`.
 
 - `src/routes/+page.svelte` — the single route; renders `PlaygroundHost` from the
-  parent package against every discovered `./playground` module
+  parent package against every discovered `./playground` module. `?preview=1`
+  with `entry` and `mode` is the preview-only document the phone preview frames
 - `src/app.html` — SvelteKit document shell
 - `vite.config.ts` — wires the parent package's playground Vite plugin and
   passes `adapter-static` with `strict: false` to `sveltekit({...})`, because

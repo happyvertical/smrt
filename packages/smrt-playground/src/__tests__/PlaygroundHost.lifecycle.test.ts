@@ -6,6 +6,7 @@ import type { I18nSnapshot, I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { build } from 'vite';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { Props } from '../svelte/PlaygroundHost.svelte';
 import type {
   PlaygroundComponentModule,
   SmrtPlaygroundEntry,
@@ -22,6 +23,7 @@ type BrowserFixture = {
       store: I18nStore;
       modules: SmrtPlaygroundModule[];
       entryId: string;
+      host?: Props;
     },
   ) => ReturnType<typeof Harness>;
   createI18nContext: (snapshot: I18nSnapshot) => I18nStore;
@@ -236,4 +238,91 @@ it('reloads for a replacement loader or selection and ignores superseded results
   replaced.resolve({ default: fixture.Draft });
   await fixture.tick();
   expect(input()).toBe(draft);
+});
+
+function startWith(host: Props, entryId = `${packageName}:draft`) {
+  const load = async () => ({ default: fixture.Draft });
+  harness = fixture.mountHarness(target, {
+    store: fixture.createI18nContext(english),
+    modules: modules(entry(load, 'first'), entry(load)),
+    entryId,
+    host,
+  });
+}
+const frame = () =>
+  target.querySelector('[data-testid="playground-preview-frame"]');
+function chooseWidth(value: 'full' | 'phone') {
+  find<HTMLInputElement>(`input[type="radio"][value="${value}"]`).click();
+}
+
+it('offers no width control without a frame address', async () => {
+  startWith({});
+  await fixture.tick();
+  await fixture.tick();
+  expect(input()).toBeTruthy();
+  expect(target.querySelector('input[type="radio"]')).toBeNull();
+  expect(frame()).toBeNull();
+});
+
+it('frames the supplied address at phone width and follows the selected mode', async () => {
+  const previewFrameHref = vi.fn(
+    ({ qualifiedId, mode }) => `/frame?entry=${qualifiedId}&mode=${mode}`,
+  );
+  startWith({ previewFrameHref });
+  await fixture.tick();
+  await fixture.tick();
+  expect(frame()).toBeNull();
+  expect(previewFrameHref).not.toHaveBeenCalled();
+
+  chooseWidth('phone');
+  await fixture.tick();
+  expect(frame()?.getAttribute('src')).toBe(
+    `/frame?entry=${packageName}:draft&mode=mock`,
+  );
+  expect(frame()?.getAttribute('title')).toContain('Draft preview');
+  expect(
+    target.querySelector('[data-testid="playground-preview-stage"] input'),
+  ).toBeNull();
+
+  const mockFrame = frame();
+  find<HTMLButtonElement>('[data-playground-mode="live"]').click();
+  await fixture.tick();
+  expect(frame()?.getAttribute('src')).toBe(
+    `/frame?entry=${packageName}:draft&mode=live`,
+  );
+  expect(frame()).not.toBe(mockFrame);
+
+  chooseWidth('full');
+  await fixture.tick();
+  expect(frame()).toBeNull();
+  expect(output().textContent).toBe('Live props');
+});
+
+it('renders only the addressed preview, in the requested mode', async () => {
+  startWith({
+    previewOnly: true,
+    previewMode: 'live',
+    previewFrameHref: () => '/unused',
+  });
+  await fixture.tick();
+  await fixture.tick();
+  expect(output().textContent).toBe('Live props');
+  expect(
+    target.querySelector(
+      'header, nav, aside, button, input[type="radio"], iframe',
+    ),
+  ).toBeNull();
+});
+
+it('falls back to the first mode and never substitutes an unknown entry', async () => {
+  startWith({ previewOnly: true, previewMode: 'nonsense' });
+  await fixture.tick();
+  await fixture.tick();
+  expect(output().textContent).toBe('Default props');
+
+  harness.selectEntry(`${packageName}:missing`);
+  await fixture.tick();
+  await fixture.tick();
+  expect(target.querySelector('output')).toBeNull();
+  expect(target.textContent).toContain('Preview unavailable');
 });
