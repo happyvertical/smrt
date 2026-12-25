@@ -99,6 +99,25 @@ describe('resolveCookbookFieldPolicy with recipes', () => {
     });
   });
 
+  it('does not count an empty starting value as filled in', () => {
+    const visibility = (value: string) =>
+      resolveCookbookFieldPolicy(
+        {
+          objectRef,
+          fields: { customerId: { type: 'text' as const, default: value } },
+        },
+        {
+          recipes: ['orders'],
+          policies: [
+            { objectRef, fieldName: 'customerId', visibility: 'advanced' },
+          ] as never,
+        },
+        recipes,
+      ).fields.customerId.visibility;
+    expect(visibility('')).toBe('basic');
+    expect(visibility('walk-in')).toBe('advanced');
+  });
+
   it('keeps an internal field off the form', () => {
     expect(resolve([]).snapshot.visibility).toBe('hidden');
   });
