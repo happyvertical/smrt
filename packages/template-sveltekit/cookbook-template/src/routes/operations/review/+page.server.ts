@@ -148,7 +148,7 @@ export const load: PageServerLoad = async (event) => {
     locations: labels(locationRead.rows), products: labels(productRead.rows),
     locationPage: { ...locationPage, more: locationRead.more, searchable: locationRead.searchable },
     productPage: { ...productPage, more: productRead.more, searchable: productRead.searchable },
-    setupLinks: nativeRecordSetupForms.flatMap(({ form }) => recipes.includes(form.recipeId) ? [operationSetupLink(form)] : []),
+    setupLinks: nativeRecordSetupForms.flatMap(({ form }) => !form.record && recipes.includes(form.recipeId) ? [operationSetupLink(form)] : []),
     customers: recipes.includes('commerce.customers'),
   };
 };

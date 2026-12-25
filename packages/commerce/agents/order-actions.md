@@ -44,7 +44,7 @@ The market, warehouse, and purchase stock recipes use the approved
 `@happyvertical/smrt-inventory:stock` interface version 1 through a named
 `stock` binding. The market recipe issues available stock when posting a sale.
 The warehouse recipe reserves available stock at acceptance and consumes those
-exact reservations for a saved shipment covering all the posted lines. The
+exact reservations for a saved shipment covering all the posted stock lines. The
 purchase recipe invokes receive only after an explicit receipt against the
 issued PO. Each effect key derives from the Commerce action ID and source line.
 Warehouse shipment evidence links to the sale action whose reservations it used.
@@ -67,6 +67,33 @@ cannot be recovered from its digest, so a changed map cannot authorize a
 continuation against v1 evidence. The runtime must verify the recipe
 registration and reject a second active owner for the same event and effect,
 including legacy dispatch.
+
+## Lines that move no stock
+
+Products marks a product whose stock is not counted with
+`Product.stockCounted = false`: labour, a service, a fee. A market or
+warehouse sale carries such a line like any other. It keeps its SKU, it is
+priced and taxed, and it is in the posted totals. It needs no approved unit,
+and Commerce never sends it to the stock provider. A line with no SKU link is
+handled the same way.
+
+Commerce reads the marker when the sale posts, inside the posting
+transaction, and the action receipt keeps the answer: `lines` lists the lines
+that moved stock and `unlinkedLineCount` counts the rest. A replay and a
+warehouse shipment work from that receipt, so changing the marker later
+changes nothing for a sale that is already posted: no line is added to it or
+dropped from it, and Inventory still ships what the sale reserved. Undoing a
+posted sale (`reverseMarketSale`) puts back the lines on that receipt and
+nothing else, so no stock goes back for a line that moved none. Changing a
+draft applies the same rule as creating one, and cancelling a draft touches
+no stock. A product that is counted again
+before the sale posts needs an approved unit like any other counted line. A
+sale of uncounted lines alone posts with no stock operation.
+
+Short stock on a counted line still refuses the whole sale. Purchase orders
+that receive stock are unchanged: every line names a counted product with an
+approved unit, and a purchase draft that names an uncounted product is
+refused. The rules live in `src/order-uncounted-lines.ts`.
 
 ## Native order drafts
 
@@ -93,6 +120,31 @@ and the creation receipt together. Draft creation has no sibling stock
 operation. Retrying the same intent in the same approved binding and with the
 same actor returns the retained snapshot, even if a product name later changes.
 Changing an accepted request under the same operation ID returns a conflict.
+
+## Correcting market sales
+
+`commerce.market-stock` also offers three corrections (#6496), one
+`CommerceOrderAction` each, with the same operation ID and replay rules:
+
+| Operation | Accepts | Does |
+|---|---|---|
+| `changeDraftOrder` | a DRAFT Order | Takes the full new content. Lines match by `skuId` and keep their identity, discount and tax choice; others are added or deleted. Units come from the current approval. The receipt keeps the `previous` content. |
+| `cancelDraftOrder` | a DRAFT Order | Sets CANCELLED. Skips the unit check, so a draft that can no longer be posted can still be closed. |
+| `reverseMarketSale` | an ACCEPTED Order with a retained `sale-post` receipt | Sets CANCELLED and receives the receipt's own lines back through the `reversal-stock` effect, reason `sale-reversal`. The receipt links `saleActionId`. |
+
+A reversal ignores today's units and hidden products: it returns what was
+issued. It refuses another stock location, a date before posting, and a live
+invoice, payment or delivery. Posted orders, their lines and stock movements
+are never edited or deleted.
+
+A hidden SKU (`active: false`) keeps its approved unit, so binding validation
+accepts it; otherwise hiding one product would pause recording. Only new draft
+lines need an active SKU. `openOrderCodeReason` tells a host why a SKU code
+cannot change while a draft order still carries it.
+
+Adding these operations changes the approval fingerprint. An app approved
+before them asks its owner once to review recording again, with the saved
+choices filled in.
 
 Commerce owns the native stock binding settings reader. Use
 `normalizeCommerceStockBindingSettings` to read the saved location and SKU

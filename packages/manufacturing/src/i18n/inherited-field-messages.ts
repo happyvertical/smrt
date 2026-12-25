@@ -12,5 +12,6 @@ export const inheritedFieldEnglishMessages = {
   'manufacturing.fields.Assembly.name.label': 'Name',
   'manufacturing.fields.Assembly.price.label': 'Price',
   'manufacturing.fields.Assembly.specifications.label': 'Specifications',
+  'manufacturing.fields.Assembly.stockCounted.label': 'Stock counted',
   'manufacturing.fields.Assembly.tags.label': 'Tags',
 } as const;

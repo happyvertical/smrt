@@ -1,11 +1,19 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../../../lib/i18n/cookbook.js';
 import { listWord, readableCode } from '../../../../../lib/native-operations/list.js';
-import type { OrderDetail } from './order-detail.js';
-let { detail, backHref }: { detail: OrderDetail; backHref: string } = $props();
+import type { OrderDetail, OrderTask } from './order-detail.js';
+let { detail, backHref, tasks = [], turnOnHref = null, recordingOff = false }: {
+  detail: OrderDetail;
+  backHref: string;
+  tasks?: readonly OrderTask[];
+  turnOnHref?: string | null;
+  /** The sale could be worked on, but nothing can be recorded now. */
+  recordingOff?: boolean;
+} = $props();
 const { t } = useI18n();
 const statusText = (code: string) => {
   const known = listWord('status', code);
@@ -18,6 +26,16 @@ const statusText = (code: string) => {
     <Button href={backHref} variant="ghost">{t(M['cookbook.order.back'])}</Button>
     <Button variant="secondary" onclick={() => window.print()}>{t(M['cookbook.order.print'])}</Button>
   </nav>
+  {#if tasks.length}
+    <div class="document-tasks">
+      {#each tasks as task, index (task.href)}<Button href={task.href} variant={index ? 'secondary' : 'primary'}>{task.title}</Button>{/each}
+    </div>
+  {:else if recordingOff}
+    <div class="document-tasks"><Alert variant="info">
+      {t(M['cookbook.order.recording_off'])}
+      {#if turnOnHref}<Button href={turnOnHref} variant="secondary" size="sm">{t(M['cookbook.list.turn_on'])}</Button>{/if}
+    </Alert></div>
+  {/if}
   <h1>{t(M[detail.purchase ? 'cookbook.order.purchase' : 'cookbook.order.sale'])}</h1>
   <p>{t(M['cookbook.order.not_invoice'])}</p>
   <dl>
@@ -42,6 +60,7 @@ const statusText = (code: string) => {
 <style>
 .order-document { display: grid; gap: var(--smrt-spacing-4); max-inline-size: 60rem; margin: var(--smrt-spacing-6); }
 .document-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--smrt-spacing-2); }
+.document-tasks { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); } dt { color: var(--smrt-color-on-surface-variant); } dd { margin: 0; overflow-wrap: anywhere; }
 .line-table { overflow-x: auto; } table { inline-size: 100%; border-collapse: collapse; } caption, th, td { text-align: start; padding: var(--smrt-spacing-2); } th, td { border-block-end: var(--smrt-hairline, 1px solid currentColor); }
 @page { margin: 16mm; }
@@ -60,7 +79,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) 
     contain: none !important;
     background: white !important; box-shadow: none !important;
   }
-  .document-actions { display: none !important; }
+  .document-actions, .document-tasks { display: none !important; }
   .order-document { display: block; position: static; margin: 0; max-inline-size: none; color: black; background: white; }
   .order-document > :global(*) { margin-block: 0 5mm; }
   .line-table { overflow: visible; }

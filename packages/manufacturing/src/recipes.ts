@@ -107,6 +107,8 @@ export class AssembliesRecipe extends SmrtRecipe {
         manufacturer: { visibility: 'hidden' },
         model: { visibility: 'hidden' },
         inStock: { visibility: 'hidden', default: true },
+        // An assembly is made into stock, so its stock is always counted.
+        stockCounted: { visibility: 'hidden', default: true },
         specifications: { visibility: 'hidden' },
         tags: { visibility: 'advanced' },
         defaultSalesTaxCodeId: { visibility: 'hidden' },

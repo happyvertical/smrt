@@ -576,6 +576,12 @@ it('executes scanner-approved market sales and PO receipts through real package 
           phase: 'transaction',
         },
         {
+          sourceOperation: 'reverseMarketSale',
+          operation: 'receive',
+          event: `${commerce}:sale-reversed`,
+          phase: 'transaction',
+        },
+        {
           sourceOperation: 'receiveStockedPurchaseLine',
           operation: 'receive',
           event: `${commerce}:purchase-line-received`,
@@ -1038,5 +1044,101 @@ it.each([
   } finally {
     await db?.close?.();
     disableTenancy();
+  }
+});
+
+it('posts goods and labour on one sale and takes stock for the goods only (#6503)', async () => {
+  const scratch = await mkdtemp(join(tmpdir(), 'smrt-native-stock-'));
+  let db: DatabaseInterface | undefined;
+  enableTenancy();
+  try {
+    db = await open(join(scratch, 'fixture.sqlite'));
+    await withTenant({ tenantId, userId: owner }, async () => {
+      const initial = db;
+      assert(initial);
+      const data = await discovery();
+      const cookbook = cookbookFor(data, [
+        recipes.market,
+        recipes.purchase,
+        StockRecipe.id,
+        'products.simple',
+      ]);
+      const item = await seed(initial, 10);
+      const products = await ObjectRegistry.getCollection(
+        '@happyvertical/smrt-products:Product',
+        { db: initial },
+      );
+      const skus = await ObjectRegistry.getCollection(
+        '@happyvertical/smrt-products:Sku',
+        { db: initial },
+      );
+      // Labour: sold, never counted, and no unit was approved for it.
+      const labour = await products.create({
+        name: 'Synthetic fitting',
+        stockCounted: false,
+      });
+      assert(labour.id);
+      const labourSku = await skus.create({
+        productId: labour.id,
+        code: randomUUID(),
+      });
+      assert(labourSku.id);
+      await approve(initial, data, cookbook, item.settings);
+      const app = start(initial, data, cookbook);
+      const customer = await (
+        await CustomerCollection.create({ db: initial })
+      ).create({});
+      const draft = (await app.rest(recipes.market, 'createDraftOrder', {
+        customerId: customer.id,
+        currency: 'CAD',
+        effectiveAt,
+        operationId: randomUUID(),
+        lines: [
+          { skuId: item.skuId, quantity: 3, unitPrice: 100 },
+          { skuId: labourSku.id, quantity: 2, unitPrice: 500 },
+        ],
+      })) as {
+        receipt: { contractId: string; subtotal: number; totalAmount: number };
+      };
+      // Both lines are in the money.
+      expect(draft.receipt.subtotal).toBe(1300);
+      expect(draft.receipt.totalAmount).toBeGreaterThanOrEqual(1300);
+      expect(await quantities(initial, item)).toEqual([10, 0]);
+
+      const posted = await app.rest(recipes.market, 'postMarketSale', {
+        contractId: draft.receipt.contractId,
+        effectiveAt,
+        operationId: randomUUID(),
+      });
+      expect(posted).toMatchObject({
+        replayed: false,
+        receipt: {
+          lines: [{ skuId: item.skuId, quantity: 3 }],
+          unlinkedLineCount: 1,
+        },
+      });
+      expect(await status(initial, draft.receipt.contractId)).toBe(
+        ContractStatus.ACCEPTED,
+      );
+      // Real Inventory was asked once, for the goods.
+      expect(await quantities(initial, item)).toEqual([7, 0]);
+      expect(
+        app.completed.filter(({ name }) => name === 'postIssue'),
+      ).toHaveLength(1);
+      const stock = await createStockService({ db: initial });
+      expect(
+        await stock.movements.list({ where: { skuId: labourSku.id } }),
+      ).toEqual([]);
+      const contracts = await ContractCollection.create({ db: initial });
+      const order = await contracts.get(
+        { id: draft.receipt.contractId },
+        { cache: false },
+      );
+      expect(order?.totalAmount).toBe(draft.receipt.totalAmount);
+    });
+  } finally {
+    await db?.close?.();
+    disableTenancy();
+    await rm(scratch, { recursive: true, force: true });
   }
 });

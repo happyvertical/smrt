@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { host } from '#lib/server/smrt.js';
 import { error, fail } from '@sveltejs/kit';
-import { operationFormView, parseOperationForm } from '../../../../../lib/native-operations/forms.js';
+import { operationFormView, parseOperationForm, recordValues } from '../../../../../lib/native-operations/forms.js';
 import { nativeRecordSetupForms } from '../../../../../lib/server/native-recipes.js';
+import { scopeModels } from '../../../../../lib/native-operations/profile-models.js';
 import type { Actions, PageServerLoad } from './$types';
 
-type SetupEvent = Pick<Parameters<PageServerLoad>[0], 'params' | 'fetch'>;
+type SetupEvent = Pick<Parameters<PageServerLoad>[0], 'params' | 'fetch' | 'locals' | 'url'>;
 type SetupInput = Record<string, unknown>;
 
 async function setupForm(event: SetupEvent) {
@@ -14,11 +16,26 @@ async function setupForm(event: SetupEvent) {
     form.recipeId === event.params.recipe && form.operation === event.params.operation,
   );
   if (!admitted) error(404);
-  const view = await operationFormView(admitted, async () => []);
-  return { admitted, view };
+  const { form } = admitted;
+  if (!form.record) return { admitted, view: await operationFormView(admitted, async () => []), record: null };
+  // A change is always opened on the product it changes.
+  const id = event.url.searchParams.get('record');
+  const product = id && id.length <= 200 ? await host.recipeSurfaces?.modelRecord(scopeModels.product, id, event.locals) : null;
+  if (!product) error(404);
+  const name = typeof product.name === 'string' && product.name ? product.name : String(product.code ?? '');
+  return {
+    admitted,
+    view: await operationFormView(admitted, async () => [{ id: product.id, label: name }]),
+    record: {
+      id: product.id,
+      name,
+      values: recordValues(form, product),
+      href: `/m/products/Product?record=${encodeURIComponent(String(product.productId))}`,
+    },
+  };
 }
 
-function postSetup(event: SetupEvent & { url: URL }, body: SetupInput) {
+function postSetup(event: SetupEvent, body: SetupInput) {
   return event.fetch('/api/recipes/setup', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: event.url.origin },
@@ -32,10 +49,10 @@ async function setupError(response: Response) {
 }
 
 export const load: PageServerLoad = async (event) => {
-  const { view } = await setupForm(event);
+  const { view, record } = await setupForm(event);
   const { cookbookApp } = await event.parent();
   if (!cookbookApp?.cookbook.recipes.includes(view.recipeId)) error(404);
-  return { view, operationId: randomUUID() };
+  return { view, record, operationId: randomUUID() };
 };
 
 export const actions: Actions = {

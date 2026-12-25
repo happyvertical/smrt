@@ -39,6 +39,7 @@ export interface ProductOptions extends SmrtObjectOptions {
   defaultSalesTaxCodeId?: string;
   defaultPurchaseTaxCodeId?: string;
   inStock?: boolean;
+  stockCounted?: boolean | null;
   specifications?: Record<string, unknown>;
   tags?: string[];
 }
@@ -125,6 +126,22 @@ export class Product extends SmrtObject {
   })
   defaultPurchaseTaxCodeId = '';
   inStock = true;
+
+  /**
+   * Whether stock is counted for this product. Off for labour, services, fees
+   * and goods nobody counts: such a product is sold like any other, and no
+   * stock is received, counted or issued for it.
+   *
+   * Counted is the default and what an unset value means, so a row written
+   * before this column existed behaves as it always did. Test for
+   * `stockCounted === false`.
+   */
+  @field({
+    description:
+      'Turn this off for labour, services and fees. They are sold like any other product, and no stock is counted for them.',
+    descriptionKey: 'products.fields.product.stockcounted.description',
+  })
+  stockCounted = true;
   specifications: Record<string, unknown> = {};
   tags: string[] = [];
 
@@ -152,8 +169,21 @@ export class Product extends SmrtObject {
     if (options.defaultPurchaseTaxCodeId !== undefined)
       this.defaultPurchaseTaxCodeId = options.defaultPurchaseTaxCodeId;
     this.inStock = options.inStock !== undefined ? options.inStock : true;
+    // Only an explicit `false` turns counting off; see `initialize()`.
+    this.stockCounted = options.stockCounted !== false;
     this.specifications = options.specifications || {};
     this.tags = options.tags || [];
+  }
+
+  /**
+   * The framework applies the loaded columns after the constructor, and a row
+   * from before `stock_counted` existed holds SQL `NULL` there. Restate the
+   * rule here so such a row stays counted.
+   */
+  override async initialize(): Promise<this> {
+    await super.initialize();
+    this.stockCounted = this.stockCounted !== false;
+    return this;
   }
 
   async getSpecification(key: string): Promise<unknown> {

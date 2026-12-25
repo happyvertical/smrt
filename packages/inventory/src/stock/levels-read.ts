@@ -78,6 +78,12 @@ export interface StockLevelsReader {
   locationsByIds(ids: readonly string[]): Promise<StockLevelEntity[]>;
   levelsForSku(skuId: string): Promise<StockLevelRow[]>;
   unitFor?(skuId: string): StockLevelUnit | Promise<StockLevelUnit>;
+  /**
+   * Whether stock is counted for this SKU's product (see
+   * `stockCountedReader`). When it is not, the lookup says so instead of
+   * reporting levels: there is no quantity to read, and zero would mislead.
+   */
+  isStockCounted?(skuId: string): boolean | Promise<boolean>;
 }
 
 export type StockLevelsField = 'product' | 'location';
@@ -103,7 +109,9 @@ export type StockLevelsResult =
       more: boolean;
     }
   | { status: 'not_found'; field: StockLevelsField }
-  | { status: 'too_many'; field: StockLevelsField };
+  | { status: 'too_many'; field: StockLevelsField }
+  /** The product is sold without counting its stock: it has no levels. */
+  | { status: 'not_counted'; product: { id: string; label: string } };
 
 const maxAlternatives = 10;
 const maxPages = 20;
@@ -179,7 +187,10 @@ function sum(values: readonly number[]): number {
 
 type Resolved =
   | { ok: true; entity: StockLevelEntity; matched: 'exact' | 'partial' }
-  | { ok: false; result: Exclude<StockLevelsResult, { status: 'ok' }> };
+  | {
+      ok: false;
+      result: Exclude<StockLevelsResult, { status: 'ok' | 'not_counted' }>;
+    };
 
 async function resolveEntity(
   field: StockLevelsField,
@@ -270,6 +281,11 @@ export async function resolveStockLevelQuery(
       )
     : undefined;
   if (where && !where.ok) return where.result;
+  if ((await reader.isStockCounted?.(sku.entity.id)) === false)
+    return {
+      status: 'not_counted',
+      product: { id: sku.entity.id, label: sku.entity.label },
+    };
 
   const rows = (await reader.levelsForSku(sku.entity.id)).filter(
     (row) =>

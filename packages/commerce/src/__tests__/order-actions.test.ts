@@ -615,7 +615,7 @@ describe('Commerce order actions', () => {
           }),
         invoke,
       ),
-    ).rejects.toThrow('approved stock binding');
+    ).rejects.toThrow('no unit in your recording settings');
     await expect(
       stockTransaction(
         (scope) =>
@@ -1159,7 +1159,7 @@ describe('Commerce order actions', () => {
         ...input,
         operationId: 'inactive-stock-target',
       }),
-    ).rejects.toMatchObject({ code: 'conflict' });
+    ).rejects.toMatchObject({ code: 'invalid' });
   });
 
   it('refuses to start a native operation when the installed provider validator is missing', async () => {

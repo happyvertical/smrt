@@ -65,7 +65,7 @@ export type NativeRecipeSettings = Record<
 type SetupOperation = {
   recipeId: string;
   operation: string;
-  /** It adds a record of the owner's, so an assistant may propose it. */
+  /** It adds or corrects a record of the owner's, so an assistant may propose it. */
   addsRecord?: boolean;
 };
 
@@ -89,6 +89,8 @@ export interface NativeStockLevelsReader {
   unitFor(
     skuId: string,
   ): { unit: string | null; conflict?: boolean } | undefined;
+  /** `false` for a product whose stock is not counted (#6503). */
+  isStockCounted?(skuId: string): Promise<boolean>;
 }
 
 /**
@@ -109,6 +111,11 @@ export interface NativeStockLevelsRead {
     tenantId: string;
     database: DatabaseInterface;
   }): Promise<(skuId: string) => { unit: string | null; conflict?: boolean }>;
+  /** Absent with an older Inventory: every product then reads as counted. */
+  counted?(input: {
+    tenantId: string;
+    database: DatabaseInterface;
+  }): (skuId: string) => Promise<boolean>;
   resolve(reader: NativeStockLevelsReader, input: unknown): Promise<unknown>;
 }
 
@@ -218,6 +225,13 @@ export interface NativeCookbookRecipeOptions {
          * named. It gains no screen, REST route or tool of its own.
          */
         namesRowsOf?: readonly string[];
+        /**
+         * What the owner has hidden, which a list then leaves out: this
+         * model's rows switched off by `field`, or the rows whose every
+         * `through` record is, matched by its `key`. Reads by id still answer,
+         * so history keeps its names.
+         */
+        hidden?: { field: string; through?: { model: string; key: string } };
         /** The order a list shows, such as newest first. Defaults to the id. */
         orderBy?: string;
         /** Offers this list to the assistant's lookups and reports. */
@@ -277,6 +291,8 @@ type RowRead =
       between?: { field: string; from?: string; to?: string };
       search: string;
       among?: { field: string; values: readonly string[] };
+      /** Leave hidden records out, or read nothing else. All by default. */
+      hidden?: 'omit' | 'only';
     };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -1150,6 +1166,40 @@ export function createNativeCookbookRecipes(options: {
           if (days.before) between[`${field} <`] = days.before;
           if (!visible.includes(field) || !admitsWhere(between)) return empty;
         }
+        const wantHidden = 'page' in read ? read.hidden : undefined;
+        const { through, field: shownField } = config.hidden ?? {};
+        const shown: Record<string, unknown> = {};
+        if (wantHidden && shownField && through) {
+          const items = await liveCollection(through.model);
+          const keys = async (where: Record<string, unknown>) =>
+            new Set(
+              (await items.list({ where: { tenantId, ...where } })).map(
+                (item) =>
+                  String(
+                    (item as unknown as Record<string, unknown>)[through.key],
+                  ),
+              ),
+            );
+          const off = await keys({ [shownField]: false });
+          const on = off.size
+            ? await keys({
+                [shownField]: true,
+                [`${through.key} in`]: [...off],
+              })
+            : off;
+          const ids = [...off].filter((id) => !on.has(id));
+          if (!ids.length && wantHidden === 'only')
+            return {
+              rows: [],
+              more: false,
+              searchable,
+              available: true,
+              fields: visible,
+            };
+          if (ids.length)
+            shown[wantHidden === 'only' ? 'id in' : 'id not in'] = ids;
+        } else if (wantHidden && shownField)
+          shown[shownField] = wantHidden === 'omit';
         const rows =
           'ids' in read
             ? await collection.listByIds([...new Set(read.ids)])
@@ -1161,9 +1211,13 @@ export function createNativeCookbookRecipes(options: {
                   orderBy: config.orderBy
                     ? [config.orderBy, 'id ASC']
                     : 'id ASC',
-                  ...(read.search || among || read.between
+                  ...(read.search ||
+                  among ||
+                  read.between ||
+                  Object.keys(shown).length
                     ? {
                         where: {
+                          ...shown,
                           ...between,
                           ...(read.search
                             ? { [searchKey]: `%${read.search}%` }
@@ -1369,9 +1423,14 @@ export function createNativeCookbookRecipes(options: {
               'unavailable',
               'Stock levels are not available.',
             );
+          const executor = await runtime.database();
           const units = await stockLevels.units({
             tenantId,
-            database: await runtime.database(),
+            database: executor,
+          });
+          const isStockCounted = stockLevels.counted?.({
+            tenantId,
+            database: executor,
           });
           if (args.product === undefined && args.skuId === undefined)
             return allStock(args, locals, units);
@@ -1412,6 +1471,7 @@ export function createNativeCookbookRecipes(options: {
                     : [],
                 ),
               unitFor: units,
+              ...(isStockCounted ? { isStockCounted } : {}),
             },
             args,
           );
@@ -1546,7 +1606,15 @@ export function createNativeCookbookRecipes(options: {
       search = '',
       /** Only rows whose field holds one of these values. */
       among?: { field: string; values: readonly string[] },
-    ) => readRows(model, locals, { page, search, ...(among ? { among } : {}) }),
+      /** Pages leave hidden records out unless they ask for them. */
+      hidden: 'omit' | 'only' | 'include' = 'omit',
+    ) =>
+      readRows(model, locals, {
+        page,
+        search,
+        ...(among ? { among } : {}),
+        ...(hidden === 'include' ? {} : { hidden }),
+      }),
     async modelRowsByIds(
       model: string,
       locals: object,
@@ -1911,8 +1979,9 @@ export function createNativeCookbookRecipes(options: {
         return found ? [found.permission] : [];
       }),
     /**
-     * Adding a product or supplier, for an assistant to propose. The host must
-     * hold every call: `invokeSetup` runs only what the owner has approved.
+     * Adding a product or supplier, or correcting a product, for an assistant
+     * to propose. The host must hold every call: `invokeSetup` runs only what
+     * the owner has approved.
      */
     async setupTools(locals: object) {
       const principal = caller(locals);
@@ -1957,7 +2026,7 @@ export function createNativeCookbookRecipes(options: {
             if (!(await isApprovalOwner(tx, { id: userId, tenantId })))
               throw new OperationError(
                 'forbidden',
-                'Only the owner can add this.',
+                'Only the owner can do this.',
               );
             const checked = await setupProposal(tenantId, recipeId, name, tx);
             if (!checked)
