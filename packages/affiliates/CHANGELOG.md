@@ -1,5 +1,11 @@
 # @happyvertical/smrt-affiliates
 
+## 0.80.11
+
+### Patch Changes
+
+- @happyvertical/smrt-sales@0.80.11
+
 ## 0.80.10
 
 ### Patch Changes
