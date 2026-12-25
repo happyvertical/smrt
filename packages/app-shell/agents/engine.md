@@ -161,14 +161,16 @@ for that package.
   or another's (nobody else's rows live in the file).
 - **Core's own tables are made before the first operation.** Package code
   uses core's framework tables (`runOnce` keeps its claims in
-  `_smrt_run_once_claims`). Core makes them the first time a collection is
-  used on a database and then remembers that it did, so made inside an
+  `_smrt_run_once_claims`). Core makes them the first time a model is used on
+  a database and then remembers, per worker, that it did. Made inside an
   operation that is refused they would be rolled back while core still
   counted them as made, and every later operation would fail on a missing
-  table. On SQLite `readyCoreTables` makes them once per worker, before its
-  first package operation and outside its transaction. Not at boot: an import
-  boots the engine on an empty database and then restores those tables from
-  the bundle. A brokered database gets them at boot, as before.
+  table. So on SQLite, in an app with a package on, `runOp` makes that first
+  use itself (`readyCoreTables`): once per worker, before its first operation
+  of any kind and outside any transaction. Not at boot: an import boots the
+  engine on an empty database and then restores those tables from the bundle.
+  A brokered database gets them at boot, as before; an app with no package on
+  is left as it was. The cause is in core (the memo outlives a rollback).
 - **A backup never names the app's tenant.** The stamp is the engine's, a
   desktop app runs in its installation's tenant (or `desktop`, which is not a
   UUID), and no export caller says which tenant is the app's. So both

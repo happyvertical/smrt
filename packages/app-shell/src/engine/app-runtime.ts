@@ -367,7 +367,10 @@ export class AppRuntime {
   runOp<T>(opId: number, lane: OpLane, fn: () => Promise<T>): Promise<T> {
     return this.brokered
       ? this.brokered.run(opId, lane, () => this.tenantScope(fn))
-      : this.tenantScope(fn);
+      : this.tenantScope(async () => {
+          await this.readyCoreTables();
+          return fn();
+        });
   }
 
   /**
@@ -402,6 +405,7 @@ export class AppRuntime {
       return { statements: [], snapshot: null };
     }
     mkdirSync(join(this.dataDir, 'snapshots'), { recursive: true });
+    this.readOnlyBoot = readOnly;
     if (this.database.kind === 'sqlite') {
       this.sqliteDb = await openAppDatabase(this.dataDir);
       return this.tenantScope(() => this.bootOn(migration, readOnly));
@@ -749,8 +753,8 @@ export class AppRuntime {
    * user operation:
    * - brokered: at boot (the schema owner's role), because a user operation
    *   runs as the runtime role and may not create anything;
-   * - SQLite (`always`): before a worker's first package operation
-   *   ({@link readyCoreTables}).
+   * - SQLite (`always`): before the first operation of a worker whose app
+   *   has a package on ({@link readyCoreTables}).
    */
   private async warmCollections(always = false): Promise<void> {
     if (!this.brokered && !always) return;
@@ -3378,20 +3382,29 @@ export class AppRuntime {
   }
 
   private coreTablesReady = false;
+  private readOnlyBoot = false;
 
   /**
    * Package code uses core's framework tables (`runOnce` keeps its claims in
-   * `_smrt_run_once_claims`). On SQLite core would first make them inside the
-   * operation's transaction; were that operation then refused, they would be
-   * rolled back with it while core still counted them as made, and every
-   * later operation of this worker would fail on a missing table. So they are
-   * made once per worker, before its first package operation and outside its
-   * transaction. Not at boot: an import boots the engine on an empty database
-   * and then restores those tables from the bundle. A brokered database got
-   * them at boot.
+   * `_smrt_run_once_claims`). Core makes them the first time a model is used
+   * on a database and then remembers, per worker, that it did. Were that
+   * first use inside an operation's transaction and the operation then
+   * refused, the tables would be rolled back with it while core still counted
+   * them as made, and every later operation of this worker would fail on a
+   * missing table. So on SQLite, in an app with a package on, the first use
+   * is made here: once per worker, before its first operation of any kind and
+   * outside any transaction. Not at boot: an import boots the engine on an
+   * empty database and then restores those tables from the bundle. A brokered
+   * database got them at boot.
    */
   private async readyCoreTables(): Promise<void> {
-    if (this.coreTablesReady || this.brokered) return;
+    if (
+      this.coreTablesReady ||
+      this.brokered ||
+      this.readOnlyBoot ||
+      !this.def.recipes.some((r) => RECIPES[r]?.package)
+    )
+      return;
     await this.warmCollections(true);
     this.coreTablesReady = true;
   }
@@ -3473,9 +3486,8 @@ export class AppRuntime {
     // What the operation itself answered, when it refused.
     let refusal: unknown;
     try {
-      return await this.locked(async () => {
-        await this.readyCoreTables();
-        return this.tx(async (tx) => {
+      return await this.locked(() =>
+        this.tx(async (tx) => {
           const before = await this.caps?.counts(tx, true);
           const surface = await definition.create(
             {
@@ -3512,8 +3524,8 @@ export class AppRuntime {
             });
           if (before) await this.caps?.checkGrowth(before, tx);
           return result;
-        });
-      });
+        }),
+      );
     } catch (e) {
       // A package that works in a nested transaction leaves that one's failure
       // behind too, and the database reports both: the operation's own answer

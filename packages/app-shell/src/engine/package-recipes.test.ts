@@ -632,6 +632,38 @@ describe.skipIf(packed)('an app whose first operation is refused', () => {
   }, 120_000);
 });
 
+describe.skipIf(packed)('an app whose first record action is refused', () => {
+  it('still runs a package operation after it', async () => {
+    const host = await AppHost.open(tmp('engine-packages-first-record-'), {
+      store: new MemoryVersionStore(),
+      tenantId: TENANT,
+      packages: PACKAGES,
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const turnOn = (recipe: string) =>
+      host.execute(
+        owner(),
+        { type: 'enableRecipe', recipe },
+        { author: 'owner', approved: true },
+      );
+    try {
+      await turnOn('products.clothing');
+      await turnOn(STOCK);
+      await expect(
+        host.update(owner(), 'Product', randomUUID(), { name: 'x' }),
+      ).rejects.toThrow(/no Product/);
+      await expect(
+        host.packageOperation(owner(), STOCK, 'setupLocation', {
+          operationId: randomUUID(),
+          name: 'Shop',
+        }),
+      ).resolves.toMatchObject({ id: expect.any(String) });
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
 describe.skipIf(packed)('an app with simple products', () => {
   it('makes a stock product through Products and receives stock for it', async () => {
     const host = await AppHost.open(tmp('engine-packages-simple-'), {
