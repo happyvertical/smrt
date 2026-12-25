@@ -340,3 +340,70 @@ describe('table reading', () => {
     expect(plain.summary).toMatchObject({ saleLines: 3, saleTransactions: 2 });
   });
 });
+
+describe('rows that are counted once and named truthfully', () => {
+  const read = async (rows: Rows, mapping: NativeWorkbookMapping) =>
+    previewNativeWorkbook(await workbook(['Stock', rows]), mapping, 'source');
+
+  it('does not list rows of the other table as left out, or a row twice', async () => {
+    const result = await read(
+      [
+        stockHeadings,
+        ...range(1, 3).map(stockRow),
+        [],
+        salesHeadings,
+        ...range(1, 2).map(saleRow),
+        [],
+        ['Supplier', 'Contact', 'City'],
+        ['Acme', 'Ann', 'Leduc'],
+        ['Bolt', 'Bob', 'Devon'],
+      ],
+      { stock, sales: { ...sales, sheet: 'Stock', headerRow: 6 } },
+    );
+    expect(result.summary).toMatchObject({ openingRows: 3, saleLines: 2 });
+    expect(result.leftOut).toEqual([
+      { sheet: 'Stock', reason: 'other_table', from: 10, to: 12, count: 3 },
+    ]);
+  });
+
+  it('reads on below a block of notes', async () => {
+    const result = await read(
+      [
+        stockHeadings,
+        stockRow(1),
+        [],
+        ['Counted by', 'Ann'],
+        ['Checked by', 'Bob'],
+        [],
+        ...range(2, 3).map(stockRow),
+      ],
+      { stock },
+    );
+    expect(result.opening.map(({ quantity }) => quantity)).toEqual([1, 2, 3]);
+    expect(result.leftOut).toMatchObject([{ from: 4, to: 5 }]);
+  });
+
+  it.each([1, 3])(
+    'names a count typed as text below a blank row (%i rows)',
+    async (count) => {
+      const [first, ...rest] = range(2, count + 1).map(stockRow);
+      const typed = [...first.slice(0, 3), '2.50', '2'];
+      await expect(
+        read([stockHeadings, stockRow(1), [], typed, ...rest], { stock }),
+      ).rejects.toThrow('Stock, row 4');
+    },
+  );
+
+  it('leaves out a typed total that repeats the unit', async () => {
+    const result = await read(
+      [
+        stockHeadings,
+        ...range(1, 3).map(stockRow),
+        [null, 'Total', 'jar', null, 6],
+      ],
+      { stock },
+    );
+    expect(result.summary.openingRows).toBe(3);
+    expect(result.leftOut).toMatchObject([{ reason: 'total', from: 5 }]);
+  });
+});

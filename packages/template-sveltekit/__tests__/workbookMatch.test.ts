@@ -16,6 +16,7 @@ import {
   type WorkbookAppRecords,
   WorkbookEvidence,
 } from '../host/workbook-match.js';
+import { productCodes } from '../host/workbook-rows.js';
 
 type Rows = (string | number)[][];
 let source = 0;
@@ -610,5 +611,160 @@ describe('a new count of stock the app holds', () => {
     );
     expect(pending).toBe(true);
     expect(questions.problems[0]).toContain('Rows 2 and 3');
+  });
+});
+
+describe('answers and codes that must not be lost', () => {
+  const codes = ['Date', 'SKU', 'Item', 'Sold', 'Price'];
+
+  it('keeps asking about each code when one of them is linked', async () => {
+    const app = new App();
+    const honey = app.add('Honey');
+    const file = await read({
+      stock: [
+        stockHead,
+        ['H1', 'Honey', 'each', 10, 'Shop'],
+        ['H2', 'Honey', 'each', 5, 'Shop'],
+      ],
+    });
+    const first = { 'stock:sku:H1': `sku:${honey}` };
+    expect(app.match(file, { products: first }).pending).toBe(true);
+    const skipped = app.match(file, {
+      products: { ...first, 'stock:sku:H2': 'skip' },
+    });
+    expect(skipped.pending).toBe(false);
+    expect(skipped.preview.opening.map(({ row }) => row)).toEqual([2]);
+    expect(skipped.preview.leftOut).toMatchObject([
+      { reason: 'skipped_product', from: 3 },
+    ]);
+  });
+
+  it('reads one code written in two ways as one product', async () => {
+    const stock = new App().match(
+      await read({
+        stock: [
+          stockHead,
+          ['k1', 'Eggs', 'each', 5, 'Shop'],
+          ['K1', 'Eggs', 'each', 3, 'Shop'],
+        ],
+      }),
+    );
+    expect(stock.pending).toBe(true);
+    expect(stock.questions.problems[0]).toContain('Rows 2 and 3');
+    const app = new App();
+    app.apply(
+      await read({
+        sales: [
+          codes,
+          ['2026-12-01', 'k1', 'Eggs', 1, 6],
+          ['2026-12-02', 'K1', 'Eggs', 2, 6],
+        ],
+      }),
+    );
+    expect(app.names).toEqual(['Eggs']);
+  });
+
+  it('knows a code of the stock sheet in the sales sheet, under another name', async () => {
+    const app = new App();
+    app.add('Widget');
+    const { questions, pending } = app.match(
+      await read({
+        stock: [stockHead, ['W-1', 'Widget', 'each', 10, 'Shop']],
+        sales: [codes, ['2026-12-01', 'W-1', 'Widget small', 2, 5]],
+      }),
+    );
+    expect(pending).toBe(true);
+    expect(questions.products).toMatchObject([
+      { role: 'sales', reason: 'name', options: [{ product: 'Widget' }] },
+    ]);
+  });
+
+  it('asks again when an answer uncovers more repeated sales', async () => {
+    const app = new App();
+    app.apply(
+      await read({
+        sales: [
+          codes,
+          ['2026-12-01', 'L1', 'Coffee latte', 1, 5],
+          ['2026-12-01', 'M1', 'Mocha', 1, 4],
+        ],
+      }),
+    );
+    const file = await read({
+      sales: [
+        codes,
+        ['2026-12-01', 'L1', 'Latte', 1, 5],
+        ['2026-12-01', 'M1', 'Mocha', 1, 4],
+      ],
+    });
+    const { questions } = app.match(file);
+    expect(questions.repeats.map(({ row }) => row)).toEqual([3]);
+    const [{ id, options }] = questions.products;
+    const products = { [id]: options[0].value };
+    for (const repeats of [[], 'all'] as const) {
+      const next = app.match(file, {
+        products,
+        repeats: repeats === 'all' ? 'all' : [],
+        repeatsFor: questions.repeatsFor,
+      });
+      expect(next.pending).toBe(true);
+      expect(next.questions.repeats.map(({ row }) => row)).toEqual([2, 3]);
+      expect(next.preview.sales).toHaveLength(2);
+      const answered = app.match(file, {
+        products,
+        repeats: [],
+        repeatsFor: next.questions.repeatsFor,
+      });
+      expect(answered.pending).toBe(false);
+      expect(answered.preview.sales).toEqual([]);
+    }
+  });
+
+  it('holds a line ID that comes back with another date', async () => {
+    const head = ['Line', 'Date', 'Item', 'Sold', 'Price'];
+    const app = new App();
+    app.apply(
+      await read({ sales: [head, ['TX-9001', '2026-10-01', 'Eggs', 2, 5]] }),
+    );
+    expect(
+      app.match(
+        await read({ sales: [head, ['TX-9001', '2026-10-02', 'Eggs', 2, 5]] }),
+      ).questions.repeats,
+    ).toMatchObject([{ row: 2, reason: 'changed' }]);
+  });
+
+  it('asks about a new place name when the count is zero', async () => {
+    const app = new App();
+    app.apply(
+      await read({ stock: [stockHead, ['K1', 'Eggs', 'each', 12, 'Shop']] }),
+    );
+    const empty = await read({
+      stock: [stockHead, ['K1', 'Eggs', 'each', 0, 'Main store']],
+    });
+    const { questions, pending } = app.match(empty);
+    expect(pending).toBe(true);
+    const [{ options }] = questions.locations;
+    expect(
+      app.match(empty, { locations: { 'Main store': options[0].value } })
+        .preview.opening[0],
+    ).toMatchObject({ location: 'Shop', quantity: 0, onHand: 12 });
+  });
+
+  it('never makes up a code for a second product', async () => {
+    const { preview } = new App().match(
+      await read({
+        stock: [
+          ['Code', 'Item', 'Unit', 'Quantity', 'Place'],
+          ['K1', 'Eggs', 'dozen', 5, 'Shop'],
+        ],
+        sales: [
+          ['Date', 'Code', 'Item', 'Sold', 'Price'],
+          ['2026-12-01', 'K1', 'Eggs', 1, 1],
+        ],
+      }),
+      { products: { 'sales:external:K1': 'new' } },
+    );
+    expect(preview.summary.products).toBe(2);
+    expect(productCodes(preview.sales[0])).toEqual(['K1']);
   });
 });

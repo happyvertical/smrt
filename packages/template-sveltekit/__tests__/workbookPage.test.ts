@@ -72,3 +72,20 @@ it('adds the missing features and goes back to the same upload', async () => {
   await expect(actions.features(event({}))).rejects.toMatchObject({ status: 303, location: '/workbook?upload=u1' });
   expect(workbookImport.addFeatures.mock.lastCall?.[0]).toMatchObject({ uploadId: 'u1' });
 });
+
+it('uses one answer for all products only for the questions it was given to', async () => {
+  workbookImport.preview.mockResolvedValue({
+    preview: { ...preview, decisions: { products: { 'stock:a': 'skip', 'stock:b': 'skip' } } },
+    digest: 'one', canSave: true, ready: true, allowed: true, missing: [],
+  });
+  const shown = await actions.preview(event({ ...columns, 'answer.product.*': 'skip' })) as Record<string, any>;
+  expect(JSON.parse(shown.values.answers)).toEqual({ products: { 'stock:a': 'skip', 'stock:b': 'skip' } });
+});
+
+it('says which repeated sales an answer is about', async () => {
+  workbookImport.preview.mockResolvedValue({ preview, digest: 'one', canSave: true, ready: true, allowed: true, missing: [] });
+  const shown = await actions.preview(event({ ...columns, 'answer.repeats': 'leave', 'answer.repeatsFor': 'f1' })) as Record<string, any>;
+  expect(workbookImport.preview.mock.lastCall?.[0].decisions).toEqual({ repeats: [], repeatsFor: 'f1' });
+  await actions.preview(event(shown.values));
+  expect(workbookImport.preview.mock.lastCall?.[0].decisions).toEqual({ repeats: [], repeatsFor: 'f1' });
+});

@@ -70,6 +70,7 @@ function optionLabel({ product, code, unit, stock }: Option) {
   <fieldset>
     <legend>{t(M['cookbook.workbook.repeats'], { count: questions.repeatCount })}</legend>
     <p>{t(M['cookbook.workbook.repeats_help'])}</p>
+    <input type="hidden" name="answer.repeatsFor" value={questions.repeatsFor} />
     {#each ['leave', 'add', ...(listed ? ['choose'] : [])] as const as value (value)}
       <label><input type="radio" name="answer.repeats" {value} required checked={choice === value} onchange={() => (picked = value)} /> {t(M[`cookbook.workbook.repeats_${value}` as keyof typeof M])}</label>
     {/each}

@@ -175,8 +175,9 @@ export class ImportedSales {
       (entry, sale) =>
         !entry.receipt &&
         !sale.receipt &&
-        entry.date === sale.date &&
-        sameProduct(entry, sale),
+        ((entry.date === sale.date && sameProduct(entry, sale)) ||
+          // Perhaps a corrected date, perhaps lines numbered from 1 again.
+          sameFigures(entry, sale)),
     );
     // The same line ID and figures under another receipt: perhaps a corrected
     // receipt number, perhaps two receipts that both number lines from 1.

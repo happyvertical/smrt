@@ -493,11 +493,19 @@ function readAnswers(fields: FormData): WorkbookDecisions {
     : choice === 'leave' ? []
       : choice === 'choose' ? fields.getAll('answer.repeat').map(Number)
         : earlier.repeats;
+  const about = fields.get('answer.repeatsFor');
+  const repeatsFor = choice && typeof about === 'string' && about ? about : earlier.repeatsFor;
   return {
     ...(Object.keys(products).length && { products }),
     ...(Object.keys(locations).length && { locations }),
-    ...(repeats !== undefined && { repeats }),
+    ...(repeats !== undefined && { repeats, ...(repeatsFor && { repeatsFor }) }),
   };
+}
+
+/** Turn one answer for all products into an answer for each it was about, so it never answers a later question. */
+function settledAnswers(decisions: WorkbookDecisions, preview: NativeWorkbookPreview): WorkbookDecisions {
+  const { '*': all, ...given } = decisions.products ?? {};
+  return all ? { ...decisions, products: { ...given, ...preview.decisions?.products } } : decisions;
 }
 
 type Reviewed = Awaited<ReturnType<Service['preview']>>;
@@ -513,6 +521,7 @@ function questionsView({ questions, preview }: Reviewed) {
     locations,
     repeats: repeats.slice(0, MAX_LISTED),
     repeatCount: repeats.length,
+    repeatsFor: questions.repeatsFor ?? '',
     repeatChoice: chosen === undefined ? null : chosen === 'all' ? 'add' as const : chosen.length ? 'choose' as const : 'leave' as const,
     repeatRows: Array.isArray(chosen) ? chosen : [],
     problems: problems.slice(0, 20),
@@ -531,9 +540,10 @@ async function review(event: ActionEvent, save: boolean) {
     if (!upload) return fail(404, { expired: true });
     const mapping = readMapping(upload, values);
     if (!mapping.stock && !mapping.sales) return fail(400, { missingRole: true, values });
-    const decisions: unknown = values.answers ? JSON.parse(values.answers) : undefined;
+    const decisions: WorkbookDecisions | undefined = values.answers ? JSON.parse(values.answers) : undefined;
     if (!save) {
       const reviewed = await workbook.preview({ event, uploadId, mapping, existingProposalId, decisions, openingOn: values.openingOn || undefined });
+      if (decisions) values.answers = JSON.stringify(settledAnswers(decisions, reviewed.preview));
       return {
         values, review: previewView(reviewed.preview), digest: reviewed.digest, canSave: reviewed.canSave,
         questions: questionsView(reviewed), ready: reviewed.ready, allowed: reviewed.allowed, missing: reviewed.missing,

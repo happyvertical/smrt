@@ -203,7 +203,7 @@ function readDecisions(input: unknown): WorkbookDecisions {
   };
   if (input === undefined || input === null) return {};
   if (typeof input !== 'object' || Array.isArray(input)) return invalid();
-  const { products, locations, repeats, ...rest } = input as Record<
+  const { products, locations, repeats, repeatsFor, ...rest } = input as Record<
     string,
     unknown
   >;
@@ -235,10 +235,16 @@ function readDecisions(input: unknown): WorkbookDecisions {
     )
   )
     return invalid();
+  if (
+    repeatsFor !== undefined &&
+    !(typeof repeatsFor === 'string' && /^[0-9a-f]{64}$/.test(repeatsFor))
+  )
+    return invalid();
   return {
     ...(products !== undefined && { products: answers(products) }),
     ...(locations !== undefined && { locations: answers(locations) }),
     ...(repeats !== undefined && { repeats: repeats as 'all' | number[] }),
+    ...(repeatsFor !== undefined && { repeatsFor: repeatsFor as string }),
   };
 }
 
@@ -697,15 +703,19 @@ export function createWorkbookApply(
     };
     let state = emptyAppState();
     let allowed = false;
-    try {
-      state = await appState(
-        await owner.authority(owner.database, intended),
-        repository,
-      );
-      allowed = true;
-    } catch (error) {
-      if (!isAuthorityUnavailable(error)) throw error;
-    }
+    // An app that lacks a feature for these rows can still name its products,
+    // so the review says what is missing and not that a code is unknown.
+    for (const needs of [intended, { opening: false, history: false }])
+      try {
+        state = await appState(
+          await owner.authority(owner.database, needs),
+          repository,
+        );
+        allowed = needs === intended;
+        break;
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+      }
     const source = await parseWorkbook((parser) =>
       parser.previewNativeWorkbook(
         upload.bytes,

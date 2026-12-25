@@ -20,9 +20,14 @@ export function withPreviewDigest(
 /** The codes a row gives its product, whichever column they came from. */
 export function productCodes({
   productKey,
+  sourceProductKey = productKey,
   sku,
-}: Pick<WorkbookOpeningRow, 'productKey' | 'sku'>): string[] {
-  const external = /^external:(.*)$/su.exec(productKey)?.[1];
+}: Pick<
+  WorkbookOpeningRow,
+  'productKey' | 'sourceProductKey' | 'sku'
+>): string[] {
+  // Matching can change the key; only the one from the workbook holds its code.
+  const external = /^external:(.*)$/su.exec(sourceProductKey)?.[1];
   return [...new Set([sku, external].filter((code) => code !== undefined))];
 }
 

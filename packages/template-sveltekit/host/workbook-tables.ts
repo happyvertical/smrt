@@ -45,6 +45,9 @@ const isFigure = (cell: Cell | undefined) =>
   filled(cell) &&
   ((typeof cell.value === 'number' && Number.isFinite(cell.value)) ||
     cell.value instanceof Date);
+/** A count typed as text. The row holding it is data that cannot be read. */
+const isTextFigure = (cell: Cell | undefined) =>
+  isText(cell) && /^[-+]?\d[\d.,\s]*$/.test(String(cell?.value).trim());
 const label = (cell: Cell | undefined) =>
   typeof cell?.value === 'string'
     ? cell.value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
@@ -120,7 +123,8 @@ export function* tableRows(
     previous = row;
   }
 
-  let separate = false;
+  // Below another table, until this one goes on. A block of notes has no figures.
+  let separate: false | 'notes' | 'table' = false;
   let sinceTotal = 0;
   let overall = 0;
   const isTotal = ({ row, cells }: Row) => {
@@ -132,9 +136,20 @@ export function* tableRows(
     )
       return true;
     const texts = inside(cells).filter(([, cell]) => isText(cell));
-    if (texts.length !== 1 || !totalLabel.test(label(texts[0][1])))
+    const alone = texts.length === 1 && totalLabel.test(label(texts[0][1]));
+    if (alone && (!filled(count) || texts[0][0] === measures[0])) return true;
+    // A total can repeat the unit or the place. Its only name says that it is one.
+    const names = keys.filter(
+      (col) => col !== measures[0] && filled(cells.get(col)),
+    );
+    if (
+      !filled(count) ||
+      !(
+        alone ||
+        (names.length === 1 && totalLabel.test(label(cells.get(names[0]))))
+      )
+    )
       return false;
-    if (!filled(count) || texts[0][0] === measures[0]) return true;
     const near = (sum: number) =>
       typeof count.value === 'number' &&
       Math.abs(count.value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
@@ -163,7 +178,21 @@ export function* tableRows(
         judged = true;
         const rest = rows.slice(index);
         const content = inside(cells).map(([, cell]) => cell);
+        const textCount = (other: Cells) =>
+          measures.some((col) => isTextFigure(other.get(col)));
+        const figures = rest.some(
+          (other) =>
+            textCount(other.cells) ||
+            inside(other.cells).some(([, cell]) => isFigure(cell)),
+        );
+        if (
+          separate === 'notes' &&
+          isFigure(cells.get(measures[0])) &&
+          keys.every((col) => filled(cells.get(col)))
+        )
+          separate = false;
         const ownHeadings =
+          !textCount(cells) &&
           rest.length > 1 &&
           content.filter(isText).length > 1 &&
           !content.some(isFigure) &&
@@ -171,10 +200,9 @@ export function* tableRows(
             !rest.some((other) =>
               measures.some((col) => isFigure(other.cells.get(col))),
             ));
-        if (ownHeadings) separate = true;
-        note = !rest.some((other) =>
-          inside(other.cells).some(([, cell]) => isFigure(cell)),
-        );
+        if (ownHeadings && separate !== 'table')
+          separate = figures ? 'table' : 'notes';
+        note = !figures;
       }
       if (separate) {
         leave('other_table');

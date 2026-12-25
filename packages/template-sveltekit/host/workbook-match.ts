@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type {
   NativeWorkbookPreview,
   WorkbookDecisions,
@@ -123,6 +124,8 @@ export interface WorkbookQuestions {
   products: WorkbookProductQuestion[];
   locations: WorkbookLocationQuestion[];
   repeats: WorkbookRepeatedSale[];
+  /** Names the listed repeats, so an answer about others is not used for them. */
+  repeatsFor?: string;
   /** Answers that cannot both be right, in plain words. */
   problems: string[];
 }
@@ -268,6 +271,12 @@ export function matchWorkbook(
     if (group.role === 'stock' || !candidate.unit)
       candidate.unit ??= group.unit;
     if (byOwnCode) candidate.coded.add(group.role);
+    // Later rows with this code mean the same product, whatever they call it.
+    for (const code of group.codes.map(normalized))
+      if (!candidate.codes.has(code)) {
+        candidate.codes.add(code);
+        push(byCode, code, candidate);
+      }
     placed.set(group.id, candidate);
   }
   function create(group: Group) {
@@ -344,22 +353,23 @@ export function matchWorkbook(
         !questions.some(({ id }) => id === group.id),
     );
   const asked = new Set<string>();
+  /** False when no product has a code of these rows. */
+  function placeByCode(group: Group) {
+    const found = [
+      ...new Set(group.codes.flatMap((code) => list(byCode, normalized(code)))),
+    ];
+    if (!found.length) return false;
+    const named = found.filter(
+      ({ product }) => normalized(product) === normalized(group.product),
+    );
+    if (named.length === 1) settle(group, named[0], true);
+    else ask(group, named.length ? 'several' : 'name', found);
+    asked.add(group.id);
+    return true;
+  }
   for (const role of ['stock', 'sales'] as const) {
     // A code says which product a row means, so codes go first.
-    for (const group of unplaced(role, true)) {
-      const found = [
-        ...new Set(
-          group.codes.flatMap((code) => list(byCode, normalized(code))),
-        ),
-      ];
-      if (!found.length) continue;
-      const named = found.filter(
-        ({ product }) => normalized(product) === normalized(group.product),
-      );
-      if (named.length === 1) settle(group, named[0], true);
-      else ask(group, named.length ? 'several' : 'name', found);
-      asked.add(group.id);
-    }
+    for (const group of unplaced(role, true)) placeByCode(group);
     const uncoded = unplaced(role, true).filter(({ id }) => !asked.has(id));
     const claims = new Map<string, number>();
     for (const { product } of uncoded)
@@ -367,11 +377,20 @@ export function matchWorkbook(
         normalized(product),
         (claims.get(normalized(product)) ?? 0) + 1,
       );
+    // Another code in the same column is another product, whatever its name.
+    // Read before the loop, so one answer does not take the next question away.
+    const named = new Map(
+      uncoded.map(({ id, product }) => [
+        id,
+        list(byName, normalized(product)).filter(
+          (candidate) => !candidate.coded.has(role),
+        ),
+      ]),
+    );
     for (const group of uncoded) {
-      // Another code in the same column is another product, whatever its name.
-      const found = list(byName, normalized(group.product)).filter(
-        (candidate) => !candidate.coded.has(role),
-      );
+      // The same code written in another way, on a row above.
+      if (placeByCode(group)) continue;
+      const found = list(named, group.id);
       if (!found.length) create(group);
       else if (
         found.length === 1 &&
@@ -450,7 +469,7 @@ export function matchWorkbook(
     const products = new Set<string>();
     const held = new Set<string>();
     for (const row of opening) {
-      if (normalized(row.location) !== key || !row.quantity) continue;
+      if (normalized(row.location) !== key) continue;
       const link = links[row.productKey];
       for (const balance of (link && balancesOf.get(link.skuId)) || [])
         if (
@@ -526,7 +545,12 @@ export function matchWorkbook(
   const salesSheet = source.mapping.sales?.sheet ?? '';
   let sales = source.sales.flatMap((row) => placeRow('sales', row, salesSheet));
   const repeats = evidence.sales.repeats(sales, (key) => links[key]?.skuId);
-  if (repeats.length && decisions.repeats !== undefined) {
+  const repeatsFor = createHash('sha256')
+    .update(JSON.stringify(repeats.map(({ row }) => row)))
+    .digest('hex');
+  // Another answer can uncover more repeats. Those were never asked about.
+  const aboutThese = (decisions.repeatsFor ?? repeatsFor) === repeatsFor;
+  if (repeats.length && decisions.repeats !== undefined && aboutThese) {
     const flagged = new Set(repeats.map(({ row }) => row));
     const adding =
       decisions.repeats === 'all'
@@ -576,7 +600,13 @@ export function matchWorkbook(
   });
   return {
     preview,
-    questions: { products: questions, locations, repeats, problems },
+    questions: {
+      products: questions,
+      locations,
+      repeats,
+      ...(repeats.length ? { repeatsFor } : {}),
+      problems,
+    },
     pending:
       problems.length > 0 ||
       questions.some(({ answer }) => !answer) ||

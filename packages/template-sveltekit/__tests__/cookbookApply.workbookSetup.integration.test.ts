@@ -261,6 +261,47 @@ it('names the features an import needs and adds them with the file and columns k
     await ok('apply', { proposalId: saved.proposalId, digest: after.digest });
     expect(await rowCount(app, 'products')).toBe(2);
 
+    // Pickers tell products apart by code, so the list has to hand it over.
+    const picker = await app.request('/', {}, true, async (event) => {
+      const surface = app.surface();
+      assert(surface);
+      return Response.json(
+        await surface.modelPage(
+          '@happyvertical/smrt-products:Sku',
+          event.locals,
+          1,
+          '',
+        ),
+      );
+    });
+    expect(
+      ((await picker.json()) as { rows: { code?: string }[] }).rows.map(
+        ({ code }) => code,
+      ),
+    ).toEqual(['P1', 'P2']);
+
+    // Sales that only have codes: the products are known, a feature is missing.
+    const coded = await ok('preview', {
+      uploadId: await upload({
+        'Sold parts': [
+          ['Date', 'Part no', 'Count', 'Price'],
+          ['2026-11-04', 'P1', 1, 80],
+        ],
+      }),
+      mapping: {
+        sales: {
+          ...jobsMapping,
+          sheet: 'Sold parts',
+          product: undefined,
+          sku: 2,
+        },
+      },
+    });
+    expect(coded).toMatchObject({ allowed: false });
+    expect(coded.missing.map(({ id }) => id)).toEqual([
+      'commerce.historical-sales',
+    ]);
+
     // Past sales from the job sheet: one more feature, and stock settings that
     // were approved by the first import stay usable.
     const jobs = {
@@ -274,6 +315,31 @@ it('names the features an import needs and adds them with the file and columns k
     expect(ready).toMatchObject({ canSave: true, missing: [] });
     const past = await ok('save', { ...jobs, digest: ready.digest });
     await ok('apply', { proposalId: past.proposalId, digest: ready.digest });
+    expect(await rowCount(app, 'historical_sales')).toBe(2);
+  } finally {
+    await app.close();
+    disableTenancy();
+  }
+}, 90000);
+
+it('imports past sales into an app without stock features', async () => {
+  const app = await application(join(root, 'sales-only'), fixtureData);
+  try {
+    const { step, create, ok, upload } = person(app);
+    await step('welcome');
+    await step('skip');
+    await step('blank');
+    await create(await step('edit', { recipeIds: ['products.simple'] }));
+    const args = {
+      uploadId: await upload(shop),
+      mapping: { sales: jobsMapping },
+    };
+    await ok('preview', args);
+    await ok('addFeatures', { uploadId: args.uploadId });
+    const ready = await ok('preview', args);
+    expect(ready).toMatchObject({ canSave: true, missing: [] });
+    const saved = await ok('save', { ...args, digest: ready.digest });
+    await ok('apply', { proposalId: saved.proposalId, digest: ready.digest });
     expect(await rowCount(app, 'historical_sales')).toBe(2);
   } finally {
     await app.close();

@@ -946,7 +946,8 @@ to the chosen table, `workbook-match.ts` compares them with the app, and
   are part of the reviewed plan and its digest.
 - **Repeated sales:** a line ID counts together with its receipt. A sale equal to
   one already imported is listed as a possible repeat. The owner leaves the rows
-  out or says they are different sales before the import can be saved.
+  out or says they are different sales before the import can be saved. An answer
+  counts only for the repeats it was given to (`repeatsFor`).
 - **New stock counts:** stock for a product that already has some is a recount.
   The review shows the old and new count, and Apply posts the difference as a
   stock correction with the reason `stock-count`. Products that are not in the

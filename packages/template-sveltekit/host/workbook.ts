@@ -156,6 +156,8 @@ export interface WorkbookDecisions {
   locations?: Record<string, string>;
   /** Sales that look already imported: rows to add anyway, or all of them. */
   repeats?: 'all' | number[];
+  /** Which list of repeats that answers, as the review named it. */
+  repeatsFor?: string;
 }
 
 export class NativeWorkbookError extends Error {
@@ -512,6 +514,44 @@ export function normalizeNativeWorkbookMapping(
 const normalizedText = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 
+interface LeftOutRow {
+  row: number;
+  reason: WorkbookLeftOutReason;
+  text?: string;
+}
+/** What became of the rows below one table's headings. */
+interface MappedRows {
+  sheet: string;
+  /** Its heading row and every row read. */
+  used: Set<number>;
+  leftOut: LeftOutRow[];
+}
+
+/** Each left-out row once, without rows that the other table reads. */
+function rowsLeftOut(roles: readonly MappedRows[]): WorkbookLeftOutRows[] {
+  const outside = ({ reason }: LeftOutRow) =>
+    reason === 'other_table' || reason === 'after_last_row';
+  const sheets = new Map<string, Map<number, LeftOutRow>>();
+  for (const role of roles) {
+    const rows = sheets.get(role.sheet) ?? new Map<number, LeftOutRow>();
+    sheets.set(role.sheet, rows);
+    for (const entry of role.leftOut) {
+      const read = roles.some(
+        (other) =>
+          other !== role &&
+          other.sheet === role.sheet &&
+          other.used.has(entry.row),
+      );
+      const earlier = rows.get(entry.row);
+      if (!(read && outside(entry)) && (!earlier || outside(earlier)))
+        rows.set(entry.row, entry);
+    }
+  }
+  return [...sheets].flatMap(([sheet, rows]) =>
+    leftOutRanges(sheet, [...rows.values()]),
+  );
+}
+
 type ReadRole = (
   row: number,
   read: (column: number) => Cell | undefined,
@@ -537,7 +577,7 @@ function mappedRows(
   callback: ReadRole,
   /** Which columns name and count the product; left out for a whole table. */
   reading?: { quantity: number; names: readonly (number | undefined)[] },
-): WorkbookLeftOutRows[] {
+): MappedRows {
   const sheet = book.sheets.find(
     ({ name, state }) => name === mapping.sheet && state === 'visible',
   );
@@ -571,11 +611,8 @@ function mappedRows(
   }
   const whole = region.columns.map(({ column }) => column);
   let count = 0;
-  const leftOut: {
-    row: number;
-    reason: WorkbookLeftOutReason;
-    text?: string;
-  }[] = [];
+  const leftOut: LeftOutRow[] = [];
+  const used = new Set([mapping.headerRow]);
   for (const { row, cells, leftOut: reason } of tableRows(sheet, {
     headerRow: mapping.headerRow,
     start: region.range.start.col,
@@ -598,6 +635,7 @@ function mappedRows(
         'limit',
         `One import takes up to ${figure(maxRowsPerRole)} rows of stock and ${figure(maxRowsPerRole)} of sales. Set a last data row, or split the workbook into parts.`,
       );
+    used.add(row);
     try {
       callback(row, (id) => cells.get(id));
     } catch (error) {
@@ -605,7 +643,7 @@ function mappedRows(
     }
   }
   if (!count) invalid('The selected table does not contain data rows.');
-  return leftOutRanges(sheet.name, leftOut);
+  return { sheet: sheet.name, used, leftOut };
 }
 
 /** List only labels in the owner's selected buyer column and exact sales table. */
@@ -835,7 +873,7 @@ export async function previewNativeWorkbook(
     profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];
   const opening: WorkbookOpeningRow[] = [];
   const sales: WorkbookHistoricalSaleRow[] = [];
-  const leftOut: WorkbookLeftOutRows[] = [];
+  const tables: MappedRows[] = [];
   const rows = new Map<string, number>();
   const salesLineIdentities = new Map<string, number>();
   // Stock and sales are compared with each other in the review, not here.
@@ -930,7 +968,7 @@ export async function previewNativeWorkbook(
   }
   if (mapping.stock) {
     const stock = mapping.stock;
-    const skipped = mappedRows(
+    const table = mappedRows(
       book,
       regions(stock.sheet),
       stock,
@@ -971,7 +1009,7 @@ export async function previewNativeWorkbook(
         names: [stock.product, stock.productKey, stock.sku],
       },
     );
-    leftOut.push(...skipped);
+    tables.push(table);
   }
   if (mapping.sales) {
     const map = mapping.sales;
@@ -979,7 +1017,7 @@ export async function previewNativeWorkbook(
     for (const { productKey, sku, product } of opening)
       for (const code of productCodes({ productKey, sku }))
         knownProducts.set(normalizedText(code), product);
-    const skipped = mappedRows(
+    const table = mappedRows(
       book,
       regions(map.sheet),
       map,
@@ -1137,7 +1175,7 @@ export async function previewNativeWorkbook(
         names: [map.product, map.productKey, map.sku],
       },
     );
-    leftOut.push(...skipped);
+    tables.push(table);
   }
   const grouping = mapping.sales?.transaction;
   if (
@@ -1147,6 +1185,7 @@ export async function previewNativeWorkbook(
     grouping.buyers.some((buyer) => !buyersSeen.has(buyer))
   )
     invalid('Group only named buyers present in the selected sales rows.');
+  const leftOut = rowsLeftOut(tables);
   const result: Omit<NativeWorkbookPreview, 'previewDigest'> = {
     version: 1 as const,
     cookbookId: 'stock-market' as const,
