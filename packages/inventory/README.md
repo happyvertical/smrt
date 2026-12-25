@@ -384,10 +384,13 @@ authority. The package stores no unit; the host supplies the approved unit.
 The `inventory.stock` recipe offers `@happyvertical/smrt-inventory:stock` v1.
 It maps `receive`, `correct`, `issue`, `reserve`, and `fulfill` to the shipped
 `postReceipt`, `postCorrection`, `postIssue`, `postReservation`, and
-`postFulfillment` operations. `inventoryStockRecipeSurface({ resolveActorProfileId })`
-mounts them with individual `inventory.stock.*` permissions. The host resolves
-a trusted Profile ID for the authenticated principal and active tenant. The
-command schemas take canonical package IDs and accept business source
+`postFulfillment` operations. `inventoryStockRecipeSurface(host)` mounts them
+with individual `inventory.stock.*` permissions. It is a core
+`RecipeSurfaceFactory`: `StockRecipe` names it in `static operationSurface`, so
+a host finds it in the manifest and calls it with its own
+`RecipeSurfaceFactoryHost`. The host's
+`resolveActorProfileId(context, database)` resolves a trusted Profile ID for
+the authenticated principal and active tenant. The command schemas take canonical package IDs and accept business source
 attribution, effective time, reason, and note.
 
 `postIssue` deducts available stock immediately. `postReservation` holds
@@ -400,8 +403,8 @@ the committed movement. Use dedicated locations for legacy pooled allocations
 if both workflows are installed. A mounted correction can target available,
 work-in-progress, quality hold, and damaged stock.
 
-When composing with another recipe, pass `requireTransaction: true` and return
-the SDK transaction handle from the host's `database()`. The Inventory
+When composing with another recipe, set `requireTransaction: true` on the host
+and return the SDK transaction handle from the host's `database()`. The Inventory
 operation joins that connection through a savepoint. Let a failing participant
 abort the outer business transaction. Standalone mounts can use the root
 database and each command starts its own transaction. The existing operation

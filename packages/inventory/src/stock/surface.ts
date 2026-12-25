@@ -1,10 +1,11 @@
 import type { DatabaseConfig } from '@happyvertical/smrt-core';
 import {
   createOperationSurface,
-  type OperationContext,
   OperationError,
   type OperationSurfaceOptions,
   type RecipeSurfaceDefinition,
+  type RecipeSurfaceFactory,
+  type RecipeSurfaceFactoryHost,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   getCurrentTenant,
@@ -33,18 +34,19 @@ import {
   type InventoryStockOperationName,
 } from './operations.js';
 
-export interface InventoryStockRecipeOptions {
-  /** Resolve the trusted principal's Profile ID. No ID in the payload is used. */
-  resolveActorProfileId: (
-    context: OperationContext,
-    db: DatabaseConfig,
-  ) => string | null | Promise<string | null>;
-  /** Require a host-owned transaction handle for a composed participant. */
-  requireTransaction?: boolean;
-}
+/**
+ * What the stock recipe needs from its host: core's one host contract for a
+ * recipe surface. Kept as a name of its own for callers that import it.
+ */
+export type InventoryStockRecipeOptions = RecipeSurfaceFactoryHost;
 
+/**
+ * What the stock surface needs from its host: the trusted caller's Profile id
+ * (`resolveActorProfileId`; no id in the payload is used) and, for a composed
+ * participant, `requireTransaction`.
+ */
 export interface InventoryStockSurfaceOptions
-  extends InventoryStockRecipeOptions,
+  extends RecipeSurfaceFactoryHost,
     Pick<
       OperationSurfaceOptions<InventoryStockOperationName>,
       'permit' | 'around' | 'runScoped'
@@ -174,9 +176,13 @@ export function createInventoryStockSurface(
   });
 }
 
-export function inventoryStockRecipeSurface(
-  options: InventoryStockRecipeOptions,
-): RecipeSurfaceDefinition {
+/**
+ * The stock recipe's operations for a host to mount. `StockRecipe` names this
+ * export in `static operationSurface`, so a host finds it from the manifest.
+ */
+export const inventoryStockRecipeSurface: RecipeSurfaceFactory = (
+  factoryHost,
+): RecipeSurfaceDefinition => {
   return {
     recipeId: 'inventory.stock',
     operations: INVENTORY_STOCK_OPERATIONS,
@@ -190,10 +196,12 @@ export function inventoryStockRecipeSurface(
     ),
     async create(host, hooks) {
       return createInventoryStockSurface({
-        ...options,
+        resolveActorProfileId: (context, database) =>
+          factoryHost.resolveActorProfileId(context, database),
+        requireTransaction: factoryHost.requireTransaction,
         ...hooks,
         database: async () => (await host.database()) as DatabaseConfig,
       });
     },
   };
-}
+};

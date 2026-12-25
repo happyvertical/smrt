@@ -478,6 +478,38 @@ export interface RecipeSurfaceDefinition {
   init?: (host: RecipeSurfaceHost) => Promise<void>;
 }
 
+/**
+ * What a host supplies when it asks a package for its recipe surface: the
+ * facts only the host knows. Every factory takes this one argument, so a host
+ * mounts any package's operations the same way.
+ */
+export interface RecipeSurfaceFactoryHost {
+  /**
+   * The id the trusted caller's writes are attributed to (a Profile id where
+   * the host keeps one per user), or null when the host has none. Read from
+   * the host's own records, never from the request.
+   */
+  resolveActorProfileId(
+    context: OperationContext,
+    database: unknown,
+  ): string | null | Promise<string | null>;
+  /**
+   * True when the host hands every operation its own open transaction, so a
+   * package refuses a handle that is not one instead of writing outside it.
+   */
+  requireTransaction?: boolean;
+}
+
+/**
+ * The one shape of a package's recipe-surface export. A recipe names it in
+ * `static operationSurface` as `'<module specifier>#<ExportName>'`, the
+ * manifest carries that name, and a host imports it and calls it with its
+ * {@link RecipeSurfaceFactoryHost}.
+ */
+export type RecipeSurfaceFactory = (
+  host: RecipeSurfaceFactoryHost,
+) => RecipeSurfaceDefinition;
+
 const flagName = (property: string) =>
   property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
