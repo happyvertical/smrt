@@ -231,19 +231,28 @@ describe('raised reads on PGlite', () => {
 
   it('runs no concurrent statement of the operation with raised rights', async () => {
     await op(async (h, id) => {
-      const slow = `SELECT pg_sleep(0.05), current_setting('smrt.system_context') AS sys`;
-      const [scan, plain, count, script, last] = await Promise.all([
-        broker.scan(id, slow),
-        h.query(SYS),
-        broker.countTable(id, 'documents'),
-        broker.exec(id, SYS),
-        broker.query(id, 'SELECT id FROM documents'),
-      ]);
-      expect(scan.rows[0].sys).toBe('true');
-      expect(plain.rows[0].sys).toBe('false');
-      expect(count).toBe(1);
-      expect(script[0].rows[0].sys).toBe('false');
-      expect(last.rows).toEqual([]);
+      for (const read of [
+        () => broker.scan(id, SYS),
+        () => broker.countTable(id, 'documents'),
+      ]) {
+        let settled = false;
+        const raised = read().finally(() => {
+          settled = true;
+        });
+        // Issued one by one while the raised read is under way, so some would
+        // land between its raise and its restore.
+        const seen: Array<Promise<any>> = [];
+        // PGlite answers in microtasks, so step by those.
+        for (let i = 0; i < 200 && !settled; i++) {
+          seen.push(broker.query(id, SYS), broker.exec(id, SYS));
+          await Promise.resolve();
+        }
+        await raised;
+        expect(seen.length).toBeGreaterThan(2);
+        for (const result of (await Promise.all(seen)).flat())
+          expect(result.rows[0].sys).toBe('false');
+      }
+      expect((await h.query('SELECT id FROM documents')).rows).toEqual([]);
     });
   });
 });
@@ -295,8 +304,11 @@ describe('raised reads on a scripted backend', () => {
     reads,
   )('%s: nothing runs between raise and restore', async (_name, read) => {
     const broker = start();
+    const first = read(broker);
+    while (!log.includes(RAISE)) await new Promise((r) => setTimeout(r, 0));
+    expect(log).not.toContain('restore false');
     await Promise.all([
-      read(broker),
+      first,
       broker.query(1, 'SELECT plain'),
       broker.exec(1, 'SELECT script'),
       read(broker),
