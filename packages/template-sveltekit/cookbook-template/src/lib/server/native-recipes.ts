@@ -33,6 +33,7 @@ interface CompiledProfile {
     INVENTORY_STOCK_LEVELS_READ?: HostOperationDefinition;
     STOCK_LEVEL_READ_PERMISSIONS?: readonly string[];
     resolveStockLevelQuery?: NativeStockLevelsRead['resolve'];
+    stockCountedReader?: NonNullable<NativeStockLevelsRead['counted']>;
     inventoryStockRecipeSurface(options: {
       resolveActorProfileId: (context: OperationContext, db: DatabaseConfig) => Promise<string | null>;
     }): RecipeSurfaceDefinition;
@@ -241,6 +242,7 @@ export async function createNativeRecipes(
           return units.size === 1 ? { unit: [...units][0] } : { unit: null, conflict: units.size > 1 };
         };
       },
+      ...(inventory.stockCountedReader ? { counted: inventory.stockCountedReader } : {}),
       resolve: inventory.resolveStockLevelQuery,
     }
     : undefined;

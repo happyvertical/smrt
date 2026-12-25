@@ -22,6 +22,7 @@ import {
   type CommerceRecipeStockBinding,
   normalizeCommerceRecipeStockBinding,
 } from './order-stock-binding.js';
+import { acceptsLineSplit } from './order-uncounted-lines.js';
 
 export type { CommerceRecipeStockBinding } from './order-stock-binding.js';
 
@@ -98,16 +99,27 @@ async function recipeContext(
     ]),
   ]);
   const approvedUnits = new Map(skuUnits);
+  // A sale may carry labour, a service or a fee beside its stock lines.
+  const linePolicy =
+    policy === 'purchase-receipt' || policy === 'purchase-draft'
+      ? 'counted-lines-only'
+      : 'with-uncounted-lines';
   const composition: StockOrderComposition = {
     key,
     legacyKey,
     checkLines(lines, unlinkedLineCount = 0) {
-      if (!lines.length || unlinkedLineCount !== 0)
+      if (!acceptsLineSplit(linePolicy, lines.length, unlinkedLineCount))
         throw new OperationError(
           'invalid',
           'Each Commerce order line requires an approved SKU and unit',
         );
       for (const line of lines) {
+        // A draft keeps every line; one that is not counted has no unit to check.
+        if (
+          line.stockCounted === false &&
+          linePolicy === 'with-uncounted-lines'
+        )
+          continue;
         if (approvedUnits.get(line.skuId) !== line.unit)
           throw new OperationError(
             'invalid',

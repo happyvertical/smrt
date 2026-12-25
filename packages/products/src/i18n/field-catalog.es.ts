@@ -18,6 +18,7 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'products.fields.Material.defaultPurchaseTaxCodeId.label':
     'Código fiscal de compras predeterminado',
   'products.fields.Material.inStock.label': 'En existencias',
+  'products.fields.Material.stockCounted.label': 'Existencias contadas',
   'products.fields.Material.specifications.label': 'Especificaciones',
   'products.fields.Material.tags.label': 'Etiquetas',
   'products.fields.Product.productType.label': 'Tipo de producto',
@@ -32,6 +33,7 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'products.fields.Product.defaultPurchaseTaxCodeId.label':
     'Código fiscal de compras predeterminado',
   'products.fields.Product.inStock.label': 'En existencias',
+  'products.fields.Product.stockCounted.label': 'Existencias contadas',
   'products.fields.Product.specifications.label': 'Especificaciones',
   'products.fields.Product.tags.label': 'Etiquetas',
   'products.fields.ProductAsset.productId.label': 'Producto',

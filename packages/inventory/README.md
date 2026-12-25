@@ -362,6 +362,11 @@ sibling writes their own retry protection when needed. A failed posting during
 the write phase causes the enclosing transaction to roll back even if the
 callback catches the error.
 
+A product with stock counting turned off in Products
+(`Product.stockCounted = false`: labour, a service, a fee) is refused by every
+posting with `StockNotCountedError`, and nothing is written. Turn counting on
+for the product to keep stock for it.
+
 Before enabling these commands, apply the normal smrt package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The
 movement and receipt are written in the same transaction as the stock level.
@@ -378,6 +383,8 @@ location name is ambiguous, or `not_found`. The lookup requires
 `stock_levels.read`, `skus.read` and `inventory_locations.read`. It is separate
 from `INVENTORY_STOCK_OPERATIONS`, so it does not change an approved recipe's
 authority. The package stores no unit; the host supplies the approved unit.
+When the reader supplies `isStockCounted` (use `stockCountedReader`), a product
+whose stock is not counted answers `not_counted` and no quantity.
 
 ## Composing the stock recipe
 

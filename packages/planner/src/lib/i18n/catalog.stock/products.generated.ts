@@ -547,6 +547,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Specifications',
     },
     {
+      key: 'products.fields.Material.stockCounted.label',
+      locale: 'en',
+      template: 'Stock counted',
+    },
+    {
       key: 'products.fields.Material.tags.label',
       locale: 'en',
       template: 'Tags',
@@ -630,6 +635,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'products.fields.Product.specifications.label',
       locale: 'en',
       template: 'Specifications',
+    },
+    {
+      key: 'products.fields.Product.stockCounted.label',
+      locale: 'en',
+      template: 'Stock counted',
     },
     {
       key: 'products.fields.Product.tags.label',
@@ -750,6 +760,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'products.fields.product.price.description',
       locale: 'en',
       template: 'The price in minor units (cents), for example 1999 for 19.99.',
+    },
+    {
+      key: 'products.fields.product.stockcounted.description',
+      locale: 'en',
+      template:
+        'Turn this off for labour, services and fees. They are sold like any other product, and no stock is counted for them.',
     },
     {
       key: 'products.fields.productvariant.allowedvalues.description',
@@ -1813,6 +1829,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Especificaciones',
     },
     {
+      key: 'products.fields.Material.stockCounted.label',
+      locale: 'es',
+      template: 'Existencias contadas',
+    },
+    {
       key: 'products.fields.Material.tags.label',
       locale: 'es',
       template: 'Etiquetas',
@@ -1896,6 +1917,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'products.fields.Product.specifications.label',
       locale: 'es',
       template: 'Especificaciones',
+    },
+    {
+      key: 'products.fields.Product.stockCounted.label',
+      locale: 'es',
+      template: 'Existencias contadas',
     },
     {
       key: 'products.fields.Product.tags.label',
@@ -2020,6 +2046,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'El precio en unidades menores (centavos), por ejemplo 1999 para 19.99.',
+    },
+    {
+      key: 'products.fields.product.stockcounted.description',
+      locale: 'es',
+      template:
+        'Desactívalo para mano de obra, servicios y cargos. Se venden como cualquier otro producto y no se cuentan existencias para ellos.',
     },
     {
       key: 'products.fields.productvariant.allowedvalues.description',

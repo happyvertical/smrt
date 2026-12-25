@@ -44,7 +44,7 @@ The market, warehouse, and purchase stock recipes use the approved
 `@happyvertical/smrt-inventory:stock` interface version 1 through a named
 `stock` binding. The market recipe issues available stock when posting a sale.
 The warehouse recipe reserves available stock at acceptance and consumes those
-exact reservations for a saved shipment covering all the posted lines. The
+exact reservations for a saved shipment covering all the posted stock lines. The
 purchase recipe invokes receive only after an explicit receipt against the
 issued PO. Each effect key derives from the Commerce action ID and source line.
 Warehouse shipment evidence links to the sale action whose reservations it used.
@@ -67,6 +67,28 @@ cannot be recovered from its digest, so a changed map cannot authorize a
 continuation against v1 evidence. The runtime must verify the recipe
 registration and reject a second active owner for the same event and effect,
 including legacy dispatch.
+
+## Lines that move no stock
+
+Products marks a product whose stock is not counted with
+`Product.stockCounted = false`: labour, a service, a fee. A market or
+warehouse sale carries such a line like any other. It keeps its SKU, it is
+priced and taxed, and it is in the posted totals. It needs no approved unit,
+and Commerce never sends it to the stock provider. A line with no SKU link is
+handled the same way.
+
+Commerce reads the marker when the sale posts, inside the posting
+transaction, and the action receipt keeps the answer: `lines` lists the lines
+that moved stock and `unlinkedLineCount` counts the rest. A replay and a
+warehouse shipment work from that receipt, so changing the marker later moves
+nothing for a sale that is already posted. A product that is counted again
+before the sale posts needs an approved unit like any other counted line. A
+sale of uncounted lines alone posts with no stock operation.
+
+Short stock on a counted line still refuses the whole sale. Purchase orders
+that receive stock are unchanged: every line names a counted product with an
+approved unit, and a purchase draft that names an uncounted product is
+refused. The rules live in `src/order-uncounted-lines.ts`.
 
 ## Native order drafts
 

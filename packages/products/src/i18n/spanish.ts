@@ -216,6 +216,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'El código fiscal utilizado normalmente al vender este producto.',
   'products.fields.product.defaultpurchasetaxcodeid.description':
     'El código fiscal utilizado normalmente al comprar este producto.',
+  'products.fields.product.stockcounted.description':
+    'Desactívalo para mano de obra, servicios y cargos. Se venden como cualquier otro producto y no se cuentan existencias para ellos.',
   'products.fields.productvariant.productid.description':
     'El producto al que pertenece esta opción.',
   'products.fields.productvariant.axisname.description':

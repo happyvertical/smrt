@@ -89,6 +89,8 @@ export interface NativeStockLevelsReader {
   unitFor(
     skuId: string,
   ): { unit: string | null; conflict?: boolean } | undefined;
+  /** `false` for a product whose stock is not counted (#6503). */
+  isStockCounted?(skuId: string): Promise<boolean>;
 }
 
 /**
@@ -109,6 +111,11 @@ export interface NativeStockLevelsRead {
     tenantId: string;
     database: DatabaseInterface;
   }): Promise<(skuId: string) => { unit: string | null; conflict?: boolean }>;
+  /** Absent with an older Inventory: every product then reads as counted. */
+  counted?(input: {
+    tenantId: string;
+    database: DatabaseInterface;
+  }): (skuId: string) => Promise<boolean>;
   resolve(reader: NativeStockLevelsReader, input: unknown): Promise<unknown>;
 }
 
@@ -1369,9 +1376,14 @@ export function createNativeCookbookRecipes(options: {
               'unavailable',
               'Stock levels are not available.',
             );
+          const executor = await runtime.database();
           const units = await stockLevels.units({
             tenantId,
-            database: await runtime.database(),
+            database: executor,
+          });
+          const isStockCounted = stockLevels.counted?.({
+            tenantId,
+            database: executor,
           });
           if (args.product === undefined && args.skuId === undefined)
             return allStock(args, locals, units);
@@ -1412,6 +1424,7 @@ export function createNativeCookbookRecipes(options: {
                     : [],
                 ),
               unitFor: units,
+              ...(isStockCounted ? { isStockCounted } : {}),
             },
             args,
           );

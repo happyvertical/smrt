@@ -31,6 +31,11 @@ import {
   isCurrentCommerceStockProduct,
   isCurrentCommerceStockSku,
 } from './order-stock-binding.js';
+import {
+  type DraftLineStock,
+  draftLineStock,
+  stockCountedReader,
+} from './order-uncounted-lines.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import {
   ContractStatus,
@@ -103,7 +108,8 @@ export interface StockOrderComposition {
   key: string;
   legacyKey: string;
   checkLines(
-    lines: readonly Pick<CommerceStockLine, 'skuId' | 'unit'>[],
+    lines: readonly (Pick<CommerceStockLine, 'skuId' | 'unit'> &
+      Pick<DraftLineStock, 'stockCounted'>)[],
     unlinkedLineCount?: number,
   ): void;
 }
@@ -182,6 +188,8 @@ interface DraftReceiptBase extends ActionReceiptBase {
     sku: string;
     description: string;
     unitPrice: number;
+    /** `false` on a line whose product's stock is not counted. */
+    stockCounted?: false;
   })[];
 }
 
@@ -282,6 +290,7 @@ async function stockLines(
   const skus = lines.some((line) => line.skuId)
     ? await SkuCollection.create({ db })
     : null;
+  const stockCounted = await stockCountedReader(db, tenantId);
   for (const line of lines) {
     if (line.tenantId !== tenantId)
       invalid('Order line belongs to a different tenant');
@@ -289,7 +298,6 @@ async function stockLines(
     if (!line.skuId && !line.unit) continue;
     const lineId = identifier(line.id ?? '', 'Order line ID');
     const skuId = identifier(line.skuId, 'Catalog SKU ID');
-    const unit = identifier(line.unit, 'Quantity unit');
     const sku = await skus?.get({ id: skuId, tenantId }, { cache: false });
     if (
       !sku ||
@@ -298,6 +306,9 @@ async function stockLines(
       (line.sku && line.sku !== sku.code)
     )
       invalid('Catalog SKU does not match the tenant and order line');
+    // Decided now, from the product as it is: such a line moves no stock.
+    if (!(await stockCounted(sku.productId))) continue;
+    const unit = identifier(line.unit, 'Quantity unit');
     result.push({ lineId, skuId, unit, quantity: line.quantity });
   }
   return result;
@@ -567,19 +578,26 @@ export async function createStockRecipeDraft(
         const storage = await ContractLineItemCollection.create({ db });
         const snapshots: DraftReceiptBase['lines'] = [];
         for (const inputLine of lines) {
-          const unit = approvedUnits.get(inputLine.skuId);
-          if (!unit) invalid('The selected SKU is not approved for this draft');
-          identifier(unit, 'Approved SKU unit');
           const sku = await skus.get(
             { id: inputLine.skuId, tenantId },
             { cache: false },
           );
+          const product = sku?.productId
+            ? await products.get(
+                { id: sku.productId, tenantId },
+                { cache: false },
+              )
+            : null;
+          // Refuses an unapproved SKU first, whatever else is wrong with it.
+          const stock = draftLineStock(
+            request.kind,
+            approvedUnits.get(inputLine.skuId),
+            product,
+          );
+          if (stock.stockCounted !== false)
+            identifier(stock.unit, 'Approved SKU unit');
           if (!isCurrentCommerceStockSku(sku, tenantId, inputLine.skuId))
             invalid('The selected SKU is not available in this tenant');
-          const product = await products.get(
-            { id: sku.productId, tenantId },
-            { cache: false },
-          );
           if (!isCurrentCommerceStockProduct(product, tenantId, sku.productId))
             invalid('The selected SKU has no available product in this tenant');
           const line = {
@@ -587,11 +605,12 @@ export async function createStockRecipeDraft(
             productId: product.id,
             sku: sku.code,
             description: product.name,
-            unit,
+            unit: stock.unit,
           };
           const saved = await storage.create({ ...line, tenantId, contractId });
           snapshots.push({
             ...line,
+            ...stock,
             lineId: identifier(saved.id ?? '', 'Order line ID'),
           });
         }

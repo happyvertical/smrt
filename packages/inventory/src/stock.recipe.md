@@ -20,6 +20,10 @@ there is a trail.
 1. Select the existing item and location.
 2. Record the quantity received and its effective date. The receipt adds to available stock and records a movement.
 
+Labour, a service or a fee has no stock to receive. If stock counting is
+turned off on a product, Inventory refuses to receive, count or issue it and
+says so. Turn counting on for the product if you do keep stock of it.
+
 ### Correct a count
 
 1. Find the stock level for the item and location.

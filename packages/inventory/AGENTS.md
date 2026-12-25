@@ -44,6 +44,30 @@ await service.adjust(skuId, locationId, delta, { sourceType, sourceId });
 
 All methods reject zero / negative / non-finite quantities except `adjust`, which accepts non-zero signed deltas. Negative deltas that would drive a state below zero throw `InsufficientStockError`.
 
+## Products whose stock is not counted (#6503)
+
+Products marks labour, services and fees with `Product.stockCounted = false`.
+The replayable postings (`postReceipt`, `postCorrection`, `postIssue`,
+`postReservation`, `postFulfillment`) read the SKU's product in the posting
+transaction and refuse such a product with `StockNotCountedError`, a
+`StockPostingValidationError`. The mounted `inventory.stock` surface answers
+`invalid` with the same plain message. Nothing is written. A replay of a
+posting that was accepted earlier still returns its receipt. Turning counting
+off on a product that already has stock leaves its levels and movements as
+they are and stops further postings, a fulfillment of an earlier reservation
+included, until counting is turned on again. A missing marker (an older row)
+means counted.
+
+The raw methods in the table above (`receive`, `reserve`, `adjust`,
+`transfer` and the rest) do not read the catalog and do not check the marker.
+A caller that composes them checks first with `stockCountedReader`.
+
+`stockCountedReader({ database, tenantId })` answers per SKU and reads each
+SKU once. Hand it to `StockLevelsReader.isStockCounted` and
+`resolveStockLevelQuery` returns `{ status: 'not_counted', product }` for
+such a product, not a zero. Use the same function to leave these SKUs out of a
+list of levels.
+
 ## Stock-level reads (#6293)
 
 `INVENTORY_STOCK_LEVELS_READ` and `resolveStockLevelQuery(reader, input)`
@@ -155,7 +179,7 @@ The `Sku` model moved out of this package and into `@happyvertical/smrt-products
 - **Movements are append-only.** The materialized `StockLevel` row is derived state; the `StockMovement` ledger is the source of truth. Never let CRUD UIs expose update/delete on the movement table. If you find yourself wanting to "fix" a movement row, write a compensating `adjust()` call instead.
 - **Never call `StockLevel.create()` or `save()` directly.** Going around `StockService` silently desyncs the audit log and breaks cycle counts.
 - **Cross-industry constraint.** This package's vocabulary stays generic: `InventoryLocation`, `StockLevel`, `StockMovement`. Apparel-specific concepts (`Style`, `Makeup`, `Colorway`, fashion `Season`, tech-pack metadata) and their analogues in furniture / automotive / CPG live in the relevant template package, never here. PRs that introduce industry vocabulary should be rejected.
-- **Cross-package references are plain strings.** `skuId`, `placeId`, `sourceId` — all plain string ids, never `@foreignKey()`. Inventory's stock-motion logic only ever reads StockLevel/StockMovement; it doesn't follow `skuId` back to the catalog's Sku table, so the layering stays loose.
+- **Cross-package references are plain strings.** `skuId`, `placeId`, `sourceId` — all plain string ids, never `@foreignKey()`. The raw stock-motion methods only ever read StockLevel/StockMovement; they don't follow `skuId` back to the catalog's Sku table, so the layering stays loose. Only the replayable postings read the catalog: the SKU, and its product's `stockCounted` marker.
 - **`conflictColumns` include `tenant_id`** on `InventoryLocation` and `StockLevel`. NULL-matching semantics (`(code, NULL) IS NOT DISTINCT FROM (code, NULL)`) are handled by `@happyvertical/sql >= 0.74.0` natively, so two saves with the same `(code, NULL)` tuple correctly merge in place. Pass `nullsDistinct: true` at the sql layer to opt back into NULL-distinct semantics.
 - **Atomic per-method, transactional across composition.** Each `StockService` mutation (`receive` / `reserve` / `release` / `fulfill` / `transfer` / `adjust`) wraps every write in a single `db.transaction(...)` (via `@happyvertical/sql >= 0.74.0`). Partial failure rolls the whole call back — level writes and the matching `StockMovement` audit row commit together or not at all. `transfer` writes both legs (source decrement, destination increment, and both audit rows) inside one tx, so a failure mid-`transfer` is fully reverted.
   Callers composing multiple `StockService` calls into one logical unit (e.g. consuming materials line-by-line for a production order) should wrap them in `await stockService.withTransaction(async (tx) => { ... })` — `tx` is a tx-bound `StockService` with the same public API; mutation calls inside the callback share one transaction and either all commit or all roll back.

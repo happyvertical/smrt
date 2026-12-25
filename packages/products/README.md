@@ -51,6 +51,21 @@ Mount it with the host's tenant and actor checks and explicitly grant
 submission creates one Product and linked SKU. Leave the SKU code blank to
 generate one.
 
+### Sell labour, a service or a fee
+
+```typescript
+const sharpening = await products.create({
+  name: 'Sharpening',
+  price: 1200,
+  stockCounted: false,
+});
+```
+
+`stockCounted` is `true` unless you turn it off. A product with it turned off
+is sold like any other and no stock is counted for it: a stock sale moves
+nothing for its lines, and Inventory refuses to receive, count or issue it.
+The setup operation takes the same choice as `stock: 'not_counted'`.
+
 ### Three consumption modes
 
 1. **NPM library** -- import classes, components, and stores directly

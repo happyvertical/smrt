@@ -38,6 +38,7 @@ export {
   type StockFulfillmentInput,
   type StockIssueInput,
   type StockMutationOptions,
+  StockNotCountedError,
   StockOperationConflictError,
   type StockPostingResult,
   StockPostingTargetError,

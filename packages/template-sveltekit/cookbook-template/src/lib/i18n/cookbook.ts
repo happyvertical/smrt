@@ -292,7 +292,7 @@ export const M = defineMessages({
   "cookbook.native.default_location": "Main stock location",
   "cookbook.native.choose_location": "Choose a stock location",
   "cookbook.native.product_units": "How do you count each product?",
-  "cookbook.native.unit_hint": "Type the unit you buy and sell in, such as each, box or kg. Leave a product blank if you do not count its stock.",
+  "cookbook.native.unit_hint": "Type the unit you buy and sell in, such as each, box or kg. Leave a product blank if you do not keep it in stock here. Labour, a service or a fee needs no unit: when you add the product, choose not to count its stock, and it can go on any sale.",
   "cookbook.native.unit_example": "For example, each",
   "cookbook.native.review_button": "Continue",
   "cookbook.native.report_error": "Unable to run this report.",

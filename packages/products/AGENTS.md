@@ -12,6 +12,18 @@ Product catalog — reference template for triple-consumption: npm package libra
 - **ProductAsset**: dedicated owned-asset join in `product_assets` with `relationship` and `sortOrder`. Tenant-scoped to match Product.
 - **Category**: hierarchical (parentId, level, productCount). STI base, tenant-scoped.
 
+## Stock that is not counted
+
+`Product.stockCounted` says whether stock is counted for a product. It is
+`true` by default, so every existing product behaves as before. Set it to
+`false` for labour, a service or a fee. It is the one marker for this: there
+is no service product type and no separate model. It sits beside `inStock`
+and is named the same way. `inStock` is availability and `stockCounted` is
+whether anyone counts. A row saved before the column existed reads as counted.
+Other packages test `stockCounted !== false`. Commerce sells such a product
+with no stock movement and Inventory refuses to receive, count or issue it.
+The column is additive: apply the normal schema migration.
+
 ## Vertical-specific Product subtypes
 
 This package deliberately ships ONLY the generic primitives. Domain-specific top-level item types live in the consumer's template:
@@ -51,7 +63,9 @@ Optional. With `withTenant(id, fn)` (from `@happyvertical/smrt-tenancy`), all qu
 
 The `products.simple` recipe offers `setupStockProduct` to a separately
 authorized human owner. A confirmed submission supplies a product name, a
-stable operation ID and an optional SKU code. Products creates one
+stable operation ID and an optional SKU code. An optional `stock` choice of
+`counted` (the default) or `not_counted` sets `stockCounted` on the new
+product, and it is part of the reviewed submission. Products creates one
 tenant-owned Product and its linked SKU together. A blank code gets a stable
 machine code. The same reviewed submission replays the assigned identities,
 and a changed submission with the same operation ID conflicts.
