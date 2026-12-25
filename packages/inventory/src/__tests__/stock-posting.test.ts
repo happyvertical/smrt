@@ -629,7 +629,7 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
       resolveActorProfileId: () => null,
     }).create(
       { database: async () => db, secretMasterKey: async () => null },
-      { permit: ({ operation }) => operation.name === 'postReceipt' },
+      { permit: () => true },
     );
     const { actorProfileId: _actor, ...request } = input;
     // The payload still cannot name one.
@@ -645,6 +645,40 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
         reasonCode: input.reasonCode,
       });
       expect(await stock.movements.findBySku(input.skuId)).toHaveLength(1);
+    });
+    // Every other operation writes its movement the same way.
+    const target = { skuId: input.skuId, locationId: input.locationId };
+    const source = { sourceType: 'Order', sourceId: 'order-1' };
+    await surface.invoke('postCorrection', context, {
+      ...target,
+      operationId: 'correction-none',
+      delta: -1,
+      reasonCode: 'count',
+    });
+    await surface.invoke('postIssue', context, {
+      ...target,
+      operationId: 'issue-none',
+      qty: 2,
+    });
+    await surface.invoke('postReservation', context, {
+      ...target,
+      ...source,
+      operationId: 'reservation-none',
+      qty: 3,
+    });
+    await surface.invoke('postFulfillment', context, {
+      ...target,
+      ...source,
+      operationId: 'fulfillment-none',
+      reservationOperationId: 'reservation-none',
+      qty: 3,
+    });
+    await withTenant({ tenantId }, async () => {
+      const movements = await stock.movements.findBySku(input.skuId);
+      expect(movements).toHaveLength(5);
+      expect(movements.map((m) => m.actorProfileId)).toEqual(
+        movements.map(() => null),
+      );
     });
   });
 

@@ -487,9 +487,10 @@ export interface RecipeSurfaceFactoryHost {
   /**
    * The Profile id the trusted caller's writes are attributed to, or null
    * when the host has no Profile for that caller: never another kind of id.
-   * Read from the host's own records, never from the request. A package
-   * writes an unattributed record on null; a host that wants every write
-   * attributed throws an `OperationError` instead of answering null.
+   * Read from the host's own records, never from the request. On null a
+   * package whose records allow it writes one with no Profile (Inventory's
+   * stock movements do); a host that wants every write attributed throws an
+   * `OperationError` instead of answering null.
    */
   resolveActorProfileId(
     context: OperationContext,

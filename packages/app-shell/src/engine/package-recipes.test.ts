@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
-import { PermissionDeniedError } from './errors.ts';
+import { NoPrincipalError, PermissionDeniedError } from './errors.ts';
 import {
   AppHost,
   type Command,
@@ -381,7 +381,8 @@ describe.skipIf(packed)('an app with a package turned on', () => {
       );
     // No caller at all, something that only looks like one, and the engine's
     // own system principal: none of them is a person.
-    await expect(post(undefined)).rejects.toThrow();
+    // The engine refuses each itself, before the package is asked anything.
+    await expect(post(undefined)).rejects.toBeInstanceOf(NoPrincipalError);
     await expect(
       post({
         kind: 'user',
@@ -392,8 +393,10 @@ describe.skipIf(packed)('an app with a package turned on', () => {
         allowCrossTenant: false,
         superAdminBypass: false,
       }),
-    ).rejects.toThrow();
-    await expect(post(mintSystemPrincipal(TENANT))).rejects.toThrow();
+    ).rejects.toBeInstanceOf(NoPrincipalError);
+    await expect(post(mintSystemPrincipal(TENANT))).rejects.toThrow(
+      /a signed-in user is needed/,
+    );
     // A user principal cannot even be made without a user id.
     expect(() =>
       enginePrincipal({ kind: 'user', tenantId: TENANT, userId: null }),
