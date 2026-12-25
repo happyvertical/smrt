@@ -163,7 +163,8 @@ their lines move stock.
 
 `Invoice` also has `recordSent`, which freezes the lines and posts the
 receivable, and `recordPayment`, which creates one payment, settles it and
-applies it to the invoice. `operationId` makes a repeat safe. The amount is in
+applies it to the invoice. `operationId` makes a repeat safe; once
+the payment is [reversed](payment-reversal.md) a repeat is refused. The amount is in
 the invoice's own currency and cannot exceed what is owed.
 
 The rules live in `document-lines.ts` and `invoice-payments.ts`. The screen is

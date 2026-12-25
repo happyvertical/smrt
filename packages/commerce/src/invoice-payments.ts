@@ -18,7 +18,7 @@ import { MoneyValidationError } from './money.js';
 import { ensureTenantSettlementAccounts } from './settlement-accounts.js';
 import { deterministicSeedId } from './tax/identity.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
-import { InvoiceStatus, PaymentMethod } from './types/index.js';
+import { InvoiceStatus, PaymentMethod, PaymentStatus } from './types/index.js';
 
 /** What is still owed on an invoice, in minor units of its currency. */
 export interface InvoiceBalance {
@@ -156,6 +156,11 @@ export async function recordInvoicePayment(
           payment.currency !== invoice.currency)
       )
         throw conflict('This payment was already recorded with other details.');
+      // It counts for nothing now, so a repeat must not say it was recorded.
+      if (payment?.status === PaymentStatus.REVERSED)
+        throw conflict(
+          'This payment was recorded and then reversed. Reload the page to record another.',
+        );
       return payment;
     };
     const first = await loadInvoice(db, tenantId, invoiceId);

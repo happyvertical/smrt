@@ -18,6 +18,7 @@ import {
   recordInvoiceSent,
 } from '../invoice-payments.js';
 import type { MoneyValidationError } from '../money.js';
+import { reverseRecordedPayment } from '../payment-reversal.js';
 import * as settlement from '../settlement-accounts.js';
 
 vi.mock('../settlement-accounts.js', { spy: true });
@@ -108,6 +109,30 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
       expect(await refused(pay(id, 'same', 4000))).toBe(
         '409 This payment was already recorded with other details.',
       );
+    });
+
+    it('refuses to repeat a payment that was reversed', async () => {
+      const id = await draft();
+      await recordInvoiceSent(db, TENANT, id);
+      const { paymentId } = await pay(id, 'mistake', 8875);
+      await inTenant(() =>
+        reverseRecordedPayment({
+          db,
+          tenantId: TENANT,
+          paymentId,
+          actorId: 'owner',
+          reason: 'Wrong invoice',
+          requestId: 'undo',
+        }),
+      );
+      expect(await refused(pay(id, 'mistake', 8875))).toBe(
+        '409 This payment was recorded and then reversed. Reload the page to record another.',
+      );
+      expect(await pay(id, 'again', 3000)).toMatchObject({
+        status: 'partial',
+        paidMinor: 3000,
+        owedMinor: 5875,
+      });
     });
 
     it('keeps nothing when the money cannot be applied', async () => {
