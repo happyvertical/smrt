@@ -613,9 +613,16 @@ export function resolveCookbookFieldPolicy(
     if (
       writable(name) &&
       field.visibility !== 'hidden' &&
-      hints.some((fields) => fields[name]?.required === true)
+      // The first enabled recipe that states it wins, as for every hint.
+      hints.find((fields) => fields[name]?.required !== undefined)?.[name]
+        .required === true
     )
-      resolved.fields[name] = { ...field, required: true };
+      resolved.fields[name] = {
+        ...field,
+        required: true,
+        // A field a person must fill in is never tucked away.
+        visibility: field.hasDefault ? field.visibility : 'basic',
+      };
   }
   return resolved;
 }

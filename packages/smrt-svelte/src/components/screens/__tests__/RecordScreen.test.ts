@@ -423,6 +423,61 @@ describe('RecordScreen (record page anatomy)', () => {
     ).toBeInTheDocument();
   });
 
+  it('does not flag tax-inclusive lines when the pricing mode is internal (#6497)', async () => {
+    const { container } = mountOrder({
+      definition: {
+        ...orders,
+        fields: {
+          ...orders.fields,
+          lineAmountType: { type: 'text', ui: { hidden: true } },
+        },
+      },
+      record: {
+        ...orderRecord,
+        lineAmountType: 'inclusive',
+        subtotal: 464550,
+        totalAmount: 489000,
+      },
+    });
+    expect(await screen.findByText('Labour')).toBeInTheDocument();
+    expect(container.querySelector('.smrt-line-items__totals')).not.toBeNull();
+    expect(screen.queryByText(/Lines add up to/)).toBeNull();
+  });
+
+  it.each([
+    'view',
+    'edit',
+  ] as const)("uses the record's own currency before the page's in %s mode (#6497)", async (mode) => {
+    const onsave = vi.fn();
+    mount({
+      definition: {
+        ...taskDefinition,
+        fields: {
+          ...taskDefinition.fields,
+          currency: { type: 'text', ui: { widget: 'currency' } },
+        },
+      },
+      policy: null,
+      record: { ...taskRows[0], budget: 1250, currency: 'JPY' },
+      relations: [],
+      fields: ['title', 'budget'],
+      currency: 'USD',
+      mode,
+      onsave,
+    });
+    expect(screen.getAllByText('¥1,250').length).toBeGreaterThan(0);
+    if (mode === 'view') return;
+    const budget = screen.getByLabelText(/Budget \(JPY\)/);
+    expect(budget).toHaveValue('1250');
+    await userEvent.clear(budget);
+    await userEvent.type(budget, '1300');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onsave).toHaveBeenCalledWith(
+      expect.objectContaining({ budget: 1300 }),
+      expect.anything(),
+    );
+  });
+
   it('renders extra actions in the overflow menu', async () => {
     const extraActions = createRawSnippet(() => ({
       render: () => '<button type="button">Duplicate</button>',

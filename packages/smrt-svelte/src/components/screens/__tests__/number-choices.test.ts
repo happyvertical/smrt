@@ -30,4 +30,21 @@ describe('a number field with choices (#3957)', () => {
     expect(send({ level: '2', rate: '0.5' })).toEqual({ level: 2, rate: 0.5 });
     expect(send({ level: '', rate: '' })).toEqual({});
   });
+
+  it('cannot be emptied once it is set, unless it may hold none', () => {
+    const clear = (nullable: boolean) => {
+      const model = {
+        ...definition,
+        fields: { level: { ...definition.fields.level, nullable } },
+      };
+      return editPayload({
+        definition: model,
+        fields: deriveScreenFields(model, null, { mode: 'edit' }),
+        draft: { level: '' },
+        record: { id: 'b-1', level: 1 },
+      });
+    };
+    expect(clear(false)).toEqual({ values: {}, errors: { level: 'required' } });
+    expect(clear(true)).toEqual({ values: { level: null }, errors: {} });
+  });
 });

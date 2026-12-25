@@ -144,13 +144,13 @@ export class ContractLineItem extends SmrtObject {
   @foreignKey('TaxCode', { nullable: true })
   taxCodeId: string | null = null;
 
-  @field({ ui: { hidden: true } })
+  @field({ readonly: true, ui: { hidden: true } })
   taxCodeCode: string | null = null;
 
-  @field({ ui: { hidden: true } })
+  @field({ readonly: true, ui: { hidden: true } })
   taxCodeName: string | null = null;
 
-  @field({ ui: { hidden: true } })
+  @field({ readonly: true, ui: { hidden: true } })
   taxComponentsJson: string | null = null;
 
   get taxComponents(): ContractTaxComponentSnapshot[] {
@@ -180,11 +180,11 @@ export class ContractLineItem extends SmrtObject {
   }
 
   /** Exact sum of frozen component taxes, in integer minor units. */
-  @field({ ui: { format: 'money' } })
+  @field({ readonly: true, ui: { format: 'money' } })
   taxAmount = 0;
 
   /** Stable issue/freeze identity, independent of lifecycle updated_at. */
-  @field({ ui: { hidden: true } })
+  @field({ readonly: true, ui: { hidden: true } })
   moneySnapshotId = '';
 
   /**
@@ -198,6 +198,7 @@ export class ContractLineItem extends SmrtObject {
       "The line amount: net of discount, and including tax only when the document's prices include tax.",
     descriptionKey: 'commerce.fields.contractlineitem.amount.description',
     ui: { format: 'money' },
+    readonly: true,
   })
   amount: number = 0;
 

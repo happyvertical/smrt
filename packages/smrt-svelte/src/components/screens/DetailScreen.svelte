@@ -130,7 +130,7 @@ const heading = $derived.by(() => {
 });
 
 const formatContext = $derived({
-  currency: currency ?? recordCurrencyCode(definition, record),
+  currency: recordCurrencyCode(definition, record) ?? currency,
   locale,
   yes: t(M['ui.screens.yes']),
   no: t(M['ui.screens.no']),

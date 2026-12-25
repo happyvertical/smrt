@@ -1,4 +1,4 @@
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { getTestDatabase, prepareWriteInput } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
@@ -70,6 +70,17 @@ describe('orders and estimates saved from a form', () => {
       const saved = await contracts.get({ id: contract.id }, { cache: false });
       expect(saved?.totalAmount).toBe(8875);
     }));
+
+  it.each([
+    'amount',
+    'taxAmount',
+    'moneySnapshotId',
+    'taxComponentsJson',
+  ])('refuses a typed line %s, which is worked out, instead of dropping it', (name) => {
+    const model = '@happyvertical/smrt-commerce:ContractLineItem';
+    expect(() => prepareWriteInput(model, { unitPrice: 1 })).not.toThrow();
+    expect(() => prepareWriteInput(model, { [name]: '1' })).toThrow(name);
+  });
 
   it('stays a draft until it has a line, and says so', () =>
     inTenant(async () => {

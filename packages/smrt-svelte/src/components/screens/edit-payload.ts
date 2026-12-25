@@ -63,7 +63,8 @@ export function editPayload(input: EditPayloadInput): EditPayload {
       // A set choice cannot be emptied unless "none" is one of the choices.
       if (
         field.kind === 'select' &&
-        parsed.values[field.name] === '' &&
+        Object.hasOwn(parsed.values, field.name) &&
+        leavesModelDefault(field, parsed.values[field.name]) &&
         !isBlank(record[field.name]) &&
         !field.options?.includes('')
       ) {

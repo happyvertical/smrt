@@ -169,11 +169,20 @@ const header = $derived(
 );
 const hasItems = $derived(relations.some((r) => r.kind === 'items'));
 const currencyField = $derived(currencyCodeField(definition));
-/** The record's currency: the prop, else its own currency-code field. */
-const recordCurrency = $derived.by(() => {
-  if (currency) return currency;
-  return recordCurrencyCode(definition, record);
-});
+/** The record's own currency code, else the prop. */
+const recordCurrency = $derived(
+  recordCurrencyCode(definition, record) ?? currency,
+);
+/**
+ * The fields the totals may be read from. `lineAmountType` says whether lines
+ * include tax. A model that marks it internal still needs it read, or
+ * tax-inclusive lines look wrong beside a net subtotal.
+ */
+const totalsVisible = $derived(
+  definition.fields.lineAmountType?.ui?.hidden === true
+    ? [...viewFields, { name: 'lineAmountType' }]
+    : viewFields,
+);
 /** Derived fields of the edit form: the host's, else the totals under line items. */
 const formDerived = $derived(
   derivedFields ?? (hasItems ? totalsFields(roles) : []),
@@ -200,7 +209,7 @@ const widgetRegistry = untrack(() => {
       records: (options, ctx) =>
         loaders?.records?.(options, ctx) ?? { rows: [] },
       viewAllHref: (relation) => viewAllHref?.(relation),
-      totals: () => recordTotals(record, roles, viewFields),
+      totals: () => recordTotals(record, roles, totalsVisible),
       storedTotals: () => lineItemStoredTotals?.(),
       currency: () => recordCurrency,
     });
