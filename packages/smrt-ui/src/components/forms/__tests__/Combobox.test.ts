@@ -103,9 +103,7 @@ describe('Combobox native form value', () => {
       { source: 'agent' },
     );
     expect(data().getAll('sku')).toEqual(['']);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Apply valid changes' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Apply / }));
     expect(data().getAll('sku')).toEqual(['42']);
     expect(
       registry.get({ formId: 'order', controlId: 'sku' })?.state.value,
