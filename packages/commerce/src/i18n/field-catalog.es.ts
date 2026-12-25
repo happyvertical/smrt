@@ -602,6 +602,8 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'commerce.fields.Invoice.discountTotal.label': 'Total de descuentos',
   'commerce.fields.Invoice.sellerTaxRegistrationsJson.label':
     'Registros fiscales del vendedor (JSON)',
+  'commerce.fields.Invoice.sellerSnapshotJson.label':
+    'Datos del vendedor (JSON)',
   'commerce.fields.Invoice.partyTaxId.label': 'ID fiscal de la parte',
   'commerce.fields.Invoice.moneySnapshotId.label':
     'ID de instantánea monetaria',
@@ -621,6 +623,7 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'commerce.fields.Invoice.lastReminderAt.label': 'Último recordatorio',
   'commerce.fields.Invoice.notes.label': 'Notas',
   'commerce.fields.Invoice.customerNotes.label': 'Notas del cliente',
+  'commerce.fields.Invoice.paymentInstructions.label': 'Instrucciones de pago',
   'commerce.fields.Invoice.terms.label': 'Condiciones',
   'commerce.fields.InvoiceLineItem.invoiceId.label': 'Factura',
   'commerce.fields.InvoiceLineItem.creditedLineId.label': 'Línea acreditada',
@@ -786,6 +789,12 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
     'Ámbito de redondeo fiscal',
   'commerce.fields.TaxSettings.taxRegistrationsJson.label':
     'Registros fiscales (JSON)',
+  'commerce.fields.TaxSettings.sellerLegalName.label': 'Razón social',
+  'commerce.fields.TaxSettings.sellerAddress.label': 'Dirección de la empresa',
+  'commerce.fields.TaxSettings.sellerEmail.label': 'Correo de contacto',
+  'commerce.fields.TaxSettings.sellerPhone.label': 'Teléfono de contacto',
+  'commerce.fields.TaxSettings.sellerPaymentInstructions.label':
+    'Instrucciones de pago',
   'commerce.fields.TaxSummaryReport.periodFrom.label': 'Período desde',
   'commerce.fields.TaxSummaryReport.periodTo.label': 'Período hasta',
   'commerce.fields.TaxSummaryReport.currency.label': 'Moneda',

@@ -46,6 +46,11 @@ import {
   resolveLineTaxCode,
 } from './money.js';
 import {
+  normalizeSellerDetail,
+  resolveSellerSnapshot,
+  serializeSellerSnapshot,
+} from './seller-snapshot.js';
+import {
   lockTenantMoneyRuntime,
   withTenantMoneyRuntime,
 } from './tenant-money-barrier.js';
@@ -164,6 +169,8 @@ const FROZEN_INVOICE_FIELDS = [
   'lineAmountType',
   'taxRoundingScope',
   'sellerTaxRegistrationsJson',
+  'sellerSnapshotJson',
+  'paymentInstructions',
   'partyTaxId',
   'moneySnapshotId',
   'notes',
@@ -254,7 +261,8 @@ async function lockRuntimeSettings(
   return lockTenantMoneyRuntime(db, tenantId);
 }
 
-function isFrozen(invoice: Invoice): boolean {
+/** @internal Whether an invoice was issued, so its stored facts are fixed. */
+export function isFrozen(invoice: Invoice): boolean {
   return (
     invoice.status !== InvoiceStatus.DRAFT ||
     !!invoice.arJournalId ||
@@ -1372,6 +1380,23 @@ export async function getInvoiceMoneyFacts(
   );
 }
 
+/** Drop a caller-supplied snapshot; only {@link stampSellerDetails} sets one. */
+function resetUnissuedSellerDetails(invoice: Invoice): void {
+  invoice.sellerSnapshotJson = '';
+  invoice.paymentInstructions = normalizeSellerDetail(
+    'paymentInstructions',
+    invoice.paymentInstructions,
+  );
+}
+
+/** Freeze the tenant's seller details and tax numbers on an issuing invoice. */
+function stampSellerDetails(invoice: Invoice, settings: TaxSettings): void {
+  invoice.sellerTaxRegistrations = structuredClone(settings.taxRegistrations);
+  invoice.sellerSnapshotJson = serializeSellerSnapshot(
+    resolveSellerSnapshot(settings, invoice.paymentInstructions),
+  );
+}
+
 /** Persist an invoice and recompute its complete money aggregate. */
 export async function saveInvoice(
   input: Invoice,
@@ -1494,6 +1519,7 @@ export async function saveInvoice(
           invoice.discountTotal = 0;
           invoice.taxAmount = invoice.providerTaxAmount;
           invoice.totalAmount = invoice.providerTaxAmount;
+          resetUnissuedSellerDetails(invoice);
           if (invoice.status !== InvoiceStatus.DRAFT || invoice.arJournalId) {
             await assertContractScheduleInvoiceFreeze(tx, invoice);
             const customers = await CustomerCollection.create({ db: tx });
@@ -1504,9 +1530,7 @@ export async function saveInvoice(
                 )
               : null;
             invoice.moneySnapshotId = crypto.randomUUID();
-            invoice.sellerTaxRegistrations = structuredClone(
-              settings.taxRegistrations,
-            );
+            stampSellerDetails(invoice, settings);
             invoice.partyTaxId = customer?.taxId ?? '';
           }
           return invoice.saveDerived(DOCUMENT_MONEY_WRITE, options);
@@ -1598,6 +1622,7 @@ export async function saveInvoice(
           ? locked.invoice.moneySnapshotId || crypto.randomUUID()
           : '';
         await recomputeInvoiceAggregate(tx, invoice, settings, snapshotId);
+        resetUnissuedSellerDetails(invoice);
         if (freezing) {
           const sourceLines = await (
             await InvoiceLineItemCollection.create({ db: tx })
@@ -1609,9 +1634,7 @@ export async function saveInvoice(
           const customer = invoice.customerId
             ? await customers.get({ id: invoice.customerId }, { cache: false })
             : null;
-          invoice.sellerTaxRegistrations = structuredClone(
-            settings.taxRegistrations,
-          );
+          stampSellerDetails(invoice, settings);
           invoice.partyTaxId = customer?.taxId ?? '';
           invoice.moneySnapshotId = snapshotId;
         }

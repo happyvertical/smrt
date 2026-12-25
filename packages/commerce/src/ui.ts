@@ -301,6 +301,30 @@ export const COMMERCE_UI_SLOTS: Record<string, ModuleUISlot> = {
     order: 23,
     propsInterface: 'InvoiceTotalsProps',
   },
+  'invoice-document': {
+    id: 'invoice-document',
+    label: 'Printable Invoice',
+    labelKey: 'commerce.metadata.printable_invoice',
+    description: 'Invoice or credit note laid out for A4 or Letter paper',
+    descriptionKey:
+      'commerce.metadata.invoice_or_credit_note_laid_out_for_a4_or_letter_paper',
+    icon: 'printer',
+    category: 'display',
+    order: 23,
+    propsInterface: 'InvoiceDocumentProps',
+  },
+  'seller-identity-form': {
+    id: 'seller-identity-form',
+    label: 'Business Details Form',
+    labelKey: 'commerce.metadata.business_details_form',
+    description: 'Seller details and payment instructions printed on invoices',
+    descriptionKey:
+      'commerce.metadata.seller_details_and_payment_instructions_printed_on_invoices',
+    icon: 'building',
+    category: 'form',
+    order: 23,
+    propsInterface: 'SellerIdentityFormProps',
+  },
   'invoice-actions': {
     id: 'invoice-actions',
     label: 'Invoice Actions',
