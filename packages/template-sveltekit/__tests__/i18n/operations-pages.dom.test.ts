@@ -260,6 +260,20 @@ it('operation: a draft opens filled in, tied to its sale, and keeps a product th
   expect(target.querySelector('a[href="/m/commerce/Order?record=sale-1"]')?.textContent).toContain('View sale');
 });
 
+it('operation: a product being taken off the sale no longer has to be filled in', async () => {
+  // Its product can no longer be named, so the draft opens with that box empty.
+  const { 'lines.skuId': _bread, ...selected } = change.record.selected;
+  await render('operation', { ...change, record: { ...change.record, values: { contractId: 'sale-1' }, selected } });
+  const first = target.querySelector('fieldset')!;
+  expect(first.querySelector('select')!.required).toBe(true);
+  first.querySelector<HTMLInputElement>('input[name="remove.0"]')!.click();
+  await tick();
+  expect(first.querySelector('select')!.required).toBe(false);
+  first.querySelector<HTMLInputElement>('input[name="remove.0"]')!.click();
+  await tick();
+  expect(first.querySelector('select')!.required).toBe(true);
+});
+
 it('operation: a change with no products left says what to do; a saved one leads on to the same sale', async () => {
   await render('operation', change, { values: change.record.values, selected: change.record.selected, operationId: 'op-1', message: '', emptyList: true });
   expect(target.querySelector('[role="alert"]')?.textContent).toContain('cancel the draft instead');

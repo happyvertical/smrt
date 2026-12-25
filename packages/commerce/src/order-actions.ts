@@ -763,6 +763,7 @@ export async function changeStockRecipeDraft(
               invalid(
                 'This sale has a line with no product, so it cannot be changed here. Cancel it and make a new one',
               );
+            await assertSaleStandsAlone(db, tenantId, base.contractId);
             const party = await draftParty(db, tenantId, { customerId });
             const previous = {
               customerId: order.customerId,
@@ -873,6 +874,7 @@ export async function cancelStockRecipeDraft(
       withLockedContract(tx, base.tenantId, base.contractId, async (order) => {
         if (!(order instanceof Order) || order.status !== ContractStatus.DRAFT)
           invalid(NOT_A_DRAFT);
+        await assertSaleStandsAlone(tx, base.tenantId, base.contractId);
         order.status = ContractStatus.CANCELLED;
         await order.save();
         return { receipt: { ...base, kind: 'market-order-cancel' } };
@@ -881,7 +883,7 @@ export async function cancelStockRecipeDraft(
   );
 }
 
-/** Work recorded after posting has to be undone first, or it would be orphaned. */
+/** Money and deliveries linked to a sale come undone first, or are orphaned. */
 async function assertSaleStandsAlone(
   db: DatabaseInterface,
   tenantId: string,
@@ -954,7 +956,8 @@ export async function reversePostedSale(
           invalid(
             'This sale took stock from a different location. Choose that location in Recording settings, then undo the sale',
           );
-        if (base.effectiveAt < posted.effectiveAt)
+        // A form names only a day, so the sale's own day is never too early.
+        if (base.effectiveAt.slice(0, 10) < posted.effectiveAt.slice(0, 10))
           invalid('A sale cannot be undone before the day it was posted');
         await assertSaleStandsAlone(tx, base.tenantId, base.contractId);
         order.status = ContractStatus.CANCELLED;
@@ -962,6 +965,11 @@ export async function reversePostedSale(
         return {
           receipt: {
             ...base,
+            // Stock never comes back before it left.
+            effectiveAt:
+              base.effectiveAt < posted.effectiveAt
+                ? posted.effectiveAt
+                : base.effectiveAt,
             kind: 'sale-reverse',
             saleActionId: posted.id,
             lines: posted.lines,

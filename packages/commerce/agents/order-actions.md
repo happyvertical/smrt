@@ -107,8 +107,10 @@ Changing an accepted request under the same operation ID returns a conflict.
 
 A reversal ignores today's units and hidden products: it returns what was
 issued. It refuses another stock location, a date before posting, and a live
-invoice, payment or delivery. Posted orders, their lines and stock movements
-are never edited or deleted.
+invoice, payment or delivery. Changing or cancelling a draft refuses the same
+linked records, since a deposit can be taken before posting. On the day of
+posting, the undo is stamped no earlier than the sale. Posted orders, their
+lines and stock movements are never edited or deleted.
 
 A hidden SKU (`active: false`) keeps its approved unit, so binding validation
 accepts it; otherwise hiding one product would pause recording. Only new draft

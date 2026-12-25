@@ -417,6 +417,86 @@ describe('Correcting market sales', () => {
     expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
   });
 
+  it('keeps a draft as it is while money or a delivery is linked to it', async () => {
+    const bread = await product('Bread');
+    const buyer = await customer();
+    const contractId = await draft(bread, buyer);
+    const change = {
+      contractId,
+      customerId: await customer(),
+      currency: 'USD',
+      lines: [{ skuId: bread, quantity: 1, unitPrice: 300 }],
+    };
+    const refused = async (message: string) => {
+      for (const [name, input] of [
+        ['cancelDraftOrder', { contractId }],
+        ['changeDraftOrder', change],
+      ] as const)
+        await expect(invoke(name, input)).rejects.toMatchObject({
+          code: 'invalid',
+          message: expect.stringContaining(message),
+        });
+      expect(await order(contractId)).toMatchObject({
+        status: ContractStatus.DRAFT,
+        customerId: buyer,
+        currency: 'CAD',
+      });
+    };
+    // A deposit may be taken before the sale is posted.
+    const deposit = await (await PaymentCollection.create({ db })).create({
+      contractId,
+      customerId: buyer,
+      amount: 100,
+      currency: 'CAD',
+      status: PaymentStatus.PENDING,
+    });
+    await refused('has a payment');
+    deposit.status = PaymentStatus.CANCELLED;
+    await deposit.save();
+
+    const invoice = await (await InvoiceCollection.create({ db })).create({
+      contractId,
+      customerId: buyer,
+      invoiceNumber: 'INV-1',
+      currency: 'CAD',
+    });
+    await refused('has an invoice');
+    invoice.status = InvoiceStatus.CANCELLED;
+    await invoice.save();
+
+    const delivery = await (await FulfillmentCollection.create({ db })).create({
+      contractId,
+      fulfillmentType: FulfillmentType.SHIPMENT,
+      status: FulfillmentStatus.PENDING,
+    });
+    await refused('has a delivery');
+    delivery.status = FulfillmentStatus.CANCELLED;
+    await delivery.save();
+
+    await invoke('changeDraftOrder', change);
+    await invoke('cancelDraftOrder', { contractId });
+    expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
+  });
+
+  it('undoes a sale on the day it was posted, whatever the time of day', async () => {
+    const contractId = await draft(await product('Bread'), await customer());
+    await invoke('postMarketSale', { contractId });
+    // A form sends a day only; the sale was posted that afternoon.
+    const undo = {
+      contractId,
+      operationId: 'undo-today',
+      effectiveAt: '2026-12-14T00:00:00.000Z',
+    };
+    const undone = await invoke('reverseMarketSale', undo);
+    expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
+    // Its stock never comes back before it left.
+    expect(effects[1]).toMatchObject({ action: 'receive', effectiveAt });
+    expect(await invoke('reverseMarketSale', undo)).toEqual({
+      ...undone,
+      replayed: true,
+    });
+  });
+
   it('holds a product code only while a draft order still relies on it', async () => {
     const bread = await product('Bread');
     const reason = () =>
