@@ -584,15 +584,16 @@ export function createWorkbookApply(
   /** Read what the app holds, with the authority of the import itself. */
   async function appState(
     scope: WorkbookWriteScope,
-    repository: ReturnType<typeof store>,
+    repository?: ReturnType<typeof store>,
   ): Promise<AppState> {
     const records = await scope.records();
     const evidence = new WorkbookEvidence();
     const imports: string[] = [];
-    for await (const applied of repository.appliedEvidence()) {
-      evidence.add(applied);
-      imports.push(applied.proposalId);
-    }
+    if (repository)
+      for await (const applied of repository.appliedEvidence()) {
+        evidence.add(applied);
+        imports.push(applied.proposalId);
+      }
     const { products, locations, balances } = records;
     return {
       records,
@@ -703,16 +704,26 @@ export function createWorkbookApply(
     };
     let state = emptyAppState();
     let allowed = false;
+    try {
+      state = await appState(
+        await owner.authority(owner.database, intended),
+        repository,
+      );
+      allowed = true;
+    } catch (error) {
+      if (!isAuthorityUnavailable(error)) throw error;
+    }
     // An app that lacks a feature for these rows can still name its products,
-    // so the review says what is missing and not that a code is unknown.
-    for (const needs of [intended, { opening: false, history: false }])
+    // so the review says what is missing and not that a code is unknown. A
+    // denied permission reveals nothing, and earlier imports are never read.
+    if (!allowed && (await owner.missing(intended)).length)
       try {
         state = await appState(
-          await owner.authority(owner.database, needs),
-          repository,
+          await owner.authority(owner.database, {
+            opening: false,
+            history: false,
+          }),
         );
-        allowed = needs === intended;
-        break;
       } catch (error) {
         if (!isAuthorityUnavailable(error)) throw error;
       }
