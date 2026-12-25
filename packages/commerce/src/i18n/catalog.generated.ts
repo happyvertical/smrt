@@ -566,10 +566,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'A reference note, such as a check number.',
     },
     {
+      key: 'commerce.fields.payment.reversalreason.description',
+      locale: 'en',
+      template: 'Why this payment was reversed.',
+    },
+    {
+      key: 'commerce.fields.payment.reversedat.description',
+      locale: 'en',
+      template: 'When this payment was reversed, if it was.',
+    },
+    {
       key: 'commerce.fields.payment.status.description',
       locale: 'en',
       template:
-        'Whether the payment is pending, completed, failed or refunded.',
+        'Whether the payment is pending, completed, failed, refunded or reversed.',
     },
     {
       key: 'commerce.fields.paymentallocation.allocatedat.description',
@@ -595,6 +605,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.fields.paymentallocation.paymentid.description',
       locale: 'en',
       template: 'The payment being applied.',
+    },
+    {
+      key: 'commerce.fields.paymentallocation.reversedat.description',
+      locale: 'en',
+      template:
+        'When the payment was reversed. A reversed row counts for nothing.',
     },
     {
       key: 'commerce.fields.purchasecontract.vendorid.description',
