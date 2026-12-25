@@ -96,17 +96,19 @@ export async function recordInvoiceSent(
   invoiceId: string,
 ): Promise<InvoiceBalance> {
   return withTenant({ tenantId }, async () => {
-    const invoice = await loadInvoice(db, tenantId, invoiceId);
-    if (invoice.status === InvoiceStatus.DRAFT) {
-      if (invoice.totalAmount <= 0)
-        throw refuse('Add at least one line before you send this invoice.');
-      invoice.markSent();
-      await invoice.save();
-    } else if (
-      invoice.status === InvoiceStatus.CANCELLED ||
-      invoice.status === InvoiceStatus.WRITTEN_OFF
-    )
-      throw conflict('This invoice is closed, so it cannot be sent.');
+    await withTenantMoneyRuntime(db, tenantId, async ({ db: tx }) => {
+      const invoice = await loadInvoice(tx, tenantId, invoiceId);
+      if (invoice.status === InvoiceStatus.DRAFT) {
+        if (invoice.totalAmount <= 0)
+          throw refuse('Add at least one line before you send this invoice.');
+        invoice.markSent();
+        await invoice.save();
+      } else if (
+        invoice.status === InvoiceStatus.CANCELLED ||
+        invoice.status === InvoiceStatus.WRITTEN_OFF
+      )
+        throw conflict('This invoice is closed, so it cannot be sent.');
+    });
     await postInvoiceRevenueToSettlementChart(db, tenantId, invoiceId);
     return balanceOf(await loadInvoice(db, tenantId, invoiceId));
   });
