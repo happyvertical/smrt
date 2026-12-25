@@ -61,7 +61,7 @@ export function draftLineStock(
     if (!approvedUnit)
       throw new MoneyValidationError(
         'INVALID_MONEY_INPUT',
-        'The selected SKU is not approved for this draft',
+        'A product on this order has no unit in your recording settings. Set the unit there, or choose another product',
       );
     return { unit: approvedUnit };
   }

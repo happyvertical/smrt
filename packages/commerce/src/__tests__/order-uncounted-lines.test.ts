@@ -20,6 +20,7 @@ import {
   type CommerceRecipeStockScope,
   issueStockedPurchaseOrder,
   postMarketSale,
+  reverseMarketSale,
   shipWarehouseFulfillment,
 } from '../order-stock-recipes.js';
 import {
@@ -281,6 +282,151 @@ describe(`Commerce sales with lines whose stock is not counted (${databaseType})
     );
     expect(replay).toEqual({ ...posted, replayed: true });
     expect(effects).toHaveLength(1);
+  });
+
+  it('undoes a mixed sale and puts back only the stock it took', async () => {
+    const pads = await catalogItem('Brake pads');
+    const tuneUp = await catalogItem('Tune-up', false);
+    const sale = new Order({
+      db,
+      customerId: await customerId(),
+      currency: 'CAD',
+    });
+    await sale.initialize();
+    await sale.save();
+    const lines = await ContractLineItemCollection.create({ db });
+    await lines.create({
+      contractId: sale.id,
+      productId: pads.productId,
+      sku: pads.code,
+      skuId: pads.skuId,
+      description: 'Brake pads',
+      unit: 'each',
+      quantity: 2,
+      unitPrice: 1500,
+    });
+    // Labour: a product whose stock is not counted.
+    await lines.create({
+      contractId: sale.id,
+      productId: tuneUp.productId,
+      sku: tuneUp.code,
+      skuId: tuneUp.skuId,
+      description: 'Tune-up',
+      unit: '',
+      quantity: 1,
+      unitPrice: 6000,
+    });
+    // A fee that names no product at all.
+    await lines.create({
+      contractId: sale.id,
+      description: 'Delivery fee',
+      quantity: 1,
+      unitPrice: 800,
+    });
+    const contractId = sale.id ?? '';
+    const binding = {
+      id: 'approved-provider',
+      locationId: 'shop',
+      skuUnits: { [pads.skuId]: 'each' },
+    };
+    const effects: Effect[] = [];
+    const posted = await stockTransaction(effects, (scope) =>
+      postMarketSale(scope, principal, binding, {
+        contractId,
+        operationId: 'post-to-undo',
+        effectiveAt,
+      }),
+    );
+    expect(posted.receipt).toMatchObject({
+      lines: [{ skuId: pads.skuId, quantity: 2 }],
+      unlinkedLineCount: 2,
+    });
+    expect(effects).toEqual([{ action: 'issue', skuId: pads.skuId, qty: 2 }]);
+
+    // The marker changing later does not change what the sale took.
+    await setStockCounted(tuneUp.productId, true);
+    const undo = { contractId, operationId: 'undo-mixed', effectiveAt };
+    const undone = await stockTransaction(effects, (scope) =>
+      reverseMarketSale(scope, principal, binding, undo),
+    );
+    expect(undone).toMatchObject({
+      replayed: false,
+      receipt: {
+        kind: 'sale-reverse',
+        saleActionId: posted.receipt.id,
+        lines: [{ skuId: pads.skuId, quantity: 2 }],
+      },
+    });
+    // Only the brake pads go back: nothing for the labour or the fee.
+    expect(effects).toEqual([
+      { action: 'issue', skuId: pads.skuId, qty: 2 },
+      { action: 'receive', skuId: pads.skuId, qty: 2 },
+    ]);
+    // The sale keeps every line and its amount; only its status changes.
+    expect(await order(contractId)).toMatchObject({
+      status: ContractStatus.CANCELLED,
+      subtotal: 9800,
+      taxAmount: 490,
+      totalAmount: 10290,
+    });
+    expect(await lines.list({ where: { contractId } })).toHaveLength(3);
+
+    const again = await stockTransaction(effects, (scope) =>
+      reverseMarketSale(scope, principal, binding, undo),
+    );
+    expect(again).toEqual({ ...undone, replayed: true });
+    expect(effects).toHaveLength(2);
+  });
+
+  it('changes and cancels a draft that carries a service, without touching stock', async () => {
+    const pads = await catalogItem('Brake pads');
+    const tuneUp = await catalogItem('Tune-up', false);
+    const { surface: market, effects } = await surface(
+      'commerce.market-stock',
+      { [pads.skuId]: 'each' },
+    );
+    const buyer = await customerId();
+    const draft = (await market.invoke('createDraftOrder', context, {
+      customerId: buyer,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'draft-to-change',
+      lines: [
+        { skuId: pads.skuId, quantity: 2, unitPrice: 1500 },
+        { skuId: tuneUp.skuId, quantity: 1, unitPrice: 6000 },
+      ],
+    })) as { receipt: { contractId: string } };
+    const { contractId } = draft.receipt;
+
+    const changed = await market.invoke('changeDraftOrder', context, {
+      contractId,
+      customerId: buyer,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'change-draft',
+      lines: [
+        { skuId: pads.skuId, quantity: 1, unitPrice: 1500 },
+        { skuId: tuneUp.skuId, quantity: 2, unitPrice: 6000 },
+      ],
+    });
+    expect(changed).toMatchObject({
+      receipt: {
+        subtotal: 13500,
+        taxAmount: 675,
+        totalAmount: 14175,
+        lines: [
+          { skuId: pads.skuId, unit: 'each', quantity: 1 },
+          { skuId: tuneUp.skuId, unit: '', stockCounted: false, quantity: 2 },
+        ],
+      },
+    });
+    await market.invoke('cancelDraftOrder', context, {
+      contractId,
+      effectiveAt,
+      operationId: 'cancel-draft',
+    });
+    expect((await order(contractId)).status).toBe(ContractStatus.CANCELLED);
+    expect(effects).toEqual([]);
   });
 
   it('refuses the whole sale when the counted line is short of stock, then posts it once stock is there', async () => {

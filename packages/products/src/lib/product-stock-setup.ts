@@ -13,12 +13,35 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { ProductCollection } from './collections/ProductCollection.js';
 import { SkuCollection } from './collections/SkuCollection.js';
+import {
+  businessText,
+  type ProductCodeGuard,
+  productCorrectionOperations,
+  runProductCorrection,
+} from './product-stock-corrections.js';
 import { SimpleProductsRecipe } from './recipes.js';
+
+const offered = SimpleProductsRecipe.relationships.offers[0].operations;
 
 export const productStockSetupOperation = {
   recipeId: SimpleProductsRecipe.id,
-  operation:
-    SimpleProductsRecipe.relationships.offers[0].operations.setupStockProduct,
+  operation: offered.setupStockProduct,
+} as const;
+
+/** Changes to an existing product, each approved like the setup write. */
+export const productStockCorrectionOperations = [
+  {
+    recipeId: SimpleProductsRecipe.id,
+    operation: offered.correctStockProduct,
+  },
+  { recipeId: SimpleProductsRecipe.id, operation: offered.hideStockProduct },
+  { recipeId: SimpleProductsRecipe.id, operation: offered.showStockProduct },
+] as const;
+
+const stockItem = {
+  label: 'Product',
+  widget: 'reference',
+  model: '@happyvertical/smrt-products:Sku',
 } as const;
 
 /** Storage needed by this setup write, independently of generated CRUD exposure. */
@@ -48,6 +71,36 @@ export const productStockForms = [
         },
       },
     },
+  },
+  {
+    ...productStockCorrectionOperations[0],
+    title: 'Change product',
+    consequence:
+      'Correct the name or code. Sales already recorded keep the name they were made with.',
+    success: 'Product changed.',
+    record: 'skuId',
+    fields: {
+      skuId: stockItem,
+      name: { label: 'Product name', from: 'name' },
+      skuCode: { label: 'SKU code', from: 'code' },
+    },
+  },
+  {
+    ...productStockCorrectionOperations[1],
+    title: 'Hide product',
+    consequence:
+      'Take this product off your lists and out of new sales. Its sales and stock history stay, and you can show it again.',
+    success: 'Product hidden.',
+    record: 'skuId',
+    fields: { skuId: stockItem },
+  },
+  {
+    ...productStockCorrectionOperations[2],
+    title: 'Show product again',
+    consequence: 'Put this product back on your lists and in new sales.',
+    success: 'Product shown again.',
+    record: 'skuId',
+    fields: { skuId: stockItem },
   },
 ] as const;
 
@@ -87,12 +140,6 @@ interface SetupResult {
 }
 
 const namespace = 'products.simple.setup-stock-product';
-
-function businessText(value: unknown, maxLength: number): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const text = value.trim();
-  return text.length <= maxLength && !/\p{Cc}/u.test(text) ? text : undefined;
-}
 
 async function makeIdentity(
   tenantId: string,
@@ -180,6 +227,10 @@ async function writeStockProduct(
 
   const products = await ProductCollection.create({ db: transaction });
   const skus = await SkuCollection.create({ db: transaction });
+  const [taken] = await skus.list({
+    where: { code: proposed.skuCode, tenantId },
+    limit: 1,
+  });
   const prior = await products.get(
     { id: proposed.productId, tenantId },
     { cache: false },
@@ -189,13 +240,12 @@ async function writeStockProduct(
       'conflict',
       'This operation already identifies a product.',
     );
-  if (
-    (await skus.list({ where: { code: proposed.skuCode, tenantId }, limit: 1 }))
-      .length
-  )
+  if (taken)
     throw new OperationError(
       'conflict',
-      'The SKU code is already used in this catalog.',
+      taken.active
+        ? 'The SKU code is already used in this catalog.'
+        : 'A hidden product already uses this SKU code. Show that product again, or use another code.',
     );
 
   const product = await products.create({
@@ -317,24 +367,31 @@ async function setupStockProduct(
   }
 }
 
-/** Mount the separately approved first-use catalog operation. */
-export function productStockRecipeSurface(): RecipeSurfaceDefinition {
+const operations = [setupOperation, ...productCorrectionOperations];
+
+/** Mount the separately approved catalog operations. */
+export function productStockRecipeSurface(
+  options: {
+    /** Refuse a code change while other work still relies on the old code. */
+    codeGuard?: ProductCodeGuard;
+  } = {},
+): RecipeSurfaceDefinition {
   return {
     recipeId: productStockSetupOperation.recipeId,
-    operations: [setupOperation],
-    permissions: [
-      {
-        slug: setupOperation.permission,
-        category: 'products',
-        name: 'Add stock product',
-        description: setupOperation.description,
-      },
-    ],
+    operations,
+    permissions: operations.map(({ name, permission, description }) => ({
+      slug: permission,
+      category: 'products',
+      name:
+        productStockForms.find(({ operation }) => operation === name)?.title ??
+        description,
+      description,
+    })),
     async create(host, hooks) {
       return createOperationSurface<string>({
         ...hooks,
-        operations: [setupOperation],
-        async run(_name, { tenantId, actor }, input) {
+        operations,
+        async run(name, { tenantId, actor }, input) {
           const active = getCurrentTenant();
           if (
             actor.type !== 'user' ||
@@ -347,14 +404,20 @@ export function productStockRecipeSurface(): RecipeSurfaceDefinition {
               'Product setup needs a permitted owner.',
             );
 
-          return withTenant({ tenantId, userId: actor.id }, async () => ({
-            ...(await setupStockProduct(
-              (await host.database()) as DatabaseConfig,
-              tenantId,
-              actor.id,
-              input,
-            )),
-          }));
+          return withTenant({ tenantId, userId: actor.id }, async () => {
+            const database = (await host.database()) as DatabaseConfig;
+            return {
+              ...(name === setupOperation.name
+                ? await setupStockProduct(database, tenantId, actor.id, input)
+                : await runProductCorrection(name, {
+                    database,
+                    tenantId,
+                    actorId: actor.id,
+                    input,
+                    codeGuard: options.codeGuard,
+                  })),
+            };
+          });
         },
       });
     },
