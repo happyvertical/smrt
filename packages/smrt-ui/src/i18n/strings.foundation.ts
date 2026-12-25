@@ -118,7 +118,9 @@ export const foundationMessages = defineMessages({
   'ui.sortable_header.desc': 'Sort by {label}, descending',
   'ui.staged_control_review.custom_provenance':
     '{proposedBy} {actor} · {stagedAt} {date}',
-  'ui.staged_control_review.provenance': 'Proposed by {actor} · staged {date}',
+  'ui.staged_control_review.provenance': 'Proposed by {actor} · {date}',
+  'ui.staged_control_review.provenance_compact': 'Proposed by {actor}',
+  'ui.staged_control_review.agent_actor': 'an AI assistant',
   'ui.staged_control_review.edit_field': 'Edit proposed value for {field}',
   'ui.staged_control_review.apply_field': 'Apply {field}',
   'ui.staged_control_review.discard_field': 'Discard {field}',

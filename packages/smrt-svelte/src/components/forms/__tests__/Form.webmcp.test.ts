@@ -371,7 +371,7 @@ describe('Form WebMCP staged-edit intent', () => {
     expect(age?.state.staged).toMatchObject({ value: null, valid: true });
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
     expect(screen.getByRole('spinbutton', { name: 'Age' })).toHaveValue(null);
     expect(numberChanged).toHaveBeenLastCalledWith(null);
@@ -401,7 +401,7 @@ describe('Form WebMCP staged-edit intent', () => {
     await registered.at(-1)?.execute({ fullname: 'Ada Lovelace' });
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
 
     await waitFor(() =>
@@ -439,9 +439,7 @@ describe('Form WebMCP staged-edit intent', () => {
       expect(input).toHaveAttribute('data-smrt-staged', 'true'),
     );
 
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Discard valid changes' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Discard / }));
     await waitFor(() => expect(input).not.toHaveAttribute('data-smrt-staged'));
     expect(input).toHaveFocus();
   });
@@ -1042,7 +1040,7 @@ describe('Form WebMCP staged-edit intent', () => {
     expect(JSON.stringify(staged)).toBe('{"value":12,"unit":"ft"}');
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
     await waitFor(() =>
       expect(measurementChanged).toHaveBeenLastCalledWith({
@@ -1099,7 +1097,7 @@ describe('Form WebMCP staged-edit intent', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Phone' })).toHaveValue(
@@ -1494,7 +1492,7 @@ describe('Form WebMCP staged-edit intent', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Discard valid changes' }),
+      await screen.findByRole('button', { name: /^Discard / }),
     );
 
     await waitFor(() =>
@@ -1526,7 +1524,7 @@ describe('Form WebMCP staged-edit intent', () => {
     await tick();
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Discard valid changes' }),
+      await screen.findByRole('button', { name: /^Discard / }),
     );
 
     await waitFor(() =>
