@@ -390,7 +390,10 @@ with individual `inventory.stock.*` permissions. It is a core
 a host finds it in the manifest and calls it with its own
 `RecipeSurfaceFactoryHost`. The host's
 `resolveActorProfileId(context, database)` resolves a trusted Profile ID for
-the authenticated principal and active tenant. The command schemas take canonical package IDs and accept business source
+the authenticated principal and active tenant. A host with no Profile for the
+caller answers `null` and the movement is written with no `actorProfileId`; a
+host that wants every movement attributed throws an `OperationError` from the
+resolver and nothing is written. The command schemas take canonical package IDs and accept business source
 attribution, effective time, reason, and note.
 
 `postIssue` deducts available stock immediately. `postReservation` holds

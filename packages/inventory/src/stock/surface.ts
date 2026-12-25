@@ -43,7 +43,10 @@ export type InventoryStockRecipeOptions = RecipeSurfaceFactoryHost;
 /**
  * What the stock surface needs from its host: the trusted caller's Profile id
  * (`resolveActorProfileId`; no id in the payload is used) and, for a composed
- * participant, `requireTransaction`.
+ * participant, `requireTransaction`. A host with no Profile for the caller
+ * answers null and the movement is written with none; a host that wants every
+ * movement attributed throws an `OperationError` from the resolver, and
+ * nothing is written.
  */
 export interface InventoryStockSurfaceOptions
   extends RecipeSurfaceFactoryHost,
@@ -101,13 +104,11 @@ export function createInventoryStockSurface(
             'The host did not supply an active stock transaction.',
           );
         }
-        const actorProfileId = await options.resolveActorProfileId(context, db);
-        if (!actorProfileId?.trim()) {
-          throw new OperationError(
-            'forbidden',
-            'The stock operation requires an attributed profile.',
-          );
-        }
+        // The host's answer, never the payload's. None is a movement with no
+        // Profile on it (the host has no Profile for this caller); a host
+        // that wants every movement attributed throws here instead.
+        const resolved = await options.resolveActorProfileId(context, db);
+        const actorProfileId = resolved?.trim() ? resolved : null;
         const stock = await createStockService({ db });
         const posting = { ...input, actorProfileId };
         try {

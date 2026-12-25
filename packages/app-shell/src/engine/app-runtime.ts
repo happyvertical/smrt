@@ -3367,9 +3367,11 @@ export class AppRuntime {
     if (typeof factory !== 'function')
       throw new Error(`${recipe.package.name} does not export ${exportName}`);
     const surface = factory({
-      // The engine keeps users, not a people record for each of them: a write
-      // is attributed to the caller's user id, taken from the trusted caller.
-      resolveActorProfileId: (context) => context.actor.id,
+      // The engine keeps users, not a Profile row for each of them, and a
+      // user id is never a Profile id: the answer is none. `packageOperation`
+      // lets only a signed-in user this far, so none here means a person
+      // with no Profile row, never nobody.
+      resolveActorProfileId: () => null,
       // Every operation runs on its own open transaction (below).
       requireTransaction: true,
     });

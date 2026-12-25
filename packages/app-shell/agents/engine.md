@@ -144,9 +144,10 @@ for that package.
   on (never a guest); the runtime needs a signed-in user who is the owner or
   holds the operation's `permission`; an unknown operation answers like a
   refused one. The worker imports the recipe's `operationSurface` export, calls
-  it with the engine's `RecipeSurfaceFactoryHost` (the acting profile is the
-  caller's user id: the engine keeps users, not a people record each;
-  `requireTransaction: true`), and invokes the operation through core's
+  it with the engine's `RecipeSurfaceFactoryHost` (the acting profile is
+  none: the engine keeps users, not a Profile row for each, and a user id is
+  never put in a profile field; only a signed-in user gets this far, so none
+  means a person with no Profile row; `requireTransaction: true`), and invokes the operation through core's
   `createOperationSurface` with a `permit` that re-checks tenant, caller and
   permission. Everything it writes is one transaction (`tx`), under the write
   lock and the app's row caps (`checkGrowth`), in the app's tenant. A

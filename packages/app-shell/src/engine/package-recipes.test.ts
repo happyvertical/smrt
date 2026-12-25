@@ -20,6 +20,11 @@ import {
 } from './index.ts';
 import { slugFor } from './permissions.ts';
 import { onPglite } from './pglite-env.ts';
+import {
+  type EnginePrincipal,
+  mintSystemPrincipal,
+  OWNER_SLUG,
+} from './principal.ts';
 import { RECIPES } from './recipe-catalog.ts';
 import { bundledWorkerUrl } from './worker-select.ts';
 
@@ -163,8 +168,9 @@ describe.skipIf(packed)('an app with a package turned on', () => {
     expect(Number((await level(skuId))?.qty)).toBe(5);
     const movements = await host.list(owner(), 'StockMovement');
     expect(movements).toHaveLength(1);
-    // Attributed to the caller the engine trusted, never to the payload.
-    expect(movements[0].actorProfileId).toBe(OWNER_ID);
+    // The engine has no Profile row for a user, and never passes a user id
+    // off as one: the movement carries none, whatever the payload says.
+    expect(movements[0].actorProfileId).toBeNull();
 
     // The same request again is the package's own replay: nothing is added.
     await expect(
@@ -361,6 +367,38 @@ describe.skipIf(packed)('an app with a package turned on', () => {
       host.packageOperation(owner(), 'products.ingredients', 'anything', {}),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     expect(Number((await level(skuId))?.qty)).toBe(before);
+  });
+
+  it('asks the package for nobody: a caller who is not a signed-in person is refused first', async () => {
+    const input = { operationId: randomUUID(), skuId, locationId, qty: 1 };
+    const before = (await host.list(owner(), 'StockMovement')).length;
+    const post = (who: unknown) =>
+      host.packageOperation(
+        who as EnginePrincipal,
+        STOCK,
+        'postReceipt',
+        input,
+      );
+    // No caller at all, something that only looks like one, and the engine's
+    // own system principal: none of them is a person.
+    await expect(post(undefined)).rejects.toThrow();
+    await expect(
+      post({
+        kind: 'user',
+        tenantId: TENANT,
+        userId: OWNER_ID,
+        authenticated: true,
+        permissions: [OWNER_SLUG],
+        allowCrossTenant: false,
+        superAdminBypass: false,
+      }),
+    ).rejects.toThrow();
+    await expect(post(mintSystemPrincipal(TENANT))).rejects.toThrow();
+    // A user principal cannot even be made without a user id.
+    expect(() =>
+      enginePrincipal({ kind: 'user', tenantId: TENANT, userId: null }),
+    ).toThrow(/needs a userId/);
+    expect(await host.list(owner(), 'StockMovement')).toHaveLength(before);
   });
 
   it('lists the operations a caller may run', async () => {
