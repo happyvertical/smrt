@@ -69,6 +69,12 @@ export const metadataMessages = defineMessages({
   'commerce.metadata.invoice_totals': 'Invoice Totals',
   'commerce.metadata.invoice_subtotal_tax_and_total_display':
     'Invoice subtotal, tax, and total display',
+  'commerce.metadata.printable_invoice': 'Printable Invoice',
+  'commerce.metadata.invoice_or_credit_note_laid_out_for_a4_or_letter_paper':
+    'Invoice or credit note laid out for A4 or Letter paper',
+  'commerce.metadata.business_details_form': 'Business Details Form',
+  'commerce.metadata.seller_details_and_payment_instructions_printed_on_invoices':
+    'Seller details and payment instructions printed on invoices',
   'commerce.metadata.invoice_actions': 'Invoice Actions',
   'commerce.metadata.action_buttons_for_invoice_operations':
     'Action buttons for invoice operations',
