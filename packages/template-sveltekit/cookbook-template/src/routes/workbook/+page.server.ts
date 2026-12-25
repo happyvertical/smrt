@@ -471,16 +471,20 @@ function formValues(fields: FormData) {
   return values;
 }
 
-/** Answers to the questions of the last check, with any given just now. */
-function readAnswers(fields: FormData): WorkbookDecisions {
-  let earlier: WorkbookDecisions = {};
+function keptAnswers(fields: FormData): WorkbookDecisions {
   const kept = fields.get('answers');
   if (typeof kept === 'string' && kept) {
     try {
       const value: unknown = JSON.parse(kept);
-      if (value && typeof value === 'object' && !Array.isArray(value)) earlier = value;
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value;
     } catch { /* Ask again. */ }
   }
+  return {};
+}
+
+/** Answers to the questions of the last check, with any given just now. */
+function readAnswers(fields: FormData): WorkbookDecisions {
+  const earlier = keptAnswers(fields);
   const products: Record<string, string> = { ...earlier.products };
   const locations: Record<string, string> = { ...earlier.locations };
   for (const [key, value] of fields) {
@@ -502,10 +506,13 @@ function readAnswers(fields: FormData): WorkbookDecisions {
   };
 }
 
-/** Turn one answer for all products into an answer for each it was about, so it never answers a later question. */
-function settledAnswers(decisions: WorkbookDecisions, preview: NativeWorkbookPreview): WorkbookDecisions {
-  const { '*': all, ...given } = decisions.products ?? {};
-  return all ? { ...decisions, products: { ...given, ...preview.decisions?.products } } : decisions;
+/** One answer for all products is for the questions the person saw, not for any that other answers uncover. */
+async function eachAnswer(decisions: WorkbookDecisions, seen: () => Promise<Reviewed>): Promise<WorkbookDecisions> {
+  const { '*': all, ...products } = decisions.products ?? {};
+  if (!all) return decisions;
+  for (const { id, answer } of (await seen()).questions?.products ?? [])
+    if (!answer) products[id] ??= all;
+  return { ...decisions, products };
 }
 
 type Reviewed = Awaited<ReturnType<Service['preview']>>;
@@ -540,10 +547,14 @@ async function review(event: ActionEvent, save: boolean) {
     if (!upload) return fail(404, { expired: true });
     const mapping = readMapping(upload, values);
     if (!mapping.stock && !mapping.sales) return fail(400, { missingRole: true, values });
-    const decisions: WorkbookDecisions | undefined = values.answers ? JSON.parse(values.answers) : undefined;
+    const request = { event, uploadId, mapping, existingProposalId, openingOn: values.openingOn || undefined };
+    let decisions: WorkbookDecisions | undefined = values.answers ? JSON.parse(values.answers) : undefined;
+    if (decisions) {
+      decisions = await eachAnswer(decisions, () => workbook.preview({ ...request, decisions: keptAnswers(fields) }));
+      values.answers = JSON.stringify(decisions);
+    }
     if (!save) {
-      const reviewed = await workbook.preview({ event, uploadId, mapping, existingProposalId, decisions, openingOn: values.openingOn || undefined });
-      if (decisions) values.answers = JSON.stringify(settledAnswers(decisions, reviewed.preview));
+      const reviewed = await workbook.preview({ ...request, decisions });
       return {
         values, review: previewView(reviewed.preview), digest: reviewed.digest, canSave: reviewed.canSave,
         questions: questionsView(reviewed), ready: reviewed.ready, allowed: reviewed.allowed, missing: reviewed.missing,
@@ -552,7 +563,7 @@ async function review(event: ActionEvent, save: boolean) {
     }
     const digest = fields.get('digest');
     if (typeof digest !== 'string' || !digest) return fail(400, { reviewFailed: true, values });
-    proposalId = (await workbook.save({ event, uploadId, mapping, digest, existingProposalId, decisions, openingOn: values.openingOn || undefined })).proposalId;
+    proposalId = (await workbook.save({ ...request, digest, decisions })).proposalId;
   } catch (cause) {
     if (cause instanceof MappingError) return fail(400, { reviewFailed: true, values });
     return failure(cause, values);

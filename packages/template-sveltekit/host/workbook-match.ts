@@ -389,8 +389,15 @@ export function matchWorkbook(
     );
     for (const group of uncoded) {
       // The same code written in another way, on a row above.
-      if (placeByCode(group)) continue;
-      const found = list(named, group.id);
+      // An answer to the question about this row still counts.
+      const answered = decisions.products?.[group.id] !== undefined;
+      if (!answered && placeByCode(group)) continue;
+      const found = [
+        ...new Set([
+          ...list(named, group.id),
+          ...group.codes.flatMap((code) => list(byCode, normalized(code))),
+        ]),
+      ];
       if (!found.length) create(group);
       else if (
         found.length === 1 &&

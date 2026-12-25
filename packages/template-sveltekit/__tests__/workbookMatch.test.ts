@@ -664,6 +664,23 @@ describe('answers and codes that must not be lost', () => {
     expect(app.names).toEqual(['Eggs']);
   });
 
+  it('keeps a leave-out answer for a code written in another way', async () => {
+    const app = new App();
+    app.add('Eggs', 'E0');
+    const file = await read({
+      sales: [
+        codes,
+        ['2026-12-01', 'k1', 'Eggs', 1, 6],
+        ['2026-12-02', 'K1', 'Eggs', 2, 6],
+      ],
+    });
+    const { preview, pending } = app.match(file, {
+      products: { 'sales:sku:k1': 'new', 'sales:sku:K1': 'skip' },
+    });
+    expect(pending).toBe(false);
+    expect(preview.sales.map(({ row }) => row)).toEqual([2]);
+  });
+
   it('knows a code of the stock sheet in the sales sheet, under another name', async () => {
     const app = new App();
     app.add('Widget');

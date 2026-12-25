@@ -383,6 +383,64 @@ describe('rows that are counted once and named truthfully', () => {
     expect(result.leftOut).toMatchObject([{ from: 4, to: 5 }]);
   });
 
+  it.each([
+    ['a blank code', [null, 'Item 2', 'jar', 2.5, 2]],
+    ['a section name', ['Bakery']],
+  ])('reads on below notes from %s', async (_name, next) => {
+    const result = await read(
+      [
+        stockHeadings,
+        stockRow(1),
+        [],
+        ['Counted by', 'Ann'],
+        ['Checked by', 'Bob'],
+        [],
+        next as Value[],
+        stockRow(3),
+      ],
+      { stock },
+    );
+    expect(result.opening.at(-1)).toMatchObject({ row: 8, quantity: 3 });
+    expect(result.opening).toHaveLength(next.length > 1 ? 3 : 2);
+  });
+
+  it('names a count typed as text below notes', async () => {
+    await expect(
+      read(
+        [
+          stockHeadings,
+          stockRow(1),
+          [],
+          ['Counted by', 'Ann'],
+          ['Checked by', 'Bob'],
+          [],
+          ['K2', 'Item 2', 'jar', '2.50', '2'],
+          stockRow(3),
+        ],
+        { stock },
+      ),
+    ).rejects.toThrow('Stock, row 7');
+  });
+
+  it('imports a sale of a product named Total', async () => {
+    const result = await previewNativeWorkbook(
+      await workbook([
+        'Sales',
+        [
+          salesHeadings,
+          ['2026-12-01', 'Item 1', 1, 2, 'Buyer 1'],
+          ['2026-12-01', 'Total', 1, 5, 'Buyer 1'],
+        ],
+      ]),
+      { sales },
+      'source',
+    );
+    expect(result.summary).toMatchObject({
+      saleLines: 2,
+      salesTotalsMinor: { CAD: 700 },
+    });
+  });
+
   it.each([1, 3])(
     'names a count typed as text below a blank row (%i rows)',
     async (count) => {

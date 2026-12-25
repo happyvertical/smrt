@@ -75,11 +75,16 @@ it('adds the missing features and goes back to the same upload', async () => {
 
 it('uses one answer for all products only for the questions it was given to', async () => {
   workbookImport.preview.mockResolvedValue({
-    preview: { ...preview, decisions: { products: { 'stock:a': 'skip', 'stock:b': 'skip' } } },
-    digest: 'one', canSave: true, ready: true, allowed: true, missing: [],
+    preview, digest: 'one', canSave: false, ready: false, allowed: true, missing: [],
+    questions: { products: [{ id: 'stock:a', rows: [2] }, { id: 'stock:b', rows: [3] }, { id: 'stock:c', rows: [4], answer: 'new' }], locations: [], problems: [], repeats: [] },
   });
-  const shown = await actions.preview(event({ ...columns, 'answer.product.*': 'skip' })) as Record<string, any>;
-  expect(JSON.parse(shown.values.answers)).toEqual({ products: { 'stock:a': 'skip', 'stock:b': 'skip' } });
+  const answers = { products: { 'stock:c': 'new' } };
+  const shown = await actions.preview(event({ ...columns, answers: JSON.stringify(answers), 'answer.product.stock:a': 'sku:s', 'answer.product.*': 'skip' })) as Record<string, any>;
+  // First the questions the person saw, then every one of those answered by itself.
+  const [seen, checked] = workbookImport.preview.mock.calls.map(([{ decisions }]) => decisions);
+  expect(seen).toEqual(answers);
+  expect(checked).toEqual({ products: { 'stock:a': 'sku:s', 'stock:b': 'skip', 'stock:c': 'new' } });
+  expect(JSON.parse(shown.values.answers)).toEqual(checked);
 });
 
 it('says which repeated sales an answer is about', async () => {

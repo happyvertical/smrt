@@ -125,6 +125,7 @@ export function* tableRows(
 
   // Below another table, until this one goes on. A block of notes has no figures.
   let separate: false | 'notes' | 'table' = false;
+  let above: Cells | undefined;
   let sinceTotal = 0;
   let overall = 0;
   const isTotal = ({ row, cells }: Row) => {
@@ -138,18 +139,20 @@ export function* tableRows(
     const texts = inside(cells).filter(([, cell]) => isText(cell));
     const alone = texts.length === 1 && totalLabel.test(label(texts[0][1]));
     if (alone && (!filled(count) || texts[0][0] === measures[0])) return true;
-    // A total can repeat the unit or the place. Its only name says that it is one.
-    const names = keys.filter(
-      (col) => col !== measures[0] && filled(cells.get(col)),
+    // A total can repeat the unit or the place of the row above. Anything else
+    // in the row, such as a date or a price, makes it a product of that name.
+    const named = keys.find(
+      (col) => col !== measures[0] && totalLabel.test(label(cells.get(col))),
     );
-    if (
-      !filled(count) ||
-      !(
-        alone ||
-        (names.length === 1 && totalLabel.test(label(cells.get(names[0]))))
-      )
-    )
-      return false;
+    const repeats =
+      named !== undefined &&
+      inside(cells).every(
+        ([col, cell]) =>
+          col === named ||
+          col === measures[0] ||
+          (isText(cell) && label(cell) === label(above?.get(col))),
+      );
+    if (!filled(count) || !(alone || repeats)) return false;
     const near = (sum: number) =>
       typeof count.value === 'number' &&
       Math.abs(count.value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
@@ -185,12 +188,6 @@ export function* tableRows(
             textCount(other.cells) ||
             inside(other.cells).some(([, cell]) => isFigure(cell)),
         );
-        if (
-          separate === 'notes' &&
-          isFigure(cells.get(measures[0])) &&
-          keys.every((col) => filled(cells.get(col)))
-        )
-          separate = false;
         const ownHeadings =
           !textCount(cells) &&
           rest.length > 1 &&
@@ -204,6 +201,14 @@ export function* tableRows(
           separate = figures ? 'table' : 'notes';
         note = !figures;
       }
+      // A named row with a count below notes belongs to this table again.
+      const amount = cells.get(measures[0]);
+      if (
+        separate === 'notes' &&
+        (isFigure(amount) || isTextFigure(amount)) &&
+        keys.some((col) => col !== measures[0] && filled(cells.get(col)))
+      )
+        separate = false;
       if (separate) {
         leave('other_table');
         continue;
@@ -245,6 +250,7 @@ export function* tableRows(
         sinceTotal += count;
         overall += count;
       }
+      above = cells;
       results.push(entry);
     }
   }
