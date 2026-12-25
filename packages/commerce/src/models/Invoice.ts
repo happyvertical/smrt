@@ -488,6 +488,7 @@ export class Invoice extends SmrtObject {
    * an invoice issued before seller details were stamped. Server-owned: every
    * save that does not issue the invoice clears a value supplied by a caller.
    */
+  @field({ ui: { hidden: true } })
   sellerSnapshotJson: string = '';
 
   /**
