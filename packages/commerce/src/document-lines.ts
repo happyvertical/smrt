@@ -21,6 +21,7 @@ import {
 import type { Invoice } from './models/Invoice.js';
 import type { InvoiceLineItem } from './models/InvoiceLineItem.js';
 import { FROZEN_DOCUMENT_MESSAGE, MoneyValidationError } from './money.js';
+import { deterministicSeedId } from './tax/identity.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import { ContractStatus, ContractType, InvoiceStatus } from './types/index.js';
 
@@ -38,6 +39,13 @@ export interface SetDocumentLinesInput {
   readonly documentId: string;
   /** The whole list: a stored line that is not in it is removed. */
   readonly lines: readonly DocumentLineInput[];
+  /**
+   * The {@link DocumentLines.revision} this list was made from. When the
+   * stored lines or the currency have changed since, the save is refused: one
+   * person never removes a line another has just added, and a price typed in
+   * one currency is never stored in another. Omit it to replace them anyway.
+   */
+  readonly revision?: string;
 }
 
 const MAX_LINES = 200;
@@ -75,10 +83,35 @@ export interface DocumentLines {
   readonly totalMinor: number;
   readonly paidMinor?: number;
   readonly owedMinor?: number;
+  /** Names these exact lines and currency; send it back with a changed list. */
+  readonly revision: string;
   readonly lines: readonly (DocumentLineInput & {
     readonly id: string;
     readonly amountMinor: number;
   })[];
+}
+
+/** The same for the same stored lines, in any read order. */
+function revisionOf(
+  currency: string,
+  lines: readonly (Omit<DocumentLineInput, 'id'> & {
+    readonly id?: string | null;
+  })[],
+): Promise<string> {
+  return deterministicSeedId(
+    'commerce-document-lines',
+    currency,
+    ...lines
+      .map((line) =>
+        JSON.stringify([
+          String(line.id),
+          line.description,
+          line.quantity,
+          line.unitPrice,
+        ]),
+      )
+      .sort(),
+  );
 }
 
 async function loadDocument(
@@ -96,9 +129,7 @@ async function loadDocument(
       : await (await ContractCollection.create({ db })).get(where, {
           cache: false,
         });
-  // A credit note's lines come from the invoice it corrects.
-  if (!found || ('kind' in found && found.kind !== 'invoice'))
-    throw refuse('This record does not exist.');
+  if (!found) throw refuse('This record does not exist.');
   if ('contractType' in found && !LINE_CONTRACTS.has(found.contractType))
     throw refuse('The items on this order are changed with its stock.');
   return found;
@@ -113,6 +144,8 @@ export async function readDocumentLines(
   return withTenant({ tenantId }, async () => {
     const found = await loadDocument(db, tenantId, target);
     const isInvoice = target.document === 'invoice';
+    // A credit note is read here too, but owes nothing and is never changed.
+    const isCredit = 'kind' in found && found.kind !== 'invoice';
     const items = isInvoice
       ? await InvoiceLineItemCollection.create({ db })
       : await ContractLineItemCollection.create({ db });
@@ -126,13 +159,15 @@ export async function readDocumentLines(
       editable:
         found.status ===
           (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT) &&
+        !isCredit &&
         !(isInvoice && isFrozen(found as Invoice)),
       status: found.status,
       currency: found.currency,
       totalMinor: found.totalAmount,
-      ...('amountPaid' in found
+      ...('amountPaid' in found && !isCredit
         ? { paidMinor: found.amountPaid, owedMinor: found.getBalance() }
         : {}),
+      revision: await revisionOf(found.currency, rows),
       lines: rows.map((line) => ({
         id: String(line.id),
         description: line.description,
@@ -156,6 +191,9 @@ export async function setDocumentLines(
     // One locked transaction, so a document sent meanwhile keeps its lines.
     await withTenantMoneyRuntime(db, tenantId, async ({ db: tx }) => {
       const document = await loadDocument(tx, tenantId, input);
+      // A credit note's lines come from the invoice it corrects.
+      if ('kind' in document && document.kind !== 'invoice')
+        throw refuse('The lines of a credit note cannot be changed here.');
       if (
         document.status !==
           (isInvoice ? InvoiceStatus.DRAFT : ContractStatus.DRAFT) ||
@@ -170,13 +208,18 @@ export async function setDocumentLines(
       const items = isInvoice
         ? await InvoiceLineItemCollection.create({ db: tx })
         : await ContractLineItemCollection.create({ db: tx });
-      const stored = new Map(
-        (
-          await items.list({
-            where: { [owner]: input.documentId } as never,
-          })
-        ).map((line) => [String(line.id), line]),
-      );
+      const current = await items.list({
+        where: { [owner]: input.documentId } as never,
+      });
+      if (
+        input.revision !== undefined &&
+        input.revision !== (await revisionOf(document.currency, current))
+      )
+        throw new MoneyValidationError(
+          'DOCUMENT_CHANGED',
+          'These lines have changed since you opened them. Reload the page to see them.',
+        );
+      const stored = new Map(current.map((line) => [String(line.id), line]));
       if (input.lines.some(({ id }) => id && !stored.has(id)))
         throw refuse('One of these lines is no longer here.');
 

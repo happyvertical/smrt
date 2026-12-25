@@ -112,7 +112,8 @@ async function load(id = recordId): Promise<void> {
   loadFailed = false;
   try {
     const lines = (await source.action?.(id, 'documentLines')) as DocumentLines;
-    if (id === recordId) show(lines);
+    // Keep what was typed while this was loading.
+    if (id === recordId && !changed) show(lines);
   } catch {
     if (id === recordId) loadFailed = true;
   }
@@ -177,6 +178,7 @@ async function saveLines(event: SubmitEvent): Promise<void> {
     show(
       (await source.action?.(recordId, 'setDocumentLines', {
         lines: read.lines,
+        revision: saved?.revision,
       })) as DocumentLines,
     );
     await onchanged?.();

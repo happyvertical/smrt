@@ -19,6 +19,7 @@ const draft: DocumentLines = {
   totalMinor: 0,
   paidMinor: 0,
   owedMinor: 0,
+  revision: 'first',
   lines: [],
 };
 const sent: DocumentLines = {
@@ -63,10 +64,34 @@ describe('DocumentLinesPanel', () => {
     await waitFor(() => expect(onchanged).toHaveBeenCalled());
     expect(action).toHaveBeenCalledExactlyOnceWith('setDocumentLines', {
       lines: [{ description: 'Loaves', quantity: 5, unitPrice: 1775 }],
+      revision: 'first',
     });
     expect(
       await screen.findByRole('button', { name: 'Mark as sent' }),
     ).toBeEnabled();
+  });
+
+  it('keeps a line typed while the page reloads', async () => {
+    const reloads: Array<(lines: DocumentLines) => void> = [];
+    const action = vi.fn(
+      () => new Promise<DocumentLines>((resolve) => reloads.push(resolve)),
+    );
+    const { rerender } = render(Panel, {
+      record: { id: 'doc-1', status: 'draft', currency: 'AUD' },
+      source: { action },
+    });
+    reloads[0](draft);
+    const add = await screen.findByRole('button', { name: 'Add line' });
+    await rerender({
+      record: { id: 'doc-1', status: 'draft', currency: 'JPY' },
+      source: { action },
+    });
+    await waitFor(() => expect(reloads).toHaveLength(2));
+    await userEvent.click(add);
+    await userEvent.type(screen.getByLabelText('Description'), 'Rolls');
+    reloads[1]({ ...draft, currency: 'JPY' });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(screen.getByLabelText('Description')).toHaveValue('Rolls');
   });
 
   it('says which line is wrong and sends nothing', async () => {
@@ -133,6 +158,7 @@ describe('DocumentLinesPanel', () => {
       status: 'draft',
       currency: 'AUD',
       totalMinor: 8875,
+      revision: 'first',
       lines: [loaves],
     });
     expect(await screen.findByLabelText('Description')).toHaveValue('Loaves');

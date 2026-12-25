@@ -1186,6 +1186,8 @@ export class Invoice extends SmrtObject {
   /** Replace this draft invoice's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
   }): Promise<DocumentLines> {
     const { readDocumentLines, setDocumentLines } = await import(
       '../document-lines.js'
@@ -1198,6 +1200,7 @@ export class Invoice extends SmrtObject {
     await setDocumentLines(this.db, tenant, {
       ...target,
       lines: options.lines,
+      revision: options.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }

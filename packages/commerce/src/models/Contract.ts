@@ -682,6 +682,8 @@ export class Estimate extends SalesContract {
   /** Replace this draft estimate's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
   }): Promise<DocumentLines> {
     const { readDocumentLines, setDocumentLines } = await import(
       '../document-lines.js'
@@ -694,6 +696,7 @@ export class Estimate extends SalesContract {
     await setDocumentLines(this.db, tenant, {
       ...target,
       lines: options.lines,
+      revision: options.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }
@@ -884,6 +887,8 @@ export class WholesaleOrder extends SalesContract {
   /** Replace this draft wholesale order's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
   }): Promise<DocumentLines> {
     const { readDocumentLines, setDocumentLines } = await import(
       '../document-lines.js'
@@ -896,6 +901,7 @@ export class WholesaleOrder extends SalesContract {
     await setDocumentLines(this.db, tenant, {
       ...target,
       lines: options.lines,
+      revision: options.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }

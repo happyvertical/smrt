@@ -157,7 +157,8 @@ in the save that issues the invoice.
 
 `Invoice`, `Estimate` and `WholesaleOrder` have two REST actions:
 `documentLines` reads the lines and `setDocumentLines` replaces them, all or
-none, while the document is a draft. Sales and purchase orders are refused:
+none, while the document is a draft. A save that sends the `revision` it read is
+refused when the lines or the currency changed meanwhile. Sales and purchase orders are refused:
 their lines move stock.
 
 `Invoice` also has `recordSent`, which freezes the lines and posts the

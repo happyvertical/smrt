@@ -11,7 +11,11 @@ import { ContractLineItemCollection } from '../collections/ContractLineItemColle
 import { CustomerCollection } from '../collections/CustomerCollection.js';
 import { InvoiceCollection } from '../collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
-import { type DocumentLineInput, setDocumentLines } from '../document-lines.js';
+import {
+  type DocumentLineInput,
+  readDocumentLines,
+  setDocumentLines,
+} from '../document-lines.js';
 import { ensureCommerceTenant } from '../index.js';
 import type { MoneyValidationError } from '../money.js';
 
@@ -98,6 +102,29 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     expect(await stored(model)).toEqual(before);
   });
 
+  it.each([
+    'Invoice',
+    'Estimate',
+  ])('keeps a line of a %s that someone else added meanwhile', async (model) => {
+    const documentId = await make(model);
+    const document = model === 'Invoice' ? 'invoice' : 'contract';
+    const save = (lines: DocumentLineInput[], revision: string) =>
+      setDocumentLines(db, TENANT, { document, documentId, lines, revision });
+    const { revision } = await readDocumentLines(db, TENANT, {
+      document,
+      documentId,
+    });
+    await save([loaves], revision);
+    // The second person still has the empty list open.
+    expect(await refused(save([rolls], revision))).toBe(
+      '409 These lines have changed since you opened them. Reload the page to see them.',
+    );
+    expect(await stored(model)).toMatchObject([{ description: 'Loaves' }]);
+    const after = await readDocumentLines(db, TENANT, { document, documentId });
+    await save([...after.lines, rolls], after.revision);
+    expect(await stored(model)).toHaveLength(2);
+  });
+
   it('replaces every line of a very long draft', async () => {
     const id = await make('Invoice');
     // More lines than one save accepts, as an import can leave behind.
@@ -125,13 +152,41 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     );
   });
 
-  it('does not touch a credit note', async () => {
+  it('refuses prices typed in a currency the document no longer has', async () => {
+    const documentId = await make('Invoice');
+    const target = { document: 'invoice' as const, documentId };
+    const { revision } = await readDocumentLines(db, TENANT, target);
+    await inTenant(async () => {
+      const invoice = await (await InvoiceCollection.create({ db })).get(
+        { id: documentId },
+        { cache: false },
+      );
+      if (!invoice) throw new Error('missing');
+      invoice.currency = 'JPY';
+      await invoice.save();
+    });
+    // 17.75 dollars is 1775 cents, which would be 1775 yen.
+    expect(
+      await refused(
+        setDocumentLines(db, TENANT, { ...target, lines: [loaves], revision }),
+      ),
+    ).toMatch(/^409 /);
+    expect(await stored('Invoice')).toEqual([]);
+  });
+
+  it('shows a credit note, and does not touch it', async () => {
     const id = await make('Invoice');
     await db.query("UPDATE invoices SET kind = 'credit_note' WHERE id = ?", id);
     expect(await refused(set('Invoice', id, [loaves]))).toBe(
-      '400 This record does not exist.',
+      '400 The lines of a credit note cannot be changed here.',
     );
     expect(await stored('Invoice')).toEqual([]);
+    const shown = await readDocumentLines(db, TENANT, {
+      document: 'invoice',
+      documentId: id,
+    });
+    expect(shown).toMatchObject({ editable: false, lines: [] });
+    expect(shown).not.toHaveProperty('owedMinor');
   });
 
   it('leaves stock orders and sent invoices alone', async () => {
