@@ -27,6 +27,7 @@ type Call =
   | { id: number; kind: 'open'; opId: number }
   | { id: number; kind: 'q'; opId: number; sql: string; params?: unknown[] }
   | { id: number; kind: 'x'; opId: number; sql: string }
+  | { id: number; kind: 's'; opId: number; sql: string; params?: unknown[] }
   | { id: number; kind: 'c'; opId: number; table: string };
 
 type Reply =
@@ -176,11 +177,30 @@ export function brokerClient(transport: Transport): PGliteClient {
 }
 
 /**
+ * The client a permission-independent scan runs on (#6515): each statement goes
+ * to the broker's `scan`, which runs it for the running operation past the
+ * caller's row policies and refuses a write. The adapter sends a statement
+ * without parameters through `exec`.
+ */
+export function scanClient(transport: Transport): PGliteClient {
+  const query = async (sql: string, params?: unknown[]) =>
+    transport.call({ kind: 's', opId: currentOp().opId, sql, params });
+  const client: PGliteClient = {
+    query,
+    exec: async (sql) => [await query(sql)],
+    // Already in the operation's transaction; reads need no savepoint.
+    transaction: (cb) => cb(client),
+    async close() {},
+  };
+  return client;
+}
+
+/**
  * `base` with every call pinned to `scope`: revoked when the operation ends.
  * On a `data` or `owner` lane its statements run in the host's transaction, so
  * it carries the SDK's transaction marker (#5291), copies included.
  */
-function pin<T extends object>(scope: OpScope, base: T): T {
+export function pin<T extends object>(scope: OpScope, base: T): T {
   const marker = transactionMarker<T>(() =>
     scope.lane === 'none' ? undefined : 'callback',
   );
