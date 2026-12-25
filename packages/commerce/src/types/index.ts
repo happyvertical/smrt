@@ -97,6 +97,7 @@ export enum PaymentMethod {
   CHECK = 'check',
   CREDIT_CARD = 'credit_card',
   BANK_TRANSFER = 'bank_transfer',
+  E_TRANSFER = 'e_transfer',
   CRYPTO = 'crypto',
   OTHER = 'other',
 }
@@ -474,6 +475,11 @@ export interface TaxSettingsOptions extends SmrtObjectOptions {
   defaultLineAmountType?: 'exclusive' | 'inclusive' | 'none';
   taxRoundingScope?: 'line' | 'document';
   taxRegistrations?: TaxRegistrationOptions[];
+  sellerLegalName?: string;
+  sellerAddress?: string;
+  sellerEmail?: string;
+  sellerPhone?: string;
+  sellerPaymentInstructions?: string;
 }
 
 /**
@@ -663,6 +669,7 @@ export interface InvoiceOptions extends SmrtObjectOptions {
   notes?: string;
   customerNotes?: string;
   terms?: string;
+  paymentInstructions?: string;
   lineAmountType?: 'exclusive' | 'inclusive' | 'none';
   taxRoundingScope?: 'line' | 'document';
   discountTotal?: number;

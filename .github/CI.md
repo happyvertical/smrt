@@ -511,6 +511,12 @@ of hosted runner queueing. Full mode still waits for the shared build cache.
 This removes a serial dependency, not a validation requirement; both lanes
 must still succeed when selected.
 
+`package-browser` (`Package Browser Tests` in `test-suite.yml`) runs the other
+package `test:e2e` suites one at a time, on any change under `packages/` or to
+the workspace manifests, and fails `Required CI` through the reusable suite.
+`scripts/browser-suite-ci.test.mjs` fails when a package declares `test:e2e` and
+no job runs it.
+
 `CI Control Plane Regression` runs the root script tests and packed export
 verifier tests on every trusted PR and merge group. It builds core's dependency
 closure for the production-manifest regression first. `Required CI` rejects

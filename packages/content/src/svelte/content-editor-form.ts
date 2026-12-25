@@ -1,5 +1,6 @@
 import type { ContentBodyFormat } from '../body-format';
 import { resolveBodyFormat } from '../body-format';
+import { omitUnsetTenant } from '../mock-smrt-client';
 
 export interface ContentEditorAsset {
   id?: string | null;
@@ -161,10 +162,10 @@ export function getContentEditorSavePayload(
     ...payload
   } = data;
 
-  return {
+  return omitUnsetTenant({
     ...payload,
     publish_date: normalizePublishDate(data.publish_date),
-  } as ContentEditorSavePayload;
+  }) as ContentEditorSavePayload;
 }
 
 export function getContentEditorSnapshot(data: ContentEditorFormData) {

@@ -29,8 +29,9 @@ export default defineConfig({
       'mkdir -p .smrt',
       'rm -f .smrt/e2e-playwright.db',
       'DATABASE_URL=.smrt/e2e-playwright.db pnpm exec vite build',
-      // The dev hook creates the tables itself, so no migrate run is recorded.
-      `SMRT_ALLOW_UNMIGRATED_START=1 DATABASE_URL=.smrt/e2e-playwright.db pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+      // The built server refuses a database without a matching migrate record.
+      'DATABASE_URL=.smrt/e2e-playwright.db node ../cli/dist/index.js db:migrate',
+      `DATABASE_URL=.smrt/e2e-playwright.db pnpm exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
     ].join(' && '),
     cwd: new URL('.', import.meta.url).pathname,
     url: baseURL,

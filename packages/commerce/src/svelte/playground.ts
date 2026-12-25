@@ -1,3 +1,4 @@
+import type { InvoiceDocumentData } from '../invoice-document-types.js';
 import { COMMERCE_MODULE_META } from '../ui.js';
 
 const noop = () => {};
@@ -11,6 +12,66 @@ const sampleInvoice = {
   totalAmount: 128450,
   customerName: 'Riverstone Newsroom',
   projectName: 'Editorial Systems Retainer',
+};
+
+const sampleInvoiceDocument: InvoiceDocumentData = {
+  kind: 'invoice',
+  state: 'issued',
+  number: 'INV-2026-0142',
+  reference: 'PO-7781',
+  creditedInvoiceNumber: '',
+  issueDate: '2026-03-15',
+  dueDate: '2026-03-29',
+  seller: {
+    legalName: 'Northlight Studio Ltd.',
+    address: '200 Example Street\nEdmonton AB  T5J 0K1',
+    email: 'billing@northlight.example',
+    phone: '780 555 0100',
+    paymentInstructions:
+      'e-Transfer to billing@northlight.example.\nPut the invoice number in the message.',
+  },
+  taxRegistrations: [{ label: 'GST', number: '00000 0000 RT0001' }],
+  billTo: {
+    name: 'Riverstone Newsroom',
+    address: '88 River Avenue\nEdmonton AB  T5J 0K1',
+    email: 'accounts@riverstone.example',
+  },
+  currency: 'CAD',
+  pricesIncludeTax: false,
+  lines: [
+    {
+      description: 'Editorial system, final milestone',
+      quantity: 1,
+      unitPriceMinor: 1200000,
+      discountMinor: 0,
+      amountMinor: 1200000,
+    },
+    {
+      description: 'Less deposit already billed',
+      quantity: 1,
+      unitPriceMinor: -400000,
+      discountMinor: 0,
+      amountMinor: -400000,
+    },
+  ],
+  subtotalMinor: 800000,
+  taxes: [
+    {
+      name: 'GST',
+      percent: '5',
+      registrationNumber: '00000 0000 RT0001',
+      amountMinor: 40000,
+    },
+  ],
+  taxMinor: 40000,
+  totalMinor: 840000,
+  payments: [{ date: '2026-03-20', method: 'e_transfer', amountMinor: 200000 }],
+  paidMinor: 200000,
+  creditedMinor: 0,
+  holdbackMinor: 0,
+  balanceDueMinor: 640000,
+  terms: 'Net 14',
+  message: 'Thank you for your business.',
 };
 
 const sampleUnbilledItems = [
@@ -110,6 +171,10 @@ const loadPartySelectPreview = () =>
 const loadPartyFormPreview = () =>
   import('./playground/PartyFormPreview.svelte');
 const loadInvoiceActions = () => import('./components/InvoiceActions.svelte');
+const loadInvoiceDocumentView = () =>
+  import('./components/InvoiceDocument.svelte');
+const loadSellerIdentityForm = () =>
+  import('./components/SellerIdentityForm.svelte');
 const loadInvoiceCard = () => import('./components/InvoiceCard.svelte');
 const loadUnbilledItems = () => import('./components/UnbilledItems.svelte');
 const loadVendorDirectory = () => import('./components/VendorDirectory.svelte');
@@ -396,6 +461,46 @@ export default {
         invoice: sampleInvoice,
         currency: 'CAD',
         onclick: noop,
+      },
+      modes: {
+        mock: {
+          label: 'Mock',
+          labelKey: 'commerce.metadata.mock',
+        },
+      },
+    },
+    {
+      id: 'invoice-document',
+      title: 'Printable Invoice',
+      titleKey: 'commerce.metadata.printable_invoice',
+      description: 'Invoice or credit note laid out for A4 or Letter paper',
+      descriptionKey:
+        'commerce.metadata.invoice_or_credit_note_laid_out_for_a4_or_letter_paper',
+      loadComponent: loadInvoiceDocumentView,
+      order: 21,
+      props: { document: sampleInvoiceDocument, paper: 'letter' },
+      modes: {
+        mock: {
+          label: 'Mock',
+          labelKey: 'commerce.metadata.mock',
+        },
+      },
+    },
+    {
+      id: 'seller-identity-form',
+      title: 'Business Details Form',
+      titleKey: 'commerce.metadata.business_details_form',
+      description:
+        'Seller details and payment instructions printed on invoices',
+      descriptionKey:
+        'commerce.metadata.seller_details_and_payment_instructions_printed_on_invoices',
+      loadComponent: loadSellerIdentityForm,
+      order: 22,
+      props: {
+        values: sampleInvoiceDocument.seller,
+        taxes: [
+          { taxComponentId: 'gst', label: 'GST', number: '00000 0000 RT0001' },
+        ],
       },
       modes: {
         mock: {

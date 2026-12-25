@@ -113,7 +113,9 @@ health body; both smoke paths fail on a fallback (`assertWorkerMode`). A host
 that does not report it (the product's default profile is not the app shell)
 is verified by starting the packaged shell on its own (`verifyWorkerMode`,
 `probeShellWorker`; `--probe-shell` forces it): the bundle must never pass
-unproven (smrt#6349).
+unproven (smrt#6349). The probe also signs in through the owner link and must
+reach a page that answers 200, because health stays 200 when the shell's own
+database cannot open (smrt#6484).
 
 ## Validation and reuse
 

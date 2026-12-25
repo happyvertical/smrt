@@ -204,6 +204,15 @@ export function writeReceipt(
   };
 }
 
+/** Whether any class sharing `model`'s STI table declares `key`. */
+function stiFamilyDeclares(model: string, key: string): boolean {
+  const base = ObjectRegistry.getSTIBase(model);
+  if (!base) return false;
+  return [base, ...ObjectRegistry.getDescendants(base)].some((member) =>
+    ObjectRegistry.declaresField(member, key),
+  );
+}
+
 /**
  * The update rules of a model.
  *
@@ -240,13 +249,23 @@ export function updateInputRulesFor(
       : [name],
   );
 
+  const isReadable = readabilityOf(instance, read);
   return {
     declaresField,
     hasFieldMetadata: hasFieldMetadata(name),
-    isEmittedOnly: policy.isEmittedOnly,
+    // A serialised STI row carries its siblings' columns; an empty one echoed
+    // back sets nothing, so it is left out rather than refused. One the
+    // caller's own response leaves out was not echoed: it is answered like
+    // any undeclared key.
+    isEmittedOnly: (key, value) =>
+      policy.isEmittedOnly(key) ||
+      (value === null &&
+        !declaresField(key) &&
+        stiFamilyDeclares(name, key) &&
+        isReadable(key)),
     isProtected: policy.isProtected,
     isDeclaredWritable: policy.isDeclaredWritable,
-    isReadable: readabilityOf(instance, read),
+    isReadable,
     sameValue: policy.sameValue,
   };
 }

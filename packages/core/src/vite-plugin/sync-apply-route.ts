@@ -213,7 +213,7 @@ export function collectSyncApplyTargets(
       publicAccess: getApiPublicAccess(apiConfig),
       principalContext: usesPrincipalContext(objectDef),
       allowSuperAdminBypass: allowsSuperAdminBypass(objectDef),
-      tenantColumns: manifestTenantColumns(objectDef),
+      tenantColumns: manifestTenantColumns(objectDef, manifest),
       family: familyPolicyOf(objectDef, manifest),
     };
     bySegment.set(objectDef.collection, { target, isStiChild });

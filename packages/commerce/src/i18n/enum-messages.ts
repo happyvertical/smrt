@@ -16,6 +16,7 @@ export const enumEnglishMessages = {
   'commerce.fields.Payment.method.values.check.label': 'Check',
   'commerce.fields.Payment.method.values.credit_card.label': 'Credit card',
   'commerce.fields.Payment.method.values.bank_transfer.label': 'Bank transfer',
+  'commerce.fields.Payment.method.values.e_transfer.label': 'e-Transfer',
   'commerce.fields.Payment.method.values.crypto.label': 'Crypto',
   'commerce.fields.Payment.method.values.other.label': 'Other',
   'commerce.fields.Payment.status.values.pending.label': 'Pending',

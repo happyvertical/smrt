@@ -10,6 +10,8 @@ test('SSR, hydration, mounted switching and Spanish RTL expansion keep live cont
  await expect(page.getByText('visitantes únicos')).toBeVisible();
  await expect(page.getByRole('button',{name:'Guardar todos los cambios pendientes de esta organización'})).toBeVisible();
  await page.screenshot({path:'/tmp/smrt-5813-media/spanish-rtl-debug.png',fullPage:true});
+ // Fonts differ per platform; wide text must shrink inside its row on all of them.
+ await page.addStyleTag({content:'main, main * { letter-spacing: 0.08em !important; }'});
  const sizing = await page.locator('main').evaluate(el=>({width:el.clientWidth,scroll:el.scrollWidth}));
  expect(sizing.scroll).toBeLessThanOrEqual(sizing.width);
  const clippedControls = await page.locator('button,input,select').evaluateAll(elements=>elements.filter(el=>{const r=el.getBoundingClientRect();return r.width>0 && (r.left<0 || r.right>innerWidth);}).map(el=>el.tagName));

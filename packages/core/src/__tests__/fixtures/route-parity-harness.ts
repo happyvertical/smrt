@@ -61,6 +61,11 @@ export const SEED = {
     own: 'a1000000-0000-4000-8000-000000000a01',
     truck: 'a1000000-0000-4000-8000-000000000a02',
   },
+  /** A base row and a subtype row served by one route directory, tenant A. */
+  parcel: {
+    own: 'a2000000-0000-4000-8000-000000000a01',
+    sealed: 'a2000000-0000-4000-8000-000000000a02',
+  },
 } as const;
 
 const SHARED_CORE_SLOT = '__parityCore';
@@ -498,6 +503,8 @@ async function seededDatabase(): Promise<DatabaseInterface> {
       'ParityOpen',
       'ParityVehicle',
       'ParityTruck',
+      'ParityParcel',
+      'ParitySealedParcel',
     ],
   });
   const models = (await import(
@@ -555,6 +562,21 @@ async function seededDatabase(): Promise<DatabaseInterface> {
     id: SEED.vehicle.truck,
     title: 'truck',
     payload: 'gravel',
+    tenantId: TENANT_A,
+  });
+  const parcels = await models.ParityParcelCollection.create({ db });
+  await parcels.create({
+    id: SEED.parcel.own,
+    title: 'plain',
+    note: 'plain-note',
+    tenantId: TENANT_A,
+  });
+  const sealed = await models.ParitySealedParcelCollection.create({ db });
+  await sealed.create({
+    id: SEED.parcel.sealed,
+    title: 'sealed',
+    note: 'sealed-note',
+    seal: 'wax',
     tenantId: TENANT_A,
   });
   return db;

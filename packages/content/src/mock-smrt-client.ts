@@ -475,6 +475,21 @@ function getItemData<T>(payload: unknown): T {
   return payload as T;
 }
 
+/**
+ * Drop an unset `tenantId` from a write payload. Tenancy is the server's: a
+ * write that names a tenant other than the caller's is refused, and a record
+ * with no tenant reads back as `tenantId: null`.
+ */
+export function omitUnsetTenant<T extends object>(data: T): T {
+  if ((data as { tenantId?: unknown }).tenantId != null) return data;
+  const { tenantId: _tenantId, ...rest } = data as T & { tenantId?: unknown };
+  return rest as T;
+}
+
+function writeBody(data: object): string {
+  return JSON.stringify(omitUnsetTenant(data));
+}
+
 function toQueryString(params: Record<string, unknown>): string {
   const searchParams = new URLSearchParams();
 
@@ -541,7 +556,7 @@ class ApiClient {
       this.request<ContentData>('/contents', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(contentData),
+        body: writeBody(contentData),
       }),
 
     update: async (
@@ -551,7 +566,7 @@ class ApiClient {
       this.request<ContentData>(`/contents/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates),
+        body: writeBody(updates),
       }),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {
@@ -607,7 +622,7 @@ class ApiClient {
       this.request<FactAuditStateData>(`/contents/${id}/fact-audit/repair`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     repairFactEvidence: async (
@@ -619,7 +634,7 @@ class ApiClient {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -632,7 +647,7 @@ class ApiClient {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -649,7 +664,7 @@ class ApiClient {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -674,7 +689,7 @@ class ApiClient {
       this.request(`/contents/${id}/facts`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     getReviews: async (
@@ -741,7 +756,7 @@ class ApiClient {
       this.request<ContentReviewData>(`/contents/${id}/reviews`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     getCorrections: async (
@@ -756,7 +771,7 @@ class ApiClient {
       this.request<ContentCorrectionData>(`/contents/${id}/corrections`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     getVersions: async (
@@ -771,7 +786,7 @@ class ApiClient {
       this.request<ContentVersionData>(`/contents/${id}/versions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     restoreVersion: async (
@@ -801,7 +816,7 @@ class ApiClient {
       this.request<ContentReviewPolicyData>('/contentgovernancepolicies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     update: async (
@@ -813,7 +828,7 @@ class ApiClient {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -848,7 +863,7 @@ class ApiClient {
       this.request<ContentGovernanceProfileData>('/contentgovernanceprofiles', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     update: async (
@@ -860,7 +875,7 @@ class ApiClient {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -897,7 +912,7 @@ class ApiClient {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -910,7 +925,7 @@ class ApiClient {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -939,7 +954,7 @@ class ApiClient {
       this.request<any>('/contentcontributions/submit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     ingestEmailContribution: async (
@@ -948,7 +963,7 @@ class ApiClient {
       this.request<any>('/contentcontributions/ingest-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     appendRevision: async (
@@ -958,7 +973,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/revisions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     requestChanges: async (
@@ -968,7 +983,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/request-changes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     approve: async (
@@ -978,7 +993,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/approve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     reject: async (
@@ -988,7 +1003,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/reject`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     withdraw: async (
@@ -998,7 +1013,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/withdraw`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     promote: async (
@@ -1008,7 +1023,7 @@ class ApiClient {
       this.request<any>(`/contentcontributions/${id}/promote`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: writeBody(payload),
       }),
 
     listForContributor: async (
@@ -1053,7 +1068,7 @@ class ApiClient {
       this.request<ContentContributionTypeData>('/contentcontributiontypes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     update: async (
@@ -1065,7 +1080,7 @@ class ApiClient {
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
+          body: writeBody(data),
         },
       ),
 
@@ -1094,7 +1109,7 @@ class ApiClient {
       this.request<ContentContributorData>('/contentcontributors', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     update: async (
@@ -1104,7 +1119,7 @@ class ApiClient {
       this.request<ContentContributorData>(`/contentcontributors/${id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: writeBody(data),
       }),
 
     delete: async (id: string): Promise<ApiResponse<void>> => {

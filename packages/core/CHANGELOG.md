@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.9
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - keep ws external so the published relay and client run under Node (#6483) (access-relay)
+- @happyvertical/smrt-config@0.80.9
+  - @happyvertical/smrt-scanner@0.80.9
+  - @happyvertical/smrt-types@0.80.9
+
 ## 0.80.8
 
 ### Patch Changes

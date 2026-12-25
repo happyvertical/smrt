@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       workbench: ${{ steps.filter.outputs.workbench }}
+      browser: ${{ steps.filter.outputs.browser }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -51,6 +52,16 @@ jobs:
           # Empty on pull requests, which diff against the default branch.
           base: ${{ github.event.merge_group.base_sha }}
           filters: |
+            # `package-browser` serves dev apps over most of the workspace, so
+            # any package change selects it: a hand-listed closure would skip
+            # silently.
+            browser:
+              - 'packages/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.github/workflows/test-suite.yml'
+              - '.github/actions/setup-environment/**'
             # Core and config own the browser entry evaluated in this lane (#2838).
             workbench:
               - 'packages/core/**'
@@ -620,6 +631,119 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Every package `test:e2e` suite no other lane runs.
+  # scripts/browser-suite-ci.test.mjs fails when a package gains one and no job
+  # here or elsewhere runs it.
+  package-browser:
+    name: Package Browser Tests
+    needs: [affected-scope, build]
+    if: >-
+      always() &&
+      (
+        (inputs.mode == 'affected' &&
+        needs.affected-scope.result == 'success' &&
+        needs.affected-scope.outputs.browser == 'true') ||
+        (inputs.mode == 'full' && needs.build.result == 'success')
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+
+      - name: Setup environment
+        id: setup-environment
+        uses: ./.github/actions/setup-environment
+        with:
+          node-version: '26.12.1'
+          install-deps: 'true'
+          setup-playwright: 'true'
+          registry-url: 'https://npm.pkg.github.com'
+          auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install Playwright system dependencies after a browser cache hit
+        if: steps.setup-environment.outputs.playwright-cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      # smrt-svelte: the chat dev app loads it without declaring it.
+      - name: Build browser suite packages
+        id: build
+        run: >-
+          pnpm turbo run build
+          --filter='@happyvertical/smrt-content...'
+          --filter='@happyvertical/smrt-cli...'
+          --filter='@happyvertical/smrt-assets...'
+          --filter='@happyvertical/smrt-chat...'
+          --filter='@happyvertical/smrt-commerce...'
+          --filter='@happyvertical/smrt-expenses...'
+          --filter='@happyvertical/smrt-mcp-apps...'
+          --filter='@happyvertical/smrt-mcp-openai...'
+          --filter='@happyvertical/smrt-svelte...'
+          --filter='@happyvertical/smrt-ui...'
+          --filter='@happyvertical/smrt-webhooks...'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Each suite runs even after another failed, and one at a time: they
+      # share fixture ports and browser timing suffers under load.
+
+      - name: Run Content browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-content test:e2e
+
+      - name: Run Assets attachment browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-assets test:e2e
+
+      - name: Run Assets localization browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-assets test:e2e:localization
+
+      - name: Run Chat browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-chat test:e2e
+
+      - name: Run Commerce browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-commerce test:e2e
+
+      - name: Run Expenses browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-expenses test:e2e
+
+      - name: Run MCP Apps browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-mcp-apps test:e2e
+
+      - name: Run MCP OpenAI browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-mcp-openai test:e2e
+
+      - name: Run MCP OpenAI file browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-mcp-openai test:files:e2e
+
+      - name: Run UI primitive browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-ui test:e2e
+
+      - name: Run Webhooks browser tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm --filter @happyvertical/smrt-webhooks test:e2e
+
+      - name: Upload package browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: package-browser-evidence
+          path: |
+            packages/*/test-results
+            /tmp/smrt-5813-media
+          retention-days: 7
+          if-no-files-found: ignore
+
   # The M5 Reference Fixture Gate is five parallel part jobs and one aggregator
   # (#5694). The single job ran 17-20 minutes in both lanes; its parts do not
   # depend on each other, so they run side by side and `m5-reference-gate`
@@ -727,7 +851,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:18-alpine@sha256:6c538e7206ea40ff740ef27883529390a690b6ead6ba96b44c67a9f7c638e8fd
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

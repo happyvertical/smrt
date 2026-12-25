@@ -275,6 +275,10 @@ export function createPackageConfig(
             'minimatch',
             'oxc-parser',
             'oxc-resolver',
+            // WebSocket server and client for Node. Its `browser` entry is a
+            // stub that throws; bundling picks that stub, so a relay built
+            // with it inlined cannot start (#6481).
+            'ws',
 
             // Internal SMRT packages - externalize to avoid cross-package bundling
             /^@happyvertical\//,

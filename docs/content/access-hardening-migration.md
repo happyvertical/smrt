@@ -81,6 +81,10 @@ needs its own `minLength`.
 - A subtype's row needs the subtype's own permission as well, for custom actions
   and `sync/apply` as for updates and deletes. Assistant reads leave out subtypes
   the caller may not read.
+- The `/contents` routes of `@happyvertical/smrt-content` serve articles,
+  documents and mirrors too. They have no permission names of their own:
+  `contents.read`, `.update` and `.delete` cover them. A role that holds
+  `contents.read` now sees these rows in its lists.
 - A linked record's label in an MCP or assistant list needs `.read` on the
   linked model; without it the label is left out. Filtering or sorting by it
   answers 403.

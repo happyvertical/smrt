@@ -73,6 +73,8 @@ const governanceHref = $derived(
 let contents = $state<ContentData[]>([]);
 let loading = $state(true);
 let error = $state<string | ContentInterfaceMessage | null>(null);
+// Apart from `error`: a refused save must not unmount the editor and its draft.
+let saveError = $state<string | ContentInterfaceMessage | null>(null);
 let showAddForm = $state(false);
 let editingContent = $state<ContentData | null>(null);
 let editorMode = $state<'generic' | 'governed'>('generic');
@@ -104,12 +106,16 @@ async function loadContents() {
 }
 
 async function handleSaveContent(formData: ContentData) {
+  // The governed editor adds its fact selection to the payload. Facts are not
+  // content fields: the server refuses them on a content write.
+  const { factIds, facts: _facts, ...fields } = formData;
+  saveError = null;
   try {
     const currentEditingContent = editingContent;
     if (currentEditingContent?.id) {
       const response = await apiClient.contents.update(
         currentEditingContent.id,
-        formData,
+        fields,
       );
       const index = contents.findIndex(
         (content) => content.id === currentEditingContent.id,
@@ -121,14 +127,20 @@ async function handleSaveContent(formData: ContentData) {
       } else {
         contents = [response.data, ...contents];
       }
+      closeForms();
     } else {
-      const response = await apiClient.contents.create(formData);
+      const response = await apiClient.contents.create(fields);
       contents = [response.data, ...contents];
+      // Closed first: the article exists, so a retry must not create it again.
+      closeForms();
+      // A saved article's facts are synced by the governance panel as they
+      // are chosen; a new one has no id until now.
+      if (factIds?.length && response.data.id) {
+        await apiClient.contents.syncFacts(response.data.id, { factIds });
+      }
     }
-
-    closeForms();
   } catch (err) {
-    error = contentInterfaceError(
+    saveError = contentInterfaceError(
       err,
       L['content.content_workspace_route.dynamic_2'],
     );
@@ -182,6 +194,7 @@ function handleAddGovernedContent() {
 }
 
 function closeForms() {
+  saveError = null;
   editingContent = null;
   showAddForm = false;
   editorMode = 'generic';
@@ -212,6 +225,12 @@ function closeForms() {
     </nav>
   </header>
 
+  {#snippet saveFailure()}
+    {#if saveError}
+      <p class="smrt-content-workspace-route__save-error" role="alert"><strong>{uiText(L["content.content_workspace_route.copy_1"])}</strong> {renderContentInterfaceError(saveError, uiText)}</p>
+    {/if}
+  {/snippet}
+
   <main class="smrt-content-workspace-route__main" data-smrt-part="body">
     <section class="smrt-content-workspace-route__callout-grid" data-smrt-part="grid">
       <article class="smrt-content-workspace-route__callout-card" data-smrt-part="status">
@@ -235,6 +254,7 @@ function closeForms() {
       </section>
     {:else if showAddForm || editingContent}
       <section class="smrt-content-workspace-route__panel" data-smrt-part="panel">
+        {@render saveFailure()}
         {#if editorMode === 'governed'}
           <GovernedContentEditor
             {apiBaseUrl}
@@ -260,6 +280,7 @@ function closeForms() {
       </section>
     {:else}
       <section class="smrt-content-workspace-route__panel" data-smrt-part="panel">
+        {@render saveFailure()}
         <ContentList
           {apiBaseUrl}
           {contents}
@@ -356,6 +377,9 @@ function closeForms() {
   }
   .smrt-content-workspace-route__panel {
     padding: 1rem;
+  }
+  .smrt-content-workspace-route__save-error {
+    margin: 0 0 0.75rem;
   }
   .smrt-content-workspace-route__panel--error {
     display: grid;

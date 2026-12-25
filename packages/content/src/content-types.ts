@@ -16,7 +16,7 @@ import { Content, type ContentOptions } from './content';
  */
 @smrt({
   tableStrategy: 'sti',
-  api: false,
+  api: { include: ['list', 'get', 'update', 'delete'] },
   mcp: false,
   cli: false,
 })
@@ -34,7 +34,7 @@ export class Article extends Content {
  */
 @smrt({
   tableStrategy: 'sti',
-  api: false,
+  api: { include: ['list', 'get', 'update', 'delete'] },
   mcp: false,
   cli: false,
 })
@@ -71,7 +71,7 @@ function parseOptionalDate(
  */
 @smrt({
   tableStrategy: 'sti',
-  api: false,
+  api: { include: ['list', 'get', 'update', 'delete'] },
   mcp: false,
   cli: false,
 })

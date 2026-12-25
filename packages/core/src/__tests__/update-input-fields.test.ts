@@ -111,7 +111,16 @@ class UpdateInputDoc extends SmrtObject {
 })
 class UpdateInputArticle extends UpdateInputDoc {}
 @smrt({ api: false, mcp: false })
-class UpdateInputPage extends UpdateInputDoc {}
+class UpdateInputPage extends UpdateInputDoc {
+  @field({ type: 'text' })
+  byline: string = '';
+
+  @field({ type: 'text', sensitive: true })
+  draftKey: string = '';
+
+  @field({ type: 'text', readPermission: 'docs.audit' })
+  auditNote: string = '';
+}
 class UpdateInputDocCollection extends SmrtCollection<UpdateInputDoc> {
   static readonly _itemClass = UpdateInputDoc;
 }
@@ -505,6 +514,42 @@ describe('update input', () => {
         expect(outcome.text).toContain(`Field '${key}' cannot be set.`);
       }
       expect((await keyRow(id)).label).toBe('original');
+    });
+
+    // Reads of an STI row carry its siblings' columns as null.
+    it('accepts a record echoing an empty sibling column', async () => {
+      const id = await seedArticle();
+      const outcome = await transport(name).update('article', id, {
+        title: 'edited',
+        byline: null,
+      });
+      expect(outcome.applied).toBe(true);
+      expect((await docRow(id)).title).toBe('edited');
+    });
+
+    // Nothing the caller can read holds these, so nothing echoes them.
+    it.each([
+      'draftKey',
+      'auditNote',
+      'neverDeclared',
+    ])('refuses a null for %s, a column the caller cannot read', async (key) => {
+      const id = await seedArticle();
+      const outcome = await transport(name).update('article', id, {
+        title: 'changed',
+        [key]: null,
+      });
+      expect(outcome.applied).toBe(false);
+      expect((await docRow(id)).title).toBe('original');
+    });
+
+    it('refuses a value for a sibling column', async () => {
+      const id = await seedArticle();
+      const outcome = await transport(name).update('article', id, {
+        title: 'changed',
+        byline: 'someone',
+      });
+      expect(outcome.applied).toBe(false);
+      expect((await docRow(id)).title).toBe('original');
     });
 
     it('keeps a subtype row the type it was created as', async () => {

@@ -13,8 +13,12 @@
  */
 
 import type { ApiConfig } from '../registry/types.js';
-import type { SmartObjectDefinition } from '../scanner/types';
+import type {
+  SmartObjectDefinition,
+  SmartObjectManifest,
+} from '../scanner/types';
 import { toSnakeCase } from '../utils/naming';
+import { findManifestObjectByName } from './web-collections.js';
 
 export function getApiConfigObject(apiConfig: unknown): ApiConfig | null {
   if (!apiConfig || typeof apiConfig !== 'object') {
@@ -40,12 +44,39 @@ export function getApiPublicAccess(apiConfig: unknown): boolean | 'read' {
 }
 
 /**
- * Whether an object is `@TenantScoped` (carries a `tenantScoped` config in its
- * `@smrt()`/`@TenantScoped()` decorator). Drives tenant-context establishment in
- * generated routes (#1540, facet 2).
+ * The `tenantScoped` config in force for a model: its own, else the nearest
+ * ancestor's, as the tenancy registry inherits it (#1596). A manifest does not
+ * copy a base's config onto its subclasses, so it is found by walking them.
  */
-export function isTenantScoped(objectDef: SmartObjectDefinition): boolean {
-  return !!objectDef.decoratorConfig?.tenantScoped;
+function manifestTenantScope(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+): unknown {
+  const seen = new Set<SmartObjectDefinition>();
+  let model: SmartObjectDefinition | undefined = objectDef;
+  while (model && !seen.has(model)) {
+    const config = model.decoratorConfig?.tenantScoped;
+    if (config !== undefined) return config;
+    seen.add(model);
+    const parent: string | undefined = model.extendsQualified || model.extends;
+    model =
+      manifest && parent
+        ? (manifest.objects[parent] ??
+          findManifestObjectByName(manifest, parent, model))
+        : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Whether an object is `@TenantScoped`, itself or through an ancestor. Drives
+ * tenant-context establishment in generated routes (#1540, facet 2).
+ */
+export function isTenantScoped(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+): boolean {
+  return !!manifestTenantScope(objectDef, manifest);
 }
 
 /**
@@ -55,8 +86,9 @@ export function isTenantScoped(objectDef: SmartObjectDefinition): boolean {
  */
 export function manifestOwnershipProperties(
   objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
 ): string[] {
-  const config = objectDef.decoratorConfig?.tenantScoped;
+  const config = manifestTenantScope(objectDef, manifest);
   if (!config) return [];
   const field =
     typeof config === 'object'
@@ -71,8 +103,9 @@ export function manifestOwnershipProperties(
  */
 export function manifestTenantColumns(
   objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
 ): string[] {
-  return manifestOwnershipProperties(objectDef).map((name) =>
+  return manifestOwnershipProperties(objectDef, manifest).map((name) =>
     toSnakeCase(name),
   );
 }

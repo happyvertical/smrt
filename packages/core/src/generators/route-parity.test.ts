@@ -653,6 +653,33 @@ describe('route parity: an STI subtype through its base (#5195)', () => {
   ];
   it.each(PRINCIPAL_NAMES)('%s', (principal) => expectParity(cases(principal)));
 
+  it('serves an anonymous read of the public base no private subtype row', async () => {
+    // A visitor on tenant A's own site: nobody signed in, the tenant known.
+    const visitor: ParityPrincipal = {
+      rest: {
+        tenantId: TENANT_A,
+        allowCrossTenant: false,
+        authenticated: false,
+      },
+      locals: { tenantId: TENANT_A },
+    };
+    const read = (path: string, p: ParityPrincipal, via: 'rest' | 'kit') =>
+      fx.run(via, p, { method: 'GET', path });
+    const truck = `${v()}/${SEED.vehicle.truck}`;
+    for (const via of ['rest', 'kit'] as const) {
+      const list = await read(v(), visitor, via);
+      expect(list.status, via).toBe(200);
+      const listed = JSON.stringify(list.body);
+      expect(listed, via).toContain(SEED.vehicle.own);
+      expect(listed, via).not.toContain(SEED.vehicle.truck);
+      expect((await read(truck, visitor, via)).status, via).toBe(404);
+      // The row is there: a signed-in caller of the tenant reads it.
+      expect((await read(truck, principals().writer, via)).status, via).toBe(
+        200,
+      );
+    }
+  });
+
   // Both paths could agree on a wrong answer, so the subtype's own policy is
   // pinned: the base is public, the subtype is not, and a permission for the
   // base is not a permission for the subtype.
@@ -719,6 +746,96 @@ describe('route parity: an STI subtype through its base (#5195)', () => {
       );
       expect(mismatch[transport].code).toBe('TENANT_MISMATCH');
     }
+  });
+});
+
+describe('route parity: a stricter STI subtype in the directory of its base', () => {
+  const parcels = () => fx.collectionSegment('ParityParcel');
+  const sealedPath = () => `${parcels()}/${SEED.parcel.sealed}`;
+  const base = () =>
+    ['read', 'create', 'update', 'delete'].map((a) => `${parcels()}.${a}`);
+  const own = ['read', 'update', 'delete'].map((a) => `sealedparcels.${a}`);
+  const transports = ['rest', 'kit'] as const;
+  const get = (path: string): ParityRequest => ({ method: 'GET', path });
+  const put = (body: unknown): ParityRequest => ({
+    method: 'PUT',
+    path: sealedPath(),
+    body,
+  });
+
+  it('has the files of the base, which still opens create', async () => {
+    expect(fx.collectionSegment('ParitySealedParcel')).toBe(parcels());
+    const created = await fx.run('kit', signedIn(base()), {
+      method: 'POST',
+      path: parcels(),
+      body: { title: 'new' },
+    });
+    expect(created.status).toBe(201);
+  });
+
+  it.each(
+    transports,
+  )('%s: reads need its permission and complete principal', async (via) => {
+    const anonymous: ParityPrincipal = {
+      rest: {
+        tenantId: TENANT_A,
+        allowCrossTenant: false,
+        authenticated: false,
+      },
+      locals: { tenantId: TENANT_A },
+    };
+    // Every permission, but the host names no user.
+    const incomplete = signedIn(
+      [...base(), ...own],
+      { user: { tenantId: TENANT_A } },
+      { userId: undefined },
+    );
+    for (const [label, who] of [
+      ['public access is the base own', anonymous],
+      ['the base permission is not its permission', signedIn(base())],
+      // `principalContext` is a rule of the generated routes.
+      ...(via === 'kit'
+        ? ([['principalContext is its own', incomplete]] as const)
+        : []),
+    ] as const) {
+      const list = await fx.run(via, who, get(parcels()));
+      expect(list.status, label).toBe(200);
+      expect(JSON.stringify(list.body), label).toContain(SEED.parcel.own);
+      expect(JSON.stringify(list.body), label).not.toContain(
+        SEED.parcel.sealed,
+      );
+      expect((await fx.run(via, who, get(sealedPath()))).status, label).toBe(
+        404,
+      );
+    }
+    const reader = await fx.run(
+      via,
+      signedIn(['sealedparcels.read']),
+      get(sealedPath()),
+    );
+    expect(reader.status).toBe(200);
+    expect(JSON.stringify(reader.body)).toContain('sealed-note');
+    // Its field permission holds on the base route too.
+    expect(JSON.stringify(reader.body)).not.toContain('wax');
+  });
+
+  it.each(
+    transports,
+  )('%s: writes need its permission and keep its allowlist', async (via) => {
+    const all = signedIn([...base(), ...own]);
+    for (const request of [
+      put({ title: 'moved' }),
+      { method: 'DELETE', path: sealedPath() },
+    ]) {
+      expect(
+        (await fx.run(via, signedIn(base()), request)).status,
+        request.method,
+      ).toBe(403);
+      expect([200, 204]).toContain((await fx.run(via, all, request)).status);
+    }
+    expect((await fx.run(via, all, put({ note: 'changed' }))).status).toBe(400);
+    const guess = await fx.run(via, all, put({ seal: 'wax' }));
+    expect(guess.status).toBe(400);
   });
 });
 

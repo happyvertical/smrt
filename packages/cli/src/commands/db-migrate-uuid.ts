@@ -1216,7 +1216,14 @@ async function snapshotGeneratedBridges(
             generated_attr.attnotnull AS not_null, generated_attr.attstorage AS storage,
             generated_attr.attstattarget AS statistics_target,
             generated_attr.attcompression AS compression,
-            generated_attr.attoptions AS options,
+            -- PostgreSQL 18.7/17.12/16.16/15.20/14.25 (CVE-2026-6460) add an
+            -- internal pg_attver entry. Only the server sets it, and it
+            -- assigns a new one to the rebuilt column, so it is not an
+            -- option a user could lose.
+            NULLIF(ARRAY(
+              SELECT o FROM unnest(generated_attr.attoptions) AS o
+               WHERE split_part(o, '=', 1) <> 'pg_attver'
+            ), '{}') AS options,
             generated_attr.attacl IS NOT NULL AS has_acl,
             generated_attr.attcollation <> (SELECT typcollation FROM pg_type WHERE oid = generated_attr.atttypid) AS nondefault_collation,
             col_description(generated_attr.attrelid, generated_attr.attnum) AS column_comment,

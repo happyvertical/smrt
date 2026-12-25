@@ -1,5 +1,8 @@
 /** Explicit English defaults for exposed stock model list titles. */
 export const modelPluralEnglishMessages: Record<string, string> = {
+  'content.models.Article.plural_label': 'Articles',
+  'content.models.ContentDocument.plural_label': 'Content documents',
+  'content.models.Mirror.plural_label': 'Mirrors',
   'content.models.ContentContributionAttachment.plural_label':
     'Content contribution attachments',
   'content.models.ContentContributionRevision.plural_label':
