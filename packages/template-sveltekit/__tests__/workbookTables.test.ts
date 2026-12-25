@@ -504,6 +504,34 @@ describe('rows that are counted once and named truthfully', () => {
     );
   });
 
+  it('compares a whole Total row with one sum, since the subtotal or overall', async () => {
+    const counts = async (total: Value[]) =>
+      (
+        await read(
+          [
+            ['Item', 'Quantity', 'Price'],
+            ['Item 1', 1, 5],
+            ['Subtotal', 1, 5],
+            ['Item 2', 1, 2],
+            total,
+          ],
+          {
+            stock: {
+              sheet: 'Stock',
+              headerRow: 1,
+              product: 1,
+              unit: { value: 'jar' },
+              quantity: 2,
+              location: { value: 'Shop' },
+            },
+          },
+        )
+      ).opening.map(({ quantity }) => quantity);
+    expect(await counts(['Total', 2, 2])).toEqual([1, 1, 2]);
+    expect(await counts(['Total', 2, 7])).toEqual([1, 1]);
+    expect(await counts(['Total', 1, 2])).toEqual([1, 1]);
+  });
+
   it('leaves out a typed total that repeats the unit', async () => {
     const result = await read(
       [

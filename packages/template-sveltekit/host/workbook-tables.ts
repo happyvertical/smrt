@@ -129,11 +129,8 @@ export function* tableRows(
   // Running sums of each column.
   let sinceTotal = new Map<number, number>();
   const overall = new Map<number, number>();
-  const near = (col: number, value: number) =>
-    [sinceTotal, overall].some((sums) => {
-      const sum = sums.get(col) ?? 0;
-      return Math.abs(value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
-    });
+  const near = (value: number, sum = 0) =>
+    Math.abs(value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
   const isTotal = ({ row, cells }: Row) => {
     if (table.totalsRows?.includes(row)) return true;
     const count = cells.get(measures[0]);
@@ -158,23 +155,20 @@ export function* tableRows(
           col === measures[0] ||
           (isText(cell) && label(cell) === label(above?.get(col))),
       );
-    if (
-      !filled(count) ||
-      typeof count.value !== 'number' ||
-      !near(measures[0], count.value)
-    )
-      return false;
+    if (!alone && !repeats) return false;
     // A date, or a price that does not add up the rows above, makes it a row of
     // its own, such as the sale of a product with this name.
-    return (
-      repeats ||
-      (alone &&
+    return [sinceTotal, overall].some(
+      (sums) =>
+        typeof count?.value === 'number' &&
+        near(count.value, sums.get(measures[0])) &&
         !inside(cells).some(
           ([col, cell]) =>
             isFigure(cell) &&
             !sumsRowsAbove(cell, sheet.name, row) &&
-            (cell.value instanceof Date || !near(col, Number(cell.value))),
-        ))
+            (cell.value instanceof Date ||
+              !near(Number(cell.value), sums.get(col))),
+        ),
     );
   };
 

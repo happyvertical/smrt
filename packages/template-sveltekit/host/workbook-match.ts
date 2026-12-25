@@ -390,7 +390,8 @@ export function matchWorkbook(
   }
   for (const role of ['stock', 'sales'] as const) {
     // A code says which product a row means, so codes go first.
-    for (const group of unplaced(role, true)) placeByCode(group);
+    for (const group of unplaced(role, true))
+      placeByCode(group, list(byName, normalized(group.product)));
     const uncoded = unplaced(role, true).filter(({ id }) => !asked.has(id));
     const claims = new Map<string, number>();
     for (const { product } of uncoded)

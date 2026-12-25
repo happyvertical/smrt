@@ -743,6 +743,29 @@ describe('answers and codes that must not be lost', () => {
     expect(added.preview.summary.products).toBe(1);
   });
 
+  it('keeps the product chosen for sales when the stock row means another', async () => {
+    const app = new App();
+    const first = `sku:${app.add('Eggs', 'E0')}`;
+    const file = await read({
+      stock: [stockHead, ['K1', 'Eggs', 'each', 5, 'Shop']],
+      sales: [codes, ['2026-12-01', 'K1', 'Eggs', 1, 6]],
+    });
+    const check = (stock: string, sales: string) => {
+      const { preview, pending } = app.match(file, {
+        products: { 'stock:sku:K1': stock, 'sales:sku:K1': sales },
+      });
+      expect(pending).toBe(false);
+      const [row] = preview.sales;
+      expect(preview.links?.[row.productKey]).toMatchObject({
+        skuId: sales.slice(4),
+      });
+      expect(preview.opening[0].productKey).not.toBe(row.productKey);
+    };
+    check('new', first);
+    const second = `sku:${app.add('Eggs', 'E2')}`;
+    check(first, second);
+  });
+
   it('makes one new product of one code that is new in both spellings', async () => {
     const app = new App();
     app.add('Eggs', 'E0');
