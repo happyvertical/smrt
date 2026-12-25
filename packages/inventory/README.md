@@ -363,9 +363,10 @@ the write phase causes the enclosing transaction to roll back even if the
 callback catches the error.
 
 A product with stock counting turned off in Products
-(`Product.stockCounted = false`: labour, a service, a fee) is refused by every
-posting with `StockNotCountedError`, and nothing is written. Turn counting on
-for the product to keep stock for it.
+(`Product.stockCounted = false`: labour, a service, a fee) is refused by a
+receipt, correction, issue or reservation with `StockNotCountedError`, and
+nothing is written. A fulfillment of a reservation accepted earlier still goes
+through. Turn counting on for the product to keep stock for it.
 
 Before enabling these commands, apply the normal smrt package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The

@@ -80,8 +80,9 @@ handled the same way.
 Commerce reads the marker when the sale posts, inside the posting
 transaction, and the action receipt keeps the answer: `lines` lists the lines
 that moved stock and `unlinkedLineCount` counts the rest. A replay and a
-warehouse shipment work from that receipt, so changing the marker later moves
-nothing for a sale that is already posted. A product that is counted again
+warehouse shipment work from that receipt, so changing the marker later
+changes nothing for a sale that is already posted: no line is added to it or
+dropped from it, and Inventory still ships what the sale reserved. A product that is counted again
 before the sale posts needs an approved unit like any other counted line. A
 sale of uncounted lines alone posts with no stock operation.
 

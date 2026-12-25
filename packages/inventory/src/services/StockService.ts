@@ -674,9 +674,14 @@ export class StockService {
           throw new StockPostingTargetError(
             'Stock posting SKU or location is unavailable in this tenant',
           );
-        // A replay above still answers; no new posting is made for a product
-        // whose stock is not counted.
-        if (!(await isStockCountedProduct(tx.db, tenant, sku.productId)))
+        // A replay above still answers. A fulfillment finishes a reservation
+        // accepted while the product was counted (checked below), so stock an
+        // order already holds is not stranded. Nothing else is posted for a
+        // product whose stock is not counted.
+        if (
+          reservationOperationId === undefined &&
+          !(await isStockCountedProduct(tx.db, tenant, sku.productId))
+        )
           throw new StockNotCountedError();
 
         let fulfillmentKey: string | undefined;

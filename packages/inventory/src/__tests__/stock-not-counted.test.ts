@@ -167,7 +167,7 @@ describe(`products whose stock is not counted (${pglite ? 'PGlite' : 'SQLite'})`
     });
   });
 
-  it('keeps what was posted while it was counted, and takes postings again once it is', async () => {
+  it('keeps what was posted while it was counted, ships what was reserved, and takes postings again once it is', async () => {
     await withTenant({ tenantId }, async () => {
       const fitting = await item('Fitting');
       const receipt = { ...posting(fitting.skuId), qty: 10 };
@@ -194,13 +194,32 @@ describe(`products whose stock is not counted (${pglite ? 'PGlite' : 'SQLite'})`
         sourceId: 'order-1',
         reservationOperationId: reservation.operationId,
       };
-      await expect(stock.postFulfillment(fulfillment)).rejects.toBeInstanceOf(
-        StockNotCountedError,
-      );
+      await expect(
+        stock.postReservation({ ...posting(fitting.skuId), qty: 1 }),
+      ).rejects.toBeInstanceOf(StockNotCountedError);
+      // A fulfillment that names no accepted reservation is no way round.
+      await expect(
+        stock.postFulfillment({
+          ...fulfillment,
+          operationId: 'no-such-reservation-fulfillment',
+          reservationOperationId: 'no-such-reservation',
+        }),
+      ).rejects.toThrow();
       expect(await rows(fitting.skuId)).toEqual(before);
 
-      await setStockCounted(fitting.productId, true);
+      // Stock reserved while it was counted can still leave: the order that
+      // holds it is not stranded.
       await stock.postFulfillment(fulfillment);
+      expect(
+        (await rows(fitting.skuId)).levels.sort((a, b) =>
+          a.state.localeCompare(b.state),
+        ),
+      ).toEqual([
+        { state: 'allocated', qty: 0 },
+        { state: 'available', qty: 8 },
+      ]);
+
+      await setStockCounted(fitting.productId, true);
       await stock.postIssue({ ...posting(fitting.skuId), qty: 1 });
       expect(
         (await rows(fitting.skuId)).levels.sort((a, b) =>

@@ -47,16 +47,17 @@ All methods reject zero / negative / non-finite quantities except `adjust`, whic
 ## Products whose stock is not counted (#6503)
 
 Products marks labour, services and fees with `Product.stockCounted = false`.
-The replayable postings (`postReceipt`, `postCorrection`, `postIssue`,
-`postReservation`, `postFulfillment`) read the SKU's product in the posting
-transaction and refuse such a product with `StockNotCountedError`, a
-`StockPostingValidationError`. The mounted `inventory.stock` surface answers
+`postReceipt`, `postCorrection`, `postIssue` and `postReservation` read the
+SKU's product in the posting transaction and refuse such a product with
+`StockNotCountedError`, a `StockPostingValidationError`. The mounted `inventory.stock` surface answers
 `invalid` with the same plain message. Nothing is written. A replay of a
 posting that was accepted earlier still returns its receipt. Turning counting
 off on a product that already has stock leaves its levels and movements as
-they are and stops further postings, a fulfillment of an earlier reservation
-included, until counting is turned on again. A missing marker (an older row)
-means counted.
+they are and stops new receipts, corrections, issues and reservations until
+counting is turned on again. `postFulfillment` is not refused: it finishes a
+reservation that was accepted while the product was counted, so stock an
+order already holds can still leave. A missing marker (an older row) means
+counted.
 
 The raw methods in the table above (`receive`, `reserve`, `adjust`,
 `transfer` and the rest) do not read the catalog and do not check the marker.
