@@ -13,7 +13,7 @@ import {
 } from '@happyvertical/smrt-svelte/screens';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
-import { FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
+import { Form, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
@@ -244,7 +244,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
       <Button variant="secondary" onclick={() => void load()}>{t(M['commerce.document_lines.retry'])}</Button>
     {:else if saved}
       {#if saved.editable}
-        <form onsubmit={saveLines} novalidate>
+        <Form onsubmit={saveLines} novalidate>
           {#if rows.length === 0}<p>{t(M['commerce.document_lines.empty'])}</p>{/if}
           {#each rows as row, index (row.key)}
             <div class="smrt-document-lines-panel__row" role="group" aria-label={`${t(M['commerce.document_lines.title'])} ${index + 1}`}>
@@ -277,7 +277,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
             <Button type="submit" disabled={busy || !changed}>{t(M['commerce.document_lines.save'])}</Button>
           </div>
           {#if linesError}<Alert variant="error">{linesError}</Alert>{/if}
-        </form>
+        </Form>
       {:else if saved.lines.length === 0}
         <p>{t(M['commerce.document_lines.empty'])}</p>
       {:else}
@@ -321,7 +321,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
       {/if}
 
       {#if takesPayment}
-        <form onsubmit={recordPayment} novalidate aria-labelledby={`${uid}-payment`}>
+        <Form onsubmit={recordPayment} novalidate aria-labelledby={`${uid}-payment`}>
           <h3 id={`${uid}-payment`}>{t(M['commerce.document_lines.payment'])}</h3>
           <div class="smrt-document-lines-panel__row">
             <FormGroup label={`${t(M['commerce.document_lines.payment_amount'])} (${currency})`} id={`${uid}-amount`}>
@@ -342,7 +342,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
             <Button type="submit" disabled={busy}>{t(M['commerce.document_lines.payment_save'])}</Button>
           </div>
           {#if paymentError}<Alert variant="error">{paymentError}</Alert>{/if}
-        </form>
+        </Form>
       {/if}
     {/if}
   </div>
