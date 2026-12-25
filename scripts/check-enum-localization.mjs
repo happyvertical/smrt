@@ -29,6 +29,8 @@ const inheritedFields = read(path.join(root, 'scripts/interface-live-field-local
 const plannerFields = read(path.join(root, 'scripts/interface-planner-field-localization.json')).fields;
 const visible = new Set([...sourceFields, ...inheritedFields, ...plannerFields].map((row) => `${row.objectRef}.${row.field}`));
 const exported = (value) => typeof value === 'string' ? value : value?.import ?? value?.default;
+// A payment brand's own spelling, which title-casing the stored value cannot produce.
+const brandedEnglish = new Map([['commerce.fields.Payment.method.values.e_transfer.label', 'e-Transfer']]);
 const evidence = []; let translated = 0; let blanks = 0;
 for (const directory of readdirSync(path.join(root, 'packages')).sort()) {
   const packageRoot = path.join(root, 'packages', directory); const packageFile = path.join(packageRoot, 'package.json');
@@ -52,7 +54,7 @@ for (const directory of readdirSync(path.join(root, 'packages')).sort()) {
       if (value === '') { assert.equal(enumValueLabelMessageKey(model.id, field.name, value), undefined); assert.equal(Object.hasOwn(field.enumLabelKeys ?? {}, value), false); keys.push(null); blanks++; continue; }
       const key = enumValueLabelMessageKey(model.id, field.name, value);
       assert.equal(field.enumLabelKeys?.[value], key, `${model.id}.${field.name}: creation-only identity hint`);
-      assert.equal(english.get(key), enumLabel(value), `${key}: exact existing English fallback`);
+      assert.equal(english.get(key), brandedEnglish.get(key) ?? enumLabel(value), `${key}: exact existing English fallback`);
       assert.ok(spanish.has(key), `${key}: exact Spanish`);
       assert.equal(enumLabel(value, field, t, hasMessage), spanish.get(key), `${key}: active known Spanish caption`);
       const literal = enumLabel(value);
