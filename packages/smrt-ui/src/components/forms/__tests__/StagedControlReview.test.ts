@@ -110,7 +110,7 @@ describe('StagedControlReview', () => {
     expect(
       screen.getByRole('region', { name: 'Review proposed changes' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Proposed by assistant/)).toBeInTheDocument();
+    expect(screen.getByText('Proposed by an AI assistant')).toBeInTheDocument();
     // Plain field labels only: registry addressing never shows (#forms-qa).
     expect(screen.queryByText(/profile\/display-name/)).not.toBeInTheDocument();
 
@@ -434,6 +434,14 @@ describe('StagedControlReview', () => {
       { action: 'stage', identity, value: 'Grace' },
       { source: 'agent' },
     );
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Apply valid changes' }),
@@ -459,7 +467,7 @@ describe('StagedControlReview', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
 
     await waitFor(() =>
@@ -936,10 +944,104 @@ describe('StagedControlReview', () => {
       { action: 'stage', identity, value: '' },
       { source: 'agent' },
     );
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'Discard valid changes' }),
     );
     expect(registry.get(identity)?.state.staged).toBeDefined();
+    expect(
+      registry.get({ formId: 'profile', controlId: 'volume' })?.state.staged,
+    ).toBeUndefined();
+  });
+
+  it('reviews a single proposal as one compact row', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent', actorId: 'webmcp' },
+    );
+    const review = await screen.findByRole('region', {
+      name: 'Review proposed changes',
+    });
+    expect(
+      within(review)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Apply Display name', 'Discard Display name']);
+    expect(within(review).queryByRole('heading')).not.toBeInTheDocument();
+    expect(review).toHaveTextContent('Proposed by an AI assistant');
+    expect(review).not.toHaveTextContent(/webmcp|staged/);
+    // The field already holds a value, so the person still sees what changes.
+    expect(within(review).getByText('Current')).toBeInTheDocument();
+    expect(within(review).getByText('Ada')).toBeInTheDocument();
+    await expectNoA11yViolations(review);
+  });
+
+  it('wraps a long one-line proposal without letting Enter break the line', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    const value = 'Use the retry queue, with a dead letter after five tries.';
+    await registry.execute(
+      { action: 'stage', identity, value },
+      { source: 'agent' },
+    );
+    const editor = await screen.findByRole('textbox', {
+      name: 'Edit proposed value for Display name',
+    });
+    expect(editor.tagName).toBe('TEXTAREA');
+    await userEvent.type(editor, '{Enter}Then stop.');
+    expect(editor).toHaveValue(`${value}Then stop.`);
+  });
+
+  it('hides the current value when the field is empty', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await userEvent.clear(
+      screen.getByRole('textbox', { name: 'Display name' }),
+    );
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent' },
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Apply Display name' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
+  });
+
+  it('keeps an edited draft when a second proposal brings back the batch controls', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent' },
+    );
+    const editor = await screen.findByRole('textbox', {
+      name: 'Edit proposed value for Display name',
+    });
+    await userEvent.type(editor, ' Hopper');
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Apply valid changes' }),
+    ).toBeInTheDocument();
+    expect(editor).toBeInTheDocument();
+    expect(editor).toHaveValue('Grace Hopper');
+    expect(editor).toHaveFocus();
   });
 
   it('does not coerce an unedited null proposal into a string', async () => {
