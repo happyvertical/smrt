@@ -355,15 +355,17 @@ export class AppRuntime {
   runOp<T>(opId: number, lane: OpLane, fn: () => Promise<T>): Promise<T> {
     return this.brokered
       ? this.brokered.run(opId, lane, () => this.tenantScope(fn))
-      : fn();
+      : this.tenantScope(fn);
   }
 
   /**
-   * PostgreSQL: run `fn` in the app's tenant, with core's tenancy on, so a
-   * save stamps the row's tenant and a read keeps to it on every surface
-   * (collections, the generated REST and MCP). The database's row-level
-   * security is the enforcement; this keeps the engine's own writes and
-   * filters in step with it.
+   * Run `fn` in the app's tenant, with core's tenancy on, so a save stamps the
+   * row's tenant and a read keeps to it on every surface (collections, the
+   * generated REST and MCP). On PostgreSQL the database's row-level security
+   * is the enforcement and this keeps the engine's own writes and filters in
+   * step with it. On SQLite an app's own models carry no tenant; the scope is
+   * there for the shipped models an app turns on, whose code refuses to post
+   * without one and stamps what it writes.
    */
   private async tenantScope<T>(fn: () => Promise<T>): Promise<T> {
     const tenancy = await import('@happyvertical/smrt-tenancy');
@@ -390,7 +392,7 @@ export class AppRuntime {
     mkdirSync(join(this.dataDir, 'snapshots'), { recursive: true });
     if (this.database.kind === 'sqlite') {
       this.sqliteDb = await openAppDatabase(this.dataDir);
-      return this.bootOn(migration, readOnly);
+      return this.tenantScope(() => this.bootOn(migration, readOnly));
     }
     // PostgreSQL and PGlite: the host's broker holds the connection. Boot is
     // the operation the host registered before the thread started.
@@ -646,8 +648,34 @@ export class AppRuntime {
     });
   }
 
+  /**
+   * SQLite: rows of the shipped tables an app's recipes bring that carry no
+   * tenant (written before every operation ran in the app's tenant) belong to
+   * the app, as on PostgreSQL (`fillNullTenants`): nobody else's rows live in
+   * its file. Without one, a read in the app's tenant would no longer find
+   * them. A guarded update per table, at every boot.
+   */
+  private async adoptUntenantedRows(h: Handle): Promise<void> {
+    const tables = new Set(
+      this.def.recipes.flatMap((r) =>
+        (RECIPES[r]?.tables ?? []).flatMap((qn) => {
+          const t = ObjectRegistry.getSchema(qn)?.tableName;
+          return t ? [t] : [];
+        }),
+      ),
+    );
+    for (const table of tables) {
+      const columns = await tableColumns(h, table);
+      if (!columns.some((c) => c.name === 'tenant_id')) continue;
+      await h.query(
+        `UPDATE ${q(table)} SET tenant_id = ? WHERE tenant_id IS NULL`,
+        [this.tenantId],
+      );
+    }
+  }
+
   private async applyPolicies(h: Handle, changed: boolean): Promise<void> {
-    if (this.database.kind === 'sqlite') return;
+    if (this.database.kind === 'sqlite') return this.adoptUntenantedRows(h);
     // The app's models and the shipped tables its recipes bring (profile types
     // among them): core's tenancy is on now, so a row with no tenant would stop
     // being found and be made again under the app's.
