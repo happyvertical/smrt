@@ -98,6 +98,25 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     expect(await stored(model)).toEqual(before);
   });
 
+  it('replaces every line of a very long draft', async () => {
+    const id = await make('Invoice');
+    // More lines than one save accepts, as an import can leave behind.
+    await db.query(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+       INSERT INTO invoice_line_items (id, slug, context, tenant_id, invoice_id, description, quantity, unit_price, amount)
+       SELECT 'old-' || i, 'old-' || i, '', '${TENANT}', '${id}', 'Old', 1, 100, 100 FROM n`,
+    );
+    await set('Invoice', id, [loaves]);
+    expect(await stored('Invoice')).toHaveLength(1);
+  }, 60_000);
+
+  it('refuses a line that is not a line', async () => {
+    const id = await make('Invoice');
+    expect(await refused(set('Invoice', id, [null as never]))).toBe(
+      '400 Describe every line.',
+    );
+  });
+
   it('does not touch a credit note', async () => {
     const id = await make('Invoice');
     await db.query("UPDATE invoices SET kind = 'credit_note' WHERE id = ?", id);

@@ -164,6 +164,16 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
       expect(await refused(pay(id, 'zero', 0))).toBe(
         '400 Enter an amount more than zero.',
       );
+      expect(
+        await refused(
+          recordInvoicePayment(db, TENANT, {
+            invoiceId: id,
+            operationId: 'bad-reference',
+            amountMinor: 100,
+            reference: 7 as never,
+          }),
+        ),
+      ).toBe('400 Enter the reference as text.');
       expect(await refused(pay(id, 'over', 8876))).toBe(
         '400 This is more than is still owed on the invoice.',
       );

@@ -132,6 +132,8 @@ export async function recordInvoicePayment(
     throw refuse('This payment has no request id.');
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0)
     throw refuse('Enter an amount more than zero.');
+  if (input.reference != null && typeof input.reference !== 'string')
+    throw refuse('Enter the reference as text.');
   const method = input.method ?? PaymentMethod.BANK_TRANSFER;
   if (!Object.values(PaymentMethod).includes(method))
     throw refuse('Choose how it was paid.');

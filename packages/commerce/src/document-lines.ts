@@ -12,6 +12,13 @@ import { ContractCollection } from './collections/ContractCollection.js';
 import { ContractLineItemCollection } from './collections/ContractLineItemCollection.js';
 import { InvoiceCollection } from './collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from './collections/InvoiceLineItemCollection.js';
+import { DOCUMENT_MONEY_WRITE } from './document-money-internal.js';
+import {
+  assertInvoiceLineSource,
+  assertInvoiceSourceDelete,
+} from './invoice-source-binding.js';
+import type { Invoice } from './models/Invoice.js';
+import type { InvoiceLineItem } from './models/InvoiceLineItem.js';
 import { FROZEN_DOCUMENT_MESSAGE, MoneyValidationError } from './money.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import { ContractStatus, ContractType, InvoiceStatus } from './types/index.js';
@@ -43,11 +50,13 @@ const refuse = (message: string) =>
 function assertLines(lines: readonly DocumentLineInput[]): void {
   if (!Array.isArray(lines)) throw refuse('Send the lines as a list.');
   if (lines.length > MAX_LINES) throw refuse(`Use at most ${MAX_LINES} lines.`);
+  if (lines.some((line) => !line || typeof line !== 'object'))
+    throw refuse('Describe every line.');
   const ids = lines.flatMap(({ id }) => (id ? [id] : []));
   if (new Set(ids).size !== ids.length)
     throw refuse('The same line is listed twice.');
   for (const line of lines) {
-    if (typeof line?.description !== 'string' || !line.description.trim())
+    if (typeof line.description !== 'string' || !line.description.trim())
       throw refuse('Describe every line.');
     if (!Number.isFinite(line.quantity) || line.quantity <= 0)
       throw refuse('Enter a quantity more than zero on every line.');
@@ -157,23 +166,24 @@ export async function setDocumentLines(
       const items = isInvoice
         ? await InvoiceLineItemCollection.create({ db: tx })
         : await ContractLineItemCollection.create({ db: tx });
-      const stored = await items.list({
-        where: { [owner]: input.documentId } as never,
-        limit: MAX_LINES + 1,
-      });
-      const storedIds = new Set(stored.map((line) => String(line.id)));
-      // Each write recalculates the other lines, so read a line just before
-      // changing it.
-      const current = async (id: string) => {
-        const line = storedIds.has(id)
-          ? await items.get({ id }, { cache: false })
-          : null;
-        if (!line) throw refuse('One of these lines is no longer here.');
-        return line;
-      };
+      const stored = new Map(
+        (
+          await items.list({
+            where: { [owner]: input.documentId } as never,
+          })
+        ).map((line) => [String(line.id), line]),
+      );
+      if (input.lines.some(({ id }) => id && !stored.has(id)))
+        throw refuse('One of these lines is no longer here.');
+
+      // An ordinary line save works the whole document out again. Write every
+      // line first and save the document once, or a long list takes minutes.
       const kept = new Set(input.lines.map(({ id }) => id));
-      for (const id of storedIds)
-        if (!kept.has(id)) await (await current(id)).delete();
+      for (const [id, line] of stored) {
+        if (kept.has(id)) continue;
+        if (isInvoice) assertInvoiceSourceDelete([line as InvoiceLineItem]);
+        await line.deleteDerived(DOCUMENT_MONEY_WRITE);
+      }
       for (const [index, { id, ...values }] of input.lines.entries()) {
         const facts = {
           description: values.description.trim(),
@@ -181,14 +191,26 @@ export async function setDocumentLines(
           unitPrice: values.unitPrice,
           sortOrder: index,
         };
-        if (!id) {
-          await items.create({ ...facts, [owner]: input.documentId } as never);
-          continue;
-        }
-        const line = await current(id);
+        const before = id ? stored.get(id) : undefined;
+        const line =
+          before ??
+          (await items.prepareLine({
+            [owner]: input.documentId,
+            tenantId,
+          }));
         Object.assign(line, facts);
-        await line.save();
+        // Nothing here can change where a line came from, so it is its own
+        // record of that.
+        if (isInvoice)
+          await assertInvoiceLineSource(
+            tx,
+            document as Invoice,
+            line as InvoiceLineItem,
+            before ? (line as InvoiceLineItem) : null,
+          );
+        await line.saveDerived(DOCUMENT_MONEY_WRITE);
       }
+      await document.save();
     });
     const saved = await loadDocument(db, tenantId, input);
     return { totalMinor: saved.totalAmount, currency: saved.currency };
