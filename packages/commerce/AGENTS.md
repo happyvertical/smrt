@@ -50,6 +50,8 @@ bootstrap is `ensureCommerceTenant(db, tenantId, { cookbook })`, which returns
 it; see [money data upgrade](agents/money-upgrade.md).
 See [seller identity](agents/seller-identity.md) for seller details, their
 issue-time snapshot and the printable invoice.
+See [reversing a payment recorded by hand](agents/payment-reversal.md) before
+changing payment or allocation readers.
 See [Contract money persistence](agents/contract-money.md) for the Contract
 aggregate and purchase recoverability.
 See [order actions](agents/order-actions.md).
