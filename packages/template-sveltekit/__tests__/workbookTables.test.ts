@@ -452,6 +452,58 @@ describe('rows that are counted once and named truthfully', () => {
     },
   );
 
+  const day = (date: string): Cell => ({ value: new Date(date), type: 'date' });
+  const { counterparty: _buyer, ...plainSales } = sales;
+
+  it('imports a dated sale of a product named Total', async () => {
+    const result = await previewNativeWorkbook(
+      await workbook([
+        'Sales',
+        [
+          salesHeadings.slice(0, 4),
+          [day('2026-12-01'), 'Item 1', 1, 2],
+          [day('2026-12-02'), 'Total', 1, 5],
+          [null, 'Total', 2, null],
+        ],
+      ]),
+      { sales: plainSales },
+      'source',
+    );
+    expect(result.summary).toMatchObject({
+      saleLines: 2,
+      salesTotalsMinor: { CAD: 700 },
+    });
+    expect(result.leftOut).toMatchObject([{ reason: 'total', from: 4 }]);
+  });
+
+  it.each([
+    ['a price of its own', 5, 2],
+    ['the sum of the column', 6, 1],
+    ['no price', null, 1],
+  ])('reads a stock row named Total with %s', async (_name, price, rows) => {
+    const result = await read(
+      [
+        ['Item', 'Quantity', 'Price'],
+        ...(rows === 1 ? [['Item 0', 1, 4]] : []),
+        ['Item 1', 1, 2],
+        ['Total', rows === 1 ? 2 : 1, price],
+      ],
+      {
+        stock: {
+          sheet: 'Stock',
+          headerRow: 1,
+          product: 1,
+          unit: { value: 'jar' },
+          quantity: 2,
+          location: { value: 'Shop' },
+        },
+      },
+    );
+    expect(result.opening.map(({ product }) => product)).toEqual(
+      rows === 1 ? ['Item 0', 'Item 1'] : ['Item 1', 'Total'],
+    );
+  });
+
   it('leaves out a typed total that repeats the unit', async () => {
     const result = await read(
       [

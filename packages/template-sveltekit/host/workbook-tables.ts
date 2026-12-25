@@ -126,8 +126,14 @@ export function* tableRows(
   // Below another table, until this one goes on. A block of notes has no figures.
   let separate: false | 'notes' | 'table' = false;
   let above: Cells | undefined;
-  let sinceTotal = 0;
-  let overall = 0;
+  // Running sums of each column.
+  let sinceTotal = new Map<number, number>();
+  const overall = new Map<number, number>();
+  const near = (col: number, value: number) =>
+    [sinceTotal, overall].some((sums) => {
+      const sum = sums.get(col) ?? 0;
+      return Math.abs(value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
+    });
   const isTotal = ({ row, cells }: Row) => {
     if (table.totalsRows?.includes(row)) return true;
     const count = cells.get(measures[0]);
@@ -152,11 +158,24 @@ export function* tableRows(
           col === measures[0] ||
           (isText(cell) && label(cell) === label(above?.get(col))),
       );
-    if (!filled(count) || !(alone || repeats)) return false;
-    const near = (sum: number) =>
-      typeof count.value === 'number' &&
-      Math.abs(count.value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
-    return near(sinceTotal) || near(overall);
+    if (
+      !filled(count) ||
+      typeof count.value !== 'number' ||
+      !near(measures[0], count.value)
+    )
+      return false;
+    // A date, or a price that does not add up the rows above, makes it a row of
+    // its own, such as the sale of a product with this name.
+    return (
+      repeats ||
+      (alone &&
+        !inside(cells).some(
+          ([col, cell]) =>
+            isFigure(cell) &&
+            !sumsRowsAbove(cell, sheet.name, row) &&
+            (cell.value instanceof Date || !near(col, Number(cell.value))),
+        ))
+    );
   };
 
   const results: (Row & { leftOut?: WorkbookLeftOutReason })[] = [];
@@ -214,7 +233,7 @@ export function* tableRows(
         continue;
       }
       if (isTotal(entry)) {
-        sinceTotal = 0;
+        sinceTotal = new Map();
         leave('total');
         continue;
       }
@@ -245,11 +264,10 @@ export function* tableRows(
         leave('heading');
         continue;
       }
-      const count = cells.get(measures[0])?.value;
-      if (typeof count === 'number' && Number.isFinite(count)) {
-        sinceTotal += count;
-        overall += count;
-      }
+      for (const [col, { value }] of cells)
+        if (typeof value === 'number' && Number.isFinite(value))
+          for (const sums of [sinceTotal, overall])
+            sums.set(col, (sums.get(col) ?? 0) + value);
       above = cells;
       results.push(entry);
     }

@@ -681,6 +681,103 @@ describe('answers and codes that must not be lost', () => {
     expect(preview.sales.map(({ row }) => row)).toEqual([2]);
   });
 
+  it.each(['stock', 'sales'] as const)(
+    'uses the answer for another product with the same code in the %s sheet',
+    async (role) => {
+      const app = new App();
+      app.add('Eggs');
+      const file = await read(
+        role === 'stock'
+          ? {
+              stock: [
+                stockHead,
+                ['k1', 'Eggs', 'each', 1, 'Shop'],
+                ['K1', 'Milk', 'each', 2, 'Shop'],
+              ],
+            }
+          : {
+              sales: [
+                codes,
+                ['2026-12-01', 'k1', 'Eggs', 1, 6],
+                ['2026-12-02', 'K1', 'Milk', 2, 6],
+              ],
+            },
+      );
+      const id = `${role}:sku:K1`;
+      const rows = ({ preview }: ReturnType<App['match']>) =>
+        role === 'stock' ? preview.opening : preview.sales;
+      expect(app.match(file).questions.products).toMatchObject([
+        { id, reason: 'name', options: [{ product: 'Eggs' }] },
+      ]);
+      const skipped = app.match(file, { products: { [id]: 'skip' } });
+      expect(skipped.pending).toBe(false);
+      expect(rows(skipped).map(({ row }) => row)).toEqual([2]);
+      const added = app.match(file, { products: { [id]: 'new' } });
+      expect(added.pending).toBe(false);
+      expect(rows(added)).toHaveLength(2);
+      expect(added.preview.summary.products).toBe(2);
+      expect(Object.keys(added.preview.links ?? {})).toHaveLength(1);
+    },
+  );
+
+  it('uses an answer for sales after the stock sheet links their code', async () => {
+    const app = new App();
+    const eggs = app.add('Eggs', 'E0');
+    const file = await read({
+      stock: [stockHead, ['K1', 'Eggs', 'each', 5, 'Shop']],
+      sales: [codes, ['2026-12-01', 'K1', 'Eggs', 1, 6]],
+    });
+    expect(
+      app.match(file).questions.products.map(({ id }) => id),
+    ).toEqual(['stock:sku:K1', 'sales:sku:K1']);
+    const skipped = app.match(file, {
+      products: { 'stock:sku:K1': `sku:${eggs}`, 'sales:sku:K1': 'skip' },
+    });
+    expect(skipped.pending).toBe(false);
+    expect(skipped.preview.sales).toEqual([]);
+    // "New" for both is one new product.
+    const added = app.match(file, {
+      products: { 'stock:sku:K1': 'new', 'sales:sku:K1': 'new' },
+    });
+    expect(added.pending).toBe(false);
+    expect(added.preview.summary.products).toBe(1);
+  });
+
+  it('makes one new product of one code that is new in both spellings', async () => {
+    const app = new App();
+    app.add('Eggs', 'E0');
+    const { preview, pending } = app.match(
+      await read({
+        sales: [
+          codes,
+          ['2026-12-01', 'k1', 'Eggs', 1, 6],
+          ['2026-12-02', 'K1', 'Eggs', 2, 6],
+        ],
+      }),
+      { products: { 'sales:sku:k1': 'new', 'sales:sku:K1': 'new' } },
+    );
+    expect(pending).toBe(false);
+    expect(preview.sales).toHaveLength(2);
+    expect(preview.summary.products).toBe(1);
+  });
+
+  it('keeps a leave-out answer when the row with the same code is left out too', async () => {
+    const app = new App();
+    app.add('Eggs', 'E0');
+    const { preview } = app.match(
+      await read({
+        sales: [
+          codes,
+          ['2026-12-01', 'k1', 'Eggs', 1, 6],
+          ['2026-12-02', 'K1', 'Milk', 2, 6],
+          ['2026-12-03', 'T1', 'Tea', 1, 3],
+        ],
+      }),
+      { products: { 'sales:sku:k1': 'skip', 'sales:sku:K1': 'skip' } },
+    );
+    expect(preview.sales.map(({ row }) => row)).toEqual([4]);
+  });
+
   it('knows a code of the stock sheet in the sales sheet, under another name', async () => {
     const app = new App();
     app.add('Widget');

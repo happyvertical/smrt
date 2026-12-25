@@ -339,10 +339,30 @@ export function matchWorkbook(
     else if (chosen) place(group, chosen, group.codes.length > 0);
     else create(group);
   }
-  /** Link the one candidate, unless its unit says it is something else. */
-  function settle(group: Group, candidate: Candidate, byOwnCode = false) {
-    if (unitFits(candidate, group)) place(group, candidate, byOwnCode);
+  /**
+   * Link the one candidate, unless its unit or the answer to an earlier question
+   * about these rows says it is something else.
+   */
+  function settle(
+    group: Group,
+    candidate: Candidate,
+    byOwnCode = false,
+    options: readonly Candidate[] = [candidate],
+  ) {
+    const given = decisions.products?.[group.id];
+    const agrees =
+      given === undefined ||
+      given === candidate.value ||
+      // "New" for the stock row and for the sale of it is one new product.
+      (given === 'new' && !candidate.link);
+    if (!agrees) ask(group, 'code', options);
+    else if (unitFits(candidate, group)) place(group, candidate, byOwnCode);
     else ask(group, 'unit', [candidate]);
+  }
+  /** No product fits these rows. An answer to leave them out still counts. */
+  function add(group: Group) {
+    if (decisions.products?.[group.id] === 'skip') ask(group, 'code', []);
+    else create(group);
   }
   const unplaced = (role: Role, coded: boolean) =>
     [...groups.values()].filter(
@@ -353,8 +373,8 @@ export function matchWorkbook(
         !questions.some(({ id }) => id === group.id),
     );
   const asked = new Set<string>();
-  /** False when no product has a code of these rows. */
-  function placeByCode(group: Group) {
+  /** False when no product has a code of these rows. `others` can be chosen too. */
+  function placeByCode(group: Group, others: readonly Candidate[] = []) {
     const found = [
       ...new Set(group.codes.flatMap((code) => list(byCode, normalized(code)))),
     ];
@@ -362,8 +382,9 @@ export function matchWorkbook(
     const named = found.filter(
       ({ product }) => normalized(product) === normalized(group.product),
     );
-    if (named.length === 1) settle(group, named[0], true);
-    else ask(group, named.length ? 'several' : 'name', found);
+    const options = [...new Set([...found, ...others])];
+    if (named.length === 1) settle(group, named[0], true, options);
+    else ask(group, named.length ? 'several' : 'name', options);
     asked.add(group.id);
     return true;
   }
@@ -388,17 +409,10 @@ export function matchWorkbook(
       ]),
     );
     for (const group of uncoded) {
+      const found = list(named, group.id);
       // The same code written in another way, on a row above.
-      // An answer to the question about this row still counts.
-      const answered = decisions.products?.[group.id] !== undefined;
-      if (!answered && placeByCode(group)) continue;
-      const found = [
-        ...new Set([
-          ...list(named, group.id),
-          ...group.codes.flatMap((code) => list(byCode, normalized(code))),
-        ]),
-      ];
-      if (!found.length) create(group);
+      if (placeByCode(group, found)) continue;
+      if (!found.length) add(group);
       else if (
         found.length === 1 &&
         !ownCodes(found[0]) &&
@@ -409,7 +423,7 @@ export function matchWorkbook(
     }
     for (const group of unplaced(role, false)) {
       const found = list(byName, normalized(group.product));
-      if (!found.length) create(group);
+      if (!found.length) add(group);
       else if (found.length === 1) settle(group, found[0]);
       else ask(group, 'several', found);
     }
