@@ -6240,6 +6240,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Markdown Renderer',
     },
     {
+      key: 'content.models.Article.description',
+      locale: 'en',
+      template: 'Article content type',
+    },
+    {
+      key: 'content.models.Article.label',
+      locale: 'en',
+      template: 'Article',
+    },
+    {
+      key: 'content.models.Article.plural_label',
+      locale: 'en',
+      template: 'Articles',
+    },
+    {
       key: 'content.models.Content.description',
       locale: 'en',
       template: 'Structured content object with metadata and body text',
@@ -6335,6 +6350,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Content corrections',
     },
     {
+      key: 'content.models.ContentDocument.description',
+      locale: 'en',
+      template: 'ContentDocument content type',
+    },
+    {
+      key: 'content.models.ContentDocument.label',
+      locale: 'en',
+      template: 'Content Document',
+    },
+    {
+      key: 'content.models.ContentDocument.plural_label',
+      locale: 'en',
+      template: 'Content documents',
+    },
+    {
       key: 'content.models.ContentFeedSource.label',
       locale: 'en',
       template: 'Content Feed Source',
@@ -6423,6 +6453,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.models.Contents.label',
       locale: 'en',
       template: 'Contents',
+    },
+    {
+      key: 'content.models.Mirror.description',
+      locale: 'en',
+      template: 'Mirror content type',
+    },
+    {
+      key: 'content.models.Mirror.label',
+      locale: 'en',
+      template: 'Mirror',
+    },
+    {
+      key: 'content.models.Mirror.plural_label',
+      locale: 'en',
+      template: 'Mirrors',
     },
     {
       key: 'content.package.description',
@@ -14827,6 +14872,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Visor de Markdown',
     },
     {
+      key: 'content.models.Article.description',
+      locale: 'es',
+      template: 'Tipo de contenido de artículo',
+    },
+    {
+      key: 'content.models.Article.label',
+      locale: 'es',
+      template: 'Artículo',
+    },
+    {
+      key: 'content.models.Article.plural_label',
+      locale: 'es',
+      template: 'Artículos',
+    },
+    {
       key: 'content.models.Content.description',
       locale: 'es',
       template:
@@ -14923,6 +14983,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Correcciones de contenido',
     },
     {
+      key: 'content.models.ContentDocument.description',
+      locale: 'es',
+      template: 'Tipo de contenido de documento',
+    },
+    {
+      key: 'content.models.ContentDocument.label',
+      locale: 'es',
+      template: 'Documento de contenido',
+    },
+    {
+      key: 'content.models.ContentDocument.plural_label',
+      locale: 'es',
+      template: 'Documentos de contenido',
+    },
+    {
       key: 'content.models.ContentFeedSource.label',
       locale: 'es',
       template: 'Fuente de contenido',
@@ -15011,6 +15086,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.models.Contents.label',
       locale: 'es',
       template: 'Contenidos',
+    },
+    {
+      key: 'content.models.Mirror.description',
+      locale: 'es',
+      template: 'Tipo de contenido copiado de una fuente externa',
+    },
+    {
+      key: 'content.models.Mirror.label',
+      locale: 'es',
+      template: 'Copia externa',
+    },
+    {
+      key: 'content.models.Mirror.plural_label',
+      locale: 'es',
+      template: 'Copias externas',
     },
     {
       key: 'content.package.description',
