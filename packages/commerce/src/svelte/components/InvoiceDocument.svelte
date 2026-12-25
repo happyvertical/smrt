@@ -92,14 +92,15 @@ function method(value: string) {
 {/snippet}
 
 {#snippet item(line: InvoiceDocumentLine)}
-  <tr>
-    <td>
+  <!-- svelte-ignore a11y_no_redundant_roles (some browsers drop table roles when the phone layout changes display) -->
+  <tr role="row">
+    <td role="cell">
       <bdi>{line.description}</bdi>
       {#if line.discountMinor !== 0}<span class="smrt-invoice-document__note">{t(M['commerce.invoice_document.discount'], { amount: money(line.discountMinor) })}</span>{/if}
     </td>
-    <td>{quantity(line.quantity)}</td>
-    <td>{money(line.unitPriceMinor)}</td>
-    <td>{money(line.amountMinor)}</td>
+    <td role="cell">{quantity(line.quantity)}</td>
+    <td role="cell">{money(line.unitPriceMinor)}</td>
+    <td role="cell">{money(line.amountMinor)}</td>
   </tr>
 {/snippet}
 
@@ -138,28 +139,29 @@ function method(value: string) {
   </section>
 
   <div class="smrt-invoice-document__items">
-    <table>
+    <!-- svelte-ignore a11y_no_redundant_roles (some browsers drop table roles when the phone layout changes display) -->
+    <table role="table">
       <colgroup>
         <col />
         <col class="smrt-invoice-document__quantity" />
         <col class="smrt-invoice-document__price" />
         <col class="smrt-invoice-document__price" />
       </colgroup>
-      <thead>
-        <tr>
-          <th scope="col">{t(M['commerce.invoice_document.description'])}</th>
-          <th scope="col">{t(M['commerce.invoice_document.quantity'])}</th>
-          <th scope="col">{t(M['commerce.invoice_document.unit_price'])}</th>
-          <th scope="col">{t(M['commerce.invoice_document.amount'])}</th>
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader" scope="col">{t(M['commerce.invoice_document.description'])}</th>
+          <th role="columnheader" scope="col">{t(M['commerce.invoice_document.quantity'])}</th>
+          <th role="columnheader" scope="col">{t(M['commerce.invoice_document.unit_price'])}</th>
+          <th role="columnheader" scope="col">{t(M['commerce.invoice_document.amount'])}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {#each document.lines.slice(0, -1) as line, index (index)}{@render item(line)}{/each}
       </tbody>
-      <tbody class="smrt-invoice-document__closing">
+      <tbody role="rowgroup" class="smrt-invoice-document__closing">
         {#if lastLine}{@render item(lastLine)}{/if}
-        <tr>
-          <td colspan="4" class="smrt-invoice-document__totals-cell">
+        <tr role="row">
+          <td role="cell" colspan="4" class="smrt-invoice-document__totals-cell">
             <dl class="smrt-invoice-document__totals" data-smrt-part="totals">
               {@render row(t(M['commerce.invoice_document.subtotal']), document.subtotalMinor)}
               {#each document.taxes as tax, index (index)}
@@ -316,6 +318,29 @@ function method(value: string) {
       overflow-x: auto;
     }
   }
+  /* Phones: each description gets its own row above its three numbers. The
+     explicit table roles keep the table readable to screen readers. */
+  @media screen and (max-width: 36rem) {
+    .smrt-invoice-document__root :is(table, thead, tbody) {
+      display: block;
+    }
+    .smrt-invoice-document__root colgroup {
+      display: none;
+    }
+    .smrt-invoice-document__root tr {
+      display: grid;
+      grid-template-columns: 3fr 4fr 4fr;
+    }
+    .smrt-invoice-document__root tr > :first-child {
+      grid-column: 1 / -1;
+      padding-inline: 0;
+      padding-block-end: 0;
+      overflow-wrap: break-word;
+    }
+    .smrt-invoice-document__root tr > :nth-child(2) {
+      padding-inline-start: 0;
+    }
+  }
 
   @media print {
     :global(html:has(.smrt-invoice-document__root)),
@@ -421,6 +446,14 @@ function method(value: string) {
     font-weight: var(--smrt-typography-weight-normal, 400);
   }
 
+  @media screen and (max-width: 36rem) {
+    .smrt-invoice-document__root tr > :first-child {
+      border-block-end: 0;
+    }
+    .smrt-invoice-document__root tr > :nth-child(2) {
+      text-align: start;
+    }
+  }
   @media print {
     :global(html:has(.smrt-invoice-document__root)),
     :global(body:has(.smrt-invoice-document__root)) {

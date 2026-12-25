@@ -24,6 +24,36 @@ for (const [paper, width, height] of [['letter', 612, 792], ['a4', 595, 842]] as
   });
 }
 
+for (const width of [320, 375]) {
+  test(`the invoice reads without sideways scrolling at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/e2e/invoices/index.html?document=invoice&lines=4');
+    const table = page.getByRole('table');
+    await expect(table.getByRole('columnheader')).toHaveText(['Description', 'Quantity', 'Unit price', 'Amount']);
+    await expect(table.getByRole('row').nth(1).getByRole('cell')).toHaveText(['Editorial system, part 1', '1', '$12,000.00', '$12,000.00']);
+    const layout = await table.evaluate((node) => {
+      const scroller = node.parentElement as HTMLElement;
+      const lines = (cell: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      };
+      return {
+        page: document.documentElement.scrollWidth <= window.innerWidth,
+        table: scroller.scrollWidth <= scroller.clientWidth,
+        cells: [...node.querySelectorAll('th, td:not([colspan])')].every((cell) => cell.scrollWidth <= cell.clientWidth),
+        headings: [...node.querySelectorAll('th')].map(lines),
+        description: (node.querySelector('tbody td') as HTMLElement).offsetWidth / (node as HTMLElement).offsetWidth,
+      };
+    });
+    expect(layout).toEqual({ page: true, table: true, cells: true, headings: [1, 1, 1, 1], description: 1 });
+    if (evidence) {
+      await mkdir(evidence, { recursive: true });
+      await page.screenshot({ path: join(evidence, `invoice-${width}.png`), fullPage: true });
+    }
+  });
+}
+
 test('the seller details form fits a phone', async ({ page }) => {
   await page.goto('/e2e/invoices/index.html?document=form');
   await expect(page.getByLabel('Legal name')).toHaveValue('Northlight Studio Ltd.');
