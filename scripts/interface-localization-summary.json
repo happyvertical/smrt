@@ -3,8 +3,8 @@
   "packageCount": 94,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20952,
-  "spanish": 20952,
+  "english": 20954,
+  "spanish": 20954,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -378,8 +378,8 @@
     },
     "smrt-ui": {
       "kind": "interface",
-      "english": 672,
-      "spanish": 672
+      "english": 674,
+      "spanish": 674
     },
     "smrt-web": {
       "kind": "framework",
