@@ -223,6 +223,8 @@ function handleClick(event: MouseEvent) {
     height: 1em;
   }
   .smrt-button__content {
+    /* Shrinks with the button, so a truncating label can. */
+    min-inline-size: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
