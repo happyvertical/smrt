@@ -524,6 +524,12 @@ describe.each(
       }),
     ) as PortableUserApp;
     expect(tenants(out)).toEqual([]);
+    // The hosted app found the kind of person it brought along: a row it
+    // could not see would have been made a second time.
+    const kinds = (bundle: PortableUserApp) =>
+      bundle.tables.find((t) => t.name === 'profile_types')?.rows.length;
+    expect(kinds(local)).toBeGreaterThan(0);
+    expect(kinds(out)).toBe(kinds(local));
     const back = dir();
     expect(
       (await importUserApp({ dataDir: back, bundle: out, packages })).status,
@@ -541,6 +547,9 @@ describe.each(
     );
     await holds(again);
     await again.close();
+    expect(
+      kinds(await exportUserApp({ dataDir: back, versions: out.versions })),
+    ).toBe(kinds(local));
 
     // The one-step move says the same: a host that does not offer the
     // packages refuses before a schema is made for the app.
