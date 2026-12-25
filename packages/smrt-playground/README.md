@@ -54,7 +54,13 @@ supplies the address and renders the preview-only document there.
 
 ```svelte
 <script lang="ts">
-const query = new URLSearchParams(location.search);
+import { onMount } from 'svelte';
+
+// Read after mount: `location` does not exist during SSR or prerendering.
+let query = $state(new URLSearchParams());
+onMount(() => {
+  query = new URLSearchParams(window.location.search);
+});
 </script>
 
 <PlaygroundHost
