@@ -15,6 +15,8 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { MessageChannel } from 'node:worker_threads';
+import { permissionIndependentScanFor } from '@happyvertical/smrt-core/app-engine';
 import { getDatabase } from '@happyvertical/sql';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -28,6 +30,7 @@ import { AppCaps, AppLimitError } from './app-limits.ts';
 import { Broker, pooledBackend } from './db/broker.ts';
 import { takeCapsLock } from './db/index.ts';
 import { BrokerPool, postgresPoolDriver } from './db/pool.ts';
+import { openBrokered } from './db/postgres.ts';
 import { appRoles, provisionAppRoles } from './db/roles.ts';
 import { DatabaseBusyError } from './errors.ts';
 import {
@@ -309,6 +312,95 @@ describe.skipIf(!serverUrl)('the shared pool on a PostgreSQL server', () => {
     expect(seen.uid).toBe('bob');
     expect(seen.leak ?? '').toBe('');
     expect(seen.temp).toBeNull();
+  });
+
+  it('a declared scan reads past row policies, alone with the raised setting, and cannot write (#6515)', async () => {
+    const { pool, broker } = open({ max: 1, perApp: 1 });
+    const table = `"${schemaA}".hidden`;
+    await admin.query(`CREATE TABLE ${table} (id int PRIMARY KEY)`);
+    await admin.query(`INSERT INTO ${table} VALUES (1)`);
+    await admin.query(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`);
+    await admin.query(`ALTER TABLE ${table} FORCE ROW LEVEL SECURITY`);
+    await admin.query(
+      `CREATE POLICY reads ON ${table} FOR SELECT USING (current_setting('smrt.system_context', true) = 'true')`,
+    );
+    await admin.query(
+      `CREATE POLICY adds ON ${table} FOR INSERT WITH CHECK (true)`,
+    );
+    await admin.query(
+      `GRANT SELECT, INSERT, DELETE ON ${table} TO "${rolesA.app}"`,
+    );
+    const ids = async () =>
+      (
+        await admin.query(
+          `SELECT id FROM ${table} WHERE set_config('smrt.system_context', 'true', true) = 'true' ORDER BY id`,
+        )
+      ).rows.map((r: { id: number }) => r.id);
+    const sys = `SELECT current_user AS who, current_setting('smrt.system_context') AS sys`;
+    const { port1, port2 } = new MessageChannel();
+    const stop = broker.serve(port1);
+    try {
+      const db = await openBrokered({
+        kind: 'postgres',
+        schema: schemaA,
+        port: port2,
+      });
+      broker.register(1, { principal: user('member'), lane: 'data' });
+      await db.run(1, 'data', async () => {
+        const h = db.current();
+        const read = 'SELECT id FROM hidden WHERE id = ?';
+        expect((await h.query(read, 1)).rows).toEqual([]);
+        const seen = await permissionIndependentScanFor(h)?.(async (scan) => ({
+          exists: await scan.tableExists('hidden'),
+          rows: (await scan.query(read, 1)).rows,
+          as: (await scan.query(sys)).rows[0],
+        }));
+        expect(seen).toEqual({
+          exists: true,
+          rows: [{ id: 1 }],
+          as: { who: rolesA.app, sys: 'true' },
+        });
+        expect((await h.query(sys)).rows[0].sys).toBe('false');
+        expect((await h.query(read, 1)).rows).toEqual([]);
+
+        // Sent while the server is running the raised statement.
+        const slow = broker.scan(1, `SELECT pg_sleep(0.3)`);
+        await new Promise((r) => setTimeout(r, 100));
+        const [plain, script] = await Promise.all([
+          broker.query(1, sys),
+          broker.exec(1, sys),
+          slow,
+        ]);
+        expect(plain.rows[0].sys).toBe('false');
+        expect(script[0].rows[0].sys).toBe('false');
+
+        // The read-only scope ended with each scan.
+        await h.query('INSERT INTO hidden (id) VALUES (?)', 2);
+      });
+      await broker.end(1, true);
+      expect(await ids()).toEqual([1, 2]);
+
+      // A refused write leaves the setting impossible to restore: the
+      // operation is rolled back and revoked.
+      for (const [i, sql] of [
+        'INSERT INTO hidden (id) VALUES (4)',
+        'WITH x AS (DELETE FROM hidden RETURNING id) SELECT id FROM x',
+        // The simple protocol accepts a script here (PGlite refuses it).
+        'SELECT 1; INSERT INTO hidden (id) VALUES (4)',
+      ].entries()) {
+        const id = 10 + i;
+        broker.register(id, { principal: user('member'), lane: 'data' });
+        await broker.query(id, 'INSERT INTO hidden (id) VALUES (3)');
+        expect(await code(() => broker.scan(id, sql)), sql).toBe('25006');
+        await expect(broker.query(id, 'SELECT 1')).rejects.toThrow();
+        await expect(broker.end(id, true)).rejects.toThrow();
+      }
+      expect(await ids()).toEqual([1, 2]);
+      expect(pool.stats.inUse).toBe(0);
+    } finally {
+      await stop();
+      await admin.query(`DROP TABLE ${table}`);
+    }
   });
 
   it('the caps lock holds a second connection back until the first commits, so two creates never both fit one slot', async () => {
