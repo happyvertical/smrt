@@ -313,7 +313,7 @@ replay, parent revision refresh and compatibility requirements.
 | `CustomerStatus` | `active`, `inactive`, `suspended` |
 | `VendorStatus` | `active`, `inactive`, `suspended` |
 | `InvoiceStatus` | `draft`, `sent`, `viewed`, `partial`, `paid`, `overdue`, `cancelled`, `written_off` |
-| `PaymentMethod` | `cash`, `check`, `credit_card`, `bank_transfer`, `crypto`, `other` |
+| `PaymentMethod` | `cash`, `check`, `credit_card`, `bank_transfer`, `e_transfer`, `crypto`, `other` |
 | `PaymentStatus` | `pending`, `completed`, `failed`, `refunded`, `cancelled` |
 | `FulfillmentStatus` | `pending`, `processing`, `shipped`, `delivered`, `cancelled` |
 | `FulfillmentType` | `shipment`, `delivery`, `pickup`, `digital`, `service` |

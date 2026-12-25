@@ -81,6 +81,7 @@ export const NO_ROOT_ELEMENT = {
   'packages/chat/src/svelte/components/dialogs/RoomCreateDialog.svelte': CHILD,
   'packages/chat/src/svelte/components/shared/ModelPicker.svelte': CHILD,
   'packages/commerce/src/svelte/components/CustomerForm.svelte': CHILD,
+  'packages/commerce/src/svelte/components/SellerIdentityForm.svelte': CHILD,
   'packages/commerce/src/svelte/components/VendorForm.svelte': CHILD,
   'packages/fields/src/svelte/components/FieldPolicyEditor.svelte': CHILD,
   'packages/fields/src/svelte/components/FieldPolicyGearButton.svelte': CHILD,
