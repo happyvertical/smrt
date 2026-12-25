@@ -37,6 +37,17 @@ let aiFailed = $state(false);
 let revisionNote = $state('');
 const pending = $derived(!!progress?.approvalId && (!progress.approval || ['pending', 'approved', 'executing'].includes(progress.approval.status)));
 const proposal = $derived(progress?.proposal);
+/** Lists on the menu now that the reviewed app no longer has. */
+const leaving = $derived.by(() => {
+  if (!progress?.rerunning || !progress.preview) return [];
+  const kept = [...progress.preview.after];
+  return progress.preview.before.filter((name) => {
+    const at = kept.indexOf(name);
+    if (at >= 0) kept.splice(at, 1);
+    return at < 0;
+  });
+});
+const offWithRecords = $derived(progress?.rerunning ? proposal?.recipes.filter(({ id, holdsRecords }) => holdsRecords && !recipeIds.includes(id)).map(({ label }) => label) ?? [] : []);
 const unavailable = $derived(!!proposal?.uploadId && !proposal.sourceAvailable);
 const hasUnreviewedUpload = $derived(!!requestedUploadId && requestedUploadId !== proposal?.uploadId);
 const needsRestart = $derived(progress?.completed && !progress.rerunning);
@@ -359,8 +370,16 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
         <section>
           <h2 bind:this={reviewHeading} tabindex="-1">{t(M['cookbook.onboarding.review_title'])}</h2>
           <h3>{t(M['cookbook.onboarding.app_after'])}</h3>
-          <p>{progress.preview.after.join(' · ') || t(M['cookbook.onboarding.empty_proposal'])}</p>
-          {#if progress.rerunning}<h3>{t(M['cookbook.onboarding.app_before'])}</h3><p>{progress.preview.before.join(' · ')}</p>{/if}
+          <p>{progress.preview.after.join(' · ') || t(M['cookbook.onboarding.empty_app'])}</p>
+          {#if leaving.length}
+            <div role="alert">
+              <h3>{t(M['cookbook.onboarding.leaving'])}</h3>
+              <p>{leaving.join(' · ')}</p>
+              <p>{t(M['cookbook.onboarding.leaving_help'])}</p>
+              {#if offWithRecords.length}<p>{t(M['cookbook.onboarding.leaving_records'], { features: offWithRecords.join(', ') })}</p>{/if}
+            </div>
+          {/if}
+          {#if progress.rerunning && progress.preview.before.length}<h3>{t(M['cookbook.onboarding.app_before'])}</h3><p>{progress.preview.before.join(' · ')}</p>{/if}
           {#if !progress.approvalId}<Button loading={busy} disabled={unavailable} onclick={() => run({action: 'apply'})}>{t(M['cookbook.onboarding.approve_app'])}</Button>{/if}
         </section>
       {:else if !pending}

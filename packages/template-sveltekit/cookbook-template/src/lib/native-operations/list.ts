@@ -20,6 +20,7 @@ const words: Readonly<Record<string, Readonly<Record<string, keyof typeof M>>>> 
     transfer_out: 'cookbook.list.reason_transfer_out',
     transfer_in: 'cookbook.list.reason_transfer_in',
     adjustment: 'cookbook.list.reason_adjustment',
+    'stock-count': 'cookbook.list.reason_stock_count',
     production_consume: 'cookbook.list.reason_production_consume',
     production_produce: 'cookbook.list.reason_production_produce',
   },

@@ -2,10 +2,12 @@
 import './__smrt-register__.js';
 
 export {
+  listStockProducts,
   productStockActivationModelIds,
   productStockForms,
   productStockProtectedModelIds,
   productStockRecipeSurface,
   productStockSetupOperation,
   resolveStockProduct,
+  type StockProduct,
 } from './lib/product-stock-setup.js';

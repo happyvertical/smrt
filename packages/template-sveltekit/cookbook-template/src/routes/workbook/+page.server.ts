@@ -3,6 +3,7 @@ import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import {
   type NativeWorkbookMapping,
   type NativeWorkbookPreview,
+  type WorkbookDecisions,
   type WorkbookMappedValue,
   NATIVE_WORKBOOK_MAX_BYTES,
 } from '@happyvertical/smrt-template-sveltekit/host/workbook';
@@ -208,7 +209,20 @@ function advisedValues(state: OnboardingState | null, upload: Uploaded | null) {
   return result;
 }
 
+/** Rows listed one by one on the page; more than this are only counted. */
+const MAX_LISTED = 200;
+
+const changesCount = ({ quantity, onHand }: NativeWorkbookPreview['opening'][number]) =>
+  onHand !== undefined && Number((quantity - onHand).toFixed(12)) !== 0;
+
 function previewView(preview: NativeWorkbookPreview) {
+  const links = preview.links ?? {};
+  const added = new Map<string, string>();
+  for (const { productKey, product } of [...preview.opening, ...preview.sales])
+    if (!links[productKey] && !added.has(productKey)) added.set(productKey, product);
+  const recounts = preview.opening.filter(({ onHand }) => onHand !== undefined);
+  const changed = recounts.filter(changesCount);
+  const leftOut = preview.leftOut ?? [];
   const opening = new Map<string, { location: string; unit: string; quantity: number }>();
   for (const row of preview.opening) {
     const key = JSON.stringify([row.location, row.unit]);
@@ -229,7 +243,15 @@ function previewView(preview: NativeWorkbookPreview) {
   return {
     cookbookId: preview.cookbookId,
     summary: preview.summary,
-    zeroOpeningRows: preview.opening.filter(({ quantity }) => quantity === 0).length,
+    newProducts: added.size,
+    newProductNames: [...added.values()].slice(0, 8),
+    linkedProducts: Object.keys(links).length,
+    recounts: changed.slice(0, MAX_LISTED).map(({ row, product, location, unit, onHand, quantity }) => ({ row, product, location, unit, before: onHand ?? 0, after: quantity })),
+    recountsChanged: changed.length,
+    recountsSame: recounts.length - changed.length,
+    leftOutRows: leftOut.reduce((sum, { count }) => sum + count, 0),
+    leftOut: leftOut.slice(0, MAX_LISTED),
+    zeroOpeningRows: preview.opening.filter(({ quantity, onHand }) => quantity === 0 && onHand === undefined).length,
     opening: [...opening.values()],
     sales: [...sales.values()].map(({ transactions, ...sale }) => ({ ...sale, saleCount: transactions.size })),
     dates: [orderedDates[0], orderedDates.at(-1)] as const,
@@ -248,12 +270,16 @@ function receiptView(saved: Awaited<ReturnType<Service['load']>>) {
     return sum + sale.rowCount;
   }, 0);
   const openings = new Set(receipt.openings.map(({ sourceRowId }) => sourceRowId));
-  const expectedOpenings = preview.opening.filter(({ quantity }) => quantity !== 0);
+  const expectedOpenings = preview.opening.filter(({ quantity, onHand }) => quantity !== 0 && onHand === undefined);
+  const corrections = new Set(receipt.corrections?.map(({ sourceRowId }) => sourceRowId));
+  const expectedCorrections = preview.opening.filter(changesCount);
   const expectedTotals = Object.entries(preview.summary.salesTotalsMinor);
   const verified =
     receipt.products.length === preview.summary.products &&
     receipt.openings.length === expectedOpenings.length &&
     expectedOpenings.every(({ sourceRowId }) => openings.has(sourceRowId)) &&
+    corrections.size === expectedCorrections.length &&
+    expectedCorrections.every(({ sourceRowId }) => corrections.has(sourceRowId)) &&
     receipt.sales.length === preview.summary.saleTransactions &&
     salesRows === preview.summary.saleLines &&
     expectedTotals.length === totals.size &&
@@ -262,6 +288,7 @@ function receiptView(saved: Awaited<ReturnType<Service['load']>>) {
     verified,
     products: receipt.products.length,
     openings: receipt.openings.length,
+    corrections: corrections.size,
     sales: receipt.sales.length,
     salesRows,
     salesTotals: [...totals].map(([currency, amountMinor]) => ({ currency, amountMinor })),
@@ -366,6 +393,18 @@ export const actions: Actions = {
     redirect(303, query({ upload: upload.uploadId, proposal: proposalId ?? undefined, refresh: !!proposalId }));
   },
   preview: async (event) => review(event, false),
+  features: async (event) => {
+    const workbook = service();
+    const uploadId = requiredId(event.url.searchParams.get('upload'));
+    const existing = event.url.searchParams.get('proposal') ?? undefined;
+    try {
+      await workbook.addFeatures({ event, uploadId });
+    } catch (cause) {
+      return failure(cause, formValues(await event.request.formData()));
+    }
+    // A fresh request, so the rows are checked with the added features.
+    redirect(303, query({ upload: uploadId, proposal: existing, refresh: !!existing }));
+  },
   save: async (event) => review(event, true),
   buyers: async (event) => {
     const workbook = service();
@@ -427,7 +466,73 @@ function formValues(fields: FormData) {
   if (fields.has('sales.buyerList')) values['sales.buyers'] = JSON.stringify(buyers);
   const openingOn = fields.get('openingOn');
   if (typeof openingOn === 'string') values.openingOn = openingOn;
+  const answers = readAnswers(fields);
+  if (Object.keys(answers).length) values.answers = JSON.stringify(answers);
   return values;
+}
+
+function keptAnswers(fields: FormData): WorkbookDecisions {
+  const kept = fields.get('answers');
+  if (typeof kept === 'string' && kept) {
+    try {
+      const value: unknown = JSON.parse(kept);
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+    } catch { /* Ask again. */ }
+  }
+  return {};
+}
+
+/** Answers to the questions of the last check, with any given just now. */
+function readAnswers(fields: FormData): WorkbookDecisions {
+  const earlier = keptAnswers(fields);
+  const products: Record<string, string> = { ...earlier.products };
+  const locations: Record<string, string> = { ...earlier.locations };
+  for (const [key, value] of fields) {
+    if (typeof value !== 'string' || !value) continue;
+    if (key.startsWith('answer.product.')) products[key.slice('answer.product.'.length)] = value;
+    if (key.startsWith('answer.location.')) locations[key.slice('answer.location.'.length)] = value;
+  }
+  const choice = fields.get('answer.repeats');
+  const repeats = choice === 'add' ? 'all' as const
+    : choice === 'leave' ? []
+      : choice === 'choose' ? fields.getAll('answer.repeat').map(Number)
+        : earlier.repeats;
+  const about = fields.get('answer.repeatsFor');
+  const repeatsFor = choice && typeof about === 'string' && about ? about : earlier.repeatsFor;
+  return {
+    ...(Object.keys(products).length && { products }),
+    ...(Object.keys(locations).length && { locations }),
+    ...(repeats !== undefined && { repeats, ...(repeatsFor && { repeatsFor }) }),
+  };
+}
+
+/** One answer for all products is for the questions the person saw, not for any that other answers uncover. */
+async function eachAnswer(decisions: WorkbookDecisions, seen: () => Promise<Reviewed>): Promise<WorkbookDecisions> {
+  const { '*': all, ...products } = decisions.products ?? {};
+  if (!all) return decisions;
+  for (const { id, answer } of (await seen()).questions?.products ?? [])
+    if (!answer) products[id] ??= all;
+  return { ...decisions, products };
+}
+
+type Reviewed = Awaited<ReturnType<Service['preview']>>;
+
+function questionsView({ questions, preview }: Reviewed) {
+  if (!questions) return null;
+  const { products, locations, repeats, problems } = questions;
+  if (!products.length && !locations.length && !repeats.length && !problems.length) return null;
+  const chosen = preview.decisions?.repeats;
+  return {
+    products: products.slice(0, MAX_LISTED),
+    productCount: products.length,
+    locations,
+    repeats: repeats.slice(0, MAX_LISTED),
+    repeatCount: repeats.length,
+    repeatsFor: questions.repeatsFor ?? '',
+    repeatChoice: chosen === undefined ? null : chosen === 'all' ? 'add' as const : chosen.length ? 'choose' as const : 'leave' as const,
+    repeatRows: Array.isArray(chosen) ? chosen : [],
+    problems: problems.slice(0, 20),
+  };
 }
 
 async function review(event: ActionEvent, save: boolean) {
@@ -442,13 +547,23 @@ async function review(event: ActionEvent, save: boolean) {
     if (!upload) return fail(404, { expired: true });
     const mapping = readMapping(upload, values);
     if (!mapping.stock && !mapping.sales) return fail(400, { missingRole: true, values });
+    const request = { event, uploadId, mapping, existingProposalId, openingOn: values.openingOn || undefined };
+    let decisions: WorkbookDecisions | undefined = values.answers ? JSON.parse(values.answers) : undefined;
+    if (decisions) {
+      decisions = await eachAnswer(decisions, () => workbook.preview({ ...request, decisions: keptAnswers(fields) }));
+      values.answers = JSON.stringify(decisions);
+    }
     if (!save) {
-      const reviewed = await workbook.preview({ event, uploadId, mapping, existingProposalId, openingOn: values.openingOn || undefined });
-      return { values, review: previewView(reviewed.preview), digest: reviewed.digest, canSave: reviewed.canSave };
+      const reviewed = await workbook.preview({ ...request, decisions });
+      return {
+        values, review: previewView(reviewed.preview), digest: reviewed.digest, canSave: reviewed.canSave,
+        questions: questionsView(reviewed), ready: reviewed.ready, allowed: reviewed.allowed, missing: reviewed.missing,
+        replayedHref: reviewed.replayed ? query({ proposal: reviewed.replayed }) : null,
+      };
     }
     const digest = fields.get('digest');
     if (typeof digest !== 'string' || !digest) return fail(400, { reviewFailed: true, values });
-    proposalId = (await workbook.save({ event, uploadId, mapping, digest, existingProposalId, openingOn: values.openingOn || undefined })).proposalId;
+    proposalId = (await workbook.save({ ...request, digest, decisions })).proposalId;
   } catch (cause) {
     if (cause instanceof MappingError) return fail(400, { reviewFailed: true, values });
     return failure(cause, values);

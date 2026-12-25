@@ -9,6 +9,8 @@ export interface WorkbookPlan {
   counterpartyReview?: 2;
   filename: string;
   openingOn: string | null;
+  /** Products, stock and imports this review was compared with; none at first. */
+  against?: string;
   salesTotals: { currency: string; amountMinor: number }[];
 }
 
@@ -21,6 +23,12 @@ export interface WorkbookReceipt {
     skuCode: string;
   }[];
   openings: { sourceRowId: string; movementId: string; effectiveAt: string }[];
+  /** New counts of stock the app already held. Absent when there were none. */
+  corrections?: {
+    sourceRowId: string;
+    movementId: string;
+    effectiveAt: string;
+  }[];
   sales: {
     id: string;
     groupKey: string;
@@ -91,10 +99,9 @@ export async function initializeWorkbookApplyStore(db: DatabaseInterface) {
     CREATE UNIQUE INDEX IF NOT EXISTS ${table}_applied_lineage
     ON ${table} (tenant_id, source_key) WHERE receipt IS NOT NULL
   `);
-  await db.query(`
-    CREATE UNIQUE INDEX IF NOT EXISTS ${table}_applied_content
-    ON ${table} (tenant_id, source_digest) WHERE receipt IS NOT NULL
-  `);
+  // One file can be imported again for a sheet that was skipped before. Its
+  // rows are compared one by one, so the file itself no longer has to be unique.
+  await db.query(`DROP INDEX IF EXISTS ${table}_applied_content`);
 }
 
 export function workbookApplyStore(
@@ -181,47 +188,58 @@ export function workbookApplyStore(
       );
       return rows[0] ? read(rows[0]) : null;
     },
-    async *appliedEvidence(includeReceipt = false) {
+    /** Every applied import of the tenant, to compare new rows with. */
+    async *appliedEvidence() {
       const pageSize = 16;
       let after = '';
       while (true) {
         const { rows } = await db.query(
-          `SELECT id, owner_id, plan${includeReceipt ? ', receipt' : ''} FROM ${table}
+          `SELECT id, owner_id, plan, receipt FROM ${table}
            WHERE tenant_id = ? AND id > ? AND receipt IS NOT NULL
            ORDER BY id LIMIT ?`,
           tenantId,
           after,
           pageSize,
         );
-        for (const row of rows)
+        for (const row of rows) {
+          const plan = JSON.parse(String(row.plan)) as WorkbookPlan;
           yield {
-            owned: row.owner_id === actorId,
             proposalId: String(row.id),
-            preview: (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
-            receipt: includeReceipt
-              ? (JSON.parse(String(row.receipt)) as WorkbookReceipt)
-              : null,
+            preview: plan.preview,
+            receipt: JSON.parse(String(row.receipt)) as WorkbookReceipt,
+            ...(row.owner_id === actorId ? { filename: plan.filename } : {}),
           };
+        }
         if (rows.length < pageSize) return;
         after = String(rows[rows.length - 1].id);
       }
     },
+    /** This owner's imports of one exact file, newest first. */
     async appliedByContent(sourceDigest: string) {
       const { rows } = await db.query(
         `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ?
-         AND source_digest = ? AND receipt IS NOT NULL`,
+         AND source_digest = ? AND receipt IS NOT NULL
+         ORDER BY created_at DESC, id DESC`,
         tenantId,
         actorId,
         sourceDigest,
       );
-      return rows[0] ? read(rows[0]) : null;
+      return rows.map(read);
+    },
+    /** Applied under this identity already, by anyone in the tenant. */
+    async keyApplied(sourceKey: string) {
+      const { rows } = await db.query(
+        `SELECT id FROM ${table} WHERE tenant_id = ? AND source_key = ? AND receipt IS NOT NULL LIMIT 1`,
+        tenantId,
+        sourceKey,
+      );
+      return rows.length > 0;
     },
     async appliedFor(plan: WorkbookPlan) {
       const { rows } = await db.query(
-        `SELECT ${columns}, owner_id FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL AND (source_key = ? OR source_digest = ?) LIMIT 2`,
+        `SELECT ${columns}, owner_id FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL AND source_key = ? LIMIT 2`,
         tenantId,
         plan.preview.sourceKey,
-        plan.preview.sourceDigest,
       );
       return rows.map((row) => ({
         ...read(row),

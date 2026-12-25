@@ -930,13 +930,38 @@ use the tenant's durably approved bindings. An existing approval that included
 a newly reserved operation needs fresh review.
 
 
-### Workbook sales in the native stock profile
+### Workbook import in the native stock profile
 
-Map the SKU code and product name when importing historical sales for items
-already in the catalog. Apply reuses the active SKU in the current tenant and
-checks units against prior workbook evidence for that SKU and any approved
-stock binding, including when the SKU code has changed.
-History-only imports retain the original catalog and opening movements.
+`host/workbook.ts` reads the rows, `workbook-tables.ts` finds which rows belong
+to the chosen table, `workbook-match.ts` compares them with the app, and
+`workbook-apply.ts` saves and applies the reviewed plan.
+
+- **Rows:** a blank row does not end a table. Rows with the same columns below
+  the gap belong to it; a table with other headings does not. Every row left out
+  is in `preview.leftOut` with its sheet, row numbers and reason. A row that
+  cannot be read stops the review and is named by its number.
+- **Products:** a code links first, then a name when exactly one product has it
+  in the same unit. Several matches, another unit, or a code and name that
+  disagree become a question; nothing is linked or created by guess. The answers
+  are part of the reviewed plan and its digest.
+- **Repeated sales:** a line ID counts together with its receipt. A sale equal to
+  one already imported is listed as a possible repeat. The owner leaves the rows
+  out or says they are different sales before the import can be saved. An answer
+  counts only for the repeats it was given to (`repeatsFor`).
+- **New stock counts:** stock for a product that already has some is a recount.
+  The review shows the old and new count, and Apply posts the difference as a
+  stock correction with the reason `stock-count`. Products that are not in the
+  workbook keep their stock.
+- **Changed app:** the plan records what it was compared with. If products, stock
+  or imported sales changed since the review, Apply refuses and asks for a new
+  check. Applying the same file and mapping again returns the first receipt.
+- **Missing features:** the review returns `missing` (recipe id and label).
+  `workbookImport.addFeatures` turns them on through `recipes.enable`, as the
+  owner, and keeps the upload and its mapping.
+
+Units are checked against prior workbook evidence for a SKU and any approved
+stock binding, including when the SKU code has changed. History-only imports
+retain the original catalog and opening movements.
 A grouped sale can have blank counterparty cells. Populated cells must contain
 a readable name, and the names must agree before Apply can record the sale.
 Refresh a pending review if it predates validation of blank counterparty cells.

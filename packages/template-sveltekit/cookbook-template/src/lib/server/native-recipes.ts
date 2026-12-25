@@ -29,6 +29,10 @@ interface CompiledProfile {
     inventoryStockActivationModelIds: readonly string[];
     inventoryStockProtectedModelIds: readonly string[];
     isActiveInventoryStockLocation: LocationValidator;
+    listStockBalances(database: DatabaseInterface, tenantId: string): Promise<{
+      locations: { id: string; name: string; active: boolean }[];
+      balances: { skuId: string; locationId: string; available: number; allocated: number }[];
+    }>;
     /** Absent from an older installed Inventory; the lookup is then not offered. */
     INVENTORY_STOCK_LEVELS_READ?: HostOperationDefinition;
     STOCK_LEVEL_READ_PERMISSIONS?: readonly string[];
@@ -73,6 +77,9 @@ interface CompiledProfile {
     resolveStockProduct(
       database: DatabaseInterface, tenantId: string, skuCode: string, name: string,
     ): Promise<{ productId: string; skuId: string; skuCode: string } | null>;
+    listStockProducts(database: DatabaseInterface, tenantId: string): Promise<{
+      productId: string; skuId: string; skuCode: string; name: string; ownCode: boolean;
+    }[]>;
   };
   reports: { runtimeReportsRecipeSurface(): RecipeSurfaceDefinition };
 }
@@ -201,6 +208,20 @@ export async function createNativeRecipes(
 
   const openingOffer = declaredSurfaceOffer(installed.inventory, inventoryDefinition);
   const openingOperation = openingOffer.operations.receive;
+  const correctionOperation = openingOffer.operations.correct;
+  /** The stock location and units the owner approved for each feature. */
+  async function approvedBindings(tenantId: string, database: DatabaseInterface) {
+    const approved: StockBinding[] = [];
+    for (const { recipeId, bindingId } of stockSelections) {
+      const settings = await readBinding(tenantId, recipeId, bindingId, database).catch((error: unknown) => {
+        if (error instanceof OperationError && error.code === 'unavailable') return undefined;
+        throw error;
+      });
+      const binding = commerce.normalizeCommerceStockBindingSettings(settings);
+      if (binding) approved.push(binding);
+    }
+    return approved;
+  }
   const historyRecipe = commerce.HistoricalSalesRecipe;
   const historyPermissions = commerce.commerceHistoricalSalesPermissions;
   const recordPermission = historyPermissions?.find(({ slug }) => slug === 'commerce.historical-sales.record');
@@ -227,15 +248,7 @@ export async function createNativeRecipes(
       recipeId: inventoryDefinition.recipeId,
       models: { sku: scopeModels.product, location: scopeModels.location, level: scopeModels.level },
       async units({ tenantId, database }) {
-        const approved: StockBinding[] = [];
-        for (const { recipeId, bindingId } of stockSelections) {
-          const settings = await readBinding(tenantId, recipeId, bindingId, database).catch((error: unknown) => {
-            if (error instanceof OperationError && error.code === 'unavailable') return undefined;
-            throw error;
-          });
-          const binding = commerce.normalizeCommerceStockBindingSettings(settings);
-          if (binding) approved.push(binding);
-        }
+        const approved = await approvedBindings(tenantId, database);
         return (skuId) => {
           const units = new Set(approved.flatMap(({ skuUnits }) => Object.hasOwn(skuUnits, skuId) && skuUnits[skuId] ? [skuUnits[skuId]] : []));
           return units.size === 1 ? { unit: [...units][0] } : { unit: null, conflict: units.size > 1 };
@@ -250,23 +263,28 @@ export async function createNativeRecipes(
     providers,
     stockLevels,
     setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)].map((setup) => ({ ...setup, addsRecord: true })),
-    workbook: openingOperation ? {
+    workbook: openingOperation && correctionOperation ? {
       cookbookRecipeId: 'commerce.market-stock',
       operations: {
         product: products.productStockSetupOperation,
         location: inventory.inventoryStockSetupOperation,
         opening: { recipeId: inventoryDefinition.recipeId, operation: openingOperation },
+        correction: { recipeId: inventoryDefinition.recipeId, operation: correctionOperation },
+      },
+      async records(database, tenantId) {
+        const approved = await approvedBindings(tenantId, database);
+        const { locations, balances } = await inventory.listStockBalances(database, tenantId);
+        return {
+          locations,
+          balances,
+          products: (await products.listStockProducts(database, tenantId)).map((item) => ({
+            ...item,
+            units: [...new Set(approved.flatMap(({ skuUnits }) => Object.hasOwn(skuUnits, item.skuId) && skuUnits[item.skuId] ? [skuUnits[item.skuId]] : []))],
+          })),
+        };
       },
       async catalog(database, tenantId) {
-        const approved: StockBinding[] = [];
-        for (const { recipeId, bindingId } of stockSelections) {
-          const settings = await readBinding(tenantId, recipeId, bindingId, database).catch((error: unknown) => {
-            if (error instanceof OperationError && error.code === 'unavailable') return undefined;
-            throw error;
-          });
-          const binding = commerce.normalizeCommerceStockBindingSettings(settings);
-          if (binding) approved.push(binding);
-        }
+        const approved = await approvedBindings(tenantId, database);
         return async ({ sku, product, unit }) => {
           const item = await products.resolveStockProduct(database, tenantId, sku, product);
           if (item && approved.some((binding) => {
@@ -287,7 +305,7 @@ export async function createNativeRecipes(
       validateLocation: inventory.isActiveInventoryStockLocation,
     }),
     references: {
-      [scopeModels.product]: { labelField: 'name', permission: 'skus.read', namesRowsOf: [scopeModels.level, scopeModels.movement], orderBy: 'name ASC', lookup: { label: 'Stock items', about: 'products as stock counts them; the id is the skuId a stock change or order needs, and its quantity is in this unit', unitOf: 'id' } },
+      [scopeModels.product]: { labelField: 'name', permission: 'skus.read', readFields: ['name', 'code'], namesRowsOf: [scopeModels.level, scopeModels.movement], orderBy: 'name ASC', lookup: { label: 'Stock items', about: 'products as stock counts them; the id is the skuId a stock change or order needs, and its quantity is in this unit', unitOf: 'id' } },
       [scopeModels.catalogProduct]: { labelField: 'name', permission: 'products.read', orderBy: 'name ASC', lookup: { label: 'Products' } },
       [scopeModels.location]: { labelField: 'name', permission: 'inventory_locations.read', lookup: { label: 'Locations' } },
       [scopeModels.order]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'customerId', 'createdAt'], orderBy: 'createdAt DESC', lookup: { label: 'Sales orders', about: 'orders recorded in this app', seeAlso: 'Past sales', date: 'createdAt', currency: 'currency' } },

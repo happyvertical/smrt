@@ -152,6 +152,60 @@ export async function resolveStockProduct(
   return { productId: product.id, skuId: sku.id, skuCode };
 }
 
+export interface StockProduct {
+  productId: string;
+  skuId: string;
+  skuCode: string;
+  name: string;
+  /** False when setup made the code up because the owner gave none. */
+  ownCode: boolean;
+}
+
+/**
+ * List the tenant's active stock products, so a caller can link a record that
+ * names a product to the one it means. The caller owns permission checks.
+ */
+export async function listStockProducts(
+  database: DatabaseInterface,
+  tenantId: string,
+): Promise<StockProduct[]> {
+  if (isSystemContext() || getCurrentTenant()?.tenantId !== tenantId)
+    throw new OperationError(
+      'forbidden',
+      'Listing stock products needs an authorized tenant.',
+    );
+  const skus = await SkuCollection.create({ db: database });
+  const products = await ProductCollection.create({ db: database });
+  const listed: StockProduct[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await skus.list({
+      where: { tenantId },
+      orderBy: 'id ASC',
+      limit: pageSize,
+      offset,
+    });
+    const ids = [...new Set(page.flatMap(({ productId }) => productId || []))];
+    const owners = new Map(
+      (ids.length ? await products.listByIds(ids) : [])
+        .filter((product) => product.tenantId === tenantId)
+        .map((product) => [product.id, product.name]),
+    );
+    for (const sku of page) {
+      const name = sku.productId ? owners.get(sku.productId) : undefined;
+      if (sku.id && sku.productId && sku.active && name !== undefined)
+        listed.push({
+          productId: sku.productId,
+          skuId: sku.id,
+          skuCode: sku.code,
+          name,
+          ownCode: !/^SKU-[0-9A-F]{16}$/.test(sku.code),
+        });
+    }
+    if (page.length < pageSize) return listed;
+  }
+}
+
 async function writeStockProduct(
   transaction: DatabaseInterface,
   tenantId: string,

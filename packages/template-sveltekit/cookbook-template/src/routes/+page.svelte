@@ -16,5 +16,5 @@ const description = $derived(
   title={t(M['cookbook.fresh.title'])}
   description={t(M[description])}
   actionLabel={data.onboarding ? t(M['cookbook.fresh.set_up']) : undefined}
-  actionHref="/onboarding"
+  actionHref="/onboarding?restart=1"
 />

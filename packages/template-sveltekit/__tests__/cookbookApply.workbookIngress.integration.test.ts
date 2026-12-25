@@ -1488,14 +1488,27 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         })
       ).status,
     ).toBe(409);
+    // Another date is another import: the count is unchanged, and the sales
+    // wait for the owner to say whether they are the same ones.
+    const heldRepeats = {
+      canSave: false,
+      preview: {
+        opening: [
+          { quantity: 4, onHand: 4 },
+          { quantity: 2, onHand: 2 },
+          { quantity: 0 },
+        ],
+      },
+      questions: {
+        repeats: [
+          { row: 2, reason: 'same', filename: 'opening-and-history.xlsx' },
+          { row: 3, reason: 'same' },
+        ],
+      },
+    };
     expect(
-      (
-        await active.workbook('preview', {
-          ...repeated,
-          openingOn: '2026-12-03',
-        })
-      ).status,
-    ).toBe(409);
+      await ok('preview', { ...repeated, openingOn: '2026-12-03' }),
+    ).toMatchObject(heldRepeats);
 
     const reimport = await ok('inspect', {
       bytes: resavedBytes,
@@ -1503,13 +1516,8 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     });
     expect(reimport.priorAppliedProposalId).toBeUndefined();
     expect(
-      (
-        await active.workbook('preview', {
-          ...input,
-          uploadId: reimport.uploadId,
-        })
-      ).status,
-    ).toBe(409);
+      await ok('preview', { ...input, uploadId: reimport.uploadId }),
+    ).toMatchObject(heldRepeats);
     expect(
       (
         await active.workbook('save', {
@@ -1519,14 +1527,12 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         })
       ).status,
     ).toBe(409);
-    const historyOnly = await active.workbook('preview', {
-      uploadId: reimport.uploadId,
-      mapping: { sales: mapping.sales },
-    });
-    expect(historyOnly.status).toBe(409);
-    expect(await historyOnly.json()).toMatchObject({
-      message: expect.stringContaining('historical sales'),
-    });
+    expect(
+      await ok('preview', {
+        uploadId: reimport.uploadId,
+        mapping: { sales: mapping.sales },
+      }),
+    ).toMatchObject({ canSave: false, questions: heldRepeats.questions });
     stock.cells.set('C2', { type: 'number', value: 9 });
     const editedBytes = await adapter.write(createWorkbook([stock, sales]));
     const edited = await ok('inspect', {
@@ -1534,13 +1540,18 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       filename: 'changed.xlsx',
     });
     expect(
-      (
-        await active.workbook('preview', {
-          ...input,
-          uploadId: edited.uploadId,
-        })
-      ).status,
-    ).toBe(409);
+      await ok('preview', { ...input, uploadId: edited.uploadId }),
+    ).toMatchObject({
+      canSave: false,
+      preview: {
+        opening: [
+          { quantity: 9, onHand: 4 },
+          { quantity: 2, onHand: 2 },
+          { quantity: 0 },
+        ],
+      },
+      questions: heldRepeats.questions,
+    });
     expect(
       (
         await active.workbook('save', {
@@ -1677,7 +1688,10 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       receipt: applied.receipt,
     });
     const { existingProposalId: _lineage, ...withoutLineage } = legacyInput;
-    expect((await active.workbook('preview', withoutLineage)).status).toBe(400);
+    expect(await ok('preview', withoutLineage)).toMatchObject({
+      digest: malformedReviewDigest,
+      replayed: confirmed.proposalId,
+    });
     expect(
       (
         await active.workbook('preview', {
@@ -1688,13 +1702,14 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ).toBe(400);
     const { counterparty: _mappedBuyer, ...unmappedSales } = mapping.sales;
     expect(
-      (
-        await active.workbook('preview', {
-          ...legacyInput,
-          mapping: { ...mapping, sales: unmappedSales },
-        })
-      ).status,
-    ).toBe(409);
+      await ok('preview', {
+        ...legacyInput,
+        mapping: { ...mapping, sales: unmappedSales },
+      }),
+    ).toMatchObject({
+      canSave: false,
+      questions: { repeats: [{ row: 2 }, { row: 3 }] },
+    });
     expect((await active.workbook('preview', legacyInput, false)).status).toBe(
       403,
     );
@@ -1746,7 +1761,16 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       ['2026-12-01', 'Receipt 9', '9-1', 'A', 'Mugs', 1, 4, 'Canteen'],
       'distinct-same-day.xlsx',
     );
-    expect((await active.workbook('preview', corrected)).status).toBe(409);
+    // The same line ID and figures under another receipt number.
+    const heldCorrection = {
+      canSave: false,
+      questions: {
+        repeats: [
+          { row: 2, reason: 'changed', filename: 'opening-and-history.xlsx' },
+        ],
+      },
+    };
+    expect(await ok('preview', corrected)).toMatchObject(heldCorrection);
 
     // An active same-tenant owner without the history grant gets identical
     // review availability for an overlap and a disjoint source.
@@ -1767,15 +1791,19 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       confirmed.proposalId,
     );
     await overrides.denyPermission(tenantId, permission.id);
-    expect((await ok('preview', corrected)).canSave).toBe(false);
-    expect((await ok('preview', sameDay)).canSave).toBe(false);
+    for (const review of [corrected, sameDay])
+      expect(await ok('preview', review)).toMatchObject({
+        canSave: false,
+        questions: { products: [], locations: [], repeats: [], problems: [] },
+      });
     await overrides.inheritPermission(tenantId, permission.id);
-    const foreignConflict = await active.workbook('preview', corrected);
-    expect(foreignConflict.status).toBe(409);
-    expect(await foreignConflict.json()).toMatchObject({
-      message:
-        'This workbook cannot be imported automatically. Reconcile the source before trying again.',
+    // Sales another person imported are held too, without naming their file.
+    const foreign = await ok('preview', corrected);
+    expect(foreign).toMatchObject({
+      canSave: false,
+      questions: { repeats: [{ row: 2, reason: 'changed' }] },
     });
+    expect(foreign.questions?.repeats[0]).not.toHaveProperty('filename');
     await currentDb.query(
       `UPDATE ${receiptTable} SET owner_id = ? WHERE tenant_id = ? AND id = ?`,
       userId,
@@ -1814,7 +1842,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         );
       }
     });
-    expect((await active.workbook('preview', corrected)).status).toBe(409);
+    expect(await ok('preview', corrected)).toMatchObject(heldCorrection);
     const sameDayPreview = await ok('preview', sameDay);
     const sameDaySaved = await ok('save', {
       ...sameDay,
@@ -2041,35 +2069,47 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
       header,
       [line[0], 'Bowls', ...line.slice(2)],
     ]);
-    const invalidName = await active.workbook(
-      'apply',
-      await save({
-        uploadId: wrongName.uploadId,
-        mapping: { sales },
-      }),
+    /** A product question holds the review: it cannot be saved unanswered. */
+    async function asks(
+      args: Omit<Parameters<WorkbookApi['preview']>[0], 'event'>,
+      question: object,
+    ) {
+      const review = await ok('preview', args);
+      expect(review).toMatchObject({
+        canSave: false,
+        questions: { products: [question] },
+      });
+      const refused = await active.workbook('save', {
+        ...args,
+        digest: review.digest,
+      });
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        message: expect.stringContaining('Answer the questions'),
+      });
+    }
+    await asks(
+      { uploadId: wrongName.uploadId, mapping: { sales } },
+      { reason: 'name', product: 'Bowls', options: [{ product: 'Mugs' }] },
     );
-    expect(invalidName.status).toBe(409);
-    expect(await invalidName.json()).toMatchObject({
-      message: expect.stringContaining('mapped product name'),
-    });
 
     const history = await upload([header, line, [...other.slice(0, -1), '']]);
-    const wrongUnit = await active.workbook(
-      'apply',
-      await save({
-        uploadId: history.uploadId,
-        mapping: { sales: { ...sales, unit: { value: 'box' } } },
-      }),
-    );
-    expect(wrongUnit.status).toBe(409);
-    expect(await wrongUnit.json()).toMatchObject({
-      message: expect.stringContaining('earlier workbook evidence'),
-    });
+    const wrongUnit = {
+      reason: 'unit',
+      unit: 'box',
+      options: [{ product: 'Mugs', unit: 'each', stock: 10 }],
+    };
+    const inBoxes = { sales: { ...sales, unit: { value: 'box' } } };
+    await asks({ uploadId: history.uploadId, mapping: inBoxes }, wrongUnit);
 
     assert(first.receipt);
     const db = await active.runtime().database();
     const firstProduct = first.receipt.products[0];
     const renamedSku = 'MUG-200';
+    const linked = {
+      productId: firstProduct.productId,
+      skuId: firstProduct.skuId,
+    };
     // This profile protects catalog edits. Model a code update made through Products elsewhere.
     await db.query(
       'UPDATE product_skus SET code = ? WHERE tenant_id = ? AND id = ?',
@@ -2077,32 +2117,24 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
       active.owner.tenantId,
       firstProduct.skuId,
     );
-    const oldCode = await active.workbook(
-      'apply',
-      await save({ uploadId: history.uploadId, mapping: { sales } }),
-    );
-    expect(oldCode.status).toBe(409);
-    expect(await oldCode.json()).toMatchObject({
-      message: expect.stringContaining(
-        'no longer matches the catalog identity',
-      ),
+    // The code of the earlier import still names the product.
+    expect(
+      await ok('preview', { uploadId: history.uploadId, mapping: { sales } }),
+    ).toMatchObject({
+      canSave: true,
+      preview: {
+        links: { 'sku:MUG-100': { ...linked, skuCode: renamedSku } },
+      },
     });
     const renamedHistory = await upload([
       header,
       [renamedSku, ...line.slice(1)],
       [renamedSku, ...other.slice(1, -1), ''],
     ]);
-    const renamedWrongUnit = await active.workbook(
-      'apply',
-      await save({
-        uploadId: renamedHistory.uploadId,
-        mapping: { sales: { ...sales, unit: { value: 'box' } } },
-      }),
+    await asks(
+      { uploadId: renamedHistory.uploadId, mapping: inBoxes },
+      wrongUnit,
     );
-    expect(renamedWrongUnit.status).toBe(409);
-    expect(await renamedWrongUnit.json()).toMatchObject({
-      message: expect.stringContaining('earlier workbook evidence'),
-    });
     expect(
       (await ok('historyList', { from: '2026-12-01', to: '2026-12-02' })).sales,
     ).toEqual([]);
@@ -2132,17 +2164,10 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
       digest: approval.digest,
     });
     const before = await active.saved();
-    const wrongApprovedUnit = await active.workbook(
-      'apply',
-      await save({
-        uploadId: renamedHistory.uploadId,
-        mapping: { sales: { ...sales, unit: { value: 'box' } } },
-      }),
+    await asks(
+      { uploadId: renamedHistory.uploadId, mapping: inBoxes },
+      wrongUnit,
     );
-    expect(wrongApprovedUnit.status).toBe(409);
-    expect(await wrongApprovedUnit.json()).toMatchObject({
-      message: expect.stringContaining('approved stock unit'),
-    });
 
     const decision = await save({
       uploadId: renamedHistory.uploadId,
@@ -2229,14 +2254,14 @@ it('reaches an older applied workbook receipt after many newer saved reviews', a
       expect(response.ok, await response.clone().text()).toBe(true);
       return response.json() as ReturnType<WorkbookApi[Key]>;
     }
-    const upload = async (quantity: number, filename: string) => ({
-      uploadId: (
-        await ok('inspect', { bytes: await opening(quantity), filename })
-      ).uploadId,
+    const upload = async (bytes: Uint8Array, filename: string) => ({
+      uploadId: (await ok('inspect', { bytes, filename })).uploadId,
       mapping,
       openingOn: '2026-12-02',
     });
-    const first = await upload(4, 'first.xlsx');
+    // Kept, because a second write of the same cells has another time in it.
+    const original = await opening(4);
+    const first = await upload(original, 'first.xlsx');
     const review = await ok('preview', first);
     const saved = await ok('save', { ...first, digest: review.digest });
     const applied = await ok('apply', {
@@ -2322,27 +2347,32 @@ it('reaches an older applied workbook receipt after many newer saved reviews', a
     });
     const before = await ledger();
 
-    // A differently packaged copy with changed content cannot be imported, and
-    // the failure points at the original receipt that paging no longer shows.
-    const copy = await upload(9, 'copy.xlsx');
-    const conflict = await active.workbook('preview', copy);
-    expect(conflict.status).toBe(409);
-    const body = (await conflict.json()) as { proposalId?: string };
-    expect(body.proposalId).toBe(saved.proposalId);
-    const receipt = await ok('load', { proposalId: body.proposalId as string });
+    // The original file still points at its receipt that paging no longer
+    // shows. Another count of the same product is reviewed as a correction.
+    const { priorAppliedProposalId } = await ok('inspect', {
+      bytes: original,
+      filename: 'again.xlsx',
+    });
+    expect(priorAppliedProposalId).toBe(saved.proposalId);
+    const copy = await upload(await opening(9), 'copy.xlsx');
+    expect(await ok('preview', copy)).toMatchObject({
+      canSave: true,
+      preview: { opening: [{ quantity: 9, onHand: 4 }] },
+    });
+    const receipt = await ok('load', { proposalId: saved.proposalId });
     expect(receipt?.receipt).toEqual(applied.receipt);
     expect(await ledger()).toEqual(before);
 
-    // Another owner cannot open it or learn its id from the conflict.
+    // Another owner cannot open it or learn its id from a review.
     await db.query(
       `UPDATE ${table} SET owner_id = ? WHERE tenant_id = ? AND id = ?`,
       'different-owner',
       tenantId,
       saved.proposalId,
     );
-    const foreign = await active.workbook('preview', copy);
-    expect(foreign.status).toBe(409);
-    expect(await foreign.json()).not.toHaveProperty('proposalId');
+    expect(JSON.stringify(await ok('preview', copy))).not.toContain(
+      saved.proposalId,
+    );
     expect(
       await (
         await active.workbook('load', { proposalId: saved.proposalId })
@@ -2361,6 +2391,206 @@ it('reaches an older applied workbook receipt after many newer saved reviews', a
         await active.workbook('load', { proposalId: saved.proposalId })
       ).json(),
     ).toBeNull();
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('takes monthly sales, new counts and newer versions without counting twice', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-months-')),
+  );
+  let app: App | undefined;
+  try {
+    const active = await application(join(root, 'owner'), fixtureData);
+    app = active;
+    await selectTemplate(active, templateId);
+    const adapter = await getSpreadsheets({ type: 'xlsx' });
+    type WorkbookApi = NonNullable<Host['workbookImport']>;
+    async function ok<Key extends keyof WorkbookApi>(
+      key: Key,
+      args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    ) {
+      const result = await active.workbook(key, args);
+      expect(result.ok, await result.clone().text()).toBe(true);
+      return result.json() as ReturnType<WorkbookApi[Key]>;
+    }
+    type Rows = (string | number)[][];
+    async function upload(sheets: Record<string, Rows>) {
+      const { uploadId } = await ok('inspect', {
+        bytes: await adapter.write(
+          createWorkbook(
+            Object.entries(sheets).map(([name, rows]) => {
+              const sheet = createSheet(name === 'stock' ? 'Stock' : 'Sales');
+              rows.forEach((values, row) => {
+                values.forEach((value, index) => {
+                  sheet.cells.set(row + 1, index + 1, {
+                    value,
+                    type: typeof value === 'number' ? 'number' : 'text',
+                  });
+                });
+              });
+              return sheet;
+            }),
+          ),
+        ),
+        filename: 'workbook.xlsx',
+      });
+      return {
+        uploadId,
+        openingOn: '2026-12-01',
+        mapping: {
+          ...(sheets.stock && { stock: stockMapping }),
+          ...(sheets.sales && { sales: salesMapping }),
+        },
+      };
+    }
+    const stockMapping = {
+      sheet: 'Stock',
+      headerRow: 1,
+      sku: 1,
+      product: 2,
+      quantity: 3,
+      unit: { value: 'each' },
+      location: { value: 'Shop' },
+    };
+    const salesMapping = {
+      sheet: 'Sales',
+      headerRow: 1,
+      date: 1,
+      product: 2,
+      quantity: 3,
+      unitPrice: 4,
+      unit: { value: 'each' },
+      currency: { value: 'CAD' },
+      transaction: { mode: 'row' },
+    };
+    const stock = (mugs: number, bowls: number): Rows => [
+      ['Code', 'Item', 'On hand'],
+      ['M1', 'Mugs', mugs],
+      ['B1', 'Bowls', bowls],
+    ];
+    const month = (number: number): Rows => [
+      ['Date', 'Item', 'Sold', 'Price'],
+      [`2026-${number}-01`, 'Mugs', 1, 2],
+      [`2026-${number}-02`, 'Bowls', 2, 3],
+    ];
+    async function run(
+      args: Omit<Parameters<WorkbookApi['preview']>[0], 'event'>,
+    ) {
+      const { digest } = await ok('preview', args);
+      const { proposalId } = await ok('save', { ...args, digest });
+      return ok('apply', { proposalId, digest });
+    }
+    const db = await active.runtime().database();
+    const { tenantId } = active.owner;
+    async function totals() {
+      const count = async (table: string) =>
+        Number(
+          (
+            await db.query(
+              `SELECT COUNT(*) AS total FROM ${table} WHERE tenant_id = ?`,
+              tenantId,
+            )
+          ).rows[0].total,
+        );
+      const levels = await db.query(
+        "SELECT qty FROM inventory_stock_levels WHERE tenant_id = ? AND state = 'available' ORDER BY qty",
+        tenantId,
+      );
+      return {
+        products: await count('products'),
+        sales: await count('historical_sales'),
+        movements: await count('inventory_stock_movements'),
+        stock: levels.rows.map(({ qty }) => Number(qty)),
+      };
+    }
+
+    // Codes on the stock sheet only: still two products.
+    const first = await run(
+      await upload({ stock: stock(10, 5), sales: month(10) }),
+    );
+    expect(first.receipt?.products).toHaveLength(2);
+    expect(await totals()).toEqual({
+      products: 2,
+      sales: 2,
+      movements: 2,
+      stock: [5, 10],
+    });
+
+    // The next month has no line IDs and no codes.
+    await run(await upload({ sales: month(11) }));
+    expect(await totals()).toMatchObject({ products: 2, sales: 4 });
+
+    // An overlapping export holds only the repeated rows.
+    const overlap = await upload({
+      sales: [...month(11), ...month(12).slice(1)],
+    });
+    expect(await ok('preview', overlap)).toMatchObject({
+      canSave: false,
+      questions: { repeats: [{ row: 2 }, { row: 3 }] },
+    });
+    await run({ ...overlap, decisions: { repeats: [] } });
+    expect(await totals()).toMatchObject({ products: 2, sales: 6 });
+
+    // A review made before another import is checked again, not applied.
+    const count = await upload({ stock: stock(8, 5) });
+    const early = await ok('preview', count);
+    const waiting = await ok('save', { ...count, digest: early.digest });
+    const newer = {
+      ...(await upload({ stock: stock(7, 5) })),
+      existingProposalId: first.proposalId,
+    };
+    const counted = await run(newer);
+    expect(counted.receipt).toMatchObject({
+      openings: [],
+      corrections: [
+        expect.objectContaining({ movementId: expect.any(String) }),
+      ],
+    });
+    expect(counted.preview.opening).toMatchObject([
+      { quantity: 7, onHand: 10 },
+      { quantity: 5, onHand: 5 },
+    ]);
+    const after = { products: 2, sales: 6, movements: 3, stock: [5, 7] };
+    expect(await totals()).toEqual(after);
+    const { rows } = await db.query(
+      "SELECT qty, from_state || '/' || reason_code AS correction FROM inventory_stock_movements WHERE tenant_id = ? AND source_type = 'WorkbookCount'",
+      tenantId,
+    );
+    // Three taken off the shelf: the amount, and the state it left.
+    expect(rows).toEqual([{ qty: 3, correction: 'available/stock-count' }]);
+    expect(await ok('load', { proposalId: waiting.proposalId })).toMatchObject({
+      canApply: false,
+    });
+    const stale = await active.workbook('apply', {
+      proposalId: waiting.proposalId,
+      digest: waiting.digest,
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      message: expect.stringContaining('Check the rows again'),
+    });
+
+    // The same file again answers with its receipt and adds nothing.
+    await run(newer);
+    expect(await totals()).toEqual(after);
+
+    // One file, its other sheet later.
+    const both = await upload({
+      stock: stock(7, 6),
+      sales: [month(12)[0], ['2026-12-20', 'Mugs', 1, 2]],
+    });
+    await run({ ...both, mapping: { stock: stockMapping } });
+    await run({ ...both, mapping: { sales: salesMapping } });
+    expect(await totals()).toEqual({
+      products: 2,
+      sales: 7,
+      movements: 4,
+      stock: [6, 7],
+    });
   } finally {
     await app?.close();
     disableTenancy();

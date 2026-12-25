@@ -14,6 +14,20 @@ import {
   conflictingCounterpartyMessage,
   conflictingWorkbookCounterparties,
 } from './workbook-counterparty.js';
+import {
+  productCodes,
+  summarizeWorkbookRows,
+  withPreviewDigest,
+} from './workbook-rows.js';
+import {
+  figureColumns,
+  filled,
+  joinWorkbookTables,
+  leftOutRanges,
+  tableRows,
+  type WorkbookLeftOutReason,
+  type WorkbookLeftOutRows,
+} from './workbook-tables.js';
 
 export const NATIVE_WORKBOOK_MAX_BYTES = 32 * 1024 * 1024;
 export const NATIVE_WORKBOOK_TOO_LARGE = `Choose an XLSX file up to ${NATIVE_WORKBOOK_MAX_BYTES / (1024 * 1024)} MB. Split a larger workbook into parts.`;
@@ -72,7 +86,10 @@ export interface NativeWorkbookMapping {
 interface WorkbookProductRow {
   row: number;
   sourceRowId: string;
+  /** The product this row belongs to, shared by every row of that product. */
   productKey: string;
+  /** How the row itself names its product, when it was linked to another one. */
+  sourceProductKey?: string;
   product: string;
   sku?: string;
   quantity: number;
@@ -82,6 +99,8 @@ interface WorkbookProductRow {
 export interface WorkbookOpeningRow extends WorkbookProductRow {
   location: string;
   effectiveDate?: string;
+  /** What the app holds now, when this row is a new count of existing stock. */
+  onHand?: number;
 }
 
 export interface WorkbookHistoricalSaleRow extends WorkbookProductRow {
@@ -114,6 +133,31 @@ export interface NativeWorkbookPreview {
     saleTransactions: number;
     salesTotalsMinor: Record<string, number>;
   };
+  /** Rows of the chosen worksheets that are not imported. Absent when none are. */
+  leftOut?: WorkbookLeftOutRows[];
+  /** Products already in the app, by product key. Absent when none are. */
+  links?: Record<string, WorkbookProductLink>;
+  /** What the person answered about unclear rows. Absent when nothing was asked. */
+  decisions?: WorkbookDecisions;
+}
+
+export interface WorkbookProductLink {
+  productId: string;
+  skuId: string;
+  skuCode: string;
+  product: string;
+}
+
+/** Answers to the questions a review asks. Nothing is chosen for the person. */
+export interface WorkbookDecisions {
+  /** By question: `new`, `skip`, `sku:<id>` or `row:<product key>`. */
+  products?: Record<string, string>;
+  /** By location name: `new` or `location:<id>`. */
+  locations?: Record<string, string>;
+  /** Sales that look already imported: rows to add anyway, or all of them. */
+  repeats?: 'all' | number[];
+  /** Which list of repeats that answers, as the review named it. */
+  repeatsFor?: string;
 }
 
 export class NativeWorkbookError extends Error {
@@ -170,10 +214,39 @@ function mappedCounterparty(
     type === 'text' || type === 'number' ? safeText(value) : undefined;
   if (!text)
     invalid(
-      `Enter a readable counterparty of at most 160 characters or leave the cell blank (row ${row}).`,
+      'Enter a readable counterparty of at most 160 characters or leave the cell blank.',
       row,
     );
   return text;
+}
+
+type Profile = ReturnType<typeof profileWorkbook>;
+
+/** The profile with each table put back together across blank rows. */
+function joinTables(book: Workbook, profile: Profile): Profile {
+  const joined = new Map<string, string>();
+  const sheets = profile.sheets.map((entry) => {
+    const sheet = book.sheets.find(({ name }) => name === entry.name);
+    if (!sheet) return entry;
+    const result = joinWorkbookTables(sheet, entry.regions);
+    for (const [from, to] of result.joined) joined.set(from, to);
+    return { ...entry, regions: result.tables };
+  });
+  const link = <T extends { region: string }>(side: T): T => ({
+    ...side,
+    region: joined.get(side.region) ?? side.region,
+  });
+  return {
+    ...profile,
+    sheets,
+    overlaps: profile.overlaps
+      .map((overlap) => ({
+        ...overlap,
+        from: link(overlap.from),
+        to: link(overlap.to),
+      }))
+      .filter(({ from, to }) => from.region !== to.region),
+  };
 }
 
 function visibleText(value: Cell['value'] | undefined): string | undefined {
@@ -199,7 +272,11 @@ async function readWorkbook(input: Uint8Array) {
       maxDependencyChecks: 50_000_000,
       sampleSize: 3,
     });
-    return { book, profile, sourceDigest: digest(bytes) };
+    return {
+      book,
+      profile: joinTables(book, profile),
+      sourceDigest: digest(bytes),
+    };
   } catch (error) {
     if (!(error instanceof SpreadsheetError)) throw error;
     if (error.code === 'LIMIT_EXCEEDED')
@@ -434,10 +511,63 @@ export function normalizeNativeWorkbookMapping(
   return result;
 }
 
+const normalizedText = (value: string) =>
+  value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+interface LeftOutRow {
+  row: number;
+  reason: WorkbookLeftOutReason;
+  text?: string;
+}
+/** What became of the rows below one table's headings. */
+interface MappedRows {
+  sheet: string;
+  /** Its heading row and every row read. */
+  used: Set<number>;
+  leftOut: LeftOutRow[];
+}
+
+/** Each left-out row once, without rows that the other table reads. */
+function rowsLeftOut(roles: readonly MappedRows[]): WorkbookLeftOutRows[] {
+  const outside = ({ reason }: LeftOutRow) =>
+    reason === 'other_table' || reason === 'after_last_row';
+  const sheets = new Map<string, Map<number, LeftOutRow>>();
+  for (const role of roles) {
+    const rows = sheets.get(role.sheet) ?? new Map<number, LeftOutRow>();
+    sheets.set(role.sheet, rows);
+    for (const entry of role.leftOut) {
+      const read = roles.some(
+        (other) =>
+          other !== role &&
+          other.sheet === role.sheet &&
+          other.used.has(entry.row),
+      );
+      const earlier = rows.get(entry.row);
+      if (!(read && outside(entry)) && (!earlier || outside(earlier)))
+        rows.set(entry.row, entry);
+    }
+  }
+  return [...sheets].flatMap(([sheet, rows]) =>
+    leftOutRanges(sheet, [...rows.values()]),
+  );
+}
+
 type ReadRole = (
   row: number,
   read: (column: number) => Cell | undefined,
 ) => void;
+
+/** Name the worksheet and row of a row that cannot be read. */
+function locatedError(error: unknown, sheet: string) {
+  if (!(error instanceof NativeWorkbookError) || error.row === undefined)
+    return error;
+  const text = error.message.replace(/\.$/, '');
+  return new NativeWorkbookError(
+    error.code,
+    `${sheet}, row ${error.row}: ${text}.`,
+    error.row,
+  );
+}
 
 function mappedRows(
   book: Workbook,
@@ -445,14 +575,17 @@ function mappedRows(
   mapping: Pick<WorkbookRoleMapping, 'sheet' | 'headerRow' | 'lastRow'>,
   columns: readonly (number | undefined)[],
   callback: ReadRole,
-) {
+  /** Which columns name and count the product; left out for a whole table. */
+  reading?: { quantity: number; names: readonly (number | undefined)[] },
+): MappedRows {
   const sheet = book.sheets.find(
     ({ name, state }) => name === mapping.sheet && state === 'visible',
   );
   if (!sheet) invalid('The selected worksheet is unavailable.');
-  const picked = [
-    ...new Set(columns.filter((value): value is number => value !== undefined)),
+  const defined = (values: readonly (number | undefined)[]) => [
+    ...new Set(values.filter((value): value is number => value !== undefined)),
   ];
+  const picked = defined(columns);
   const candidates = regions.filter(
     ({ range, headerRowCandidates }) =>
       headerRowCandidates.includes(mapping.headerRow) &&
@@ -467,35 +600,50 @@ function mappedRows(
     )
   )
     invalid('Every mapped column must have a readable header.');
-  const end = mapping.lastRow ?? region.range.end.row;
-  if (end <= mapping.headerRow || end > region.range.end.row)
-    invalid('Choose a last data row within the selected table.');
+  if (mapping.lastRow !== undefined) {
+    let last = 0;
+    for (const [row, cells] of sheet.cells.rows())
+      if ([...cells.values()].some(filled)) last = row;
+    if (mapping.lastRow <= mapping.headerRow || mapping.lastRow > last)
+      invalid(
+        `Choose a last data row between ${mapping.headerRow + 1} and ${last}, or leave it blank.`,
+      );
+  }
+  const whole = region.columns.map(({ column }) => column);
   let count = 0;
-  for (const [row, cells] of sheet.cells.rows()) {
-    if (
-      row <= mapping.headerRow ||
-      row > end ||
-      region.totalsRows.includes(row)
-    )
+  const leftOut: LeftOutRow[] = [];
+  const used = new Set([mapping.headerRow]);
+  for (const { row, cells, leftOut: reason } of tableRows(sheet, {
+    headerRow: mapping.headerRow,
+    start: region.range.start.col,
+    end: region.range.end.col,
+    picked: reading ? picked : whole,
+    keys: reading ? defined([...reading.names, reading.quantity]) : whole,
+    measures: reading ? [reading.quantity] : figureColumns(region),
+    totalsRows: region.totalsRows,
+    lastRow: mapping.lastRow,
+  })) {
+    if (reason) {
+      const text = [...cells.values()]
+        .flatMap(({ value }) => visibleText(value) ?? [])
+        .join(' · ');
+      leftOut.push({ row, reason, ...(text && { text: text.slice(0, 80) }) });
       continue;
-    if (
-      !picked.some((id) => {
-        const entry = cells.get(id);
-        return (
-          entry &&
-          ((entry.value !== null && entry.value !== '') || entry.formula)
-        );
-      })
-    )
-      continue;
+    }
     if (++count > maxRowsPerRole)
       throw new NativeWorkbookError(
         'limit',
         `One import takes up to ${figure(maxRowsPerRole)} rows of stock and ${figure(maxRowsPerRole)} of sales. Set a last data row, or split the workbook into parts.`,
       );
-    callback(row, (id) => cells.get(id));
+    used.add(row);
+    try {
+      callback(row, (id) => cells.get(id));
+    } catch (error) {
+      throw locatedError(error, sheet.name);
+    }
   }
   if (!count) invalid('The selected table does not contain data rows.');
+  return { sheet: sheet.name, used, leftOut };
 }
 
 /** List only labels in the owner's selected buyer column and exact sales table. */
@@ -680,6 +828,7 @@ function identify(
     mapping.productKey === undefined
       ? undefined
       : requiredText(read, { column: mapping.productKey }, 'product ID', row);
+  const code = sku ?? external;
   const codeKey = external
     ? `external:${external}`
     : sku
@@ -690,10 +839,12 @@ function identify(
       ? requiredText(read, { column: mapping.product }, 'product name', row)
       : codeKey === undefined
         ? undefined
-        : knownProducts?.get(codeKey);
+        : code && knownProducts?.get(normalizedText(code));
   if (!product)
     invalid(
-      'Map a product name or choose the same product ID or SKU used in opening stock.',
+      code
+        ? `No product with the code ${code} is in the app or in the stock rows. Match a product name column, or add the product first.`
+        : 'Match a product name column, or a code column that names each product.',
       row,
     );
   return {
@@ -711,6 +862,8 @@ export async function previewNativeWorkbook(
   bytes: Uint8Array,
   input: unknown,
   sourceKey: string,
+  /** Names of products already in the app, by normalized code. */
+  catalogNames?: ReadonlyMap<string, string>,
 ): Promise<NativeWorkbookPreview> {
   if (typeof sourceKey !== 'string' || !/^[\w-]{1,128}$/.test(sourceKey))
     invalid('Choose a valid workbook source.');
@@ -720,10 +873,18 @@ export async function previewNativeWorkbook(
     profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];
   const opening: WorkbookOpeningRow[] = [];
   const sales: WorkbookHistoricalSaleRow[] = [];
-  const rows = new Set<string>();
-  const salesLineIdentities = new Set<string>();
-  const products = new Map<string, string>();
-  const skuProducts = new Map<string, string>();
+  const tables: MappedRows[] = [];
+  const rows = new Map<string, number>();
+  const salesLineIdentities = new Map<string, number>();
+  // Stock and sales are compared with each other in the review, not here.
+  const products = {
+    stock: new Map<string, { identity: string; row: number }>(),
+    sale: new Map<string, { identity: string; row: number }>(),
+  };
+  const skuProducts = {
+    stock: new Map<string, string>(),
+    sale: new Map<string, string>(),
+  };
   const transactions = new Map<
     string,
     { signature: string; lineCount: number; counterparty?: string }
@@ -737,59 +898,77 @@ export async function previewNativeWorkbook(
     read: ReadCell,
     line: Omit<WorkbookProductRow, 'sourceRowId'>,
     key: string[],
+    reference?: string,
   ) {
     const { productKey, product, sku, unit, row } = line;
     const identity = JSON.stringify([product, sku ?? null, unit]);
+    const known = products[role].get(productKey);
     if (
-      (products.has(productKey) && products.get(productKey) !== identity) ||
-      (sku && skuProducts.has(sku) && skuProducts.get(sku) !== productKey)
+      (known && known.identity !== identity) ||
+      (sku &&
+        skuProducts[role].has(sku) &&
+        skuProducts[role].get(sku) !== productKey)
     )
       throw new NativeWorkbookError(
         'ambiguous_row',
-        'The mapped product, SKU or unit conflicts with another row. Choose a distinct product ID or reconcile the values.',
+        `This row has the same product name or code as ${known ? `row ${known.row}` : 'an earlier row'}, but a different name, code or unit. Correct the rows in the workbook and choose it again`,
         row,
       );
-    products.set(productKey, identity);
-    if (sku) skuProducts.set(sku, productKey);
+    if (!known) products[role].set(productKey, { identity, row });
+    if (sku) skuProducts[role].set(sku, productKey);
     const explicitKey =
       map.rowKey === undefined
         ? undefined
         : requiredText(read, { column: map.rowKey }, 'source row ID', row);
-    const natural =
+    const idOf = (...natural: string[]) =>
+      digest(JSON.stringify([sourceKey, role, ...natural]));
+    let sourceRowId =
       explicitKey === undefined
-        ? ['values', ...key]
-        : ['external', explicitKey];
-    const sourceRowId = digest(JSON.stringify([sourceKey, role, ...natural]));
-    if (rows.has(sourceRowId))
-      throw new NativeWorkbookError(
-        'ambiguous_row',
-        'Two rows have the same source identity. Choose a column with a unique source row ID.',
-        row,
+        ? idOf('values', ...key)
+        : idOf('external', explicitKey);
+    let sourceLineIdentity: string | undefined;
+    if (role === 'sale' && explicitKey !== undefined) {
+      sourceLineIdentity = digest(
+        JSON.stringify([
+          'historical-workbook-line-v1',
+          explicitKey.normalize('NFKC').trim().toLowerCase(),
+        ]),
       );
-    rows.add(sourceRowId);
-    const sourceLineIdentity =
-      role === 'sale' && explicitKey !== undefined
-        ? digest(
-            JSON.stringify([
-              'historical-workbook-line-v1',
-              explicitKey.normalize('NFKC').trim().toLowerCase(),
-            ]),
-          )
-        : undefined;
-    if (sourceLineIdentity !== undefined) {
-      if (salesLineIdentities.has(sourceLineIdentity))
+      // Receipts may each number their own lines from 1.
+      const line = JSON.stringify([
+        reference && normalizedText(reference),
+        sourceLineIdentity,
+      ]);
+      const earlier = salesLineIdentities.get(line);
+      if (earlier !== undefined)
         throw new NativeWorkbookError(
           'ambiguous_row',
-          'Two sales rows have the same source line ID. Choose a column with IDs that stay unique across exports.',
+          `This row has the same source line ID as row ${earlier}. Match a column with a different ID on every line, or leave the line ID out`,
           row,
         );
-      salesLineIdentities.add(sourceLineIdentity);
+      salesLineIdentities.set(line, row);
+      if (rows.has(sourceRowId) && reference !== undefined)
+        sourceRowId = idOf('external', explicitKey, reference);
+    } else if (role === 'sale' && reference !== undefined) {
+      // The same product can be on one receipt more than once.
+      for (let again = 2; rows.has(sourceRowId); again++)
+        sourceRowId = idOf('values', ...key, String(again));
     }
+    const earlier = rows.get(sourceRowId);
+    if (earlier !== undefined)
+      throw new NativeWorkbookError(
+        'ambiguous_row',
+        role === 'stock' && explicitKey === undefined
+          ? `This row counts the same product at the same location as row ${earlier}. Keep one of the two rows in the workbook and choose it again`
+          : `This row has the same source identity as row ${earlier}. Match a column with a different ID on every row, or leave the row ID out`,
+        row,
+      );
+    rows.set(sourceRowId, row);
     return { sourceRowId, sourceLineIdentity };
   }
   if (mapping.stock) {
     const stock = mapping.stock;
-    mappedRows(
+    const table = mappedRows(
       book,
       regions(stock.sheet),
       stock,
@@ -825,14 +1004,20 @@ export async function previewNativeWorkbook(
           ...(effectiveDate ? { effectiveDate } : {}),
         });
       },
+      {
+        quantity: stock.quantity,
+        names: [stock.product, stock.productKey, stock.sku],
+      },
     );
+    tables.push(table);
   }
   if (mapping.sales) {
     const map = mapping.sales;
-    const knownProducts = new Map(
-      opening.map(({ productKey, product }) => [productKey, product]),
-    );
-    mappedRows(
+    const knownProducts = new Map(catalogNames);
+    for (const { productKey, sku, product } of opening)
+      for (const code of productCodes({ productKey, sku }))
+        knownProducts.set(normalizedText(code), product);
+    const table = mappedRows(
       book,
       regions(map.sheet),
       map,
@@ -921,6 +1106,7 @@ export async function previewNativeWorkbook(
           groupMode === 'key'
             ? ['transaction-line', reference ?? '', line.productKey]
             : ['worksheet-row', map.sheet, String(row)],
+          reference,
         );
         const transactionKey =
           reference !== undefined
@@ -984,7 +1170,12 @@ export async function previewNativeWorkbook(
           currency,
         });
       },
+      {
+        quantity: map.quantity,
+        names: [map.product, map.productKey, map.sku],
+      },
     );
+    tables.push(table);
   }
   const grouping = mapping.sales?.transaction;
   if (
@@ -994,7 +1185,8 @@ export async function previewNativeWorkbook(
     grouping.buyers.some((buyer) => !buyersSeen.has(buyer))
   )
     invalid('Group only named buyers present in the selected sales rows.');
-  const result = {
+  const leftOut = rowsLeftOut(tables);
+  const result: Omit<NativeWorkbookPreview, 'previewDigest'> = {
     version: 1 as const,
     cookbookId: 'stock-market' as const,
     sourceKey,
@@ -1002,15 +1194,8 @@ export async function previewNativeWorkbook(
     mapping,
     opening,
     sales,
-    summary: {
-      openingRows: opening.length,
-      products: products.size,
-      saleLines: sales.length,
-      saleTransactions: transactions.size,
-      salesTotalsMinor: Object.fromEntries(
-        [...salesTotals].sort(([a], [b]) => a.localeCompare(b)),
-      ),
-    },
+    summary: summarizeWorkbookRows(opening, sales),
+    ...(leftOut.length ? { leftOut } : {}),
   };
-  return { ...result, previewDigest: digest(JSON.stringify(result)) };
+  return withPreviewDigest(result);
 }
