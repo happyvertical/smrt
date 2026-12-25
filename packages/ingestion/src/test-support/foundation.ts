@@ -2523,7 +2523,9 @@ export function foundationSuite(
         ).toEqual([D.id]);
         // Sealed and plain cursors are not interchangeable, tampering is
         // refused, and a sealed cursor is bound to the actor that got it.
-        const bad = `${String(pastBC.nextCursor).slice(0, -2)}AA`;
+        const altered = Buffer.from(String(pastBC.nextCursor), 'base64url');
+        altered[altered.length - 1] ^= 1;
+        const bad = altered.toString('base64url');
         for (const [service, cursor] of [
           [sealed, plain.nextCursor],
           [paged, pastBC.nextCursor],
