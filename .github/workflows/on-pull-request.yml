@@ -513,6 +513,7 @@ jobs:
           registry-url: 'https://npm.pkg.github.com'
           auth-token: ${{ secrets.GITHUB_TOKEN }}
 
+      # The policy compares this checkout to its common ancestor with the event base.
       - name: Check workspace coverage policy
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}

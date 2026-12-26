@@ -28,7 +28,7 @@ function inventory(entries) {
   return new Map(entries.map((entry) => [entry.path, { name: entry.name, private: entry.private ?? false }]));
 }
 
-test('the CLI discovers nested workspace hosts and fails on a package-only addition', (t) => {
+test('the CLI validates nested hosts, package-only additions and stale policy branches', (t) => {
   const repo = mkdtempSync(join(tmpdir(), 'coverage-policy-'));
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   mkdirSync(join(repo, 'scripts'));
@@ -43,17 +43,50 @@ test('the CLI discovers nested workspace hosts and fails on a package-only addit
   }
   addPackage(parent.path, 'preview', false);
   addPackage(host.path, 'preview-host', true);
-  writeFileSync(join(repo, 'scripts/coverage-policy.json'), JSON.stringify([parent, host]));
+  addPackage(pending.path, pending.name, false);
+  const policyFile = join(repo, 'scripts/coverage-policy.json');
+  const originalPolicy = JSON.stringify([parent, host, pending]);
+  writeFileSync(policyFile, originalPolicy);
 
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
   git('init', '--quiet');
-  git('add', '.');
-  const tree = git('write-tree').trim();
-  const base = git('-c', 'user.name=Coverage Test', '-c', 'user.email=coverage@example.test', 'commit-tree', tree, '-m', 'initial coverage policy').trim();
-  const run = () => spawnSync(process.execPath, ['scripts/check-coverage-policy.mjs', '--base', base], { cwd: repo, encoding: 'utf8' });
+  function commit(message, ...parents) {
+    git('add', '.');
+    const tree = git('write-tree').trim();
+    return git(
+      '-c', 'user.name=Coverage Test', '-c', 'user.email=coverage@example.test',
+      'commit-tree', tree, ...parents, '-m', message,
+    ).trim();
+  }
+  const base = commit('initial coverage policy');
+  git('update-ref', 'HEAD', base);
+  const run = (against = base) => spawnSync(
+    process.execPath, ['scripts/check-coverage-policy.mjs', '--base', against],
+    { cwd: repo, encoding: 'utf8' },
+  );
   const initial = run();
   assert.equal(initial.status, 0, initial.stderr);
-  assert.match(initial.stdout, /accounts for 2 workspaces/);
+  assert.match(initial.stdout, /accounts for 3 workspaces/);
+
+  // The base advanced on main while the PR still carries the old pending row.
+  writeFileSync(policyFile, JSON.stringify([
+    parent, host, { path: pending.path, status: 'enforced', tier: pending.tier },
+  ]));
+  const newBase = commit('activate the customer service floor', '-p', base);
+  writeFileSync(policyFile, originalPolicy);
+  writeFileSync(join(repo, 'readme.md'), 'An unrelated PR change.');
+  const prHead = commit('update documentation', '-p', base);
+  git('update-ref', 'HEAD', prHead);
+  const olderBranch = run(newBase);
+  assert.equal(olderBranch.status, 0, olderBranch.stderr);
+
+  // A merge result that actually restores the pending row must still fail.
+  const badMerge = commit('restore the pending floor in the merge result', '-p', newBase, '-p', prHead);
+  git('update-ref', 'HEAD', badMerge);
+  const merged = run(newBase);
+  assert.equal(merged.status, 1, merged.stderr);
+  assert.match(merged.stderr, /New pending coverage dispositions are not allowed: packages\/customer-service/);
+  git('update-ref', 'HEAD', prHead);
 
   addPackage('packages/new-package', 'new-package', false);
   const missing = run();
@@ -102,6 +135,12 @@ test('pending floor activations can graduate or be removed with the package', ()
   assert.deepEqual(validateCoveragePolicy([parent, host, newAlternate], inventory(base), base), [
     'Pending coverage must graduate to an enforced floor: packages/customer-service',
   ]);
+  const relocated = { ...newAlternate, path: 'packages/new-location' };
+  assert.deepEqual(validateCoveragePolicy(
+    [parent, host, relocated],
+    inventory([parent, host, { ...relocated, name: pending.name }]),
+    base,
+  ), ['Pending coverage must graduate to an enforced floor: packages/new-location']);
 });
 
 test('a private alternate verification lane must be reclassified before publication', () => {

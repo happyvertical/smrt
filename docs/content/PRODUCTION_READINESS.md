@@ -71,8 +71,9 @@ two retain line-gate exemptions, and one retains the Types waiver.
   some runtime enums. The waiver applies to line coverage.
 
 Run `pnpm check:coverage-policy --base origin/main` to reconcile the inventory
-against pnpm's workspace list and check for new pending dispositions. CI runs that
-check independently of which packages the change touches.
+against pnpm's workspace list and detect new pending dispositions since the
+branch point. CI runs this check independently of package selection. In the merge
+queue, the comparison uses the queue's base commit.
 
 ### Coverage-floor policy: hard floor
 

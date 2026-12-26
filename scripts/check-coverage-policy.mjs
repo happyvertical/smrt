@@ -68,8 +68,11 @@ export function validateCoveragePolicy(entries, workspaces, baseEntries) {
     if ((status !== 'enforced' || interimFloor !== undefined) && !hasText(rationale)) {
       failures.push(`Missing coverage rationale for ${path}`);
     }
-    if (status === 'pending' && (!Number.isSafeInteger(issue) || issue <= 0)) {
-      failures.push(`Missing coverage activation issue for ${path}`);
+    if (status === 'pending') {
+      if (!hasText(entry.name)) failures.push(`Missing pending package name for ${path}`);
+      if (!Number.isSafeInteger(issue) || issue <= 0) {
+        failures.push(`Missing coverage activation issue for ${path}`);
+      }
     }
     if (
       status === 'alternate' &&
@@ -95,6 +98,9 @@ export function validateCoveragePolicy(entries, workspaces, baseEntries) {
 
   if (baseEntries !== undefined) {
     const baseByPath = new Map(baseEntries.map((entry) => [entry.path, entry]));
+    const pendingNames = new Set(
+      baseEntries.filter(({ status }) => status === 'pending').map(({ name }) => name),
+    );
     for (const [path, { status, name, private: isPrivate }] of byPath) {
       const previous = baseByPath.get(path);
       if (
@@ -109,10 +115,9 @@ export function validateCoveragePolicy(entries, workspaces, baseEntries) {
       ) {
         failures.push(`Publishing private alternate-lane workspace requires coverage reclassification: ${path}`);
       }
-      if (
-        previous?.status === 'pending' &&
-        status !== 'pending' && status !== 'enforced'
-      ) {
+      const wasPending = previous?.status === 'pending' ||
+        pendingNames.has(workspaces.get(path)?.name);
+      if (wasPending && status !== 'pending' && status !== 'enforced') {
         failures.push(`Pending coverage must graduate to an enforced floor: ${path}`);
       }
     }
@@ -125,9 +130,12 @@ function readBasePolicy(root, base) {
   const commit = git([
     'rev-parse', '--verify', '--end-of-options', `${base}^{commit}`,
   ]).trim();
+  // A PR head can predate an activation that landed on main after it branched.
+  // A merge-group head descends from the event base, so its merge base is unchanged.
+  const ancestor = git(['merge-base', commit, 'HEAD']).trim();
   // The introducing PR has no baseline policy yet. Propagate any Git or JSON errors.
-  if (!git(['ls-tree', commit, '--', policyPath]).trim()) return undefined;
-  return JSON.parse(git(['show', `${commit}:${policyPath}`]));
+  if (!git(['ls-tree', ancestor, '--', policyPath]).trim()) return undefined;
+  return JSON.parse(git(['show', `${ancestor}:${policyPath}`]));
 }
 
 export async function checkCoveragePolicy(repoRoot, base) {
