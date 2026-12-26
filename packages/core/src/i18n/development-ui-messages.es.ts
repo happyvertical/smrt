@@ -1,16 +1,16 @@
 import type { interfaceEnglishMessages } from './development-ui-messages.js';
 
 export const developmentUiSpanishMessages = {
-  'core.vite.default_ui.title': 'Interfaz de desarrollo de SMRT',
-  'core.vite.default_ui.shell_loading': 'Cargando la interfaz de SMRT...',
+  'core.vite.default_ui.title': 'Interfaz de desarrollo de smrt',
+  'core.vite.default_ui.shell_loading': 'Cargando la interfaz de smrt...',
   'core.vite.default_ui.template_failure':
     'No se encontró el archivo de plantilla. No se pudo cargar el código de la interfaz.',
   'core.vite.default_ui.dashboard_subtitle':
-    'Panel generado automáticamente para tus objetos de SMRT',
+    'Panel generado automáticamente para tus objetos de smrt',
   'core.vite.default_ui.objects': 'Objetos',
   'core.vite.default_ui.fields': 'Campos',
   'core.vite.default_ui.methods': 'Métodos',
-  'core.vite.default_ui.empty_title': 'No se encontraron objetos de SMRT',
+  'core.vite.default_ui.empty_title': 'No se encontraron objetos de smrt',
   'core.vite.default_ui.empty_instruction':
     'Crea una clase que extienda SmrtObject y decórala con @smrt()',
   'core.vite.default_ui.collection_loading': 'Cargando...',
@@ -22,7 +22,7 @@ export const developmentUiSpanishMessages = {
   'core.vite.default_ui.item_count': '{count} elementos',
   'core.vite.default_ui.item_count_one': '{count} elemento',
   'core.vite.default_ui.error': 'Error',
-  'core.vite.default_ui.dashboard_error': 'Error al cargar la interfaz de SMRT',
+  'core.vite.default_ui.dashboard_error': 'Error al cargar la interfaz de smrt',
   'core.vite.default_ui.error_message': 'Error: {message}',
   'core.vite.default_ui.list_title': '{collection} - Lista',
   'core.vite.default_ui.create_title': 'Crear {model}',

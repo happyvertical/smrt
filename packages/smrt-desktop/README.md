@@ -432,7 +432,7 @@ backgrounds, surfaces, text and borders and ignores a colour that cannot meet
 text contrast in its mode. `theme` configures the product defaults, for example
 `"theme": { "preset": "native", "palette": "blue", "scheme": "system", "density": "comfortable", "windowMaterial": "auto" }`.
 Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
-palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
+palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`, `charcoal-gold`; schemes:
 `system`, `light`, `dark`. Owner appearance preferences take precedence.
 The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
 `SMRT_APP_SHELL_THEME_SCHEME`, `SMRT_APP_SHELL_THEME_DENSITY`, and

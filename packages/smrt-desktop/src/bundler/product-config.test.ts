@@ -97,6 +97,12 @@ describe('parseProductConfig', () => {
 
   it('validates structured appearance and defaults to an opaque window', () => {
     expect(parse({ theme: {} }).theme).toEqual({ windowMaterial: 'none' });
+    for (const palette of ['teal', 'charcoal-gold']) {
+      expect(parse({ theme: { palette } }).theme).toEqual({
+        palette,
+        windowMaterial: 'none',
+      });
+    }
     for (const windowMaterial of [
       'none',
       'auto',

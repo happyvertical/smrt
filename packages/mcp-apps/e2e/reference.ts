@@ -2,7 +2,7 @@ import { McpAppBridge } from "../src/index.js";
 
 const bridge = new McpAppBridge({
   hostWindow: parent,
-  hostOrigin: "http://127.0.0.1:47862",
+  hostOrigin: "http://127.0.0.1:27862",
   appInfo: { name: "Synthetic opportunity viewer", version: "1" },
   timeoutMs: 2000,
 });

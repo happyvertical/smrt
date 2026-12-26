@@ -8,7 +8,7 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
     'true',
   );
   await expect(page.locator('[data-smrt-component="Tabs"]')).toHaveCount(0);
-  await expect(page.locator('.smrt-workbench-host__brand')).toContainText('s-m-r-t');
+  await expect(page.locator('.smrt-workbench-host__brand')).toContainText('smrt');
   await expect(page.getByRole('heading', { name: 'Workbench' })).toBeVisible();
   await expect(page.locator('.smrt-workbench-host__brand')).not.toContainText(
     'workspace scope',
@@ -21,7 +21,7 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
   );
   await expect(page.locator('.smrt-workbench-host__root-nav')).toContainText('Workspace Packages');
   await expect(page.getByTestId('workbench-tab-packages')).toContainText(
-    'Content processing module for SMRT framework',
+    'Content processing module for smrt framework',
   );
   await expect(page.getByTestId('workbench-package-index')).toContainText(
     '@happyvertical/smrt-content',

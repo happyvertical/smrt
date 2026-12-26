@@ -19,4 +19,20 @@ SMRT is a multi-context monorepo. Use this map to find the package-level contrac
 
 For cross-context work, read every affected row. System-wide decisions belong in root `docs/adr/`; context-local decisions should live beside the relevant context.
 
+## Web, UI, App Runtime & Host Layer Boundaries (11 Packages)
+
+| Package | Layer | Responsibility & Boundary |
+| --- | --- | --- |
+| `@happyvertical/smrt-web` | Browser data runtime | Framework-agnostic reactive collections, optimistic mutations, offline IndexedDB outbox, and live query invalidation over generated REST routes; no Svelte components or server runtime. |
+| `@happyvertical/smrt-ui` | UI primitives | Domain-neutral Svelte 5 components, `--smrt-*` design tokens, themes, and i18n primitives; renders without a smrt provider or domain model imports. |
+| `@happyvertical/smrt-svelte` | Framework UI & shells | Svelte 5 components wired to smrt contracts (`AdminShell`, `AssistantDock`, collection forms/import-export, browser AI/dictation, workspace layout, `/web` bindings); not a server runtime. |
+| `@happyvertical/smrt-app-runtime` | Server runtime composition | Validated `local`, `self-hosted`, and `cloud` profile composition, custody/writer-lease startup, owner approvals, vault keys, and SvelteKit hooks/adapters; owns no UI primitives. |
+| `@happyvertical/smrt-product-kit` | Configurable product features | Server and surface subpaths configured by environment bindings (such as in-app support proxy/signing in `/support`); opt-in per feature, not an app host or UI library. |
+| `@happyvertical/smrt-app-shell` | Dynamic user-defined app builder host | Standalone SvelteKit + `adapter-node` host (`src/engine` worker + sandbox) where an owner defines, versions, approves, and runs their own smrt app dynamically; **not** the generic UI layout shell (use `AdminShell` in `smrt-svelte` for that). |
+| `@happyvertical/smrt-template-sveltekit` | App starter template | Minimal SvelteKit 3 + `smrtPlugin` scaffold (`smrt gnode create --template=sveltekit`) for building custom full-stack apps; copied into new projects rather than imported at runtime. |
+| `@happyvertical/smrt-template-site-static-json` | Static site template | Standalone SvelteKit `adapter-static` community-site template reading local JSON in `data/` without a running smrt server; copied into new projects. |
+| `@happyvertical/smrt-workbench` | Developer inspection host | Read-only CWD-scoped SvelteKit browser host (`pnpm workbench`) inspecting package docs, APIs, routes, previews, and deterministic knowledge; dev tooling, never an app runtime. |
+| `@happyvertical/smrt-playground` | Component preview runtime | Discovery and `PlaygroundHost` rendering for package-owned `./playground` preview modules (`smrt playground`); isolated component previews, not app routing. |
+| `@happyvertical/smrt-planner` | Static recipe/cookbook planner | Purely static (`adapter-static`) app planner and MCP widget for assembling recipes, field policies, and cookbooks in-browser with sample data; no server persistence. |
+
 Before adding a helper, read the [intent index](docs/knowledge/intents/index.md) and run `smrt-dev-mcp review --directory <pkg> --format summary`. A capability belongs in its owning package or the SDK, never a downstream helper: add it there or file a framework issue.

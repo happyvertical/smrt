@@ -2,7 +2,7 @@
   "name": "@happyvertical/smrt-config",
   "version": "0.80.12",
   "type": "module",
-  "description": "Centralized configuration management for SMRT modules",
+  "description": "Centralized configuration management for smrt modules",
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",

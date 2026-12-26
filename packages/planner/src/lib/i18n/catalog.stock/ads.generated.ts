@@ -522,7 +522,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ads.package.description',
       locale: 'en',
-      template: 'Advertising delivery and tracking models for SMRT framework',
+      template: 'Advertising delivery and tracking models for smrt framework',
     },
     {
       key: 'ads.package.label',
@@ -1208,7 +1208,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ads.package.description',
       locale: 'es',
       template:
-        'Modelos de publicación y seguimiento de anuncios para el framework SMRT',
+        'Modelos de publicación y seguimiento de anuncios para el framework smrt',
     },
     {
       key: 'ads.package.label',

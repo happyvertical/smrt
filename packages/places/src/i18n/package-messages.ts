@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'places.package.label': 'Places',
   'places.package.description':
-    'Hierarchical place management with geo integration and SMRT framework support',
+    'Hierarchical place management with geo integration and smrt framework support',
 };

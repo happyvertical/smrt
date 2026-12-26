@@ -14,6 +14,13 @@ An app with one provider and no `inference` config needs none of this: every
 call runs on the one configured client, exactly as before. Read on when you
 want a second model, a fallback, user or tenant choice, or hosted inference.
 
+> **Scope boundary (no weight or adapter fine-tuning):** Shipped AI telemetry
+> (`_smrt_ai_usage`, `_smrt_ai_runs`, evaluations, and opt-in transcripts),
+> prompt overrides, inference tier fallbacks/fusions, and persona reflection do
+> **not** include weight or adapter fine-tuning. Model-training and
+> `smrt-learning` contracts (`#6185`) remain open, and `smrt-training-studio`
+> is a separate private repository.
+
 ## Vocabulary
 
 These words mean one thing everywhere in the smrt docs.

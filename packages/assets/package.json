@@ -2,7 +2,7 @@
   "name": "@happyvertical/smrt-assets",
   "version": "0.80.12",
   "smrtJsdoc": "strict",
-  "description": "Asset management system with versioning, metadata, and AI-powered operations for SMRT framework",
+  "description": "Asset management system with versioning, metadata, and AI-powered operations for smrt framework",
   "type": "module",
   "smrtRawPrimitives": "strict",
   "main": "./dist/index.js",

@@ -70,7 +70,7 @@ describe('application shell', () => {
     expect(setup).toMatch(
       /title=\{data\.productName \?\? shellT\(ShellM\[['"]template_sveltekit\.brand\.application_title['"]\]\)\}/,
     );
-    for (const [locale, template] of [['en', 's-m-r-t app'], ['es', 'Aplicación s-m-r-t']]) {
+    for (const [locale, template] of [['en', 'smrt app'], ['es', 'Aplicación smrt']]) {
       expect(messageCatalog.messages).toContainEqual(expect.objectContaining({
         key: 'template_sveltekit.brand.application_title', locale, template,
       }));

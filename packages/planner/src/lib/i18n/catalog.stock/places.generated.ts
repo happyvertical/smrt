@@ -273,7 +273,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'places.package.description',
       locale: 'en',
       template:
-        'Hierarchical place management with geo integration and SMRT framework support',
+        'Hierarchical place management with geo integration and smrt framework support',
     },
     {
       key: 'places.package.label',
@@ -654,7 +654,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'places.package.description',
       locale: 'es',
       template:
-        'Gestión jerárquica de lugares con integración geográfica y compatibilidad con el framework SMRT',
+        'Gestión jerárquica de lugares con integración geográfica y compatibilidad con el framework smrt',
     },
     {
       key: 'places.package.label',

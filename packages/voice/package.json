@@ -2,7 +2,7 @@
   "name": "@happyvertical/smrt-voice",
   "version": "0.80.12",
   "type": "module",
-  "description": "Voice profile management for AI-powered voice synthesis and cloning in the SMRT ecosystem",
+  "description": "Voice profile management for AI-powered voice synthesis and cloning in the smrt ecosystem",
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",

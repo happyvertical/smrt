@@ -919,7 +919,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'analytics.package.description',
       locale: 'en',
-      template: 'Analytics integration models for SMRT framework',
+      template: 'Analytics integration models for smrt framework',
       packageName: '@happyvertical/smrt-analytics',
     },
     {
@@ -2094,7 +2094,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'analytics.package.description',
       locale: 'es',
-      template: 'Modelos de integración analítica para el framework SMRT',
+      template: 'Modelos de integración analítica para el framework smrt',
       packageName: '@happyvertical/smrt-analytics',
     },
     {

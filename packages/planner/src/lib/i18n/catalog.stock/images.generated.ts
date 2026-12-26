@@ -900,7 +900,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.package.description',
       locale: 'en',
       template:
-        'Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework',
+        'Image asset management with AI-powered categorization, search, editing, and metadata extraction for smrt framework',
       packageName: '@happyvertical/smrt-images',
     },
     {
@@ -2564,7 +2564,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'images.package.description',
       locale: 'es',
       template:
-        'Gestión de recursos de imagen con categorización, búsqueda, edición y extracción de metadatos mediante IA para el framework SMRT',
+        'Gestión de recursos de imagen con categorización, búsqueda, edición y extracción de metadatos mediante IA para el framework smrt',
       packageName: '@happyvertical/smrt-images',
     },
     {

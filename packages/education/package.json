@@ -2,7 +2,7 @@
   "name": "@happyvertical/smrt-education",
   "version": "0.80.12",
   "smrtJsdoc": "strict",
-  "description": "Tenant-aware learning catalog models and authorized catalog access for SMRT",
+  "description": "Tenant-aware learning catalog models and authorized catalog access for smrt",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

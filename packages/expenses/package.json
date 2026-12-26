@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-expenses",
   "version": "0.80.12",
-  "description": "Expense records for the SMRT framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown",
+  "description": "Expense records for the smrt framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -4,7 +4,7 @@
   "smrtJsdoc": "strict",
   "type": "module",
   "smrtRawPrimitives": "strict",
-  "description": "Agent framework for building autonomous actors in the SMRT ecosystem",
+  "description": "Agent framework for building autonomous actors in the smrt ecosystem",
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",

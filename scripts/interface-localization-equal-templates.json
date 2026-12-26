@@ -5998,19 +5998,19 @@
     {
       "package": "smrt-svelte",
       "key": "ui.form.smrt_wordmark",
-      "en": "s-m-r-t",
-      "es": "s-m-r-t",
+      "en": "smrt",
+      "es": "smrt",
       "classification": "locale-neutral",
-      "rationale": "The exact hyphenated product wordmark s-m-r-t is intentionally identical in English and Spanish. Form renders the owning semantic ui.form.smrt_wordmark key through active t; a host-dictionary override regression proves lookup and locale reactivity while retaining form payload and mode action. No baseline exception hides this visible label.",
+      "rationale": "The exact product wordmark smrt is intentionally identical in English and Spanish. Form renders the owning semantic ui.form.smrt_wordmark key through active t; a host-dictionary override regression proves lookup and locale reactivity while retaining form payload and mode action. No baseline exception hides this visible label.",
       "evidence": {
         "receipt": "/tmp/smrt-5813-shared/equal-templates-review.json",
         "receiptSha256": "a591ec2c0013af49c2cfdbdced5f2b5f7cd7f99cfb4e8997a48343cc75bb3768",
         "originalRow": {
           "package": "@happyvertical/smrt-svelte",
           "key": "ui.form.smrt_wordmark",
-          "template": "s-m-r-t",
+          "template": "smrt",
           "classification": "locale-neutral",
-          "rationale": "The exact hyphenated product wordmark s-m-r-t is intentionally identical in English and Spanish. Form renders the owning semantic ui.form.smrt_wordmark key through active t; a host-dictionary override regression proves lookup and locale reactivity while retaining form payload and mode action. No baseline exception hides this visible label.",
+          "rationale": "The exact product wordmark smrt is intentionally identical in English and Spanish. Form renders the owning semantic ui.form.smrt_wordmark key through active t; a host-dictionary override regression proves lookup and locale reactivity while retaining form payload and mode action. No baseline exception hides this visible label.",
           "evidence": "/tmp/smrt-5813-shared/wordmark-tests.log; packages/smrt-svelte/src/components/forms/__tests__/Form.test.ts"
         }
       }
@@ -7988,19 +7988,19 @@
     {
       "package": "smrt-workbench",
       "key": "workbench.brand.accessible_name",
-      "en": "SMRT",
-      "es": "SMRT",
+      "en": "smrt",
+      "es": "smrt",
       "classification": "locale-neutral",
-      "rationale": "Canonical acronym identifies the brand to assistive technology; the proper name has identical English and Spanish spelling.",
+      "rationale": "Canonical brand name identifies the brand to assistive technology; the proper name has identical English and Spanish spelling.",
       "evidence": {
         "receipt": "/tmp/smrt-5813-shell/equal-template-dispositions.json",
         "receiptSha256": "c8444fd9c332582916adb90042bd947a8d99a3e247f339ec838086bf7f702c93",
         "originalRow": {
           "package": "smrt-workbench",
           "key": "workbench.brand.accessible_name",
-          "template": "SMRT",
+          "template": "smrt",
           "classification": "locale-neutral",
-          "rationale": "Canonical acronym identifies the brand to assistive technology; the proper name has identical English and Spanish spelling.",
+          "rationale": "Canonical brand name identifies the brand to assistive technology; the proper name has identical English and Spanish spelling.",
           "evidence": "/tmp/smrt-5813-shell/neutral-dom-final.log"
         }
       }
@@ -8008,19 +8008,19 @@
     {
       "package": "smrt-workbench",
       "key": "workbench.brand.wordmark",
-      "en": "s-m-r-t",
-      "es": "s-m-r-t",
+      "en": "smrt",
+      "es": "smrt",
       "classification": "locale-neutral",
-      "rationale": "Canonical SMRT wordmark; spelling and punctuation identify the brand in every locale.",
+      "rationale": "Canonical smrt wordmark; spelling and punctuation identify the brand in every locale.",
       "evidence": {
         "receipt": "/tmp/smrt-5813-shell/equal-template-dispositions.json",
         "receiptSha256": "c8444fd9c332582916adb90042bd947a8d99a3e247f339ec838086bf7f702c93",
         "originalRow": {
           "package": "smrt-workbench",
           "key": "workbench.brand.wordmark",
-          "template": "s-m-r-t",
+          "template": "smrt",
           "classification": "locale-neutral",
-          "rationale": "Canonical SMRT wordmark; spelling and punctuation identify the brand in every locale.",
+          "rationale": "Canonical smrt wordmark; spelling and punctuation identify the brand in every locale.",
           "evidence": "/tmp/smrt-5813-shell/neutral-dom-final.log"
         }
       }

@@ -55,6 +55,7 @@ const appearanceLabels = $derived({
   palette_green: t(M['cookbook.wizard.palette_green']),
   palette_orange: t(M['cookbook.wizard.palette_orange']),
   palette_rose: t(M['cookbook.wizard.palette_rose']),
+  palette_charcoal_gold: t(M['cookbook.wizard.palette_charcoal_gold']),
   theme_label: t(M['cookbook.wizard.theme_label']),
   colour: t(M['cookbook.wizard.colour']),
   colour_default: t(M['cookbook.wizard.colour_default']),

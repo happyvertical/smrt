@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'timesheets.package.label': 'Timesheets',
   'timesheets.package.description':
-    'Shared time entries for the SMRT framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots',
+    'Shared time entries for the smrt framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots',
 };

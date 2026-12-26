@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-languages",
   "version": "0.80.12",
-  "description": "Code-first language strings with config + tenant overrides and AI auto-translation for SMRT",
+  "description": "Code-first language strings with config + tenant overrides and AI auto-translation for smrt",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
