@@ -1549,8 +1549,22 @@ export class CLIGenerator {
         (parsed.command && cmd.aliases?.includes(parsed.command)),
     );
 
-    // If not found in utility commands, try lazy-loading object commands
-    if (!command && parsed.command) {
+    // If not found in utility commands, try lazy-loading object commands unless
+    // the command matches a built-in scaffolding command (e.g. an App model
+    // must not intercept `smrt app:create` or `smrt app:ls`).
+    const builtInScaffoldCommands = new Set([
+      'app:create',
+      'app:list-templates',
+      'app:ls',
+      'gnode create',
+      'gnode list-templates',
+      'gnode ls',
+    ]);
+    if (
+      !command &&
+      parsed.command &&
+      !builtInScaffoldCommands.has(parsed.command)
+    ) {
       command = await this.findObjectCommand(parsed.command);
       if (
         command &&

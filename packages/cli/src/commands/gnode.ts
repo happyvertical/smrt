@@ -30,6 +30,7 @@ import {
 interface GnodeCreateOptions {
   template?: string;
   outputDir?: string;
+  'output-dir'?: string;
   location?: string;
   lat?: string;
   lon?: string;
@@ -74,7 +75,8 @@ function createProjectCommandOptions() {
   return {
     template: {
       type: 'string' as const,
-      description: 'Template to use (npm package, git repo, or local path)',
+      description:
+        'Template to use (installed npm package, git repo, or local path)',
       default: 'sveltekit',
     },
     'output-dir': {
@@ -123,7 +125,7 @@ async function runCreateProject(
     throw new Error(`Project name is required: smrt ${commandLabel} <name>`);
   }
 
-  const outputDir = options.outputDir || `./${name}`;
+  const outputDir = options['output-dir'] || options.outputDir || `./${name}`;
   const templateName = options.template || 'sveltekit';
   const mcpApps = options.mcpApps || options['mcp-apps'];
   const projectName = projectIdentity(name, outputDir);

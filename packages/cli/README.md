@@ -313,7 +313,7 @@ runtime, replace that object with `createSmrtSvelteKitRuntime()` from
 
 | Command | Description |
 |---------|------------|
-| `smrt app:create <name>` | Create a new smrt application from a template |
+| `smrt app:create <name>` | Create a new smrt application from a template (requires an installed template package such as `@happyvertical/smrt-template-sveltekit`, a `github:` repo, or a local path when outside the monorepo) |
 | `smrt app:list-templates` | Show available application templates |
 | `smrt gnode create <name>` | *(Deprecated alias for `smrt app:create`)* |
 | `smrt gnode list-templates` | *(Deprecated alias for `smrt app:list-templates`)* |

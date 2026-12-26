@@ -13,7 +13,7 @@ smrt gives people, your built-in in-app assistant, external MCP clients, and cod
 ## How agent permissions & human review work
 
 1. **Authenticated user and bot (`agent`) principals (`@happyvertical/smrt-users`, `Stable`)**: External and in-app agents resolve to real principals (`human` or `agent` / `bot` profile) with active tenant memberships, RBAC permissions, and PostgreSQL RLS via `runtime.runAsPrincipal`. Request headers and URL params never grant tenant or user identity.
-2. **Per-tool scopes and live permission intersection (`@happyvertical/smrt-app-mcp`, `Preview`)**: `mountMcpAppRoute()` pairs `principalKinds` with `toolScopes`, hiding unauthorized tools (`404` on call, no existence oracle) and intersecting token scopes with live membership permissions on every call.
+2. **Per-tool scopes and live permission intersection (`@happyvertical/smrt-app-mcp`, `Preview`)**: `mountMcpAppRoute()` pairs `principalKinds` with `toolScopes`, hiding unauthorized tools (JSON-RPC `-32602` on Streamable HTTP `tools/call`, matching unknown tools with no existence oracle) and intersecting token scopes with live membership permissions on every call.
 3. **Revision-bound human approvals (`@happyvertical/smrt-approvals`, `Preview`)**: Pass `confirmTools` plus `approvals: createApprovalMcpGate({ service })` to `createMcpAppServer` / `mountMcpAppRoute`. Sensitive tool calls pause with `approval_pending`, write a redacted review summary, wait for an authorized `human` holding `approvals.approve-mcp-tool`, and execute once when retried against the exact canonical SHA-256 argument hash.
 4. **Human-reviewed browser staging (`@happyvertical/smrt-svelte` + `@happyvertical/smrt-ui`, `Stable` / `Preview`)**: Adding `webmcp` to `<Form>` exposes `<formId>_stage_changes` so browser agents only write `source: 'agent'` proposals into `ControlInteractionRegistry`, and `<StagedControlReview>` requires an explicit human click on **Apply**, **Clear**, or **Undo**.
 
@@ -23,7 +23,7 @@ smrt gives people, your built-in in-app assistant, external MCP clients, and cod
 
 Ship an in-app assistant without inventing custom page-state plumbing:
 - **`<AssistantDock>` (`@happyvertical/smrt-chat/svelte`, `Stable`)**: Route-aware assistant panel hosted inside `AppShell` / `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or wrapped by `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`).
-- **Live registry awareness**: Pass the same `DataSurfaceRegistry` (`registry`) used by `DataTable` and `Form` so the assistant sees mounted route tools and staged proposals through `Provider` (`webmcp`) without scraping the DOM.
+- **Live registry and page-tool awareness**: Pass `DataSurfaceRegistry` (`registry`) used by `DataTable` and `mountListDataSurface()` so the assistant inspects mounted tables, and pass `pageTools` (wired via `Provider` `webmcp` / `ControlInteractionRegistry`) when offering `<Form webmcp>` staging tools on the route without scraping the DOM.
 
 ### Scoped job orchestration (`@happyvertical/smrt-harness`, `Preview`)
 

@@ -25,7 +25,7 @@ smrt is an agentic TypeScript framework built so people, your in-app assistant, 
 
 ## Built-in agent & harness
 
-- **In-app assistant (`Stable`)**: `<AssistantDock>` (`@happyvertical/smrt-chat/svelte`), hosted via `ShellDockTool` or `OnboardingAssistant` (`@happyvertical/smrt-svelte`), shares mounted `DataSurfaceRegistry` descriptors and WebMCP tools with the current route.
+- **In-app assistant (`Stable`)**: `<AssistantDock>` (`@happyvertical/smrt-chat/svelte`), hosted via `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`), reads mounted `DataSurfaceRegistry` descriptors (`registry`) and offered WebMCP `pageTools`.
 - **Scoped job harness (`Preview`)**: `@happyvertical/smrt-harness` provides `HarnessRegistry`, `HarnessOrchestrator`, `HeadlessForeman`, `FixedWorkerForeman`, and CLI worker adapters (`createCliWorker`, `createConfiguredWorker`) so autonomous jobs run inside verified workspaces and pass independent checks before publication.
 - **Autonomous agents & personas (`Stable` / `Preview`)**: `@happyvertical/smrt-agents` handles interest-based discovery, scheduling, and `executeAsPrincipal()`, while `@happyvertical/smrt-personas` layers tenant/context instructions and reflection proposals (`DirectiveReviewQueue`).
 

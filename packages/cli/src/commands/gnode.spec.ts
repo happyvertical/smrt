@@ -100,6 +100,75 @@ describe('Gnode Commands', () => {
       warnSpy.mockRestore();
       logSpy.mockRestore();
     });
+
+    it('honors kebab-case --output-dir parsed from argv', async () => {
+      mockResolveTemplate.mockResolvedValue({
+        type: 'npm',
+        location: 'sveltekit',
+        resolved: '/node_modules/sveltekit',
+      });
+      mockLoadTemplate.mockResolvedValue({
+        name: 'sveltekit',
+        description: 'SvelteKit template',
+        dependencies: {},
+      });
+      mockGenerate.mockResolvedValue(undefined);
+
+      const { CLIGenerator, parseCliCommandArgs } = await import(
+        '../cli-generator.js'
+      );
+      const { gnodeCommands } = await import('./gnode.js');
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const parsed = parseCliCommandArgs(
+        ['app:create', 'demo', '--output-dir', './apps/demo'],
+        [gnodeCommands['app:create']],
+        {},
+      );
+      const cli = new CLIGenerator({ prompt: false, colors: false });
+      await cli.executeCommand(
+        parsed,
+        [],
+        ['app:create', 'demo', '--output-dir', './apps/demo'],
+      );
+
+      expect(mockGenerate).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ outputDir: './apps/demo' }),
+      );
+      logSpy.mockRestore();
+    });
+
+    it('dispatches app:create and app:ls to scaffolding even when an App model exists', async () => {
+      mockDiscoverInstalledTemplates.mockResolvedValue([]);
+      const { CLIGenerator } = await import('../cli-generator.js');
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      const cli = new CLIGenerator({ prompt: false, colors: false });
+      const appModelCreateSpy = vi.fn();
+      vi.spyOn(
+        cli as unknown as {
+          findObjectCommand: (name: string) => Promise<unknown>;
+        },
+        'findObjectCommand',
+      ).mockResolvedValue({
+        name: 'app:create',
+        description: 'Generated App create',
+        args: ['name'],
+        handler: appModelCreateSpy,
+      });
+
+      await cli.executeCommand(
+        { command: 'app:ls', args: [], options: {} },
+        [],
+        ['app:ls'],
+      );
+
+      expect(appModelCreateSpy).not.toHaveBeenCalled();
+      expect(mockDiscoverInstalledTemplates).toHaveBeenCalled();
+      logSpy.mockRestore();
+    });
   });
 
   describe('gnode create', () => {

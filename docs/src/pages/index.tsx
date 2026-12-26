@@ -17,7 +17,9 @@ type SurfaceTab = {
 };
 
 const MODEL_SNIPPET = `import { SmrtObject, smrt } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 
+@TenantScoped()
 @smrt({
   api: { include: ['list', 'get', 'create'] },
   mcp: { include: ['list', 'get', 'summarize'] },
@@ -25,6 +27,8 @@ const MODEL_SNIPPET = `import { SmrtObject, smrt } from '@happyvertical/smrt-cor
   cli: true,
 })
 export class Product extends SmrtObject {
+  @tenantId()
+  tenantId: string = '';
   name: string = '';
   price: number = 0; // integer minor units
   summary: string = '';
@@ -44,8 +48,11 @@ const SURFACE_TABS: SurfaceTab[] = [
     code: `import { ApprovalService, createApprovalMcpGate } from '@happyvertical/smrt-approvals';
 import { createSmrtMcpAuditStore } from '@happyvertical/smrt-app-mcp/audit-store';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
+import { getDatabase } from '@happyvertical/sql';
 import { Product } from '$lib/objects/Product.js';
 import { runtime } from '$lib/server/smrt.js';
+
+const db = await getDatabase(runtime.databaseConfig());
 
 export const POST = mountMcpAppRoute({
   runtime,
@@ -85,7 +92,9 @@ export const POST = mountMcpAppRoute({
     code: `// 1. In-app assistant hosted in AppShell / ShellDockTool:
 //    import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
 //    import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
-//    <ShellDockTool id="assistant" label="Assistant"><AssistantDock {transport} {registry} /></ShellDockTool>
+//    <ShellDockTool id="assistant" label="Assistant">
+//      {#snippet render()}<AssistantDock {transport} {registry} {pageTools} />{/snippet}
+//    </ShellDockTool>
 
 // 2. Scoped background orchestration (@happyvertical/smrt-harness, Preview):
 import { HarnessRegistry, HarnessOrchestrator, HeadlessForeman } from '@happyvertical/smrt-harness';
