@@ -1,42 +1,48 @@
 ---
 id: index
-title: Introduction
-sidebar_label: Introduction
+title: Start & overview
+sidebar_label: Overview
 sidebar_position: 1
-slug: /
+slug: /overview
 ---
 
-# smrt framework
+# smrt overview
 
-smrt is a TypeScript framework for defining domain behavior once and using the resulting model graph for persistence, REST, CLI, MCP, AI operations, web clients, and mobile contracts.
+smrt is a TypeScript framework for agentic software. You define an application object once as a class extending `SmrtObject` with `@smrt()`, and smrt derives the database schema, allowlist-scoped REST routes, branded CLI commands, MCP tools, browser WebMCP tools, and Svelte clients under one set of permissions.
 
-## Requirements
+## Evaluate by domain
 
-- Node.js 26 or newer
-- pnpm 11.13.1 or newer (11.13.0 is a broken release pnpm itself refuses)
-- An explicitly prepared application schema
+- [Platform domains](./domains/index.md) — start with the 7 capability domains and their readiness badges (`Stable`, `Preview`, `Experimental`, `Deprecated`, `Roadmap / External`).
+- [Core models, tenancy, fields and storage](./domains/core-data.md) — SQLite/DuckDB/PGlite to PostgreSQL parity, STI, `@crossPackageRef`, and tenant isolation.
+- [AI calls, prompts, inference, telemetry and learning](./domains/ai-inference.md) — `_smrt_ai_*` ledgers, tier fallbacks, fusions, spend gates, and governed reflection.
+- [Agent integration: WebMCP, MCP, CLI, forms and REST](./domains/agent-integration.md) — dev MCP, server MCP, and human-supervised browser staging.
 
-## Start here
+## Quick start
 
-Install the core package:
+Scaffold a starter app with the CLI:
+
+```bash
+npx -y @happyvertical/smrt-cli kitchen my-app
+```
+
+Or install the core package directly in an existing workspace (requires Node.js 26 or newer and pnpm 11.13.1 or newer):
 
 ```bash
 pnpm add @happyvertical/smrt-core
 ```
 
-Then follow the repository's validated [quick start](https://github.com/happyvertical/smrt#quick-start). The root README is the canonical onboarding path; package pages in this site are copied from each package's README during `predev` and `prebuild`.
+Follow the repository's validated [quick start](https://github.com/happyvertical/smrt#quick-start) for the complete `Product` example, `vite.config.ts` scanner setup, `smrt.config.ts`, and `smrt db:migrate` steps.
 
 ## Core principles
 
-- Decorated domain classes are the source for generated interfaces.
-- Runtime verifies application schema; migrations and tooling prepare it.
-- Tenant isolation and package boundaries are explicit framework contracts.
-- Package `AGENTS.md` files hold detailed architecture; READMEs are user-facing entry points.
+- **One model, deliberate exposure**: `@smrt()` controls which REST, CLI, MCP, AI, and tenancy surfaces a class exposes—nothing becomes publicly writable by default.
+- **Explicit schema preparation**: Runtime checks table existence and the migration fingerprint without creating application schema; use `smrt db:generate` and `smrt db:migrate`.
+- **Tenant isolation and package boundaries**: `@happyvertical/smrt-tenancy` and `@crossPackageRef` keep multi-tenant and cross-module relationships explicit.
+- **Package docs live close to code**: Package reference pages under **Package Reference** are copied from each package's README during `predev` and `prebuild`.
 
 ## Next steps
 
-- Browse **Packages** in the sidebar for install and API guidance.
-- Working with a coding agent? Start with [agent tooling](./agent-tooling.md).
-- Read the [core architecture](./architecture/core-architecture.md).
-- Read the [data shape rules](./data-shape-rules.md): what smrt requires, how your app hardens a smrt class, and what changes for operators.
-- Read the [package standards](./standards.md) before contributing.
+- Working with a coding agent? Read [agent tooling](./agent-tooling.md).
+- Understand the runtime and schema model in [core architecture](./architecture/core-architecture.md).
+- Check [data shape rules](./data-shape-rules.md) and [package standards](./standards.md).
+- Review the [brand and Design Pack](./brand.md) for logos, colours, fonts, and copy rules.

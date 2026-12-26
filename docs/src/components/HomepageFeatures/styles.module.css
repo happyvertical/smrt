@@ -1,11 +1,77 @@
 .features {
-  display: flex;
-  align-items: center;
-  padding: 2rem 0;
+  padding: 3.5rem 0;
   width: 100%;
+  border-top: 1px solid var(--smrt-brand-line);
 }
 
-.featureSvg {
-  height: 200px;
-  width: 200px;
+.sectionHeader {
+  max-width: 44rem;
+  margin-bottom: 2rem;
+}
+
+.sectionEyebrow {
+  display: inline-block;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-primary);
+  margin-bottom: 0.5rem;
+}
+
+.sectionLead {
+  color: var(--smrt-brand-muted);
+  font-size: 1.05rem;
+  margin-bottom: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.featureCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--smrt-brand-card-border);
+  border-radius: 10px;
+  padding: 1.5rem;
+}
+
+.eyebrow {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.78rem;
+  color: var(--ifm-color-primary);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.cardDescription {
+  margin: 0;
+  flex: 1;
+  line-height: 1.6;
+}
+
+.mechanics {
+  display: inline-block;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  background: var(--smrt-brand-glow);
+  color: var(--ifm-heading-color);
+  border: 1px solid var(--smrt-brand-line);
+}
+
+@media screen and (max-width: 768px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
 }

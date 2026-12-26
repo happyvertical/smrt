@@ -1,6 +1,9 @@
+import { createRequire } from 'node:module';
 import type * as Preset from '@docusaurus/preset-classic';
 import type { Config } from '@docusaurus/types';
 import { type PrismTheme, themes as prismThemes } from 'prism-react-renderer';
+
+const require = createRequire(import.meta.url);
 
 // Code blocks in dark mode, on the charcoal-gold palette (brand/tokens.json).
 const charcoalCode: PrismTheme = {
@@ -17,7 +20,7 @@ const charcoalCode: PrismTheme = {
 };
 
 const config: Config = {
-  title: 'smrt framework',
+  title: 'smrt',
   tagline: 'Agentic application framework',
   favicon: 'img/favicon.ico',
 
@@ -94,7 +97,20 @@ const config: Config = {
     ],
   ],
 
-  themes: ['@docusaurus/theme-mermaid'],
+  themes: [
+    '@docusaurus/theme-mermaid',
+    [
+      require.resolve('@easyops-cn/docusaurus-search-local'),
+      {
+        hashed: true,
+        docsRouteBasePath: '/',
+        docsDir: 'content',
+        indexBlog: false,
+        indexPages: true,
+        highlightSearchTermsOnTargetPage: true,
+      },
+    ],
+  ],
 
   themeConfig: {
     // Social card
@@ -108,19 +124,29 @@ const config: Config = {
       },
       items: [
         {
+          to: '/overview',
+          label: 'Start',
+          position: 'left',
+        },
+        {
+          to: '/domains',
+          label: 'Domains',
+          position: 'left',
+        },
+        {
           type: 'docSidebar',
           sidebarId: 'docsSidebar',
           position: 'left',
           label: 'Docs',
         },
         {
-          href: 'https://github.com/happyvertical/smrt/releases',
-          label: 'Changelog',
+          to: '/brand',
+          label: 'Brand',
           position: 'left',
         },
         {
-          href: 'https://github.com/happyvertical/sdk',
-          label: 'SDK',
+          href: 'https://github.com/happyvertical/smrt/releases',
+          label: 'Changelog',
           position: 'left',
         },
         {
@@ -135,15 +161,32 @@ const config: Config = {
       style: 'dark',
       links: [
         {
-          title: 'Learn',
+          title: 'Evaluate',
           items: [
             {
-              label: 'Introduction',
-              to: '/',
+              label: 'Start & overview',
+              to: '/overview',
             },
             {
-              label: 'SDK Documentation',
-              href: 'https://happyvertical.github.io/sdk/',
+              label: 'Platform domains',
+              to: '/domains',
+            },
+            {
+              label: 'Brand & Design Pack',
+              to: '/brand',
+            },
+          ],
+        },
+        {
+          title: 'Reference',
+          items: [
+            {
+              label: 'Core architecture',
+              to: '/architecture/core-architecture',
+            },
+            {
+              label: 'HappyVertical SDK',
+              href: 'https://github.com/happyvertical/sdk',
             },
           ],
         },
@@ -154,17 +197,12 @@ const config: Config = {
               label: 'GitHub',
               href: 'https://github.com/happyvertical/smrt',
             },
-          ],
-        },
-        {
-          title: 'More',
-          items: [
             {
               label: 'Changelog',
               href: 'https://github.com/happyvertical/smrt/releases',
             },
             {
-              label: 'Happy Vertical on GitHub',
+              label: 'Happy Vertical',
               href: 'https://github.com/happyvertical',
             },
           ],
@@ -184,13 +222,6 @@ const config: Config = {
 
     mermaid: {
       theme: { light: 'neutral', dark: 'dark' },
-    },
-
-    algolia: {
-      appId: 'YOUR_APP_ID',
-      apiKey: 'YOUR_API_KEY',
-      indexName: 'smrt-docs',
-      contextualSearch: true,
     },
 
     colorMode: {
