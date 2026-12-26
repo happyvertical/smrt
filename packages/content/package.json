@@ -65,6 +65,7 @@
     "prepack": "node ../../scripts/prepack-package.js",
     "generate:test": "svelte-kit sync",
     "test": "svelte-kit sync && vitest run",
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/fact-audit-replacement.postgres.test.ts",
     "test:watch": "svelte-kit sync && vitest",
     "test:e2e": "pnpm --filter @happyvertical/smrt-content... --filter @happyvertical/smrt-cli... run build && pnpm exec playwright test -c playwright.config.ts",
     "test:e2e:headed": "pnpm run test:e2e --headed",

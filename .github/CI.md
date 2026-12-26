@@ -638,7 +638,10 @@ and documentation deployment remain on main.
 
 ## PostgreSQL isolation
 
-Packages opt in with a `test:postgres` script. The wrapper
+The shard runner registers packages by their `test:postgres` script. A
+workspace with `*-postgres.test.ts` or `*.postgres.test.ts` files must
+define that script. `scripts/check-standards.mjs` enforces registration in
+Check Monorepo Standards and in the pre-push standards command. The wrapper
 (`scripts/run-with-ci-postgres.mjs`) obtains the server URL from
 `CI_POSTGRES_BASE_URL` or the read-only file named by
 `CI_POSTGRES_BASE_URL_FILE`, creates a uniquely named database, exports all
