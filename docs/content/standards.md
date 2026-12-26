@@ -511,7 +511,7 @@ never disable the scan.
 
 ## 8. UI packaging (Svelte)
 
-### Required exports for UI packages
+### Exports for packages with module UI
 
 ```json
 {
@@ -528,6 +528,41 @@ never disable the scan.
   }
 }
 ```
+
+### Svelte-only packages
+
+Packages that ship only Svelte components or Playground previews may omit
+`./manifest`. This `package.json` excerpt uses `svelte-package -i src/svelte
+-o dist/svelte` for both entrypoints. Include `./playground` when the package
+ships a preview module.
+
+```json
+{
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "import": "./dist/svelte/index.js"
+    },
+    "./playground": {
+      "types": "./dist/svelte/playground.d.ts",
+      "svelte": "./dist/svelte/playground.js",
+      "import": "./dist/svelte/playground.js"
+    }
+  }
+}
+```
+
+A package that publishes `@smrt()` models must export its generated manifest
+under `./manifest`. To make recipes discoverable by Cookbook, export a packaged
+JSON manifest containing `recipes` under `./manifest`, even if the package
+owns no models. For example, `@happyvertical/smrt-inventory` exports
+`./dist/manifest.json`, which contains the `inventory.stock` recipe.
+Cookbook's installed-package scan covers `@happyvertical/smrt-*`. For an
+installed package outside that naming convention, pass the package directory
+or its JSON manifest to Cookbook with `--manifests`.
 
 ### Rules
 
