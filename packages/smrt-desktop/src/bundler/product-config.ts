@@ -669,7 +669,15 @@ function parseTheme(value: unknown): ProductTheme | undefined {
     bad('theme');
   const allowed: Record<string, readonly string[]> = {
     preset: ['smrt', 'material', 'studio', 'glass', 'happyvertical', 'native'],
-    palette: ['blue', 'violet', 'teal', 'green', 'orange', 'rose'],
+    palette: [
+      'blue',
+      'violet',
+      'teal',
+      'green',
+      'orange',
+      'rose',
+      'charcoal-gold',
+    ],
     scheme: ['system', 'light', 'dark'],
     density: ['comfortable', 'compact'],
     windowMaterial: ['none', 'auto', 'vibrancy', 'mica', 'acrylic'],

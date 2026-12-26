@@ -91,7 +91,7 @@
   --ifm-background-color: #f5ecdc;
   --ifm-background-surface-color: #fcf6ea;
   --ifm-navbar-background-color: #fcf6ea;
-  --ifm-footer-background-color: #171311;
+  --ifm-footer-background-color: #fcf6ea;
   --ifm-font-color-base: #4a3b30;
   --ifm-heading-color: #241812;
   --ifm-navbar-link-color: #241812;
@@ -400,4 +400,9 @@ html {
 .footer {
   background: var(--ifm-background-surface-color);
   border-top: 1px solid var(--ifm-toc-border-color);
+  color: var(--ifm-font-color-base);
+  --ifm-footer-color: var(--ifm-font-color-base);
+  --ifm-footer-title-color: var(--ifm-heading-color);
+  --ifm-footer-link-color: var(--ifm-font-color-base);
+  --ifm-footer-link-hover-color: var(--ifm-color-primary);
 }
