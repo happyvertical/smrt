@@ -28,8 +28,8 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
 }
 
 .featureCard {
@@ -70,7 +70,13 @@
   border: 1px solid var(--smrt-brand-line);
 }
 
-@media screen and (max-width: 768px) {
+@media screen and (max-width: 996px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 640px) {
   .grid {
     grid-template-columns: 1fr;
   }

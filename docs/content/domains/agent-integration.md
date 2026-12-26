@@ -1,22 +1,44 @@
 ---
 id: agent-integration
-title: "Agent integration: WebMCP, MCP, CLI, forms and REST"
+title: "Agent integration: assistants, harness, permissions, MCP and WebMCP"
 sidebar_label: Agent integration
 ---
 
-# Agent integration: WebMCP, MCP, CLI, forms and REST
+# Agent integration: assistants, harness, permissions, MCP and WebMCP
 
-> **Readiness**: **`Stable`** (`smrt-core` REST/MCP generators, `smrt-dev-mcp`, `smrt-cli`, `smrt-ui`, `smrt-svelte` progressive forms) · **`Preview`** (`smrt-web`, `smrt-svelte` WebMCP, `smrt-app-mcp`, `smrt-app-cli`, `smrt-mcp-apps`, `smrt-mcp-openai` — **M8 host acceptance open**) · **`Internal`** (`smrt-mcp-conformance-fixture`)
+> **Readiness**: **`Stable`** (`smrt-core` REST/MCP generators, `smrt-users`, `smrt-agents`, `smrt-chat` `<AssistantDock>`, `smrt-dev-mcp`, `smrt-cli`, `smrt-ui`, `smrt-svelte` progressive forms) · **`Preview`** (`smrt-harness`, `smrt-personas`, `smrt-approvals`, `smrt-web`, `smrt-svelte` WebMCP, `smrt-app-mcp`, `smrt-app-cli`, `smrt-mcp-apps`, `smrt-mcp-openai` — **M8 host acceptance open**) · **`Internal`** (`smrt-mcp-conformance-fixture`)
 
-smrt gives coding agents, external MCP clients, and in-browser assistants three separate doors into the same application logic—so reading code, calling an authenticated server, and staging edits in a user's open form never collapse into one unsafe privilege level.
+smrt gives people, your built-in in-app assistant, external MCP clients, and coding agents separate, governed doors into the same application logic—so reading code, calling an authenticated server, running background worker loops, and staging edits in a user's open form never collapse into one unsafe privilege level.
+
+## How agent permissions & human review work
+
+1. **Authenticated user and bot (`agent`) principals (`@happyvertical/smrt-users`, `Stable`)**: External and in-app agents resolve to real principals (`human` or `agent` / `bot` profile) with active tenant memberships, RBAC permissions, and PostgreSQL RLS via `runtime.runAsPrincipal`. Request headers and URL params never grant tenant or user identity.
+2. **Per-tool scopes and live permission intersection (`@happyvertical/smrt-app-mcp`, `Preview`)**: `mountMcpAppRoute()` pairs `principalKinds` with `toolScopes`, hiding unauthorized tools (`404` on call, no existence oracle) and intersecting token scopes with live membership permissions on every call.
+3. **Revision-bound human approvals (`@happyvertical/smrt-approvals`, `Preview`)**: Pass `confirmTools` plus `approvals: createApprovalMcpGate({ service })` to `createMcpAppServer` / `mountMcpAppRoute`. Sensitive tool calls pause with `approval_pending`, write a redacted review summary, wait for an authorized `human` holding `approvals.approve-mcp-tool`, and execute once when retried against the exact canonical SHA-256 argument hash.
+4. **Human-reviewed browser staging (`@happyvertical/smrt-svelte` + `@happyvertical/smrt-ui`, `Stable` / `Preview`)**: Adding `webmcp` to `<Form>` exposes `<formId>_stage_changes` so browser agents only write `source: 'agent'` proposals into `ControlInteractionRegistry`, and `<StagedControlReview>` requires an explicit human click on **Apply**, **Clear**, or **Undo**.
+
+## Built-in agent & harness
+
+### In-app assistant (`<AssistantDock>`, `Stable`)
+
+Ship an in-app assistant without inventing custom page-state plumbing:
+- **`<AssistantDock>` (`@happyvertical/smrt-chat/svelte`, `Stable`)**: Route-aware assistant panel hosted inside `AppShell` / `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or wrapped by `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`).
+- **Live registry awareness**: Pass the same `DataSurfaceRegistry` (`registry`) used by `DataTable` and `Form` so the assistant sees mounted route tools and staged proposals through `Provider` (`webmcp`) without scraping the DOM.
+
+### Scoped job orchestration (`@happyvertical/smrt-harness`, `Preview`)
+
+When background jobs need an agentic loop rather than a single stateless tool call, `@happyvertical/smrt-harness` provides a supervisor architecture:
+- **`HarnessRegistry` & `HarnessOrchestrator`**: Register workspace validators, CLI or remote workers (`createCliWorker`, `createConfiguredWorker`), independent `checker` validators, and privileged `publisher` adapters per job kind.
+- **`HeadlessForeman` & `FixedWorkerForeman`**: Bound foreman tool rounds and allowed read slugs (`harnessJobScope`) via live authority resolution; failed checks route compact evidence to the next worker retry without handing registry or publisher control to the model.
+- **Domain actors & personas**: Pair with `@happyvertical/smrt-agents` (`Stable`, `executeAsPrincipal`, interest discovery, cron schedules) and `@happyvertical/smrt-personas` (`Preview`, context-scoped instructions and `DirectiveReviewQueue` human approval for self-improvement proposals).
 
 ## The three trust boundaries
 
 | Plane | Caller | Packages | Trust & safety boundary |
 | --- | --- | --- | --- |
 | **1. Dev plane** | Coding agents during development | `@happyvertical/smrt-dev-mcp` | **Read-only** static manifest/code introspection, knowledge graph lookup, and scaffolding. |
-| **2. Runtime server plane** | External MCP clients, CLI operators, HTTP callers | `@happyvertical/smrt-app-mcp`, `@happyvertical/smrt-app-cli`, `@happyvertical/smrt-core`, `@happyvertical/smrt-mcp-apps`, `@happyvertical/smrt-mcp-openai` | **Principal- and tenant-bound**. Explicit `models` allowlists, `requiredScopes`, and `runtime.runAsPrincipal`; headers never grant identity. |
-| **3. Browser plane** | Browser-hosted agents acting alongside a person | `@happyvertical/smrt-web`, `@happyvertical/smrt-svelte`, `@happyvertical/smrt-ui` | **Read-only by default** (`effects: ['read']`). Document-global tool-name lock; form edits only **stage** proposals for explicit human review. |
+| **2. Runtime server & worker plane** | External MCP clients, CLI operators, HTTP callers, background harnesses | `@happyvertical/smrt-app-mcp`, `@happyvertical/smrt-app-cli`, `@happyvertical/smrt-core`, `@happyvertical/smrt-users`, `@happyvertical/smrt-approvals`, `@happyvertical/smrt-harness`, `@happyvertical/smrt-agents`, `@happyvertical/smrt-mcp-apps`, `@happyvertical/smrt-mcp-openai` | **Principal- and tenant-bound**. Explicit `models` allowlists, `toolScopes`, revision-bound `approvals`, `runtime.runAsPrincipal`, and independent harness checkers. |
+| **3. Browser plane** | Built-in `<AssistantDock>` & browser-hosted WebMCP agents | `@happyvertical/smrt-web`, `@happyvertical/smrt-svelte`, `@happyvertical/smrt-chat`, `@happyvertical/smrt-ui` | **Read-only by default** (`effects: ['read']`). Document-global tool-name lock; form edits only **stage** proposals for explicit human review. |
 
 ## Architecture & key surfaces
 
@@ -40,7 +62,7 @@ Adding `webmcp` registers one `<formId>_stage_changes` tool. Agent calls write `
 
 ### Server MCP, branded CLI & allowlist REST
 
-- **`@happyvertical/smrt-app-mcp` (`Preview`)**: `createMcpAppServer()` and `mountMcpAppRoute({ runtime, models, requiredScopes, effects })` serve a stateless Streamable HTTP MCP endpoint targeting protocol `2026-07-28`, verified in CI by [`@happyvertical/smrt-mcp-conformance-fixture`](https://github.com/happyvertical/smrt/blob/main/packages/mcp-conformance-fixture/README.md) (`Internal`).
+- **`@happyvertical/smrt-app-mcp` (`Preview`)**: `createMcpAppServer()` and `mountMcpAppRoute({ runtime, models, requiredScopes, toolScopes, confirmTools, approvals, effects })` serve a stateless Streamable HTTP MCP endpoint targeting protocol `2026-07-28`, verified in CI by [`@happyvertical/smrt-mcp-conformance-fixture`](https://github.com/happyvertical/smrt/blob/main/packages/mcp-conformance-fixture/README.md) (`Internal`).
 - **`@happyvertical/smrt-dev-mcp` (`Stable`)**: Read-only developer MCP server and Agent Plugins bundle for static introspection and knowledge lookup.
 - **`@happyvertical/smrt-app-cli` (`Preview`) & `@happyvertical/smrt-cli` (`Stable`)**: `smrt` provides framework ops (`db:*`, `ai:*`, `doctor`, `kitchen`), while `smrt-app-cli` exposes branded `<app>` commands and a `--stdio-mcp` bridge authenticated over device-code grant.
 - **Allowlist REST (`@happyvertical/smrt-core/generators/rest`, `Stable`)**: Default-deny REST routes sharing the exact model allowlists, principal checks, and field policies used by MCP.
@@ -69,13 +91,19 @@ As documented in `@happyvertical/smrt-mcp-openai`: **no actual OpenAI host compa
 | Package | Status | Role |
 | --- | --- | --- |
 | [`@happyvertical/smrt-core`](../packages/core.md) | `Stable` | Allowlist REST and MCP generators |
+| [`@happyvertical/smrt-users`](../packages/users.md) | `Stable` | Users, bot/agent principals, RBAC, permissions, and RLS |
+| [`@happyvertical/smrt-agents`](../packages/agents.md) | `Stable` | Agent lifecycle, `executeAsPrincipal`, interest discovery, schedules |
+| [`@happyvertical/smrt-chat`](../packages/chat.md) | `Stable` | Rooms, threads, agent conversations, and `<AssistantDock>` (`./svelte`) |
 | [`@happyvertical/smrt-dev-mcp`](../packages/smrt-dev-mcp.md) | `Stable` | Read-only developer MCP server & knowledge tools |
 | [`@happyvertical/smrt-cli`](../packages/cli.md) | `Stable` | Developer CLI (`db:*`, `ai:*`, `doctor`, `kitchen`) |
 | [`@happyvertical/smrt-ui`](../packages/smrt-ui.md) | `Stable` | Plain `<Form>`, `ControlInteractionRegistry`, `<StagedControlReview>` |
-| [`@happyvertical/smrt-svelte`](../packages/smrt-svelte.md) | `Stable` / `Preview` | `<Provider>`, `<Form enhance>`, `<Form webmcp>`, `useViewIntent`, `useWebMcpTool` |
+| [`@happyvertical/smrt-svelte`](../packages/smrt-svelte.md) | `Stable` / `Preview` | `<Provider>`, `<Form enhance>`, `<Form webmcp>`, `ShellDockTool`, `useViewIntent`, `useWebMcpTool` |
+| [`@happyvertical/smrt-harness`](../packages/harness.md) | `Preview` | `HarnessRegistry`, `HarnessOrchestrator`, `HeadlessForeman`, CLI workers |
+| [`@happyvertical/smrt-personas`](../packages/personas.md) | `Preview` | Context-scoped instructions & governed `DirectiveReviewQueue` |
+| [`@happyvertical/smrt-approvals`](../packages/approvals.md) | `Preview` | Revision-bound approval ledger & `createApprovalMcpGate()` |
 | [`@happyvertical/smrt-web`](../packages/smrt-web.md) | `Preview` | `webMcpToolDefinitions`, `defineIntent`, `#2613` tool-name lock |
 | [`@happyvertical/smrt-app-cli`](../packages/app-cli.md) | `Preview` | Branded app CLI, `smrt-app` binary, `--stdio-mcp` bridge |
-| [`@happyvertical/smrt-app-mcp`](../packages/smrt-app-mcp.md) | `Preview` | `createMcpAppServer` / `mountMcpAppRoute` (`2026-07-28`) |
+| [`@happyvertical/smrt-app-mcp`](../packages/smrt-app-mcp.md) | `Preview` | `createMcpAppServer` / `mountMcpAppRoute` (`2026-07-28`), `toolScopes`, `confirmTools`, audit sink |
 | [`@happyvertical/smrt-mcp-apps`](../packages/mcp-apps.md) | `Preview` | Browser `McpAppBridge` (`2026-01-26`) |
 | [`@happyvertical/smrt-mcp-openai`](../packages/mcp-openai.md) | `Preview` *(M8 open)* | Optional OpenAI navigation, settings, context, and mentions adapters |
 | [`@happyvertical/smrt-mcp-conformance-fixture`](https://github.com/happyvertical/smrt/blob/main/packages/mcp-conformance-fixture/README.md) | `Internal` | CI conformance gate for MCP `2026-07-28` |
