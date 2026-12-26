@@ -478,7 +478,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'roadmaps.package.description',
       locale: 'en',
       template:
-        'Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the SMRT framework',
+        'Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the smrt framework',
     },
     {
       key: 'roadmaps.package.label',
@@ -963,7 +963,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'roadmaps.package.description',
       locale: 'es',
       template:
-        'Hojas de ruta planas por sujeto: elementos, grupos, vínculos de bloqueo, preparación derivada, aprobación del propietario y plantillas para el framework SMRT',
+        'Hojas de ruta planas por sujeto: elementos, grupos, vínculos de bloqueo, preparación derivada, aprobación del propietario y plantillas para el framework smrt',
     },
     {
       key: 'roadmaps.package.label',

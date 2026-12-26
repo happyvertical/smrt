@@ -80,8 +80,9 @@ describe('themeScript', () => {
     // the static per-preset stylesheets selected by those attributes.
     expect(script).not.toContain('--smrt-');
     expect(script).not.toContain('bootstrap');
-    // Grew from 1400 for the palette contract (id list, stored pick, fixed themes).
-    expect(script.length).toBeLessThan(1600);
+    // Grew from 1400 for the palette contract (id list, stored pick, fixed themes),
+    // and to 1613 when 'charcoal-gold' joined shipped palettes.
+    expect(script.length).toBeLessThan(1650);
 
     run(script);
     for (const property of Array.from(document.documentElement.style)) {

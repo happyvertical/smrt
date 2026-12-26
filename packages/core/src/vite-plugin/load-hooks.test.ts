@@ -225,7 +225,7 @@ export class Gizmo extends SmrtObject {
   it('loads the default index.html', async () => {
     const html = await load('\0smrt:index-html');
     expect(html).toContain('<!DOCTYPE html>');
-    expect(html).toContain('SMRT Development UI');
+    expect(html).toContain('smrt Development UI');
   });
 
   it('returns null for an unknown virtual id', async () => {

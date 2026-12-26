@@ -825,7 +825,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'human_resources.package.description',
       locale: 'en',
       template:
-        'HR records for the SMRT framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry',
+        'HR records for the smrt framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry',
     },
     {
       key: 'human_resources.package.label',
@@ -1861,7 +1861,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'human_resources.package.description',
       locale: 'es',
       template:
-        'Registros de recursos humanos para el framework SMRT: quién trabaja para una organización, en qué función y con qué situación; relaciones laborales con períodos fechados y cualificaciones con caducidad',
+        'Registros de recursos humanos para el framework smrt: quién trabaja para una organización, en qué función y con qué situación; relaciones laborales con períodos fechados y cualificaciones con caducidad',
     },
     {
       key: 'human_resources.package.label',

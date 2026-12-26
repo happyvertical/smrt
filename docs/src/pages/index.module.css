@@ -1,0 +1,301 @@
+.heroBanner {
+  padding: 4.5rem 0 4rem;
+  background: radial-gradient(
+      circle at top right,
+      var(--smrt-brand-glow),
+      transparent 55%
+    ),
+    var(--ifm-background-color);
+  border-bottom: 1px solid var(--smrt-brand-line);
+}
+
+.heroInner {
+  max-width: 48rem;
+}
+
+.heroEyebrow {
+  display: inline-block;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ifm-color-primary);
+  margin-bottom: 0.75rem;
+}
+
+.heroTitle {
+  font-size: clamp(2.25rem, 4.5vw, 3.35rem);
+  line-height: 1.08;
+  color: var(--ifm-heading-color);
+  margin-bottom: 1rem;
+}
+
+.heroSubtitle {
+  font-size: 1.18rem;
+  line-height: 1.6;
+  color: var(--ifm-font-color-base);
+  margin-bottom: 1.75rem;
+}
+
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  margin-bottom: 1.5rem;
+}
+
+.primaryBtn {
+  background: var(--ifm-color-primary);
+  border: 1px solid var(--ifm-color-primary);
+  color: var(--smrt-docs-on-primary);
+}
+
+.primaryBtn:hover {
+  background: var(--ifm-color-primary-dark);
+  border-color: var(--ifm-color-primary-dark);
+  color: var(--smrt-docs-on-primary);
+}
+
+.secondaryBtn {
+  background: var(--smrt-brand-btn-fill);
+  border: 1px solid var(--smrt-brand-btn-border);
+  color: var(--smrt-brand-btn-text);
+}
+
+.secondaryBtn:hover {
+  background: var(--smrt-brand-glow);
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-heading-color);
+}
+
+.cliPill {
+  display: inline-block;
+  padding: 0.5rem 0.9rem;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--smrt-brand-card-border);
+  border-radius: 8px;
+}
+
+.cliPill code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 0.88rem;
+  color: var(--ifm-heading-color);
+}
+
+.surfacesSection,
+.domainsSection {
+  padding: 3.5rem 0;
+  border-top: 1px solid var(--smrt-brand-line);
+}
+
+.sectionHeader {
+  max-width: 44rem;
+  margin-bottom: 2rem;
+}
+
+.sectionEyebrow {
+  display: inline-block;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ifm-color-primary);
+  margin-bottom: 0.5rem;
+}
+
+.sectionLead {
+  color: var(--smrt-brand-muted);
+  font-size: 1.05rem;
+  margin-bottom: 0;
+}
+
+.surfacesGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.modelColumn,
+.surfaceColumn {
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--smrt-brand-card-border);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.panelLabel {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--smrt-brand-muted);
+  margin-bottom: 0.75rem;
+}
+
+.tabBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.tabButton {
+  font-family: var(--ifm-font-family-base);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 0.42rem 0.78rem;
+  border-radius: 6px;
+  border: 1px solid var(--smrt-brand-line);
+  background: var(--ifm-background-color);
+  color: var(--ifm-font-color-base);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tabButton:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+.tabButtonActive {
+  background: var(--smrt-brand-btn-fill);
+  border-color: var(--smrt-brand-btn-border);
+  color: var(--smrt-brand-btn-text);
+}
+
+.surfaceSummary {
+  margin-bottom: 0.85rem;
+  line-height: 1.55;
+}
+
+.domainsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.domainCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.35rem;
+  border-radius: 10px;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--smrt-brand-card-border);
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.domainCard:hover {
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.domainHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.domainTitle {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--ifm-heading-color);
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.badge {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--smrt-brand-line);
+}
+
+.stable {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: var(--ifm-heading-color);
+}
+
+.preview {
+  background: var(--smrt-brand-btn-fill);
+  border-color: var(--smrt-brand-btn-border);
+  color: var(--smrt-brand-btn-text);
+}
+
+.experimental {
+  background: rgba(232, 80, 42, 0.14);
+  border-color: rgba(232, 80, 42, 0.5);
+  color: var(--ifm-heading-color);
+}
+
+.domainSummary {
+  margin: 0;
+  flex: 1;
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.domainLink {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+}
+
+.startSection {
+  padding: 3rem 0 4rem;
+}
+
+.startBox {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 2rem;
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--smrt-brand-card-border);
+}
+
+.startBox h2 {
+  margin-bottom: 0.45rem;
+}
+
+.startLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+@media screen and (max-width: 996px) {
+  .surfacesGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .domainsGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .domainsGrid {
+    grid-template-columns: 1fr;
+  }
+}

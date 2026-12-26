@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-web",
   "version": "0.80.12",
-  "description": "SMRT browser client data runtime: typed collection factory wrapping the client-data engine over generated REST clients",
+  "description": "smrt browser client data runtime: typed collection factory wrapping the client-data engine over generated REST clients",
   "author": "HappyVertical",
   "type": "module",
   "main": "./dist/index.js",

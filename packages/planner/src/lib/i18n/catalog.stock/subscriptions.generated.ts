@@ -1439,7 +1439,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'subscriptions.package.description',
       locale: 'en',
       template:
-        'Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for SMRT',
+        'Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for smrt',
     },
     {
       key: 'subscriptions.package.label',
@@ -3240,7 +3240,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'subscriptions.package.description',
       locale: 'es',
       template:
-        'Suscripciones de organizaciones, resolución de derechos de acceso, umbrales de uso e interfaz de suscripciones para SMRT',
+        'Suscripciones de organizaciones, resolución de derechos de acceso, umbrales de uso e interfaz de suscripciones para smrt',
     },
     {
       key: 'subscriptions.package.label',

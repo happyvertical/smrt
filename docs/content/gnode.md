@@ -1,44 +1,28 @@
 # @happyvertical/smrt-gnode
 
-smrt federation library for building federated local knowledge bases (gnodes).
+> **Status: Experimental — stubs only.** Federation, peer discovery, and WebFinger exchange are **not implemented** in `@happyvertical/smrt-gnode`. All current methods are placeholder stubs returning empty arrays (`[]`) or `null`.
 
-## Overview
+smrt federation library placeholder for federated local knowledge bases (gnodes).
 
-Gnodes are **federated local knowledge bases** that transform government documents into accessible, multi-modal knowledge. This package provides the federation utilities and protocols needed to enable P2P discovery and cross-gnode communication.
+## Current Implementation Status
 
-## Installation
+This is a library-stage stub package with no smrt models and no network transport yet:
 
-```bash
-pnpm add @happyvertical/smrt-gnode
-```
+| Export | Kind | Current Stub Behavior |
+| --- | --- | --- |
+| `Federation` | Class | `discoverPeers()` and `exchangePeers()` return `[]` |
+| `WebFingerProtocol` | Class | `discover()` returns `null` |
+| `PeerExchangeProtocol` | Class | `exchange()` returns `[]` |
+| `GnodePeer`, `FederationConfig`, `WebFingerResponse` | TypeScript interfaces | Type definitions only |
+| `version` | Constant | `'0.1.0'` |
 
-## Usage
+Do not rely on `@happyvertical/smrt-gnode` for peer discovery, WebFinger resolution, or cross-gnode queries until those protocols are implemented.
 
-```typescript
-import { Federation, WebFingerProtocol } from '@happyvertical/smrt-gnode';
+## Planned Architecture
 
-// Configure federation
-const federation = new Federation({
-  enabled: true,
-  discoverability: 'public',
-  peers: ['https://example.gnode'],
-  autodiscovery: true,
-  peerExchange: true
-});
-
-// Discover peers
-const peers = await federation.discoverPeers();
-
-// Use WebFinger for discovery
-const gnodeInfo = await WebFingerProtocol.discover('example.com');
-```
-
-## Features
-
-- **P2P Discovery**: Automatic peer discovery via WebFinger and DNS
-- **Peer Exchange**: Share peer lists between gnodes
-- **Federation Protocols**: ActivityPub-inspired protocols for cross-gnode queries
-- **smrt Integration**: Built on @happyvertical/smrt-core for seamless object federation
+- WebFinger-based peer discovery (`GET /.well-known/gnode`)
+- Peer list exchange (`GET /api/federation/peers`)
+- ActivityPub-inspired protocols for cross-gnode queries
 
 ## Documentation
 
@@ -51,4 +35,4 @@ See the [smrt-gnode README](./packages/gnode.md) for the current package referen
 
 ## License
 
-TBD (likely MIT)
+MIT

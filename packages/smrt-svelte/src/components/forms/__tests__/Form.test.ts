@@ -113,14 +113,14 @@ it('renders the locale-neutral product wordmark through active translation witho
         (message) =>
           message.key === 'ui.form.smrt_wordmark' && message.locale === locale,
       )?.template,
-    ).toBe('s-m-r-t');
+    ).toBe('smrt');
   const snapshot = (locale: string, wordmark: string) => ({
     locale,
     messages: { 'ui.form.smrt_wordmark': wordmark },
   });
-  const view = render(BrandHarness, { snapshot: snapshot('en', 's-m-r-t') });
+  const view = render(BrandHarness, { snapshot: snapshot('en', 'smrt') });
   await userEvent.click(
-    screen.getByRole('button', { name: 's-m-r-t', exact: true }),
+    screen.getByRole('button', { name: 'smrt', exact: true }),
   );
   expect(modeChange).toHaveBeenCalledWith('smrt');
   const input = screen.getByRole('textbox', { name: 'Retained caller value' });
@@ -134,9 +134,9 @@ it('renders the locale-neutral product wordmark through active translation witho
   expect(
     new FormData(view.container.querySelector('form')!).get('retained'),
   ).toBe('Edited caller value');
-  await view.rerender({ snapshot: snapshot('es', 's-m-r-t') });
+  await view.rerender({ snapshot: snapshot('es', 'smrt') });
   expect(
-    screen.getByRole('button', { name: 's-m-r-t', exact: true }),
+    screen.getByRole('button', { name: 'smrt', exact: true }),
   ).toBeTruthy();
   expect(input).toHaveValue('Edited caller value');
 });

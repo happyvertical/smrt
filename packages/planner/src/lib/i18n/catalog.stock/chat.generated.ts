@@ -3106,7 +3106,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.package.description',
       locale: 'en',
       template:
-        'Chat rooms, DMs, threads, and agent conversations for the SMRT framework',
+        'Chat rooms, DMs, threads, and agent conversations for the smrt framework',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -8323,7 +8323,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.package.description',
       locale: 'es',
       template:
-        'Salas de chat, mensajes directos, hilos y conversaciones con agentes para el framework SMRT',
+        'Salas de chat, mensajes directos, hilos y conversaciones con agentes para el framework smrt',
       packageName: '@happyvertical/smrt-chat',
     },
     {

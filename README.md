@@ -297,6 +297,7 @@ Status legend:
 | [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
+| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
 | [`smrt-gnode`](./packages/gnode/README.md) | Experimental | Federation library; currently incomplete. |

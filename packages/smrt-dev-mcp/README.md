@@ -8,7 +8,7 @@ or architecture prompt bundles.
 ## Project runtime prerequisite
 
 The standalone MCP installation includes static tooling and the scanner, not
-smrt core, SQL drivers, AI, or filesystem providers. All 21 tools remain listed.
+smrt core, SQL drivers, AI, or filesystem providers. All 22 tools remain listed.
 Code generation, knowledge/context tools, agent skills, and introspection of a
 built manifest work without an installed runtime.
 
@@ -33,7 +33,7 @@ schema/tenant/inheritance detail without writing onto MCP stdout.
 ## Installation
 
 New to agent-assisted smrt development? Start with the end-to-end guide on
-the docs site: [Developing a smrt app with an agent](https://smrt.happyvertical.com/docs/agent-tooling)
+the docs site: [Developing a smrt app with an agent](https://happyvertical.github.io/smrt/agent-tooling)
 (source: `docs/content/agent-tooling.md`). It walks through install, the
 calls that matter in order, provenance labels, and the optional live-database
 and HTTP setups this README details.

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-gnode",
   "version": "0.80.12",
-  "description": "SMRT federation library for building federated local knowledge bases (gnodes)",
+  "description": "smrt federation library for building federated local knowledge bases (gnodes)",
   "author": "HappyVertical",
   "type": "module",
   "main": "dist/index.js",

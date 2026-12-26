@@ -2,7 +2,7 @@
   "name": "@happyvertical/smrt-jobs",
   "version": "0.80.12",
   "smrtJsdoc": "strict",
-  "description": "Background job processing for SMRT objects with persistence and scheduling",
+  "description": "Background job processing for smrt objects with persistence and scheduling",
   "author": "HappyVertical",
   "type": "module",
   "smrtRawPrimitives": "strict",

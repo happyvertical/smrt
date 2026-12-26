@@ -1332,7 +1332,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'assets.package.description',
       locale: 'en',
       template:
-        'Asset management system with versioning, metadata, and AI-powered operations for SMRT framework',
+        'Asset management system with versioning, metadata, and AI-powered operations for smrt framework',
       packageName: '@happyvertical/smrt-assets',
     },
     {
@@ -3246,7 +3246,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'assets.package.description',
       locale: 'es',
       template:
-        'Sistema de gestión de recursos con versiones, metadatos y operaciones basadas en IA para el framework SMRT',
+        'Sistema de gestión de recursos con versiones, metadatos y operaciones basadas en IA para el framework smrt',
       packageName: '@happyvertical/smrt-assets',
     },
     {
