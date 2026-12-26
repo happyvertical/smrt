@@ -124,3 +124,9 @@ test('standards checks workspaces outside packages/', (t) => {
   assert.equal(result.status, 1, result.error?.message ?? result.stderr);
   assert.match(result.stderr, /extra\/host\/\n    - scripts\.test:postgres must be set/);
 });
+
+test('standards finds PostgreSQL tests in dot directories', (t) => {
+  const result = runStandards(t, ['src/.integration/locks.postgres.test.ts']);
+  assert.equal(result.status, 1, result.error?.message ?? result.stderr);
+  assert.match(result.stderr, /src\/\.integration\/locks\.postgres\.test\.ts/);
+});

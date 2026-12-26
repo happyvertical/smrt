@@ -18,8 +18,8 @@
  * Run: `node scripts/check-standards.mjs` or `pnpm check:standards`.
  */
 
-import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
 import { discoverWorkspaces } from './workspaces.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -399,42 +399,39 @@ function checkPackage(name) {
   return violations;
 }
 
+const POSTGRES_SCAN_EXCLUSIONS = new Set([
+  'node_modules', 'dist', 'build', '.svelte-kit', '.git', '.turbo',
+]);
+
+function* postgresSuiteFiles(directory, workspacePaths) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isFile() && /[-.]postgres\.test\.ts$/.test(entry.name)) {
+      yield path;
+    }
+    // A nested workspace checks its own files, independently of its parent.
+    if (
+      entry.isDirectory() &&
+      !POSTGRES_SCAN_EXCLUSIONS.has(entry.name) &&
+      !workspacePaths.has(path)
+    ) {
+      yield* postgresSuiteFiles(path, workspacePaths);
+    }
+  }
+}
+
 async function findUnregisteredPostgresSuites() {
   const workspaces = await discoverWorkspaces(ROOT);
-  const postgresScripts = new Map(
-    workspaces.map(({ path }) => {
-      const manifest = JSON.parse(
-        readFileSync(join(path, 'package.json'), 'utf8'),
-      );
-      return [path, manifest.scripts?.['test:postgres']];
-    }),
-  );
-  const suites = globSync('**/*[-.]postgres.test.ts', {
-    cwd: ROOT,
-    exclude: [
-      '**/node_modules',
-      '**/dist',
-      '**/build',
-      '**/.svelte-kit',
-      '.git',
-      '.turbo',
-    ],
-    withFileTypes: true,
-  });
+  const workspacePaths = new Set(workspaces.map(({ path }) => path));
   const missing = new Map();
-  for (const suite of suites) {
-    if (!suite.isFile()) continue;
-    // Nested workspaces own their suites, independently of their parent package.
-    let owner = suite.parentPath;
-    while (owner !== ROOT && !postgresScripts.has(owner)) {
-      owner = dirname(owner);
-    }
-    if (owner === ROOT) continue;
-    const script = postgresScripts.get(owner);
+  for (const { path } of workspaces) {
+    const manifest = JSON.parse(readFileSync(join(path, 'package.json'), 'utf8'));
+    const script = manifest.scripts?.['test:postgres'];
     if (typeof script === 'string' && script.trim()) continue;
-    const files = missing.get(owner) ?? [];
-    files.push(relative(owner, join(suite.parentPath, suite.name)));
-    missing.set(owner, files);
+    const files = Array.from(postgresSuiteFiles(path, workspacePaths), (file) =>
+      relative(path, file),
+    );
+    if (files.length > 0) missing.set(path, files);
   }
   return missing;
 }
