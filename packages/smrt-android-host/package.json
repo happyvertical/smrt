@@ -5,6 +5,7 @@
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
+  "private": true,
   "bin": {
     "smrt-android": "./bin/smrt-android.mjs"
   },
@@ -30,10 +31,6 @@
     "android",
     "local-first"
   ],
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org",
-    "access": "public"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",

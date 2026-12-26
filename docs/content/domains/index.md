@@ -21,7 +21,7 @@ smrt organizes its capabilities into **7 horizontal domains** grouped into two l
 
 | Domain | Focus | Readiness |
 | --- | --- | --- |
-| [Workflows, jobs & approvals](./workflows-approvals.md) | Durable background jobs, checkpointed AI workflows, signed webhooks, and badged experimental approval gates | `Stable` · `Preview` · `Experimental` |
+| [Workflows, jobs & approvals](./workflows-approvals.md) | Durable background jobs, checkpointed AI workflows, signed webhooks, and revision-bound approval/intake gates | `Stable` · `Preview` · `Experimental` |
 | [Content, media & communications](./content-comms.md) | Versioned documents, digital assets, video, voice, chat rooms, multi-channel messages, sites, and knowledge facts | `Stable` · `Preview` |
 | [Operations modules](./operations-modules.md) | Opt-in commerce, ledgers, sales, subscriptions, projects, support, inventory, manufacturing, events, and places | `Stable` · `Preview` · `Experimental` |
 | [Browser, desktop & native mobile UI](./ui-platforms.md) | Svelte 5 UI primitives, reactive browser collections, app runtimes, desktop sidecars, and mobile contracts | `Stable` · `Preview` · `Experimental` · `Internal` |
