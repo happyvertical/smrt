@@ -5,10 +5,10 @@ description: "High-performance TypeScript scanner using OXC for SMRT manifest ge
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-24T19:09:34Z"
+  at: "2026-12-24T07:35:43Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:38ceabe104c46a62d3b86e90ffd242ec3e90bc1b25c141e414eaf1dc903c8e22"
+source_revision: "sha256:67d9aaef35d8b74837ccb9391dd75dd6c68e13feef7973e55bc00ae7e74284b1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/scanner/package.json"

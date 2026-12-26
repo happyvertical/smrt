@@ -5,10 +5,10 @@ description: "Signed, short-lived connection tickets: where a client connects, t
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T18:06:49Z"
+  at: "2026-12-23T23:02:40Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:13077e870150aa8843ca8e4f746c54ec10b7f1892ad147e49e988ddd7e94c487"
+source_revision: "sha256:d30143081e0580a731dbc58fd854d453574d9377cc0a78a485b77c28d616a0cc"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-connection-ticket/package.json"
@@ -40,3 +40,4 @@ sources:
 - `.`
 - `./node`
 - `./test-vectors/v1.json`
+- `./test-vectors/v2.json`

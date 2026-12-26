@@ -5,10 +5,10 @@ description: "Unified multi-channel messaging with STI-based hierarchies"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-23T12:56:00Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2272240a8e2dfc675652ff4ec11d2ab574b371ae8b0ea1c63e26aceeea1e1377"
+source_revision: "sha256:84e40fff869a7b29dc2e352ba92737f822fcd4d0aa5dc846fedaf582248013da"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/package.json"
@@ -31,6 +31,9 @@ sources:
   - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/send-approval.md"
     title: "@happyvertical/smrt-messages packages/messages/agents/send-approval.md"
+  - id: "agents-7"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/agents/verified-sms-endpoints.md"
+    title: "@happyvertical/smrt-messages packages/messages/agents/verified-sms-endpoints.md"
 ---
 
 # @happyvertical/smrt-messages
@@ -50,6 +53,7 @@ sources:
 - `packages/messages/agents/notification-outbox.md`
 - `packages/messages/agents/profile-recipients.md`
 - `packages/messages/agents/send-approval.md`
+- `packages/messages/agents/verified-sms-endpoints.md`
 
 ## Framework dependencies
 
@@ -87,6 +91,7 @@ sources:
 - `./providers/all`
 - `./providers/email`
 - `./providers/slack`
+- `./providers/telnyx`
 - `./providers/twitter`
 - `./svelte`
 - `./ui`
@@ -126,6 +131,8 @@ sources:
 - `TwitterAccount` (collection `accounts`, extends `Account`, STI table)
 - `UserNotification` (collection `usernotifications`, extends `SmrtObject`)
 - `UserNotificationCollection` (collection `usernotifications`, extends `SmrtCollection`)
+- `VerifiedSmsEndpoint` (collection `verifiedsmsendpoints`, extends `SmrtObject`)
+- `VerifiedSmsEndpointCollection` (collection `verifiedsmsendpoints`, extends `SmrtCollection`)
 - `Whitelist` (collection `whitelists`, extends `SmrtObject`)
 - `WhitelistCollection` (collection `whitelists`, extends `SmrtCollection`)
 - `ZulipAccount` (collection `accounts`, extends `Account`, STI table)

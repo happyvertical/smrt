@@ -5,10 +5,10 @@ description: "Blind snapshot relay: device-signed, per-account encrypted blob st
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-14T17:16:02Z"
+  at: "2026-12-23T23:02:40Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:d4b5587728388bd86a50b91698ebd3729977abea7732dfca9630d99c3c45cf5b"
+source_revision: "sha256:359283360592c1853e9a1aca14aafd2a39e9319d0b023f5cb8a6042c9fc86835"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/vault-relay/package.json"

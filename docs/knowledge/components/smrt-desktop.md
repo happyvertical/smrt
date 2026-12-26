@@ -5,10 +5,10 @@ description: "Versioned sidecar manifest, the runtime bundler and the assistant-
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-19T03:15:47Z"
+  at: "2026-12-24T20:36:38Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:f837b04b904733b46ee7477fc405d1ac05b245cde8b7ef50c0a70a376be4b995"
+source_revision: "sha256:cf270c40da5047f48c58d61e9214b9ea241ef90e7dc728bb3156487236a6d540"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-desktop/package.json"
@@ -41,6 +41,7 @@ sources:
 
 ## Framework dependencies
 
+- [smrt-access-relay](/components/smrt-access-relay.md)
 - [smrt-app-runtime](/components/smrt-app-runtime.md)
 - [smrt-connection-ticket](/components/smrt-connection-ticket.md)
 - [smrt-core](/components/smrt-core.md)
@@ -50,11 +51,14 @@ sources:
 - `.`
 - `./builder`
 - `./bundler`
+- `./host`
 - `./i18n/catalogs`
 - `./lan`
 - `./launcher`
 - `./local-inference`
 - `./local-llama`
+- `./managed-local-model`
 - `./model-bank`
 - `./package.json`
 - `./profile`
+- `./remote`

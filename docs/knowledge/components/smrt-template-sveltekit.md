@@ -5,10 +5,10 @@ description: "Minimal SvelteKit project template with s-m-r-t framework integrat
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-17T20:17:34Z"
+  at: "2026-12-25T11:22:43Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:8a1ea4dfbde0511a014419231dd090ae1523f5439a7bffbea7829d332ebb17b6"
+source_revision: "sha256:6f08b07ed52ccd91b16fc28d87b7aa1b0295e5b5d310b434557b04e0e4c45987"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/package.json"
@@ -25,6 +25,9 @@ sources:
   - id: "agents-4"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/agents/m5-browser-gate.md"
     title: "@happyvertical/smrt-template-sveltekit packages/template-sveltekit/agents/m5-browser-gate.md"
+  - id: "agents-5"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/agents/qa.md"
+    title: "@happyvertical/smrt-template-sveltekit packages/template-sveltekit/agents/qa.md"
 ---
 
 # @happyvertical/smrt-template-sveltekit
@@ -42,6 +45,7 @@ sources:
 - `packages/template-sveltekit/agents/cookbook-host.md`
 - `packages/template-sveltekit/agents/cookbook-workflow-runs.md`
 - `packages/template-sveltekit/agents/m5-browser-gate.md`
+- `packages/template-sveltekit/agents/qa.md`
 
 ## Framework dependencies
 
@@ -50,6 +54,7 @@ sources:
 - [smrt-app-mcp](/components/smrt-app-mcp.md)
 - [smrt-app-runtime](/components/smrt-app-runtime.md)
 - [smrt-assets](/components/smrt-assets.md)
+- [smrt-attention](/components/smrt-attention.md)
 - [smrt-chat](/components/smrt-chat.md)
 - [smrt-cli](/components/smrt-cli.md)
 - [smrt-commerce](/components/smrt-commerce.md)
@@ -58,19 +63,23 @@ sources:
 - [smrt-desktop](/components/smrt-desktop.md)
 - [smrt-events](/components/smrt-events.md)
 - [smrt-inference](/components/smrt-inference.md)
+- [smrt-ingestion](/components/smrt-ingestion.md)
 - [smrt-inventory](/components/smrt-inventory.md)
 - [smrt-jobs](/components/smrt-jobs.md)
 - [smrt-languages](/components/smrt-languages.md)
+- [smrt-manual](/components/smrt-manual.md)
 - [smrt-mcp-openai](/components/smrt-mcp-openai.md)
 - [smrt-playbooks](/components/smrt-playbooks.md)
 - [smrt-preferences](/components/smrt-preferences.md)
 - [smrt-products](/components/smrt-products.md)
 - [smrt-profiles](/components/smrt-profiles.md)
+- [smrt-projects](/components/smrt-projects.md)
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-reports](/components/smrt-reports.md)
 - [smrt-scanner](/components/smrt-scanner.md)
 - [smrt-secrets](/components/smrt-secrets.md)
 - [smrt-svelte](/components/smrt-svelte.md)
+- [smrt-tags](/components/smrt-tags.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
 - [smrt-types](/components/smrt-types.md)
 - [smrt-ui](/components/smrt-ui.md)

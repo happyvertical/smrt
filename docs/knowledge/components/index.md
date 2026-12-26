@@ -1,9 +1,11 @@
 # Components
 
+* [@happyvertical/smrt-access-relay](/components/smrt-access-relay.md) - Blind relay between a paired phone and a desktop app: matches the two and forwards bytes it cannot read
 * [@happyvertical/smrt-ads](/components/smrt-ads.md) - Advertising delivery and tracking models for SMRT framework
 * [@happyvertical/smrt-affiliates](/components/smrt-affiliates.md) - DEPRECATED compatibility shim over @happyvertical/smrt-sales — re-exports the legacy Partner/Commission/Payout names. See MIGRATION.md.
 * [@happyvertical/smrt-agents](/components/smrt-agents.md) - Agent framework for building autonomous actors in the SMRT ecosystem
 * [@happyvertical/smrt-analytics](/components/smrt-analytics.md) - Analytics integration models for SMRT framework
+* [@happyvertical/smrt-android-host](/components/smrt-android-host.md) - Packages a smrt-desktop app as a standalone Android app: the same server, run by Node inside the app, behind a WebView
 * [@happyvertical/smrt-android](/components/smrt-android.md) - Android Compose foundation for SMRT mobile apps: MobileTheme design tokens, the bottom-tab shell scaffold bound to smrt-mobile's MobileShellState, and the native platform adapters (ML Kit barcode, speech transcription, Gemini Nano on-device LLM, device capabilities, SQLDelight driver, Keystore auth storage, Custom Tabs auth launcher)
 * [@happyvertical/smrt-app-cli](/components/smrt-app-cli.md) - Reusable CLI factory for SMRT apps — branded `<name> <resource> <command>` CLI + stdio MCP bridge with decorator-driven resource discovery
 * [@happyvertical/smrt-app-mcp](/components/smrt-app-mcp.md) - App-runtime MCP server scaffolding for SMRT apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a SMRT app's MCP surface over HTTP.
@@ -35,6 +37,7 @@
 * [@happyvertical/smrt-features](/components/smrt-features.md) - Code-first feature flags and tenant-aware overrides for the SMRT framework
 * [@happyvertical/smrt-fields](/components/smrt-fields.md) - Layered field policy store and resolver (defaults, visibility tiers, help text) for SMRT objects
 * [@happyvertical/smrt-gnode](/components/smrt-gnode.md) - SMRT federation library for building federated local knowledge bases (gnodes)
+* [@happyvertical/smrt-harness](/components/smrt-harness.md) - Principal-bound job orchestration, foreman and worker contracts
 * [@happyvertical/smrt-human-resources](/components/smrt-human-resources.md) - HR records for the SMRT framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry
 * [@happyvertical/smrt-images](/components/smrt-images.md) - Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework
 * [@happyvertical/smrt-inference](/components/smrt-inference.md) - Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for SMRT inference tiers

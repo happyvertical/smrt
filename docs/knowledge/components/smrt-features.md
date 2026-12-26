@@ -5,10 +5,10 @@ description: "Code-first feature flags and tenant-aware overrides for the SMRT f
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-06T07:20:15Z"
+  at: "2026-12-23T23:02:40Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:b255bf9ba4ded8f6adb1ccbae4280c09f2fef80ac4a27fd0a2ca0e1c18897c8b"
+source_revision: "sha256:fa352e8fdc8d6d352a15c2e50186b41225a30cf939a8d84cdbcbe1adba319bcb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/features/package.json"

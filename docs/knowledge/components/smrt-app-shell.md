@@ -5,10 +5,10 @@ description: "A smrt app that builds and runs a person's own smrt app from defin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-18T03:31:56Z"
+  at: "2026-12-25T05:11:56Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:790deaef5e5fbb024944f41c8a96686cbfdfb7ca01b62d9187ad5e572fa0a5c2"
+source_revision: "sha256:ecd8f8d26a444c47a70dc7ad579650c35ad28efa33d2ec048f99a9c0d5b69bac"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-shell/package.json"
@@ -81,6 +81,7 @@ sources:
 - [smrt-app-runtime](/components/smrt-app-runtime.md)
 - [smrt-attention](/components/smrt-attention.md)
 - [smrt-chat](/components/smrt-chat.md)
+- [smrt-cli](/components/smrt-cli.md)
 - [smrt-config](/components/smrt-config.md)
 - [smrt-core](/components/smrt-core.md)
 - [smrt-desktop](/components/smrt-desktop.md)
@@ -123,6 +124,7 @@ sources:
 - `./runner`
 - `./shutdown`
 - `./start`
+- `./vault-backup`
 - `./worker-bundle-recipe`
 
 ## Models

@@ -5,10 +5,10 @@ description: "Validated local, self-hosted, and cloud runtime composition for s-
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-12-16T14:21:16Z"
+  at: "2026-12-23T23:02:40Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:6fd222aeabd5fac6bf863b32185e18ad8f153725ca801273fe05bfc1792a9526"
+source_revision: "sha256:bfd21b953d902707910d513ce578c76d0856f643bdd80989971d45deb108d050"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/app-runtime/package.json"
