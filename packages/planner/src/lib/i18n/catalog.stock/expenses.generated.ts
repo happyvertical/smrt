@@ -777,7 +777,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'expenses.package.description',
       locale: 'en',
       template:
-        'Expense records for the SMRT framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown',
+        'Expense records for the smrt framework - reviewed costs against a cost object, deduplicated receipts, and commitment drawdown',
     },
     {
       key: 'expenses.package.label',
@@ -1709,7 +1709,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'expenses.package.description',
       locale: 'es',
       template:
-        'Registros de gastos para el framework SMRT: costes revisados asociados a un objeto de coste, recibos sin duplicados y consumo de compromisos',
+        'Registros de gastos para el framework smrt: costes revisados asociados a un objeto de coste, recibos sin duplicados y consumo de compromisos',
     },
     {
       key: 'expenses.package.label',

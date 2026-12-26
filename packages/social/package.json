@@ -3,7 +3,7 @@
   "version": "0.80.12",
   "type": "module",
   "smrtRawPrimitives": "strict",
-  "description": "Social media account management for multi-platform publishing in the SMRT ecosystem",
+  "description": "Social media account management for multi-platform publishing in the smrt ecosystem",
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",

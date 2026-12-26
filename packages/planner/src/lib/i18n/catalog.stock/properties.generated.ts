@@ -152,7 +152,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'properties.package.description',
       locale: 'en',
       template:
-        'Digital property and zone management models for SMRT framework',
+        'Digital property and zone management models for smrt framework',
     },
     {
       key: 'properties.package.label',
@@ -308,7 +308,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'properties.package.description',
       locale: 'es',
       template:
-        'Modelos de gestión de propiedades digitales y zonas para el framework SMRT',
+        'Modelos de gestión de propiedades digitales y zonas para el framework smrt',
     },
     {
       key: 'properties.package.label',

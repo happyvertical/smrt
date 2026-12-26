@@ -72,7 +72,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_mcp.package.description',
       locale: 'en',
       template:
-        "App-runtime MCP server scaffolding for SMRT apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a SMRT app's MCP surface over HTTP.",
+        "App-runtime MCP server scaffolding for smrt apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a smrt app's MCP surface over HTTP.",
     },
     {
       key: 'app_mcp.package.label',
@@ -148,7 +148,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_mcp.package.description',
       locale: 'es',
       template:
-        'Estructura de servidores MCP de app-runtime para aplicaciones SMRT: `createMcpAppServer` y adaptadores de transporte (actualmente SvelteKit) para exponer la interfaz MCP de una aplicación SMRT a través de HTTP.',
+        'Estructura de servidores MCP de app-runtime para aplicaciones smrt: `createMcpAppServer` y adaptadores de transporte (actualmente SvelteKit) para exponer la interfaz MCP de una aplicación smrt a través de HTTP.',
     },
     {
       key: 'app_mcp.package.label',

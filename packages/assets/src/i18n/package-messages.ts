@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'assets.package.label': 'Assets',
   'assets.package.description':
-    'Asset management system with versioning, metadata, and AI-powered operations for SMRT framework',
+    'Asset management system with versioning, metadata, and AI-powered operations for smrt framework',
 };

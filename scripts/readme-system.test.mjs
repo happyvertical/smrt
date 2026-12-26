@@ -353,3 +353,10 @@ test('staged replacement without prior output does not perform backup cleanup', 
     ['rename', '/staging', '/destination'],
   ]);
 });
+
+test('package.json description guard rejects obsolete SMRT and s-m-r-t prose (#6235)', () => {
+  assert.equal(hasObsoleteBrandName('Commerce models for the SMRT framework'), true);
+  assert.equal(hasObsoleteBrandName('Minimal template with s-m-r-t framework'), true);
+  assert.equal(hasObsoleteBrandName('Commerce models for the smrt framework'), false);
+  assert.equal(hasObsoleteBrandName('Adapter for s-m-r-t.dev showcase'), false);
+});

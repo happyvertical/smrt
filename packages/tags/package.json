@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-tags",
   "version": "0.80.12",
-  "description": "Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework",
+  "description": "Reusable tagging system with hierarchies, contexts, and multi-language support for smrt framework",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
