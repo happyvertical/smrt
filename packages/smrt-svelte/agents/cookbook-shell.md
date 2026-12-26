@@ -92,7 +92,7 @@ sample data source are not part of it.
   `custom.fontFamily` when both are present.
 - **Recipe surfaces**: `shell-widget` surfaces are returned with their slot (a
   smrt-svelte `ShellSlot`; the equality with `RecipeShellSlot` is a typechecked
-  assertion), `route` and `settings-panel` as data, `widget` surfaces grouped by
+  assertion), `route`, `settings-panel` and `record-panel` as data, `widget` surfaces grouped by
   recipe for `registerRecipeWidgets`. The builder never imports a component.
 
 ## `CookbookApp`

@@ -486,6 +486,18 @@ describe('buildCookbookShell: recipe surfaces', () => {
           export: '@acme/demo#SalesTotal' as const,
           label: 'Sales total',
         },
+        {
+          kind: 'record-panel' as const,
+          model: 'Order',
+          export: '@acme/demo#Lines' as const,
+          label: 'Lines',
+        },
+        {
+          kind: 'record-panel' as const,
+          model: 'Elsewhere',
+          export: '@acme/demo#Lines' as const,
+          label: 'Lines',
+        },
       ],
     };
     const shell = buildCookbookShell({
@@ -514,6 +526,17 @@ describe('buildCookbookShell: recipe surfaces', () => {
       },
     ]);
     expect(shell.settingsPanels).toHaveLength(1);
+    expect(shell.recordPanels).toEqual([
+      {
+        recipeId: 'demo.surfaces',
+        model: '@happyvertical/smrt-commerce:Order',
+        export: '@acme/demo#Lines',
+        label: 'Lines',
+      },
+    ]);
+    expect(shell.issues).toContain(
+      'Recipe "demo.surfaces" has a panel for Elsewhere, which is not one of its models.',
+    );
     expect(shell.widgets).toEqual([
       { id: 'demo.surfaces', surfaces: [synthetic.surfaces[3]] },
     ]);

@@ -186,6 +186,15 @@ export type RecipeSurface =
       labelKey?: string;
     }
   | {
+      /** Shown on one model's record page, under its fields (#6497). */
+      kind: 'record-panel';
+      /** Class name of one of the recipe's `models`. */
+      model: string;
+      export: RecipeExportRef;
+      label: string;
+      labelKey?: string;
+    }
+  | {
       kind: 'playground';
       export: RecipeExportRef;
       label?: string;

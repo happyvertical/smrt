@@ -3,6 +3,7 @@ import { withTenant } from '@happyvertical/smrt-tenancy';
 import { TaxCodeCollection } from '../collections/TaxCodeCollection.js';
 import { TaxComponentCollection } from '../collections/TaxComponentCollection.js';
 import type { TaxCodeAppliesTo } from '../models/TaxCode.js';
+import { writeTransaction } from '../write-transaction.js';
 import { deterministicTaxId } from './identity.js';
 
 export interface TaxCodeExamplePack {
@@ -100,7 +101,7 @@ export async function applyTaxCodeExamplePack(
     throw new Error('Tax example packs require transactions');
   if (!tenantId.trim() || !pack.id.trim())
     throw new Error('Tax example packs require tenant and pack IDs');
-  return db.transaction((tx) =>
+  return writeTransaction(db, (tx) =>
     withTenant({ tenantId }, async () => {
       const components = await TaxComponentCollection.create({ db: tx });
       const codes = await TaxCodeCollection.create({ db: tx });

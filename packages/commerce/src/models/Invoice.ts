@@ -18,6 +18,7 @@ import {
   assertAllocationParent,
   claimAllocationParent,
 } from '../allocation-integrity.js';
+import type { DocumentLineInput, DocumentLines } from '../document-lines.js';
 import {
   DOCUMENT_MONEY_READ_REBIND,
   DOCUMENT_MONEY_WRITE,
@@ -25,6 +26,7 @@ import {
   type DocumentMoneyWriteCapability,
 } from '../document-money-internal.js';
 import type { FrozenInvoiceAccountingOptions } from '../invoice-accounting-sync.js';
+import type { InvoiceBalance } from '../invoice-payments.js';
 import { assertIntegerMinorUnits, MoneyValidationError } from '../money.js';
 import { calculateInvoicePayable } from '../retention-money.js';
 import {
@@ -38,6 +40,7 @@ import {
   type InvoiceKind,
   type InvoiceOptions,
   InvoiceStatus,
+  type PaymentMethod,
   type RecognizeRevenueOptions,
   type TaxRegistrationOptions,
 } from '../types/index.js';
@@ -188,7 +191,49 @@ const loadedInvoiceStatus = new WeakMap<Invoice, InvoiceStatus>();
   // total, an amountPaid, or a PAID status through a generated route. Ledger
   // journal refs and communication timestamps are server-managed too.
   api: {
-    include: ['list', 'get', 'create', 'update'],
+    // The last four are what a person does to an invoice they typed in
+    // (#6497). They keep every guard above: amounts still come from lines and
+    // a payment still settles through the ledger.
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'documentLines',
+      'setDocumentLines',
+      'recordSent',
+      'recordPayment',
+    ],
+    routes: {
+      documentLines: {
+        method: 'GET',
+        path: 'lines',
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+      },
+      setDocumentLines: {
+        method: 'POST',
+        path: 'lines',
+        effect: 'write',
+        idempotent: false,
+        openWorld: false,
+      },
+      recordSent: {
+        method: 'POST',
+        path: 'sent',
+        effect: 'write',
+        idempotent: true,
+        openWorld: false,
+      },
+      recordPayment: {
+        method: 'POST',
+        path: 'payments',
+        effect: 'write',
+        idempotent: true,
+        openWorld: false,
+      },
+    },
     writable: [
       'customerId',
       'contractId',
@@ -240,12 +285,13 @@ export class Invoice extends SmrtObject {
     description:
       'Whether amounts were calculated or retained from an original issued invoice.',
     descriptionKey: 'commerce.fields.invoice.moneyauthority.description',
+    ui: { hidden: true },
   })
   moneyAuthority: 'calculated' | 'historical' = 'calculated';
+  @field({ ui: { hidden: true } })
   historicalSalesMoneyJson = '';
-  @field({ type: 'text', nullable: true }) historicalSourceKeyHash:
-    | string
-    | null = null;
+  @field({ type: 'text', nullable: true, ui: { hidden: true } })
+  historicalSourceKeyHash: string | null = null;
 
   /** @internal Collection read guard returns this snapshot on its root DB. */
   rebindMoneyRead(
@@ -276,6 +322,7 @@ export class Invoice extends SmrtObject {
   creditedAmount = 0;
 
   /** Server-owned immutable retention policy and append-only release evidence. */
+  @field({ ui: { hidden: true } })
   retentionStateJson = '';
 
   /** Command-owned durable provider retention bundle; never caller-writable. */
@@ -444,9 +491,11 @@ export class Invoice extends SmrtObject {
   currency: string = 'CAD';
 
   /** Pricing interpretation fixed for the document before issue. */
+  @field({ ui: { hidden: true } })
   lineAmountType: 'exclusive' | 'inclusive' | 'none' = 'exclusive';
 
   /** Component rounding scope fixed for the document before issue. */
+  @field({ ui: { hidden: true } })
   taxRoundingScope: 'line' | 'document' = 'line';
 
   /** Informational sum of resolved line discounts, in minor units. */
@@ -454,6 +503,7 @@ export class Invoice extends SmrtObject {
   discountTotal = 0;
 
   /** Immutable seller registration snapshot once the invoice leaves draft. */
+  @field({ ui: { hidden: true } })
   sellerTaxRegistrationsJson = '[]';
 
   get sellerTaxRegistrations(): TaxRegistrationOptions[] {
@@ -483,6 +533,7 @@ export class Invoice extends SmrtObject {
    * an invoice issued before seller details were stamped. Server-owned: every
    * save that does not issue the invoice clears a value supplied by a caller.
    */
+  @field({ ui: { hidden: true } })
   sellerSnapshotJson: string = '';
 
   /**
@@ -494,9 +545,11 @@ export class Invoice extends SmrtObject {
   }
 
   /** Immutable customer tax identifier snapshot once issued. */
+  @field({ ui: { hidden: true } })
   partyTaxId = '';
 
   /** Stable issue/freeze identity, independent of lifecycle updated_at. */
+  @field({ ui: { hidden: true } })
   moneySnapshotId = '';
 
   // ============================================================================
@@ -524,7 +577,10 @@ export class Invoice extends SmrtObject {
   arJournalId: string = '';
 
   /** Posted journal that exactly reverses arJournalId on cancellation. */
-  @crossPackageRef('@happyvertical/smrt-ledgers:Journal', { nullable: true })
+  @crossPackageRef('@happyvertical/smrt-ledgers:Journal', {
+    nullable: true,
+    ui: { hidden: true },
+  })
   arReversalJournalId: string | null = null;
 
   /**
@@ -1116,6 +1172,64 @@ export class Invoice extends SmrtObject {
    */
   getAmountDue(): number {
     return this.getPayableFacts().currentlyDueMinor;
+  }
+
+  /** Read this invoice's lines in the order they were entered (#6497). */
+  async documentLines(): Promise<DocumentLines> {
+    const { readDocumentLines } = await import('../document-lines.js');
+    return readDocumentLines(this.db, this.tenantId ?? '', {
+      document: 'invoice',
+      documentId: String(this.id),
+    });
+  }
+
+  /** Replace this draft invoice's lines, all or none, and return them. */
+  async setDocumentLines(options: {
+    lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
+  }): Promise<DocumentLines> {
+    const { readDocumentLines, setDocumentLines } = await import(
+      '../document-lines.js'
+    );
+    const target = {
+      document: 'invoice' as const,
+      documentId: String(this.id),
+    };
+    const tenant = this.tenantId ?? '';
+    await setDocumentLines(this.db, tenant, {
+      ...target,
+      lines: options.lines,
+      revision: options.revision,
+    });
+    return readDocumentLines(this.db, tenant, target);
+  }
+
+  /** Record that this invoice went to the customer. It sends nothing. */
+  async recordSent(): Promise<InvoiceBalance> {
+    const { recordInvoiceSent } = await import('../invoice-payments.js');
+    return recordInvoiceSent(this.db, this.tenantId ?? '', String(this.id));
+  }
+
+  /**
+   * Record money received for this invoice, in full or in part. Send the same
+   * `operationId` again after a lost answer: the money is taken once.
+   */
+  async recordPayment(options: {
+    operationId: string;
+    /** Minor units of the invoice's currency. */
+    amountMinor: number;
+    method?: PaymentMethod;
+    reference?: string;
+  }): Promise<InvoiceBalance & { readonly paymentId: string }> {
+    const { recordInvoicePayment } = await import('../invoice-payments.js');
+    return recordInvoicePayment(this.db, this.tenantId ?? '', {
+      operationId: options.operationId,
+      amountMinor: options.amountMinor,
+      method: options.method,
+      reference: options.reference,
+      invoiceId: String(this.id),
+    });
   }
 
   /** Signed amount still owed after payments and issued credit notes. */

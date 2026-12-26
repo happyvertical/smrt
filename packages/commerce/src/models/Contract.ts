@@ -13,13 +13,14 @@ import {
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import type { DocumentLineInput, DocumentLines } from '../document-lines.js';
 import {
   DOCUMENT_MONEY_READ_REBIND,
   DOCUMENT_MONEY_WRITE,
   type DocumentMoneyReadRebindCapability,
   type DocumentMoneyWriteCapability,
 } from '../document-money-internal.js';
-import { assertIntegerMinorUnits } from '../money.js';
+import { assertIntegerMinorUnits, MoneyValidationError } from '../money.js';
 import {
   type ContractOptions,
   ContractStatus,
@@ -100,7 +101,6 @@ export function isContractSnapshotReportEligible(contract: Contract): boolean {
  * const order = await contracts.create({
  *   _meta_type: 'Order',
  *   customerId: customer.id,
- *   totalAmount: 150000, // $1,500.00 in cents
  *   status: ContractStatus.DRAFT
  * });
  *
@@ -108,7 +108,6 @@ export function isContractSnapshotReportEligible(contract: Contract): boolean {
  * const po = await contracts.create({
  *   _meta_type: 'PurchaseOrder',
  *   vendorId: vendor.id,
- *   totalAmount: 500000, // $5,000.00 in cents
  *   reference: 'PO-2024-001'
  * });
  * ```
@@ -159,6 +158,7 @@ export class Contract extends SmrtObject {
     description:
       'The kind of contract: order, estimate, lease, agreement and so on.',
     descriptionKey: 'commerce.fields.contract.contracttype.description',
+    ui: { hidden: true },
   })
   contractType: ContractType = ContractType.ORDER;
 
@@ -184,11 +184,12 @@ export class Contract extends SmrtObject {
     description: 'The amount before tax.',
     descriptionKey: 'commerce.fields.contract.subtotal.description',
     ui: { format: 'money' },
+    readonly: true,
   })
   subtotal: number = 0;
 
   /** Informational sum of resolved line discounts, in integer minor units. */
-  @field({ ui: { format: 'money' } })
+  @field({ ui: { format: 'money' }, readonly: true })
   discountTotal: number = 0;
 
   /**
@@ -198,6 +199,7 @@ export class Contract extends SmrtObject {
     description: 'The tax charged.',
     descriptionKey: 'commerce.fields.contract.taxamount.description',
     ui: { format: 'money' },
+    readonly: true,
   })
   taxAmount: number = 0;
 
@@ -208,6 +210,7 @@ export class Contract extends SmrtObject {
     description: 'The full amount, tax included.',
     descriptionKey: 'commerce.fields.contract.totalamount.description',
     ui: { format: 'money' },
+    readonly: true,
   })
   totalAmount: number = 0;
 
@@ -226,10 +229,13 @@ export class Contract extends SmrtObject {
     description:
       'Whether amounts were calculated or recorded from reviewed original paperwork.',
     descriptionKey: 'commerce.fields.contract.moneyauthority.description',
+    readonly: true,
+    ui: { hidden: true },
   })
   moneyAuthority: 'calculated' | 'received' = 'calculated';
 
   /** Guarded received evidence; write through the public received purchase/sales contract commands only. */
+  @field({ readonly: true, ui: { hidden: true } })
   receivedPurchaseMoneyJson = '';
 
   /**
@@ -237,16 +243,19 @@ export class Contract extends SmrtObject {
    * `''` means no schedule; the column defaults to it, and a NULL stored by an
    * earlier writer hydrates as `''` (#4155).
    */
-  @field({ type: 'text', default: '' })
+  @field({ type: 'text', default: '', readonly: true, ui: { hidden: true } })
   billingScheduleJson = '';
 
   /** Pricing interpretation fixed before the Contract leaves draft. */
+  @field({ ui: { hidden: true } })
   lineAmountType: 'exclusive' | 'inclusive' | 'none' = 'exclusive';
 
   /** Component rounding scope fixed before the Contract leaves draft. */
+  @field({ ui: { hidden: true } })
   taxRoundingScope: 'line' | 'document' = 'line';
 
   /** Immutable seller registration snapshot once the Contract leaves draft. */
+  @field({ readonly: true, ui: { hidden: true } })
   sellerTaxRegistrationsJson = '[]';
 
   get sellerTaxRegistrations(): TaxRegistrationOptions[] {
@@ -272,9 +281,11 @@ export class Contract extends SmrtObject {
   }
 
   /** Immutable customer or vendor tax identifier snapshot after issue. */
+  @field({ readonly: true, ui: { hidden: true } })
   partyTaxId = '';
 
   /** Stable issue/freeze identity, independent of lifecycle updated_at. */
+  @field({ readonly: true, ui: { hidden: true } })
   moneySnapshotId = '';
 
   /**
@@ -474,9 +485,9 @@ export class Contract extends SmrtObject {
    * own rights-immutability guard on top via `super.save(options)`. See S5 audit
    * #1390.
    *
-   * `subtotal` / `taxAmount` / `totalAmount` are mass-assignable on the
-   * generated create/update routes, so the minor-units check runs on every
-   * write surface (#2401).
+   * The totals are calculated from the lines, so the generated routes refuse
+   * them; in-process callers can still assign one, and the minor-units check
+   * covers them (#2401).
    */
   override async save(options?: SmrtSaveOptions): Promise<this> {
     const { saveContract } = await import('../contract-money.js');
@@ -530,11 +541,16 @@ export class Contract extends SmrtObject {
   ): void {
     if (prior === undefined) return; // new row — any starting status is fine
     if (prior === this.status) return; // no-op re-save
-    const allowed = CONTRACT_STATUS_TRANSITIONS[prior] ?? [];
+    // Forms used to store a blank status on a new contract (#6497). Such a
+    // record can still move on, or be cancelled, as a draft can.
+    const from = prior || ContractStatus.DRAFT;
+    const allowed = CONTRACT_STATUS_TRANSITIONS[from] ?? [];
     if (!allowed.includes(this.status)) {
-      throw new Error(
+      throw new MoneyValidationError(
+        'ILLEGAL_STATUS_CHANGE',
         `Contract ${this.reference || this.id}: illegal status transition ` +
           `'${prior}' → '${this.status}'.`,
+        `This is already ${from}, so it cannot be changed to ${this.status}.`,
       );
     }
   }
@@ -615,7 +631,35 @@ export abstract class PurchaseContract extends Contract {
  * Estimate - Quote or proposal for a customer
  */
 @TenantScoped({ mode: 'optional' })
-@smrt()
+@smrt({
+  // Lines are set as one list, so a draft is never left half changed (#6497).
+  api: {
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'documentLines',
+      'setDocumentLines',
+    ],
+    routes: {
+      documentLines: {
+        method: 'GET',
+        path: 'lines',
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+      },
+      setDocumentLines: {
+        method: 'POST',
+        path: 'lines',
+        effect: 'write',
+        idempotent: false,
+        openWorld: false,
+      },
+    },
+  },
+})
 export class Estimate extends SalesContract {
   @foreignKey(Customer)
   override customerId: string | null = null;
@@ -624,6 +668,37 @@ export class Estimate extends SalesContract {
   constructor(options: SalesContractOptions = {}) {
     super(options);
     if (options.customerId !== undefined) this.customerId = options.customerId;
+  }
+
+  /** Read this estimate's lines in the order they were entered (#6497). */
+  async documentLines(): Promise<DocumentLines> {
+    const { readDocumentLines } = await import('../document-lines.js');
+    return readDocumentLines(this.db, this.tenantId ?? '', {
+      document: 'contract',
+      documentId: String(this.id),
+    });
+  }
+
+  /** Replace this draft estimate's lines, all or none, and return them. */
+  async setDocumentLines(options: {
+    lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
+  }): Promise<DocumentLines> {
+    const { readDocumentLines, setDocumentLines } = await import(
+      '../document-lines.js'
+    );
+    const target = {
+      document: 'contract' as const,
+      documentId: String(this.id),
+    };
+    const tenant = this.tenantId ?? '';
+    await setDocumentLines(this.db, tenant, {
+      ...target,
+      lines: options.lines,
+      revision: options.revision,
+    });
+    return readDocumentLines(this.db, tenant, target);
   }
 }
 
@@ -761,7 +836,35 @@ export class PurchaseOrder extends PurchaseContract {
  * via the wholesale-portal channel rather than retail checkout.
  */
 @TenantScoped({ mode: 'optional' })
-@smrt()
+@smrt({
+  // Lines are set as one list, so a draft is never left half changed (#6497).
+  api: {
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'documentLines',
+      'setDocumentLines',
+    ],
+    routes: {
+      documentLines: {
+        method: 'GET',
+        path: 'lines',
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+      },
+      setDocumentLines: {
+        method: 'POST',
+        path: 'lines',
+        effect: 'write',
+        idempotent: false,
+        openWorld: false,
+      },
+    },
+  },
+})
 export class WholesaleOrder extends SalesContract {
   @foreignKey(Customer)
   override customerId: string | null = null;
@@ -770,6 +873,37 @@ export class WholesaleOrder extends SalesContract {
   constructor(options: SalesContractOptions = {}) {
     super(options);
     if (options.customerId !== undefined) this.customerId = options.customerId;
+  }
+
+  /** Read this wholesale order's lines in the order they were entered (#6497). */
+  async documentLines(): Promise<DocumentLines> {
+    const { readDocumentLines } = await import('../document-lines.js');
+    return readDocumentLines(this.db, this.tenantId ?? '', {
+      document: 'contract',
+      documentId: String(this.id),
+    });
+  }
+
+  /** Replace this draft wholesale order's lines, all or none, and return them. */
+  async setDocumentLines(options: {
+    lines: DocumentLineInput[];
+    /** What `documentLines` returned; refused if the lines changed since. */
+    revision?: string;
+  }): Promise<DocumentLines> {
+    const { readDocumentLines, setDocumentLines } = await import(
+      '../document-lines.js'
+    );
+    const target = {
+      document: 'contract' as const,
+      documentId: String(this.id),
+    };
+    const tenant = this.tenantId ?? '';
+    await setDocumentLines(this.db, tenant, {
+      ...target,
+      lines: options.lines,
+      revision: options.revision,
+    });
+    return readDocumentLines(this.db, tenant, target);
   }
 }
 

@@ -13,6 +13,11 @@
  * `write-input.ts` for the rule.
  */
 
+import {
+  apiWritableAllowlist,
+  isProtectedField,
+  isReadonlyDefinition,
+} from './field-write-policy';
 import type { PublicJsonOptions } from './object';
 import { publicSerializerOf } from './public-json';
 import { ObjectRegistry } from './registry';
@@ -104,16 +109,6 @@ function fieldDefinitionsOf(
   return fields;
 }
 
-function isReadonlyDefinition(def: {
-  readonly?: boolean;
-  _meta?: unknown;
-}): boolean {
-  return (
-    def.readonly === true ||
-    (def._meta as { readonly?: unknown } | undefined)?.readonly === true
-  );
-}
-
 /**
  * The write policy of one or more models: which keys the caller may not
  * write, which are output-only, and how a value compares with what is stored.
@@ -148,14 +143,7 @@ function writePolicyOf(names: readonly string[]): {
   };
   const configs = names.map((name) => ObjectRegistry.getConfig(name));
   const allowlists = configs
-    .map((config) => {
-      const api = config.api;
-      return api &&
-        typeof api === 'object' &&
-        Array.isArray((api as { writable?: unknown }).writable)
-        ? ((api as { writable: unknown[] }).writable as string[])
-        : undefined;
-    })
+    .map((config) => apiWritableAllowlist(config.api))
     .filter((list): list is string[] => list !== undefined);
   const projectsDisplayLabel = configs.some(
     (config) => typeof config.display?.label === 'object',
@@ -166,12 +154,8 @@ function writePolicyOf(names: readonly string[]): {
     // declared the key writable, whatever it writes through to.
     isDeclaredWritable: (key) =>
       allowlists.length > 0 && allowlists.every((list) => list.includes(key)),
-    isProtected: (key) => {
-      if (key.startsWith('_')) return true;
-      if (allowlists.some((list) => !list.includes(key))) return true;
-      const def = definitions().get(key);
-      return !!def && isReadonlyDefinition(def);
-    },
+    isProtected: (key) =>
+      isProtectedField(key, allowlists, definitions().get(key)),
     sameValue: (key, stored, incoming) =>
       sameStoredValue(definitions().get(key)?.type, stored, incoming),
   };

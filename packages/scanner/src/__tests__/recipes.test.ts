@@ -1286,6 +1286,7 @@ ${statics}
     { kind: 'shell-widget', slot: 'header.end', export: '@acme/chat/svelte#DockToggle', label: 'Assistant', icon: 'sparkles' },
     { kind: 'route', path: '/orders/board', export: '@acme/shop/svelte#Board', label: 'Board' },
     { kind: 'settings-panel', export: '@acme/shop/svelte#Settings', label: 'Shop settings' },
+    { kind: 'record-panel', model: 'Order', export: '@acme/shop/svelte#Lines', label: 'Lines' },
     { kind: 'playground', export: '@acme/shop/svelte#Play' },
   ];
   static providers = [
@@ -1316,6 +1317,12 @@ ${statics}
           kind: 'settings-panel',
           export: '@acme/shop/svelte#Settings',
           label: 'Shop settings',
+        },
+        {
+          kind: 'record-panel',
+          model: 'Order',
+          export: '@acme/shop/svelte#Lines',
+          label: 'Lines',
         },
         { kind: 'playground', export: '@acme/shop/svelte#Play' },
       ]);
@@ -1375,6 +1382,11 @@ ${statics}
         'relative export',
         `static surfaces = [{ kind: 'settings-panel', export: './X.svelte#C', label: 'X' }];`,
         'not a relative path',
+      ],
+      [
+        'panel without a model',
+        `static surfaces = [{ kind: 'record-panel', export: 'a/b#C', label: 'X' }];`,
+        'model must be a non-empty string',
       ],
       [
         'export without name',

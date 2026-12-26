@@ -540,12 +540,12 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/commerce/dist/i18n/catalog.js',
     publicSha256:
-      'c9616c0793b9ba69e256d2adfc9edfb81828fe1bedb18b90415c83d4e154a7c9',
+      '83764b4aabc3457402ae3ef8d44771f63da2eba71045779d35b7873f0d757b4f',
     payloadSha256:
-      'fd7e79de00b8cff1b0c0184d957f14b7f48399b71cede2748813e851da6e16d3',
+      '43ba0970ec95b4657d761fa2f29a3f17f0529e1761d87c269d5848c52fd8d7b6',
     sourceFiles: {
       'packages/commerce/src/i18n/catalog.generated.ts':
-        '94ff7cdafb98d034f36c34658713147552f5022b988f663135b21e0e3b24c7e9',
+        '165a1f01f2568aa4f154457339cd84518a6a98d8eb1c4e3567eb95242b217c08',
       'packages/commerce/src/i18n/catalog.ts':
         '551a23e4d84091cba574c680b8bef5394b1c5d4ea00c5654b78c3159c8bde6c7',
       'packages/commerce/src/i18n/component-messages.ts':
@@ -591,15 +591,15 @@ export const stockCatalogProvenance = [
       'packages/commerce/src/i18n/presentation-messages.ts':
         '59f22f3ccf6e81db85171d267b9aeefbd970f00ca48041638488e78639302ba3',
       'packages/commerce/src/i18n/recipe-messages.ts':
-        'ddb3133f39d61fab705304617b101b40669874effb2c8621c53fcf7035a071fc',
+        '347fe9c361ec49517ff89cd29adcb9f059591e98e0aa1ca5c74e40a2254da72c',
       'packages/commerce/src/i18n/screen-field-catalog.es.ts':
         '9a7a996d277759d6cf0fc54115d074741dab119a106784227a74b888fa9c8074',
       'packages/commerce/src/i18n/screen-field-messages.ts':
         '7e9fa512395a88f14a85604d134cb987d862104fede6a6c57560d29030328504',
       'packages/commerce/src/i18n/spanish.ts':
-        'eb744de1c0cce80e50766a715fb981712118dd0fc2c32cd6875ecf9de2b565a7',
+        '8ff861a89827b7ba55271cc04a6cfe0d63fef51388693d247be903cea66bb316',
       'packages/commerce/src/svelte/i18n.ts':
-        'dfb6949d6254e7f313396ea496e077df1e3ffca81c4e04db9b4476bfa060dad2',
+        '751975714062d815ce8dbd91047233b2bed66f97327104798c40909792329196',
       'packages/commerce/src/svelte/invoices/messages.ts':
         '251f1723effbcd64194756923eecb9f4b6549de2b8e389f1c2b5ff9ea619a7b8',
       'packages/commerce/src/svelte/pricing-i18n.ts':

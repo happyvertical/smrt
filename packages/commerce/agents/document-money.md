@@ -152,3 +152,20 @@ Billing period close writes ordinary money-model invoices. The payment provider
 taxes them, so each billing line is an explicit override to the seller's
 `out-of-scope` code, and the provider's tax is stored in `providerTaxAmount`
 in the save that issues the invoice.
+
+## Lines, sent and payments from a record page (#6497)
+
+`Invoice`, `Estimate` and `WholesaleOrder` have two REST actions:
+`documentLines` reads the lines and `setDocumentLines` replaces them, all or
+none, while the document is a draft. A save that sends the `revision` it read is
+refused when the lines or the currency changed meanwhile. Sales and purchase orders are refused:
+their lines move stock.
+
+`Invoice` also has `recordSent`, which freezes the lines and posts the
+receivable, and `recordPayment`, which creates one payment, settles it and
+applies it to the invoice. `operationId` makes a repeat safe; once
+the payment is [reversed](payment-reversal.md) a repeat is refused. The amount is in
+the invoice's own currency and cannot exceed what is owed.
+
+The rules live in `document-lines.ts` and `invoice-payments.ts`. The screen is
+`DocumentLinesPanel`, offered through a `record-panel` recipe surface.

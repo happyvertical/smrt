@@ -53,6 +53,7 @@ import type {
   CookbookModelInfo,
   CookbookOverviewPage,
   CookbookRecipe,
+  CookbookRecordPanel,
   CookbookRouteSurface,
   CookbookSection,
   CookbookSettingsPanel,
@@ -416,6 +417,7 @@ export function buildCookbookShell(
   const shellWidgets: CookbookShellWidget[] = [];
   const routes: CookbookRouteSurface[] = [];
   const settingsPanels: CookbookSettingsPanel[] = [];
+  const recordPanels: CookbookRecordPanel[] = [];
   const widgets: CookbookShell['widgets'] = [];
   for (const recipe of recipes) {
     const found: RecipeWidgetSurface[] = [];
@@ -441,6 +443,26 @@ export function buildCookbookShell(
           export: surface.export,
           label: surface.label,
         });
+      } else if (surface.kind === 'record-panel') {
+        const model = recipe.models.find(
+          (id) => id.slice(id.lastIndexOf(':') + 1) === surface.model,
+        );
+        if (!model)
+          issues.push(
+            `Recipe "${recipe.id}" has a panel for ${surface.model}, which is not one of its models.`,
+          );
+        // Recipes that share a model may both offer its panel.
+        else if (
+          !recordPanels.some(
+            (panel) => panel.model === model && panel.export === surface.export,
+          )
+        )
+          recordPanels.push({
+            recipeId: recipe.id,
+            model,
+            export: surface.export,
+            label: surface.label,
+          });
       } else if (surface.kind === 'widget') found.push(surface);
     }
     if (found.length > 0) widgets.push({ id: recipe.id, surfaces: found });
@@ -458,6 +480,7 @@ export function buildCookbookShell(
     shellWidgets,
     routes,
     settingsPanels,
+    recordPanels,
     widgets,
     policies: cookbook.policies ?? [],
     ...(options.settingsHref ? { settingsHref: options.settingsHref } : {}),

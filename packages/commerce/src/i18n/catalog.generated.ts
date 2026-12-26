@@ -119,6 +119,187 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Unnamed customer',
     },
     {
+      key: 'commerce.document_lines.add',
+      locale: 'en',
+      template: 'Add line',
+    },
+    {
+      key: 'commerce.document_lines.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'commerce.document_lines.bad_description',
+      locale: 'en',
+      template: 'Line {number}: describe it.',
+    },
+    {
+      key: 'commerce.document_lines.bad_price',
+      locale: 'en',
+      template: 'Line {number}: enter a price, such as 12.50.',
+    },
+    {
+      key: 'commerce.document_lines.bad_quantity',
+      locale: 'en',
+      template: 'Line {number}: enter a quantity more than zero.',
+    },
+    {
+      key: 'commerce.document_lines.empty',
+      locale: 'en',
+      template: 'No lines yet.',
+    },
+    {
+      key: 'commerce.document_lines.failed',
+      locale: 'en',
+      template: 'That did not work. Check your connection and try again.',
+    },
+    {
+      key: 'commerce.document_lines.failed_reference',
+      locale: 'en',
+      template: 'That did not work. Reference: {requestId}.',
+    },
+    {
+      key: 'commerce.document_lines.item',
+      locale: 'en',
+      template: 'Description',
+    },
+    {
+      key: 'commerce.document_lines.load_failed',
+      locale: 'en',
+      template: 'The lines could not be loaded.',
+    },
+    {
+      key: 'commerce.document_lines.mark_sent',
+      locale: 'en',
+      template: 'Mark as sent',
+    },
+    {
+      key: 'commerce.document_lines.mark_sent_hint',
+      locale: 'en',
+      template:
+        'This records that you sent the invoice. It does not send it. The lines cannot be changed afterwards.',
+    },
+    {
+      key: 'commerce.document_lines.method_bank_transfer',
+      locale: 'en',
+      template: 'Bank transfer',
+    },
+    {
+      key: 'commerce.document_lines.method_cash',
+      locale: 'en',
+      template: 'Cash',
+    },
+    {
+      key: 'commerce.document_lines.method_check',
+      locale: 'en',
+      template: 'Check',
+    },
+    {
+      key: 'commerce.document_lines.method_credit_card',
+      locale: 'en',
+      template: 'Card',
+    },
+    {
+      key: 'commerce.document_lines.method_crypto',
+      locale: 'en',
+      template: 'Crypto',
+    },
+    {
+      key: 'commerce.document_lines.method_e_transfer',
+      locale: 'en',
+      template: 'e-Transfer',
+    },
+    {
+      key: 'commerce.document_lines.method_other',
+      locale: 'en',
+      template: 'Other',
+    },
+    {
+      key: 'commerce.document_lines.owed',
+      locale: 'en',
+      template: 'Still owed',
+    },
+    {
+      key: 'commerce.document_lines.paid',
+      locale: 'en',
+      template: 'Paid',
+    },
+    {
+      key: 'commerce.document_lines.payment',
+      locale: 'en',
+      template: 'Record a payment',
+    },
+    {
+      key: 'commerce.document_lines.payment_amount',
+      locale: 'en',
+      template: 'Amount received',
+    },
+    {
+      key: 'commerce.document_lines.payment_bad_amount',
+      locale: 'en',
+      template: 'Enter the amount received, such as 12.50.',
+    },
+    {
+      key: 'commerce.document_lines.payment_method',
+      locale: 'en',
+      template: 'How it was paid',
+    },
+    {
+      key: 'commerce.document_lines.payment_reference',
+      locale: 'en',
+      template: 'Reference (optional)',
+    },
+    {
+      key: 'commerce.document_lines.payment_save',
+      locale: 'en',
+      template: 'Record payment',
+    },
+    {
+      key: 'commerce.document_lines.price',
+      locale: 'en',
+      template: 'Price each',
+    },
+    {
+      key: 'commerce.document_lines.quantity',
+      locale: 'en',
+      template: 'Quantity',
+    },
+    {
+      key: 'commerce.document_lines.recorded',
+      locale: 'en',
+      template: 'Payment recorded.',
+    },
+    {
+      key: 'commerce.document_lines.remove',
+      locale: 'en',
+      template: 'Remove line {number}',
+    },
+    {
+      key: 'commerce.document_lines.retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'commerce.document_lines.save',
+      locale: 'en',
+      template: 'Save lines',
+    },
+    {
+      key: 'commerce.document_lines.save_first',
+      locale: 'en',
+      template: 'Save the lines first.',
+    },
+    {
+      key: 'commerce.document_lines.title',
+      locale: 'en',
+      template: 'Lines',
+    },
+    {
+      key: 'commerce.document_lines.total',
+      locale: 'en',
+      template: 'Total',
+    },
+    {
       key: 'commerce.fields.contract.channelid.description',
       locale: 'en',
       template:
@@ -3241,6 +3422,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.recipes.licences_you_have_sold_and_who_holds_them',
       locale: 'en',
       template: 'Licences you have sold and who holds them.',
+    },
+    {
+      key: 'commerce.recipes.lines',
+      locale: 'en',
+      template: 'Lines',
+    },
+    {
+      key: 'commerce.recipes.lines_and_payments',
+      locale: 'en',
+      template: 'Lines and payments',
     },
     {
       key: 'commerce.recipes.money_received_matched_to_the_invoices_it_paid',

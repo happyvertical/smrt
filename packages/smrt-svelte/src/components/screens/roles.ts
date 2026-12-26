@@ -21,6 +21,7 @@
  */
 import type {
   ScreenCollectionDefinition,
+  ScreenField,
   ScreenFieldDefinition,
   ScreenRelationshipDefinition,
 } from './types.js';
@@ -249,6 +250,18 @@ export function currencyCodeField(
   );
 }
 
+/** The ISO 4217 code a record is in, or `undefined` when it names none. */
+export function recordCurrencyCode(
+  definition: ScreenCollectionDefinition,
+  record: Readonly<Record<string, unknown>>,
+): string | undefined {
+  const name = currencyCodeField(definition);
+  const value = name ? record[name] : undefined;
+  return typeof value === 'string' && /^[A-Za-z]{3}$/.test(value.trim())
+    ? value.trim().toUpperCase()
+    : undefined;
+}
+
 /**
  * Whether records of this definition read like documents (an order, an
  * invoice): an identifier plus a party or a total. Their header leads with
@@ -270,5 +283,21 @@ export function hasLineItemRoles(roles: ScreenFieldRoles): boolean {
   return (
     fieldWithRole(roles, 'quantity') !== undefined &&
     fieldWithRole(roles, 'money') !== undefined
+  );
+}
+
+const TOTAL_ROLES = ['subtotal', 'discount', 'tax', 'total'] as const;
+
+/**
+ * A money total the server works out itself (an invoice's total from its
+ * lines): shown on forms as calculated, never typed and never sent.
+ */
+export function isCalculatedTotal(
+  field: Pick<ScreenField, 'kind' | 'definition' | 'roles'>,
+): boolean {
+  return (
+    field.definition.readonly === true &&
+    field.kind === 'money' &&
+    TOTAL_ROLES.some((role) => field.roles?.includes(role) === true)
   );
 }

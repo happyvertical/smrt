@@ -306,6 +306,15 @@ export class EstimatesRecipe extends SmrtRecipe {
       'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [Estimate, ContractLineItem];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'Estimate',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines',
+      labelKey: 'commerce.recipes.lines',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Estimates',
@@ -367,6 +376,15 @@ export class WholesaleRecipe extends SmrtRecipe {
       'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [WholesaleOrder, ContractLineItem];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'WholesaleOrder',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines',
+      labelKey: 'commerce.recipes.lines',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Wholesale orders',
@@ -438,6 +456,15 @@ export class InvoicingRecipe extends SmrtRecipe {
     descriptionKey: 'commerce.recipes.invoices_and_the_payments_against_them',
   };
   static models = [Invoice, InvoiceLineItem, Payment, PaymentAllocation];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'Invoice',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines and payments',
+      labelKey: 'commerce.recipes.lines_and_payments',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Invoices',

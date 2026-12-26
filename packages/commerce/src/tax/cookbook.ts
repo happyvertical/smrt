@@ -4,6 +4,7 @@ import type { Cookbook, CookbookPolicyRow } from '@happyvertical/smrt-types';
 import { TaxCodeCollection } from '../collections/TaxCodeCollection.js';
 import { TaxComponentCollection } from '../collections/TaxComponentCollection.js';
 import { TaxSettingsCollection } from '../collections/TaxSettingsCollection.js';
+import { writeTransaction } from '../write-transaction.js';
 import { createOrLoadTaxSeed, deterministicTaxId } from './identity.js';
 import { ensureTenantTaxCodes } from './standard-codes.js';
 
@@ -106,7 +107,7 @@ export async function applyCookbookTaxSettings(
     throw new Error('Cookbook taxRate must be a percentage between 0 and 100');
   if (!db.transaction)
     throw new Error('Cookbook tax settings require transactions');
-  await db.transaction((tx) =>
+  await writeTransaction(db, (tx) =>
     withTenant({ tenantId }, async () => {
       const components = await TaxComponentCollection.create({ db: tx });
       const codes = await TaxCodeCollection.create({ db: tx });

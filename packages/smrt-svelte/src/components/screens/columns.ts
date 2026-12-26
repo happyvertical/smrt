@@ -104,7 +104,7 @@ export function relatedColumns(
     ...(definition.fields[name].enumLabels ||
     definition.fields[name].enumLabelKeys
       ? {
-          enum: definition.fields[name].enum,
+          enum: definition.fields[name].enum?.map(String),
           enumLabels: definition.fields[name].enumLabels,
           enumLabelKeys: definition.fields[name].enumLabelKeys,
         }
@@ -171,7 +171,7 @@ export function lineItemColumns(
     return field.enumLabels || field.enumLabelKeys
       ? {
           ...column,
-          enum: field.enum,
+          enum: field.enum?.map(String),
           enumLabels: field.enumLabels,
           enumLabelKeys: field.enumLabelKeys,
         }

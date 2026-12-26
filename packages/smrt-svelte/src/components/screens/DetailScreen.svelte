@@ -32,6 +32,7 @@ import {
 import { screenPresentationValue } from './record-presentation.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceTarget } from './references.js';
+import { recordCurrencyCode } from './roles.js';
 import type {
   DetailScreenProps,
   ScreenCollectionDefinition,
@@ -129,7 +130,7 @@ const heading = $derived.by(() => {
 });
 
 const formatContext = $derived({
-  currency,
+  currency: recordCurrencyCode(definition, record) ?? currency,
   locale,
   yes: t(M['ui.screens.yes']),
   no: t(M['ui.screens.no']),

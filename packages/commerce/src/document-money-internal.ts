@@ -2,6 +2,7 @@
 
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { MoneyValidationError } from './money.js';
+import { writeTransaction } from './write-transaction.js';
 
 const activeMoneyTransactions = new WeakSet<object>();
 /** Each open money transaction executor and the root database it came from. */
@@ -88,7 +89,7 @@ export async function withDocumentMoneyTransaction<T>(
       'Document money persistence requires transaction support',
     );
   }
-  return db.transaction(async (tx) => {
+  return writeTransaction(db, async (tx) => {
     activeMoneyTransactions.add(tx as object);
     transactionRoots.set(tx as object, rootMoneyDatabase(db));
     try {

@@ -2,6 +2,7 @@ import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { TaxSettingsCollection } from '../collections/TaxSettingsCollection.js';
+import { writeTransaction } from '../write-transaction.js';
 import { applyCommerceCookbookSettings } from './cookbook.js';
 import { ensureTenantTaxCodes } from './standard-codes.js';
 
@@ -46,7 +47,7 @@ export async function ensureCommerceTenant(
       settings.getOrCreateForTenant(tenantId),
     ),
   );
-  await db.transaction((tx) => ensureTenantTaxCodes(tx, tenantId));
+  await writeTransaction(db, (tx) => ensureTenantTaxCodes(tx, tenantId));
   if (options.cookbook)
     await applyCommerceCookbookSettings(db, tenantId, options.cookbook);
   return { tenantId };
