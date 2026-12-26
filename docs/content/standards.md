@@ -154,6 +154,11 @@ See [§11](#11-forbidden-artifacts) for the full list.
   the same version as that group. `scripts/check-standards.mjs` enforces both
   invariants before publish validation.
 - **Scripts**: every package has `build`, `build:watch`, `dev`, `clean`, `test`, `test:watch`, `typecheck`, `prepack`, `verify:pack`. **No `lint` or `format` scripts** — those are root-level Biome tasks only (`pnpm lint` / `biome ci` / `pnpm format-check`), which already gate every package on PRs; `scripts/check-standards.mjs` **forbids** per-package `lint`/`lint:fix`/`format`/`format-check` scripts so drift back to them is caught (S2, #1374). The presence of `typecheck` is likewise enforced by `scripts/check-standards.mjs`; the only carve-outs are the plain-JS template wrappers (`template-sveltekit`, `template-site-static-json`), whose typecheck obligation lives in their scaffolded `template/package.json` (see §10).
+- **PostgreSQL integration tests**: when a workspace package contains a
+  `*-postgres.test.ts` or `*.postgres.test.ts` file, define a nonblank
+  `test:postgres` script that runs the suite through
+  `scripts/run-with-ci-postgres.mjs`. The standards check in CI and pre-push
+  enforces registration so the PostgreSQL shard runner includes the package.
 - **`peerDependencies`**:
   - Svelte peer is one uniform floor (currently `svelte: ^5.57.0`) for packages shipping UI. It is a consumer compatibility floor, not the dev version: Renovate widens it on a new major only (`renovate.json`), and it is raised by hand only when smrt needs a newer Svelte feature or fix
   - Optional peers explicitly marked in `peerDependenciesMeta`

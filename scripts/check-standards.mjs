@@ -9,6 +9,7 @@
  *   - `files` allowlist: must include "AGENTS.md" and "CLAUDE.md" shim
  *   - vitest.config.ts presence + smrtVitestPlugin usage
  *   - no `--passWithNoTests` in test scripts (allowlist for templates)
+ *   - PostgreSQL integration-test files register a `test:postgres` script
  *   - `typecheck` script presence (allowlist for plain-JS templates)
  *
  * Exit code: 0 if all packages pass, 1 if any violation. Prints a report
@@ -17,8 +18,9 @@
  * Run: `node scripts/check-standards.mjs` or `pnpm check:standards`.
  */
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { existsSync, globSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { discoverWorkspaces } from './workspaces.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PKGS = join(ROOT, 'packages');
@@ -397,28 +399,79 @@ function checkPackage(name) {
   return violations;
 }
 
+async function findUnregisteredPostgresSuites() {
+  const workspaces = await discoverWorkspaces(ROOT);
+  const postgresScripts = new Map(
+    workspaces.map(({ path }) => {
+      const manifest = JSON.parse(
+        readFileSync(join(path, 'package.json'), 'utf8'),
+      );
+      return [path, manifest.scripts?.['test:postgres']];
+    }),
+  );
+  const suites = globSync('**/*[-.]postgres.test.ts', {
+    cwd: ROOT,
+    exclude: [
+      '**/node_modules',
+      '**/dist',
+      '**/build',
+      '**/.svelte-kit',
+      '.git',
+      '.turbo',
+    ],
+    withFileTypes: true,
+  });
+  const missing = new Map();
+  for (const suite of suites) {
+    if (!suite.isFile()) continue;
+    // Nested workspaces own their suites, independently of their parent package.
+    let owner = suite.parentPath;
+    while (owner !== ROOT && !postgresScripts.has(owner)) {
+      owner = dirname(owner);
+    }
+    if (owner === ROOT) continue;
+    const script = postgresScripts.get(owner);
+    if (typeof script === 'string' && script.trim()) continue;
+    const files = missing.get(owner) ?? [];
+    files.push(relative(owner, join(suite.parentPath, suite.name)));
+    missing.set(owner, files);
+  }
+  return missing;
+}
+
 const packages = listPackages();
-let totalViolations = 0;
-const report = [];
+const report = new Map();
 for (const name of packages) {
   const v = checkPackage(name);
   if (v.length === 0) continue;
-  totalViolations += v.length;
-  report.push({ name, violations: v });
+  report.set(`packages/${name}`, v);
 }
 
-if (report.length === 0) {
+for (const [owner, files] of await findUnregisteredPostgresSuites()) {
+  const directory = relative(ROOT, owner);
+  const violations = report.get(directory) ?? [];
+  violations.push(
+    `scripts.test:postgres must be set to register: ${files.sort().join(', ')}`,
+  );
+  report.set(directory, violations);
+}
+
+if (report.size === 0) {
   console.log(
     `✓ standards-check: ${packages.length} packages, 0 violations`,
   );
   process.exit(0);
 }
 
-console.error(
-  `✗ standards-check: ${totalViolations} violation(s) across ${report.length} package(s)\n`,
+const totalViolations = [...report.values()].reduce(
+  (total, violations) => total + violations.length,
+  0,
 );
-for (const { name, violations } of report) {
-  console.error(`  packages/${name}/`);
+console.error(
+  `✗ standards-check: ${totalViolations} violation(s) across ${report.size} package(s)\n`,
+);
+for (const [directory, violations] of report) {
+  console.error(`  ${directory}/`);
   for (const v of violations) {
     console.error(`    - ${v}`);
   }
