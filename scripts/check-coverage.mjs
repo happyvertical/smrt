@@ -151,8 +151,8 @@ function measureCoverage(pkg) {
       { cwd, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test' } },
     );
   } catch {
-    // Non-zero exit (failing/zero tests). Fall through to read any summary; if
-    // none exists the package is treated as uncovered (gate fails).
+    // A failed run can leave a summary from an earlier or incomplete run.
+    return null;
   }
   return readCoverageSummary(join(cwd, 'coverage', 'coverage-summary.json'));
 }
