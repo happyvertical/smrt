@@ -32,6 +32,7 @@ import {
   requirePrincipal,
   tenantFor,
 } from './principal.ts';
+import { recipeCatalogFor } from './recipe-catalog.ts';
 import {
   BOOT_OP,
   type BootInfo,
@@ -387,6 +388,9 @@ export class AppWorker {
         workerData: {
           appWorker: true,
           ...data,
+          // The package recipes this definition has on, read on this thread
+          // from their manifests: the worker imports those packages alone.
+          recipes: recipeCatalogFor(init.def.recipes),
           tenantId: this.tenantId,
           // Boot runs as the engine itself, handed in at thread start.
           bootPrincipal,

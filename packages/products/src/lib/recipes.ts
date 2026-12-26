@@ -56,6 +56,8 @@ export class SimpleProductsRecipe extends SmrtRecipe {
       },
     ],
   } as const;
+  static operationSurface =
+    '@happyvertical/smrt-products/stock-setup#productStockRecipeSurface' as const;
   static nav = [
     {
       label: 'Products',

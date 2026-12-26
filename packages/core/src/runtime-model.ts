@@ -518,11 +518,22 @@ export function runtimeModelEntry(
       label: { ...displayLabelProjection },
     };
     const via = fields[displayLabelProjection.via];
-    if (!via?.related || !['foreignKey', 'crossPackageRef'].includes(via.type))
+    // The two forms a collection accepts: a declared reference, or a text
+    // field whose target `display.references` names (a link kept as plain
+    // text, as a shipped model a replacement takes over may have).
+    const named = (decoratorConfig.display as SmartObjectConfig['display'])
+      ?.references?.[displayLabelProjection.via];
+    const target =
+      via?.related && ['foreignKey', 'crossPackageRef'].includes(via.type)
+        ? via.related
+        : via?.type === 'text' &&
+            typeof named === 'string' &&
+            named.includes(':')
+          ? named
+          : undefined;
+    if (!target)
       throw new Error('Runtime display projection requires an own reference');
-    const targetFields = Object.fromEntries(
-      ObjectRegistry.getFields(via.related),
-    );
+    const targetFields = Object.fromEntries(ObjectRegistry.getFields(target));
     const problem = displayLabelFieldProblem(
       targetFields,
       displayLabelProjection.field,

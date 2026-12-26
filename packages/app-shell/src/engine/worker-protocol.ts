@@ -35,6 +35,8 @@ export const WORKER_OPS = [
   'remove',
   'runMethod',
   'postSale',
+  'packageOperations',
+  'packageOperation',
   'tools',
   'callTool',
   'rest',
@@ -51,6 +53,21 @@ export const WORKER_OPS = [
   'importRecords',
 ] as const;
 export type WorkerOp = (typeof WORKER_OPS)[number];
+
+/** One operation a package recipe of an app publishes, as a caller sees it. */
+export interface PackageOperationInfo {
+  /** The recipe that publishes it. */
+  recipe: string;
+  name: string;
+  /** Its tool name, for an assistant. */
+  tool: string;
+  description: string;
+  /** The permission a caller who is not the owner needs. */
+  permission: string;
+  effect: 'read' | 'write' | 'destructive';
+  /** JSON Schema of its input. */
+  inputSchema: Record<string, unknown>;
+}
 
 /**
  * Where an app worker's methods run: `in-process` (the sandbox in the worker
@@ -121,6 +138,8 @@ export const OP_LANES: Record<WorkerOp, OpLane> = {
   remove: 'data',
   runMethod: 'data',
   postSale: 'data',
+  packageOperations: 'data',
+  packageOperation: 'data',
   tools: 'data',
   callTool: 'data',
   rest: 'data',

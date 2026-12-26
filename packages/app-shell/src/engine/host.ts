@@ -85,6 +85,7 @@ import {
   isValidFieldName,
   type MethodDef,
   type Migration,
+  packageWriteProblem,
   RECIPES,
   refuseChanges,
   restModelFor,
@@ -171,6 +172,7 @@ import {
   restoreAside,
   writeJournal,
 } from './publish.ts';
+import { installRecipePackages, isPackageRecipe } from './recipe-catalog.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
@@ -211,7 +213,11 @@ import {
   resourceLimitsFor,
   type WorkerLimits,
 } from './worker-handle.ts';
-import type { BootInfo, WorkerOp } from './worker-protocol.ts';
+import type {
+  BootInfo,
+  PackageOperationInfo,
+  WorkerOp,
+} from './worker-protocol.ts';
 import {
   bundledWorkerUrl,
   selectWorker,
@@ -235,6 +241,17 @@ export interface HostOptions {
   tenantId?: string;
   /** The worker entry. Defaults to `./app-worker.ts` or `.js` next to this module. */
   workerUrl?: URL | string;
+  /**
+   * The SMRT packages whose recipes an app here may turn on, by package name
+   * (#6516). Each one's manifest is read once per process; the package itself
+   * is imported only by the worker of an app that has one of its recipes on.
+   * They are found like any import, from `packagesFrom` (default: the engine's
+   * own folder), so they must be installed where that can reach them. The
+   * packed worker cannot load them yet: there `enableRecipe` refuses them.
+   */
+  packages?: readonly string[];
+  /** Where `packages` are resolved from: the `import.meta.url` of the product. */
+  packagesFrom?: URL | string;
   /**
    * V8 memory limits of each app worker thread. Default: a 16 MiB young
    * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`; the
@@ -665,6 +682,7 @@ const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
   'copyTo',
   'snapshot',
   'pruneSnapshots',
+  'packageOperations',
 ]);
 
 /**
@@ -749,6 +767,8 @@ export class AppHost extends EventEmitter {
   /** Set when this host is a draft copy (its directory holds the draft marker). */
   readonly draft: DraftMarker | null;
   /** Record/tool/REST calls currently inside the worker (see {@link drainInflight}). */
+  /** The packages whose recipes an app of this host may have on (`HostOptions.packages`). */
+  private readonly offered: ReadonlySet<string>;
   private inflight = 0;
   private idleWaiters: (() => void)[] = [];
   /** Changes are applied one at a time. Work inside the queue must not wait on it. */
@@ -762,6 +782,7 @@ export class AppHost extends EventEmitter {
   ) {
     super();
     this.dataDir = dataDir;
+    this.offered = new Set(opts.packages ?? []);
     this.tenantId = tenantFor(opts.tenantId, database.config.kind);
     this.#system = mintSystemPrincipal(this.tenantId);
     this.database = database.config;
@@ -803,6 +824,9 @@ export class AppHost extends EventEmitter {
   }
 
   static async open(dataDir: string, opts: HostOptions): Promise<AppHost> {
+    // Before the stored definition is read: it may have their recipes on.
+    if (opts.packages?.length)
+      installRecipePackages(opts.packages, opts.packagesFrom);
     // 0 turns lock_timeout off (a dump or swap would wait forever); a fraction
     // floors to 0 and a negative or NaN makes the server refuse the setting.
     // Refuse before anything is opened or claimed.
@@ -1120,9 +1144,40 @@ export class AppHost extends EventEmitter {
   /** The last preview of a publish and what it was made from (#6345). */
   private previewMemo: { key: string; result: PublishPreview } | null = null;
 
+  /**
+   * The packed worker is one file with its own copy of core inside. A package
+   * loaded beside it would bring a second copy and register its models there,
+   * so a package recipe cannot run in it yet: say so, instead of failing later
+   * with a registry error nobody can act on.
+   */
+  private assertPackageLoadable(recipe: string): void {
+    if (!isPackageRecipe(recipe)) return;
+    // The catalogue is the process's; what an app here may turn on is this
+    // host's own list. Another host's packages are unknown to this one, also
+    // in a definition a template or a stored version brings.
+    if (!this.offered.has(RECIPES[recipe].package?.name as string))
+      throw new EngineError(`unknown recipe '${recipe}'`, 'refused');
+    if (this.workerMode.mode === 'bundle')
+      throw new EngineError(
+        `${RECIPES[recipe].label ?? recipe} cannot run in this packed build of the app yet.`,
+        'refused',
+      );
+  }
+
+  /**
+   * Every worker of this host starts here, whatever it is for (the app, a
+   * draft, a preview, a template being read), so none loads a package this
+   * host does not offer or cannot run.
+   */
+  private newWorker(init: ConstructorParameters<typeof AppWorker>[1]) {
+    for (const recipe of init.def.recipes ?? [])
+      this.assertPackageLoadable(recipe);
+    return new AppWorker(this.workerUrl, init);
+  }
+
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
     this.dataGeneration++;
-    const worker = new AppWorker(this.workerUrl, {
+    const worker = this.newWorker({
       tenantId: this.tenantId,
       dataDir: this.dataDir,
       def,
@@ -1823,6 +1878,15 @@ export class AppHost extends EventEmitter {
     return this.def.models[name];
   }
 
+  /** Refuse a bulk change to a list whose package keeps that action to itself. */
+  private refuseKeptByPackage(
+    model: string,
+    action: 'create' | 'update' | 'delete',
+  ) {
+    const problem = packageWriteProblem(this.def, model, action);
+    if (problem) throw new EngineError(problem, 'refused');
+  }
+
   /** Where an own field of `model` is stored. */
   private storage(model: string, field: string) {
     const md = this.model(model);
@@ -1883,6 +1947,8 @@ export class AppHost extends EventEmitter {
 
     switch (cmd.type) {
       case 'mergeRecords': {
+        this.refuseKeptByPackage(cmd.model, 'update');
+        this.refuseKeptByPackage(cmd.model, 'delete');
         const preview = await this.callApp<MergePreview>('previewMerge', cmd);
         return change(
           `merge ${cmd.merge.length} ${cmd.model} records into ${cmd.keep}`,
@@ -1894,6 +1960,8 @@ export class AppHost extends EventEmitter {
         );
       }
       case 'extractModel': {
+        // The field is the app's own; the list it is moved into gains rows.
+        this.refuseKeptByPackage(cmd.into, 'create');
         const st = this.storage(cmd.model, cmd.field);
         if (
           st.fd.hidden ||
@@ -1935,6 +2003,9 @@ export class AppHost extends EventEmitter {
         });
       }
       case 'loadRecords': {
+        this.refuseKeptByPackage(cmd.model, 'create');
+        if (cmd.mode === 'upsert')
+          this.refuseKeptByPackage(cmd.model, 'update');
         const preview = await this.callApp<LoadPreview>('previewLoad', cmd);
         if (preview.rejected)
           throw new EngineError(
@@ -2411,10 +2482,36 @@ export class AppHost extends EventEmitter {
         if (!recipe) throw new EngineError(`unknown recipe '${cmd.recipe}'`);
         if (this.def.recipes.includes(cmd.recipe))
           throw new EngineError(`${cmd.recipe} is already on`);
+        this.assertPackageLoadable(cmd.recipe);
+        // What it builds on is the person's choice to make (which kind of
+        // catalogue, say), so it is named, not picked for them.
+        const named = (ids: string[]) =>
+          ids.map((id) => `${RECIPES[id]?.label ?? id} ('${id}')`);
+        const label = recipe.label ?? cmd.recipe;
+        const missing = (recipe.requires ?? []).filter(
+          (id) => !this.def.recipes.includes(id),
+        );
+        if (missing.length)
+          throw new EngineError(
+            `${label} needs ${named(missing).join(' and ')} turned on first.`,
+          );
+        for (const any of recipe.requiresAny ?? [])
+          if (any.length && !any.some((id) => this.def.recipes.includes(id)))
+            throw new EngineError(
+              `${label} needs one of these turned on first: ${named(any).join(', ')}.`,
+            );
         const d = this.clone();
         for (const [name, rm] of Object.entries(recipe.models)) {
-          if (d.models[name]) throw new EngineError(`${name} already exists`);
-          // The app-subclass rule: an empty app model extending the shipped one.
+          const have = d.models[name];
+          // A recipe of the same package may already have brought it.
+          if (have?.extends === rm.parent) continue;
+          if (have)
+            throw new EngineError(
+              recipe.package
+                ? `This app already has a list named ${name}. Rename it, then turn on ${label}.`
+                : `${name} already exists`,
+            );
+          // The app-subclass rule: an empty app model on the shipped one.
           d.models[name] = {
             label: name,
             extends: rm.parent,
@@ -2937,8 +3034,19 @@ export class AppHost extends EventEmitter {
           'refused',
         );
       const records: Record<string, Row[]> = {};
-      for (const m of Object.keys(this.def.models))
+      for (const [m, md] of Object.entries(this.def.models)) {
+        // Records a package keeps go with the books it keeps on them, which
+        // a template does not carry: with none there is nothing to leave out.
+        if (packageWriteProblem(this.def, m, 'create')) {
+          if (await this.callApp<number>('countRows', tableFor(m, md)))
+            throw new EngineError(
+              `Use an app backup to keep ${md.label ?? m} and its history together.`,
+              'refused',
+            );
+          continue;
+        }
         records[m] = await this.callApp<Row[]>('list', m, MAX_TEMPLATE_RECORDS);
+      }
       out.records = records;
     }
     return structuredClone(out);
@@ -2969,7 +3077,7 @@ export class AppHost extends EventEmitter {
       for (const report of Object.values(def.reports ?? {}))
         report.spec = parseRuntimeReportSpec(report.spec);
       // Plan against the imported registry, without touching app.db or creating tables.
-      const worker = new AppWorker(this.workerUrl, {
+      const worker = this.newWorker({
         tenantId: this.tenantId,
         dataDir: this.dataDir,
         def,
@@ -3035,6 +3143,11 @@ export class AppHost extends EventEmitter {
           rows.some((r) => !isObj(r))
         )
           throw new EngineError(`template records for '${m}' are not valid`);
+        if (rows.length && packageWriteProblem(def, m, 'create'))
+          throw new EngineError(
+            `A template cannot write ${def.models[m].label ?? m}: its package keeps those records. Restore an app backup instead.`,
+            'refused',
+          );
         const sale = def.salePosting?.sale;
         if (
           sale?.model === m &&
@@ -3769,6 +3882,13 @@ export class AppHost extends EventEmitter {
           'Apply or discard waiting changes before posting a sale.',
           'changes_waiting',
         );
+      // A package's posting keeps its own receipts: like a sale, it is made
+      // against the live app, never a draft's copy or one about to be swapped.
+      if (op === 'packageOperation' && (this.frozenNow || this.draft))
+        throw new EngineError(
+          'Apply or discard waiting changes before doing this.',
+          'changes_waiting',
+        );
       this.inflight++;
       try {
         return await this.callAs<T>(lease, principal, op, ...args);
@@ -4098,7 +4218,7 @@ export class AppHost extends EventEmitter {
         ) {
           const preview =
             carried ??
-            new AppWorker(this.workerUrl, {
+            this.newWorker({
               tenantId: this.tenantId,
               dataDir: dir,
               def: chain.base.definition,
@@ -4168,7 +4288,7 @@ export class AppHost extends EventEmitter {
           });
         }
         dataSteps.push(impacts);
-        const w = new AppWorker(this.workerUrl, {
+        const w = this.newWorker({
           tenantId: this.tenantId,
           dataDir: dir,
           def: rec.definition,
@@ -4682,7 +4802,7 @@ export class AppHost extends EventEmitter {
       );
     return this.run(async () => {
       await this.drainInflight();
-      const worker = new AppWorker(this.workerUrl, {
+      const worker = this.newWorker({
         tenantId: this.tenantId,
         dataDir: this.dataDir,
         def: this.def,
@@ -5016,6 +5136,38 @@ export class AppHost extends EventEmitter {
       model,
       id,
     );
+  }
+
+  /** The operations of the app's package recipes that `principal` may run. */
+  packageOperations(principal: EnginePrincipal) {
+    return this.onApp<PackageOperationInfo[]>(principal, 'packageOperations');
+  }
+
+  /**
+   * Run one operation a package recipe of this app publishes (`recipe` is the
+   * recipe's id, `operation` a name from {@link packageOperations}), as
+   * `principal`. The owner may run any; another user needs the operation's
+   * permission. An operation that cannot be undone needs `approved`. Whatever
+   * it writes is one transaction.
+   */
+  async packageOperation(
+    principal: EnginePrincipal,
+    recipe: string,
+    operation: string,
+    input: Record<string, unknown> = {},
+    options: { approved?: boolean } = {},
+  ): Promise<unknown> {
+    const result = await this.onApp<unknown>(
+      principal,
+      'packageOperation',
+      recipe,
+      operation,
+      input,
+      options.approved === true,
+    );
+    // Which of the package's lists changed is the package's business.
+    this.emit('records', { model: null });
+    return result;
   }
 
   async postSale(principal: EnginePrincipal, id: string) {

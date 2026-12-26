@@ -421,6 +421,29 @@ write-only: redacted for audit and confirmation, read from env or stdin by the
 CLI. `validate` runs before the audit hook. Used by `languages.settings` and
 `inference.settings`.
 
+### A recipe's operations export (`static operationSurface`)
+
+A recipe whose package ships hand-written operations names the export that
+mounts them: `static operationSurface = '<module specifier>#<ExportName>'`, the
+same form as `surfaces[].export`. The scanner checks the form and writes it to
+the manifest's `recipes[]` entry; it never imports it. It is not a `surfaces`
+item: those are browser components a client loads, this is server code.
+
+The export is a `RecipeSurfaceFactory`: `(host: RecipeSurfaceFactoryHost) =>
+RecipeSurfaceDefinition`. Every package's factory takes that one argument, so a
+host mounts any package the same way, with no code written for it. The host
+supplies what only it knows: `resolveActorProfileId(context, database)` (the
+trusted caller's Profile id, from the host's own records, never the request;
+`null` when the host has no Profile for that caller, never another kind of id;
+a host that wants every write attributed throws an `OperationError` instead)
+and `requireTransaction` (true when the host hands each operation its own open
+transaction). The definition carries the rest: `recipeId`, `operations`, and
+`create(host, hooks)`. A host reads the name from the manifest, imports the
+module on the server, calls the factory, and invokes operations through the
+surface with its own `permit`. App Shell's engine does this for any package a
+host offers (`packages/app-shell/agents/engine.md`, "Package recipes");
+`@happyvertical/smrt-inventory` is the first package to declare one.
+
 ## Executable recipe relationships
 
 Declare literal `static relationships` on a package recipe. The scanner retains

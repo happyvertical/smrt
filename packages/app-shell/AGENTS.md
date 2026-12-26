@@ -140,7 +140,11 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   the Tricia desktop product is `smrt-desktop/examples/tricia`).
 - **App-subclass rule** lives in the engine (`enableRecipe` creates app
   subclasses of shipped models). The shell never registers user models in its
-  own registry.
+  own registry. A package recipe's app model takes the shipped model's place
+  (core's `replaces`) so the package's code and the app share one list; the
+  engine reads such recipes from the manifests of the packages a host offers
+  (`HostOptions.packages`) and names no package itself (engine.md, "Package
+  recipes").
 - **`prepareDatabase` consumer.** app-runtime's first-run schema hook is
   smrt#4835 (pending, another session). Until it lands the shell passes
   `prepareShellSchema` as the existing `prepareDatabase` option. Do not edit

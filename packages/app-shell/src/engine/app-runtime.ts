@@ -25,6 +25,11 @@ import {
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core/app-engine';
 import { configureRouteLimits } from '@happyvertical/smrt-core/generators/route-limits';
+import type {
+  OperationContext,
+  RecipeSurfaceDefinition,
+  RecipeSurfaceFactory,
+} from '@happyvertical/smrt-core/operation-surface';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
 import {
@@ -122,6 +127,7 @@ import {
   type MethodDef,
   type Migration,
   type ModelDef,
+  packageWriteProblem,
   RECIPES,
   recipeModelFor,
   reservedMethodReason,
@@ -171,6 +177,7 @@ import {
   methodRunnerUnavailable,
 } from './method-executor.ts';
 import { validateWrites } from './method-writes.ts';
+import { importPackageModule } from './package-import.ts';
 import { appPermissionSlugs, slugFor, toolTarget } from './permissions.ts';
 import {
   currentOpPrincipal,
@@ -196,7 +203,12 @@ import {
 } from './sale-posting.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
 import { runWorkbookSalesAppend } from './workbook-refresh-records.ts';
-import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
+import {
+  BOOT_OP,
+  type MethodMode,
+  type OpLane,
+  type PackageOperationInfo,
+} from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
 type Handle = any;
@@ -355,15 +367,20 @@ export class AppRuntime {
   runOp<T>(opId: number, lane: OpLane, fn: () => Promise<T>): Promise<T> {
     return this.brokered
       ? this.brokered.run(opId, lane, () => this.tenantScope(fn))
-      : fn();
+      : this.tenantScope(async () => {
+          await this.readyCoreTables();
+          return fn();
+        });
   }
 
   /**
-   * PostgreSQL: run `fn` in the app's tenant, with core's tenancy on, so a
-   * save stamps the row's tenant and a read keeps to it on every surface
-   * (collections, the generated REST and MCP). The database's row-level
-   * security is the enforcement; this keeps the engine's own writes and
-   * filters in step with it.
+   * Run `fn` in the app's tenant, with core's tenancy on, so a save stamps the
+   * row's tenant and a read keeps to it on every surface (collections, the
+   * generated REST and MCP). On PostgreSQL the database's row-level security
+   * is the enforcement and this keeps the engine's own writes and filters in
+   * step with it. On SQLite an app's own models carry no tenant; the scope is
+   * there for the shipped models an app turns on, whose code refuses to post
+   * without one and stamps what it writes.
    */
   private async tenantScope<T>(fn: () => Promise<T>): Promise<T> {
     const tenancy = await import('@happyvertical/smrt-tenancy');
@@ -388,9 +405,10 @@ export class AppRuntime {
       return { statements: [], snapshot: null };
     }
     mkdirSync(join(this.dataDir, 'snapshots'), { recursive: true });
+    this.readOnlyBoot = readOnly;
     if (this.database.kind === 'sqlite') {
       this.sqliteDb = await openAppDatabase(this.dataDir);
-      return this.bootOn(migration, readOnly);
+      return this.tenantScope(() => this.bootOn(migration, readOnly));
     }
     // PostgreSQL and PGlite: the host's broker holds the connection. Boot is
     // the operation the host registered before the thread started.
@@ -646,8 +664,37 @@ export class AppRuntime {
     });
   }
 
+  /**
+   * SQLite: rows of the shipped tables an app's recipes bring that do not
+   * carry the app's tenant belong to the app all the same, as on PostgreSQL
+   * (`fillNullTenants`): nobody else's rows live in its file. They carry none
+   * when written before every operation ran in the app's tenant or restored
+   * from a backup (which never names a tenant), and another's when an older
+   * backup of a hosted app brought it along. Without the app's own, a read in
+   * its tenant would no longer find them. A guarded update per table, at
+   * every boot.
+   */
+  private async adoptUntenantedRows(h: Handle): Promise<void> {
+    const tables = new Set(
+      this.def.recipes.flatMap((r) =>
+        (RECIPES[r]?.tables ?? []).flatMap((qn) => {
+          const t = ObjectRegistry.getSchema(qn)?.tableName;
+          return t ? [t] : [];
+        }),
+      ),
+    );
+    for (const table of tables) {
+      const columns = await tableColumns(h, table);
+      if (!columns.some((c) => c.name === 'tenant_id')) continue;
+      await h.query(
+        `UPDATE ${q(table)} SET tenant_id = ? WHERE tenant_id IS NULL OR tenant_id <> ?`,
+        [this.tenantId, this.tenantId],
+      );
+    }
+  }
+
   private async applyPolicies(h: Handle, changed: boolean): Promise<void> {
-    if (this.database.kind === 'sqlite') return;
+    if (this.database.kind === 'sqlite') return this.adoptUntenantedRows(h);
     // The app's models and the shipped tables its recipes bring (profile types
     // among them): core's tenancy is on now, so a row with no tenant would stop
     // being found and be made again under the app's.
@@ -665,10 +712,25 @@ export class AppRuntime {
       tenantId: this.tenantId,
       tables,
     });
+    // A package's tables that no app model stands for: the owner's alone.
+    const modelled = new Set(
+      Object.entries(this.def.models).map(([m, md]) => tableFor(m, md)),
+    );
+    const kept: string[] = [];
+    for (const r of this.def.recipes) {
+      if (!RECIPES[r]?.package) continue;
+      for (const qn of RECIPES[r].tables) {
+        const table = ObjectRegistry.getSchema(qn)?.tableName;
+        if (!table || modelled.has(table) || kept.includes(table)) continue;
+        const columns = await tableColumns(h, table);
+        if (columns.some((c) => c.name === 'tenant_id')) kept.push(table);
+      }
+    }
     await applyRuntimeModelPolicies(h, {
       schema: this.database.schema,
       packageName: USER_PKG,
       force: changed,
+      kept: { tables: kept, slug: OWNER_SLUG },
       models: Object.entries(this.def.models).map(([model, md]) => {
         const t = tableFor(model, md);
         return {
@@ -686,13 +748,16 @@ export class AppRuntime {
   }
 
   /**
-   * Brokered databases only: core creates its framework system tables the
-   * first time a collection is used on a handle. Do that here, in the boot
-   * operation (the schema owner's role), so a user operation, which runs as
-   * the runtime role and may not create anything, finds them.
+   * Core creates its framework system tables the first time a collection is
+   * used on a handle, and then remembers that it did. Do that outside any
+   * user operation:
+   * - brokered: at boot (the schema owner's role), because a user operation
+   *   runs as the runtime role and may not create anything;
+   * - SQLite (`always`): before the first operation of a worker whose app
+   *   has a package on ({@link readyCoreTables}).
    */
-  private async warmCollections(): Promise<void> {
-    if (!this.brokered) return;
+  private async warmCollections(always = false): Promise<void> {
+    if (!this.brokered && !always) return;
     const first = [
       ...this.def.recipes.flatMap((r) => RECIPES[r]?.tables ?? []),
       ...Object.keys(this.def.models).map((m) => this.qualified(m)),
@@ -717,7 +782,12 @@ export class AppRuntime {
   }
 
   private async register() {
-    if (this.def.recipes.length) await import('@happyvertical/smrt-profiles');
+    // People is written into the engine (a literal import, so the worker
+    // bundle carries it). Every other recipe names its package's modules, and
+    // only the ones this app has on are loaded.
+    if (this.def.recipes.some((r) => !RECIPES[r]?.package))
+      await import('@happyvertical/smrt-profiles');
+    for (const url of this.packageModules()) await importPackageModule(url);
     for (const [model, md] of Object.entries(this.def.models)) {
       const rt = this;
       const methods: Record<
@@ -750,10 +820,22 @@ export class AppRuntime {
       });
       // The app uses only its subclass: close the shipped parent's generated
       // surfaces so its tools do not duplicate the subclass's.
-      const parent = recipeModelFor(model, md)?.parent;
-      if (parent)
-        ObjectRegistry.registerOverride(parent, { api: false, mcp: false });
+      // A replaced model has no second set of tools to close: the app model
+      // stands in its place.
+      const shipped = recipeModelFor(model, md);
+      if (shipped && !shipped.replaces)
+        ObjectRegistry.registerOverride(shipped.parent, {
+          api: false,
+          mcp: false,
+        });
     }
+  }
+
+  /** The modules of the package recipes this app has on, each once, in order. */
+  private packageModules(): string[] {
+    return [
+      ...new Set(this.def.recipes.flatMap((r) => RECIPES[r]?.modules ?? [])),
+    ];
   }
 
   private qualified(model: string) {
@@ -1026,7 +1108,7 @@ export class AppRuntime {
             recipeModelFor(
               step.command.model,
               this.def.models[step.command.model],
-            )
+            )?.personType
               ? { typeId: await this.personType(tx), ...this.tenantStamp() }
               : this.tenantStamp(),
             step.maxUpdates,
@@ -1597,6 +1679,13 @@ export class AppRuntime {
   async callTool(name: string, args: Row) {
     if (!this.toolNames().has(name)) throw new AppError(`unknown tool ${name}`);
     const target = toolTarget(this.def, name);
+    if (
+      target &&
+      (target.action === 'create' ||
+        target.action === 'update' ||
+        target.action === 'delete')
+    )
+      this.packageAllows(target.model, target.action);
     const writes = !!target && !['list', 'get'].includes(target.action);
     const created = target?.action === 'create' ? target.model : null;
     const dispatch = async (db: Handle = this.db) => {
@@ -1695,6 +1784,23 @@ export class AppRuntime {
       Object.entries(this.def.models).find(
         ([model, definition]) => routeFor(model, definition) === route,
       );
+    if (target) {
+      const kept = packageWriteProblem(
+        this.def,
+        target[0],
+        method === 'POST'
+          ? 'create'
+          : method === 'DELETE'
+            ? 'delete'
+            : 'update',
+      );
+      if (kept)
+        return {
+          status: 405,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: kept }),
+        };
+    }
     const protectedModel =
       target && hasTransactionMutationGuard(this.def, target[0]);
     const arrayCount =
@@ -2513,9 +2619,10 @@ export class AppRuntime {
         (tx) => this.create(model, data, opts, tx),
         opts.capChecked,
       );
+    this.packageAllows(model, 'create');
     await this.guardTransactionMutation(db, model, opts.id, data);
     const base = await this.coerce(model, data, true, opts.refs !== false, db);
-    if (recipeModelFor(model, this.def.models[model]))
+    if (recipeModelFor(model, this.def.models[model])?.personType)
       base.typeId = await this.personType(db);
     if (opts.id) base.id = opts.id;
     Object.assign(base, this.tenantStamp());
@@ -2708,6 +2815,7 @@ export class AppRuntime {
     data: Row,
     db: Handle = this.db,
   ): Promise<Row> {
+    this.packageAllows(model, 'update', Object.keys(data ?? {}));
     if (hasTransactionMutationGuard(this.def, model) && db === this.db)
       return this.documentWrite((tx) => this.update(model, id, data, tx));
     const bound = hasTransactionMutationGuard(this.def, model);
@@ -2738,6 +2846,7 @@ export class AppRuntime {
     id: string,
     db: Handle = this.db,
   ): Promise<{ deleted: string }> {
+    this.packageAllows(model, 'delete');
     if (hasTransactionMutationGuard(this.def, model) && db === this.db)
       return this.documentWrite((tx) => this.remove(model, id, tx));
     const del = async () => {
@@ -2768,7 +2877,10 @@ export class AppRuntime {
   /** Create records of a template with their ids (references stay valid). */
   async importRecords(records: Record<string, Row[]>) {
     const models = Object.keys(records);
-    for (const model of models) this.modelDef(model);
+    for (const model of models) {
+      this.modelDef(model);
+      if (records[model]?.length) this.packageAllows(model, 'create');
+    }
     const guarded = models.some((model) =>
       hasTransactionMutationGuard(this.def, model),
     );
@@ -3213,6 +3325,230 @@ export class AppRuntime {
       lookup === JSON.stringify([digest, sheet, rowNumber])
       ? 'historical'
       : 'posted';
+  }
+
+  // ---------- a package's own operations (#6516) ----------
+
+  /** Refuse a record change the model's package does not allow from outside. */
+  private packageAllows(
+    model: string,
+    action: 'create' | 'update' | 'delete',
+    fields?: readonly string[],
+  ) {
+    const problem = packageWriteProblem(this.def, model, action, fields);
+    if (problem) throw new AppError(problem);
+  }
+
+  private surfaces = new Map<string, RecipeSurfaceDefinition>();
+
+  /**
+   * What a package recipe of this app publishes: its operations and how to
+   * build them. Loaded from the export the recipe's manifest names, once per
+   * worker. The engine is the host the package's factory asks.
+   */
+  private async packageSurface(
+    recipeId: string,
+  ): Promise<RecipeSurfaceDefinition> {
+    const recipe = Object.hasOwn(RECIPES, recipeId)
+      ? RECIPES[recipeId]
+      : undefined;
+    if (!recipe?.package || !this.def.recipes.includes(recipeId))
+      throw new AppError(`'${recipeId}' is not on in this app.`);
+    const known = this.surfaces.get(recipeId);
+    if (known) return known;
+    if (!recipe.operationSurface)
+      throw new AppError(
+        `${recipe.label ?? recipeId} has no actions of its own.`,
+      );
+    const [module, exportName] = recipe.operationSurface;
+    const factory = (await importPackageModule(module))[exportName] as
+      | RecipeSurfaceFactory
+      | undefined;
+    if (typeof factory !== 'function')
+      throw new Error(`${recipe.package.name} does not export ${exportName}`);
+    const surface = factory({
+      // The engine keeps users, not a Profile row for each of them, and a
+      // user id is never a Profile id: the answer is none. `packageOperation`
+      // lets only a signed-in user this far, so none here means a person
+      // with no Profile row, never nobody.
+      resolveActorProfileId: () => null,
+      // Every operation runs on its own open transaction (below).
+      requireTransaction: true,
+    });
+    if (surface.recipeId !== recipeId)
+      throw new Error(
+        `${recipe.package.name}: ${exportName} is the surface of '${surface.recipeId}', not '${recipeId}'`,
+      );
+    this.surfaces.set(recipeId, surface);
+    return surface;
+  }
+
+  private coreTablesReady = false;
+  private readOnlyBoot = false;
+
+  /**
+   * Package code uses core's framework tables (`runOnce` keeps its claims in
+   * `_smrt_run_once_claims`). Core makes them the first time a model is used
+   * on a database and then remembers, per worker, that it did. Were that
+   * first use inside an operation's transaction and the operation then
+   * refused, the tables would be rolled back with it while core still counted
+   * them as made, and every later operation of this worker would fail on a
+   * missing table. So on SQLite, in an app with a package on, the first use
+   * is made here: once per worker, before its first operation of any kind and
+   * outside any transaction. Not at boot: an import boots the engine on an
+   * empty database and then restores those tables from the bundle. A brokered
+   * database got them at boot.
+   */
+  private async readyCoreTables(): Promise<void> {
+    if (
+      this.coreTablesReady ||
+      this.brokered ||
+      this.readOnlyBoot ||
+      !this.def.recipes.some((r) => RECIPES[r]?.package)
+    )
+      return;
+    await this.warmCollections(true);
+    this.coreTablesReady = true;
+  }
+
+  /** The owner may run every operation; anyone else needs its own permission. */
+  private mayRunPackageOperation(
+    caller: EnginePrincipal,
+    operation: { permission: string },
+  ): boolean {
+    return (
+      caller.kind === 'user' &&
+      (holds(caller, OWNER_SLUG) || holds(caller, operation.permission))
+    );
+  }
+
+  /** The operations of the app's package recipes that the caller may run. */
+  async packageOperations(): Promise<PackageOperationInfo[]> {
+    const caller = currentOpPrincipal();
+    const out: PackageOperationInfo[] = [];
+    for (const recipeId of this.def.recipes) {
+      if (!RECIPES[recipeId]?.operationSurface) continue;
+      const surface = await this.packageSurface(recipeId);
+      for (const o of surface.operations)
+        if (this.mayRunPackageOperation(caller, o))
+          out.push({
+            recipe: recipeId,
+            name: o.name,
+            tool: o.tool,
+            description: o.description,
+            permission: o.permission,
+            effect: o.effect,
+            inputSchema: structuredClone(o.inputSchema) as unknown as Record<
+              string,
+              unknown
+            >,
+          });
+    }
+    return out;
+  }
+
+  /**
+   * Run one operation a package recipe of this app publishes, as the caller.
+   * The package's own code does the work and decides what is valid; the
+   * engine decides who may ask (the operation's permission, or the owner),
+   * hands it one transaction that holds everything it writes, and applies the
+   * app's row caps to what it added. An operation that cannot be undone
+   * (`effect: 'destructive'`) needs `approved`.
+   */
+  async packageOperation(
+    recipeId: unknown,
+    name: unknown,
+    input?: unknown,
+    approved?: unknown,
+  ): Promise<unknown> {
+    if (typeof recipeId !== 'string' || typeof name !== 'string')
+      throw new AppError('Name the package and the action to run.');
+    const caller = currentOpPrincipal();
+    if (caller.kind !== 'user' || !caller.userId)
+      throw new PermissionDeniedError(
+        'permission denied: a signed-in user is needed',
+      );
+    const definition = await this.packageSurface(recipeId);
+    const operation = definition.operations.find((o) => o.name === name);
+    // An unknown name and one the caller may not run answer alike.
+    if (!operation || !this.mayRunPackageOperation(caller, operation))
+      throw new PermissionDeniedError(`permission denied: ${name}`);
+    if (operation.effect === 'destructive' && approved !== true)
+      throw new EngineError(
+        `${operation.description} cannot be undone. Confirm it first.`,
+        'refused',
+      );
+    const context: OperationContext = {
+      tenantId: this.tenantId,
+      actor: { type: 'user', id: caller.userId },
+    };
+    // The surface answers anything it did not expect with one closed message.
+    // An engine failure under it (a lost claim, a busy database) keeps its own.
+    let unexpected: unknown;
+    // What the operation itself answered, when it refused.
+    let refusal: unknown;
+    try {
+      return await this.locked(() =>
+        this.tx(async (tx) => {
+          const before = await this.caps?.counts(tx, true);
+          const surface = await definition.create(
+            {
+              database: async () => tx,
+              permissions: () => caller.permissions,
+              secretMasterKey: async () => null,
+            },
+            {
+              // Decided here, never by the package: this app's tenant, this
+              // caller, and the permission of the operation asked for.
+              permit: ({ operation: asked, context: as }) =>
+                as.tenantId === context.tenantId &&
+                as.actor.type === 'user' &&
+                as.actor.id === context.actor.id &&
+                this.mayRunPackageOperation(caller, asked),
+              around: async (_call, run) => {
+                try {
+                  return await run();
+                } catch (e) {
+                  if (
+                    (e as { name?: string } | null)?.name !== 'OperationError'
+                  )
+                    unexpected = e;
+                  throw e;
+                }
+              },
+            },
+          );
+          const result = await surface
+            .invoke(name, context, (input ?? {}) as Record<string, unknown>)
+            .catch((e: unknown) => {
+              refusal = e;
+              throw e;
+            });
+          if (before) await this.caps?.checkGrowth(before, tx);
+          return result;
+        }),
+      );
+    } catch (e) {
+      // A package that works in a nested transaction leaves that one's failure
+      // behind too, and the database reports both: the operation's own answer
+      // is the one to give. Everything it wrote is rolled back either way.
+      const answered =
+        e instanceof AggregateError && e.cause === refusal ? refusal : e;
+      const failure = answered as {
+        name?: string;
+        code?: string;
+        message?: string;
+      };
+      if (failure?.name !== 'OperationError') throw e;
+      if (failure.code === 'internal' && unexpected !== undefined)
+        throw unexpected;
+      if (failure.code === 'forbidden' || failure.code === 'unauthenticated')
+        throw new PermissionDeniedError(`permission denied: ${name}`);
+      // The package says its message is safe to show.
+      throw new AppError(String(failure.message));
+    } finally {
+      this.caps?.invalidate();
+    }
   }
 
   /** The worker queue serializes all app calls, including ordinary record edits.

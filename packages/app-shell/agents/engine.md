@@ -44,6 +44,10 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   the shipped `profiles` table (STI). Never subclass `ProfileType` (its
   subclass would get its own table). Creating a Profile find-or-creates the real
   `person` `ProfileType`.
+- **Package recipes (#6516).** Besides `profiles` (written into
+  `recipe-catalog.ts`), an app may turn on the recipes of the SMRT packages its
+  host offers: `HostOptions.packages` (package names, resolved from
+  `packagesFrom`). See "Package recipes" below. The engine names no package.
 - **Sandbox** (`sandbox.ts`): QuickJS, pure function over a copy of the data.
   Everything crossing the boundary is JSON text. Limits: time, memory, a small
   stack (128 KB), 1000 writes, 1 MB output, 8 MB input. QuickJS's own `Function`
@@ -79,6 +83,126 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   interrupt handler is polled only every ~10,000 operations, so the WebAssembly
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
+
+## Package recipes (#6516)
+
+An app turns on a recipe a SMRT package declares and runs the package's own
+operations. The package declares; the engine mounts it with no code written
+for that package.
+
+- **Catalog** (`recipe-catalog.ts`). `installRecipePackages(names, from)` runs
+  on the host thread (from `AppHost.open`, for `HostOptions.packages`). It reads
+  each package's `manifest.json` through its `./manifest` export and adds one
+  `RECIPES` entry per `recipes[]` item. It never imports the package. An entry
+  holds: `tables` (every model table of the package and of the offered packages
+  it builds on, in link order), `models` (the recipe's models whose `api` is not
+  `false`, each with `replaces: true` and `actions` = the package's
+  `api.include` less its `api.exclude`; the recipe's own narrowing in
+  `options[model].exposure.api` counts too, so a model the recipe closes is a
+  kept table and an excluded action is refused), `modules` (file URLs of the modules that register those
+  classes, worked out from the package's own `exports`), `requires`,
+  `requiresAny`, and `operationSurface` (`[module URL, export name]`, from the
+  recipe's `static operationSurface`).
+- **Only the app that uses it loads it.** The handle passes the entries of the
+  recipes a definition has on to its worker (`workerData.recipes`), and
+  `AppRuntime.register` imports those modules through `package-import.ts`, the
+  one engine file allowed a non-literal import (`entry-graph.test.ts`; it
+  refuses a URL that is not in the catalog). `worker-loads.test.ts` proves an
+  app with no package recipe loads no package, though the host offers them.
+- **What a host offers is its own.** The catalog is the process's; each
+  `AppHost` keeps the names it was opened with. Every worker it starts (the
+  app, a draft, a preview, a template being read) goes through `newWorker`,
+  which refuses a recipe of a package this host does not offer as an unknown
+  recipe, whatever a stored version, a template or a backup says is on.
+  `importUserApp` takes the same `packages` for the receiving host.
+- **Turning one on.** `enableRecipe` adds an empty app model per recipe model
+  (`extends` the shipped class). `toRuntimeModel` registers it with core's
+  `replaces`, so the app model takes the shipped model's place in the worker's
+  registry: one list, one table, written by the package's code and read by the
+  app, and the agent can still add fields and methods (the app-subclass rule).
+  What a recipe needs first (`requires`, `requiresAny`) is named in the refusal,
+  never picked. An app that already has a list of the same name is told to
+  rename it. Undoing it removes the app models and keeps the tables and rows,
+  so turning it on again finds the same stock and receipts.
+- **Tables the package keeps to itself** (a model with `api: false`, the rest
+  of a catalogue the app did not turn on) are created but get no app model. On
+  PostgreSQL they get a tenant policy that only the owner passes
+  (`applyRuntimeModelPolicies` `kept`). A second recipe of the package can give
+  such a table a list with no change to a column, so the check that skips
+  rewriting policies also reads which side each table's policies are written
+  for.
+- **Record writes.** A package list allows the record actions its `api.include`
+  names. Any other create, update or delete is refused ("kept by its package")
+  on every way in: the record calls, method writes, generated tools and REST
+  (405), `loadRecords`, `mergeRecords`, `extractModel` and template records
+  (`packageWriteProblem`). The fields an app added are the app's: `update` and a
+  method may set those. The generated REST routes and tools are the package's
+  declared surface and do not change, the added fields included.
+- **Operations.** `host.packageOperations(principal)` lists what the caller may
+  run; `host.packageOperation(principal, recipe, operation, input, { approved })`
+  runs one. `authorize.ts` lets it through only for a recipe the definition has
+  on (never a guest); the runtime needs a signed-in user who is the owner or
+  holds the operation's `permission`; an unknown operation answers like a
+  refused one. The worker imports the recipe's `operationSurface` export, calls
+  it with the engine's `RecipeSurfaceFactoryHost` (the acting profile is
+  none: the engine keeps users, not a Profile row for each, and a user id is
+  never put in a profile field; only a signed-in user gets this far, so none
+  means a person with no Profile row; `requireTransaction: true`), and invokes the operation through core's
+  `createOperationSurface` with a `permit` that re-checks tenant, caller and
+  permission. Everything it writes is one transaction (`tx`), under the write
+  lock and the app's row caps (`checkGrowth`), in the app's tenant. A
+  `destructive` operation needs `approved`. It is refused while changes are
+  waiting or in a draft (`changes_waiting`), like `postSale`. The package's own
+  refusal message is passed on; an unexpected failure under it keeps the
+  engine's own error.
+- **Tenant on SQLite.** Every operation runs in `tenantScope` on SQLite too:
+  package code refuses to post without a tenant and stamps what it writes. An
+  app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
+  gives the app's tenant, at every boot, to shipped-table rows that carry none
+  or another's (nobody else's rows live in the file).
+- **Core's own tables are made before the first operation.** Package code
+  uses core's framework tables (`runOnce` keeps its claims in
+  `_smrt_run_once_claims`). Core makes them the first time a model is used on
+  a database and then remembers, per worker, that it did. Made inside an
+  operation that is refused they would be rolled back while core still
+  counted them as made, and every later operation would fail on a missing
+  table. So on SQLite, in an app with a package on, `runOp` makes that first
+  use itself (`readyCoreTables`): once per worker, before its first operation
+  of any kind and outside any transaction. Not at boot: an import boots the
+  engine on an empty database and then restores those tables from the bundle.
+  A brokered database gets them at boot, as before; an app with no package on
+  is left as it was. The cause is in core (the memo outlives a rollback).
+- **A backup never names the app's tenant.** The stamp is the engine's, a
+  desktop app runs in its installation's tenant (or `desktop`, which is not a
+  UUID), and no export caller says which tenant is the app's. So both
+  `PortableDb` sides treat a shipped table alike: `tenant_id` stays a column of
+  the bundle, always reads as none, and every row written gets the target's
+  tenant; nobody else's rows live in an app's file or schema. (An app's own
+  `u_*` tables have the column on PostgreSQL only: there it is left out and
+  stamped, as before.) An app with people or a package on moves between SQLite
+  and PostgreSQL and between tenants (`portable-export-postgres.test.ts`). A
+  bundle an earlier version exported from a PostgreSQL app with people on
+  carries a tenant in that column and no longer verifies: export it again. A
+  package that keys its own records by the tenant (Inventory's receipts) keeps
+  them, but in another tenant an operation id from before the move is a new
+  one. `importUserApp` and `migrateUserAppToPostgres` take the receiving
+  host's `packages`; without them an app with a package recipe on is refused
+  as an unknown recipe, the migration before a schema is made.
+- **Row rights.** On a PostgreSQL server with the app's roles, an operation's
+  permission is not yet a right to the rows it writes (#6517): only the owner
+  can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the
+  role-less PGlite harness nothing enforces rows, so the permission is enough.
+- **Packed worker.** The single-file worker carries its own copy of core, so a
+  package loaded beside it would register in a second registry. `enableRecipe`
+  and `spawn` refuse a package recipe there with a plain message
+  (`assertPackageLoadable`). Products that ship the packed worker cannot offer
+  packages until the bundle can carry or share them.
+- **Backups and templates.** `exportUserApp` carries every table, the package's
+  own included, so a restored app replays an old request as a replay. A
+  template cannot carry or write the records of a list a package keeps: export
+  with records refuses when there are any, import refuses them.
+- Tests: `package-recipes.test.ts` (SQLite and brokered PGlite),
+  `runtime-rls.postgres.test.ts`, `worker-loads.test.ts`, `entry-graph.test.ts`.
 
 ## Generated transactions
 
@@ -1202,11 +1326,12 @@ is that trusted main-thread code alone writes who is asking into the database.
 
 - **Tenant-scoped on PostgreSQL only.** `toRuntimeModel(model, md, { tenantScoped })`
   registers `tenantScoped: { mode: 'required' }` when the database is not SQLite
-  (`AppRuntime.register`); SQLite and the desktop are unchanged (no column, no
-  policy). The tenant column is `tenant_id UUID NOT NULL`, so a PostgreSQL app's
+  (`AppRuntime.register`); on SQLite an app's own models have no column and no
+  policy (operations still run in the app's tenant there, for the shipped
+  models of a package recipe: see "Package recipes"). The tenant column is `tenant_id UUID NOT NULL`, so a PostgreSQL app's
   tenant must be a lower-case UUID: `tenantFor(given, kind)` (`principal.ts`) gives
   the default `LOCAL_TENANT` and refuses anything else, at the host and the handle.
-- **Who stamps it.** The worker enables core's tenancy on PostgreSQL and runs every
+- **Who stamps it.** The worker enables core's tenancy and runs every
   operation (and boot) in `withTenant({ tenantId })` (`AppRuntime.tenantScope`), so
   collections, the generated REST and MCP stamp and filter by it. The engine also
   stamps explicitly where it writes through a collection (`create`, extract, record

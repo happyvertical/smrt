@@ -160,9 +160,9 @@ export async function createNativeRecipes(
   const { installed, inventory, commerce, products } = profile;
   const inventoryDefinition = inventory.inventoryStockRecipeSurface({
     async resolveActorProfileId(context, db) {
-      if (context.actor.type === 'system') return null;
-      const user = await (await UserCollection.create({ db })).get(context.actor.id);
-      return user?.profileId || null;
+      const user = context.actor.type === 'system' ? null : await (await UserCollection.create({ db })).get(context.actor.id);
+      if (!user?.profileId) throw new OperationError('forbidden', 'The stock operation requires an attributed profile.');
+      return user.profileId;
     },
   });
   const providers: RecipeSurfaceProvider[] = [];

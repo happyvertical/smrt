@@ -3,7 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveDatabase } from '@happyvertical/smrt-core';
-import type { OperationContext } from '@happyvertical/smrt-core/operation-surface';
+import {
+  type OperationContext,
+  OperationError,
+} from '@happyvertical/smrt-core/operation-surface';
 import {
   ProductCollection,
   SkuCollection,
@@ -543,8 +546,13 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     };
     const profile = randomUUID();
     const definition = inventoryStockRecipeSurface({
-      resolveActorProfileId: ({ actor }) =>
-        actor.id === context.actor.id ? profile : null,
+      // This host wants every movement attributed: it refuses a caller it has
+      // no Profile for by throwing, and nothing is written.
+      resolveActorProfileId: ({ actor }) => {
+        if (actor.id !== context.actor.id)
+          throw new OperationError('forbidden', 'No profile for this caller.');
+        return profile;
+      },
     });
     expect(definition.recipeId).toBe(StockRecipe.id);
     expect(definition.operations.map(({ name }) => name)).toEqual(
@@ -609,6 +617,96 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
         actorProfileId: profile,
         reasonCode: 'harvest',
       });
+    });
+  });
+
+  it('writes a movement with no Profile when the host has none for the caller', async () => {
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'user', id: randomUUID() },
+    };
+    const surface = await inventoryStockRecipeSurface({
+      resolveActorProfileId: () => null,
+    }).create(
+      { database: async () => db, secretMasterKey: async () => null },
+      { permit: () => true },
+    );
+    const { actorProfileId: _actor, ...request } = input;
+    // The payload still cannot name one.
+    await expect(
+      surface.invoke('postReceipt', context, input),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    const posted = (await surface.invoke('postReceipt', context, request)) as {
+      movementId: string;
+    };
+    await withTenant({ tenantId }, async () => {
+      expect(await stock.movements.get(posted.movementId)).toMatchObject({
+        actorProfileId: null,
+        reasonCode: input.reasonCode,
+      });
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(1);
+    });
+    // Every other operation writes its movement the same way.
+    const target = { skuId: input.skuId, locationId: input.locationId };
+    const source = { sourceType: 'Order', sourceId: 'order-1' };
+    await surface.invoke('postCorrection', context, {
+      ...target,
+      operationId: 'correction-none',
+      delta: -1,
+      reasonCode: 'count',
+    });
+    await surface.invoke('postIssue', context, {
+      ...target,
+      operationId: 'issue-none',
+      qty: 2,
+    });
+    await surface.invoke('postReservation', context, {
+      ...target,
+      ...source,
+      operationId: 'reservation-none',
+      qty: 3,
+    });
+    await surface.invoke('postFulfillment', context, {
+      ...target,
+      ...source,
+      operationId: 'fulfillment-none',
+      reservationOperationId: 'reservation-none',
+      qty: 3,
+    });
+    await withTenant({ tenantId }, async () => {
+      const movements = await stock.movements.findBySku(input.skuId);
+      expect(movements).toHaveLength(5);
+      expect(movements.map((m) => m.actorProfileId)).toEqual(
+        movements.map(() => null),
+      );
+    });
+  });
+
+  it('writes nothing when the host refuses a caller it has no Profile for', async () => {
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'user', id: randomUUID() },
+    };
+    const surface = await inventoryStockRecipeSurface({
+      resolveActorProfileId: () => {
+        throw new OperationError(
+          'forbidden',
+          'The stock operation requires an attributed profile.',
+        );
+      },
+    }).create(
+      { database: async () => db, secretMasterKey: async () => null },
+      { permit: ({ operation }) => operation.name === 'postReceipt' },
+    );
+    const { actorProfileId: _actor, ...request } = input;
+    await expect(
+      surface.invoke('postReceipt', context, request),
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+      message: 'The stock operation requires an attributed profile.',
+    });
+    await withTenant({ tenantId }, async () => {
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
     });
   });
 

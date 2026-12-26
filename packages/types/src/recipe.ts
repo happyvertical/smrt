@@ -351,6 +351,14 @@ export interface RecipeDefinition {
   /** Demo fixture reference or inline data; omitted when none. */
   demoSeed?: RecipeDemoSeed;
   /**
+   * The recipe's operations factory as `'<module specifier>#<ExportName>'`: a
+   * server export of type `RecipeSurfaceFactory`
+   * (`@happyvertical/smrt-core/operation-surface`). A host imports it to run
+   * the recipe's operations without knowing the package. Omitted when the
+   * recipe publishes none.
+   */
+  operationSurface?: RecipeExportRef;
+  /**
    * Derived browser-demo classification (#3709), from the package's
    * bundle-gate capability and the recipe's own `runtime`, `providers` and
    * `demoSeed`. Omitted when nothing is known about the package and the recipe
