@@ -23,7 +23,7 @@ smrt gives people, your built-in in-app assistant, external MCP clients, and cod
 
 Ship an in-app assistant without inventing custom page-state plumbing:
 - **`<AssistantDock>` (`@happyvertical/smrt-chat/svelte`, `Stable`)**: Route-aware assistant panel hosted inside `AppShell` / `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or wrapped by `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`).
-- **Live registry and page-tool awareness**: Pass `DataSurfaceRegistry` (`registry`) used by `DataTable` and `mountListDataSurface()` so the assistant inspects mounted tables, and pass `pageTools` (wired via `Provider` `webmcp` / `ControlInteractionRegistry`) when offering `<Form webmcp>` staging tools on the route without scraping the DOM.
+- **Live registry and page-tool awareness**: Pass `DataSurfaceRegistry` (`registry`) used by `DataTable` and `mountListDataSurface()` so the assistant inspects mounted tables, and install `const pageTools = installWebMcpPageToolRegistry()` from `@happyvertical/smrt-web/webmcp-page-tools` before tool registration and pass `{pageTools}` to `<AssistantDock {transport} {registry} {pageTools} />` when offering `<Form webmcp>` staging tools on the route without scraping the DOM.
 
 ### Scoped job orchestration (`@happyvertical/smrt-harness`, `Preview`)
 

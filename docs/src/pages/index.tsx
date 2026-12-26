@@ -48,11 +48,8 @@ const SURFACE_TABS: SurfaceTab[] = [
     code: `import { ApprovalService, createApprovalMcpGate } from '@happyvertical/smrt-approvals';
 import { createSmrtMcpAuditStore } from '@happyvertical/smrt-app-mcp/audit-store';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { getDatabase } from '@happyvertical/sql';
 import { Product } from '$lib/objects/Product.js';
 import { runtime } from '$lib/server/smrt.js';
-
-const db = await getDatabase(runtime.databaseConfig());
 
 export const POST = mountMcpAppRoute({
   runtime,
@@ -61,7 +58,12 @@ export const POST = mountMcpAppRoute({
   requiredScopes: [],
   toolScopes: { product_list: ['products.read'], product_get: ['products.read'], product_summarize: ['products.ai'] },
   confirmTools: ['product_summarize'],
-  approvals: createApprovalMcpGate({ service: new ApprovalService({ db }) }),
+  approvals: {
+    async check(request) {
+      const db = await runtime.database();
+      return createApprovalMcpGate({ service: new ApprovalService({ db }) }).check(request);
+    },
+  },
   auditSink: createSmrtMcpAuditStore({ smrtOptions: () => ({ db: runtime.databaseConfig() }) }),
 });`,
   },
@@ -90,8 +92,10 @@ export const POST = mountMcpAppRoute({
       'Host a route-aware <AssistantDock> inside your app shell and run multi-step supervised work through smrt-harness (Preview).',
     language: 'typescript',
     code: `// 1. In-app assistant hosted in AppShell / ShellDockTool:
+//    import { installWebMcpPageToolRegistry } from '@happyvertical/smrt-web/webmcp-page-tools';
 //    import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
 //    import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
+//    const pageTools = installWebMcpPageToolRegistry(); // call before tool registration
 //    <ShellDockTool id="assistant" label="Assistant">
 //      {#snippet render()}<AssistantDock {transport} {registry} {pageTools} />{/snippet}
 //    </ShellDockTool>
