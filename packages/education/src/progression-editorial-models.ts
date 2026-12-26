@@ -1,4 +1,10 @@
-import { field, foreignKey, SmrtObject, smrt } from '@happyvertical/smrt-core';
+import {
+  field,
+  foreignKey,
+  SmrtObject,
+  type SmrtSaveOptions,
+  smrt,
+} from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 
 const COMMAND_WRITE_CONTRACT = {
@@ -24,7 +30,7 @@ export class EditorialProgressionRevision extends SmrtObject {
   revision = 1;
   @field({ type: 'text' }) contentJson = '{}';
   authorUserId = '';
-  override async save(): Promise<this> {
+  override async save(_options?: SmrtSaveOptions): Promise<never> {
     throw new Error(COMMAND_WRITE_CONTRACT.refusal);
   }
   override async delete(): Promise<void> {
@@ -69,7 +75,7 @@ export class EditorialProgressionMapping extends SmrtObject {
   reviewStatus = 'draft';
   @field({ type: 'text' }) contentJson = '{}';
   authorUserId = '';
-  override async save(): Promise<this> {
+  override async save(_options?: SmrtSaveOptions): Promise<never> {
     throw new Error(COMMAND_WRITE_CONTRACT.refusal);
   }
   override async delete(): Promise<void> {
