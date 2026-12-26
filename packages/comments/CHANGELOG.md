@@ -1,5 +1,14 @@
 # @happyvertical/smrt-comments
 
+## 0.80.12
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.12
+  - @happyvertical/smrt-tenancy@0.80.12
+  - @happyvertical/smrt-ui@0.80.12
+
 ## 0.80.11
 
 ### Patch Changes

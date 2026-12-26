@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.12
+
+### Patch Changes
+
+- ### Features
+  
+  - correct products and sales by hand (#6506) (cookbook)
+- @happyvertical/smrt-config@0.80.12
+  - @happyvertical/smrt-scanner@0.80.12
+  - @happyvertical/smrt-types@0.80.12
+
 ## 0.80.11
 
 ### Patch Changes
