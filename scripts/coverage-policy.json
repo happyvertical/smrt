@@ -1,0 +1,611 @@
+[
+  {
+    "path": "packages/access-relay",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/ads",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/affiliates",
+    "tier": "T3",
+    "status": "enforced",
+    "interimFloor": 12,
+    "rationale": "Retain the measured Wave 3 baseline from #1579 until the package meets the T3 floor."
+  },
+  {
+    "path": "packages/agents",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/analytics",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/app-cli",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/app-runtime",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Verify local custody and deployed runtime on PostgreSQL and Windows, then measure shipped runtime.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-app-runtime"
+  },
+  {
+    "path": "packages/app-shell",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure all unit, packed, browser and PostgreSQL shards over the shipped server and UI surface.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-app-shell"
+  },
+  {
+    "path": "packages/approvals",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/assets",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/assets-ergot",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/assets-local",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/attention",
+    "status": "enforced",
+    "tier": "T3",
+    "rationale": "V8 reported 149/150 shipped lines, including the three Svelte components. All 140 tests passed."
+  },
+  {
+    "path": "packages/bookings",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Require the native PostgreSQL service tests in the measured lane. The default Vitest gate skips those cases.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-bookings"
+  },
+  {
+    "path": "packages/budgets",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/bundle-gate",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Private built-consumer fixture for browser and server bundle boundaries.",
+    "verification": "Run test and test:integration in the package test shards to verify reachability, budgets and registry behavior."
+  },
+  {
+    "path": "packages/chat",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/cli",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/comments",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Verify SQLite, DuckDB and PostgreSQL moderation and participation suites and measure the shipped Svelte surface.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-comments"
+  },
+  {
+    "path": "packages/commerce",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/config",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/content",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/core",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/education",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure shipped server and domain code with PostgreSQL optional suites enabled.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-education"
+  },
+  {
+    "path": "packages/events",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/expenses",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/facts",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/features",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/fields",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure shipped Svelte and TypeScript without fixtures and resolve the four skipped tests.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-fields"
+  },
+  {
+    "path": "packages/gnode",
+    "status": "scaffold",
+    "tier": "T4",
+    "rationale": "Incubating federated knowledge-base package with scaffold-level coverage classification."
+  },
+  {
+    "path": "packages/harness",
+    "status": "enforced",
+    "tier": "T2",
+    "rationale": "V8 reported 627/674 shipped lines. All 120 tests passed."
+  },
+  {
+    "path": "packages/human-resources",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/images",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/inference",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure both Svelte and server projects and enable the hosted PostgreSQL suite.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-inference"
+  },
+  {
+    "path": "packages/ingestion",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Reconcile coverage across server, provider, component and evaluation suites and verify PostgreSQL execution.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-ingestion"
+  },
+  {
+    "path": "packages/inventory",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/jobs",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/languages",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/ledgers",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/manufacturing",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/marketing",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Combine coverage from model and Svelte configs and verify PostgreSQL replay and import tests run.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-marketing"
+  },
+  {
+    "path": "packages/mcp-apps",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Verify real Playwright consumer behavior before activating the floor for the shipped TypeScript.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-mcp-apps"
+  },
+  {
+    "path": "packages/mcp-conformance-fixture",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Private conformance fixture for generated MCP operations and deployment profiles.",
+    "verification": "Run test:postgres for the protocol suite against PostgreSQL and test:m8 for the deployed conformance profile."
+  },
+  {
+    "path": "packages/mcp-openai",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Verify ChatGPT client, files and forms in the consumer browser suites and measure shipped client and server code.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-mcp-openai"
+  },
+  {
+    "path": "packages/messages",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/personas",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Account for the shipped Svelte and generated entries and resolve the three skipped cases.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-personas"
+  },
+  {
+    "path": "packages/places",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/planner",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure shipped planner modules and verify the packaged MCP, live preview and localization browser suites.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-planner"
+  },
+  {
+    "path": "packages/playbooks",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Include the shipped catalog exports and verify the skipped PostgreSQL case.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-playbooks"
+  },
+  {
+    "path": "packages/preferences",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/products",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/profiles",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/projects",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/prompts",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/properties",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/reactions",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Measure shipped Svelte and server code and verify the tenant-scoped write cases on PostgreSQL.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-reactions"
+  },
+  {
+    "path": "packages/reports",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure the compiler, state and display surfaces with the PostgreSQL and PGlite suites running.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-reports"
+  },
+  {
+    "path": "packages/roadmaps",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/sales",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Include the separate UI suite and the PostgreSQL agreement and commission cases in the evidence.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-sales"
+  },
+  {
+    "path": "packages/scanner",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/secrets",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/sites",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-android",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Kotlin Android library and sample app ship through the native toolchain.",
+    "verification": "Run the Gradle Android build and JVM tests in mobile.yml and verify native behavior changes in the sample app."
+  },
+  {
+    "path": "packages/smrt-android-host",
+    "status": "alternate",
+    "private": false,
+    "rationale": "The published CLI distributes and builds an Android host from the packed template.",
+    "verification": "Run the package Node tests, Gradle app test/lint/assemble and test:packed against the built host in mobile.yml."
+  },
+  {
+    "path": "packages/smrt-app-mcp",
+    "status": "scaffold",
+    "tier": "T4",
+    "rationale": "Scaffolding and transport adapters for host-provided MCP routes."
+  },
+  {
+    "path": "packages/smrt-capacitor-session",
+    "status": "alternate",
+    "private": false,
+    "rationale": "The package ships Java and Gradle sources consumed by Capacitor.",
+    "verification": "Run test with a JDK and compile and smoke-test the plugin in a consuming Capacitor Android app."
+  },
+  {
+    "path": "packages/smrt-connection-ticket",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-desktop",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure shipped Node code and verify native launch, loopback startup and custody in supported hosts.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-desktop"
+  },
+  {
+    "path": "packages/smrt-dev-mcp",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-ios",
+    "status": "alternate",
+    "private": true,
+    "rationale": "The Swift host consumes an exported Kotlin Multiplatform framework.",
+    "verification": "Run validate:ios:native for the framework build, XcodeGen, iOS simulator build and XCTest in mobile.yml."
+  },
+  {
+    "path": "packages/smrt-manual",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Verify shipped Svelte component coverage and exercise the help and tutorial experience in the browser.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-manual"
+  },
+  {
+    "path": "packages/smrt-mobile",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Kotlin Multiplatform owns the mobile runtime.",
+    "verification": "Run the Gradle build and unit tests in mobile.yml, including scheduled macOS native targets."
+  },
+  {
+    "path": "packages/smrt-mobile-contract",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-playground",
+    "status": "scaffold",
+    "tier": "T4",
+    "rationale": "Playground host scaffolding and components exercised through a consumer fixture."
+  },
+  {
+    "path": "packages/smrt-playground/host",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Private SvelteKit browser fixture for the playground and shared components.",
+    "verification": "Run test:e2e and test:visual for real host startup, component behavior and visual regressions."
+  },
+  {
+    "path": "packages/smrt-product-kit",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-support-contract",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-svelte",
+    "status": "exempt",
+    "tier": "T2",
+    "rationale": "The existing report does not represent the package-wide shipped Svelte surface. Component and accessibility work is tracked by #1416."
+  },
+  {
+    "path": "packages/smrt-ui",
+    "status": "pending",
+    "tier": "T1",
+    "rationale": "Measure shipped components and verify real browser, accessibility and localization suites.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-ui"
+  },
+  {
+    "path": "packages/smrt-web",
+    "status": "enforced",
+    "tier": "T2",
+    "rationale": "V8 reported 2542/2791 shipped lines. All 434 tests passed."
+  },
+  {
+    "path": "packages/smrt-workbench",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Verify shipped Svelte components and the browser and packed consumer lanes. The current report covers TypeScript only.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-workbench"
+  },
+  {
+    "path": "packages/smrt-workbench/host",
+    "status": "alternate",
+    "private": true,
+    "rationale": "Private SvelteKit browser host distributed inside the Workbench tarball.",
+    "verification": "Run test:e2e in the host plus test:consumer, verify:pack and test:kit-host from smrt-workbench."
+  },
+  {
+    "path": "packages/social",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/spreadsheets",
+    "status": "pending",
+    "tier": "T3",
+    "rationale": "Remove Vitest fixture helpers from the denominator and rerun the import and SQLite suite.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-spreadsheets"
+  },
+  {
+    "path": "packages/subscriptions",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure the server and Svelte surfaces and run the PostgreSQL billing and lifecycle suite.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-subscriptions"
+  },
+  {
+    "path": "packages/support",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Measure server and Svelte surfaces with the PostgreSQL ticket and authorization cases enabled.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-support"
+  },
+  {
+    "path": "packages/tags",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/template-site-static-json",
+    "status": "scaffold",
+    "tier": "T4",
+    "rationale": "Generated static site template validated through generation and consumer smoke tests."
+  },
+  {
+    "path": "packages/template-sveltekit",
+    "status": "scaffold",
+    "tier": "T4",
+    "rationale": "Generated SvelteKit template validated through generation and consumer smoke tests."
+  },
+  {
+    "path": "packages/tenancy",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/timesheets",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/types",
+    "status": "waived",
+    "tier": "T1",
+    "rationale": "The historical Types waiver covers its shared type declarations and small runtime enum exports."
+  },
+  {
+    "path": "packages/users",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/vault-relay",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Verify PostgreSQL-backed signed receipt persistence and tenant isolation in the measured suite.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-vault-relay"
+  },
+  {
+    "path": "packages/video",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/vitest",
+    "status": "exempt",
+    "tier": "T1",
+    "rationale": "The shared test and build plugin lifecycle is exercised through consuming workspaces and dedicated plugin regressions."
+  },
+  {
+    "path": "packages/voice",
+    "tier": "T3",
+    "status": "enforced",
+    "interimFloor": 11,
+    "rationale": "Retain the measured Wave 3 baseline from #1579 until the package meets the T3 floor."
+  },
+  {
+    "path": "packages/webhooks",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Enable PostgreSQL in the delivery suite and verify the shipped admin and browser surface.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-webhooks"
+  },
+  {
+    "path": "packages/workflows",
+    "status": "pending",
+    "tier": "T2",
+    "rationale": "Verify PostgreSQL in the workflow execution suite and measure shipped runtime and catalog entrypoints.",
+    "issue": 6539,
+    "name": "@happyvertical/smrt-workflows"
+  }
+]

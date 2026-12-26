@@ -35,8 +35,8 @@ enforcement ratchets lock each standard into CI.
 ## Tiers
 
 Not every package earns the same bar. A scaffold should not be failed for missing
-coverage; a stub should not masquerade as production code. Each package is assigned
-one tier; the dimension table states what each tier must satisfy.
+coverage. The dimension table states what each tier must satisfy. Packages with
+alternate verification use the checks recorded in their workspace disposition.
 
 | Tier | Definition | Coverage floor |
 |------|------------|----------------|
@@ -45,32 +45,43 @@ one tier; the dimension table states what each tier must satisfy.
 | **T3 Light domain** | Real but thin domain/tooling packages. Full bar minus the coverage stretch. | 50% |
 | **T4 Stub / scaffold** | Intentionally incomplete or generative. Must be honest about it. | none |
 
-### Tier assignments (all 55 packages)
+### Workspace coverage dispositions
 
-- **T1 (7):** `cli` · `config` · `core` · `scanner` · `tenancy` · `types`† · `vitest`
-- **T2 (14):** `agents` · `approvals` · `assets` · `chat` · `commerce` · `content` · `expenses` · `jobs` · `ledgers`‡ · `messages` · `profiles` · `secrets`‡ · `smrt-svelte` · `users`
-- **T3 (34):** `access-relay` · `ads` · `affiliates` · `analytics` · `app-cli` · `assets-ergot` · `assets-local` · `budgets` · `events` · `facts` · `features` · `human-resources` · `images` · `inventory` · `languages` · `manufacturing` · `places` · `preferences` · `products` · `projects` · `prompts` · `properties` · `roadmaps` · `sites` · `smrt-dev-mcp` · `smrt-mobile-contract` · `smrt-connection-ticket` · `smrt-product-kit` · `smrt-support-contract` · `social` · `tags` · `timesheets` · `video` · `voice`
-- **T4 (5):** `gnode` · `smrt-app-mcp` · `smrt-playground` · `template-site-static-json` · `template-sveltekit`
-- **Non-vitest (1):** `smrt-mobile`§
+[`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
+records the coverage disposition for each workspace path, including nested hosts.
+At the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529),
+the inventory covers 99 packages. Of these, 55 have enforced line floors, including
+interim floors for Affiliates (12%) and Voice (11%). Another 27 have assigned tiers
+and are awaiting floor activation. Nine use alternate verification, five are T4,
+two retain line-gate exemptions, and one retains the Types waiver.
 
-> † `types` is zero-runtime (pure types/enums) → coverage is **waived**; all other dimensions apply.
-> § `smrt-mobile` is Kotlin Multiplatform (ADR 0001): its unit tests run in the
-> Gradle CI lane (`.github/workflows/mobile.yml`), outside the vitest coverage
-> gate — untiered in `scripts/check-coverage.mjs`; see
-> `docs/content/standards.md` §1 "Non-TypeScript packages".
-> ‡ `ledgers` (double-entry, balance enforcement) and `secrets` (envelope encryption) are thin by size but held to the **T2** bar because a defect there has outsized blast radius.
->
-> A T4 package MUST be explicitly labeled a stub/scaffold in its docs — "not done"
-> must never be mistaken for "done." Tiers may move as packages mature.
+- **Enforced** packages use their tier floor or a measured interim floor. The
+  reconciliation adds Attention (T3), Harness (T2), and SMRT Web (T2).
+- **Pending** packages have assigned tiers and package-specific evidence gaps.
+  [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
+  activation. Each pending package must collect coverage over shipped source,
+  exclude test fixtures, and verify the required browser or database suites ran.
+  CI prevents adding packages to this set.
+- **Alternate** packages use the verification specified in the inventory. This
+  includes Gradle and XCTest for native runtimes, and consumer, conformance, or
+  browser tests for private fixtures and hosts.
+- **T4** packages use smoke or consumer checks. Keep scaffold status visible in
+  package documentation and revisit the tier as the package matures.
+- **Types** retains its T1 waiver. It exports mostly TypeScript types and ships
+  some runtime enums. The waiver applies to line coverage.
+
+Run `pnpm check:coverage-policy --base origin/main` to reconcile the inventory
+against pnpm's workspace list and check for new pending dispositions. CI runs that
+check independently of which packages the change touches.
 
 ### Coverage-floor policy: hard floor
 
-A PR that touches a package must bring that package to **at or above its tier floor**
+A PR that touches a package with an active floor must bring it **to or above its effective floor**
 to merge — existing debt is not grandfathered. This is intentionally strict: the
 point of the stabilize phase is that you cannot add to a package without leaving it at
 standard. Enforced by the coverage gate (sweep S6, #1411): the `Coverage Gate` CI job
 runs `scripts/check-coverage.mjs`, which measures per-package line coverage for the
-packages a PR touches and fails any below its tier floor. Under-floor packages a PR
+eligible packages a PR touches and fails any below its effective floor. Under-floor packages a PR
 does not touch are not blocked; bringing them to floor is Wave 3 remediation.
 
 "Touches" means changing a package's **shipped source** (`src/**`, excluding
@@ -101,17 +112,13 @@ deleted the moment the package reaches its tier floor. The uplift itself is
 tracked as a per-package Wave 3 issue (core measured ~66% vs the T1 80% floor →
 interim floor 65%, uplift #1500).
 
-**Gate exemption — `smrt-svelte` and `vitest`.** The v8 line-coverage gate can't instrument
-`.svelte` files, so for a Svelte-heavy package the `.ts`-only measure is both
-unrepresentative and unstable (rendering a component in a test pulls its untested
-transitive `.ts` into the denominator, so adding tests can *lower* the number).
-`smrt-svelte` is therefore exempt from the line-coverage gate
-(`GATE_EXEMPT` in `check-coverage.mjs`); its real component-coverage bar is the
-deliverable of sweep S11 (#1416, UI test harness + axe). Remove the exemption
-when S11 lands. `vitest` (`@happyvertical/smrt-vitest`) is exempt for a
-different reason: it is the shared test/build plugin whose uncovered surface is
-the Vite plugin lifecycle, exercised through every other package's test run
-rather than its own unit line-coverage.
+**Line-gate exemptions.** `smrt-svelte` retains its T2 exemption because the
+existing coverage report does not represent the package-wide shipped Svelte
+surface. The workspace can instrument `.svelte` in configured suites. Revisit the
+exemption when the package has representative component coverage and accessibility
+evidence ([#1416](https://github.com/happyvertical/smrt/issues/1416)).
+`vitest` retains its T1 exemption. Its Vite plugin lifecycle is exercised through
+consuming workspaces and dedicated plugin regressions.
 
 ## Dimensions
 
@@ -141,7 +148,7 @@ recommended rules.
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ✅
 
 ### 4. Tests
-**PASS when:** coverage meets the tier floor; tests follow the real-resource policy
+**PASS when:** coverage meets the effective floor where it applies; tests follow the real-resource policy
 (real in-memory SQLite via `createIsolatedTestDb*`; mock ONLY external APIs —
 `@happyvertical/ai`, HTTP — never SmrtObject/SmrtCollection/agents/business logic);
 correct naming (`*.test.ts` unit, `*.spec.ts` integration, `*.optional.test.ts`
@@ -247,7 +254,7 @@ checks in hooks/CI — see AGENTS.md):
   off → warn → error, package by package, until the blanket override is deleted.
 - **Design tokens** → add a Biome (root) lint rule banning raw color literals in
   `.svelte`/`.css`, wired into root Biome + lefthook + CI (#1373).
-- **Coverage** → HARD floor: any package touched by a PR must be ≥ its tier floor (T1 80 / T2 70 / T3 50) to merge — no grandfathering. Enforced by the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
+- **Coverage** → HARD floor: a package with an active floor must meet its effective floor when a PR touches covered source. Enforced by the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
 - **Secret scanning** → gitleaks in lefthook pre-commit + CI; blocks committed credentials.
 - **Dependency risk** → `pnpm audit` / osv-scanner as a CI check for known-vuln deps.
 - **Security/correctness lint** → the Biome `security` group (`noGlobalEval`,
