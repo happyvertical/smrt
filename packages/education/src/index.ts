@@ -385,6 +385,12 @@ export {
 export * from './lesson-work-contracts.js';
 export * from './lesson-work-models.js';
 export { LessonWorkService } from './lesson-work-service.js';
+export * from './progression-editorial-contracts.js';
+export {
+  EditorialProgressionMapping,
+  EditorialProgressionRevision,
+} from './progression-editorial-models.js';
+export { ProgressionEditorialService } from './progression-editorial-service.js';
 export type { QuestionAuthoringServiceOptions } from './question-authoring-service.js';
 export { QuestionAuthoringService } from './question-authoring-service.js';
 export {

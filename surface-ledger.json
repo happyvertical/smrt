@@ -6304,6 +6304,27 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-education:EditorialProgressionMapping",
+    "issue": 6542,
+    "nearest": [
+      "@happyvertical/smrt-education:EditorialProgressionRevision",
+      "@happyvertical/smrt-education:LearningObjectiveRevision"
+    ],
+    "reason": "A closed editorial history of regional mappings pins a progression revision, jurisdiction, source, period and optional edition without editing competencies or learner evidence."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-education:EditorialProgressionRevision",
+    "issue": 6542,
+    "nearest": [
+      "@happyvertical/smrt-education:Curriculum",
+      "@happyvertical/smrt-education:CourseRevision",
+      "@happyvertical/smrt-education:LearningObjectiveRevision"
+    ],
+    "reason": "Independent subject progression snapshots own graph edges, canonical lesson order and edition pins. Curricula and courses own learner planning and assignments, and learning objective revisions own individual objective wording."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-education:Enrollment",
     "grandfathered": true
   },
