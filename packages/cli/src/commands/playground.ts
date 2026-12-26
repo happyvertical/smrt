@@ -206,7 +206,7 @@ async function listDiscoveredPlaygrounds(projectRoot: string) {
 
       for (const candidateTarget of candidateTargets) {
         try {
-          modules = await importPlaygroundModule(candidateTarget);
+          modules = await importPlaygroundModule(candidateTarget, projectRoot);
           if (modules.length > 0) {
             break;
           }
