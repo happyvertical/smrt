@@ -21,15 +21,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "inputSchema": {
         "$defs": {
           "field_0": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
           },
-          "field_2": {
+          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
@@ -38,18 +34,12 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "body": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
-        "required": [
-          "tenantId"
-        ],
         "type": "object"
       },
       "name": "note_create",
@@ -236,15 +226,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "inputSchema": {
         "$defs": {
           "field_0": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
           },
-          "field_2": {
+          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
@@ -253,18 +239,15 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "body": {
-            "$ref": "#/$defs/field_2"
+            "$ref": "#/$defs/field_1"
           },
           "id": {
             "description": "ID of the object to update",
             "format": "uuid",
             "type": "string"
           },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
-          },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [
@@ -352,37 +335,20 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
           "field_1": {
             "description": "text field",
             "type": "string"
-          },
-          "field_2": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_3": {
-            "default": 0,
-            "description": "integer field",
-            "type": "integer"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
-          "priority": {
-            "$ref": "#/$defs/field_3"
-          },
           "status": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [
-          "tenantId",
           "title",
-          "status",
-          "priority"
+          "status"
         ],
         "type": "object"
       },
@@ -625,15 +591,6 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
           "field_1": {
             "description": "text field",
             "type": "string"
-          },
-          "field_2": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_3": {
-            "default": 0,
-            "description": "integer field",
-            "type": "integer"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -643,17 +600,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
             "format": "uuid",
             "type": "string"
           },
-          "priority": {
-            "$ref": "#/$defs/field_3"
-          },
           "status": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [
@@ -1381,15 +1332,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "inputSchema": {
         "$defs": {
           "field_0": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
           },
-          "field_2": {
+          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
@@ -1398,18 +1345,12 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "body": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
-        "required": [
-          "tenantId"
-        ],
         "type": "object"
       },
       "name": "note_create",
@@ -1568,15 +1509,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
       "inputSchema": {
         "$defs": {
           "field_0": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
           },
-          "field_2": {
+          "field_1": {
             "default": "",
             "description": "text field",
             "type": "string"
@@ -1585,18 +1522,15 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
           "body": {
-            "$ref": "#/$defs/field_2"
+            "$ref": "#/$defs/field_1"
           },
           "id": {
             "description": "ID of the object to update",
             "format": "uuid",
             "type": "string"
           },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
-          },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [
@@ -1670,37 +1604,20 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
           "field_1": {
             "description": "text field",
             "type": "string"
-          },
-          "field_2": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_3": {
-            "default": 0,
-            "description": "integer field",
-            "type": "integer"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
-          "priority": {
-            "$ref": "#/$defs/field_3"
-          },
           "status": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [
-          "tenantId",
           "title",
-          "status",
-          "priority"
+          "status"
         ],
         "type": "object"
       },
@@ -1908,15 +1825,6 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
           "field_1": {
             "description": "text field",
             "type": "string"
-          },
-          "field_2": {
-            "description": "text field",
-            "type": "string"
-          },
-          "field_3": {
-            "default": 0,
-            "description": "integer field",
-            "type": "integer"
           }
         },
         "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1926,17 +1834,11 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
             "format": "uuid",
             "type": "string"
           },
-          "priority": {
-            "$ref": "#/$defs/field_3"
-          },
           "status": {
-            "$ref": "#/$defs/field_2"
-          },
-          "tenantId": {
-            "$ref": "#/$defs/field_0"
+            "$ref": "#/$defs/field_1"
           },
           "title": {
-            "$ref": "#/$defs/field_1"
+            "$ref": "#/$defs/field_0"
           }
         },
         "required": [

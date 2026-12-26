@@ -116,6 +116,7 @@ export class InvoiceLineItem extends SmrtObject {
       'Frozen source basis used to cap and reproduce an issued credit line.',
     descriptionKey:
       'commerce.fields.invoicelineitem.creditcalculationbasisjson.description',
+    ui: { hidden: true },
   })
   creditCalculationBasisJson = '';
 
@@ -219,10 +220,13 @@ export class InvoiceLineItem extends SmrtObject {
   @foreignKey('TaxCode', { nullable: true })
   taxCodeId: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxCodeCode: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxCodeName: string | null = null;
 
+  @field({ ui: { hidden: true } })
   taxComponentsJson: string | null = null;
 
   get taxComponents(): InvoiceTaxComponentSnapshot[] {
@@ -254,6 +258,7 @@ export class InvoiceLineItem extends SmrtObject {
   taxAmount = 0;
 
   /** Stable document snapshot identity; ordinary lifecycle saves do not change it. */
+  @field({ ui: { hidden: true } })
   moneySnapshotId = '';
 
   /**

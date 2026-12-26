@@ -46,6 +46,7 @@ export type MoneyValidationCode =
   | 'TAX_CODE_SCOPE'
   | 'UNSAFE_MONEY'
   | 'FROZEN_DOCUMENT'
+  | 'ILLEGAL_STATUS_CHANGE'
   | 'CURRENCY_MISMATCH'
   | 'ACCOUNTING_SYNC_IN_PROGRESS'
   | 'ACCOUNTING_SYNC_RECONCILIATION_REQUIRED'
@@ -58,15 +59,31 @@ export class MoneyValidationError extends Error {
   override readonly name = 'MoneyValidationError';
   /** Explicit marker consumed by public transports that preserve typed errors. */
   readonly publicMessage: string;
+  /** A refusal of this request, never a server fault: transports show why. */
+  readonly status: 400 | 409;
 
   constructor(
     readonly code: MoneyValidationCode,
     message: string,
+    publicMessage: string = message,
   ) {
     super(message);
-    this.publicMessage = message;
+    this.publicMessage = publicMessage;
+    this.status = STATE_CONFLICTS.has(code) ? 409 : 400;
   }
 }
+
+/** The input is fine, but not for the state the document is in. */
+const STATE_CONFLICTS: ReadonlySet<MoneyValidationCode> = new Set([
+  'FROZEN_DOCUMENT',
+  'ILLEGAL_STATUS_CHANGE',
+  'ACCOUNTING_SYNC_IN_PROGRESS',
+  'ACCOUNTING_SYNC_RECONCILIATION_REQUIRED',
+]);
+
+/** What a person is told when a document that left draft is changed. */
+export const FROZEN_DOCUMENT_MESSAGE =
+  'This is no longer a draft, so its amounts and details cannot be changed. Make a new one instead.';
 
 export interface TaxComponentInput {
   taxComponentId: string;

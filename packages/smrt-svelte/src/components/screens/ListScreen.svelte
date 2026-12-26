@@ -27,6 +27,7 @@ import {
 import { screenPresentationValue } from './record-presentation.js';
 import { useScreenReferenceLabels } from './reference-labels.svelte.js';
 import { screenReferenceId } from './references.js';
+import { recordCurrencyCode } from './roles.js';
 import type {
   ListScreenProps,
   ScreenCollectionDefinition,
@@ -114,6 +115,11 @@ const formatContext = $derived({
 
 const displayRows = $derived<DisplayRow[]>(
   rows.map((row) => {
+    // Rows can be in different currencies; the screen's is only the fallback.
+    const rowContext = {
+      ...formatContext,
+      currency: recordCurrencyCode(definition, row) ?? currency,
+    };
     const display: DisplayRow = { __raw: row };
     for (const field of fields) {
       const id = screenReferenceId(row[field.name]);
@@ -133,7 +139,7 @@ const displayRows = $derived<DisplayRow[]>(
                   ? recordPresentations[String(row[idField])]
                   : undefined,
               ),
-              formatContext,
+              rowContext,
             );
     }
     return display;

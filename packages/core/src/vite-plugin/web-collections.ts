@@ -25,6 +25,10 @@
 import { createHash } from 'node:crypto';
 import { parseRecipeExportRef } from '../cookbook/export-ref.js';
 import {
+  apiWritableAllowlist,
+  isProtectedField,
+} from '../field-write-policy.js';
+import {
   type ApiMethodExposure,
   CRUD_OPERATIONS,
   createManifestClassNamePredicate,
@@ -358,11 +362,13 @@ export interface WebFieldDefinition {
   writeThrough?: string;
   type: WebFieldType;
   required?: boolean;
-  /** Computed public value, excluded from edit forms and write schemas. */
+  /** The server refuses writes to it; edit forms and write schemas omit it. */
   readonly?: boolean;
   /** Whether the public field contract explicitly permits `null`. */
   nullable?: boolean;
   default?: unknown;
+  /** The closed set of values a text or number field may hold (#3957). */
+  enum?: Array<string | number>;
   /**
    * The developer-authored `@field({ description })` (#2046) — the same text
    * that feeds OpenAPI and MCP schemas, now available to browser UIs as the
@@ -1276,9 +1282,14 @@ function buildWebFieldDefinitionsWithHelpOwner(
   helpOwner: string | undefined,
 ): Record<string, WebFieldDefinition> {
   const fields: Record<string, WebFieldDefinition> = {};
+  const allowlist = apiWritableAllowlist(obj.decoratorConfig?.api);
+  const allowlists = allowlist ? [allowlist] : [];
   for (const [name, field] of Object.entries(obj.writeThroughFields ?? {})) {
     fields[name] = {
       type: field.type as WebFieldType,
+      ...(isProtectedField(name, allowlists, undefined)
+        ? { readonly: true }
+        : {}),
       writeThrough: Object.entries(
         obj.decoratorConfig?.writeThrough ?? {},
       ).find(
@@ -1308,12 +1319,15 @@ function buildWebFieldDefinitionsWithHelpOwner(
       // Safe: the three skips above are exactly the types WebFieldType excludes.
       type: field.type as WebFieldType,
       ...(field.required !== undefined ? { required: field.required } : {}),
+      // The server refuses these keys, so no form may offer or send them.
       ...(field.generated !== undefined ||
-      (field._meta?.generated && field._meta.generated !== true)
+      (field._meta?.generated && field._meta.generated !== true) ||
+      isProtectedField(fieldName, allowlists, field)
         ? { readonly: true }
         : {}),
       ...(field._meta?.nullable === true ? { nullable: true } : {}),
       ...(field.default !== undefined ? { default: field.default } : {}),
+      ...readChoices(field),
       ...(description !== undefined ? { description } : {}),
       ...readFieldPresentationKeys(
         field,
@@ -1328,6 +1342,20 @@ function buildWebFieldDefinitionsWithHelpOwner(
     fields.displayLabel = { type: 'text', readonly: true, ui: { basic: true } };
   }
   return fields;
+}
+
+/** A field's choices in its own type, from build-time or runtime metadata. */
+function readChoices(field: FieldDefinition): Pick<WebFieldDefinition, 'enum'> {
+  const literal =
+    field.type === 'text'
+      ? 'string'
+      : field.type === 'integer' || field.type === 'decimal'
+        ? 'number'
+        : undefined;
+  const values = readFieldEnum(field);
+  return values?.every((value) => typeof value === literal)
+    ? { enum: [...values] }
+    : {};
 }
 
 /** Preserve explicit metadata; create only guarded qualified schema-default hints. */
@@ -1455,6 +1483,7 @@ function sanitizeFieldUIHints(value: unknown): FieldUIHints | undefined {
       ? { order: raw.order }
       : {}),
     ...(typeof raw.locked === 'boolean' ? { locked: raw.locked } : {}),
+    ...(typeof raw.hidden === 'boolean' ? { hidden: raw.hidden } : {}),
     ...(isFieldUIWidget(raw.widget) ? { widget: raw.widget } : {}),
     ...(isFieldUIFormat(raw.format) ? { format: raw.format } : {}),
   };
