@@ -50,9 +50,9 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 At the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529),
-the inventory covers 99 packages. Of these, 55 have enforced line floors, including
+the inventory covers 100 packages. Of these, 55 have enforced line floors, including
 interim floors for Affiliates (12%) and Voice (11%). Another 27 have assigned tiers
-and are awaiting floor activation. Nine use alternate verification, five are T4,
+and are awaiting floor activation. Ten use alternate verification, five are T4,
 two retain line-gate exemptions, and one retains the Types waiver.
 
 - **Enforced** packages use their tier floor or a measured interim floor. The

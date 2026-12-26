@@ -422,6 +422,13 @@
     "verification": "Run validate:ios:native for the framework build, XcodeGen, iOS simulator build and XCTest in mobile.yml."
   },
   {
+    "path": "packages/smrt-ios-cloud-session",
+    "status": "alternate",
+    "private": true,
+    "rationale": "The private workspace provides a native SwiftPM library for persistent iOS WebKit sessions and browser returns.",
+    "verification": "Run swift test at the repository root for the native XCTests. Build and run the iOS simulator WKWebView fixture as documented in the package's Fixture/README.md."
+  },
+  {
     "path": "packages/smrt-manual",
     "status": "pending",
     "tier": "T3",

@@ -88,10 +88,22 @@ test('the CLI validates nested hosts, package-only additions and stale policy br
   assert.match(merged.stderr, /New pending coverage dispositions are not allowed: packages\/customer-service/);
   git('update-ref', 'HEAD', prHead);
 
-  addPackage('packages/new-package', 'new-package', false);
+  const nativePackage = {
+    path: 'packages/new-package',
+    status: 'alternate',
+    private: true,
+    rationale: 'Private SwiftPM library.',
+    verification: 'Run XCTest and the iOS simulator fixture.',
+  };
+  addPackage(nativePackage.path, 'new-package', true);
   const missing = run();
   assert.equal(missing.status, 1, missing.stderr);
   assert.match(missing.stderr, /Missing coverage disposition: packages\/new-package/);
+
+  writeFileSync(policyFile, JSON.stringify([parent, host, pending, nativePackage]));
+  const documented = run();
+  assert.equal(documented.status, 0, documented.stderr);
+  assert.match(documented.stdout, /accounts for 4 workspaces/);
 
   rmSync(join(repo, host.path), { recursive: true });
   const stale = run();
