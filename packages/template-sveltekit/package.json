@@ -124,7 +124,7 @@
     "@happyvertical/smrt-users": "workspace:*",
     "@sveltejs/kit": "^3.4.1",
     "svelte": "^5.57.1",
-    "@happyvertical/sql": ">=0.89.12",
+    "@happyvertical/sql": "catalog:",
     "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*"
@@ -171,7 +171,7 @@
     "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/smrt-web": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*",
-    "@happyvertical/sql": "^0.89.12",
+    "@happyvertical/sql": "catalog:",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@playwright/test": "^1.63.0",

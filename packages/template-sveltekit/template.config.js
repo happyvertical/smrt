@@ -43,7 +43,7 @@ export default {
     '@happyvertical/smrt-ui': '^0.80.12',
     '@happyvertical/smrt-users': '^0.80.12',
     '@happyvertical/smrt-web': '^0.80.12',
-    '@happyvertical/sql': '0.124.3',
+    '@happyvertical/sql': '^0.126.5',
     '@modelcontextprotocol/server': '^2.3.1',
   },
 
