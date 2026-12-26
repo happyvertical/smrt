@@ -40,6 +40,7 @@ const NON_TYPESCRIPT_PACKAGES = new Set([
   'smrt-android',
   'smrt-android-host',
   'smrt-ios',
+  'smrt-ios-cloud-session',
   'smrt-capacitor-session',
 ]);
 
