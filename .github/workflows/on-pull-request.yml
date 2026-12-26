@@ -295,7 +295,12 @@ jobs:
           persist-credentials: false
 
       - name: Run standards check
-        run: node scripts/check-standards.mjs
+        env:
+          # Workspace discovery must use the trusted validator's pnpm.
+          PNPM_CONFIG_PM_ON_FAIL: ignore
+        run: |
+          test "$(pnpm --version)" = "11.13.1"
+          node scripts/check-standards.mjs
 
       # #2287: the root `check:standards` script chains check-standards.mjs and
       # check-readmes.mjs, but this job only ever invoked the first script
