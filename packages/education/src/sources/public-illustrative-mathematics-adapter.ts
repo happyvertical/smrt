@@ -165,7 +165,9 @@ async function readBody(response: Response, cap: number): Promise<Uint8Array> {
 }
 async function sha256(bytes: Uint8Array): Promise<string> {
   return [
-    ...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', bytes)),
+    ...new Uint8Array(
+      await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes)),
+    ),
   ]
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
