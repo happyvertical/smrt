@@ -40,6 +40,49 @@ parent changes a non-null controlled selection to `null`, the host restores its
 default module and entry. This keeps reactive route state aligned in both
 directions without remounting the host.
 
+### Phone-width preview
+
+A 375 px wrapper does not exercise `@media` rules, so the phone preview is an
+`<iframe>` with its own viewport. The host does not own URLs; the embedding app
+supplies the address and renders the preview-only document there.
+
+| Prop | Effect |
+| --- | --- |
+| `previewFrameHref({ qualifiedId, mode })` | Returns the frame address. Adds a "Full width" / "Phone (375 px)" control to the preview. |
+| `previewOnly` | Renders only the preview of `selectedEntryId`. |
+| `previewMode` | Mode shown when `previewOnly` is set; an unoffered value falls back to the entry's first mode. |
+
+```svelte
+<script lang="ts">
+import { onMount } from 'svelte';
+
+// Read after mount: `location` does not exist during SSR or prerendering.
+let query = $state(new URLSearchParams());
+onMount(() => {
+  query = new URLSearchParams(window.location.search);
+});
+</script>
+
+<PlaygroundHost
+  modules={playgroundModules}
+  selectedEntryId={query.get('entry')}
+  previewOnly={query.has('preview')}
+  previewMode={query.get('mode')}
+  previewFrameHref={({ qualifiedId, mode }) =>
+    `?${new URLSearchParams({ preview: '1', entry: qualifiedId, mode })}`}
+/>
+```
+
+The frame carries the entry and mode through the address. Theme preset, colour
+scheme, palette and density reach it only through what the frame's own theme
+provider loads: the host's provider saves them to `localStorage`, which a
+same-origin frame reads, and the host reloads the frame when they change. An
+app-supplied provider that does not persist, a cross-origin address, the
+caller's locale and any in-preview state are not carried over.
+
+Routes made by an earlier `smrt playground init` keep working without the
+control; rerun it with `--force` or copy the props above to add it.
+
 ## Relationship To `smrt playground`
 
 The `smrt playground` CLI commands are the public entry point.
