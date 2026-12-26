@@ -7,12 +7,17 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { createServer } from 'vite';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import {
   discoverInstalledPlaygrounds,
   discoverPlaygroundTargets,
   importPlaygroundModule,
 } from '../discovery.js';
+import {
+  smrtPlaygroundVitePlugin,
+  VIRTUAL_PLAYGROUND_MODULE_ID,
+} from '../vite.js';
 
 let root: string;
 
@@ -140,6 +145,47 @@ it('loads the consumer-specific ESM export through an array of export targets', 
     expect(
       await importPlaygroundModule(`${name}/playground`, projectRoot),
     ).toMatchObject([{ packageName: name, entries: [{ id: consumer }] }]);
+  }
+});
+
+it('keeps the Vite registry usable when a dependency has no export for an environment', async () => {
+  writeFixture(
+    'package.json',
+    JSON.stringify({ dependencies: { 'browser-ui': '*', 'require-ui': '*' } }),
+  );
+  installFixture(
+    'browser-ui',
+    { './playground': { browser: './preview.mjs' } },
+    {
+      'preview.mjs': `export default { packageName: 'browser-ui', entries: [] };`,
+    },
+  );
+  installFixture('require-ui', {
+    './playground': { require: './preview.cjs' },
+  });
+  writeFixture(
+    'src/playground.ts',
+    `export default { packageName: 'local-app', entries: [] };`,
+  );
+
+  const server = await createServer({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [smrtPlaygroundVitePlugin()],
+    server: { middlewareMode: true, hmr: false },
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    const client = await server.transformRequest(VIRTUAL_PLAYGROUND_MODULE_ID);
+    expect(client?.code).toContain('browser-ui');
+    expect(client?.code).not.toContain('require-ui');
+    const ssr = await server.ssrLoadModule(VIRTUAL_PLAYGROUND_MODULE_ID);
+    expect(ssr.playgroundModules).toEqual([
+      { packageName: 'local-app', entries: [] },
+    ]);
+  } finally {
+    await server.close();
   }
 });
 

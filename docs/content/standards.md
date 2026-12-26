@@ -555,6 +555,9 @@ under `./manifest`. To make recipes discoverable by Cookbook, export a packaged
 JSON manifest containing `recipes` under `./manifest`, even if the package
 owns no models. For example, `@happyvertical/smrt-inventory` exports
 `./dist/manifest.json`, which contains the `inventory.stock` recipe.
+Cookbook's installed-package scan covers `@happyvertical/smrt-*`. For an
+installed package outside that naming convention, pass the package directory
+or its JSON manifest to Cookbook with `--manifests`.
 
 ### Rules
 
