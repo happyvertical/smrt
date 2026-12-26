@@ -10,6 +10,13 @@ Follow the [official SvelteKit 3 migration guide](https://svelte.dev/docs/kit/mi
 for application-specific breaking changes. `npx sv migrate sveltekit-3` can
 perform many of the upstream transformations; review its diff before building.
 
+> **Breaking peer dependency bump (`0.62.x`/`0.70.x` → `0.80.x`):**
+> `@happyvertical/smrt-app-runtime` bumped its optional `@sveltejs/kit` peer
+> dependency from `^2.20.0` to `^3.4.1` (verified by `pnpm test:kit-peer`).
+> Applications upgrading from `0.62.x` or `0.70.x` to `0.80.x` that use the
+> SvelteKit runtime integration must migrate to SvelteKit 3 (`^3.4.1`) before
+> updating `@happyvertical/smrt-app-runtime`.
+
 ## Move configuration to Vite
 
 Upgrade `@sveltejs/kit` to `^3.4.1` and choose a compatible adapter:

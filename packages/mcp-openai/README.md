@@ -5,6 +5,8 @@ import this package. The `./client` entry is browser-only and depends on the
 portable `@happyvertical/smrt-mcp-apps` bridge; the root entry composes existing
 app-MCP workflows without creating another server or authorization policy.
 
+> **Status: Preview — no actual OpenAI host compatibility is claimed yet.** M8 (supported-host acceptance) remains open, and files/forms support is planned separately under M6. See [Validation and evidence](#validation-and-evidence) below.
+
 ## Contract and scope
 
 This package implements the navigation/settings and context/messages/mentions children of [#3202](https://github.com/happyvertical/smrt/issues/3202)
