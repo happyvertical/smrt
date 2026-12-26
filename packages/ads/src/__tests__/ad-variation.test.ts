@@ -5,7 +5,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type AdDeliveryTier,
   AdDeliveryTierCollection,
@@ -180,19 +180,16 @@ describe('AdVariation', () => {
         'Weight 2': 0,
       };
 
-      // Run selections (reduced from 1000 to 100 for CI performance)
-      for (let i = 0; i < 100; i++) {
+      using random = vi.spyOn(Math, 'random');
+      for (let i = 0; i < 99; i++) {
+        random.mockReturnValue((i + 0.5) / 99);
         const selected = await variations.selectByWeight(group.id);
         if (selected) {
           counts[selected.name]++;
         }
       }
 
-      // Weight 2 should be selected roughly 2x as often as Weight 1
-      // With only 100 samples, variance is high — use wide bounds
-      const ratio = counts['Weight 2'] / counts['Weight 1'];
-      expect(ratio).toBeGreaterThan(1.0);
-      expect(ratio).toBeLessThan(4.0);
+      expect(counts).toEqual({ 'Weight 1': 33, 'Weight 2': 66 });
     });
   });
 
