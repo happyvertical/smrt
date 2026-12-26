@@ -59,11 +59,15 @@ POST /api/products`,
       'Progressive SvelteKit forms and reactive TanStack DB-backed collections stay aligned with server rules.',
     language: 'svelte',
     code: `<script lang="ts">
+  import { enhance } from '$app/forms';
   import { Form } from '@happyvertical/smrt-svelte/forms';
+  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 </script>
 
-<Form method="POST" action="?/create" enhance>
-  <input name="name" required />
+<Form method="POST" action="?/create" enhance={enhance}>
+  <FormGroup label="Product name" id="name">
+    <Input name="name" required />
+  </FormGroup>
   <button type="submit">Save product</button>
 </Form>`,
   },
@@ -73,9 +77,15 @@ POST /api/products`,
     summary:
       'Browser agents stage edits into ControlInteractionRegistry; people review and apply them explicitly.',
     language: 'svelte',
-    code: `<Form webmcp formId="product-editor">
-  <input name="name" bind:value={name} />
-  <StagedControlReview />
+    code: `<script lang="ts">
+  import { Form } from '@happyvertical/smrt-svelte/forms';
+  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
+</script>
+
+<Form webmcp formId="product-editor">
+  <FormGroup label="Product name" id="name">
+    <Input name="name" bind:value={name} />
+  </FormGroup>
 </Form>`,
   },
   {
@@ -84,12 +94,15 @@ POST /api/products`,
     summary:
       'Mount a stateless Streamable HTTP MCP server bound to verified session principals and explicit model allowlists.',
     language: 'typescript',
-    code: `import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp';
+    code: `import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
+import { Product } from '$lib/objects/Product.js';
+import { runtime } from '$lib/server/smrt.js';
 
 export const POST = mountMcpAppRoute({
   runtime,
-  models: ['Product'],
-  requiredScopes: ['products:read'],
+  models: [Product],
+  requiredScopes: ['products.read'],
+  effects: ['read'],
 });`,
   },
   {
