@@ -2114,7 +2114,7 @@ export class CLIGenerator {
     }
     console.log();
 
-    console.log('Gnode Commands:');
+    console.log('App Scaffolding:');
     for (const command of Object.values(gnodeCommands)) {
       this.showCommandHelp(command);
     }

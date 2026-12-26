@@ -3100,9 +3100,6 @@ importers:
       '@happyvertical/smrt-fields':
         specifier: workspace:*
         version: link:../fields
-      '@happyvertical/smrt-gnode':
-        specifier: workspace:*
-        version: link:../gnode
       '@happyvertical/smrt-human-resources':
         specifier: workspace:*
         version: link:../human-resources

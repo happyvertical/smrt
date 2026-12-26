@@ -1,6 +1,6 @@
 # @happyvertical/smrt-gnode
 
-> **Status: Experimental — stubs only.** Federation, peer discovery, and WebFinger exchange are **not implemented** in `@happyvertical/smrt-gnode`. All current methods are placeholder stubs returning empty arrays (`[]`) or `null`.
+> **Status: `Internal` (`private: true`) — stubs only.** Federation, peer discovery, and WebFinger exchange are **not implemented** in `@happyvertical/smrt-gnode`, and the package is not published to npm. All current methods are placeholder stubs returning empty arrays (`[]`) or `null`. Use `smrt app:create` in `@happyvertical/smrt-cli` for application scaffolding (`smrt gnode create` is a deprecated alias).
 
 smrt federation library placeholder for federated local knowledge bases (gnodes).
 
@@ -26,7 +26,7 @@ Do not rely on `@happyvertical/smrt-gnode` for peer discovery, WebFinger resolut
 
 ## Documentation
 
-See the [smrt-gnode README](./packages/gnode.md) for the current package reference.
+See [packages/gnode/README.md](https://github.com/happyvertical/smrt/blob/main/packages/gnode/README.md) for the internal package stub reference.
 
 ## Related Packages
 

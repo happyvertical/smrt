@@ -70,150 +70,201 @@ function mcpAppsPluginName(packageName: string) {
   return packageName.split('/').at(-1) ?? packageName;
 }
 
+function createProjectCommandOptions() {
+  return {
+    template: {
+      type: 'string' as const,
+      description: 'Template to use (npm package, git repo, or local path)',
+      default: 'sveltekit',
+    },
+    'output-dir': {
+      type: 'string' as const,
+      description: 'Output directory (defaults to ./<name>)',
+    },
+    // Site-specific options for placeholder substitution
+    location: {
+      type: 'string' as const,
+      description: 'Site location name (e.g., "Bentley, AB")',
+    },
+    lat: {
+      type: 'string' as const,
+      description: 'Latitude coordinate for weather/geo features',
+    },
+    lon: {
+      type: 'string' as const,
+      description: 'Longitude coordinate for weather/geo features',
+    },
+    timezone: {
+      type: 'string' as const,
+      description: 'IANA timezone (e.g., "America/Edmonton")',
+      default: 'America/Edmonton',
+    },
+    'mcp-apps': {
+      type: 'boolean' as const,
+      description:
+        'Add opt-in portable MCP Apps plugin metadata under mcp-apps/',
+    },
+  };
+}
+
+async function runCreateProject(
+  args: string[],
+  options: GnodeCreateOptions,
+  commandLabel: 'app:create' | 'gnode create',
+  errorNoun: 'app' | 'gnode',
+): Promise<void> {
+  if (commandLabel === 'gnode create') {
+    console.warn(
+      '⚠️  "smrt gnode create" is deprecated. Use "smrt app:create" instead.',
+    );
+  }
+  const name = args[0];
+  if (!name) {
+    throw new Error(`Project name is required: smrt ${commandLabel} <name>`);
+  }
+
+  const outputDir = options.outputDir || `./${name}`;
+  const templateName = options.template || 'sveltekit';
+  const mcpApps = options.mcpApps || options['mcp-apps'];
+  const projectName = projectIdentity(name, outputDir);
+  if (mcpApps) assertMcpAppsPluginName(mcpAppsPluginName(projectName));
+
+  // Build site options if any site-related flags were provided
+  const siteOptions =
+    options.location || options.lat || options.lon
+      ? {
+          location: options.location,
+          latitude: options.lat ? Number(options.lat) : undefined,
+          longitude: options.lon ? Number(options.lon) : undefined,
+          timezone: options.timezone,
+        }
+      : undefined;
+
+  let gitConfig: TemplateConfig | undefined;
+  try {
+    // Resolve template source
+    console.log(`🔍 Resolving template: ${templateName}...`);
+    const source = await resolveTemplate(templateName);
+    console.log(`✓ Found template: ${source.type}:${source.location}\n`);
+
+    // Load template configuration
+    const config = await loadTemplate(source);
+    if (source.type === 'git') gitConfig = config;
+
+    // Generate project
+    await generate(source, config, {
+      name: projectName,
+      template: templateName,
+      outputDir,
+      site: siteOptions,
+    });
+
+    if (mcpApps || config.name === 'sveltekit')
+      configureMcpAppsConsumerRegistry(outputDir);
+    if (mcpApps) {
+      addMcpAppsRuntime(
+        source.type === 'git' ? getGitTemplateDir(config) : source.resolved,
+        outputDir,
+      );
+      scaffoldMcpAppsPackage(
+        `${outputDir}/mcp-apps`,
+        mcpAppsPluginName(projectName),
+      );
+      console.log(
+        '✓ Added MCP Apps metadata and the canonical @happyvertical package registry. Configure the authorized v2 MCP endpoint before deployment.',
+      );
+    }
+  } catch (error) {
+    throw new Error(
+      `Failed to create ${errorNoun}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      { cause: error },
+    );
+  } finally {
+    if (gitConfig) await cleanupGitTemplate(gitConfig);
+  }
+}
+
+async function runListTemplates(
+  commandLabel: 'app:list-templates' | 'gnode list-templates',
+): Promise<void> {
+  if (commandLabel === 'gnode list-templates') {
+    console.warn(
+      '⚠️  "smrt gnode list-templates" is deprecated. Use "smrt app:list-templates" instead.',
+    );
+  }
+  const createCmd =
+    commandLabel === 'gnode list-templates' ? 'gnode create' : 'app:create';
+  console.log('📦 Discovering installed templates...\n');
+
+  const templates = await discoverInstalledTemplates();
+
+  if (templates.length === 0) {
+    console.log('No templates found in node_modules.');
+    console.log('\nTo use a template, install a package that provides one:');
+    console.log('  npm install @happyvertical/praeco');
+    console.log('\nOr use a git repository:');
+    console.log(`  smrt ${createCmd} my-town --template=github:user/repo`);
+    return;
+  }
+
+  console.log('Available templates:\n');
+
+  for (const t of templates) {
+    console.log(`  ${t.name}`);
+    console.log(`    ${t.config.description}`);
+    console.log(`    Source: ${t.source}`);
+    console.log(`    Framework: ${t.config.framework || 'unknown'}`);
+    console.log();
+  }
+
+  console.log(`Found ${templates.length} template(s)\n`);
+  console.log('Usage:');
+  console.log(`  smrt ${createCmd} <name> --template=<template-name>`);
+  console.log(`  smrt ${createCmd} my-town --template=sveltekit`);
+}
+
 /**
- * Gnode commands for CLI
+ * App scaffolding commands (`app:create`, `app:list-templates`) and deprecated
+ * `gnode` aliases kept for 0.x compatibility (#6533).
  */
 export const gnodeCommands: Record<string, CLICommand> = {
+  'app:create': {
+    name: 'app:create',
+    description: 'Create a new smrt application from a template',
+    args: ['name'],
+    options: createProjectCommandOptions(),
+    handler: async (args: string[], options: GnodeCreateOptions) => {
+      await runCreateProject(args, options, 'app:create', 'app');
+    },
+  },
+
+  'app:list-templates': {
+    name: 'app:list-templates',
+    description: 'List available smrt application templates',
+    aliases: ['app:ls'],
+    handler: async (_args: string[], _options: Record<string, unknown>) => {
+      await runListTemplates('app:list-templates');
+    },
+  },
+
   'gnode create': {
     name: 'gnode create',
-    description: 'Create a new gnode from template',
+    description:
+      '[DEPRECATED] Use "smrt app:create" instead. Create a new gnode from template',
     args: ['name'],
-    options: {
-      template: {
-        type: 'string',
-        description: 'Template to use (npm package, git repo, or local path)',
-        default: 'sveltekit',
-      },
-      'output-dir': {
-        type: 'string',
-        description: 'Output directory (defaults to ./<name>)',
-      },
-      // Site-specific options for placeholder substitution
-      location: {
-        type: 'string',
-        description: 'Site location name (e.g., "Bentley, AB")',
-      },
-      lat: {
-        type: 'string',
-        description: 'Latitude coordinate for weather/geo features',
-      },
-      lon: {
-        type: 'string',
-        description: 'Longitude coordinate for weather/geo features',
-      },
-      timezone: {
-        type: 'string',
-        description: 'IANA timezone (e.g., "America/Edmonton")',
-        default: 'America/Edmonton',
-      },
-      'mcp-apps': {
-        type: 'boolean',
-        description:
-          'Add opt-in portable MCP Apps plugin metadata under mcp-apps/',
-      },
-    },
+    options: createProjectCommandOptions(),
     handler: async (args: string[], options: GnodeCreateOptions) => {
-      const name = args[0];
-      if (!name) {
-        throw new Error('Project name is required: smrt gnode create <name>');
-      }
-
-      const outputDir = options.outputDir || `./${name}`;
-      const templateName = options.template || 'sveltekit';
-      const mcpApps = options.mcpApps || options['mcp-apps'];
-      const projectName = projectIdentity(name, outputDir);
-      if (mcpApps) assertMcpAppsPluginName(mcpAppsPluginName(projectName));
-
-      // Build site options if any site-related flags were provided
-      const siteOptions =
-        options.location || options.lat || options.lon
-          ? {
-              location: options.location,
-              latitude: options.lat ? Number(options.lat) : undefined,
-              longitude: options.lon ? Number(options.lon) : undefined,
-              timezone: options.timezone,
-            }
-          : undefined;
-
-      let gitConfig: TemplateConfig | undefined;
-      try {
-        // Resolve template source
-        console.log(`🔍 Resolving template: ${templateName}...`);
-        const source = await resolveTemplate(templateName);
-        console.log(`✓ Found template: ${source.type}:${source.location}\n`);
-
-        // Load template configuration
-        const config = await loadTemplate(source);
-        if (source.type === 'git') gitConfig = config;
-
-        // Generate project
-        await generate(source, config, {
-          name: projectName,
-          template: templateName,
-          outputDir,
-          site: siteOptions,
-        });
-
-        if (mcpApps || config.name === 'sveltekit')
-          configureMcpAppsConsumerRegistry(outputDir);
-        if (mcpApps) {
-          addMcpAppsRuntime(
-            source.type === 'git' ? getGitTemplateDir(config) : source.resolved,
-            outputDir,
-          );
-          scaffoldMcpAppsPackage(
-            `${outputDir}/mcp-apps`,
-            mcpAppsPluginName(projectName),
-          );
-          console.log(
-            '✓ Added MCP Apps metadata and the canonical @happyvertical package registry. Configure the authorized v2 MCP endpoint before deployment.',
-          );
-        }
-      } catch (error) {
-        throw new Error(
-          `Failed to create gnode: ${error instanceof Error ? error.message : 'Unknown error'}`,
-          { cause: error },
-        );
-      } finally {
-        if (gitConfig) await cleanupGitTemplate(gitConfig);
-      }
+      await runCreateProject(args, options, 'gnode create', 'gnode');
     },
   },
 
   'gnode list-templates': {
     name: 'gnode list-templates',
-    description: 'List available gnode templates',
+    description:
+      '[DEPRECATED] Use "smrt app:list-templates" instead. List available gnode templates',
     aliases: ['gnode ls'],
     handler: async (_args: string[], _options: Record<string, unknown>) => {
-      console.log('📦 Discovering installed templates...\n');
-
-      const templates = await discoverInstalledTemplates();
-
-      if (templates.length === 0) {
-        console.log('No templates found in node_modules.');
-        console.log(
-          '\nTo use a template, install a package that provides one:',
-        );
-        console.log('  npm install @happyvertical/praeco');
-        console.log('\nOr use a git repository:');
-        console.log('  smrt gnode create my-town --template=github:user/repo');
-        return;
-      }
-
-      console.log('Available templates:\n');
-
-      for (const t of templates) {
-        console.log(`  ${t.name}`);
-        console.log(`    ${t.config.description}`);
-        console.log(`    Source: ${t.source}`);
-        console.log(`    Framework: ${t.config.framework || 'unknown'}`);
-        console.log();
-      }
-
-      console.log(`Found ${templates.length} template(s)\n`);
-      console.log('Usage:');
-      console.log('  smrt gnode create <name> --template=<template-name>');
-      console.log('  smrt gnode create my-town --template=sveltekit');
+      await runListTemplates('gnode list-templates');
     },
   },
 };

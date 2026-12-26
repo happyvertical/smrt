@@ -42,6 +42,66 @@ describe('Gnode Commands', () => {
     vi.clearAllMocks();
   });
 
+  describe('app:create & app:list-templates', () => {
+    it('defines canonical app:create and app:list-templates commands', async () => {
+      const { gnodeCommands } = await import('./gnode.js');
+      const createCmd = gnodeCommands['app:create'];
+      const listCmd = gnodeCommands['app:list-templates'];
+
+      expect(createCmd).toBeDefined();
+      expect(createCmd.name).toBe('app:create');
+      expect(createCmd.description).toContain('application');
+      expect(createCmd.args).toEqual(['name']);
+
+      expect(listCmd).toBeDefined();
+      expect(listCmd.name).toBe('app:list-templates');
+      expect(listCmd.aliases).toContain('app:ls');
+    });
+
+    it('scaffolds an app via app:create without emitting gnode deprecation warning', async () => {
+      mockResolveTemplate.mockResolvedValue({
+        type: 'npm',
+        location: 'sveltekit',
+        resolved: '/node_modules/sveltekit',
+      });
+      mockLoadTemplate.mockResolvedValue({
+        name: 'sveltekit',
+        description: 'SvelteKit template',
+        dependencies: {},
+      });
+      mockGenerate.mockResolvedValue(undefined);
+
+      const { gnodeCommands } = await import('./gnode.js');
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await requireCommandHandler(gnodeCommands['app:create'])(['my-app'], {});
+
+      expect(mockGenerate).toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+      warnSpy.mockRestore();
+      logSpy.mockRestore();
+    });
+
+    it('emits deprecation warning when invoking legacy gnode aliases', async () => {
+      mockDiscoverInstalledTemplates.mockResolvedValue([]);
+      const { gnodeCommands } = await import('./gnode.js');
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await requireCommandHandler(gnodeCommands['gnode list-templates'])(
+        [],
+        {},
+      );
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('smrt app:list-templates'),
+      );
+      warnSpy.mockRestore();
+      logSpy.mockRestore();
+    });
+  });
+
   describe('gnode create', () => {
     it('should have correct command definition', async () => {
       const { gnodeCommands } = await import('./gnode.js');
