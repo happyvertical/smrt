@@ -1910,7 +1910,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.form.smrt_wordmark',
       locale: 'en',
-      template: 's-m-r-t',
+      template: 'smrt',
     },
     {
       key: 'ui.form.speak_all_fields',
@@ -5939,34 +5939,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.webmcp_ui.execute_data_surface_control',
       locale: 'en',
       template:
-        'Execute a bounded visible-state command on a mounted SMRT data surface.',
+        'Execute a bounded visible-state command on a mounted smrt data surface.',
     },
     {
       key: 'ui.webmcp_ui.execute_form_control',
       locale: 'en',
       template:
-        'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+        'Execute an allowed command on a mounted smrt form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
     },
     {
       key: 'ui.webmcp_ui.inspect_data_surface',
       locale: 'en',
-      template: 'Inspect one currently mounted SMRT data surface.',
+      template: 'Inspect one currently mounted smrt data surface.',
     },
     {
       key: 'ui.webmcp_ui.inspect_form_control',
       locale: 'en',
-      template: 'Inspect one currently mounted SMRT form control.',
+      template: 'Inspect one currently mounted smrt form control.',
     },
     {
       key: 'ui.webmcp_ui.list_data_surfaces',
       locale: 'en',
       template:
-        'List the data surfaces currently mounted in this SMRT Provider.',
+        'List the data surfaces currently mounted in this smrt Provider.',
     },
     {
       key: 'ui.webmcp_ui.list_form_controls',
       locale: 'en',
-      template: 'List the controls currently mounted in SMRT forms.',
+      template: 'List the controls currently mounted in smrt forms.',
     },
     {
       key: 'ui.workspace_account_menu.current_tenant',

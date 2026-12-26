@@ -127,7 +127,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'playground.host.title',
       locale: 'en',
-      template: 's-m-r-t playground',
+      template: 'smrt playground',
     },
     {
       key: 'playground.host.try_search',

@@ -119,12 +119,12 @@ describe('default Vite development UI', () => {
         expect(html).not.toContain('smrt:negotiated-development-ui');
         const title =
           locale === 'es'
-            ? 'Interfaz de desarrollo de SMRT'
-            : 'SMRT Development UI';
+            ? 'Interfaz de desarrollo de smrt'
+            : 'smrt Development UI';
         const loading =
           locale === 'es'
-            ? 'Cargando la interfaz de SMRT...'
-            : 'Loading SMRT UI...';
+            ? 'Cargando la interfaz de smrt...'
+            : 'Loading smrt UI...';
         expect(html).toContain(`<title>${title}</title>`);
         expect(html).toContain(`<div class="loading">${loading}</div>`);
       }
@@ -208,7 +208,7 @@ describe('default Vite development UI', () => {
         expect(html).toContain('<title>Página del proyecto</title>');
         expect(html).toContain('<h1>Interfaz del proyecto</h1>');
         expect(html).not.toContain('smrt:negotiated-development-ui');
-        expect(html).not.toContain('SMRT Development UI');
+        expect(html).not.toContain('smrt Development UI');
         expect(vary?.toLowerCase() ?? '').not.toContain('accept-language');
       }
     });
@@ -220,7 +220,7 @@ describe('default Vite development UI', () => {
       async (origin) => {
         for (const route of ['/', '/index.html']) {
           const response = await fetch(origin + route);
-          expect(await response.text()).not.toContain('SMRT Development UI');
+          expect(await response.text()).not.toContain('smrt Development UI');
         }
       },
       // SvelteKit's own plugin names; route generation stays off.

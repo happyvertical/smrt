@@ -1327,7 +1327,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.brand.application_title',
       locale: 'en',
-      template: 's-m-r-t app',
+      template: 'smrt app',
     },
     {
       key: 'app_shell.business_settings.confirmed',
