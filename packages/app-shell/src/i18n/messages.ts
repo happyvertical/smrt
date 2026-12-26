@@ -514,6 +514,7 @@ export const M = defineMessages({
   'app_shell.appearance.palette_green': 'Green',
   'app_shell.appearance.palette_orange': 'Orange',
   'app_shell.appearance.palette_rose': 'Rose',
+  'app_shell.appearance.palette_charcoal_gold': 'Charcoal Gold',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',

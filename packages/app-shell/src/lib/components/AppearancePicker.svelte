@@ -23,6 +23,7 @@ const labels = $derived({
   palette_green: t(M['app_shell.appearance.palette_green']),
   palette_orange: t(M['app_shell.appearance.palette_orange']),
   palette_rose: t(M['app_shell.appearance.palette_rose']),
+  palette_charcoal_gold: t(M['app_shell.appearance.palette_charcoal_gold']),
   theme_label: t(M['app_shell.appearance.theme_label']),
   colour: t(M['app_shell.appearance.colour']),
   colour_default: t(M['app_shell.appearance.colour_default']),

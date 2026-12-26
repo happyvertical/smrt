@@ -540,6 +540,7 @@ export const spanishMessages = {
   'app_shell.appearance.palette_green': 'Verde',
   'app_shell.appearance.palette_orange': 'Naranja',
   'app_shell.appearance.palette_rose': 'Rosa',
+  'app_shell.appearance.palette_charcoal_gold': 'Carbón y oro',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',

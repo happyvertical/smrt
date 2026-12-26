@@ -249,6 +249,7 @@ export const M = defineMessages({
   "cookbook.wizard.palette_green": "Green",
   "cookbook.wizard.palette_orange": "Orange",
   "cookbook.wizard.palette_rose": "Rose",
+  "cookbook.wizard.palette_charcoal_gold": "Charcoal Gold",
   "cookbook.wizard.theme_label": "Theme",
   "cookbook.wizard.colour": "Colour",
   "cookbook.wizard.colour_default": "Default",
