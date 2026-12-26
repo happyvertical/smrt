@@ -404,7 +404,15 @@ const POSTGRES_SCAN_EXCLUSIONS = new Set([
 ]);
 
 function* postgresSuiteFiles(directory, workspacePaths) {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+  let entries;
+  try {
+    entries = readdirSync(directory, { withFileTypes: true });
+  } catch (error) {
+    // A concurrent build may remove a subdirectory after its parent was read.
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return;
+    throw error;
+  }
+  for (const entry of entries) {
     const path = join(directory, entry.name);
     if (entry.isFile() && /[-.]postgres\.test\.ts$/.test(entry.name)) {
       yield path;

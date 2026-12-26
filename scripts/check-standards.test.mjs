@@ -17,7 +17,7 @@ function writeFixture(root, file, data = '') {
   writeFileSync(path, data);
 }
 
-function runStandards(t, suites, script, extraWorkspace) {
+function runStandards(t, suites, script, { extraWorkspace, preload } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'smrt-standards-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(root, 'scripts'));
@@ -62,7 +62,12 @@ function runStandards(t, suites, script, extraWorkspace) {
   for (const file of suites) {
     writeFixture(root, `packages/example/${file}`);
   }
-  return spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+  const args = ['scripts/check-standards.mjs'];
+  if (preload) {
+    writeFixture(root, 'preload.mjs', preload);
+    args.unshift('--import', './preload.mjs');
+  }
+  return spawnSync(process.execPath, args, {
     cwd: root,
     encoding: 'utf8',
   });
@@ -110,7 +115,7 @@ test('standards requires registration from the workspace that owns the suite', (
     t,
     [],
     'vitest run src',
-    'packages/example/host',
+    { extraWorkspace: 'packages/example/host' },
   );
   assert.equal(result.status, 1, result.error?.message ?? result.stderr);
   assert.match(
@@ -120,7 +125,7 @@ test('standards requires registration from the workspace that owns the suite', (
 });
 
 test('standards checks workspaces outside packages/', (t) => {
-  const result = runStandards(t, [], undefined, 'extra/host');
+  const result = runStandards(t, [], undefined, { extraWorkspace: 'extra/host' });
   assert.equal(result.status, 1, result.error?.message ?? result.stderr);
   assert.match(result.stderr, /extra\/host\/\n    - scripts\.test:postgres must be set/);
 });
@@ -129,4 +134,22 @@ test('standards finds PostgreSQL tests in dot directories', (t) => {
   const result = runStandards(t, ['src/.integration/locks.postgres.test.ts']);
   assert.equal(result.status, 1, result.error?.message ?? result.stderr);
   assert.match(result.stderr, /src\/\.integration\/locks\.postgres\.test\.ts/);
+});
+
+test('standards tolerates a directory removed during traversal', (t) => {
+  const result = runStandards(t, ['src/transient/ordinary.test.ts'], undefined, {
+    preload: `
+      import fs from 'node:fs';
+      import { syncBuiltinESMExports } from 'node:module';
+      import { basename } from 'node:path';
+
+      const readDirectory = fs.readdirSync;
+      fs.readdirSync = (path, options) => {
+        if (basename(path) === 'transient') fs.rmSync(path, { recursive: true });
+        return readDirectory(path, options);
+      };
+      syncBuiltinESMExports();
+    `,
+  });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
 });
