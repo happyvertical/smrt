@@ -46,3 +46,17 @@ locale while retaining route paths, flags, model names and example source.
 `pnpm test:kit-host` exercises the actual Vite host: loopback route rendering,
 remote-bind rejection, explicit remote opt-in, and environment-file denial.
 The check uses an ephemeral port and closes every server it creates.
+
+## Verification
+
+Run these commands from the repository root after building the workspace:
+
+- `pnpm --dir packages/smrt-workbench exec vitest run --coverage` measures the
+  shipped library, including the Svelte SSR render and Vite virtual module.
+- `pnpm --dir packages/smrt-workbench test:consumer` builds the packed host
+  against a consumer with an installed Workbench extension.
+- `pnpm --dir packages/smrt-workbench verify:pack` checks the tarball's public
+  type and runtime export targets.
+- `pnpm --dir packages/smrt-workbench test:kit-host` checks the live dev server.
+- `pnpm --dir packages/smrt-workbench/host test:e2e` checks the private host in
+  Chromium, including keyboard navigation and 390px layouts.

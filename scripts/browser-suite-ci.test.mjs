@@ -64,6 +64,21 @@ test('suites outside test:e2e keep their steps', () => {
   }
 });
 
+test('the Workbench browser job verifies the distributed host', () => {
+  const job = suite.jobs['workbench-browser'];
+  const runs = job.steps.map((step) => step.run?.trim());
+  for (const command of [
+    'pnpm --filter @happyvertical/smrt-workbench test:consumer',
+    'pnpm --filter @happyvertical/smrt-workbench verify:pack',
+    'pnpm --filter @happyvertical/smrt-workbench test:kit-host',
+    'pnpm --dir packages/smrt-workbench/host test:e2e',
+  ]) {
+    assert.ok(runs.includes(command), command);
+  }
+  assert.equal(job['continue-on-error'], undefined);
+  assert.ok(job.steps.every((step) => !step['continue-on-error']));
+});
+
 test('the package browser job blocks a merge', () => {
   const job = suite.jobs['package-browser'];
   assert.ok(job);

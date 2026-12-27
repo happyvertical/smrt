@@ -163,7 +163,7 @@
     "path": "packages/fields",
     "status": "pending",
     "tier": "T2",
-    "rationale": "Measure shipped Svelte and TypeScript without fixtures and resolve the four skipped tests.",
+    "rationale": "V8 reported 2591/2870 shipped lines with fixtures excluded. The four skips are collection wrappers, and the corresponding model cases passed. Hydrated browser and native PostgreSQL contention evidence are pending.",
     "issue": 6539,
     "name": "@happyvertical/smrt-fields"
   },
@@ -493,11 +493,9 @@
   },
   {
     "path": "packages/smrt-workbench",
-    "status": "pending",
+    "status": "enforced",
     "tier": "T3",
-    "rationale": "Verify shipped Svelte components and the browser and packed consumer lanes. The current report covers TypeScript only.",
-    "issue": 6539,
-    "name": "@happyvertical/smrt-workbench"
+    "rationale": "V8 reported 687/1137 shipped library lines across TypeScript and Svelte. All 32 tests and the separate packed consumer, development host and browser checks passed."
   },
   {
     "path": "packages/smrt-workbench/host",
@@ -513,11 +511,9 @@
   },
   {
     "path": "packages/spreadsheets",
-    "status": "pending",
+    "status": "enforced",
     "tier": "T3",
-    "rationale": "Remove Vitest fixture helpers from the denominator and rerun the import and SQLite suite.",
-    "issue": 6539,
-    "name": "@happyvertical/smrt-spreadsheets"
+    "rationale": "V8 reported 937/1007 shipped lines with fixtures excluded. All 128 tests passed, including workbook import and SQLite."
   },
   {
     "path": "packages/subscriptions",

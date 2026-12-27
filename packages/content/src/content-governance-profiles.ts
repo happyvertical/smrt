@@ -6,7 +6,7 @@ import {
 } from './content-governance-profile';
 import { getByTenantKey } from './tenant-keyed-lookup';
 
-// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited collection method already passes raw requirements to the model constructor.
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already passes raw requirements and metadata to the model constructor.
 export class ContentGovernanceProfileCollection extends SmrtCollection<ContentGovernanceProfile> {
   static readonly _itemClass = ContentGovernanceProfile;
 
@@ -29,11 +29,11 @@ export class ContentGovernanceProfileCollection extends SmrtCollection<ContentGo
 }
 
 export interface ContentGovernanceProfileCollection {
-  /** Create a profile with structured requirements or their serialized JSON. */
+  /** Create a profile with structured requirements and metadata or their JSON strings. */
   create(
     ...args: CollectionCreateArguments<
       ContentGovernanceProfile,
-      Pick<ContentGovernanceProfileOptions, 'requirements'>
+      Pick<ContentGovernanceProfileOptions, 'requirements' | 'metadata'>
     >
   ): Promise<ContentGovernanceProfile>;
 }
