@@ -58,6 +58,8 @@ const text = $derived({
 });
 let snapshots = $state<ControlSnapshot[]>([]);
 let drafts = $state<Record<string, string>>({});
+/** Choices picked in the review, kept as the option's own value: 42 is not "42". */
+let picked = $state<Record<string, string | number>>({});
 type FeedbackKind = 'stale' | 'invalid';
 let feedback = $state<Record<string, FeedbackKind>>({});
 let status = $state<{
@@ -105,17 +107,22 @@ function formatValue(value: unknown): string {
   }
 }
 
-function optionFor(snapshot: ControlSnapshot, value: unknown) {
-  if (typeof value !== 'string' && typeof value !== 'number') return undefined;
-  return snapshot.metadata.options?.find(
-    (option) => String(option.value) === String(value),
-  );
+/** The options to choose from, or none where the control may accept other text. */
+function choicesOf(snapshot: ControlSnapshot) {
+  return snapshot.metadata.kind === 'combobox'
+    ? []
+    : (snapshot.metadata.options ?? []);
+}
+
+function choiceIndex(snapshot: ControlSnapshot, value: unknown): number {
+  return choicesOf(snapshot).findIndex((option) => option.value === value);
 }
 
 /** A choice reads as its label: its value is often an id nobody can judge. */
 function currentText(snapshot: ControlSnapshot): string {
   const { value } = snapshot.state;
-  return optionFor(snapshot, value)?.label ?? formatValue(value);
+  const choice = choicesOf(snapshot)[choiceIndex(snapshot, value)];
+  return choice?.label ?? formatValue(value);
 }
 
 /** Text longer than this wraps, so nobody applies words they cannot see. */
@@ -212,12 +219,17 @@ function refresh(): void {
   for (const key of Object.keys(next)) {
     if (!live.has(key)) delete next[key];
   }
+  const nextPicked = { ...untrack(() => picked) };
+  for (const key of Object.keys(nextPicked)) {
+    if (!live.has(key)) delete nextPicked[key];
+  }
   const nextFeedback = { ...untrack(() => feedback) };
   for (const key of Object.keys(nextFeedback)) {
     if (!live.has(key)) delete nextFeedback[key];
   }
   snapshots = nextSnapshots;
   drafts = next;
+  picked = nextPicked;
   feedback = nextFeedback;
 }
 
@@ -339,7 +351,9 @@ $effect(() => {
 function editedValue(snapshot: ControlSnapshot): unknown {
   const staged = snapshot.state.staged;
   if (!staged || staged.valueRedacted) return staged?.value;
-  const draft = drafts[draftKeyOf(snapshot)] ?? '';
+  const key = draftKeyOf(snapshot);
+  if (key in picked) return picked[key];
+  const draft = drafts[key] ?? '';
   const original = staged.value;
   if (typeof original === 'number') {
     if (draft.trim().length === 0) throw new Error('invalid_number');
@@ -659,16 +673,17 @@ async function discardAll(event: MouseEvent): Promise<void> {
                       if (event.key === 'Enter') event.preventDefault();
                     }}
                   />
-                {:else if optionFor(snapshot, staged?.value)}
+                {:else if choiceIndex(snapshot, staged?.value) >= 0}
                   <select
                     aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
-                    value={drafts[draftKeyOf(snapshot)] ?? ''}
+                    value={String(choiceIndex(snapshot, picked[draftKeyOf(snapshot)] ?? staged?.value))}
                     onchange={(event) => {
-                      drafts = { ...drafts, [draftKeyOf(snapshot)]: event.currentTarget.value };
+                      const choice = choicesOf(snapshot)[Number(event.currentTarget.value)];
+                      if (choice) picked = { ...picked, [draftKeyOf(snapshot)]: choice.value };
                     }}
                   >
-                    {#each snapshot.metadata.options ?? [] as option (option.value)}
-                      <option value={String(option.value)} disabled={option.disabled}>{option.label}</option>
+                    {#each choicesOf(snapshot) as option, index (index)}
+                      <option value={String(index)} disabled={option.disabled}>{option.label}</option>
                     {/each}
                   </select>
                 {:else if typeof staged?.value === 'string' && (staged.value.includes('\n') || staged.value.length > WRAP_LENGTH)}

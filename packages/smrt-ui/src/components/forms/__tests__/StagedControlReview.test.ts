@@ -71,6 +71,65 @@ describe('StagedControlReview', () => {
     await waitFor(() => expect(value).toBe('option-3'));
   });
 
+  it('applies the picked option with its own type, even among repeated values', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'select',
+        label: 'Vendor',
+        options: [
+          { value: 42, label: 'Plate supplier' },
+          { value: '42', label: 'Text supplier' },
+          { value: 'steel', label: 'Steel supplier' },
+          { value: 'steel', label: 'Steel supplier (again)' },
+        ],
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    for (const [label, expected] of [
+      ['Text supplier', '42'],
+      ['Steel supplier', 'steel'],
+    ]) {
+      await registry.execute(
+        { action: 'stage', identity, value: 42 },
+        { source: 'agent' },
+      );
+      const choice = await screen.findByRole('combobox', { name: /Vendor/ });
+      expect(choice).toHaveDisplayValue('Plate supplier');
+      await userEvent.selectOptions(choice, label);
+      await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+      await waitFor(() => expect(value).toBe(expected));
+    }
+  });
+
+  it('keeps free text for a combobox, which may accept a custom value', async () => {
+    const registry = createReviewRegistry();
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'combobox',
+        label: 'City',
+        options: [{ value: 'calgary', label: 'Calgary' }],
+      },
+      getValue: () => '',
+      setValue: () => {},
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'calgary' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue(
+      'calgary',
+    );
+  });
+
   it('keeps a click-driven composite edit made during a failed async apply', async () => {
     const registry = createReviewRegistry();
     const onchange = vi.fn();
