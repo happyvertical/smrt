@@ -141,6 +141,10 @@ Persisted governance definitions are modeled as first-class smrt objects:
 - `ContentGovernanceProfile`
 - `ContentGovernanceAssignment`
 
+`ContentGovernanceProfileCollection.create()` accepts either an array of
+`ContentReviewRequirement` objects or a JSON string for `requirements`.
+The profile serializes arrays before validating and saving them.
+
 ### Reviews & Corrections
 
 Content reviews are AI-driven quality checks tied to governance policies.

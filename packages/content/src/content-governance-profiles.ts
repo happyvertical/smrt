@@ -1,7 +1,11 @@
-import { SmrtCollection } from '@happyvertical/smrt-core';
-import { ContentGovernanceProfile } from './content-governance-profile';
+import { SmrtCollection, type SmrtCreateInput } from '@happyvertical/smrt-core';
+import {
+  ContentGovernanceProfile,
+  type ContentGovernanceProfileOptions,
+} from './content-governance-profile';
 import { getByTenantKey } from './tenant-keyed-lookup';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited collection method already passes raw requirements to the model constructor.
 export class ContentGovernanceProfileCollection extends SmrtCollection<ContentGovernanceProfile> {
   static readonly _itemClass = ContentGovernanceProfile;
 
@@ -21,4 +25,18 @@ export class ContentGovernanceProfileCollection extends SmrtCollection<ContentGo
       label: 'ContentGovernanceProfileCollection.getByKey',
     });
   }
+}
+
+type WithProfileRequirements<Input> = {
+  [Field in keyof Input]: Field extends 'requirements'
+    ? Required<ContentGovernanceProfileOptions>['requirements']
+    : Input[Field];
+};
+
+export interface ContentGovernanceProfileCollection {
+  /** Create a profile with structured requirements or their serialized JSON. */
+  create(
+    options: WithProfileRequirements<SmrtCreateInput<ContentGovernanceProfile>>,
+    context?: Parameters<SmrtCollection<ContentGovernanceProfile>['create']>[1],
+  ): Promise<ContentGovernanceProfile>;
 }
