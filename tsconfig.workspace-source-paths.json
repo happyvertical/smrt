@@ -133,6 +133,9 @@
       "@happyvertical/smrt-app-runtime/vault-recovery": [
         "./packages/app-runtime/src/vault-recovery.ts"
       ],
+      "@happyvertical/smrt-app-runtime/windows-storage": [
+        "./packages/app-runtime/src/windows-storage.ts"
+      ],
       "@happyvertical/smrt-app-shell": [
         "./packages/app-shell/src/lib/objects/index.ts"
       ],

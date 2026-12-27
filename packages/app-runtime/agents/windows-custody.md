@@ -31,6 +31,19 @@ unverified on a real runner. `windows-custody.test.ts` runs anywhere;
 `windows-custody.win32.test.ts` runs only in the advisory
 `app-runtime-windows.yml` job.
 
+## Additional local SQLite files
+
+The `@happyvertical/smrt-app-runtime/windows-storage` entry point lets a host
+own another local SQLite database under its app's storage. Prepare the
+directory before creating or copying data into it.
+`prepareWindowsStorageDirectory` verifies an existing directory and locks a
+new one. Pass its exclusive flag when the caller intends to clean up only a
+directory it created. Use `windowsSqliteOptions` with the SQL SDK. The
+verifier also checks existing rollback journals and WAL/SHM files. Use
+`writeWindowsSqliteCopy` around a standalone SQLite copy to check the target
+before and after writing. Worker hosts can forward `windowsCustodyEnvironment`
+for the fixed OS allowlist, including `SystemRoot` and `PATHEXT`.
+
 ## Windows sidecar startup diagnosis (#4954)
 
 The launch lane installs a test home, starts the native wrapper, and the wrapper

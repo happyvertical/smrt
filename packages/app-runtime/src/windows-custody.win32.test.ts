@@ -26,6 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { getDatabase } from '@happyvertical/sql';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   prepareApplicationStateRoot,
@@ -39,6 +40,12 @@ import {
   validateExistingWindowsFile,
   walkWindowsChain,
 } from './windows-custody.js';
+
+import {
+  prepareWindowsStorageDirectory,
+  windowsSqliteOptions,
+  writeWindowsSqliteCopy,
+} from './windows-storage.js';
 
 const onWindows = process.platform === 'win32';
 const localAppData = process.env.LOCALAPPDATA ?? '';
@@ -87,6 +94,44 @@ describe.runIf(onWindows)('real Windows machine', () => {
       preparePrivateWindowsTree(rt, { directory }).createdDirectories,
     ).toEqual([]);
   });
+
+  it('opens, copies, and reopens an additional custodied SQLite database', async () => {
+    const root = unique();
+    const live = join(root, 'user-app');
+    const draft = join(root, 'user-app-draft');
+    const file = join(live, 'app.db');
+    const copy = join(draft, 'app.db');
+    prepareWindowsStorageDirectory(live);
+    prepareWindowsStorageDirectory(draft, true);
+    const open = (url: string) =>
+      getDatabase({
+        type: 'sqlite',
+        url,
+        secureFile: windowsSqliteOptions(url),
+      });
+    const db = await open(file);
+    try {
+      await db.query('CREATE TABLE notes (title TEXT)');
+      await db.query('INSERT INTO notes (title) VALUES (?)', [
+        'Restart witness',
+      ]);
+      await writeWindowsSqliteCopy(copy, async () => {
+        await db.query(`VACUUM INTO '${copy.replaceAll("'", "''")}'`);
+      });
+    } finally {
+      await db.close?.();
+    }
+    for (const url of [file, copy]) {
+      const reopened = await open(url);
+      try {
+        expect((await reopened.query('SELECT title FROM notes')).rows).toEqual([
+          { title: 'Restart witness' },
+        ]);
+      } finally {
+        await reopened.close?.();
+      }
+    }
+  }, 90_000);
 
   it('refuses a pre-existing directory under C:\\ (it inherits Authenticated Users: Modify) and names the principal', () => {
     const directory = `C:\\smrt-test-${randomBytes(6).toString('hex')}`;

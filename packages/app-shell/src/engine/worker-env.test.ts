@@ -51,6 +51,25 @@ describe('workerEnv', () => {
     ).toEqual({ SMRT_TEST_PGLITE: '1' });
   });
 
+  it('forwards only curated, case-insensitive OS inputs on Windows ARM64', () => {
+    const supplied = {
+      ...SECRETS,
+      systemROOT: 'C:\\Windows',
+      pathExt: '.COM;.EXE',
+      LocalAppData: 'C:\\Users\\Me\\AppData\\Local',
+      Path: 'C:\\private',
+      SMRT_CUSTODY_PATHS: 'ignored',
+      PSModulePath: 'ignored',
+    };
+    expect(workerEnv(supplied, 'win32', 'arm64')).toEqual({
+      SystemRoot: supplied.systemROOT,
+      PATHEXT: supplied.pathExt,
+      LOCALAPPDATA: supplied.LocalAppData,
+    });
+    expect(workerEnv(supplied, 'win32', 'x64')).toEqual({});
+    expect(workerEnv(supplied, 'linux', 'arm64')).toEqual({});
+  });
+
   it('allows no name that looks like a credential', () => {
     for (const k of WORKER_ENV_ALLOW)
       expect(k, k).not.toMatch(/KEY|SECRET|TOKEN|PASSWORD|URL|DATABASE/);

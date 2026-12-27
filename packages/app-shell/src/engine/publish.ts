@@ -16,7 +16,6 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
-  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -24,6 +23,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { prepareSqliteDirectory } from './db/sqlite-storage.ts';
 import type { AppDefinition, FieldDef, MethodDef, Step } from './definition.ts';
 import { EngineError } from './errors.ts';
 import type { VersionRecord } from './store.ts';
@@ -373,10 +373,16 @@ export function rehearsalDirName(): string {
     .slice(0, 10)}`;
 }
 
-export function makeRehearsalDir(dataDir: string): string {
+export function makeRehearsalDir(dataDir: string, windows = false): string {
   const dir = join(dataDir, rehearsalDirName());
-  mkdirSync(join(dir, 'final'), { recursive: true });
-  return dir;
+  prepareSqliteDirectory(dir, { exclusive: true, windows });
+  try {
+    prepareSqliteDirectory(join(dir, 'final'), { windows });
+    return dir;
+  } catch (error) {
+    removeRehearsal(dataDir, dir);
+    throw error;
+  }
 }
 
 /** Remove one rehearsal directory, only if it is one of ours (by name). */

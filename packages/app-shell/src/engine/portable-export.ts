@@ -24,7 +24,7 @@
 //
 // app.db is opened only through `openAppDatabase` (app-runtime.ts).
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { openAppDatabase } from './app-runtime.ts';
@@ -57,6 +57,10 @@ import {
 } from './db/postgres-portable.ts';
 import * as sqlite from './db/sqlite.ts';
 import { sqlitePortable } from './db/sqlite-portable.ts';
+import {
+  prepareSqliteDirectory,
+  useWindowsBuiltinSqlite,
+} from './db/sqlite-storage.ts';
 import {
   type AppDefinition,
   builtInFields,
@@ -963,8 +967,12 @@ async function importSqlite(
   }
 
   const stage = `${dataDir}.import-${bundle.digest.slice(0, 12)}`;
+  // A stale import can be removed after verifying it is a real private
+  // directory. A directory created after removal belongs to that creator.
+  if (useWindowsBuiltinSqlite() && lstatSync(stage, { throwIfNoEntry: false }))
+    prepareSqliteDirectory(stage);
   rmSync(stage, { recursive: true, force: true });
-  mkdirSync(stage, { recursive: true });
+  prepareSqliteDirectory(stage, { exclusive: true });
   try {
     // The engine builds the current tables exactly as on any start; the rows
     // then go in on top.
@@ -992,7 +1000,7 @@ async function importSqlite(
     } finally {
       await (h as { close?: () => Promise<void> }).close?.();
     }
-    mkdirSync(dataDir, { recursive: true });
+    prepareSqliteDirectory(dataDir);
     if (hasUserAppDatabase(dataDir))
       refuse('The target gained a user app database during the import.');
     for (const suffix of ['-wal', '-shm', '-journal'])
@@ -1004,7 +1012,7 @@ async function importSqlite(
   }
   const final = await verifyUserApp({ dataDir, bundle });
   if (!final.ok) refuse('The imported user app database did not verify.');
-  mkdirSync(join(dataDir, 'snapshots'), { recursive: true });
+  prepareSqliteDirectory(join(dataDir, 'snapshots'));
   return result('imported');
 }
 
