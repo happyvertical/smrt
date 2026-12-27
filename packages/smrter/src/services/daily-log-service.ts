@@ -57,12 +57,15 @@ import {
   assertTenantReadAllowed,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
+import { SmrterCuratedCaseCollection } from '../models/SmrterCuratedCase.js';
 import {
   type SmrterDailyLog,
   SmrterDailyLogCollection,
+  type SmrterDailyLogEvidenceMetrics,
   type SmrterDailyLogStatus,
   type SmrterDailyLogTriageMetrics,
 } from '../models/SmrterDailyLog.js';
+import { SmrterDatasetRevisionCollection } from '../models/SmrterDatasetRevision.js';
 import { SmrterTriageItemCollection } from '../models/SmrterTriageItem.js';
 import {
   SmrterWatermarkCollection,
@@ -196,6 +199,8 @@ interface DailyLogCollections {
   logs: SmrterDailyLogCollection;
   watermarks: SmrterWatermarkCollection;
   triageItems: SmrterTriageItemCollection;
+  curatedCases: SmrterCuratedCaseCollection;
+  datasetRevisions: SmrterDatasetRevisionCollection;
   projects: ProjectCollection;
   outcomes: ProjectTaskOutcomeCollection;
   questions: ProjectQuestionCollection;
@@ -241,6 +246,8 @@ export class DailyLogService {
         logs,
         watermarks: await SmrterWatermarkCollection.create(shared),
         triageItems: await SmrterTriageItemCollection.create(shared),
+        curatedCases: await SmrterCuratedCaseCollection.create(shared),
+        datasetRevisions: await SmrterDatasetRevisionCollection.create(shared),
         projects: await ProjectCollection.create(shared),
         outcomes: await ProjectTaskOutcomeCollection.create(shared),
         questions: await ProjectQuestionCollection.create(shared),
@@ -556,6 +563,29 @@ export class DailyLogService {
       if (dest) evidenceRefs.push(dest);
     }
 
+    const [projectCases, projectRevisions] = await Promise.all([
+      this.collections.curatedCases.listForProject(tenantId, projectId, {
+        status: 'all',
+        limit: 500,
+      }),
+      this.collections.datasetRevisions.listForProject(tenantId, projectId, {
+        limit: 200,
+      }),
+    ]);
+    const evidenceCounts: SmrterDailyLogEvidenceMetrics = {
+      nominated: projectCases.filter((c) => c.status === 'nominated').length,
+      reviewed: projectCases.filter((c) => c.status === 'reviewed').length,
+      heldOut: projectCases.filter(
+        (c) =>
+          c.isRegressionHoldout &&
+          c.status !== 'tombstoned' &&
+          c.status !== 'rejected',
+      ).length,
+      revisionsNeedingRebuild: projectRevisions.filter(
+        (r) => r.needsCleanRebuild,
+      ).length,
+    };
+
     const runCount = windowRuns.length;
     const completedRunCount = windowRuns.filter(
       (r) => r.status === 'done' && !r.degraded,
@@ -578,7 +608,8 @@ export class DailyLogService {
         ? 'degraded'
         : openQuestionCount > 0 ||
             waitingApprovalCount > 0 ||
-            triageCounts.open > 0
+            triageCounts.open > 0 ||
+            evidenceCounts.revisionsNeedingRebuild > 0
           ? 'attention'
           : 'green';
 
@@ -669,6 +700,7 @@ export class DailyLogService {
           singleCallExternalCliRuns,
           compactedBytesSaved,
           triageCounts,
+          evidenceCounts,
         });
         existing.narrativeCode = narrativeCode;
         await existing.save();
@@ -712,6 +744,7 @@ export class DailyLogService {
           singleCallExternalCliRuns,
           compactedBytesSaved,
           triageCounts,
+          evidenceCounts,
         }),
         narrativeCode,
       });

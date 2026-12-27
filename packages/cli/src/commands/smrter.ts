@@ -1,11 +1,12 @@
 /**
- * `smrt smrter logs` & `smrt smrter triage` CLI subcommands (#6562, #6563).
+ * `smrt smrter logs`, `smrt smrter triage`, & `smrt smrter dataset` CLI
+ * subcommands (#6562, #6563, #6564).
  *
  * Dynamically resolves `@happyvertical/smrter/server` at runtime so
  * `@happyvertical/smrt-cli` avoids a static workspace build cycle.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -106,6 +107,75 @@ interface SmrterTriageServiceLike {
   ): Promise<SmrterTriageItemLike | null>;
 }
 
+interface SmrterDatasetRevisionLike {
+  id?: string | null;
+  projectId: string;
+  trackKey: string;
+  title: string;
+  exportMode: 'full' | 'training-only';
+  digest: string;
+  outerDigest: string;
+  caseCount: number;
+  trainCount: number;
+  developmentCount: number;
+  testCount: number;
+  needsCleanRebuild: boolean;
+  invalidatedReason: string;
+  createdBy: string;
+  publishedAt: string;
+}
+
+interface SmrterEvidenceEngineLike {
+  summarizeProjectEvidence(
+    tenantId: string | null,
+    projectId: string,
+  ): Promise<{
+    nominated: number;
+    reviewed: number;
+    rejected: number;
+    tombstoned: number;
+    heldOut: number;
+    revisionsTotal: number;
+    revisionsNeedingRebuild: number;
+  }>;
+}
+
+interface SmrterTrainingStudioExporterLike {
+  listRevisions(
+    tenantId: string | null,
+    projectId: string,
+    options?: {
+      trackKey?: string;
+      exportMode?: 'full' | 'training-only';
+      includeInvalidated?: boolean;
+      limit?: number;
+    },
+  ): Promise<SmrterDatasetRevisionLike[]>;
+  publishDatasetRevision(input: {
+    principal: unknown;
+    tenantId: string | null;
+    projectId: string;
+    trackKey?: string;
+    title: string;
+    exportMode?: 'full' | 'training-only';
+    revisionId?: string;
+  }): Promise<{
+    revision: SmrterDatasetRevisionLike;
+    bundle: unknown;
+    json: string;
+  }>;
+  exportDatasetRevision(input: {
+    principal: unknown;
+    tenantId: string | null;
+    revisionId: string;
+    exportMode?: 'full' | 'training-only';
+  }): Promise<{
+    revision: SmrterDatasetRevisionLike;
+    bundle: unknown;
+    json: string;
+  }>;
+}
+
 interface SmrterServerModuleLike {
   DailyLogService: {
     create(options: {
@@ -117,6 +187,21 @@ interface SmrterServerModuleLike {
       db: DatabaseInterface;
     }): Promise<SmrterTriageServiceLike>;
   };
+  EvidenceEngine: {
+    create(options: {
+      db: DatabaseInterface;
+    }): Promise<SmrterEvidenceEngineLike>;
+  };
+  TrainingStudioExporter: {
+    create(options: {
+      db: DatabaseInterface;
+    }): Promise<SmrterTrainingStudioExporterLike>;
+  };
+  SMRTER_EVIDENCE_EXPORT_PERMISSION: string;
+  smrterPrincipalFromPermissions(
+    permissions: Iterable<string>,
+    options?: { id?: string; tenantId?: string | null },
+  ): unknown;
 }
 
 async function loadSmrterServerModule(): Promise<SmrterServerModuleLike> {
@@ -197,6 +282,43 @@ export interface SmrterTriageCliOptions {
   limit?: string | number;
   json?: boolean;
   db?: DatabaseInterface;
+}
+
+export interface SmrterDatasetCliOptions {
+  tenant?: string;
+  global?: boolean;
+  project?: string;
+  action?: string;
+  track?: string;
+  revision?: string;
+  mode?: string;
+  title?: string;
+  output?: string;
+  principal?: string;
+  permissions?: string;
+  limit?: string | number;
+  json?: boolean;
+  db?: DatabaseInterface;
+}
+
+export function formatSmrterDatasetRevisionsSummary(
+  revisions: ReadonlyArray<SmrterDatasetRevisionLike>,
+): string {
+  if (revisions.length === 0) {
+    return 'No smrter dataset revisions found for the requested scope.';
+  }
+  const lines: string[] = [];
+  for (const rev of revisions) {
+    const shortDigest = rev.digest ? rev.digest.slice(0, 19) : 'unassigned';
+    const trackPart = rev.trackKey ? ` track=${rev.trackKey}` : '';
+    const dirtyPart = rev.needsCleanRebuild
+      ? ` status=needs-clean-rebuild(${rev.invalidatedReason || 'invalidated'})`
+      : ' status=ready';
+    lines.push(
+      `[${String(rev.id ?? 'unknown')}] project=${rev.projectId}${trackPart} mode=${rev.exportMode} cases=${rev.caseCount} (train=${rev.trainCount},dev=${rev.developmentCount},test=${rev.testCount}) digest=${shortDigest}${dirtyPart}`,
+    );
+  }
+  return lines.join('\n');
 }
 
 export function formatSmrterDailyLogSummary(
@@ -634,6 +756,241 @@ export const smrterCommands: Record<string, CLICommand> = {
 
         console.log(`\nsmrter triage (${resolved.displayDb})\n`);
         console.log(formatSmrterTriageSummary(items));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(redactDatabaseUrlsInText(message));
+        process.exitCode = 1;
+      } finally {
+        if (ownsDb && db) {
+          await closeDatabaseConnection(db);
+        }
+      }
+    },
+  },
+
+  'smrter dataset': {
+    name: 'smrter dataset',
+    aliases: ['smrter:dataset'],
+    description:
+      'List curated dataset revisions or export deterministic Training Studio v1 JSON bundles',
+    args: ['[action]', '[projectId]'],
+    options: {
+      tenant: {
+        type: 'string',
+        description: 'Tenant ID for tenant-scoped curated datasets',
+      },
+      global: {
+        type: 'boolean',
+        description: 'Use global scope (tenantId: null)',
+        default: false,
+      },
+      project: {
+        type: 'string',
+        description: 'Project ID (may also be passed as positional arg)',
+      },
+      track: {
+        type: 'string',
+        description: 'Optional learning track key filter',
+      },
+      revision: {
+        type: 'string',
+        description: 'Existing published SmrterDatasetRevision ID to export',
+      },
+      mode: {
+        type: 'string',
+        description:
+          'Export mode: full (Studio import) or training-only (MLX qualification, zero test cases)',
+      },
+      title: {
+        type: 'string',
+        description:
+          'Dataset manifest title when publishing a new revision on export',
+      },
+      output: {
+        type: 'string',
+        description: 'Write canonical Studio v1 UTF-8 JSON export to file path',
+      },
+      principal: {
+        type: 'string',
+        description: 'Operator principal ID recorded on published revisions',
+      },
+      permissions: {
+        type: 'string',
+        description:
+          'Comma-separated permission slugs held by principal (defaults to smrter.evidence.export for local CLI operator)',
+      },
+      limit: {
+        type: 'string',
+        description: 'Maximum revisions to list (default 25)',
+      },
+      json: {
+        type: 'boolean',
+        description: 'Output machine-readable JSON',
+        default: false,
+      },
+    },
+    handler: async (args: string[], rawOptions: unknown) => {
+      const options = (rawOptions ?? {}) as SmrterDatasetCliOptions;
+      const firstArg = (args[0] ?? '').trim();
+      const secondArg = (args[1] ?? '').trim();
+      const hasExplicitAction =
+        Boolean(secondArg) || firstArg === 'list' || firstArg === 'export';
+      const action = (
+        options.action?.trim() || (hasExplicitAction ? firstArg : 'list')
+      ).toLowerCase();
+
+      if (action !== 'list' && action !== 'export') {
+        console.error(
+          `Invalid dataset action "${action}". Expected "list" or "export".`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const positionalProject = hasExplicitAction
+        ? (args[1] ?? '').trim()
+        : firstArg;
+      const projectId = (options.project ?? positionalProject).trim();
+
+      if (!options.global && !options.tenant?.trim()) {
+        console.error(
+          'Usage: smrt smrter dataset <list|export> <projectId> (--tenant <id> | --global) [--mode full|training-only] [--revision <id>] [--output <path>] [--json]',
+        );
+        process.exitCode = 2;
+        return;
+      }
+      if (options.global && options.tenant?.trim()) {
+        console.error('Cannot combine --tenant and --global.');
+        process.exitCode = 2;
+        return;
+      }
+      if (action === 'list' && !projectId) {
+        console.error(
+          'Specify <projectId> (or --project <id>) for `smrt smrter dataset list`.',
+        );
+        process.exitCode = 2;
+        return;
+      }
+      if (action === 'export' && !projectId && !options.revision?.trim()) {
+        console.error(
+          'Specify <projectId> (to publish and export reviewed cases) or --revision <id> (to export an existing revision).',
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const modeRaw = options.mode?.trim();
+      if (modeRaw && modeRaw !== 'full' && modeRaw !== 'training-only') {
+        console.error(
+          `Invalid --mode "${modeRaw}". Expected "full" or "training-only".`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+      const exportMode = modeRaw as 'full' | 'training-only' | undefined;
+      const tenantId = options.global ? null : (options.tenant?.trim() ?? null);
+      const principalId = (options.principal ?? 'cli-operator').trim();
+
+      let db: DatabaseInterface | undefined;
+      let ownsDb = false;
+
+      try {
+        const resolved = await resolveCliDatabase(options.db);
+        db = resolved.db;
+        ownsDb = resolved.ownsDb;
+
+        const mod = await loadSmrterServerModule();
+        const exporter = await mod.TrainingStudioExporter.create({ db });
+
+        if (action === 'list') {
+          const engine = await mod.EvidenceEngine.create({ db });
+          const parsedLimit = Number(options.limit ?? 25);
+          const limit = Number.isFinite(parsedLimit) ? parsedLimit : 25;
+          const [revisions, summary] = await Promise.all([
+            exporter.listRevisions(tenantId, projectId, {
+              ...(options.track?.trim()
+                ? { trackKey: options.track.trim() }
+                : {}),
+              ...(exportMode ? { exportMode } : {}),
+              limit,
+            }),
+            engine.summarizeProjectEvidence(tenantId, projectId),
+          ]);
+
+          if (options.json) {
+            console.log(
+              JSON.stringify(
+                {
+                  tenantId,
+                  projectId,
+                  summary,
+                  revisions,
+                },
+                null,
+                2,
+              ),
+            );
+            return;
+          }
+
+          console.log(`\nsmrter dataset revisions (${resolved.displayDb})\n`);
+          console.log(
+            `cases: nominated=${summary.nominated} reviewed=${summary.reviewed} heldOut=${summary.heldOut} tombstoned=${summary.tombstoned} dirtyRevisions=${summary.revisionsNeedingRebuild}`,
+          );
+          console.log(formatSmrterDatasetRevisionsSummary(revisions));
+          return;
+        }
+
+        const permissionSlugs =
+          options.permissions !== undefined
+            ? options.permissions
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : [mod.SMRTER_EVIDENCE_EXPORT_PERMISSION];
+
+        const principal = mod.smrterPrincipalFromPermissions(permissionSlugs, {
+          id: principalId,
+          tenantId,
+        });
+
+        const exported = options.revision?.trim()
+          ? await exporter.exportDatasetRevision({
+              principal,
+              tenantId,
+              revisionId: options.revision.trim(),
+              ...(exportMode ? { exportMode } : {}),
+            })
+          : await exporter.publishDatasetRevision({
+              principal,
+              tenantId,
+              projectId,
+              ...(options.track?.trim()
+                ? { trackKey: options.track.trim() }
+                : {}),
+              title:
+                options.title?.trim() ||
+                `${projectId}${options.track?.trim() ? ` ${options.track.trim()}` : ''} curated dataset`.slice(
+                  0,
+                  120,
+                ),
+              exportMode: exportMode ?? 'full',
+            });
+
+        if (options.output?.trim()) {
+          const outPath = resolve(process.cwd(), options.output.trim());
+          mkdirSync(dirname(outPath), { recursive: true });
+          writeFileSync(outPath, exported.json, 'utf8');
+          if (!options.json) {
+            console.log(
+              `Exported Studio v1 dataset revision ${String(exported.revision.id)} (${exported.revision.caseCount} cases, mode=${exported.revision.exportMode}) to ${outPath}`,
+            );
+            return;
+          }
+        }
+
+        // Canonical Studio v1 compact UTF-8 JSON directly to stdout.
+        console.log(exported.json);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(redactDatabaseUrlsInText(message));

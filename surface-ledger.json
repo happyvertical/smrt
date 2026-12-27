@@ -9038,5 +9038,25 @@
       "@happyvertical/smrt-projects:WorkItem"
     ],
     "reason": "Persists canonical SHA-256 fingerprinted 4-rung introspection triage buckets, bounded ScopedReference evidence, processed signal dedup IDs, and dismiss/snooze tombstones across tenant project ops and tenantId:null structural mode."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterCuratedCase",
+    "issue": 6564,
+    "nearest": [
+      "@happyvertical/smrt-personas:Feedback",
+      "@happyvertical/smrter:SmrterTriageItem"
+    ],
+    "reason": "Persists change-feed-sensitive curated (prompt, chosenOutput, rejectedOutput) and held-out regression cases with permanent sourceGroup-to-split locking, Studio v1 redaction/review provenance, and payload-scrubbed erasure tombstones."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterDatasetRevision",
+    "issue": 6564,
+    "nearest": [
+      "@happyvertical/smrter:SmrterCuratedCase",
+      "@happyvertical/smrter:SmrterDailyLog"
+    ],
+    "reason": "Persists published Training Studio v1 dataset revision metadata, inner and outer canonical SHA-256 digests, split counts, and needsCleanRebuild invalidation state when contributing sources are tombstoned."
   }
 ]

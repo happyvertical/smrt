@@ -1,7 +1,9 @@
 /**
  * @happyvertical/smrter/server
  *
- * Server-side introspection services and viewer-scoped Daily Log rendering (#6562).
+ * Server-side introspection services, curated evidence harvesting, Training
+ * Studio v1 dataset export, and viewer-scoped Daily Log rendering (#6562,
+ * #6563, #6564).
  *
  * @packageDocumentation
  */
@@ -9,14 +11,37 @@
 import './__smrt-register__.js';
 import './prompts.js';
 
+import { ensureSmrterPermissionsRegistered } from './permissions.js';
+
+export {
+  type ListCuratedCasesOptions,
+  MAX_CURATED_CASE_LINEAGE_REFS,
+  SMRTER_CURATED_CASE_SOURCE_TYPE,
+  SMRTER_CURATED_CASE_STATUSES,
+  SMRTER_VERIFICATION_KINDS,
+  SmrterCuratedCase,
+  SmrterCuratedCaseCollection,
+  type SmrterCuratedCaseOptions,
+  type SmrterCuratedCaseStatus,
+  type SmrterVerificationKind,
+} from './models/SmrterCuratedCase.js';
 export {
   SMRTER_DAILY_LOG_STATUSES,
   SmrterDailyLog,
   SmrterDailyLogCollection,
+  type SmrterDailyLogEvidenceMetrics,
   type SmrterDailyLogMetrics,
   type SmrterDailyLogOptions,
   type SmrterDailyLogStatus,
+  type SmrterDailyLogTriageMetrics,
 } from './models/SmrterDailyLog.js';
+export {
+  type ListDatasetRevisionsOptions,
+  SMRTER_DATASET_REVISION_SOURCE_TYPE,
+  SmrterDatasetRevision,
+  SmrterDatasetRevisionCollection,
+  type SmrterDatasetRevisionOptions,
+} from './models/SmrterDatasetRevision.js';
 export {
   computeTriageFingerprint,
   defaultRungForTriageCategory,
@@ -40,6 +65,25 @@ export {
   type SmrterWatermarkOptions,
   type SmrterWatermarkSource,
 } from './models/SmrterWatermark.js';
+export {
+  assertSmrterPermission,
+  ensureSmrterPermissionsRegistered,
+  registerSmrterPermissions,
+  SMRTER_EVIDENCE_EXPORT_PERMISSION,
+  SMRTER_EVIDENCE_EXPORT_PERMISSION_DEF,
+  SMRTER_EVIDENCE_REVIEW_PERMISSION,
+  SMRTER_EVIDENCE_REVIEW_PERMISSION_DEF,
+  SMRTER_PERMISSION_DEFINITIONS,
+  SMRTER_TRACKS_MANAGE_PERMISSION,
+  SMRTER_TRACKS_MANAGE_PERMISSION_DEF,
+  type SmrterActorInput,
+  SmrterPermissionDeniedError,
+  type SmrterPrincipal,
+  SmrterSourceAccessDeniedError,
+  smrterPrincipalFromPermissions,
+  toReferenceViewer,
+  toSmrterPrincipal,
+} from './permissions.js';
 export { smrterDailyLogNarrativePrompt } from './prompts.js';
 export {
   DailyLogService,
@@ -51,6 +95,34 @@ export {
   type RunDailyIntrospectionPassResult,
   resolveDailyWindowBounds,
 } from './services/daily-log-service.js';
+export {
+  AI_EVALUATION_SOURCE_TYPE,
+  AI_TRANSCRIPT_SOURCE_TYPE,
+  clearDirtyDatasetRevisionSinks,
+  DEFAULT_MAX_CLUSTER_CASES,
+  type DirtyDatasetRevisionSink,
+  type DirtyDatasetRevisionsEvent,
+  type DomainFeedbackNominationInput,
+  EVIDENCE_TOMBSTONE_SCOPE,
+  EvidenceEngine,
+  type EvidenceEngineOptions,
+  type EvidenceRejectionCode,
+  EvidenceRevisionConflictError,
+  EvidenceValidationError,
+  extractTranscriptPromptAndResponse,
+  type HarvestVerifiedEvidenceInput,
+  type HarvestVerifiedEvidenceResult,
+  type NominateCuratedCaseInput,
+  type NominateCuratedCaseResult,
+  type NominateFromFactOptions,
+  type NominateFromQuickCheckInput,
+  type ProjectEvidenceSummary,
+  type ReviewCuratedCaseInput,
+  registerDirtyDatasetRevisionSink,
+  type TeacherFallbackNominationInput,
+  type TombstoneSourceInput,
+  type TombstoneSourceResult,
+} from './services/evidence-engine.js';
 export {
   QUICK_CHECK_CONTEXT_MARKER,
   QUICK_CHECK_EVALUATION_METRIC,
@@ -67,6 +139,14 @@ export {
   type SelectAndAskQuickChecksInput,
   type SelectAndAskQuickChecksResult,
 } from './services/quick-check-service.js';
+export {
+  DatasetRevisionInvalidatedError,
+  type ExportDatasetRevisionInput,
+  type ExportedStudioDatasetResult,
+  type PublishDatasetRevisionInput,
+  TrainingStudioExporter,
+  type TrainingStudioExporterOptions,
+} from './services/training-studio-exporter.js';
 export {
   AI_USAGE_SOURCE_TYPE,
   assertUnprivilegedRung2Principal,
@@ -97,7 +177,6 @@ export {
   type TriageMode,
   TriageService,
   type TriageServiceOptions,
-  type TriageUsageSignal,
 } from './services/triage-service.js';
 export type {
   RenderedDailyLogEvidenceItem,
@@ -106,3 +185,49 @@ export type {
   RenderedDailyLogTriageSummary,
   RenderedDailyLogView,
 } from './svelte/types.js';
+export {
+  buildStudioPromptSignature,
+  type CrossSplitConflictKind,
+  canonicalDigest,
+  canonicalJson,
+  detectCrossSplitPromptConflict,
+  differsByAtMostOneEdit,
+  inspectStudioSensitiveText,
+  MAX_STUDIO_FULL_CASES,
+  MAX_STUDIO_FULL_EXPORT_BYTES,
+  MAX_STUDIO_FULL_TEXT_LENGTH,
+  MAX_STUDIO_TRAINING_ONLY_CASES,
+  MAX_STUDIO_TRAINING_ONLY_EXPORT_BYTES,
+  MAX_STUDIO_TRAINING_ONLY_TEXT_LENGTH,
+  MIN_STUDIO_TRAINING_ONLY_CASES,
+  normalizeStudioRedactions,
+  normalizeStudioText,
+  SMRTER_EXPORT_MODES,
+  type SmrterExportMode,
+  STUDIO_DATASET_SPLITS,
+  STUDIO_REDACTION_KINDS,
+  STUDIO_SENSITIVE_PATTERNS,
+  STUDIO_TRAINING_ONLY_SPLITS,
+  type StudioDatasetCase,
+  type StudioDatasetCaseReview,
+  type StudioDatasetExport,
+  type StudioDatasetManifest,
+  type StudioDatasetRevisionEnvelope,
+  type StudioDatasetSplit,
+  type StudioPromptSignature,
+  type StudioRedactionKind,
+  StudioValidationError,
+  tokenizeStudioPrompt,
+  tokenMultisetCounts,
+  tokenMultisetDiceSimilarity,
+  unicodeCodePointLength,
+  utf8ByteLength,
+  validateStudioBoundedText,
+  validateStudioIdentifier,
+  validateStudioIsoInstant,
+  validateStudioSha256Digest,
+  verifyStudioDatasetExport,
+  verifyStudioDatasetManifest,
+} from './utils/studio-contract.js';
+
+ensureSmrterPermissionsRegistered();

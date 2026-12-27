@@ -32,6 +32,14 @@ export interface SmrterDailyLogTriageMetrics {
   modelGap: number;
 }
 
+/** Aggregate curated evidence and dataset revision health counts (#6564). */
+export interface SmrterDailyLogEvidenceMetrics {
+  nominated: number;
+  reviewed: number;
+  heldOut: number;
+  revisionsNeedingRebuild: number;
+}
+
 export interface SmrterDailyLogMetrics {
   promptBuckets?: Record<string, number>;
   modelBuckets?: Record<string, number>;
@@ -40,6 +48,7 @@ export interface SmrterDailyLogMetrics {
   singleCallExternalCliRuns?: number;
   compactedBytesSaved?: number;
   triageCounts?: SmrterDailyLogTriageMetrics;
+  evidenceCounts?: SmrterDailyLogEvidenceMetrics;
 }
 
 export interface SmrterDailyLogOptions extends SmrtObjectOptions {
