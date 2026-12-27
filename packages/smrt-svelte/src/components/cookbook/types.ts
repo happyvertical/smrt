@@ -32,7 +32,13 @@ export type CookbookRecipe = Pick<
   Partial<
     Pick<
       RecipeDefinition,
-      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny' | 'labelKey'
+      | 'group'
+      | 'section'
+      | 'surfaces'
+      | 'options'
+      | 'requires'
+      | 'requiresAny'
+      | 'labelKey'
     >
   >;
 

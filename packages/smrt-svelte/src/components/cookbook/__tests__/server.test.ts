@@ -56,6 +56,9 @@ const shopManifest = {
       models: ['@acme/smrt-shop:Item'],
       nav: [{ label: 'Items', model: '@acme/smrt-shop:Item', icon: 'package' }],
       requires: [],
+      options: {
+        '@acme/smrt-shop:Item': { fields: { note: { visibility: 'hidden' } } },
+      },
     },
   ],
 };
@@ -95,6 +98,10 @@ describe('loadCookbookApp', () => {
       features: [],
     });
     expect(data.catalog.recipes.map((r) => r.id)).toEqual(['shop.items']);
+    // The enabled recipes' field hints reach `CookbookApp` (#6497).
+    expect(data.catalog.recipes[0].options).toEqual(
+      shopManifest.recipes[0].options,
+    );
     // The unused model is not serialized to the client.
     expect(data.catalog.models.map((m) => m.id)).toEqual([
       '@acme/smrt-shop:Item',

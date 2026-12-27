@@ -76,9 +76,10 @@ export class Journal extends SmrtObject {
   @foreignKey(Ledger)
   ledgerId: string | null = null;
 
-  @field({ nullable: true })
+  @field({ nullable: true, ui: { hidden: true } })
   idempotencyKey: string | null = null;
 
+  @field({ ui: { hidden: true } })
   requestDigest: string | null = null;
 
   /**

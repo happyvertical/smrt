@@ -293,7 +293,7 @@ setCookbookContext({
   fieldPolicy(definition) {
     return (
       fieldPolicies?.[definition.objectRef] ??
-      resolveCookbookFieldPolicy(definition, cookbook)
+      resolveCookbookFieldPolicy(definition, cookbook, localizedCatalog.recipes)
     );
   },
   get fieldPolicies() {
