@@ -60,13 +60,24 @@ vi.mock('@happyvertical/smrt-prompts', async (importOriginal) => {
 
 import { clearLanguageCache } from './cache.js';
 import { LanguageOverrideCollection } from './collections/LanguageOverrideCollection.js';
+import { LanguageTranslationTask } from './jobs/translation-job.js';
 import { defineLanguageString, LanguageRegistry } from './language-registry.js';
 import { resolveLanguageString } from './language-resolver.js';
-// Side-effect import: registers `LanguageTranslationTask` with the
-// ObjectRegistry so the test can pull a constructor from
-// `ObjectRegistry.getClass(...)` and exercise the runner contract.
-import './jobs/translation-job.js';
-import type { LanguageTranslationTask } from './jobs/translation-job.js';
+
+async function createRegisteredTranslationTask(db: DatabaseInterface) {
+  const taskEntry = ObjectRegistry.getClass('LanguageTranslationTask');
+  expect(taskEntry).toBeDefined();
+  const TaskClass = taskEntry?.constructor;
+  if (!TaskClass) throw new Error('Expected a registered translation task');
+  const task = new TaskClass({ db });
+  if (!(task instanceof LanguageTranslationTask)) {
+    throw new Error(
+      'Expected the registered class to be LanguageTranslationTask',
+    );
+  }
+  await task.initialize();
+  return task;
+}
 
 describe('@happyvertical/smrt-languages — miss → enqueue → run → resolved', () => {
   let db: DatabaseInterface;
@@ -135,13 +146,7 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
 
     // Run the job by invoking the registered task class directly — same
     // contract the runner uses (ObjectRegistry → instance.execute(args)).
-    const taskEntry = ObjectRegistry.getClass('LanguageTranslationTask');
-    expect(taskEntry).toBeDefined();
-    const TaskClass = taskEntry?.constructor as new (
-      opts: Record<string, unknown>,
-    ) => LanguageTranslationTask;
-    const task = new TaskClass({ db });
-    await task.initialize();
+    const task = await createRegisteredTranslationTask(db);
     const definition = LanguageRegistry.get('integration.greeting', 'en');
     const result = await task.execute({
       key: 'integration.greeting',
@@ -194,12 +199,7 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
       template: 'Hello',
     });
 
-    const taskEntry = ObjectRegistry.getClass('LanguageTranslationTask');
-    const TaskClass = taskEntry?.constructor as new (
-      opts: Record<string, unknown>,
-    ) => LanguageTranslationTask;
-    const task = new TaskClass({ db });
-    await task.initialize();
+    const task = await createRegisteredTranslationTask(db);
 
     const definition = LanguageRegistry.get('integration.shape', 'en');
     await expect(
@@ -251,12 +251,7 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
         locale: 'en',
         template: 'Hello, {name}',
       });
-      const TaskClass = ObjectRegistry.getClass('LanguageTranslationTask')
-        ?.constructor as new (
-        opts: Record<string, unknown>,
-      ) => LanguageTranslationTask;
-      const task = new TaskClass({ db });
-      await task.initialize();
+      const task = await createRegisteredTranslationTask(db);
       const definition = LanguageRegistry.get('integration.binding', 'en');
       await task.execute({
         key: 'integration.binding',
@@ -329,12 +324,7 @@ describe('@happyvertical/smrt-languages — miss → enqueue → run → resolve
       auto_generated: false,
     });
 
-    const taskEntry = ObjectRegistry.getClass('LanguageTranslationTask');
-    const TaskClass = taskEntry?.constructor as new (
-      opts: Record<string, unknown>,
-    ) => LanguageTranslationTask;
-    const task = new TaskClass({ db });
-    await task.initialize();
+    const task = await createRegisteredTranslationTask(db);
 
     // Even with a fresh source-hash the handler must skip and leave the
     // human-edited row untouched.

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 94,
+  "packageCount": 95,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20914,
-  "spanish": 20914,
+  "english": 20927,
+  "spanish": 20927,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -43,8 +43,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1729,
-      "spanish": 1729
+      "english": 1730,
+      "spanish": 1730
     },
     "approvals": {
       "kind": "interface",
@@ -98,8 +98,8 @@
     },
     "commerce": {
       "kind": "interface",
-      "english": 2021,
-      "spanish": 2021
+      "english": 2031,
+      "spanish": 2031
     },
     "config": {
       "kind": "framework",
@@ -346,6 +346,11 @@
       "english": 0,
       "spanish": 0
     },
+    "smrt-ios-cloud-session": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
     "smrt-mobile": {
       "kind": "framework",
       "english": 0,
@@ -378,8 +383,8 @@
     },
     "smrt-ui": {
       "kind": "interface",
-      "english": 672,
-      "spanish": 672
+      "english": 674,
+      "spanish": 674
     },
     "smrt-web": {
       "kind": "framework",

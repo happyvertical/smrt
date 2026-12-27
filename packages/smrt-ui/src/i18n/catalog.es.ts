@@ -344,8 +344,9 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.sortable_header.desc': 'Ordenar por {label}, descendente',
   'ui.staged_control_review.custom_provenance':
     '{proposedBy} {actor} · {stagedAt} {date}',
-  'ui.staged_control_review.provenance':
-    'Propuesto por {actor} · preparado el {date}',
+  'ui.staged_control_review.provenance': 'Propuesto por {actor} · {date}',
+  'ui.staged_control_review.provenance_compact': 'Propuesto por {actor}',
+  'ui.staged_control_review.agent_actor': 'un asistente de IA',
   'ui.staged_control_review.edit_field':
     'Editar el valor propuesto para {field}',
   'ui.staged_control_review.apply_field': 'Aplicar {field}',

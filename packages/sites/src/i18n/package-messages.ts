@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'sites.package.label': 'Sites',
   'sites.package.description':
-    'Site lifecycle management for multi-tenant SMRT networks',
+    'Site lifecycle management for multi-tenant smrt networks',
 };

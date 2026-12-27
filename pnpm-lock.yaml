@@ -3100,9 +3100,6 @@ importers:
       '@happyvertical/smrt-fields':
         specifier: workspace:*
         version: link:../fields
-      '@happyvertical/smrt-gnode':
-        specifier: workspace:*
-        version: link:../gnode
       '@happyvertical/smrt-human-resources':
         specifier: workspace:*
         version: link:../human-resources
@@ -4103,6 +4100,8 @@ importers:
 
   packages/smrt-ios: {}
 
+  packages/smrt-ios-cloud-session: {}
+
   packages/smrt-manual:
     dependencies:
       markdown-it:
@@ -4818,6 +4817,19 @@ importers:
       '@happyvertical/smrt-ui':
         specifier: workspace:*
         version: link:../smrt-ui
+    devDependencies:
+      '@happyvertical/smrt-content':
+        specifier: workspace:*
+        version: link:../content
+      '@happyvertical/smrt-events':
+        specifier: workspace:*
+        version: link:../events
+      '@happyvertical/smrt-places':
+        specifier: workspace:*
+        version: link:../places
+      '@happyvertical/smrt-profiles':
+        specifier: workspace:*
+        version: link:../profiles
 
   packages/template-sveltekit:
     dependencies:

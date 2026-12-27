@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'events.package.label': 'Events',
   'events.package.description':
-    'Hierarchical event management with participant tracking and SMRT framework support',
+    'Hierarchical event management with participant tracking and smrt framework support',
 };

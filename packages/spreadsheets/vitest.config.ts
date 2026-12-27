@@ -7,6 +7,10 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/import/__tests__/**/*.test.ts'],
+    coverage: {
+      include: ['src/**/*.ts'],
+      exclude: ['**/__tests__/**', '**/*.d.ts'],
+    },
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

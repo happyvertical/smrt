@@ -12,7 +12,7 @@ const example = readFileSync(
   'utf8',
 );
 const manifest = {
-  version: 1,
+  version: 1 as const,
   executable: 'smrt-notes-node',
   args: ['app/build/index.js'],
   healthRoute: '/api/_runtime/health',

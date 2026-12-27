@@ -1,14 +1,17 @@
 import { once } from 'node:events';
-import { createServer, type Server } from 'node:http';
+import { createServer, type RequestListener, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ContentFeedSource } from './content-feed-source';
+import {
+  ContentFeedSource,
+  type ContentFeedSourceOptions,
+} from './content-feed-source';
 import { syncContentFeedSource } from './content-feed-sync';
 import { Contents } from './contents';
 
 const PUBLIC_RESOLVER = async () => [{ address: '93.184.216.34', family: 4 }];
 const FIXED_NOW = new Date('2026-05-09T12:00:00.000Z');
 
-function createSource(options: Partial<ContentFeedSource> = {}) {
+function createSource(options: ContentFeedSourceOptions = {}) {
   const source = new ContentFeedSource({
     id: 'source-1',
     tenantId: 'tenant-1',
@@ -49,7 +52,7 @@ function createRssFeed() {
 }
 
 async function startFeedFixture(
-  handler: Parameters<typeof createServer>[0],
+  handler: RequestListener,
 ): Promise<{ server: Server; port: number }> {
   const server = createServer(handler);
   server.listen(0, '127.0.0.1');
@@ -130,7 +133,9 @@ describe('syncContentFeedSource', () => {
 
   it('keeps a disabled fetch timeout disabled for injected transports', async () => {
     const source = createSource();
-    const fetch = vi.fn(async () => new Response(null, { status: 304 }));
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(null, { status: 304 }),
+    );
 
     await syncContentFeedSource(source, {
       fetch,

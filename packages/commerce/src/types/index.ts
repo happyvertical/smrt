@@ -108,6 +108,8 @@ export enum PaymentStatus {
   FAILED = 'failed',
   REFUNDED = 'refunded',
   CANCELLED = 'cancelled',
+  /** Recorded by hand in error and undone; the money never counted. */
+  REVERSED = 'reversed',
 }
 
 export type PaymentKind = 'payment' | 'refund';

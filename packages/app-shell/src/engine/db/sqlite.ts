@@ -3,21 +3,28 @@
 // outside `engine/db/` may contain SQLite SQL.
 
 import { join } from 'node:path';
-import { getDatabase } from '@happyvertical/sql';
+import {
+  windowsSqliteOptions,
+  writeWindowsSqliteCopy,
+} from '@happyvertical/smrt-app-runtime/windows-storage';
+import { getDatabase, type SqliteOptions } from '@happyvertical/sql';
+import { useWindowsBuiltinSqlite } from './sqlite-storage.ts';
 
 /**
  * How app.db of a data directory opens.
  *
- * LibSQL publishes no Android build, so there app.db opens on Node's built-in
- * SQLite through the SDK's secure driver, which requires the app's private
- * directory and refuses a database outside it.
+ * LibSQL has no Android or Windows ARM64 binding. On those targets, open
+ * through the SDK's secure built-in driver with the platform's custody rule.
  */
 export function sqliteOptions(
   dataDir: string,
   platform: string = process.platform,
   env: NodeJS.ProcessEnv = process.env,
-) {
+  arch: string = process.arch,
+): SqliteOptions & { type: 'sqlite' } {
   const url = join(dataDir, 'app.db');
+  if (useWindowsBuiltinSqlite(platform, arch))
+    return { type: 'sqlite', url, secureFile: windowsSqliteOptions(url) };
   if (platform !== 'android') return { type: 'sqlite', url };
   return {
     type: 'sqlite',
@@ -33,14 +40,18 @@ export function sqliteOptions(
 
 /** Open app.db of a data directory. */
 export function openSqlite(dataDir: string) {
-  return getDatabase(sqliteOptions(dataDir) as any);
+  return getDatabase(sqliteOptions(dataDir));
 }
 
 const literal = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /** One consistent standalone copy of the database at `file` (`VACUUM INTO`). */
 export async function copyDatabaseTo(db: any, file: string): Promise<void> {
-  await db.query(`VACUUM INTO ${literal(file)}`);
+  const copy = async () => {
+    await db.query(`VACUUM INTO ${literal(file)}`);
+  };
+  if (useWindowsBuiltinSqlite()) await writeWindowsSqliteCopy(file, copy);
+  else await copy();
 }
 
 // ---------- portable export: the pragmas (the tables: sqlite-portable.ts) ----------

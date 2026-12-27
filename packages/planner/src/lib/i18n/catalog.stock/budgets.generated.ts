@@ -231,7 +231,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'budgets.package.description',
       locale: 'en',
       template:
-        'Planned-money budgets for the SMRT framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions',
+        'Planned-money budgets for the smrt framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions',
     },
     {
       key: 'budgets.package.label',
@@ -468,7 +468,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'budgets.package.description',
       locale: 'es',
       template:
-        'Presupuestos de dinero planificado para el framework SMRT: revisiones vinculadas a aprobación, una verificación de gasto que deniega por defecto y posiciones comprometidas, gastadas y restantes',
+        'Presupuestos de dinero planificado para el framework smrt: revisiones vinculadas a aprobación, una verificación de gasto que deniega por defecto y posiciones comprometidas, gastadas y restantes',
     },
     {
       key: 'budgets.package.label',

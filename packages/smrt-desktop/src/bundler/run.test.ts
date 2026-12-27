@@ -13,9 +13,10 @@ import {
   parseSidecarManifest,
   serializeSidecarManifest,
 } from '../sidecar-manifest.js';
-import { BUNDLE_STAGES, BundleError } from './errors.js';
+import { BUNDLE_STAGES, BundleError, bundleFailureDocument } from './errors.js';
 import { elf, machoThin, pe } from './native/testing/native-fixtures.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
+import { parseProductConfig } from './product-config.js';
 import {
   assertVerifiedNodePin,
   BUNDLE_FILES_FILENAME,
@@ -69,7 +70,7 @@ describe('runBundle layout', () => {
     );
     expect(result.report.node.version).toBe('26.12.1');
     expect(result.report.node.pin.verification).toBe('gpg-verified');
-    expect(result.report.warnings).not.toEqual(
+    expect(result.warnings).not.toEqual(
       expect.arrayContaining([expect.stringContaining('NOT verified')]),
     );
   });
@@ -692,6 +693,200 @@ describe('runBundle layout', () => {
       },
     ]);
     assertNothingLeft(item);
+  });
+});
+
+describe('required native packages', () => {
+  const target = 'aarch64-pc-windows-gnullvm';
+  const binding = '@example/win32-arm64';
+  const requiredNativePackages = { [target]: [binding] };
+  const app = {
+    name: 'a',
+    optionalDependencies: { [binding]: '^1.0.0', 'optional-lib': '^1.0.0' },
+    files: {
+      'index.js': `try { require('${binding}'); } catch {}
+try { require('optional-lib'); } catch {}
+`,
+    },
+  };
+  const addon = pe({ machine: 'arm64', dll: true });
+
+  it.each([
+    ['missing', []],
+    ['without an addon', [{ name: binding, files: { 'index.js': '' } }]],
+    [
+      'nested',
+      [{ name: binding, nestedIn: 'a', files: { 'addon.node': addon } }],
+    ],
+    [
+      'discarded by a native exception',
+      [
+        {
+          name: binding,
+          files: { 'addon.node': pe({ machine: 'x64', dll: true }) },
+        },
+      ],
+    ],
+  ] satisfies [
+    string,
+    NonNullable<FixtureOptions['packages']>,
+  ][])('names the target and binding when the required native package is %s', async (state, packages) => {
+    const item = fixture({
+      ...(state === 'discarded by a native exception'
+        ? { dependencies: { a: '^1.0.0', [binding]: '^1.0.0' } }
+        : {}),
+      config: {
+        requiredNativePackages,
+        ...(state === 'discarded by a native exception'
+          ? {
+              nativeExceptions: [
+                {
+                  path: `app/node_modules/${binding}/addon.node`,
+                  reason: 'Known foreign addon',
+                },
+              ],
+            }
+          : {}),
+      },
+      packages: [app, ...packages],
+    });
+    const error = await failure(
+      runBundle(await item.plan({ target }), item.seams({ arch: 'x64' })),
+    );
+    expect(bundleFailureDocument(error)).toMatchObject({
+      code: 'required_native_package_missing',
+      stage: 'natives',
+      exitCode: 5,
+      subjects: [target, binding],
+    });
+    assertNothingLeft(item);
+  });
+
+  it('accepts a verified ARM64 binding and reports an unrelated unused optional import', async () => {
+    const item = fixture({
+      config: { requiredNativePackages },
+      packages: [
+        app,
+        {
+          name: binding,
+          files: { 'index.js': '', 'prebuilds/addon.node': addon },
+        },
+      ],
+    });
+    const { report } = await runBundle(
+      await item.plan({ target }),
+      item.seams({ arch: 'x64' }),
+    );
+    expect(report.natives.map(({ path }) => path)).toContain(
+      `resources/app/node_modules/${binding}/prebuilds/addon.node`,
+    );
+    expect(report.importScan.unresolvedBareImports).toBe(1);
+  });
+
+  it('allows unused optional imports when the target does not require them', async () => {
+    const item = fixture({
+      config: { requiredNativePackages },
+      packages: [app],
+    });
+    const { report } = await runBundle(
+      await item.plan({ target: 'x86_64-pc-windows-gnu' }),
+      item.seams({ arch: 'arm64' }),
+    );
+    expect(report.importScan.unresolvedBareImports).toBe(2);
+  });
+});
+
+describe('Tricia native package requirements', () => {
+  const tricia = parseProductConfig(
+    readFileSync(
+      new URL('../../examples/tricia/smrt-desktop.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const libsqlVersion = '0.5.29';
+  const windowsBinding = '@libsql/win32-x64-msvc';
+  const base = {
+    config: { requiredNativePackages: tricia.requiredNativePackages },
+    buildFiles: { 'index.js': "import 'libsql';" },
+    dependencies: { libsql: libsqlVersion },
+  };
+  const libsql = {
+    name: 'libsql',
+    version: libsqlVersion,
+    optionalDependencies: {
+      '@libsql/darwin-arm64': libsqlVersion,
+      '@libsql/linux-x64-gnu': libsqlVersion,
+      [windowsBinding]: libsqlVersion,
+    },
+    files: {
+      'index.js': `
+if (process.platform === 'darwin' && process.arch === 'arm64') require('@libsql/darwin-arm64');
+if (process.platform === 'linux' && process.arch === 'x64') require('@libsql/linux-x64-gnu');
+if (process.platform === 'win32' && process.arch === 'x64') require('${windowsBinding}');
+`,
+    },
+  };
+
+  it.each([
+    [
+      'aarch64-apple-darwin',
+      '@libsql/darwin-arm64',
+      machoThin({ cpu: 'arm64', filetype: 8 }),
+    ],
+    [
+      'x86_64-unknown-linux-gnu',
+      '@libsql/linux-x64-gnu',
+      elf({ machine: 'x86_64', needed: ['libc.so.6'] }),
+    ],
+    [
+      'x86_64-pc-windows-gnu',
+      windowsBinding,
+      pe({ machine: 'x64', dll: true }),
+    ],
+  ] as const)('requires the verified Tricia LibSQL binding for %s', async (target, binding, addon) => {
+    const missing = fixture({ ...base, packages: [libsql] });
+    const error = await failure(
+      runBundle(
+        await missing.plan({ target }),
+        missing.seams({ arch: 'arm64' }),
+      ),
+    );
+    expect(bundleFailureDocument(error)).toMatchObject({
+      code: 'required_native_package_missing',
+      exitCode: 5,
+      subjects: [target, binding],
+    });
+    assertNothingLeft(missing);
+
+    const present = fixture({
+      ...base,
+      packages: [
+        libsql,
+        {
+          name: binding,
+          version: libsqlVersion,
+          main: 'index.node',
+          files: { 'index.node': addon },
+        },
+      ],
+    });
+    const { report } = await runBundle(
+      await present.plan({ target }),
+      present.seams({ arch: 'arm64' }),
+    );
+    expect(report.natives.map(({ path }) => path)).toContain(
+      `resources/app/node_modules/${binding}/index.node`,
+    );
+  });
+
+  it('bundles Tricia for Windows ARM64 without the Windows x64 binding', async () => {
+    const item = fixture({ ...base, packages: [libsql] });
+    const plan = await item.plan({ target: 'aarch64-pc-windows-gnullvm' });
+    expect(plan.requiredNativePackages).toEqual([]);
+    const { report } = await runBundle(plan, item.seams({ arch: 'x64' }));
+    expect(report.natives.map(({ path }) => path)).not.toContain(
+      `resources/app/node_modules/${windowsBinding}/index.node`,
+    );
   });
 });
 

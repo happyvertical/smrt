@@ -64,6 +64,8 @@ async function choices(
 }
 
 const ordersHref = '/m/commerce/Order';
+/** A sale with no reference and no customer name still has to be told apart. */
+const unnamed = (id: string) => ({ id, label: `#${id.slice(0, 8)}` });
 const orderHref = (id: string) => `${ordersHref}?record=${encodeURIComponent(id)}`;
 
 /** The stored sale a form opens on, with what the form should start from. */
@@ -90,7 +92,7 @@ async function opened(surface: NativeSurface, event: Event, form: Awaited<Return
     const [option] = (await choices(surface, event.locals, field.model, { ids: [value] })).options;
     // A record nobody can name any more is chosen again, not kept unseen.
     if (option) selected[name] = option;
-    else if (name === form.record) selected[name] = { id: record.id, label: `#${record.id.slice(0, 8)}` };
+    else if (name === form.record) selected[name] = unnamed(record.id);
     else delete values[name];
   }
   return { values, selected, rows: lines.length + 1, href: orderHref(record.id) };
@@ -127,7 +129,9 @@ export const load: PageServerLoad = async (event) => {
   const recipes = cookbookApp?.cookbook.recipes ?? [];
   // A required list with nothing in it: say which record to add, and where.
   const missing = view.fields.flatMap(({ name, label, model, required, options }) => {
-    if (!required || !model || options?.length || paging[name]?.search || (paging[name]?.page ?? 1) > 1) return [];
+    // Rows of a list share the paging kept under the first row's name.
+    const paged = paging[fieldBase(name)];
+    if (!required || !model || options?.length || paged?.search || (paged?.page ?? 1) > 1) return [];
     // An order comes from its own task, so its list is the place to look.
     if (name === view.record) return [{ name, label, href: model === scopeModels.purchaseOrder ? '/m/commerce/PurchaseOrder' : ordersHref, choose: true }];
     const link = nativeRecordSetupLink(model, recipes);
@@ -150,6 +154,10 @@ export const actions: Actions = {
       const id = formData.get(field);
       if (typeof id !== 'string' || !id.trim() || id.trim().length > 200) return [];
       const { options } = await choices(surface, event.locals, model, { ids: [id.trim()] });
+      if (!options.length && field === result.form.record) {
+        const record = await surface.modelRecord(model, id.trim(), event.locals);
+        if (record) options.push(unnamed(record.id));
+      }
       if (options[0]) selected[field] = options[0];
       return options;
     }, sentRows(result.form, formData));

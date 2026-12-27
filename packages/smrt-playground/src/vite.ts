@@ -76,9 +76,32 @@ async function discoverWorkspaceSpecifiers(
 async function discoverConsumerSpecifiers(
   projectRoot: string,
   options: SmrtPlaygroundVitePluginOptions,
+  resolveSpecifier: (specifier: string) => Promise<unknown>,
 ): Promise<string[]> {
   const installed = await discoverInstalledPlaygrounds(projectRoot);
-  const specifiers = installed.map((item) => item.importSpecifier);
+  const specifiers: string[] = [];
+  for (const { importSpecifier } of installed) {
+    try {
+      if (await resolveSpecifier(importSpecifier)) {
+        specifiers.push(importSpecifier);
+      }
+    } catch (error) {
+      // Vite's client and SSR environments can expose different conditions.
+      if (
+        !(error instanceof Error) ||
+        !(
+          error.message.startsWith(
+            '"./playground" is not exported under the conditions ',
+          ) ||
+          /^(?:Missing|No known conditions for) "\.\/playground" specifier in /.test(
+            error.message,
+          )
+        )
+      ) {
+        throw error;
+      }
+    }
+  }
   const localPlayground = resolve(
     projectRoot,
     options.localPlaygroundPath || 'src/playground.ts',
@@ -121,7 +144,11 @@ export function smrtPlaygroundVitePlugin(
       const specifiers =
         effectiveMode === 'workspace'
           ? await discoverWorkspaceSpecifiers(projectRoot, options)
-          : await discoverConsumerSpecifiers(projectRoot, options);
+          : await discoverConsumerSpecifiers(
+              projectRoot,
+              options,
+              (specifier) => this.resolve(specifier, id),
+            );
 
       if (effectiveMode === 'workspace') {
         const workspaceRoot =

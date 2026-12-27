@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-personas",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Tenant-owned, context-scoped agent personas and resolution for the SMRT framework",
+  "description": "Tenant-owned, context-scoped agent personas and resolution for the smrt framework",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

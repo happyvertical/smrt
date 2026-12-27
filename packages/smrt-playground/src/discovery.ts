@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, findPackageJSON } from 'node:module';
 import {
   dirname,
   extname,
@@ -64,17 +64,27 @@ function readJson(path: string): any {
   return JSON.parse(readFileSync(path, 'utf-8'));
 }
 
-function resolveNodeModulePackageDir(
-  projectRoot: string,
-  packageName: string,
-): string | null {
-  const packageJsonPath = join(
-    projectRoot,
-    'node_modules',
-    packageName,
-    'package.json',
+function findInstalledPackageJson(packageName: string, parentURL: URL) {
+  try {
+    return findPackageJSON(packageName, parentURL);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ERR_MODULE_NOT_FOUND') {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function hasRuntimeTarget(target: unknown): boolean {
+  if (typeof target === 'string') return target.startsWith('./');
+  if (Array.isArray(target)) return target.some(hasRuntimeTarget);
+  if (target === null || typeof target !== 'object') return false;
+  return Object.entries(target).some(
+    ([condition, value]) =>
+      condition !== 'types' &&
+      !condition.startsWith('types@') &&
+      hasRuntimeTarget(value),
   );
-  return existsSync(packageJsonPath) ? dirname(packageJsonPath) : null;
 }
 
 export async function discoverWorkspacePlaygrounds(
@@ -111,6 +121,7 @@ export async function discoverWorkspacePlaygrounds(
   return discovered;
 }
 
+/** Finds explicit playground exports of the consumer's installed dependencies. */
 export async function discoverInstalledPlaygrounds(
   projectRoot = process.cwd(),
 ): Promise<DiscoveredInstalledPlayground[]> {
@@ -123,26 +134,30 @@ export async function discoverInstalledPlaygrounds(
   const dependencies = {
     ...packageJson.dependencies,
     ...packageJson.devDependencies,
+    ...packageJson.optionalDependencies,
     ...packageJson.peerDependencies,
   };
 
+  const parentURL = pathToFileURL(packageJsonPath);
   const discovered: DiscoveredInstalledPlayground[] = [];
 
   for (const dependencyName of Object.keys(dependencies).sort()) {
+    if (dependencyName === '@happyvertical/smrt-playground') {
+      continue;
+    }
+
+    const dependencyPath = findInstalledPackageJson(dependencyName, parentURL);
+    if (!dependencyPath) {
+      continue;
+    }
+
+    // Leave condition selection to Vite or Node when the subpath is imported.
+    const { exports } = readJson(dependencyPath);
     if (
-      !dependencyName.startsWith('@happyvertical/smrt-') ||
-      dependencyName === '@happyvertical/smrt-playground'
+      exports &&
+      Object.hasOwn(exports, './playground') &&
+      hasRuntimeTarget(exports['./playground'])
     ) {
-      continue;
-    }
-
-    const packageDir = resolveNodeModulePackageDir(projectRoot, dependencyName);
-    if (!packageDir) {
-      continue;
-    }
-
-    const dependencyPackageJson = readJson(join(packageDir, 'package.json'));
-    if (dependencyPackageJson.exports?.['./playground']) {
       discovered.push({
         packageName: dependencyName,
         importSpecifier: `${dependencyName}/playground`,
@@ -201,36 +216,54 @@ export async function discoverPlaygroundTargets(
   return targets;
 }
 
+/** Imports a playground module, resolving bare specifiers from a given consumer root. */
 export async function importPlaygroundModule(
   input: string,
+  projectRoot?: string,
 ): Promise<SmrtPlaygroundModule[]> {
-  const imported =
-    isAbsolute(input) || input.startsWith('.')
-      ? await importPathModule(resolve(input))
-      : await import(input);
+  let imported: unknown;
+  if (isAbsolute(input) || input.startsWith('.')) {
+    imported = await importPathModule(resolve(input));
+  } else if (projectRoot !== undefined) {
+    imported = await importWithTsx(
+      input,
+      pathToFileURL(join(projectRoot, 'package.json')).href,
+      false,
+    );
+  } else {
+    imported = await import(input);
+  }
 
-  return playgroundModulesFromExports(imported);
+  return playgroundModulesFromExports(
+    imported as Parameters<typeof playgroundModulesFromExports>[0],
+  );
 }
 
 async function importPathModule(inputPath: string): Promise<unknown> {
-  if (!TS_SOURCE_EXTENSIONS.has(extname(inputPath))) {
-    return import(pathToFileURL(inputPath).href);
+  const inputURL = pathToFileURL(inputPath).href;
+  if (TS_SOURCE_EXTENSIONS.has(extname(inputPath))) {
+    return importWithTsx(inputURL, import.meta.url);
   }
+  return import(inputURL);
+}
 
+async function importWithTsx(
+  input: string,
+  parentURL: string,
+  tsconfig?: false,
+): Promise<unknown> {
   let tsxApiPath: string;
   try {
     tsxApiPath = require.resolve('tsx/esm/api');
   } catch (tsxError) {
     throw new Error(
-      `Failed to load playground module from ${inputPath}: source playground discovery requires the "tsx" package.`,
+      `Failed to load playground module from ${input}: playground discovery requires the "tsx" package.`,
       { cause: tsxError },
     );
   }
 
   const { tsImport } = await import(pathToFileURL(tsxApiPath).href);
-  return tsImport(pathToFileURL(inputPath).href, {
-    parentURL: import.meta.url,
-  });
+  return tsImport(input, { parentURL, tsconfig });
 }
 
 export function describePlaygroundSource(

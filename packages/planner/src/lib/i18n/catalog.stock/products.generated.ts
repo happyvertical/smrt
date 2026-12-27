@@ -962,7 +962,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'products.package.description',
       locale: 'en',
       template:
-        'SMRT products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries',
+        'smrt products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries',
     },
     {
       key: 'products.package.label',
@@ -2250,7 +2250,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'products.package.description',
       locale: 'es',
       template:
-        'Módulo de productos SMRT: plantilla de microservicio para tres usos, aplicaciones independientes, módulos federados y bibliotecas NPM',
+        'Módulo de productos smrt: plantilla de microservicio para tres usos, aplicaciones independientes, módulos federados y bibliotecas NPM',
     },
     {
       key: 'products.package.label',

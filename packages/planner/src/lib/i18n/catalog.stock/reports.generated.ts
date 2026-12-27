@@ -1181,7 +1181,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'reports.package.description',
       locale: 'en',
-      template: 'Materialized aggregate report models for SMRT',
+      template: 'Materialized aggregate report models for smrt',
     },
     {
       key: 'reports.package.label',
@@ -2609,7 +2609,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'reports.package.description',
       locale: 'es',
-      template: 'Modelos de informes agregados materializados para SMRT',
+      template: 'Modelos de informes agregados materializados para smrt',
     },
     {
       key: 'reports.package.label',

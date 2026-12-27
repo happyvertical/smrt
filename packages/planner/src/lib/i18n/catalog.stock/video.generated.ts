@@ -2961,7 +2961,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'video.package.description',
       locale: 'en',
       template:
-        'Video content management for AI-powered video production in the SMRT ecosystem',
+        'Video content management for AI-powered video production in the smrt ecosystem',
       packageName: '@happyvertical/smrt-video',
     },
     {
@@ -6277,7 +6277,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'video.package.description',
       locale: 'es',
       template:
-        'Gestión de contenido de vídeo para producción de vídeo con IA en el ecosistema SMRT',
+        'Gestión de contenido de vídeo para producción de vídeo con IA en el ecosistema smrt',
       packageName: '@happyvertical/smrt-video',
     },
     {

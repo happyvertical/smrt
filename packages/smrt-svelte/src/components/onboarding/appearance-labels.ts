@@ -12,6 +12,7 @@ export interface AppearancePickerLabels {
   palette_green: string;
   palette_orange: string;
   palette_rose: string;
+  palette_charcoal_gold?: string;
   theme_label: string;
   colour: string;
   colour_default: string;

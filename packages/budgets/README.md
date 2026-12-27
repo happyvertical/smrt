@@ -1,5 +1,7 @@
 # @happyvertical/smrt-budgets
 
+> **Package status (`Experimental` — 90-day triage)**: Kept standalone while active Work consumers (`happyvertical.com#834`) adopt it directly; under 90-day review (`#6534`) for either graduation to `Preview` or consolidation into `@happyvertical/smrt-expenses/budgets`.
+
 Planned money for a subject (a project, a roadmap item, a campaign), made
 spendable only by a person's approval of an exact revision, plus one
 deny-by-default check, `maySpend`, that agents call before any paid action.

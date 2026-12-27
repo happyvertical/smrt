@@ -69,12 +69,13 @@ function submitting(event: SubmitEvent) {
 </script>
 
 {#snippet entry(field: Field)}
-  <FormGroup label={field.label} required={field.required}>
+  {@const required = field.required && !(field.row !== undefined && values[removeRowField(field.row)] === 'on')}
+  <FormGroup label={field.label} {required}>
     {#if data.record && field.name === data.view.record}
       <span class="fixed">{selected[field.name]?.label}</span>
       <Input name={field.name} type="hidden" value={values[field.name] ?? ''} interaction={false} />
     {:else if field.kind === 'select'}
-      <Select name={field.name} required={field.required} value={values[field.name] ?? ''} onchange={(event) => {
+      <Select name={field.name} {required} value={values[field.name] ?? ''} onchange={(event) => {
         values[field.name] = event.currentTarget.value;
         if (field.widget !== 'reference') return;
         const id = event.currentTarget.value;
@@ -91,7 +92,7 @@ function submitting(event: SubmitEvent) {
         {/each}
       </Select>
     {:else}
-      <Input name={field.name} type={field.kind === 'money' ? 'text' : field.kind} inputmode={field.kind === 'money' ? 'decimal' : undefined} required={field.required} value={values[field.name] ?? ''} oninput={(event) => { values[field.name] = event.currentTarget.value; }} maxlength={field.maxLength} step={field.kind === 'number' ? 'any' : undefined} />
+      <Input name={field.name} type={field.kind === 'money' ? 'text' : field.kind} inputmode={field.kind === 'money' ? 'decimal' : undefined} {required} value={values[field.name] ?? ''} oninput={(event) => { values[field.name] = event.currentTarget.value; }} maxlength={field.maxLength} step={field.kind === 'number' ? 'any' : undefined} />
     {/if}
   </FormGroup>
 {/snippet}

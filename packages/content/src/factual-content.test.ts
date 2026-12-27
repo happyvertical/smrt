@@ -1,3 +1,4 @@
+import type { AIClient } from '@happyvertical/ai';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   FactCollection,
@@ -23,6 +24,18 @@ import {
   ContentGovernanceProfileCollection,
   ContentReviewCollection,
 } from './index';
+
+function testAI(message: AIClient['message']): AIClient {
+  const client = {
+    options: {},
+    embed: vi.fn().mockResolvedValue([]),
+    message,
+    async textCompletion(): Promise<string> {
+      throw new Error('Unexpected text completion call');
+    },
+  };
+  return client;
+}
 
 afterEach(() => {
   resetContentGovernanceConfig();
@@ -301,10 +314,7 @@ describe('Content governance', () => {
           findings: [],
         }),
       );
-      const ai = {
-        embed: vi.fn().mockResolvedValue([]),
-        message,
-      };
+      const ai = testAI(message);
       const contents = await Contents.create({ db, ai });
       const created = await contents.create({
         name: 'Hydrated review',
@@ -359,9 +369,8 @@ describe('Content governance', () => {
         type: 'document',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: vi.fn(async () => {
+        ai: testAI(
+          vi.fn(async () => {
             await db.update(
               'contents',
               { id: contentId },
@@ -376,7 +385,7 @@ describe('Content governance', () => {
               findings: [],
             });
           }),
-        },
+        ),
       });
       await content.initialize();
       await content.save();
@@ -420,16 +429,15 @@ describe('Content governance', () => {
         type: 'document',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: vi.fn().mockResolvedValue(
+        ai: testAI(
+          vi.fn().mockResolvedValue(
             JSON.stringify({
               status: 'passed',
               summary: 'Review should roll back',
               findings: [],
             }),
           ),
-        },
+        ),
       });
       await content.initialize();
       await content.save();
@@ -488,16 +496,15 @@ describe('Content governance', () => {
         type: 'document',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: vi.fn().mockResolvedValue(
+        ai: testAI(
+          vi.fn().mockResolvedValue(
             JSON.stringify({
               status: 'passed',
               summary: 'Replacement review',
               findings: [],
             }),
           ),
-        },
+        ),
       });
       await content.initialize();
       await content.save();
@@ -968,10 +975,7 @@ describe('Content governance', () => {
         type: 'article',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: aiMessage,
-        },
+        ai: testAI(aiMessage),
       });
       await content.initialize();
       await content.save();
@@ -1106,10 +1110,7 @@ describe('Content governance', () => {
         type: 'article',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: aiMessage,
-        },
+        ai: testAI(aiMessage),
       });
       await article.initialize();
       await article.save();
@@ -1278,7 +1279,8 @@ describe('Content governance', () => {
       expect(manualLink).toBeTruthy();
       expect(manualLink?.getMetadata().manual).toBe(true);
       expect(manualLink?.getMetadata().generatedBy).toBeUndefined();
-      expect(manualLink?.getMetadata().factAudit?.generatedBy).toBe(
+      expect(manualLink?.getMetadata().factAudit).toHaveProperty(
+        'generatedBy',
         'content.factAudit',
       );
 
@@ -1364,10 +1366,7 @@ describe('Content governance', () => {
         type: 'article',
         status: 'draft',
         db,
-        ai: {
-          embed: vi.fn().mockResolvedValue([]),
-          message: aiMessage,
-        },
+        ai: testAI(aiMessage),
       });
       await article.initialize();
       await article.save();
@@ -1474,7 +1473,7 @@ describe('Content governance', () => {
         type: 'article',
         status: 'draft',
         db,
-        ai: { embed: vi.fn().mockResolvedValue([]), message: aiMessage },
+        ai: testAI(aiMessage),
       });
       await article.initialize();
       await article.save();

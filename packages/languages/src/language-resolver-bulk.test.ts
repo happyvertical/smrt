@@ -14,7 +14,7 @@ let db: DatabaseInterface;
 afterEach(async () => {
   vi.restoreAllMocks();
   clearCache();
-  await db?.close();
+  await db?.close?.();
 });
 for (const type of ['sqlite', 'duckdb', 'pglite'] as const) {
   describe(`read-only bulk ${type}`, () => {

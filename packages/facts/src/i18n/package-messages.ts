@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'facts.package.label': 'Facts',
   'facts.package.description':
-    'Distributed memory and knowledge management with provenance tracking for SMRT framework',
+    'Distributed memory and knowledge management with provenance tracking for smrt framework',
 };

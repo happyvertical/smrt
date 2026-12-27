@@ -2,7 +2,9 @@
 
 Federation library for inter-gnode peer-to-peer discovery and communication.
 
-**Status: stubs only -- not implemented. All methods return empty arrays or null.**
+**Status: `Internal` (`private: true`, stubs only — not implemented and not published to npm).**
+
+Use `smrt app:create` in `@happyvertical/smrt-cli` for application scaffolding (`smrt gnode create` is a deprecated alias).
 
 ## Installation
 

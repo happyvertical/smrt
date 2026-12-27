@@ -81,6 +81,9 @@ const statusText = $derived.by(() => {
 let reviewActivated = $state(false);
 let reviewElement = $state<HTMLElement | null>(null);
 
+// One proposal needs no batch controls, so it reviews as a single row.
+const compact = $derived(snapshots.length === 1);
+
 const keyOf = (snapshot: ControlSnapshot) =>
   JSON.stringify([
     snapshot.identity.formId,
@@ -100,6 +103,47 @@ function formatValue(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** Text longer than this wraps, so nobody applies words they cannot see. */
+const WRAP_LENGTH = 48;
+
+function hasCurrentValue(snapshot: ControlSnapshot): boolean {
+  if (snapshot.state.valueRedacted) return true;
+  const { value } = snapshot.state;
+  if (Array.isArray(value)) return value.length > 0;
+  return value !== undefined && value !== null && value !== '';
+}
+
+/** Actor ids SMRT itself stamps on agent proposals; they name a transport, not a person. */
+const BUILT_IN_AGENT_IDS = new Set(['webmcp', 'assistant']);
+
+function provenanceText(snapshot: ControlSnapshot): string {
+  const staged = snapshot.state.staged;
+  if (!staged) return '';
+  const { actorId, source } = staged.provenance;
+  const actor =
+    source === 'agent' && (!actorId || BUILT_IN_AGENT_IDS.has(actorId))
+      ? t('ui.staged_control_review.agent_actor')
+      : (actorId ?? source);
+  const custom =
+    typeof labels?.proposedBy === 'string' ||
+    typeof labels?.stagedAt === 'string';
+  if (compact && !custom) {
+    return t('ui.staged_control_review.provenance_compact', { actor });
+  }
+  const date = new Date(staged.stagedAt).toLocaleString(i18n.locale, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  });
+  return custom
+    ? t('ui.staged_control_review.custom_provenance', {
+        proposedBy: text.proposedBy,
+        stagedAt: text.stagedAt,
+        actor,
+        date,
+      })
+    : t('ui.staged_control_review.provenance', { actor, date });
 }
 
 /**
@@ -551,9 +595,11 @@ async function discardAll(event: MouseEvent): Promise<void> {
   <section
     bind:this={reviewElement}
     class="smrt-staged-control-review__root"
+    class:smrt-staged-control-review__compact={compact}
     data-staged-control-review
     aria-label={text.region} data-smrt-component="StagedControlReview"
   >
+    {#if !compact}
     <header>
       <div>
         <h2>{text.heading}</h2>
@@ -564,6 +610,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
         <button type="button" class="smrt-staged-control-review__secondary" onclick={discardAll}>{text.discardAll}</button>
       </div>
     </header>
+    {/if}
 
     <ul>
       {#each snapshots as snapshot (keyOf(snapshot))}
@@ -573,11 +620,13 @@ async function discardAll(event: MouseEvent): Promise<void> {
         <li data-staged-review-item class:smrt-staged-control-review__stale={staged?.stale} class:smrt-staged-control-review__invalid={staged?.valid === false} data-smrt-part="item">
           <div class="smrt-staged-control-review__proposal-heading" data-smrt-part="header">
             <div><strong>{label}</strong>{#if snapshot.identity.subject?.label}<span class="smrt-staged-control-review__subject" data-smrt-part="meta">{snapshot.identity.subject.label}</span>{/if}</div>
-            <span>{t(typeof labels?.proposedBy === 'string' || typeof labels?.stagedAt === 'string' ? 'ui.staged_control_review.custom_provenance' : 'ui.staged_control_review.provenance', {proposedBy: text.proposedBy, stagedAt: text.stagedAt, actor: staged?.provenance.actorId ?? staged?.provenance.source, date: staged ? new Date(staged.stagedAt).toLocaleString(i18n.locale) : ''})}</span>
+            <span>{provenanceText(snapshot)}</span>
           </div>
           <dl>
+            {#if hasCurrentValue(snapshot)}
             <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : formatValue(snapshot.state.value)}</dd></div>
-            <div>
+            {/if}
+            <div class="smrt-staged-control-review__proposed">
               <dt>{text.after}</dt>
               <dd>
                 {#if staged?.valueRedacted}
@@ -597,12 +646,17 @@ async function discardAll(event: MouseEvent): Promise<void> {
                       if (event.key === 'Enter') event.preventDefault();
                     }}
                   />
-                {:else if typeof staged?.value === 'string' && staged.value.includes('\n')}
+                {:else if typeof staged?.value === 'string' && (staged.value.includes('\n') || staged.value.length > WRAP_LENGTH)}
+                  {@const singleLine = !staged.value.includes('\n')}
                   <textarea
+                    rows="2"
                     aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
                     value={drafts[draftKeyOf(snapshot)] ?? ''}
                     oninput={(event) => {
                       drafts = { ...drafts, [draftKeyOf(snapshot)]: event.currentTarget.value };
+                    }}
+                    onkeydown={(event) => {
+                      if (singleLine && event.key === 'Enter') event.preventDefault();
                     }}
                   ></textarea>
                 {:else}
@@ -691,6 +745,11 @@ async function discardAll(event: MouseEvent): Promise<void> {
     box-sizing: border-box;
     padding: .4rem .5rem;
   }
+  textarea {
+    field-sizing: content;
+    max-height: 16rem;
+    resize: vertical;
+  }
   input[type="checkbox"] {
     width: auto;
   }
@@ -708,7 +767,48 @@ async function discardAll(event: MouseEvent): Promise<void> {
   .smrt-staged-control-review__problem {
     margin-block-start: var(--smrt-spacing-2, .5rem);
   }
-  .smrt-staged-control-review__visually-hidden {
+  .smrt-staged-control-review__compact {
+    margin-block-start: var(--smrt-spacing-3, .75rem);
+    padding: var(--smrt-spacing-3, .75rem);
+  }
+  .smrt-staged-control-review__compact ul {
+    margin: 0;
+  }
+  .smrt-staged-control-review__compact li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--smrt-spacing-2, .5rem);
+    padding: 0;
+  }
+  .smrt-staged-control-review__compact .smrt-staged-control-review__proposal-heading {
+    flex: 1 0 100%;
+    flex-flow: row wrap;
+    justify-content: flex-start;
+    align-items: baseline;
+  }
+  .smrt-staged-control-review__compact dl {
+    flex: 1 1 12rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--smrt-spacing-2, .5rem);
+    margin: 0;
+  }
+  .smrt-staged-control-review__compact dd {
+    margin: 0;
+  }
+  .smrt-staged-control-review__compact dl > div:not(.smrt-staged-control-review__proposed) {
+    display: flex;
+    gap: var(--smrt-spacing-2, .5rem);
+  }
+  .smrt-staged-control-review__compact .smrt-staged-control-review__item-actions {
+    margin: 0;
+  }
+  .smrt-staged-control-review__compact .smrt-staged-control-review__problem {
+    flex: 1 0 100%;
+    order: 1;
+    margin: 0;
+  }
+  .smrt-staged-control-review__visually-hidden, .smrt-staged-control-review__compact .smrt-staged-control-review__proposed dt {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -748,6 +848,10 @@ async function discardAll(event: MouseEvent): Promise<void> {
     background: var(--smrt-color-surface);
     border: var(--smrt-hairline);
     border-radius: var(--smrt-radius-small, .375rem);
+  }
+  .smrt-staged-control-review__compact li {
+    background: none;
+    border: 0;
   }
   li.smrt-staged-control-review__stale, li.smrt-staged-control-review__invalid {
     border-color: var(--smrt-color-error);

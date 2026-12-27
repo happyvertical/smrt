@@ -24,6 +24,7 @@ export const enumEnglishMessages = {
   'commerce.fields.Payment.status.values.failed.label': 'Failed',
   'commerce.fields.Payment.status.values.refunded.label': 'Refunded',
   'commerce.fields.Payment.status.values.cancelled.label': 'Cancelled',
+  'commerce.fields.Payment.status.values.reversed.label': 'Reversed',
   'commerce.fields.Payment.connectedRefundState.values.requested.label':
     'Requested',
   'commerce.fields.Payment.connectedRefundState.values.pending.label':

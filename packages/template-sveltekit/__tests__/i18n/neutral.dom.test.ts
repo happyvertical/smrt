@@ -34,8 +34,8 @@ it('localizes captions while preserving example URLs, draft inputs, brand names,
   expect(target.querySelector('[data-test="access"] code')?.textContent).toBe('https://example.com');
   expect(target.textContent).toContain('https://host.example');
   expect(target.textContent).toContain('Referencia TypeDoc: docs/HostRecord.html');
-  expect(target.querySelector('[aria-label="SMRT"]')).not.toBeNull();
-  expect(target.textContent).toContain('s-m-r-t');
+  expect(target.querySelector('[aria-label="smrt"]')).not.toBeNull();
+  expect(target.textContent).toContain('smrt');
   for(const id of ['rest','mcp','cli']){
    const tab=target.querySelector<HTMLButtonElement>(`[data-testid="workbench-api-tabs"] [role="tab"][id$="${id}"]`) ?? [...target.querySelectorAll<HTMLButtonElement>('[data-testid="workbench-api-tabs"] [role="tab"]')].find(button=>button.querySelector('span')?.textContent===id.toUpperCase());
    expect(tab).toBeDefined();tab!.click();await tick();

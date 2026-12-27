@@ -2,5 +2,5 @@
 export const packageSpanishMessages: Record<string, string> = {
   'images.package.label': 'Imágenes',
   'images.package.description':
-    'Gestión de recursos de imagen con categorización, búsqueda, edición y extracción de metadatos mediante IA para el framework SMRT',
+    'Gestión de recursos de imagen con categorización, búsqueda, edición y extracción de metadatos mediante IA para el framework smrt',
 };

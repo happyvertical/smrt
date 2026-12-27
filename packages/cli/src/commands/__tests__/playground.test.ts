@@ -290,18 +290,17 @@ describe('playground commands', () => {
     });
 
     it('marks a target as unavailable when no modules load', async () => {
+      const importPlaygroundModule = vi.fn(async () => []);
       importWorkspaceModuleMock.mockResolvedValue(
         makeRuntime({
           discoverPlaygroundTargets: vi.fn(async () => [
             {
-              packageName: 'local app',
-              source: 'installed',
-              importSpecifier: 'pkg',
-              runtimePath: '/abs/dist/index.js',
-              sourcePath: '/abs/src/index.ts',
+              packageName: '@vendor/ui',
+              source: 'package',
+              importSpecifier: '@vendor/ui/playground',
             },
           ]),
-          importPlaygroundModule: vi.fn(async () => []),
+          importPlaygroundModule,
         }),
       );
       process.chdir(projectRoot);
@@ -311,6 +310,10 @@ describe('playground commands', () => {
         {},
       );
 
+      expect(importPlaygroundModule).toHaveBeenCalledWith(
+        '@vendor/ui/playground',
+        projectRoot,
+      );
       expect(out()).toContain('Entries: unavailable');
     });
   });

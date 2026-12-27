@@ -414,7 +414,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ledgers.package.description',
       locale: 'en',
-      template: 'Double-entry accounting ledger for the SMRT framework',
+      template: 'Double-entry accounting ledger for the smrt framework',
     },
     {
       key: 'ledgers.package.label',
@@ -877,7 +877,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ledgers.package.description',
       locale: 'es',
-      template: 'Libro contable de partida doble para el framework SMRT',
+      template: 'Libro contable de partida doble para el framework smrt',
     },
     {
       key: 'ledgers.package.label',

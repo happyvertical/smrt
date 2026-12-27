@@ -60,6 +60,17 @@ test('control-plane tests use the trusted test-suite admission and installed pro
   assert.equal(root.scripts['test:ci-scripts:built-core'], 'node --import ./packages/vitest/src/test-home-register.ts --test scripts/built-core/*.test.mjs');
 });
 
+test('coverage policy is checked independently of changed-package selection', () => {
+  const { jobs } = parse(workflow);
+  const { steps } = jobs['ci-control-plane'];
+  const check = steps.find(({ name }) => name === 'Check workspace coverage policy');
+  assert.equal(check.run, 'pnpm check:coverage-policy --base "$BASE_SHA"');
+  assert.equal(check.env.BASE_SHA, '${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}');
+  assert.equal(check.if, undefined);
+  assert.equal(check['continue-on-error'], undefined);
+  assert.ok(steps.indexOf(check) < steps.findIndex(({ name }) => name === 'Build manifest-regression prerequisites'));
+});
+
 test('Required CI rejects a failed, cancelled, skipped or absent control-plane result', () => {
   const required = job('required-ci');
   assert.match(required, /if: always\(\)/);

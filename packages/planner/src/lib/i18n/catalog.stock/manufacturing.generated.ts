@@ -1122,7 +1122,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'manufacturing.package.description',
       locale: 'en',
       template:
-        'Bills of materials, cost rollup, and production-order operations for the SMRT framework — strictly industry-neutral',
+        'Bills of materials, cost rollup, and production-order operations for the smrt framework — strictly industry-neutral',
     },
     {
       key: 'manufacturing.package.label',
@@ -2697,7 +2697,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'manufacturing.package.description',
       locale: 'es',
       template:
-        'Listas de materiales, acumulación de costes y operaciones de órdenes de producción para el framework SMRT, sin vinculación a un sector concreto',
+        'Listas de materiales, acumulación de costes y operaciones de órdenes de producción para el framework smrt, sin vinculación a un sector concreto',
     },
     {
       key: 'manufacturing.package.label',

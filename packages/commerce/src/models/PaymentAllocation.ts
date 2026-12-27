@@ -23,7 +23,11 @@ import {
   historicalInvoiceAllocationTotal,
 } from '../historical-funds-internal.js';
 import { assertIntegerMinorUnits } from '../money.js';
-import type { PaymentAllocationOptions } from '../types/index.js';
+import { assertPaymentReversalWrite } from '../payment-reversal-internal.js';
+import {
+  type PaymentAllocationOptions,
+  PaymentStatus,
+} from '../types/index.js';
 
 /*
  * There is deliberately no `ALLOCATION_EPSILON` here any more (#2401).
@@ -165,6 +169,18 @@ export class PaymentAllocation extends SmrtObject {
   })
   notes: string = '';
 
+  /**
+   * Set when the payment was reversed (#6512). The row keeps its amount as
+   * history, and every balance leaves it out. Written only by
+   * `reverseRecordedPayment()`.
+   */
+  @field({
+    description:
+      'When the payment was reversed. A reversed row counts for nothing.',
+    descriptionKey: 'commerce.fields.paymentallocation.reversedat.description',
+  })
+  reversedAt: Date | null = null;
+
   constructor(options: PaymentAllocationOptions = {}) {
     super(options);
     if (options.tenantId !== undefined) this.tenantId = options.tenantId;
@@ -213,12 +229,23 @@ export class PaymentAllocation extends SmrtObject {
       ) {
         throw new Error('PaymentAllocation parent identity is immutable');
       }
+      if (prior?.reversedAt)
+        throw new Error('A reversed payment allocation cannot change');
+      if (this.reversedAt) {
+        // Marking only: the parents are claimed and recomputed by the command.
+        assertPaymentReversalWrite(this);
+        if (!prior || prior.amount !== this.amount)
+          throw new Error('Reversing a payment keeps its allocation amounts');
+        return (await super.save(options)) as this;
+      }
       const payment = await payments.get(
         { id: this.paymentId },
         { cache: false },
       );
       if (!payment)
         throw new Error('PaymentAllocation referenced Payment does not exist');
+      if (payment.status === PaymentStatus.REVERSED)
+        throw new Error('A reversed payment cannot be applied to an invoice');
       if (
         payment.retentionAccountingBindingJson ||
         payment.ordinaryAccountingBindingJson
@@ -369,6 +396,8 @@ export class PaymentAllocation extends SmrtObject {
           'Provider-recorded refund allocation cannot be deleted',
         );
       if (payment?.customerFundsJson) assertCustomerFundsWrite(this);
+      if (persisted?.reversed_at || payment?.status === PaymentStatus.REVERSED)
+        throw new Error('Reversed payment history cannot be deleted');
       return super.delete(options);
     });
   }

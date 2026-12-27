@@ -27,6 +27,10 @@ import {
 } from '../customer-funds-internal.js';
 import { assertIntegerMinorUnits } from '../money.js';
 import {
+  assertPaymentReversalWrite,
+  isProcessorMethod,
+} from '../payment-reversal-internal.js';
+import {
   type PaymentKind,
   PaymentMethod,
   type PaymentOptions,
@@ -43,7 +47,7 @@ import {
  * structurally legal edge out of PENDING.
  *
  * Forward path: PENDING → COMPLETED, with FAILED / CANCELLED as alternate
- * terminal exits from PENDING and REFUNDED reachable from COMPLETED.
+ * terminal exits from PENDING and REFUNDED / REVERSED reachable from COMPLETED.
  */
 const PAYMENT_STATUS_TRANSITIONS: Record<PaymentStatus, PaymentStatus[]> = {
   [PaymentStatus.PENDING]: [
@@ -51,11 +55,13 @@ const PAYMENT_STATUS_TRANSITIONS: Record<PaymentStatus, PaymentStatus[]> = {
     PaymentStatus.FAILED,
     PaymentStatus.CANCELLED,
   ],
-  // A completed payment can only be reversed via refund.
-  [PaymentStatus.COMPLETED]: [PaymentStatus.REFUNDED],
+  // Money that moved goes back as a refund. REVERSED undoes a record made in
+  // error and is reachable only through reverseRecordedPayment() (#6512).
+  [PaymentStatus.COMPLETED]: [PaymentStatus.REFUNDED, PaymentStatus.REVERSED],
   // Terminal states.
   [PaymentStatus.FAILED]: [],
   [PaymentStatus.REFUNDED]: [],
+  [PaymentStatus.REVERSED]: [],
   [PaymentStatus.CANCELLED]: [],
 };
 
@@ -238,7 +244,7 @@ export class Payment extends SmrtObject {
    */
   @field({
     description:
-      'Whether the payment is pending, completed, failed or refunded.',
+      'Whether the payment is pending, completed, failed, refunded or reversed.',
     descriptionKey: 'commerce.fields.payment.status.description',
   })
   status: PaymentStatus = PaymentStatus.PENDING;
@@ -423,6 +429,34 @@ export class Payment extends SmrtObject {
    */
   applicationFeeRefunded: boolean = false;
 
+  // ============================================================================
+  // Reversal (#6512): written once, only by reverseRecordedPayment()
+  // ============================================================================
+
+  /** When the payment was reversed. Null for every payment that still counts. */
+  @field({
+    description: 'When this payment was reversed, if it was.',
+    descriptionKey: 'commerce.fields.payment.reversedat.description',
+  })
+  reversedAt: Date | null = null;
+
+  /** Who reversed it. */
+  reversedBy: string = '';
+
+  /** Why it was reversed, in that person's words. */
+  @field({
+    description: 'Why this payment was reversed.',
+    descriptionKey: 'commerce.fields.payment.reversalreason.description',
+  })
+  reversalReason: string = '';
+
+  /** The separate journal that cancels {@link journalId}. */
+  @crossPackageRef('@happyvertical/smrt-ledgers:Journal', { nullable: true })
+  reversalJournalId: string | null = null;
+
+  /** The caller's request id, so a retry returns the same reversal. */
+  reversalRequestId: string = '';
+
   constructor(options: PaymentOptions = {}) {
     super(options);
     if (options.kind !== undefined) this.kind = options.kind;
@@ -543,6 +577,17 @@ export class Payment extends SmrtObject {
         );
 
       const priorRow = await this.loadPersistedRow();
+      if (priorRow?.status === PaymentStatus.REVERSED)
+        throw new Error(`Payment ${this.id}: a reversed payment cannot change`);
+      if (
+        this.status === PaymentStatus.REVERSED ||
+        this.reversedAt ||
+        this.reversedBy ||
+        this.reversalReason ||
+        this.reversalJournalId ||
+        this.reversalRequestId
+      )
+        assertPaymentReversalWrite(this);
       if (this.customerFundsJson || priorRow?.customer_funds_json)
         assertCustomerFundsWrite(this);
       const ordinaryBinding =
@@ -630,6 +675,7 @@ export class Payment extends SmrtObject {
           priorRow.status === PaymentStatus.REFUNDED)
       ) {
         this.assertSettledAmountsUnchanged(priorRow);
+        this.assertCollectionEvidenceKept(priorRow);
       }
 
       try {
@@ -657,6 +703,8 @@ export class Payment extends SmrtObject {
       throw new Error('Customer funds cash history cannot be deleted');
     if (this.connectedAccountId || persisted?.connected_account_id)
       throw new Error('Connected payment and refund history cannot be deleted');
+    if (persisted?.status === PaymentStatus.REVERSED)
+      throw new Error('Reversed payment history cannot be deleted');
     return super.delete(options);
   }
 
@@ -856,6 +904,39 @@ export class Payment extends SmrtObject {
   }
 
   /**
+   * A settled payment may gain a provider reference (a later sync fills it in)
+   * but never lose one: that reference is what proves a provider collected the
+   * money, so clearing it would let a reversal (#6512) hide a real charge.
+   */
+  private assertCollectionEvidenceKept(
+    priorRow: Record<string, unknown>,
+  ): void {
+    const kept: Array<[string, unknown, string]> = [
+      ['externalId', priorRow.external_id, this.externalId],
+      ['externalProvider', priorRow.external_provider, this.externalProvider],
+      ['backendId', priorRow.backend_id, this.backendId],
+      ['backendTxRef', priorRow.backend_tx_ref, this.backendTxRef],
+      ['transactionId', priorRow.transaction_id, this.transactionId],
+      // With either reference, the method says whether a processor was involved.
+      [
+        'method',
+        (priorRow.transaction_id || priorRow.backend_tx_ref) &&
+        isProcessorMethod(priorRow.method as PaymentMethod) &&
+        !isProcessorMethod(this.method)
+          ? priorRow.method
+          : '',
+        '',
+      ],
+    ];
+    for (const [field, prior, next] of kept)
+      if (prior && !next)
+        throw new Error(
+          `Payment ${this.id}: '${field}' shows how a settled payment was ` +
+            'collected and cannot be cleared',
+        );
+  }
+
+  /**
    * USD drift between quote time and confirmation time — what the
    * operator gained (positive) or lost (negative) by accepting a
    * volatile-currency payment. Returns `0` when either side of the
@@ -886,6 +967,11 @@ export class Payment extends SmrtObject {
    */
   isRefunded(): boolean {
     return this.status === PaymentStatus.REFUNDED;
+  }
+
+  /** Check if a payment recorded by hand was reversed */
+  isReversed(): boolean {
+    return this.status === PaymentStatus.REVERSED;
   }
 
   /**

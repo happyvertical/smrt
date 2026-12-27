@@ -123,11 +123,11 @@ describe('attachment remove action', () => {
 
   it('native mode posts id, hidden fields and intent after confirmation', async () => {
     let posted: FormData | undefined;
-    const submit = vi.fn((e: SubmitEvent) => {
+    const submit = vi.fn((e: Event) => {
       e.preventDefault();
       posted = new FormData(e.target as HTMLFormElement);
     });
-    document.addEventListener('submit', submit as EventListener);
+    document.addEventListener('submit', submit);
     const { container } = render(AttachmentPanel, {
       props: {
         attachments,
@@ -158,7 +158,7 @@ describe('attachment remove action', () => {
     expect(data.get('attachmentId')).toBe('a3');
     expect(data.get('requestId')).toBe('r-1');
     expect(data.get('intent')).toBe('remove');
-    document.removeEventListener('submit', submit as EventListener);
+    document.removeEventListener('submit', submit);
   });
 
   it('releases when a cancelling listener also stops propagation', async () => {
