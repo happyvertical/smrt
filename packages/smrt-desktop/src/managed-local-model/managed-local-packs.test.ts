@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -134,6 +135,7 @@ interface PackView {
   memory?: { requiredBytes: number; totalBytes: number };
   disk?: { requiredBytes: number; freeBytes: number };
   fit?: Record<string, unknown> & { verdict: string };
+  grade?: 'strong' | 'good' | 'basic' | 'ungraded';
 }
 interface Envelope {
   availability: ManagedLocalInferenceAvailability | null;
@@ -1035,7 +1037,9 @@ it('invalidates outstanding reservations when the control stops', async () => {
 it('states how each model did in the application’s own test, where it has one', async () => {
   const f = await fixture();
   const { control, read } = await f.assemble();
-  expect((await read()).availabilities[0]).not.toHaveProperty('grade');
+  const firstPack = (await read()).availabilities?.[0];
+  ok(firstPack, 'expected an available pack');
+  expect(firstPack).not.toHaveProperty('grade');
   const graded = mountManagedLocalModelRoutes({
     authorize: async () => f.binding,
     control: () => control,
@@ -1044,7 +1048,8 @@ it('states how each model did in the application’s own test, where it has one'
   const { availabilities } = (await (
     await graded.GET(event())
   ).json()) as Envelope;
-  expect(
-    availabilities.map((pack) => (pack as { grade?: string }).grade),
-  ).toEqual(availabilities.map((_, index) => (index ? 'ungraded' : 'good')));
+  ok(availabilities, 'expected graded availabilities');
+  expect(availabilities.map((pack) => pack.grade)).toEqual(
+    availabilities.map((_, index) => (index ? 'ungraded' : 'good')),
+  );
 });

@@ -70,7 +70,7 @@ describe('runBundle layout', () => {
     );
     expect(result.report.node.version).toBe('26.12.1');
     expect(result.report.node.pin.verification).toBe('gpg-verified');
-    expect(result.report.warnings).not.toEqual(
+    expect(result.warnings).not.toEqual(
       expect.arrayContaining([expect.stringContaining('NOT verified')]),
     );
   });
@@ -797,27 +797,53 @@ try { require('optional-lib'); } catch {}
 });
 
 describe('Tricia native package requirements', () => {
-  const binding = '@libsql/win32-x64-msvc';
   const tricia = parseProductConfig(
     readFileSync(
       new URL('../../examples/tricia/smrt-desktop.json', import.meta.url),
       'utf8',
     ),
   );
+  const libsqlVersion = '0.5.29';
+  const windowsBinding = '@libsql/win32-x64-msvc';
   const base = {
     config: { requiredNativePackages: tricia.requiredNativePackages },
     buildFiles: { 'index.js': "import 'libsql';" },
-    dependencies: { libsql: '0.5.29' },
+    dependencies: { libsql: libsqlVersion },
   };
   const libsql = {
     name: 'libsql',
-    version: '0.5.29',
-    optionalDependencies: { [binding]: '0.5.29' },
-    files: { 'index.js': `if (process.arch === 'x64') require('${binding}');` },
+    version: libsqlVersion,
+    optionalDependencies: {
+      '@libsql/darwin-arm64': libsqlVersion,
+      '@libsql/linux-x64-gnu': libsqlVersion,
+      [windowsBinding]: libsqlVersion,
+    },
+    files: {
+      'index.js': `
+if (process.platform === 'darwin' && process.arch === 'arm64') require('@libsql/darwin-arm64');
+if (process.platform === 'linux' && process.arch === 'x64') require('@libsql/linux-x64-gnu');
+if (process.platform === 'win32' && process.arch === 'x64') require('${windowsBinding}');
+`,
+    },
   };
 
-  it('requires the verified LibSQL binding in the Tricia Windows x64 bundle', async () => {
-    const target = 'x86_64-pc-windows-gnu';
+  it.each([
+    [
+      'aarch64-apple-darwin',
+      '@libsql/darwin-arm64',
+      machoThin({ cpu: 'arm64', filetype: 8 }),
+    ],
+    [
+      'x86_64-unknown-linux-gnu',
+      '@libsql/linux-x64-gnu',
+      elf({ machine: 'x86_64', needed: ['libc.so.6'] }),
+    ],
+    [
+      'x86_64-pc-windows-gnu',
+      windowsBinding,
+      pe({ machine: 'x64', dll: true }),
+    ],
+  ] as const)('requires the verified Tricia LibSQL binding for %s', async (target, binding, addon) => {
     const missing = fixture({ ...base, packages: [libsql] });
     const error = await failure(
       runBundle(
@@ -838,8 +864,9 @@ describe('Tricia native package requirements', () => {
         libsql,
         {
           name: binding,
-          version: '0.5.29',
-          files: { 'index.node': pe({ machine: 'x64', dll: true }) },
+          version: libsqlVersion,
+          main: 'index.node',
+          files: { 'index.node': addon },
         },
       ],
     });
@@ -858,7 +885,7 @@ describe('Tricia native package requirements', () => {
     expect(plan.requiredNativePackages).toEqual([]);
     const { report } = await runBundle(plan, item.seams({ arch: 'x64' }));
     expect(report.natives.map(({ path }) => path)).not.toContain(
-      `resources/app/node_modules/${binding}/index.node`,
+      `resources/app/node_modules/${windowsBinding}/index.node`,
     );
   });
 });

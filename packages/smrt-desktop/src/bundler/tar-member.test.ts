@@ -310,7 +310,12 @@ describe('tar-member', () => {
   });
 
   it('refuses a global pax header that sets path or size', async () => {
-    for (const records of [{ path: 'x' }, { size: '3' }, { linkpath: 'y' }]) {
+    const recordsByCase: Record<string, string>[] = [
+      { path: 'x' },
+      { size: '3' },
+      { linkpath: 'y' },
+    ];
+    for (const records of recordsByCase) {
       const body = paxData(records);
       const archive = Buffer.concat([
         tarHeader({ name: 'g', type: 'g', size: body.length }),
