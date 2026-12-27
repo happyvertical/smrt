@@ -894,7 +894,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.package.description',
       locale: 'en',
       template:
-        'Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for SMRT inference tiers',
+        'Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for smrt inference tiers',
       packageName: '@happyvertical/smrt-inference',
     },
     {
@@ -2920,7 +2920,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.package.description',
       locale: 'es',
       template:
-        'Cadenas de alias de inferencia con errores clasificados, registro de alternativas y degradación por niveles, fusiones definidas por consumidores, vinculaciones por usuario y organización, InferenceSettingsPanel, aprovisionamiento alojado y control de gasto, y la comprobación de vinculaciones `smrt doctor --ai`, para los niveles de inferencia SMRT',
+        'Cadenas de alias de inferencia con errores clasificados, registro de alternativas y degradación por niveles, fusiones definidas por consumidores, vinculaciones por usuario y organización, InferenceSettingsPanel, aprovisionamiento alojado y control de gasto, y la comprobación de vinculaciones `smrt doctor --ai`, para los niveles de inferencia smrt',
       packageName: '@happyvertical/smrt-inference',
     },
     {

@@ -32,7 +32,7 @@ const scopes: LanguageScope[] = [
 ];
 let db: DatabaseInterface;
 afterEach(async () => {
-  await db?.close();
+  await db?.close?.();
 });
 function service(scope: LanguageScope, allow = true, source = catalogs) {
   return LanguageSettingsService.create(

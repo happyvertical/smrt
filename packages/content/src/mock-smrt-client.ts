@@ -39,6 +39,12 @@ export interface ContentData {
   updatedAt?: string;
 }
 
+/** Fields accepted by the Content client's create and update methods. */
+export type ContentWriteInput = Partial<ContentData> & {
+  name?: string;
+  tenantId?: string | null;
+};
+
 export interface FactData {
   id?: string;
   textRaw?: string | null;
@@ -551,7 +557,7 @@ class ApiClient {
       this.request<ContentData>(`/contents/${id}`),
 
     create: async (
-      contentData: Partial<ContentData>,
+      contentData: ContentWriteInput,
     ): Promise<ApiResponse<ContentData>> =>
       this.request<ContentData>('/contents', {
         method: 'POST',
@@ -561,7 +567,7 @@ class ApiClient {
 
     update: async (
       id: string,
-      updates: Partial<ContentData>,
+      updates: ContentWriteInput,
     ): Promise<ApiResponse<ContentData>> =>
       this.request<ContentData>(`/contents/${id}`, {
         method: 'PUT',

@@ -75,6 +75,14 @@ describePostgres(
           ],
         }),
       );
+      const ai = {
+        options: {},
+        message,
+        embed: vi.fn().mockRejectedValue(new Error('offline')),
+        async textCompletion(): Promise<string> {
+          throw new Error('Unexpected text completion call');
+        },
+      };
       const article = new Content({
         name: 'capital-plan-story',
         title: 'Capital plan story',
@@ -83,7 +91,7 @@ describePostgres(
         status: 'draft',
         tenantId: tenantA,
         db,
-        ai: { message, embed: vi.fn().mockRejectedValue(new Error('offline')) },
+        ai,
       });
       await article.initialize();
       await article.save();

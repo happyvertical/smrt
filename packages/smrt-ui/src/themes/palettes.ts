@@ -7,7 +7,8 @@
  * Theme preset, palette and colour scheme are three independent choices; the
  * theme system puts no constraint on a palette's values. "Familiar" lives only
  * in the values of the palettes shipped here: `blue` (the default, exactly the
- * shared {@link roleColors}), `violet`, `teal`, `green`, `orange` and `rose`.
+ * shared {@link roleColors}), `violet`, `teal`, `green`, `orange`, `rose` and
+ * `charcoal-gold`.
  *
  * Node-safe (no `.svelte`, no browser global): re-exported from
  * `@happyvertical/smrt-ui/themes/presets` so a CLI, server or picker can list
@@ -31,7 +32,8 @@ export type ShippedPaletteId =
   | 'teal'
   | 'green'
   | 'orange'
-  | 'rose';
+  | 'rose'
+  | 'charcoal-gold';
 
 /** A palette id: a shipped one, or a custom id registered by the app. */
 export type PaletteId = ShippedPaletteId | (string & {});
@@ -404,6 +406,77 @@ const rosePalette: Palette = {
   },
 };
 
+/**
+ * Charcoal Gold: smrt brand palette (`brand/tokens.json`) — `#8a5300` light /
+ * `#f2a817` dark primary with warm charcoal secondary and ember tertiary.
+ */
+const charcoalGoldPalette: Palette = {
+  id: 'charcoal-gold',
+  name: 'Charcoal Gold',
+  light: {
+    primary: '#8a5300',
+    onPrimary: '#ffffff',
+    primaryContainer: '#f5e2c0',
+    onPrimaryContainer: '#503000',
+    secondary: '#5e4e41',
+    onSecondary: '#ffffff',
+    secondaryContainer: '#ebe3da',
+    onSecondaryContainer: '#241812',
+    tertiary: '#a83709',
+    onTertiary: '#ffffff',
+    tertiaryContainer: '#fde4d7',
+    onTertiaryContainer: '#5c1c05',
+    info: '#2c6a96',
+    onInfo: '#ffffff',
+    infoContainer: '#dcebf5',
+    onInfoContainer: '#0f3149',
+    error: '#c0362c',
+    onError: '#ffffff',
+    errorContainer: '#fbe0dd',
+    onErrorContainer: '#6b1109',
+    warning: '#c25400',
+    onWarning: '#ffffff',
+    warningContainer: '#ffedd0',
+    onWarningContainer: '#6b3200',
+    success: '#0f7a5f',
+    onSuccess: '#ffffff',
+    successContainer: '#d7f2e8',
+    onSuccessContainer: '#043a2c',
+    inversePrimary: '#f2a817',
+  },
+  dark: {
+    primary: '#f2a817',
+    onPrimary: '#171311',
+    primaryContainer: '#3b2807',
+    onPrimaryContainer: '#f8cf7a',
+    secondary: '#b4a497',
+    onSecondary: '#171311',
+    secondaryContainer: '#2d2520',
+    onSecondaryContainer: '#ebe2d9',
+    tertiary: '#f59976',
+    onTertiary: '#2e1105',
+    tertiaryContainer: '#421d0f',
+    onTertiaryContainer: '#ffd8c7',
+    info: '#6fa8d6',
+    onInfo: '#08202f',
+    infoContainer: '#162a39',
+    onInfoContainer: '#b5d6ee',
+    error: '#ff6b6b',
+    onError: '#2a0a0a',
+    errorContainer: '#3a1414',
+    onErrorContainer: '#ffc4c4',
+    warning: '#ffe066',
+    onWarning: '#1a0e02',
+    warningContainer: '#3a2a0c',
+    onWarningContainer: '#ffe699',
+    success: '#3fb98f',
+    onSuccess: '#00261c',
+    successContainer: '#103a30',
+    onSuccessContainer: '#7fd9be',
+    inversePrimary: '#8a5300',
+  },
+};
+
 /** The shipped palettes in display order, with their values (for swatches). */
 export const shippedPalettes: readonly Palette[] = [
   bluePalette,
@@ -412,6 +485,7 @@ export const shippedPalettes: readonly Palette[] = [
   greenPalette,
   orangePalette,
   rosePalette,
+  charcoalGoldPalette,
 ];
 
 /** The shipped palette ids in display order. */
@@ -427,4 +501,5 @@ export const palettes: Record<ShippedPaletteId, Palette> = {
   green: greenPalette,
   orange: orangePalette,
   rose: rosePalette,
+  'charcoal-gold': charcoalGoldPalette,
 };

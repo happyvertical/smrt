@@ -812,7 +812,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'profiles.package.description',
       locale: 'en',
       template:
-        'Profile management system with relationships, metadata, and reciprocal associations for SMRT framework',
+        'Profile management system with relationships, metadata, and reciprocal associations for smrt framework',
     },
     {
       key: 'profiles.package.label',
@@ -1683,7 +1683,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'profiles.package.description',
       locale: 'es',
       template:
-        'Sistema de gestión de perfiles con relaciones, metadatos y asociaciones recíprocas para el framework SMRT',
+        'Sistema de gestión de perfiles con relaciones, metadatos y asociaciones recíprocas para el framework smrt',
     },
     {
       key: 'profiles.package.label',

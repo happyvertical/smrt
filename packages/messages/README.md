@@ -348,6 +348,10 @@ mail and notification persistence remain server operations.
 
 ## Interface localization
 
+The package's ordinary `test` script runs the mounted localization suite.
+To run this suite on its own from the repository root, use
+`pnpm --filter @happyvertical/smrt-messages exec vitest run --config vitest.localization.config.ts`.
+
 Import `messageCatalog` from `@happyvertical/smrt-messages/i18n/catalog` into the host's explicit application inventory, including for lazy routes. The pure-data entry ships exact English and Spanish defaults without importing components or registering language/database state. Pass a request-local snapshot through the UI provider; replacing the snapshot updates mounted labels, accessible names, and local validation notices. User-authored bodies, names, option labels, IDs, and external diagnostic details remain literal.
 
 Date-bearing components accept `formatLocale` and `timeZone` for explicit user formatting preferences; otherwise the active interface locale controls display. Plurals select complete messages with a localized `_other` fallback. Hosts own document `lang` and `dir`.

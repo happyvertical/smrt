@@ -1,9 +1,9 @@
 {
   "name": "@happyvertical/smrt-social",
-  "version": "0.80.11",
+  "version": "0.80.13",
   "type": "module",
   "smrtRawPrimitives": "strict",
-  "description": "Social media account management for multi-platform publishing in the SMRT ecosystem",
+  "description": "Social media account management for multi-platform publishing in the smrt ecosystem",
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -56,7 +56,7 @@
     "build:watch": "vite build --mode library --watch",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",
     "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.localization.config.ts && vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

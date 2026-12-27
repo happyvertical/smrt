@@ -41,6 +41,8 @@ describe('smrt-languages generated surfaces', () => {
       template: 'Hello, tenant one.',
     });
     await override.save();
+    const overrideId = override.id;
+    if (!overrideId) throw new Error('Expected a persisted language override');
 
     const api = new APIGenerator({ authMiddleware: passThroughAuth }, { db });
     api.registerCollection('languageoverride', overrides);
@@ -50,7 +52,7 @@ describe('smrt-languages generated surfaces', () => {
       new Request('http://localhost/api/v1/languageoverride'),
     );
     const getOverride = await handler(
-      new Request(`http://localhost/api/v1/languageoverride/${override.id}`),
+      new Request(`http://localhost/api/v1/languageoverride/${overrideId}`),
     );
     const createOverride = await handler(
       new Request('http://localhost/api/v1/languageoverride', {
@@ -65,7 +67,7 @@ describe('smrt-languages generated surfaces', () => {
       }),
     );
     const deleteOverride = await handler(
-      new Request(`http://localhost/api/v1/languageoverride/${override.id}`, {
+      new Request(`http://localhost/api/v1/languageoverride/${overrideId}`, {
         method: 'DELETE',
       }),
     );
@@ -88,7 +90,7 @@ describe('smrt-languages generated surfaces', () => {
         '00000000-0000-4000-8000-000000000002',
       ),
     ).toBeNull();
-    expect(await overrides.get(override.id)).not.toBeNull();
+    expect(await overrides.get(overrideId)).not.toBeNull();
 
     const cli = new CLIGenerator({ prompt: false }, { db });
     const overrideCommands = await (cli as any).generateObjectCommands(

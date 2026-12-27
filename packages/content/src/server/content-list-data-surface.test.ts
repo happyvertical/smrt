@@ -58,12 +58,9 @@ function context(
   tenantId = 'tenant-a',
   permissions: readonly string[] | undefined = [],
 ): DataSurfaceExecutionContext {
-  const run: Record<string, unknown> = {
-    context: { userId: 'user-a', tenantId },
-  };
-  if (permissions !== undefined) run.permissions = [...permissions];
+  const run = principalRun(tenantId, [...permissions]);
   return {
-    run: run as DataSurfaceExecutionContext['run'],
+    run,
     principal: { userId: 'user-a', tenantId },
     signal: new AbortController().signal,
   };
@@ -75,7 +72,20 @@ function principalRun(
 ): DataSurfaceExecutionContext['run'] {
   const allowedTools = [DATA_DISCOVER_TOOL_SLUG, DATA_QUERY_TOOL_SLUG];
   return {
-    context: { userId: 'user-a', tenantId },
+    context: {
+      userId: 'user-a',
+      tenantId,
+      permissions,
+      permissionSet: new Set(permissions),
+      membership: null,
+      postgresRls: false,
+      session: null,
+      sessionId: null,
+      superAdminBypass: false,
+      systemContext: false,
+      user: null,
+    },
+    sessionId: null,
     permissions,
     allowedTools,
     isToolAllowed: (tool) => allowedTools.includes(tool),
@@ -92,7 +102,7 @@ function principalRun(
         reason: 'permission_granted',
       };
     },
-  } as DataSurfaceExecutionContext['run'];
+  };
 }
 
 describe('ContentList agent data surface', () => {
@@ -357,6 +367,7 @@ describe('ContentList agent data surface', () => {
       ).toUpperCase() === 'UUID';
     const list = vi.fn(async () => []);
     const count = vi.fn(async () => 0);
+    const facets = vi.fn(async () => []);
     const definition = await createContentListDataSurfaceDefinition({
       schema: {
         ...schema,
@@ -366,7 +377,7 @@ describe('ContentList agent data surface', () => {
             : field,
         ),
       },
-      collection: async () => ({ list, count }),
+      collection: async () => ({ list, count, facets }),
     });
     const query = createDataSurfaceTools({ surfaces: [definition] }).find(
       (tool) => tool.slug === DATA_QUERY_TOOL_SLUG,

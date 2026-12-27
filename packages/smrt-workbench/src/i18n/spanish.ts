@@ -1,7 +1,7 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
-  'workbench.brand.wordmark': 's-m-r-t',
-  'workbench.brand.accessible_name': 'SMRT',
+  'workbench.brand.wordmark': 'smrt',
+  'workbench.brand.accessible_name': 'smrt',
   'workbench.api.typedoc_path': 'TypeDoc: {path}',
   'workbench.workbench_host.unversioned': 'sin versión',
   'workbench.workbench_host.unknown_field_type': 'desconocido',
@@ -17,7 +17,7 @@ export const spanishMessages = {
   'workbench.workbench_host.migrations': 'Migraciones',
   'workbench.workbench_host.all_dependencies': 'Todas las dependencias',
   'workbench.workbench_host.sdk_dependencies': 'Dependencias del SDK',
-  'workbench.workbench_host.smrt_dependencies': 'Dependencias SMRT',
+  'workbench.workbench_host.smrt_dependencies': 'Dependencias smrt',
   'workbench.workbench_host.source_list': 'Lista de fuentes',
   'workbench.workbench_host.copy_resource_uri': 'Copiar URI del recurso',
   'workbench.workbench_host.package_specialist_context':
@@ -55,7 +55,7 @@ export const spanishMessages = {
   'workbench.workbench_host.this_package_has_no_workbench_route_module':
     'Este paquete no tiene un módulo de rutas del entorno de trabajo.',
   'workbench.workbench_host.no_inline_routes': 'No hay rutas integradas',
-  'workbench.workbench_host.smrt_playground': 'Entorno de pruebas SMRT',
+  'workbench.workbench_host.smrt_playground': 'Entorno de pruebas smrt',
   'workbench.workbench_host.previews': 'Vistas previas',
   'workbench.workbench_host.routes': 'Rutas',
   'workbench.workbench_host.no_package_description_published':
@@ -64,7 +64,7 @@ export const spanishMessages = {
   'workbench.workbench_host.workspace_packages_and_packageowned_surfaces_discovered_for_this_repository':
     'Paquetes del espacio de trabajo y superficies propias de los paquetes descubiertas para este repositorio.',
   'workbench.workbench_host.installed_smrt_packages_and_local_project_surfaces_discovered_for_this_proj':
-    'Paquetes SMRT instalados y superficies locales descubiertas para este proyecto.',
+    'Paquetes smrt instalados y superficies locales descubiertas para este proyecto.',
   'workbench.workbench_host.no_package_selected': 'Ningún paquete seleccionado',
   'workbench.workbench_host.packages': 'Paquetes',
   'workbench.workbench_host.scope': 'Ámbito',

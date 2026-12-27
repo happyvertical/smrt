@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-bundle-gate",
   "version": "0.0.0",
-  "description": "Consumer bundle reachability and size regression gate for SMRT packages",
+  "description": "Consumer bundle reachability and size regression gate for smrt packages",
   "type": "module",
   "private": true,
   "author": "HappyVertical",

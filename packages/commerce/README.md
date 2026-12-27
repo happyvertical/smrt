@@ -1068,4 +1068,9 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-commerce exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Inherited tax-source hints and stock preview feedback react to locale changes; caller codes, intent/reason/request values and returned errors stay literal. Offer expiry and payment due dates have distinct Spanish captions.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-commerce exec vitest run --config vitest.localization.config.ts`.
+Inherited tax-source hints and stock preview feedback react to locale changes.
+Caller codes, intent/reason/request values and returned errors stay literal.
+Offer expiry and payment due dates have distinct Spanish captions.

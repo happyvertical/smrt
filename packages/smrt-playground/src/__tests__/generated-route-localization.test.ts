@@ -14,7 +14,7 @@ const packageRoot = process.cwd();
 const hostEntrypoint = join(packageRoot, 'src/svelte/index.ts');
 const modeKey = 'content.metadata.playground_label_22';
 const literalMode = 'Editorial review {host}';
-const literalHeading = 's-m-r-t playground';
+const literalHeading = 'smrt playground';
 const literalSubtitle = 'Package previews and local app overrides';
 const literalModule = 'Caller module';
 const literalDescription = 'Caller module {description}';
@@ -218,7 +218,7 @@ const mode = (value: string) => `#generated [data-playground-mode="${value}"]`;
 it('switches the actual newly generated route captions while explicit props stay literal', () => {
   expect(heading('generated')).toBe(literalHeading);
   fixture().switchLocale('es');
-  expect(heading('generated')).toBe('Entorno de pruebas s-m-r-t');
+  expect(heading('generated')).toBe('Entorno de pruebas smrt');
   expect(subtitle('generated')).toBe(
     'Vistas previas de paquetes compartidos con ajustes de la aplicación',
   );

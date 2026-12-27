@@ -172,7 +172,10 @@ test('desktop checks reject rendered terminal instructions including entities an
 test('a product named like the command is not a terminal instruction', () => {
   const branded = '<strong>Generic SMRT App</strong> <h1>Set up your local application</h1>' + desktop933;
   assert.equal(assertDesktopPage(branded, { setup: true }).terminalCommand, false);
+  const lowercaseBranded = '<strong>smrt app</strong> <h1>Set up your local application</h1>' + desktop933;
+  assert.equal(assertDesktopPage(lowercaseBranded, { setup: true }).terminalCommand, false);
   assert.throws(() => assertDesktopPage(branded + '<code>smrt app open</code>', { setup: true }), /desktop page/);
+  assert.throws(() => assertDesktopPage(lowercaseBranded + '<code>smrt app open</code>', { setup: true }), /desktop page/);
 });
 
 test('desktop setup needs real reopen guidance inside its actual desktop branch', () => {

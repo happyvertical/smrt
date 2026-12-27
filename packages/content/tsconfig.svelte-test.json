@@ -1,0 +1,13 @@
+{
+  "extends": "./.svelte-kit/tsconfig.typecheck.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "ES2024.Promise", "DOM"]
+  },
+  "include": [
+    "../vitest/src/svelte-setup.ts",
+    "src/svelte/**/*.test.ts",
+    "src/svelte/**/*.spec.ts",
+    "src/svelte/**/__tests__/**/*.svelte"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

@@ -2,6 +2,7 @@
  * Fact model tests - CRUD, STI, previousFactId, metadata round-trip
  */
 
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -154,7 +155,8 @@ describe('Fact', () => {
       await fact.save();
 
       const loaded = await collection.get({ id: fact.id });
-      const meta = loaded?.getMetadata();
+      assert(loaded);
+      const meta = loaded.getMetadata();
       expect(meta.tags).toEqual(['politics', 'local']);
       expect(meta.relatedFactIds).toEqual(['abc']);
     });

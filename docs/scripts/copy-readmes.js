@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -205,6 +206,66 @@ export async function replaceGeneratedDirectory(staging, destination, options = 
   if (hadOutput) await removePath(backup, { recursive: true, force: true });
 }
 
+async function readCatalogStatuses(root) {
+  const rootReadmePath = join(root, 'README.md');
+  if (!existsSync(rootReadmePath)) return null;
+  const content = await readFile(rootReadmePath, 'utf8');
+  const statuses = new Map();
+  const rowPattern = /^\|\s*\[`?[^`\]]+`?\]\(\.\/([^)#]+\/README\.md)\)\s*\|\s*([^|]+?)\s*\|/gm;
+  for (const match of content.matchAll(rowPattern)) {
+    const workspacePath = match[1].replace(/\/README\.md$/, '');
+    statuses.set(workspacePath, match[2].trim());
+  }
+  return statuses;
+}
+
+async function isPrivatePackage(directory) {
+  const manifestPath = join(directory, 'package.json');
+  if (!existsSync(manifestPath)) return false;
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  return manifest.private === true;
+}
+
+function injectStatusAdmonition(markdown, status, outputName) {
+  let admonition = '';
+  if (status === 'Experimental') {
+    admonition =
+      outputName === 'gnode'
+        ? [
+            ':::warning Experimental — Stubs only',
+            '',
+            'This package is **Experimental** and currently contains **stubs only (not implemented)** — all methods return empty arrays or `null`. Do not use in production.',
+            '',
+            ':::',
+          ].join('\n')
+        : [
+            ':::warning Experimental',
+            '',
+            'This package is **Experimental** — incomplete or exploratory; evaluate before production use.',
+            '',
+            ':::',
+          ].join('\n');
+  } else if (status === 'Deprecated') {
+    admonition = [
+      ':::danger Deprecated',
+      '',
+      'This package is **Deprecated** — compatibility shim only. Follow its migration guide before adopting.',
+      '',
+      ':::',
+    ].join('\n');
+  } else {
+    return markdown;
+  }
+
+  const headingMatch = /^# [^\n]+\n/.exec(markdown);
+  if (headingMatch) {
+    const insertAt = headingMatch[0].length;
+    const rest = markdown.slice(insertAt).replace(/^\n+/, '');
+    return `${markdown.slice(0, insertAt)}\n${admonition}\n\n${rest}`;
+  }
+  return `${admonition}\n\n${markdown}`;
+}
+
 export async function copyPackageReadmes(options = {}) {
   const root = await realpath(options.repoRoot ?? repoRoot);
   const requestedDestination = resolve(options.outputDir ?? outputDir);
@@ -216,10 +277,18 @@ export async function copyPackageReadmes(options = {}) {
   }
   const destinationRoot = join(destinationParent, basename(requestedDestination));
   const packages = await discoverPackages(root, options);
+  const catalogStatuses = await readCatalogStatuses(root);
+  const hasRootReadme = catalogStatuses !== null;
 
   // Read and validate every source before touching the currently generated docs.
   const generated = [];
   for (const pkg of packages) {
+    const workspacePath = relative(root, pkg.directory).replaceAll('\\', '/');
+    const status = catalogStatuses?.get(workspacePath);
+    if (hasRootReadme && (status === 'Internal' || (await isPrivatePackage(pkg.directory)))) {
+      continue;
+    }
+
     const source = join(pkg.directory, 'README.md');
     let markdown;
     try {
@@ -228,9 +297,13 @@ export async function copyPackageReadmes(options = {}) {
         throw new Error('README symlink resolves outside the repository');
       }
       markdown = await readFile(canonicalSource, 'utf8');
+      let rewritten = await rewriteLocalLinks(markdown, canonicalSource, root);
+      if (hasRootReadme && status) {
+        rewritten = injectStatusAdmonition(rewritten, status, pkg.outputName);
+      }
       generated.push({
         name: `${pkg.outputName}.md`,
-        markdown: await rewriteLocalLinks(markdown, canonicalSource, root),
+        markdown: rewritten,
       });
     } catch (error) {
       throw new Error(`Unable to read workspace README ${relative(root, source)}: ${error.message}`, {
@@ -259,7 +332,7 @@ export async function copyPackageReadmes(options = {}) {
   for (const source of authoredGuideSources)
     await copyFile(join(scriptDir, '..', source), join(scriptDir, '../content', source));
 
-  return packages.length;
+  return generated.length;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

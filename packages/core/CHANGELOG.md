@@ -1,5 +1,40 @@
 # @happyvertical/smrt-core
 
+## 0.80.13
+
+### Patch Changes
+
+- ### Features
+  
+  - overhaul docs site, optional charcoal-gold preset, and P0/P1 truth (#6538) (docs,smrt-ui)
+  
+  ### Bug Fixes
+  
+  - discover installed preview packages (#6544) (playground)
+  - reconcile workspace coverage dispositions (#6540) (ci)
+  - sync SQL with the workspace catalog (#6537) (template-sveltekit)
+  - require registration of PostgreSQL suites (#6535) (tests)
+  
+  ### Other Changes
+  
+  - test: typecheck Images, Prompts, Languages, and Assets suites (#6550)
+  - test: restore package test reach and typecheck Tags, Voice, and Video (#6546)
+  - chore: graduate Preview packages, private gnode, and update agentic docs (#6543) (packages,docs)
+- @happyvertical/smrt-config@0.80.13
+  - @happyvertical/smrt-scanner@0.80.13
+  - @happyvertical/smrt-types@0.80.13
+
+## 0.80.12
+
+### Patch Changes
+
+- ### Features
+  
+  - correct products and sales by hand (#6506) (cookbook)
+- @happyvertical/smrt-config@0.80.12
+  - @happyvertical/smrt-scanner@0.80.12
+  - @happyvertical/smrt-types@0.80.12
+
 ## 0.80.11
 
 ### Patch Changes

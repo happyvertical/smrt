@@ -9,6 +9,10 @@ import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import {
+  prepareSqliteDirectory,
+  useWindowsBuiltinSqlite,
+} from '../../engine/db/sqlite-storage.ts';
 import { DRAFT_DIRNAME, getDraftSlot, getHost, getShellDb } from './host.ts';
 
 /** The app-runtime's database file and the engine's, under the data root. */
@@ -69,7 +73,12 @@ export async function copyRunningApp(
   root: string,
   destination: string,
 ): Promise<void> {
-  await mkdir(destination, { mode: 0o700 });
+  const privateDirectory = async (directory: string) => {
+    if (useWindowsBuiltinSqlite())
+      prepareSqliteDirectory(directory, { exclusive: true });
+    else await mkdir(directory, { mode: 0o700 });
+  };
+  await privateDirectory(destination);
   try {
     const db = await getShellDb();
     // An app that cannot open has no one writing its file: it is copied as it
@@ -83,14 +92,14 @@ export async function copyRunningApp(
     };
     const rest = async () => {
       if (draft) {
-        await mkdir(join(destination, DRAFT_DIRNAME), { mode: 0o700 });
+        await privateDirectory(join(destination, DRAFT_DIRNAME));
         await draft.copyDatabase(open(`${DRAFT_DIRNAME}/${APP_DATABASE}`));
       }
       await copyShellDatabase(db, open(SHELL_DATABASE));
       await copyTree(root, destination, skip);
     };
     if (!live) return await rest();
-    await mkdir(join(destination, USER_APP_DIRNAME), { mode: 0o700 });
+    await privateDirectory(join(destination, USER_APP_DIRNAME));
     await live.copyDatabase(open(`${USER_APP_DIRNAME}/${APP_DATABASE}`), rest);
   } catch (error) {
     await rm(destination, { recursive: true, force: true });

@@ -166,6 +166,10 @@ client bundle. See [agents/observability.md](agents/observability.md).
 
 ## Localization
 
+The package's ordinary `test` script runs the mounted localization suite.
+To run this suite on its own from the repository root, use
+`pnpm --filter @happyvertical/smrt-analytics exec vitest run --config vitest.localization.config.ts`.
+
 The pure `@happyvertical/smrt-analytics/i18n/catalog` export provides `messageCatalog` with exact English (`en`) and Spanish (`es`) defaults, including package-authored recipe and discovery labels where present. Assemble the catalog into the host's request-local snapshot before rendering or loading lazy components. Importing the catalog does not load Svelte, access a database, change global locale state, or enqueue translations. Host-authored labels, descriptions, and record content remain host-owned.
 
 Date-bearing components use the active locale and accept a `timeZone` display override, defaulting to UTC for stable server/client output. Wire dates and monetary minor units are unchanged.

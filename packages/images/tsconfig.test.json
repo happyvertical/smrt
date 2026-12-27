@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.package-test.json",
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "noImplicitAny": true
+  },
+  "include": ["ambient.d.ts", "src/**/*.test.ts", "src/**/*.spec.ts"],
+  "exclude": ["src/svelte/**/*"]
+}

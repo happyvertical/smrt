@@ -8,7 +8,11 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { EmbeddingProvider } from '@happyvertical/smrt-core';
+import {
+  type DecisionClient,
+  EmbeddingProvider,
+  type SmrtCollectionOptions,
+} from '@happyvertical/smrt-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FactSourceCollection } from '../fact-sources';
 import { FactCollection } from '../facts';
@@ -66,6 +70,21 @@ function createSemanticEmbeddings(text: string): number[] {
   ];
 }
 
+async function fixtureEmbed(texts: string | string[]) {
+  const textArray = Array.isArray(texts) ? texts : [texts];
+  return {
+    embeddings: textArray.map((text) => createSemanticEmbeddings(text)),
+  };
+}
+
+function fixtureAi(message: () => Promise<string>) {
+  // Core adopts providerless test clients with an embed method. This fixture
+  // supplies the two capabilities the reconciliation tests exercise.
+  return { message, embed: fixtureEmbed } as NonNullable<
+    SmrtCollectionOptions['ai']
+  >;
+}
+
 function decisionResult(
   choice: 'merge' | 'branch',
   confidence: number,
@@ -110,15 +129,7 @@ describe('reconcile()', () => {
 
     collection = await FactCollection.create({
       db: { type: 'sqlite', url: dbPath },
-      ai: {
-        message: async () => 'merge',
-        embed: async (texts: string | string[]) => {
-          const textArray = Array.isArray(texts) ? texts : [texts];
-          return {
-            embeddings: textArray.map((t) => createSemanticEmbeddings(t)),
-          };
-        },
-      } as any,
+      ai: fixtureAi(async () => 'merge'),
     });
   });
 
@@ -454,11 +465,13 @@ describe('reconcile()', () => {
       const message = vi.fn(async () => 'branch');
       const decisions = {
         getCapabilities: vi.fn(async () => ({ decisions: true })),
-        decide: vi.fn(async () => decisionResult('merge', 0.9)),
+        decide: vi.fn<DecisionClient['decide']>(async () =>
+          decisionResult('merge', 0.9),
+        ),
       };
       const decisionCollection = await FactCollection.create({
         db: { type: 'sqlite', url: dbPath },
-        ai: { message, embed: collection.ai.embed } as any,
+        ai: fixtureAi(message),
         decisions,
       });
       const existing = await createAmbiguousMatch(decisionCollection);
@@ -577,7 +590,7 @@ describe('reconcile()', () => {
       };
       const decisionCollection = await FactCollection.create({
         db: { type: 'sqlite', url: dbPath },
-        ai: { message, embed: collection.ai.embed } as any,
+        ai: fixtureAi(message),
         decisions,
       });
       const existing = await createAmbiguousMatch(decisionCollection);
@@ -597,7 +610,7 @@ describe('reconcile()', () => {
       );
       const legacyCollection = await FactCollection.create({
         db: { type: 'sqlite', url: dbPath },
-        ai: { message, embed: collection.ai.embed } as any,
+        ai: fixtureAi(message),
       });
       const existing = await createAmbiguousMatch(legacyCollection);
 
@@ -638,15 +651,7 @@ describe('reconcile()', () => {
       // Create collection with AI returning 'branch'
       const branchCollection = await FactCollection.create({
         db: { type: 'sqlite', url: dbPath },
-        ai: {
-          message: async () => 'branch',
-          embed: async (texts: string | string[]) => {
-            const textArray = Array.isArray(texts) ? texts : [texts];
-            return {
-              embeddings: textArray.map((t) => createSemanticEmbeddings(t)),
-            };
-          },
-        } as any,
+        ai: fixtureAi(async () => 'branch'),
       });
 
       // Create existing fact

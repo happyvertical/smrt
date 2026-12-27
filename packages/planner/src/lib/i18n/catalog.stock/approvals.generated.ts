@@ -393,7 +393,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'approvals.package.description',
       locale: 'en',
       template:
-        'Approval decision gate for the SMRT framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger',
+        'Approval decision gate for the smrt framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger',
     },
     {
       key: 'approvals.package.label',
@@ -961,7 +961,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'approvals.package.description',
       locale: 'es',
       template:
-        'Control de decisiones de aprobación para el framework SMRT: aprobaciones de un solo uso vinculadas a una revisión, con cuórum, caducidad y un registro de eventos en el que solo se añaden entradas',
+        'Control de decisiones de aprobación para el framework smrt: aprobaciones de un solo uso vinculadas a una revisión, con cuórum, caducidad y un registro de eventos en el que solo se añaden entradas',
     },
     {
       key: 'approvals.package.label',

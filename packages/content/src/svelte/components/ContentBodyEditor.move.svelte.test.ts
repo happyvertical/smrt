@@ -24,7 +24,7 @@ function renderStory() {
   const onChange = vi.fn((change: { body: string }) => {
     props.value = change.body;
   });
-  const props = $state({ value: STORY, format: 'html', onChange });
+  const props = $state({ value: STORY, format: 'html' as const, onChange });
   const target = document.createElement('div');
   document.body.appendChild(target);
   mounted.push(mount(ContentBodyEditor, { target, props }));

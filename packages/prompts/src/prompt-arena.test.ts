@@ -28,7 +28,11 @@ import {
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
 import { resolvePrompt, withPromptOverrides } from './prompt-resolver.js';
 import { PromptSettingsService } from './prompt-settings.js';
-import { promptMessageOptions, trackedPromptCall } from './utils.js';
+import {
+  type PromptMessageOptions,
+  promptMessageOptions,
+  trackedPromptCall,
+} from './utils.js';
 
 const getAI = vi.hoisted(() => vi.fn());
 vi.mock('../../core/src/host.js', async (importOriginal) => {
@@ -39,7 +43,7 @@ vi.mock('../../core/src/host.js', async (importOriginal) => {
   };
 });
 
-const sent: Array<Record<string, any>> = [];
+const sent: Array<PromptMessageOptions & { text: string }> = [];
 const failing = { value: false };
 const KEY = 'arena.summarize';
 const caller: PromptArenaCaller = {
@@ -47,8 +51,18 @@ const caller: PromptArenaCaller = {
   tenantId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 };
 const ai = {
+  options: {},
   embed: async () => [],
-  chat: async (messages: any[], options: any = {}) => {
+  async message(): Promise<string> {
+    throw new Error('Chat fixture does not implement message');
+  },
+  async textCompletion(): Promise<string> {
+    throw new Error('Chat fixture does not implement text completion');
+  },
+  chat: async (
+    messages: Array<{ content: string }>,
+    options: PromptMessageOptions = {},
+  ) => {
     const text = messages[0].content;
     sent.push({ text, ...options });
     if (failing.value && text.startsWith('Draft'))
@@ -59,9 +73,32 @@ const ai = {
       usage: { promptTokens: 7, completionTokens: 5, totalTokens: 12 },
     };
   },
-} as unknown as NonNullable<
-  import('./prompt-arena.js').PromptArenaOptions['ai']
->;
+};
+// The tracked client is typed as the SDK base client. These fixtures exercise
+// an injected provider's optional chat method and its usage-bearing response.
+async function chatContent(
+  client: object,
+  text: string,
+  options: PromptMessageOptions,
+): Promise<string> {
+  if (!('chat' in client) || typeof client.chat !== 'function') {
+    throw new Error('Expected a chat-capable comparison client');
+  }
+  const response: unknown = await client.chat(
+    [{ role: 'user', content: text }],
+    options,
+  );
+  if (
+    !response ||
+    typeof response !== 'object' ||
+    !('content' in response) ||
+    typeof response.content !== 'string'
+  ) {
+    throw new Error('Expected a text response from chat');
+  }
+  return response.content;
+}
+
 const databases: DatabaseInterface[] = [];
 const context = <T>(who: PromptArenaCaller, fn: () => Promise<T>) =>
   who.tenantId === null ? fn() : withTenant({ tenantId: who.tenantId }, fn);
@@ -157,15 +194,11 @@ async function setup(
       });
       data.text = 'mutated locally';
       if (options.comparison?.message) return client.message(prompt.text);
-      const response = await client.chat(
-        [{ role: 'user', content: prompt.text }],
-        {
-          ...promptMessageOptions(prompt.ai),
-          temperature: 0.99,
-          model: 'not-allowed',
-        },
-      );
-      return response.content;
+      return chatContent(client, prompt.text, {
+        ...promptMessageOptions(prompt.ai),
+        temperature: 0.99,
+        model: 'not-allowed',
+      });
     },
   });
   const execute = (who = caller) =>
@@ -207,12 +240,11 @@ it('runs both variants on the configured comparison client when routing throws',
 });
 
 it('keeps the configured comparison provider when a legacy fallback label disagrees', async () => {
+  // The provider exposes defaultModel in addition to the base client options.
+  const options = { type: 'openai', defaultModel: 'provider-default' };
   const { db, execute } = await setup('sqlite', {
     comparison: {
-      ai: {
-        ...ai,
-        options: { type: 'openai', defaultModel: 'provider-default' },
-      },
+      ai: { ...ai, options },
       label: { provider: 'anthropic', model: 'stale-model' },
     },
   });
@@ -347,12 +379,9 @@ it.each([
 
 it('keeps captured client settings and tier attribution when inherited profiles change between variants', async () => {
   const { execute, db } = await setup();
-  const provider = ai as {
-    chat: (messages: any[], options?: any) => Promise<any>;
-  };
-  const original = provider.chat;
+  const original = ai.chat;
   const spy = vi
-    .spyOn(provider, 'chat')
+    .spyOn(ai, 'chat')
     .mockImplementationOnce(async (messages, options) => {
       setConfig({
         packages: {
@@ -521,34 +550,31 @@ describe.each([
     const side = draftSide(view);
     // Inject a real failure on the second evaluation insert on the transaction
     // handle. The first insert must roll back with it, on every supported dialect.
+    if (!db.transaction)
+      throw new Error('Test adapter must support transactions');
     const transaction = db.transaction.bind(db);
     const executors = new Set<DatabaseInterface>();
     let writes = 0;
-    const spy = vi
-      .spyOn(db, 'transaction')
-      .mockImplementation(async (...args: any[]) => {
-        if (typeof args[0] !== 'function')
-          return transaction(...(args as Parameters<typeof transaction>));
-        const callback = args[0];
-        return transaction(async (tx: DatabaseInterface) => {
-          const query = tx.query.bind(tx);
-          const querySpy = vi
-            .spyOn(tx, 'query')
-            .mockImplementation(async (sql: string, ...params: any[]) => {
-              if (/INSERT INTO _smrt_ai_evaluations/i.test(sql)) {
-                executors.add(tx);
-                if (++writes % 2 === 0)
-                  throw new TypeError('injected second evaluation failure');
-              }
-              return query(sql, ...params);
-            });
-          try {
-            return await callback(tx);
-          } finally {
-            querySpy.mockRestore();
-          }
-        });
-      });
+    const spy = vi.spyOn(db, 'transaction').mockImplementation((callback) =>
+      transaction(async (tx) => {
+        const query = tx.query.bind(tx);
+        const querySpy = vi
+          .spyOn(tx, 'query')
+          .mockImplementation(async (sql: string, ...params: any[]) => {
+            if (/INSERT INTO _smrt_ai_evaluations/i.test(sql)) {
+              executors.add(tx);
+              if (++writes % 2 === 0)
+                throw new TypeError('injected second evaluation failure');
+            }
+            return query(sql, ...params);
+          });
+        try {
+          return await callback(tx);
+        } finally {
+          querySpy.mockRestore();
+        }
+      }),
+    );
     await context(caller, () =>
       expect(service.judge(caller, view.id, pair.id, side)).rejects.toThrow(
         'injected',
@@ -596,6 +622,8 @@ describe.each([
 
   it('refuses a raw SDK transaction handle as an arena database', async () => {
     const { db, settings } = await setup(engine);
+    if (!db.transaction)
+      throw new Error('Test adapter must support transactions');
     await db.transaction(async (tx) => {
       expect(() => new PromptArenaService({ db: tx, ai, settings })).toThrow(
         'root database',
@@ -622,12 +650,11 @@ it('isolates concurrent scoped executions from ordinary traffic and another expe
       { ...trackedPromptCall(resolved), tier: undefined },
       { runContext: run.context },
     );
-    return (
-      await client.chat(
-        [{ role: 'user', content: resolved.text }],
-        promptMessageOptions(resolved.ai, { routeTier: false }),
-      )
-    ).content;
+    return chatContent(
+      client,
+      resolved.text,
+      promptMessageOptions(resolved.ai, { routeTier: false }),
+    );
   };
   const [first, second, normal] = await Promise.all([
     execute(),

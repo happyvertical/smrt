@@ -17,10 +17,11 @@ import {
   parseStrictJson,
 } from '../internal/strict-json.js';
 import { type DisabledGroup, isPackagePattern } from './graph.js';
-import { readRegularText, type TreeFs } from './paths.js';
+import { isSafeName, readRegularText, type TreeFs } from './paths.js';
 import { isSecretName } from './prune.js';
 import type { AcknowledgedImport } from './scan-imports.js';
-import { BundleTreeError } from './tree-errors.js';
+import { isSupportedTarget, type TargetTriple } from './targets.js';
+import { BundleTreeError, MAX_ERROR_SUBJECTS } from './tree-errors.js';
 
 /**
  * The product's desktop configuration, `smrt-desktop.json` at the
@@ -43,6 +44,7 @@ import { BundleTreeError } from './tree-errors.js';
  *   "relay": { "url": "wss://relay.example/" },
  *   "vault": { "url": "https://vault.example" },
  *   "nativeExceptions": [],
+ *   "requiredNativePackages": {},
  *   "acknowledgedDynamicImports": []
  * }
  * ```
@@ -312,6 +314,10 @@ export interface ProductConfig {
   /** Explicit Linux .deb updater opt-in; requires the consumer feed and key. */
   readonly linuxUpdater?: boolean;
   readonly nativeExceptions: readonly NativeException[];
+  /** Installed package names that must contain a Node addon on each target. */
+  readonly requiredNativePackages?: Readonly<
+    Partial<Record<string, readonly string[]>>
+  >;
   readonly acknowledgedDynamicImports: readonly AcknowledgedImport[];
 }
 
@@ -607,6 +613,27 @@ function parseFeatures(value: unknown): ProductConfig['features'] {
   return { default: defaults, custom };
 }
 
+function parseRequiredNativePackages(
+  value: unknown,
+): NonNullable<ProductConfig['requiredNativePackages']> {
+  const field = 'requiredNativePackages';
+  if (!isRecord(value)) bad(field);
+  const packages: Partial<Record<TargetTriple, readonly string[]>> = {};
+  for (const [target, names] of Object.entries(value)) {
+    if (!isSupportedTarget(target)) bad(field);
+    packages[target] = stringArray(
+      names,
+      field,
+      MAX_ERROR_SUBJECTS - 1, // The target is the first diagnostic subject.
+      (name) =>
+        isPackagePattern(name) &&
+        !name.includes('*') &&
+        name.split('/').every(isSafeName),
+    ).sort();
+  }
+  return packages;
+}
+
 function parseNativeExceptions(value: unknown): NativeException[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 50) bad('nativeExceptions');
@@ -669,7 +696,15 @@ function parseTheme(value: unknown): ProductTheme | undefined {
     bad('theme');
   const allowed: Record<string, readonly string[]> = {
     preset: ['smrt', 'material', 'studio', 'glass', 'happyvertical', 'native'],
-    palette: ['blue', 'violet', 'teal', 'green', 'orange', 'rose'],
+    palette: [
+      'blue',
+      'violet',
+      'teal',
+      'green',
+      'orange',
+      'rose',
+      'charcoal-gold',
+    ],
     scheme: ['system', 'light', 'dark'],
     density: ['comfortable', 'compact'],
     windowMaterial: ['none', 'auto', 'vibrancy', 'mica', 'acrylic'],
@@ -800,6 +835,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'maxSizeMB',
         'workerBundle',
         'nativeExceptions',
+        'requiredNativePackages',
         'acknowledgedDynamicImports',
       ],
     )
@@ -970,6 +1006,13 @@ export function parseProductConfig(text: string): ProductConfig {
       ? {}
       : { workerBundle: record.workerBundle as boolean }),
     nativeExceptions: parseNativeExceptions(record.nativeExceptions),
+    ...(record.requiredNativePackages === undefined
+      ? {}
+      : {
+          requiredNativePackages: parseRequiredNativePackages(
+            record.requiredNativePackages,
+          ),
+        }),
     acknowledgedDynamicImports: parseAcknowledged(
       record.acknowledgedDynamicImports,
     ),

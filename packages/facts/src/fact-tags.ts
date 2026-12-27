@@ -8,7 +8,9 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
 import { FactTag } from './fact-tag';
+import type { FactCreateArguments } from './types';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactTagCollection extends SmrtCollection<FactTag> {
   static readonly _itemClass = FactTag;
 
@@ -87,4 +89,8 @@ export class FactTagCollection extends SmrtCollection<FactTag> {
   async findWithGlobals(tenantId: string): Promise<FactTag[]> {
     return queryWithGlobals<FactTag>(this, tenantId, 'FactTag.findWithGlobals');
   }
+}
+
+export interface FactTagCollection {
+  create(...args: FactCreateArguments<FactTag>): Promise<FactTag>;
 }

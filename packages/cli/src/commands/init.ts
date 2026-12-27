@@ -593,7 +593,7 @@ export const initCommands: Record<string, CLICommand> = {
       console.log('💡 Useful commands:');
       console.log('   smrt objects         - List discovered objects');
       console.log('   smrt introspect      - Analyze project');
-      console.log('   smrt db:setup        - Initialize database\n');
+      console.log('   smrt db:migrate      - Initialize or migrate database\n');
     },
   },
 };

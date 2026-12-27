@@ -10,7 +10,9 @@ export const load: PageServerLoad = async ({ locals, fetch }) => {
   return {
     canReview: (await fetch('/api/recipes/approval')).ok,
     workbook: !!host.workbookImport,
-    commands: approvedOperationForms(definitions, nativeOperationForms).map(({ form }) => ({
+    commands: approvedOperationForms(definitions, nativeOperationForms)
+      // A form filled in from a stored record is opened from that record.
+      .filter(({ form }) => !(form.record && form.list)).map(({ form }) => ({
       title: form.title,
       consequence: form.consequence,
       href: `/operations/${encodeURIComponent(form.recipeId)}/${encodeURIComponent(form.operation)}`,

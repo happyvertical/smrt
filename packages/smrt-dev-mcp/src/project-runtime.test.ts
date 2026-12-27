@@ -520,8 +520,14 @@ describe('selected project runtime boundary (#2961)', () => {
         settled = true;
       });
       const rejected = expect(outcome).rejects.toThrow('enrichment timed out');
-      for (let tick = 0; !settled && tick < 5_000; tick += 1) {
-        await new Promise((resolveTick) => setImmediate(resolveTick));
+      const deadline = Date.now() + 25_000;
+      while (!settled && Date.now() < deadline) {
+        await new Promise<void>((resolveTick) => {
+          const poll = setInterval(() => {
+            clearInterval(poll);
+            resolveTick();
+          }, 10);
+        });
         vi.advanceTimersByTime(30_000);
       }
       await rejected;

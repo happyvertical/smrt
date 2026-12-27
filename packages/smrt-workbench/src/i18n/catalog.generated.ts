@@ -96,12 +96,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'workbench.brand.accessible_name',
       locale: 'en',
-      template: 'SMRT',
+      template: 'smrt',
     },
     {
       key: 'workbench.brand.wordmark',
       locale: 'en',
-      template: 's-m-r-t',
+      template: 'smrt',
     },
     {
       key: 'workbench.error.unknown_error',
@@ -273,7 +273,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'workbench.workbench_host.installed_smrt_packages_and_local_project_surfaces_discovered_for_this_proj',
       locale: 'en',
       template:
-        'Installed SMRT packages and local project surfaces discovered for this project.',
+        'Installed smrt packages and local project surfaces discovered for this project.',
     },
     {
       key: 'workbench.workbench_host.knowledge',
@@ -463,12 +463,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'workbench.workbench_host.smrt_dependencies',
       locale: 'en',
-      template: 'SMRT Dependencies',
+      template: 'smrt Dependencies',
     },
     {
       key: 'workbench.workbench_host.smrt_playground',
       locale: 'en',
-      template: 'SMRT Playground',
+      template: 'smrt Playground',
     },
     {
       key: 'workbench.workbench_host.smrtknowledgejson_missing',

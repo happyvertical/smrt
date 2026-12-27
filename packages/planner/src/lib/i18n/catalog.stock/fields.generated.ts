@@ -840,7 +840,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'fields.package.description',
       locale: 'en',
       template:
-        'Layered field policy store and resolver (defaults, visibility tiers, help text) for SMRT objects',
+        'Layered field policy store and resolver (defaults, visibility tiers, help text) for smrt objects',
     },
     {
       key: 'fields.package.label',
@@ -1896,7 +1896,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'fields.package.description',
       locale: 'es',
       template:
-        'Almacén y resolución de políticas de campos por capas (valores predeterminados, niveles de visibilidad y texto de ayuda) para objetos SMRT',
+        'Almacén y resolución de políticas de campos por capas (valores predeterminados, niveles de visibilidad y texto de ayuda) para objetos smrt',
     },
     {
       key: 'fields.package.label',

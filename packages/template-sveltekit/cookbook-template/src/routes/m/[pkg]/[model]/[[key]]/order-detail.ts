@@ -21,4 +21,10 @@ export function orderDetail(row: OrderRow, lines: readonly OrderRow[], party: st
     })),
   };
 }
+/** What a person can do with a sale while it has this status, first choice first. */
+export const saleTasks: Readonly<Record<string, readonly string[]>> = {
+  draft: ['postMarketSale', 'changeDraftOrder', 'cancelDraftOrder'],
+  accepted: ['reverseMarketSale'],
+};
+export type OrderTask = { title: string; href: string };
 export type OrderDetail = ReturnType<typeof orderDetail>;

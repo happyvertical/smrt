@@ -514,6 +514,7 @@ export const M = defineMessages({
   'app_shell.appearance.palette_green': 'Green',
   'app_shell.appearance.palette_orange': 'Orange',
   'app_shell.appearance.palette_rose': 'Rose',
+  'app_shell.appearance.palette_charcoal_gold': 'Charcoal Gold',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',
@@ -599,7 +600,7 @@ export const M = defineMessages({
     'A workspace with the configured owner tenant slug already exists. Configure ownerTenant with another slug or adoptExisting.',
 
   'app_shell.access.origin_example': 'https://example.com',
-  'app_shell.brand.application_title': 's-m-r-t app',
+  'app_shell.brand.application_title': 'smrt app',
   'app_shell.approval_card.asked': 'Asked',
   'app_shell.approval_card.code_for': 'Code for',
   'app_shell.approval_card.deny': 'Deny',

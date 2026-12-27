@@ -3347,7 +3347,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.package.description',
       locale: 'en',
       template:
-        'Modular sales for the SMRT framework: agreement execution, CRM, referral intake, neutral commissions, and reusable Svelte surfaces',
+        'Modular sales for the smrt framework: agreement execution, CRM, referral intake, neutral commissions, and reusable Svelte surfaces',
     },
     {
       key: 'sales.package.label',
@@ -7653,7 +7653,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sales.package.description',
       locale: 'es',
       template:
-        'Ventas modulares para el framework SMRT: formalización de acuerdos, CRM, recepción de recomendaciones, comisiones independientes del sector e interfaces Svelte reutilizables',
+        'Ventas modulares para el framework smrt: formalización de acuerdos, CRM, recepción de recomendaciones, comisiones independientes del sector e interfaces Svelte reutilizables',
     },
     {
       key: 'sales.package.label',
