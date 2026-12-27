@@ -30,7 +30,20 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
     '@happyvertical/smrt-content',
   );
 
-  await page.getByRole('button', { name: 'Close navigation' }).click();
+  const navigation = page.getByRole('navigation', { name: 'Workbench navigation' });
+  const closeNavigation = page.getByRole('button', { name: 'Close navigation' });
+  await expect(closeNavigation).toHaveAttribute('aria-expanded', 'true');
+  await closeNavigation.focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    navigation.getByRole('button', { name: /^Workspace Packages/ }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(navigation.getByRole('textbox', { name: 'Filter packages' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(closeNavigation).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#smrt-admin-shell-left-panel')).toHaveAttribute(
     'data-state',
     'collapsed',
