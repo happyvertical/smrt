@@ -647,7 +647,9 @@ describe('existing-table orphan safety (#2413)', () => {
         query: async (sql: string) => {
           queries.push(sql);
           if (sql.includes('information_schema.tables')) {
-            return { rows: [{ table_name: 'children' }] };
+            return {
+              rows: [{ table_name: 'children' }, { table_name: 'parents' }],
+            };
           }
           if (sql.includes('orphan_key')) {
             return { rows: orphan ? [{ orphan_key: 'missing-parent' }] : [] };
@@ -655,7 +657,7 @@ describe('existing-table orphan safety (#2413)', () => {
           return { rows: [] };
         },
         getTableSchema: async (
-          _tableName: string,
+          tableName: string,
         ): Promise<{
           columns: Record<
             string,
@@ -666,7 +668,9 @@ describe('existing-table orphan safety (#2413)', () => {
         }> => ({
           columns: {
             id: { name: 'id', type: 'text', primaryKey: true },
-            parent_id: { name: 'parent_id', type: 'text' },
+            ...(tableName === 'children'
+              ? { parent_id: { name: 'parent_id', type: 'text' } }
+              : {}),
           },
           indexes: [],
           foreignKeys: [],

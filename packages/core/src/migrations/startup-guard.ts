@@ -1,6 +1,7 @@
 import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { DatabaseError } from '../errors.js';
+import { getDatabaseEngine } from '../system/compatibility.js';
 import { getVerificationKey } from '../table-cache.js';
 import { isPreparedTestDatabase } from '../testing/database-exemption.js';
 import {
@@ -23,10 +24,12 @@ const logger = createLogger({ level: 'info' });
 // Each entry remembers the registered build it was checked under: a build
 // registered after it (the app's generated build module loading after an
 // early query) means the answer must be worked out again.
-const starts = new Map<
-  string,
-  { build: object | undefined; start: Promise<void> }
->();
+interface StartupCheck {
+  build: object | undefined;
+  start: Promise<void>;
+}
+const starts = new Map<string, StartupCheck>();
+const postgresStarts = new WeakMap<DatabaseInterface, StartupCheck>();
 
 /** Env switch that turns on wait mode; the value is the total timeout in ms. */
 export const MIGRATION_WAIT_TIMEOUT_ENV = 'SMRT_MIGRATION_WAIT_TIMEOUT_MS';
@@ -153,17 +156,23 @@ async function assertOnce(
   // for the build it migrated for; anything else falls through to the record.
   const activated = activatedDatabaseBuild(db);
   if (activated && activated === registeredBuildSchema()?.fingerprint) return;
-  const key = getVerificationKey(db);
+  const key =
+    getDatabaseEngine(db, options.engineHint) === 'postgres'
+      ? undefined
+      : getVerificationKey(db);
   const build = registeredBuildSchema();
-  let entry = starts.get(key);
+  let entry = key === undefined ? postgresStarts.get(db) : starts.get(key);
   if (!entry || entry.build !== build) {
     entry = { build, start: check(db, options) };
-    starts.set(key, entry);
+    if (key === undefined) postgresStarts.set(db, entry);
+    else starts.set(key, entry);
   }
   try {
     await entry.start;
   } catch (error) {
-    if (starts.get(key) === entry) starts.delete(key);
+    if (key === undefined) {
+      if (postgresStarts.get(db) === entry) postgresStarts.delete(db);
+    } else if (starts.get(key) === entry) starts.delete(key);
     throw error;
   }
 }

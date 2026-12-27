@@ -36,6 +36,9 @@ describe.runIf(process.env.SMRT_TEST_PGLITE === '1')(
           .mockRejectedValue(new Error('pooled inspection forbidden'));
         await expect(
           db.transaction!(async (tx) => {
+            await tx.query('CREATE SCHEMA inspection_app');
+            await tx.query('SET LOCAL search_path TO inspection_app, public');
+            await tx.query('CREATE TABLE public.parent (id UUID PRIMARY KEY)');
             await tx.query('CREATE TABLE parent (id UUID PRIMARY KEY)');
             await tx.query(`CREATE TABLE "Mixed ""Table" (
           id UUID PRIMARY KEY, "order" BIGINT NOT NULL DEFAULT 0,
@@ -70,6 +73,18 @@ describe.runIf(process.env.SMRT_TEST_PGLITE === '1')(
               },
             ]);
             await tx.query(
+              'ALTER TABLE "Mixed ""Table" ADD COLUMN external_id UUID REFERENCES public.parent(id)',
+            );
+            expect(
+              (await inspectTableSchema(tx, 'Mixed "Table', 'postgres'))
+                ?.foreignKeys,
+            ).toContainEqual(
+              expect.objectContaining({
+                column: 'external_id',
+                referencesTable: 'public.parent',
+              }),
+            );
+            await tx.query(
               'ALTER TABLE "Mixed ""Table" ADD COLUMN fresh BOOLEAN',
             );
             expect(
@@ -93,7 +108,7 @@ describe.runIf(process.env.SMRT_TEST_PGLITE === '1')(
         expect(
           (
             await db.query(
-              "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname = $1",
+              "SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'inspection_app' AND c.relname = $1",
               ['Mixed "Table'],
             )
           ).rows,

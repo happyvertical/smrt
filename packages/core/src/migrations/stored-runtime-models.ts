@@ -79,8 +79,8 @@ export async function readStoredRuntimeModelTables(
   );
   if (!journal || engine === 'json') return { tables };
   let rows: Row[];
-  // The schema the retire step reads live tables from, whatever the
-  // search_path (retire-plan.ts).
+  // Only called after the PostgreSQL retire step verifies the active schema
+  // is public. Keep the journal read explicitly tied to that legacy contract.
   const journalTable =
     engine === 'postgres'
       ? `${quoteIdentifier('public')}.${quoteIdentifier(APP_MODEL_CHANGES_TABLE)}`

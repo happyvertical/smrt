@@ -80,7 +80,8 @@ function mockPostgresDb(options: {
       return { rows: [] };
     },
     getTableSchema: async (table: string) => {
-      const fixture = options.tables[table];
+      expect(table).toMatch(/^public\./);
+      const fixture = options.tables[table.slice('public.'.length)];
       if (!fixture) return null;
       return {
         tableName: table,

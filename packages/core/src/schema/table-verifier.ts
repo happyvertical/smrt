@@ -7,6 +7,7 @@ import {
   isTableVerified,
   markTableVerified,
 } from '../table-cache.js';
+import { postgresAppTableExists } from './inspection.js';
 
 /**
  * Verify that a model table already exists.
@@ -21,16 +22,18 @@ export async function verifyPersistenceTable(
   className: string,
   engineHint?: string,
 ): Promise<void> {
-  await assertDatabaseMigratedForBuild(db, {
-    engineHint: getDatabaseEngine(db, engineHint),
-  });
-  const verificationKey = getVerificationKey(db);
+  const engine = getDatabaseEngine(db, engineHint);
+  await assertDatabaseMigratedForBuild(db, { engineHint: engine });
+  const verificationKey = engine === 'postgres' ? db : getVerificationKey(db);
   if (isTableVerified(verificationKey, tableName)) {
     return;
   }
 
-  const tableExists = await db.tableExists(tableName);
-  if (!tableExists) {
+  const exists =
+    engine === 'postgres'
+      ? await postgresAppTableExists(db, tableName)
+      : await db.tableExists(tableName);
+  if (!exists) {
     throw DatabaseError.schemaMissing(tableName, className);
   }
 

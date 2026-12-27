@@ -321,6 +321,7 @@ export class SchemaComparerImpl {
   private options: DiffOptions;
   private engine: DatabaseEngine;
   private ddlStrategy: ReturnType<typeof getDDLStrategy>;
+  private postgresSchema?: string;
   /**
    * Live schemas read during one `compare()` run. The uuid convergence plan
    * (#2608) needs the same introspection the per-table comparison does, and
@@ -451,6 +452,7 @@ export class SchemaComparerImpl {
     // migration, then diff again). Live introspection must not be memoized
     // across those runs.
     this.liveSchemas.clear();
+    this.postgresSchema = undefined;
     this.renameDataPendingCache = null;
     this.indexPredicateCache = null;
     this.invalidIndexNames.clear();
@@ -486,10 +488,14 @@ export class SchemaComparerImpl {
         ),
       );
       const existingTables = await this.getExistingTables();
-      await this.assertDeclaredNamesResolve(
-        Object.keys(manifestSchemas),
-        existingTables,
-      );
+      if (this.engine === 'postgres') {
+        await this.assertPostgresNamesResolve(manifestSchemas, existingTables);
+      } else {
+        await this.assertDeclaredNamesResolve(
+          Object.keys(manifestSchemas),
+          existingTables,
+        );
+      }
       this.plannedTables = new Map(
         Object.entries(manifestSchemas).filter(
           ([name, schema]) =>
@@ -602,6 +608,7 @@ export class SchemaComparerImpl {
           db: this.db,
           engine: this.engine,
           liveTables: existingTables,
+          postgresSchema: this.postgresSchema,
           confirmRetireTables: this.options.confirmRetireTables,
           // A fresh comparer: this run's per-table state stays its own. It
           // compares with the run's opt-ins, so a column the ordinary
@@ -732,6 +739,14 @@ export class SchemaComparerImpl {
         [tableName],
         await this.getExistingTables(),
       );
+    if (this.engine === 'postgres' && !this.liveSchemas.has(tableName)) {
+      const existing = await this.getExistingTables();
+      if (!existing.has(tableName)) return changes;
+      await this.assertPostgresNamesResolve(
+        { [tableName]: manifest },
+        existing,
+      );
+    }
     // Get current table schema from database
     const dbSchema = await this.getLiveSchema(tableName);
     if (!dbSchema) {
@@ -1132,6 +1147,10 @@ export class SchemaComparerImpl {
     if (this.liveSchemas.has(tableName)) {
       return this.liveSchemas.get(tableName) ?? undefined;
     }
+    // An app-owned relation planned for creation is absent here even if an
+    // adapter inspector could resolve the same name later on search_path.
+    if (this.engine === 'postgres' && this.plannedTables.has(tableName))
+      return undefined;
     const schema = await this.introspectTable(tableName);
     this.liveSchemas.set(tableName, schema);
     return schema ?? undefined;
@@ -1177,7 +1196,7 @@ export class SchemaComparerImpl {
   }
 
   /**
-   * Read every `public` table's partial-index predicates in one query
+   * Read every app table's partial-index predicates in one query
    * (PostgreSQL only). On failure the cache stays `null` and
    * {@link getDbIndexPredicates} keeps its per-table behavior, including its
    * own fallback to predicate-unaware comparison.
@@ -1188,7 +1207,7 @@ export class SchemaComparerImpl {
     if (this.engine !== 'postgres') return;
     try {
       const result = await this.db.query(
-        `SELECT tablename, indexname, indexdef, (SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(format('%I.%I', schemaname, indexname))) AS is_valid FROM pg_indexes WHERE schemaname = 'public'`,
+        `SELECT tablename, indexname, indexdef, (SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(format('%I.%I', schemaname, indexname))) AS is_valid FROM pg_indexes WHERE schemaname = pg_catalog.current_schema()`,
       );
       const cache = new Map<string, Map<string, string>>();
       for (const row of result.rows as {
@@ -1543,7 +1562,7 @@ export class SchemaComparerImpl {
         `SELECT con.conname AS name FROM pg_constraint AS con ` +
           `JOIN pg_class AS rel ON rel.oid = con.conrelid ` +
           `JOIN pg_namespace AS ns ON ns.oid = rel.relnamespace ` +
-          `WHERE con.contype = 'c' AND ns.nspname = 'public' ` +
+          `WHERE con.contype = 'c' AND ns.nspname = pg_catalog.current_schema() ` +
           `AND rel.relname = ${this.quoteLiteral(tableName)} ` +
           `AND con.conname LIKE 'smrt\\_ck\\_%'`,
       );
@@ -2144,7 +2163,7 @@ export class SchemaComparerImpl {
       `SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type ` +
         `FROM pg_attribute AS a JOIN pg_class AS t ON t.oid = a.attrelid ` +
         `JOIN pg_namespace AS ns ON ns.oid = t.relnamespace ` +
-        `WHERE ns.nspname = 'public' AND t.relname = ${this.quoteLiteral(tableName)} ` +
+        `WHERE ns.nspname = pg_catalog.current_schema() AND t.relname = ${this.quoteLiteral(tableName)} ` +
         `AND a.attnum > 0 AND NOT a.attisdropped`,
     );
     const types = new Map<string, string>();
@@ -2577,7 +2596,7 @@ export class SchemaComparerImpl {
     const target =
       `JOIN pg_class AS t ON t.oid = a.attrelid ` +
       `JOIN pg_namespace AS ns ON ns.oid = t.relnamespace ` +
-      `WHERE ns.nspname = 'public' AND t.relname = ${table} AND a.attname = ${column}`;
+      `WHERE ns.nspname = pg_catalog.current_schema() AND t.relname = ${table} AND a.attname = ${column}`;
     const result = await this.db.query(
       `SELECT d.classid::regclass::text AS catalog, ` +
         `con.conname AS constraint_name, con.contype AS constraint_type, ` +
@@ -3149,7 +3168,8 @@ export class SchemaComparerImpl {
           `JOIN pg_class AS parent ON parent.oid = con.confrelid ` +
           `JOIN pg_attribute AS child_attr ON child_attr.attrelid = con.conrelid AND child_attr.attnum = con.conkey[1] ` +
           `JOIN pg_attribute AS parent_attr ON parent_attr.attrelid = con.confrelid AND parent_attr.attnum = con.confkey[1] ` +
-          `WHERE con.contype = 'f' AND child_ns.nspname = 'public' ` +
+          `WHERE con.contype = 'f' AND child_ns.nspname = pg_catalog.current_schema() ` +
+          `AND parent.relnamespace = child.relnamespace ` +
           `AND child.relname = ${this.quoteLiteral(tableName)} ` +
           `AND child_attr.attname = ${this.quoteLiteral(foreignKey.column)}`,
       );
@@ -5141,9 +5161,10 @@ export class SchemaComparerImpl {
     const newEmptyPredicate = newIsNativeUuid
       ? `${quotedNew} IS NULL`
       : `(${quotedNew} IS NULL OR CAST(${quotedNew} AS TEXT) = '')`;
-    const copySql =
-      `UPDATE ${quotedTable} SET ${quotedNew} = ${oldValue} ` +
+    const copyTail =
+      ` SET ${quotedNew} = ${oldValue} ` +
       `WHERE ${newEmptyPredicate} AND ${quotedOld} IS NOT NULL AND CAST(${quotedOld} AS TEXT) <> ''`;
+    const copySql = `UPDATE ${quotedTable}${copyTail}`;
 
     let suggestedSql: string[];
     let dropIdempotencyNote: string;
@@ -5153,20 +5174,19 @@ export class SchemaComparerImpl {
       // and only then runs the UPDATE and the DROP, inside the same
       // condition — genuinely idempotent, safe to rerun any number of
       // times with no operator judgment involved.
-      // Scoped to `public` (matches this file's other information_schema
-      // queries, e.g. the table-listing query below): unscoped, this check
-      // matches any schema the connection can see, so a same-named
-      // table/column pair in another schema could make the guard report
-      // "still present" (or, symmetrically, mask an already-dropped
-      // relation on `public`) regardless of the actual target relation's
-      // state — silently breaking the no-op contract this block exists to
-      // provide (#2752 review finding).
+      // Pin the repair to the schema inspected by the plan, even when an
+      // operator copies the SQL to a connection with a different search_path.
+      const schema = this.postgresSchema
+        ? this.quoteLiteral(this.postgresSchema)
+        : 'pg_catalog.current_schema()';
       const existsCheck =
         `EXISTS (SELECT 1 FROM information_schema.columns ` +
-        `WHERE table_schema = 'public' AND table_name = ${this.quoteLiteral(tableName)} AND column_name = ${this.quoteLiteral(oldColumn)})`;
-      const dropSql = `ALTER TABLE ${quotedTable} DROP COLUMN ${quotedOld}`;
+        `WHERE table_schema = ${schema} AND table_name = ${this.quoteLiteral(tableName)} AND column_name = ${this.quoteLiteral(oldColumn)})`;
+      const targetTable = `pg_catalog.format('%I.%I', ${schema}, ${this.quoteLiteral(tableName)})`;
       suggestedSql = [
-        `DO $$ BEGIN IF ${existsCheck} THEN ${copySql}; ${dropSql}; END IF; END $$`,
+        `DO $$ BEGIN IF ${existsCheck} THEN ` +
+          `EXECUTE 'UPDATE ' || ${targetTable} || ${this.quoteLiteral(copyTail)}; ` +
+          `EXECUTE 'ALTER TABLE ' || ${targetTable} || ${this.quoteLiteral(` DROP COLUMN ${quotedOld}`)}; END IF; END $$`,
       ];
       dropIdempotencyNote =
         'This single statement is idempotent: rerunning it after the ' +
@@ -5979,7 +5999,13 @@ export class SchemaComparerImpl {
           type: 'drop_index',
           table: tableName,
           name: idx.name,
-          sql: this.generateDropIndexSQL(idx.name),
+          // The concurrent unique-index swap pairs an unqualified drop
+          // with the following create and closes that drop in the create's
+          // resolved table schema. A qualified drop would disable the swap.
+          sql:
+            this.engine === 'postgres' && idx.unique && !hasInlineEquivalent
+              ? `DROP INDEX IF EXISTS ${this.quoteIdentifier(idx.name)}`
+              : this.generateDropIndexSQL(idx.name),
         });
         if (!hasInlineEquivalent) {
           changes.push({
@@ -6016,7 +6042,7 @@ export class SchemaComparerImpl {
           equivalentIndexNames.has(legacyName) &&
           !dbIndexesByName.has(idx.name)
         ) {
-          const renameSql = `ALTER INDEX IF EXISTS ${this.quoteIdentifier(legacyName)} RENAME TO ${this.quoteIdentifier(idx.name)}`;
+          const renameSql = `ALTER INDEX IF EXISTS ${this.quoteIndexRelation(legacyName)} RENAME TO ${this.quoteIdentifier(idx.name)}`;
           changes.push({
             type: 'add_index',
             table: tableName,
@@ -6102,7 +6128,7 @@ export class SchemaComparerImpl {
               this.engine === 'postgres'
                 ? [
                     `ALTER TABLE ${this.quoteIdentifier(tableName)} DROP CONSTRAINT IF EXISTS ${this.quoteIdentifier(idx.name)}`,
-                    `DROP INDEX IF EXISTS ${this.quoteIdentifier(idx.name)} -- if it is a plain unique index on ${cols} rather than a constraint`,
+                    `DROP INDEX IF EXISTS ${this.quoteIndexRelation(idx.name)} -- if it is a plain unique index on ${cols} rather than a constraint`,
                   ]
                 : [this.generateDropIndexSQL(idx.name)],
           },
@@ -6306,7 +6332,7 @@ export class SchemaComparerImpl {
     try {
       if (this.engine === 'postgres') {
         const result = await this.db.query(
-          `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = ${this.quoteLiteral(
+          `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = pg_catalog.current_schema() AND tablename = ${this.quoteLiteral(
             tableName,
           )}`,
         );
@@ -6353,7 +6379,9 @@ export class SchemaComparerImpl {
   private async getExistingTables(): Promise<Set<string>> {
     let query: string;
     if (this.engine === 'postgres') {
-      query = `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`;
+      query = `SELECT listed.table_name, scope.schema_name
+        FROM (SELECT pg_catalog.current_schema() AS schema_name) scope
+        LEFT JOIN information_schema.tables listed ON listed.table_schema = scope.schema_name`;
     } else {
       // SQLite and DuckDB both expose the SQLite-compatible `sqlite_master`
       // catalog — DuckDB ships it as a built-in compatibility view, so a single
@@ -6364,10 +6392,58 @@ export class SchemaComparerImpl {
     }
 
     const result = await this.db.query(query);
-    const rows = result.rows as { name?: string; table_name?: string }[];
+    const rows = result.rows as {
+      name?: string;
+      table_name?: string;
+      schema_name?: string;
+    }[];
+    if (this.engine === 'postgres') this.postgresSchema = rows[0]?.schema_name;
     return new Set(
       rows.map((r) => r.name || r.table_name || '').filter(Boolean),
     );
+  }
+
+  /**
+   * An app's own missing tables will be created in the current schema.
+   * Refuse a temporary shadow or a declared FK that would instead bind to
+   * an unmanaged table elsewhere on search_path.
+   */
+  private async assertPostgresNamesResolve(
+    manifest: Record<string, SchemaDefinition>,
+    existingTables: Set<string>,
+  ): Promise<void> {
+    const tables = Object.keys(manifest);
+    if (!tables.length) return;
+    const referenced = Object.values(manifest)
+      .flatMap((schema) => schemaForeignKeysForEngine(schema, 'postgres'))
+      .map((foreignKey) => foreignKey.referencesTable);
+    const foreignParents = new Set(
+      referenced.filter(
+        (name) => !Object.hasOwn(manifest, name) && !existingTables.has(name),
+      ),
+    );
+    const relations = [...new Set([...tables, ...referenced])];
+    const result = await this.db.query(
+      `SELECT r.relname AS shadowed_name, n.nspname AS shadow_schema,
+              n.oid = pg_catalog.pg_my_temp_schema() AS temporary
+         FROM unnest($1::text[]) AS names(name)
+         JOIN pg_catalog.pg_class r
+           ON r.oid = pg_catalog.to_regclass(pg_catalog.quote_ident(names.name))
+         JOIN pg_catalog.pg_namespace n ON n.oid = r.relnamespace
+        WHERE n.oid = pg_catalog.pg_my_temp_schema()
+           OR n.nspname <> pg_catalog.current_schema()`,
+      [relations],
+    );
+    for (const row of result.rows) {
+      if (typeof row.shadowed_name !== 'string') continue;
+      const name = row.shadowed_name;
+      if (row.temporary === true) throw new TemporaryTableShadowError(name);
+      if (foreignParents.has(name) || existingTables.has(name)) {
+        throw new Error(
+          `PostgreSQL relation "${name}" resolves outside the application schema (to "${row.shadow_schema}"). Provision application tables and foreign key targets in the current schema before migrating.`,
+        );
+      }
+    }
   }
 
   /**
@@ -7348,8 +7424,15 @@ export class SchemaComparerImpl {
    * stays readable (no engine-specific noise) for engines like SQLite
    * where CONCURRENTLY isn't a thing.
    */
+  private quoteIndexRelation(indexName: string): string {
+    const name = this.quoteIdentifier(indexName);
+    return this.postgresSchema
+      ? `${this.quoteIdentifier(this.postgresSchema)}.${name}`
+      : name;
+  }
+
   private generateDropIndexSQL(indexName: string): string {
-    return `DROP INDEX IF EXISTS ${this.quoteIdentifier(indexName)}`;
+    return `DROP INDEX IF EXISTS ${this.quoteIndexRelation(indexName)}`;
   }
 }
 /**

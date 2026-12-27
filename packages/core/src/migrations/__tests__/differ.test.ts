@@ -462,6 +462,7 @@ describe('SchemaComparer engine-specific SQL generation', () => {
       if (sql.includes('information_schema.tables')) {
         return { rows: [{ table_name: 'documents' }] };
       }
+      if (sql.includes('AS shadowed_name')) return { rows: [] };
       throw new Error(`Unexpected introspection query: ${sql}`);
     });
 
@@ -512,6 +513,7 @@ describe('SchemaComparer engine-specific SQL generation', () => {
       if (sql.includes('information_schema.tables')) {
         return { rows: [{ table_name: 'users' }] };
       }
+      if (sql.includes('AS shadowed_name')) return { rows: [] };
       throw new Error(`Unexpected introspection query: ${sql}`);
     });
 
@@ -1613,7 +1615,9 @@ describe('SchemaComparer rename_data_pending (#2752)', () => {
       url: 'postgresql://localhost/test',
       query: async (sql: string) => {
         if (sql.includes('information_schema.tables')) {
-          return { rows: [{ table_name: 'widgets' }] };
+          return {
+            rows: [{ table_name: 'widgets', schema_name: 'app_schema' }],
+          };
         }
         // #2874: batched probes are one row of positionally-aliased scalar
         // subqueries. The shape probe adds a `!~*` clause the plain
@@ -1668,15 +1672,17 @@ describe('SchemaComparer rename_data_pending (#2752)', () => {
     expect(suggested).toHaveLength(1);
     expect(suggested[0]).toContain('DO $$ BEGIN IF EXISTS');
     expect(suggested[0]).toContain('information_schema.columns');
-    // Scoped to the `public` schema (#2752 review finding): an unscoped
-    // check would match a same-named table/column in another schema.
-    expect(suggested[0]).toContain("table_schema = 'public'");
+    // Probe and both writes use the current app schema even with a shadowed
+    // table of the same name elsewhere on search_path.
+    expect(suggested[0]).toContain("table_schema = 'app_schema'");
+    expect(suggested[0]).toContain(
+      "pg_catalog.format('%I.%I', 'app_schema', 'widgets')",
+    );
     expect(suggested[0]).toContain("'old_id'");
     expect(suggested[0]).toContain('"new_id" = "old_id"::uuid');
     expect(suggested[0]).toContain('"new_id" IS NULL');
-    expect(suggested[0]).toContain(
-      'ALTER TABLE "widgets" DROP COLUMN "old_id"',
-    );
+    expect(suggested[0]).toContain("EXECUTE 'ALTER TABLE '");
+    expect(suggested[0]).toContain(' DROP COLUMN "old_id"');
     expect(suggested[0]).toContain('END IF; END $$');
   });
 

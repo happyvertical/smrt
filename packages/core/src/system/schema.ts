@@ -6,6 +6,7 @@
  */
 
 import type { DatabaseEngine } from '../schema/ddl/types.js';
+import { quoteStringLiteral } from '../schema/sql-identifiers.js';
 
 /**
  * Context memory storage
@@ -683,6 +684,19 @@ export const POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_NAME =
 
 /** Legacy helper identity used before PostgreSQL Date values became instants. */
 export const LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY = `${POSTGRES_CHANGE_FEED_APPEND_FUNCTION_NAME}(text,text,text,text,timestamp without time zone)`;
+
+/** SQL expressions scoped to the schema where bootstrap creates its objects. */
+export function postgresChangeFeedRelation(name: string): string {
+  return `pg_catalog.to_regclass(pg_catalog.format('%I.%I', pg_catalog.current_schema(), ${quoteStringLiteral(name)}))`;
+}
+
+export function postgresChangeFeedRoutineName(identity: string): string {
+  return `pg_catalog.format('%I.%s', pg_catalog.current_schema(), ${quoteStringLiteral(identity)})`;
+}
+
+export function postgresChangeFeedRoutine(identity: string): string {
+  return `pg_catalog.to_regprocedure(${postgresChangeFeedRoutineName(identity)})`;
+}
 
 /** Exact PostgreSQL identity used for catalog lookup of the append helper. */
 export const POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY = `${POSTGRES_CHANGE_FEED_APPEND_FUNCTION_NAME}(text,text,text,text,timestamp with time zone)`;
@@ -1391,7 +1405,7 @@ $smrt_change_feed_pending_ddl$;`,
  */
 const POSTGRES_CHANGE_FEED_DRAIN_INSTALL = `  DECLARE
     v_drain_created BOOLEAN :=
-      to_regprocedure('${POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY}') IS NULL;
+      ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)} IS NULL;
     v_grant RECORD;
   BEGIN
     EXECUTE $smrt_change_feed_drain_ddl$
@@ -1402,21 +1416,22 @@ ${CREATE_POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION.trim()}
 $smrt_change_feed_drain_compat_ddl$;
     IF v_drain_created AND (
       SELECT p.proacl FROM pg_proc AS p
-      WHERE p.oid = to_regprocedure('${POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY}')
+      WHERE p.oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY)}
     ) IS NOT NULL THEN
       BEGIN
-        EXECUTE 'REVOKE ALL ON FUNCTION ${POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY} FROM PUBLIC';
+        EXECUTE 'REVOKE ALL ON FUNCTION ' || ${postgresChangeFeedRoutineName(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)} || ' FROM PUBLIC';
         FOR v_grant IN
           SELECT acl.grantee
           FROM pg_proc AS p, aclexplode(p.proacl) AS acl
-          WHERE p.oid = to_regprocedure('${POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY}')
+          WHERE p.oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY)}
             AND acl.privilege_type = 'EXECUTE'
         LOOP
           IF v_grant.grantee = 0 THEN
-            EXECUTE 'GRANT EXECUTE ON FUNCTION ${POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY} TO PUBLIC';
+            EXECUTE 'GRANT EXECUTE ON FUNCTION ' || ${postgresChangeFeedRoutineName(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)} || ' TO PUBLIC';
           ELSE
             EXECUTE format(
-              'GRANT EXECUTE ON FUNCTION ${POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY} TO %I',
+              'GRANT EXECUTE ON FUNCTION %s TO %I',
+              ${postgresChangeFeedRoutineName(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)},
               pg_get_userbyid(v_grant.grantee)
             );
           END IF;
@@ -1442,7 +1457,7 @@ BEGIN
     hashtext('system-tables')
   );
 ${POSTGRES_CHANGE_FEED_PENDING_DDL}
-  DROP FUNCTION IF EXISTS ${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY};
+  EXECUTE 'DROP FUNCTION IF EXISTS ' || ${postgresChangeFeedRoutineName(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)};
 ${POSTGRES_CHANGE_FEED_DRAIN_INSTALL}
   EXECUTE $smrt_change_feed_ddl$
 ${CREATE_POSTGRES_CHANGE_FEED_APPEND_FUNCTION.trim()}
@@ -1476,19 +1491,19 @@ BEGIN
     hashtext('smrt'),
     hashtext('system-tables')
   );
-  v_append_stale := to_regclass('${POSTGRES_CHANGE_FEED_PENDING_TABLE}') IS NULL
+  v_append_stale := ${postgresChangeFeedRelation(POSTGRES_CHANGE_FEED_PENDING_TABLE)} IS NULL
     OR NOT EXISTS (
       SELECT 1
       FROM pg_proc
-      WHERE oid = to_regprocedure('${POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY}')
+      WHERE oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)}
         AND prosrc LIKE '%${POSTGRES_CHANGE_FEED_HELPER_MARKER}%'
     ) OR NOT EXISTS (
       SELECT 1 FROM pg_proc
-      WHERE oid = to_regprocedure('${POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY}')
+      WHERE oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY)}
         AND prosrc LIKE '%${POSTGRES_CHANGE_FEED_HELPER_MARKER}%'
     );
 ${POSTGRES_CHANGE_FEED_PENDING_DDL}
-  DROP FUNCTION IF EXISTS ${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY};
+  EXECUTE 'DROP FUNCTION IF EXISTS ' || ${postgresChangeFeedRoutineName(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)};
 ${POSTGRES_CHANGE_FEED_DRAIN_INSTALL}
   IF v_append_stale THEN
     EXECUTE $smrt_change_feed_ddl$
@@ -1529,20 +1544,20 @@ BEGIN
     hashtext('smrt'),
     hashtext('system-tables')
   );
-  v_append_stale := to_regclass('${POSTGRES_CHANGE_FEED_PENDING_TABLE}') IS NULL
+  v_append_stale := ${postgresChangeFeedRelation(POSTGRES_CHANGE_FEED_PENDING_TABLE)} IS NULL
     OR NOT EXISTS (
       SELECT 1
       FROM pg_proc
-      WHERE oid = to_regprocedure('${POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY}')
+      WHERE oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)}
         AND prosrc LIKE '%${POSTGRES_CHANGE_FEED_HELPER_MARKER}%'
     ) OR NOT EXISTS (
       SELECT 1 FROM pg_proc
-      WHERE oid = to_regprocedure('${POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY}')
+      WHERE oid = ${postgresChangeFeedRoutine(POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY)}
         AND prosrc LIKE '%${POSTGRES_CHANGE_FEED_HELPER_MARKER}%'
     );
 ${POSTGRES_CHANGE_FEED_SCHEMA_DDL}
 ${POSTGRES_CHANGE_FEED_PENDING_DDL}
-  DROP FUNCTION IF EXISTS ${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY};
+  EXECUTE 'DROP FUNCTION IF EXISTS ' || ${postgresChangeFeedRoutineName(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)};
 ${POSTGRES_CHANGE_FEED_DRAIN_INSTALL}
   IF v_append_stale THEN
     EXECUTE $smrt_change_feed_ddl$

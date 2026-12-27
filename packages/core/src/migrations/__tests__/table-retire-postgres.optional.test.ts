@@ -10,8 +10,8 @@
  * materialized views and PL/pgSQL trigger functions are named; a concurrent
  * writer cannot get a row in between the in-batch count and the drop; the
  * drop stays in the atomic part in concurrent-index mode; two runs on
- * separate connections both end cleanly; and a non-public search_path reads,
- * counts and drops the public table.
+ * separate connections both end cleanly; and a non-public search_path leaves
+ * both same-named tables in place.
  */
 import { randomUUID } from 'node:crypto';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
@@ -326,8 +326,8 @@ describe.skipIf(!pgUrl)('retire step on real PostgreSQL (#5005)', () => {
     expect(await exists('r5005_pg_fresh_b')).toBe(false);
   });
 
-  it('reads, counts and drops the public table under a non-public search_path', async () => {
-    await make('r5005_pg_sp', 0);
+  it('leaves both tables alone when the implicit retirement starts in a non-public schema', async () => {
+    await make('r5005_pg_sp', 1);
     await db.query('CREATE SCHEMA IF NOT EXISTS "r5005_other"');
     await db.query(
       `CREATE TABLE "r5005_other"."r5005_pg_sp" (id TEXT PRIMARY KEY, v TEXT)`,
@@ -335,7 +335,7 @@ describe.skipIf(!pgUrl)('retire step on real PostgreSQL (#5005)', () => {
     await db.query(
       `INSERT INTO "r5005_other"."r5005_pg_sp" VALUES ('keep', 'x')`,
     );
-    registerRetiredTables(PKG, [retired('r5005_pg_sp', { rows: undefined })]);
+    registerRetiredTables(PKG, [retired('r5005_pg_sp')]);
     const pinned = await connect();
     // Every connection of this handle starts with the other schema first.
     await pinned.query(
@@ -346,14 +346,24 @@ describe.skipIf(!pgUrl)('retire step on real PostgreSQL (#5005)', () => {
       const path = await scoped.query('SHOW search_path');
       expect(String(Object.values(path.rows[0])[0])).toContain('r5005_other');
       const result = await migrate(scoped);
-      expect(result).toMatchObject({ refused: false, applied: true });
-      expect(result.statements).toContain(
-        'DROP TABLE IF EXISTS "public"."r5005_pg_sp"',
-      );
+      expect(result).toMatchObject({
+        refused: true,
+        applied: false,
+        statements: [],
+      });
+      expect(result.stops.map((stop) => stop.kind)).toEqual([
+        'table.retire-unsupported',
+      ]);
     } finally {
       await pinned.query(`ALTER DATABASE ${databaseName} RESET search_path`);
     }
-    expect(await exists('r5005_pg_sp')).toBe(false);
+    expect(await exists('r5005_pg_sp')).toBe(true);
+    expect(
+      Number(
+        (await db.query('SELECT COUNT(*) AS n FROM public.r5005_pg_sp')).rows[0]
+          .n,
+      ),
+    ).toBe(1);
     expect(await exists('r5005_pg_sp', 'r5005_other')).toBe(true);
   });
 });
