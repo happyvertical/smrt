@@ -17,6 +17,7 @@ import {
   dataRootSiblingPath,
   dataRootSwapPending,
   inspectDataRootInstallation,
+  keepOwnAccess,
   readPrivateFileBounded,
   recoverDataRootSwap,
   removeStaleRestoreSiblings,
@@ -285,6 +286,9 @@ async function installFolder(
   // before it could say so.
   if (existsSync(candidate) || request.attempts === 0) {
     await assertUsableCandidate(candidate, liveRoot, request.originRetired);
+    // Now and not when it was prepared: a phone, a token or a session may be
+    // revoked in between.
+    await keepOwnAccess(candidate, liveRoot);
     ({ previousRoot } = await swap(candidate));
   }
   if (!request.originRetired) return previousRoot;

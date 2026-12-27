@@ -341,6 +341,14 @@ across restarts and catches up once after a sleep. A failed backup is a line on
 the page; it is tried again after 5 minutes, then less often, up to every 6
 hours. Nothing here expires, signs the person out or stops the app.
 
+A backup holds no paired phones, app tokens or sign-in sessions. After a restore
+phone access is off until the person turns it on. Phones paired with this
+computer then work again without pairing; a revoked phone stays revoked, and a
+new computer has no phones yet. App tokens and sessions stay as they are on this
+computer: what works before the restore works after it, what was revoked or
+signed out stays so, and a new computer issues its own. After a
+backup of another app, no token or session is kept: the owner signs in again.
+
 - **Folder**: any folder only this user can write to, on another drive or one a
   sync program (Google Drive, iCloud) uploads. No account and no service. Each
   backup account has its own `smrt-backup-…` directory in it, with the newest 14
