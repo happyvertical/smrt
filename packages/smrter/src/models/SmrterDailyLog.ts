@@ -460,6 +460,7 @@ export class SmrterDailyLogCollection extends SmrtCollection<SmrterDailyLog> {
     projectId: string,
     limit = 30,
   ): Promise<SmrterDailyLog[]> {
+    const cleanProject = projectId.trim();
     return runInOptionalTenant(
       tenantId,
       'SmrterDailyLogCollection.listForProject',
@@ -467,7 +468,7 @@ export class SmrterDailyLogCollection extends SmrtCollection<SmrterDailyLog> {
         const items = await this.list({
           where: {
             tenantId,
-            projectId: projectId.trim(),
+            ...(cleanProject ? { projectId: cleanProject } : {}),
           },
           orderBy: 'windowKey DESC',
           limit: Math.min(Math.max(1, Math.floor(limit)), 100),

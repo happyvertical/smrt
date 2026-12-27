@@ -15,7 +15,6 @@
 
 import {
   type AiEvaluationRecord,
-  listAiRuns,
   recordAiEvaluation,
   runOnce,
   type SmrtClassOptions,
@@ -40,6 +39,15 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { SmrterDailyLogCollection } from '../models/SmrterDailyLog.js';
 import { SmrterWatermarkCollection } from '../models/SmrterWatermark.js';
+import {
+  drainAiRunsWindow,
+  drainAiUsageWindow,
+  hasUsageSubstitutions,
+  isUsageRowAttributedToProject,
+  loadRunAttributionMetaChunked,
+  loadRunTagsChunked,
+  resolveProjectAttributedRunIds,
+} from '../utils/paged-signals.js';
 import { resolveDailyWindowBounds } from './daily-log-service.js';
 
 export const QUICK_CHECK_CONTEXT_MARKER = 'smrter:quick-check';
@@ -132,6 +140,8 @@ export interface QuickCheckServiceOptions {
   questionsService?: ProjectQuestionsService;
   /** Default cap of diverse Quick Checks opened per window (`2`–`3`, default `3`). */
   maxQuickChecks?: number;
+  /** Page size used when draining descending AI run and usage windows (default `1000`). */
+  signalPageSize?: number;
 }
 
 interface QuickCheckCollections {
@@ -149,33 +159,8 @@ function getRows(result: unknown): Record<string, unknown>[] {
   return [];
 }
 
-function parseJsonObject(raw: unknown): Record<string, unknown> {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return { ...(raw as Record<string, unknown>) };
-  }
-  if (typeof raw !== 'string' || !raw.trim()) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function toDate(raw: unknown): Date {
-  if (raw instanceof Date) return raw;
-  const parsed = new Date(String(raw ?? ''));
-  return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
-}
-
 function hasSubstitutions(tags: Record<string, unknown>): boolean {
-  const subs = tags.substitutions;
-  if (Array.isArray(subs)) return subs.length > 0;
-  if (typeof subs === 'number') return subs > 0;
-  if (subs && typeof subs === 'object') return Object.keys(subs).length > 0;
-  return Boolean(subs);
+  return hasUsageSubstitutions(tags);
 }
 
 function mapOptionToVerdict(optionId: string): {
@@ -587,171 +572,175 @@ export class QuickCheckService {
     until: Date;
     maxQuickChecks: number;
   }): Promise<QuickCheckCandidate[]> {
-    // 1. Load human-evaluated callIds and runIds in this tenant so we don't re-ask.
+    // 1. Drain window runs and usage rows across all pages so backlog > page 1 is never skipped.
+    const [runs, usageRows] = await Promise.all([
+      drainAiRunsWindow(this.db, {
+        tenantId: input.tenantId,
+        since: input.since,
+        until: input.until,
+        pageSize: this.options.signalPageSize,
+      }),
+      drainAiUsageWindow(this.db, {
+        tenantId: input.tenantId,
+        since: input.since,
+        until: input.until,
+        pageSize: this.options.signalPageSize,
+      }),
+    ]);
+
+    const runTagsById = await loadRunTagsChunked(
+      this.db,
+      runs.map((r) => r.id),
+    );
+    const knownRunIds = new Set(runs.map((r) => r.id));
+    const missingUsageRunIds = usageRows
+      .map((row) => row.runId)
+      .filter((id): id is string => Boolean(id) && !knownRunIds.has(id!));
+    const extraRunMetaById =
+      missingUsageRunIds.length > 0
+        ? await loadRunAttributionMetaChunked(
+            this.db,
+            input.tenantId,
+            missingUsageRunIds,
+          )
+        : undefined;
+    const projectAttributedRunIds = resolveProjectAttributedRunIds({
+      projectId: input.projectId,
+      runs,
+      runTagsById,
+      extraRunMetaById,
+    });
+    const runsById = new Map(runs.map((r) => [r.id, r]));
+
+    // 2. Load human-evaluated callIds and runIds in bounded chunks for the drained candidates.
     const alreadyEvaluatedCalls = new Set<string>();
     const alreadyEvaluatedRuns = new Set<string>();
+    const candidateCallIds = [...new Set(usageRows.map((row) => row.id))];
+    const candidateRunIds = [
+      ...new Set(
+        [
+          ...runs.map((r) => r.id),
+          ...usageRows
+            .map((row) => row.runId)
+            .filter((id): id is string => Boolean(id)),
+        ].filter(Boolean),
+      ),
+    ];
     try {
-      const evalRows = getRows(
-        await this.db.query(
-          `SELECT call_id, run_id FROM _smrt_ai_evaluations
-            WHERE tenant_id = $1 AND evaluator = 'human'`,
-          input.tenantId,
-        ),
-      );
-      for (const row of evalRows) {
-        if (row.call_id) alreadyEvaluatedCalls.add(String(row.call_id));
-        if (row.run_id) alreadyEvaluatedRuns.add(String(row.run_id));
+      const chunkSize = 200;
+      const lookups: Array<['call_id' | 'run_id', string[]]> = [
+        ['call_id', candidateCallIds],
+        ['run_id', candidateRunIds],
+      ];
+      for (const [col, ids] of lookups) {
+        for (let start = 0; start < ids.length; start += chunkSize) {
+          const chunk = ids.slice(start, start + chunkSize);
+          const marks = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+          const evalRows = getRows(
+            await this.db.query(
+              `SELECT call_id, run_id FROM _smrt_ai_evaluations
+                WHERE tenant_id = $${chunk.length + 1}
+                  AND evaluator = 'human'
+                  AND ${col} IN (${marks})`,
+              ...chunk,
+              input.tenantId,
+            ),
+          );
+          for (const row of evalRows) {
+            if (row.call_id) alreadyEvaluatedCalls.add(String(row.call_id));
+            if (row.run_id) alreadyEvaluatedRuns.add(String(row.run_id));
+          }
+        }
       }
     } catch {
       // Ignore missing evaluations table.
     }
 
-    // 2. Load window runs to correlate degraded runs/seats and project attribution.
-    const runs = await listAiRuns(this.db, {
-      tenantId: input.tenantId,
-      since: input.since,
-      until: input.until,
-      limit: 500,
-    });
-    const runTagsById = new Map<string, Record<string, unknown>>();
-    if (runs.length > 0) {
-      try {
-        const marks = runs.map((_, idx) => `$${idx + 1}`).join(', ');
-        const tagRows = getRows(
-          await this.db.query(
-            `SELECT id, tags FROM _smrt_ai_runs WHERE id IN (${marks})`,
-            ...runs.map((r) => r.id),
-          ),
-        );
-        for (const r of tagRows) {
-          runTagsById.set(String(r.id), parseJsonObject(r.tags));
-        }
-      } catch {
-        // Ignore tag lookup failures.
-      }
-    }
-    const runsById = new Map(runs.map((r) => [r.id, r]));
-
-    // 3. Load tenant-scoped `_smrt_ai_usage` rows in window.
+    // 3. Score project-attributed `_smrt_ai_usage` rows in window.
     const pool: QuickCheckCandidate[] = [];
     const seenTargets = new Set<string>();
 
-    try {
-      const usageRows = getRows(
-        await this.db.query(
-          `SELECT id, provider, model, operation, class_name, tenant_id, tags,
-                  created_at, prompt_key, run_id, attempt
-             FROM _smrt_ai_usage
-            WHERE tenant_id = $1
-              AND created_at >= $2
-              AND created_at <= $3
-            ORDER BY created_at DESC, id DESC
-            LIMIT 500`,
-          input.tenantId,
-          input.since.toISOString(),
-          input.until.toISOString(),
-        ),
-      );
-
-      for (const row of usageRows) {
-        const callId = String(row.id);
-        const operation = String(row.operation ?? '');
-        if (operation === 'blocked' || alreadyEvaluatedCalls.has(callId)) {
-          continue;
-        }
-        const promptKey =
-          row.prompt_key === null || row.prompt_key === undefined
-            ? ''
-            : String(row.prompt_key);
-        if (promptKey === 'smrter.dailyLog.narrative') continue;
-
-        const tags = parseJsonObject(row.tags);
-        const runId =
-          row.run_id === null || row.run_id === undefined
-            ? null
-            : String(row.run_id);
-        if (runId && alreadyEvaluatedRuns.has(runId)) continue;
-
-        const parentRun = runId ? runsById.get(runId) : undefined;
-        const runMeta = runId
-          ? { ...(runTagsById.get(runId) ?? {}), ...(parentRun?.details ?? {}) }
-          : {};
-        const effectiveProjectId =
-          typeof tags.projectId === 'string' && tags.projectId.trim()
-            ? tags.projectId.trim()
-            : typeof runMeta.projectId === 'string' && runMeta.projectId.trim()
-              ? runMeta.projectId.trim()
-              : '';
-        if (effectiveProjectId && effectiveProjectId !== input.projectId) {
-          continue;
-        }
-
-        const attempt = Math.max(1, Number(row.attempt ?? 1) || 1);
-        const isDegradedRun = Boolean(
-          parentRun && (parentRun.degraded || parentRun.degradedSeats > 0),
-        );
-        const isFallback = hasSubstitutions(tags);
-        const confidence =
-          typeof tags.confidence === 'number' ? tags.confidence : null;
-        const isLowConfidence =
-          tags.highUncertainty === true ||
-          (confidence !== null && confidence < 0.7);
-
-        let reason: QuickCheckUncertaintyReason | null = null;
-        let severity = 0;
-        if (attempt > 1) {
-          reason = 'multi-attempt-repair';
-          severity = 30 + Math.min(attempt, 10);
-        } else if (isDegradedRun) {
-          reason = 'fusion-degradation';
-          severity = 25 + (parentRun?.degradedSeats ?? 1);
-        } else if (isFallback) {
-          reason = 'fallback-substitution';
-          severity = 20;
-        } else if (isLowConfidence) {
-          reason = 'low-confidence';
-          severity = 15;
-        }
-
-        if (!reason) continue;
-        seenTargets.add(`call:${callId}`);
-        if (runId) seenTargets.add(`run:${runId}`);
-
-        pool.push({
-          callId,
-          runId,
-          promptKey,
-          model: `${String(row.provider ?? '')}:${String(row.model ?? '')}`,
-          className:
-            row.class_name === null || row.class_name === undefined
-              ? ''
-              : String(row.class_name),
-          attempt,
-          reason,
-          severity,
-          createdAt: toDate(row.created_at),
-        });
+    for (const row of usageRows) {
+      const callId = row.id;
+      if (
+        row.operation === 'blocked' ||
+        (row.operation === 'external_agent' &&
+          callId.startsWith('external_agent:')) ||
+        alreadyEvaluatedCalls.has(callId)
+      ) {
+        continue;
       }
-    } catch {
-      // Usage table may be empty.
+      const promptKey = row.promptKey ?? '';
+      if (promptKey === 'smrter.dailyLog.narrative') continue;
+
+      const runId = row.runId;
+      if (runId && alreadyEvaluatedRuns.has(runId)) continue;
+
+      if (
+        !isUsageRowAttributedToProject(
+          row,
+          input.projectId,
+          projectAttributedRunIds,
+        )
+      ) {
+        continue;
+      }
+
+      const parentRun = runId ? runsById.get(runId) : undefined;
+      const attempt = row.attempt;
+      const isDegradedRun = Boolean(
+        parentRun && (parentRun.degraded || parentRun.degradedSeats > 0),
+      );
+      const isFallback = hasSubstitutions(row.tags);
+      const confidence =
+        typeof row.tags.confidence === 'number' ? row.tags.confidence : null;
+      const isLowConfidence =
+        row.tags.highUncertainty === true ||
+        (confidence !== null && confidence < 0.7);
+
+      let reason: QuickCheckUncertaintyReason | null = null;
+      let severity = 0;
+      if (attempt > 1) {
+        reason = 'multi-attempt-repair';
+        severity = 30 + Math.min(attempt, 10);
+      } else if (isDegradedRun) {
+        reason = 'fusion-degradation';
+        severity = 25 + (parentRun?.degradedSeats ?? 1);
+      } else if (isFallback) {
+        reason = 'fallback-substitution';
+        severity = 20;
+      } else if (isLowConfidence) {
+        reason = 'low-confidence';
+        severity = 15;
+      }
+
+      if (!reason) continue;
+      seenTargets.add(`call:${callId}`);
+      if (runId) seenTargets.add(`run:${runId}`);
+
+      pool.push({
+        callId,
+        runId,
+        promptKey,
+        model: `${row.provider}:${row.model}`,
+        className: row.className ?? '',
+        attempt,
+        reason,
+        severity,
+        createdAt: row.createdAt,
+      });
     }
 
-    // Also include degraded fusion/turn runs that recorded no separate usage row yet.
+    // Also include degraded fusion/turn runs attributed to `projectId` that recorded no separate usage row yet.
     for (const run of runs) {
       if (
         (!run.degraded && run.degradedSeats <= 0) ||
         alreadyEvaluatedRuns.has(run.id) ||
-        seenTargets.has(`run:${run.id}`)
+        seenTargets.has(`run:${run.id}`) ||
+        !projectAttributedRunIds.has(run.id)
       ) {
         continue;
       }
-      const runMeta = {
-        ...(runTagsById.get(run.id) ?? {}),
-        ...(run.details ?? {}),
-      };
-      const runProjectId =
-        typeof runMeta.projectId === 'string' ? runMeta.projectId.trim() : '';
-      if (runProjectId && runProjectId !== input.projectId) continue;
 
       pool.push({
         callId: null,

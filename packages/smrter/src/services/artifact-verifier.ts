@@ -795,14 +795,16 @@ export function verifyHeldOutEvaluation(
       'Evaluation permissionViolations',
     );
     candidateRunId =
-      typeof bindings.qualificationRunId === 'string'
+      typeof bindings.qualificationRunId === 'string' &&
+      bindings.qualificationRunId.trim()
         ? validateStudioIdentifier(
             bindings.qualificationRunId,
             'Evaluation qualificationRunId',
           )
         : undefined;
     candidateAdapterDigest =
-      typeof bindings.candidateAdapterDigest === 'string'
+      typeof bindings.candidateAdapterDigest === 'string' &&
+      bindings.candidateAdapterDigest.trim()
         ? parseCandidateDigest(
             bindings.candidateAdapterDigest,
             'Evaluation candidateAdapterDigest',
@@ -947,19 +949,22 @@ export function verifyHeldOutEvaluation(
 
   const candidate = options.candidate;
   if (candidate) {
+    if (!candidateAdapterDigest) {
+      throw new ArtifactVerificationError(
+        'EVALUATION_BINDING_MISMATCH',
+        'Held-out evaluation report for an adapter candidate must declare candidateAdapterDigest matching candidate.adapter.digest.',
+      );
+    }
+    if (candidateAdapterDigest !== candidate.adapter.digest) {
+      throw new ArtifactVerificationError(
+        'EVALUATION_BINDING_MISMATCH',
+        `Held-out evaluation adapter digest (${candidateAdapterDigest}) does not match candidate.adapter.digest (${candidate.adapter.digest}).`,
+      );
+    }
     if (candidateRunId !== undefined && candidateRunId !== candidate.runId) {
       throw new ArtifactVerificationError(
         'EVALUATION_BINDING_MISMATCH',
         `Held-out evaluation runId (${candidateRunId}) does not match candidate.runId (${candidate.runId}).`,
-      );
-    }
-    if (
-      candidateAdapterDigest !== undefined &&
-      candidateAdapterDigest !== candidate.adapter.digest
-    ) {
-      throw new ArtifactVerificationError(
-        'EVALUATION_BINDING_MISMATCH',
-        `Held-out evaluation adapter digest (${candidateAdapterDigest}) does not match candidate.adapter.digest (${candidate.adapter.digest}).`,
       );
     }
     if (
@@ -1134,6 +1139,16 @@ export class ArtifactVerifier {
         ? { minNetWins: input.minNetWins }
         : {}),
     });
+
+    if (
+      candidate &&
+      evaluation.candidateAdapterDigest !== candidate.adapter.digest
+    ) {
+      throw new ArtifactVerificationError(
+        'EVALUATION_BINDING_MISMATCH',
+        'Held-out evaluation report must bind explicitly to candidate.adapter.digest.',
+      );
+    }
 
     if (
       evaluation.baseModelId !== incomingBaseModelId ||

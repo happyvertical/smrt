@@ -19,11 +19,8 @@
 
 import {
   type AiRunRecord,
-  type AiUsageReport,
   deduplicateScopedReferences,
-  listAiRuns,
   ObjectRegistry,
-  reportAiUsage,
   type ScopedReference,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
@@ -63,6 +60,17 @@ import {
   assertOptionalTenantScope,
   runInOptionalTenant,
 } from '../utils/optional-tenant.js';
+import {
+  DEFAULT_SIGNAL_PAGE_SIZE,
+  drainAiRunsWindow,
+  drainAiUsageWindow,
+  drainJobSignalsWindow,
+  hasUsageSubstitutions,
+  isUsageRowAttributedToProject,
+  loadRunAttributionMetaChunked,
+  loadRunTagsChunked,
+  resolveProjectAttributedRunIds,
+} from '../utils/paged-signals.js';
 import { sha256Hex } from '../utils/sha256.js';
 import { resolveDailyWindowBounds } from './daily-log-service.js';
 
@@ -548,6 +556,8 @@ export interface TriageServiceOptions {
   allowedFrameworkClasses?: ReadonlySet<string>;
   /** Extra framework prompt keys allow-listed for `'smrt-internals'` `StructuralEnvelope`s. */
   allowedFrameworkPrompts?: ReadonlySet<string>;
+  /** Page size used when draining descending signal windows (default `1000`). */
+  signalPageSize?: number;
   /** Source read overrides for deterministic testing / fault injection. */
   readRuns?: (input: {
     tenantId: string | null;
@@ -656,21 +666,6 @@ function getRows(result: unknown): Record<string, unknown>[] {
   return [];
 }
 
-function parseJsonObject(raw: unknown): Record<string, unknown> {
-  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-    return { ...(raw as Record<string, unknown>) };
-  }
-  if (typeof raw !== 'string' || !raw.trim()) return {};
-  try {
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 function toDate(raw: unknown): Date {
   if (raw instanceof Date) return raw;
   const parsed = new Date(String(raw ?? ''));
@@ -741,11 +736,7 @@ function extractCapabilityFlags(meta: Record<string, unknown>): string[] {
 }
 
 function hasSubstitutions(tags: Record<string, unknown>): boolean {
-  const subs = tags.substitutions;
-  if (Array.isArray(subs)) return subs.length > 0;
-  if (typeof subs === 'number') return subs > 0;
-  if (subs && typeof subs === 'object') return Object.keys(subs).length > 0;
-  return Boolean(subs);
+  return hasUsageSubstitutions(tags);
 }
 
 /**
@@ -893,27 +884,51 @@ export class TriageService {
       ],
     );
 
-    // 2. Load incremental signals from all 4 sources.
+    // 2. Drain incremental signals across all pages from all 4 sources.
     const rawRuns = this.options.readRuns
       ? await this.options.readRuns({ tenantId, since: runsSince, until })
-      : await listAiRuns(this.db, {
+      : await drainAiRunsWindow(this.db, {
           tenantId,
           ...(runsSince ? { since: runsSince } : {}),
           until,
-          limit: 1000,
+          pageSize: this.options.signalPageSize,
         });
-    const runTagsById = await this.loadRunTags(rawRuns.map((r) => r.id));
+    const runTagsById = await loadRunTagsChunked(
+      this.db,
+      rawRuns.map((r) => r.id),
+    );
+
+    const rawUsageRows = this.options.readUsageRows
+      ? await this.options.readUsageRows({ tenantId, since: usageSince, until })
+      : await this.loadUsageSignals(tenantId, usageSince, until);
+
+    const knownRunIds = new Set(rawRuns.map((r) => r.id));
+    const missingUsageRunIds = rawUsageRows
+      .map((row) => row.runId)
+      .filter((id): id is string => Boolean(id) && !knownRunIds.has(id!));
+    const extraRunMetaById =
+      mode === 'project' && projectId && missingUsageRunIds.length > 0
+        ? await loadRunAttributionMetaChunked(
+            this.db,
+            tenantId,
+            missingUsageRunIds,
+          )
+        : undefined;
+    const projectAttributedRunIds =
+      mode === 'project' && projectId
+        ? resolveProjectAttributedRunIds({
+            projectId,
+            runs: rawRuns,
+            runTagsById,
+            extraRunMetaById,
+          })
+        : new Set<string>();
+
     const windowRuns = rawRuns.filter((run) => {
       if ((run.tenantId ?? null) !== tenantId) return false;
       if (mode === 'smrt-internals') return true;
       if (!projectId) return true;
-      const meta = {
-        ...(runTagsById.get(run.id) ?? {}),
-        ...(run.details ?? {}),
-      };
-      const runProjectId =
-        typeof meta.projectId === 'string' ? meta.projectId.trim() : '';
-      return !runProjectId || runProjectId === projectId;
+      return projectAttributedRunIds.has(run.id);
     });
     const newestRun = windowRuns[0];
     await this.collections.watermarks.advanceCursor({
@@ -931,30 +946,23 @@ export class TriageService {
     });
     watermarksUpdated.push('runs');
 
-    const rawUsageRows = this.options.readUsageRows
-      ? await this.options.readUsageRows({ tenantId, since: usageSince, until })
-      : await this.loadUsageSignals(tenantId, usageSince, until);
     const windowUsage = rawUsageRows.filter((row) => {
       if ((row.tenantId ?? null) !== tenantId) return false;
       if (row.promptKey === 'smrter.dailyLog.narrative') return false;
+      if (
+        row.operation === 'external_agent' &&
+        row.id.startsWith('external_agent:')
+      ) {
+        return false;
+      }
       if (mode === 'smrt-internals') return true;
       if (!projectId) return true;
-      const rowProjectId =
-        typeof row.tags.projectId === 'string' ? row.tags.projectId.trim() : '';
-      return !rowProjectId || rowProjectId === projectId;
+      return isUsageRowAttributedToProject(
+        row,
+        projectId,
+        projectAttributedRunIds,
+      );
     });
-    // Also read grouped usage report so aggregate substitution/blocked accounting stays aligned.
-    let usageReport: AiUsageReport | null = null;
-    try {
-      usageReport = await reportAiUsage(this.db, {
-        by: ['prompt', 'model', 'tier', 'class'],
-        tenantId,
-        ...(usageSince ? { since: usageSince } : {}),
-        until,
-      });
-    } catch {
-      usageReport = null;
-    }
     const newestUsage = windowUsage[0];
     await this.collections.watermarks.advanceCursor({
       tenantId,
@@ -967,10 +975,7 @@ export class TriageService {
       ).toISOString(),
       cursorId: newestUsage?.id ?? '',
       windowKey,
-      processedDelta: Math.max(
-        windowUsage.length,
-        usageReport?.totals.calls ?? 0,
-      ),
+      processedDelta: windowUsage.length,
     });
     watermarksUpdated.push('usage');
 
@@ -981,7 +986,11 @@ export class TriageService {
       if ((job.tenantId ?? null) !== tenantId) return false;
       if (mode === 'smrt-internals') return true;
       if (!projectId) return true;
-      return !job.projectId || job.projectId === projectId;
+      return (
+        job.projectId === projectId ||
+        (job.objectType === PROJECT_SOURCE_TYPES.project &&
+          job.objectId === projectId)
+      );
     });
     const newestJob = windowJobs[0];
     await this.collections.watermarks.advanceCursor({
@@ -999,6 +1008,13 @@ export class TriageService {
     });
     watermarksUpdated.push('jobs');
 
+    const projectAttributedCallIds = new Set<string>();
+    for (const row of windowUsage) {
+      projectAttributedCallIds.add(row.id);
+      if (row.callId) projectAttributedCallIds.add(row.callId);
+      if (row.entryCallId) projectAttributedCallIds.add(row.entryCallId);
+    }
+
     let windowFeedback: Feedback[] = [];
     if (mode === 'project' && tenantId !== null) {
       const rawFeedback = this.options.readFeedback
@@ -1014,7 +1030,13 @@ export class TriageService {
         const meta = fb.getMetadata();
         const fbProject =
           typeof meta.projectId === 'string' ? meta.projectId.trim() : '';
-        return !fbProject || fbProject === projectId;
+        if (fbProject) return fbProject === projectId;
+        const corr = fb.correlationId?.trim() ?? '';
+        return Boolean(
+          corr &&
+            (projectAttributedRunIds.has(corr) ||
+              projectAttributedCallIds.has(corr)),
+        );
       });
     }
     const newestFeedback = windowFeedback[0];
@@ -2384,119 +2406,17 @@ export class TriageService {
     }
   }
 
-  private async loadRunTags(
-    runIds: readonly string[],
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const out = new Map<string, Record<string, unknown>>();
-    if (runIds.length === 0) return out;
-    try {
-      const marks = runIds.map((_, idx) => `$${idx + 1}`).join(', ');
-      const rows = getRows(
-        await this.db.query(
-          `SELECT id, tags FROM _smrt_ai_runs WHERE id IN (${marks})`,
-          ...runIds,
-        ),
-      );
-      for (const row of rows) {
-        const id = String(row.id ?? '');
-        if (!id) continue;
-        out.set(id, parseJsonObject(row.tags));
-      }
-    } catch {
-      // `_smrt_ai_runs` may not exist yet.
-    }
-    return out;
-  }
-
   private async loadUsageSignals(
     tenantId: string | null,
     since: Date | undefined,
     until: Date,
   ): Promise<TriageUsageSignal[]> {
-    try {
-      const conditions: string[] = [];
-      const params: unknown[] = [];
-      if (tenantId === null) {
-        conditions.push('tenant_id IS NULL');
-      } else {
-        params.push(tenantId);
-        conditions.push(`tenant_id = $${params.length}`);
-      }
-      if (since) {
-        params.push(since.toISOString());
-        conditions.push(`created_at >= $${params.length}`);
-      }
-      params.push(until.toISOString());
-      conditions.push(`created_at <= $${params.length}`);
-      params.push(1000);
-
-      const rows = getRows(
-        await this.db.query(
-          `SELECT id, provider, model, operation, class_name, tenant_id, tags,
-                  created_at, prompt_key, tier_requested, tier_resolved,
-                  run_id, call_id, entry_call_id, template_hash,
-                  step_instance_id, attempt, duration
-             FROM _smrt_ai_usage
-            WHERE ${conditions.join(' AND ')}
-            ORDER BY created_at DESC, id DESC
-            LIMIT $${params.length}`,
-          ...params,
-        ),
-      );
-
-      return rows.map((row) => ({
-        id: String(row.id),
-        tenantId:
-          row.tenant_id === null || row.tenant_id === undefined
-            ? null
-            : String(row.tenant_id),
-        provider: String(row.provider ?? ''),
-        model: String(row.model ?? ''),
-        operation: String(row.operation ?? ''),
-        className:
-          row.class_name === null || row.class_name === undefined
-            ? null
-            : String(row.class_name),
-        promptKey:
-          row.prompt_key === null || row.prompt_key === undefined
-            ? null
-            : String(row.prompt_key),
-        templateHash:
-          row.template_hash === null || row.template_hash === undefined
-            ? null
-            : String(row.template_hash),
-        tierRequested:
-          row.tier_requested === null || row.tier_requested === undefined
-            ? null
-            : String(row.tier_requested),
-        tierResolved:
-          row.tier_resolved === null || row.tier_resolved === undefined
-            ? null
-            : String(row.tier_resolved),
-        runId:
-          row.run_id === null || row.run_id === undefined
-            ? null
-            : String(row.run_id),
-        callId:
-          row.call_id === null || row.call_id === undefined
-            ? null
-            : String(row.call_id),
-        entryCallId:
-          row.entry_call_id === null || row.entry_call_id === undefined
-            ? null
-            : String(row.entry_call_id),
-        stepInstanceId:
-          row.step_instance_id === null || row.step_instance_id === undefined
-            ? null
-            : String(row.step_instance_id),
-        attempt: Math.max(1, Number(row.attempt ?? 1) || 1),
-        duration: Math.max(0, Number(row.duration ?? 0) || 0),
-        tags: parseJsonObject(row.tags),
-        createdAt: toDate(row.created_at),
-      }));
-    } catch {
-      return [];
-    }
+    return drainAiUsageWindow(this.db, {
+      tenantId,
+      since,
+      until,
+      pageSize: this.options.signalPageSize,
+    });
   }
 
   private async loadJobSignals(
@@ -2504,79 +2424,12 @@ export class TriageService {
     since: Date | undefined,
     until: Date,
   ): Promise<TriageJobSignal[]> {
-    try {
-      const conditions: string[] = [];
-      const params: unknown[] = [];
-      if (tenantId === null) {
-        conditions.push('tenant_id IS NULL');
-      } else {
-        params.push(tenantId);
-        conditions.push(`CAST(tenant_id AS VARCHAR) = $${params.length}`);
-      }
-      if (since) {
-        params.push(since.toISOString());
-        conditions.push(
-          `COALESCE(completed_at, updated_at, created_at) >= $${params.length}`,
-        );
-      }
-      params.push(until.toISOString());
-      conditions.push(
-        `COALESCE(completed_at, updated_at, created_at) <= $${params.length}`,
-      );
-      params.push(1000);
-
-      const rows = getRows(
-        await this.db.query(
-          `SELECT CAST(id AS VARCHAR) AS id,
-                  CAST(tenant_id AS VARCHAR) AS tenant_id,
-                  queue, object_type, object_id, method, args, status,
-                  attempts, max_attempts, timeout, last_error,
-                  created_at, updated_at, completed_at
-             FROM _smrt_jobs
-            WHERE ${conditions.join(' AND ')}
-            ORDER BY COALESCE(completed_at, updated_at, created_at) DESC, id DESC
-            LIMIT $${params.length}`,
-          ...params,
-        ),
-      );
-
-      return rows.map((row) => {
-        const args = parseJsonObject(row.args);
-        return {
-          id: String(row.id),
-          tenantId:
-            row.tenant_id === null || row.tenant_id === undefined
-              ? null
-              : String(row.tenant_id),
-          queue: String(row.queue ?? 'default'),
-          objectType: String(row.object_type ?? ''),
-          objectId:
-            row.object_id === null || row.object_id === undefined
-              ? null
-              : String(row.object_id),
-          method: String(row.method ?? ''),
-          ...(typeof args.projectId === 'string' && args.projectId.trim()
-            ? { projectId: args.projectId.trim() }
-            : {}),
-          status: String(row.status ?? ''),
-          attempts: Number(row.attempts ?? 0) || 0,
-          maxAttempts: Number(row.max_attempts ?? 3) || 3,
-          timeout: Number(row.timeout ?? 300000) || 300000,
-          lastError:
-            row.last_error === null || row.last_error === undefined
-              ? null
-              : String(row.last_error),
-          ...(typeof args.errorCode === 'string'
-            ? { errorCode: args.errorCode }
-            : {}),
-          timestamp: toDate(
-            row.completed_at ?? row.updated_at ?? row.created_at,
-          ),
-        };
-      });
-    } catch {
-      return [];
-    }
+    return drainJobSignalsWindow(this.db, {
+      tenantId,
+      since,
+      until,
+      pageSize: this.options.signalPageSize,
+    });
   }
 
   private async loadFeedbackSignals(
@@ -2584,20 +2437,42 @@ export class TriageService {
     since: Date | undefined,
     until: Date,
   ): Promise<Feedback[]> {
+    const pageSize = Math.min(
+      Math.max(
+        1,
+        Math.floor(this.options.signalPageSize ?? DEFAULT_SIGNAL_PAGE_SIZE),
+      ),
+      500,
+    );
     return inOptionalTenant(tenantId, async () => {
       try {
-        const items = await this.collections.feedback.list({
-          where: { tenantId },
-          orderBy: 'created_at DESC',
-          limit: 500,
-        });
-        return items.filter((item) => {
-          if ((item.tenantId ?? null) !== tenantId) return false;
-          const ts = item.created_at ? toDate(item.created_at).getTime() : 0;
-          if (since && ts < since.getTime()) return false;
-          if (ts > until.getTime()) return false;
-          return true;
-        });
+        const drained: Feedback[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.collections.feedback.list({
+            where: { tenantId },
+            orderBy: 'created_at DESC',
+            limit: pageSize,
+            offset,
+          });
+          if (batch.length === 0) break;
+
+          let reachedBeforeSince = false;
+          for (const item of batch) {
+            if ((item.tenantId ?? null) !== tenantId) continue;
+            const ts = item.created_at ? toDate(item.created_at).getTime() : 0;
+            if (since && ts < since.getTime()) {
+              reachedBeforeSince = true;
+              continue;
+            }
+            if (ts > until.getTime()) continue;
+            drained.push(item);
+          }
+
+          if (batch.length < pageSize || reachedBeforeSince) break;
+          offset += batch.length;
+        }
+        return drained;
       } catch {
         return [];
       }
@@ -2608,18 +2483,23 @@ export class TriageService {
     runIds: readonly string[],
   ): Promise<Set<string>> {
     const out = new Set<string>();
-    if (runIds.length === 0) return out;
+    const uniqueIds = [...new Set(runIds.filter(Boolean))];
+    if (uniqueIds.length === 0) return out;
+    const chunkSize = 200;
     try {
-      const marks = runIds.map((_, idx) => `$${idx + 1}`).join(', ');
-      const rows = getRows(
-        await this.db.query(
-          `SELECT DISTINCT run_id FROM _smrt_ai_run_events
-            WHERE run_id IN (${marks}) AND type = 'check' AND status = 'passed'`,
-          ...runIds,
-        ),
-      );
-      for (const row of rows) {
-        if (row.run_id) out.add(String(row.run_id));
+      for (let start = 0; start < uniqueIds.length; start += chunkSize) {
+        const chunk = uniqueIds.slice(start, start + chunkSize);
+        const marks = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+        const rows = getRows(
+          await this.db.query(
+            `SELECT DISTINCT run_id FROM _smrt_ai_run_events
+              WHERE run_id IN (${marks}) AND type = 'check' AND status = 'passed'`,
+            ...chunk,
+          ),
+        );
+        for (const row of rows) {
+          if (row.run_id) out.add(String(row.run_id));
+        }
       }
     } catch {
       // Ignore if table not present.
@@ -2641,56 +2521,70 @@ export class TriageService {
     const negativeCalls = new Set<string>();
     const positiveRuns = new Set<string>();
     const negativeRuns = new Set<string>();
-    if (callIds.length === 0 && runIds.length === 0) {
+    const uniqueCalls = [...new Set(callIds.filter(Boolean))];
+    const uniqueRuns = [...new Set(runIds.filter(Boolean))];
+    if (uniqueCalls.length === 0 && uniqueRuns.length === 0) {
       return { positiveCalls, negativeCalls, positiveRuns, negativeRuns };
     }
-    try {
-      const params: unknown[] = [];
-      let tenantSql: string;
-      if (tenantId === null) {
-        tenantSql = 'tenant_id IS NULL';
-      } else {
-        params.push(tenantId);
-        tenantSql = `tenant_id = $${params.length}`;
-      }
-      const rows = getRows(
-        await this.db.query(
-          `SELECT call_id, run_id, label, value, value_type
-             FROM _smrt_ai_evaluations
-            WHERE ${tenantSql}
-            ORDER BY created_at DESC
-            LIMIT 1000`,
-          ...params,
-        ),
-      );
-      const callSet = new Set(callIds);
-      const runSet = new Set(runIds);
-      for (const row of rows) {
-        const label = String(row.label ?? '').toLowerCase();
-        const numVal =
-          row.value_type === 'number' && row.value !== null
-            ? Number(row.value)
-            : null;
-        const isPositive =
-          label === 'good' ||
-          label === 'accepted' ||
-          label === 'accept' ||
-          (numVal !== null && Number.isFinite(numVal) && numVal >= 0.8);
-        const isNegative =
-          label === 'wrong' ||
-          label === 'rejected' ||
-          label === 'reject' ||
-          (numVal !== null && Number.isFinite(numVal) && numVal <= 0.2);
+    const callSet = new Set(uniqueCalls);
+    const runSet = new Set(uniqueRuns);
+    const chunkSize = 200;
+    const classifyRow = (row: Record<string, unknown>) => {
+      const label = String(row.label ?? '').toLowerCase();
+      const numVal =
+        row.value_type === 'number' && row.value !== null
+          ? Number(row.value)
+          : null;
+      const isPositive =
+        label === 'good' ||
+        label === 'accepted' ||
+        label === 'accept' ||
+        (numVal !== null && Number.isFinite(numVal) && numVal >= 0.8);
+      const isNegative =
+        label === 'wrong' ||
+        label === 'rejected' ||
+        label === 'reject' ||
+        (numVal !== null && Number.isFinite(numVal) && numVal <= 0.2);
 
-        const cid = row.call_id ? String(row.call_id) : '';
-        const rid = row.run_id ? String(row.run_id) : '';
-        if (cid && callSet.has(cid)) {
-          if (isPositive) positiveCalls.add(cid);
-          if (isNegative) negativeCalls.add(cid);
-        }
-        if (rid && runSet.has(rid)) {
-          if (isPositive) positiveRuns.add(rid);
-          if (isNegative) negativeRuns.add(rid);
+      const cid = row.call_id ? String(row.call_id) : '';
+      const rid = row.run_id ? String(row.run_id) : '';
+      if (cid && callSet.has(cid)) {
+        if (isPositive) positiveCalls.add(cid);
+        if (isNegative) negativeCalls.add(cid);
+      }
+      if (rid && runSet.has(rid)) {
+        if (isPositive) positiveRuns.add(rid);
+        if (isNegative) negativeRuns.add(rid);
+      }
+    };
+
+    try {
+      const lookups: Array<['call_id' | 'run_id', string[]]> = [
+        ['call_id', uniqueCalls],
+        ['run_id', uniqueRuns],
+      ];
+      for (const [column, ids] of lookups) {
+        for (let start = 0; start < ids.length; start += chunkSize) {
+          const chunk = ids.slice(start, start + chunkSize);
+          const params: unknown[] = [...chunk];
+          const marks = chunk.map((_, idx) => `$${idx + 1}`).join(', ');
+          let tenantSql: string;
+          if (tenantId === null) {
+            tenantSql = 'tenant_id IS NULL';
+          } else {
+            params.push(tenantId);
+            tenantSql = `tenant_id = $${params.length}`;
+          }
+          const rows = getRows(
+            await this.db.query(
+              `SELECT call_id, run_id, label, value, value_type
+                 FROM _smrt_ai_evaluations
+                WHERE ${tenantSql} AND ${column} IN (${marks})
+                ORDER BY created_at DESC`,
+              ...params,
+            ),
+          );
+          for (const row of rows) classifyRow(row);
         }
       }
     } catch {

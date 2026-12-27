@@ -23,7 +23,6 @@ import {
   type AiUsageReport,
   createTrackedAiClient,
   deduplicateScopedReferences,
-  listAiRuns,
   type ReferenceViewer,
   reportAiUsage,
   resolveScopedReferencesForViewer,
@@ -84,6 +83,16 @@ import {
   assertOptionalTenantScope,
   runInOptionalTenant,
 } from '../utils/optional-tenant.js';
+import {
+  drainAiRunsWindow,
+  drainAiUsageWindow,
+  isUsageRowAttributedToProject,
+  loadRunAttributionMetaChunked,
+  loadRunTagsChunked,
+  type ProjectScopedUsageSummary,
+  resolveProjectAttributedRunIds,
+  summarizeProjectUsageSignals,
+} from '../utils/paged-signals.js';
 import type {
   QuickCheckService,
   SelectAndAskQuickChecksResult,
@@ -168,6 +177,8 @@ export interface DailyLogServiceOptions {
   attentionActionPathPrefix?: string;
   /** Configured AI options forwarded exclusively to `createTrackedAiClient` for opted-in anomaly narratives. */
   trackedAi?: Omit<TrackedAiClientOptions, 'db' | 'tenantId'>;
+  /** Page size used when draining descending AI run and usage signal windows (default `1000`). */
+  signalPageSize?: number;
   /** Hook allowing tests/hosts to simulate or override source reads (e.g., fault injection). */
   readRuns?: (input: {
     tenantId: string | null;
@@ -329,91 +340,15 @@ export class DailyLogService {
     const questionIds = new Set<string>();
     const watermarksUpdated: SmrterWatermarkSource[] = [];
 
-    // 1. Inspect AI runs in window.
-    let windowRuns: AiRunRecord[] = [];
-    try {
-      const allRuns = this.options.readRuns
-        ? await this.options.readRuns({ tenantId, since, until })
-        : await listAiRuns(this.db, {
-            tenantId,
-            since,
-            until,
-            limit: 1000,
-          });
-      const tagsByRunId = await this.loadRunTags(allRuns.map((r) => r.id));
-      windowRuns = allRuns.filter((run) => {
-        if (tenantId === null) return true;
-        const meta = {
-          ...(tagsByRunId.get(run.id) ?? {}),
-          ...(run.details ?? {}),
-        };
-        const runProjectId =
-          typeof meta.projectId === 'string' ? meta.projectId : undefined;
-        return runProjectId === undefined || runProjectId === projectId;
-      });
-      const newestRun = windowRuns[0];
-      await this.collections.watermarks.advanceCursor({
-        tenantId,
-        scopeKey,
-        sourceName: 'runs',
-        projectId,
-        cursorTimestamp: clampCursorDate(
-          newestRun?.createdAt ?? until,
-          now,
-        ).toISOString(),
-        cursorId: newestRun?.id ?? '',
-        windowKey,
-        processedDelta: windowRuns.length,
-      });
-      watermarksUpdated.push('runs');
-    } catch (error) {
-      retrievalGaps.push({
-        source: 'runs',
-        code: 'AI_RUNS_READ_FAILED',
-        message: error instanceof Error ? error.message : String(error),
-        recoverable: true,
-        occurredAt: new Date().toISOString(),
-      });
-    }
-
-    // 2. Inspect AI usage report in window.
-    let usageReport: AiUsageReport | null = null;
-    try {
-      usageReport = this.options.readUsage
-        ? await this.options.readUsage({ tenantId, since, until })
-        : await reportAiUsage(this.db, {
-            by: ['prompt', 'model'],
-            tenantId,
-            since,
-            until,
-          });
-      await this.collections.watermarks.advanceCursor({
-        tenantId,
-        scopeKey,
-        sourceName: 'usage',
-        projectId,
-        cursorTimestamp: clampCursorDate(until, now).toISOString(),
-        windowKey,
-        processedDelta: usageReport.totals.calls,
-      });
-      watermarksUpdated.push('usage');
-    } catch (error) {
-      retrievalGaps.push({
-        source: 'runs',
-        code: 'AI_USAGE_READ_FAILED',
-        message: error instanceof Error ? error.message : String(error),
-        recoverable: true,
-        occurredAt: new Date().toISOString(),
-      });
-    }
-
-    // 3. Inspect tenant-scoped project outcomes, questions, execution links, and delivery artifacts.
+    // 1. Inspect tenant-scoped project outcomes, questions, execution links, and delivery artifacts first
+    // so run/usage project attribution includes correlated execution links and task outcomes.
     let outcomeCount = 0;
     let compactedBytesSaved = 0;
     let singleCallExternalCliRuns = 0;
     let waitingApprovalFromLinks = 0;
+    const linkedProjectRunIds = new Set<string>();
 
-    if (tenantId !== null) {
+    if (tenantId !== null && projectId) {
       const [outcomes, questions, pullRequests, issues, executionLinks] =
         await inOptionalTenant(tenantId, () =>
           Promise.all([
@@ -449,6 +384,9 @@ export class DailyLogService {
 
       outcomeCount = outcomes.length;
       for (const outcome of outcomes) {
+        if (outcome.lastRunId?.trim()) {
+          linkedProjectRunIds.add(outcome.lastRunId.trim());
+        }
         compactedBytesSaved += Math.max(
           0,
           outcome.rawByteCount - outcome.compactedByteCount,
@@ -495,6 +433,9 @@ export class DailyLogService {
         });
       }
       for (const link of executionLinks) {
+        if (link.runId?.trim()) {
+          linkedProjectRunIds.add(link.runId.trim());
+        }
         if (link.singleCallExternalCli) singleCallExternalCliRuns += 1;
         if (
           link.effectiveState === 'waiting-approval' ||
@@ -527,6 +468,167 @@ export class DailyLogService {
         processedDelta: questions.length,
       });
       watermarksUpdated.push('questions');
+    }
+
+    // 2. Drain AI runs across all pages in window and scope strictly to `projectId` when non-empty.
+    let allRuns: AiRunRecord[] = [];
+    let tagsByRunId = new Map<string, Record<string, unknown>>();
+    let windowRuns: AiRunRecord[] = [];
+    let projectAttributedRunIds = new Set<string>(linkedProjectRunIds);
+    try {
+      allRuns = this.options.readRuns
+        ? await this.options.readRuns({ tenantId, since, until })
+        : await drainAiRunsWindow(this.db, {
+            tenantId,
+            since,
+            until,
+            pageSize: this.options.signalPageSize,
+          });
+      tagsByRunId = await loadRunTagsChunked(
+        this.db,
+        allRuns.map((r) => r.id),
+      );
+      if (tenantId !== null && projectId) {
+        projectAttributedRunIds = resolveProjectAttributedRunIds({
+          projectId,
+          runs: allRuns,
+          runTagsById: tagsByRunId,
+          linkedProjectRunIds,
+        });
+        windowRuns = allRuns.filter((run) =>
+          projectAttributedRunIds.has(run.id),
+        );
+      } else {
+        windowRuns = allRuns;
+      }
+      const newestRun = windowRuns[0];
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey,
+        sourceName: 'runs',
+        projectId,
+        cursorTimestamp: clampCursorDate(
+          newestRun?.createdAt ?? until,
+          now,
+        ).toISOString(),
+        cursorId: newestRun?.id ?? '',
+        windowKey,
+        processedDelta: windowRuns.length,
+      });
+      watermarksUpdated.push('runs');
+    } catch (error) {
+      retrievalGaps.push({
+        source: 'runs',
+        code: 'AI_RUNS_READ_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+        recoverable: true,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    // 3. Drain AI usage across all pages in window, scoping strictly to `projectId` when non-empty.
+    let usageSummary: ProjectScopedUsageSummary = {
+      calls: 0,
+      totalTokens: 0,
+      estimatedCost: 0,
+      substitutions: 0,
+      blocked: 0,
+      promptBuckets: {},
+      modelBuckets: {},
+    };
+    try {
+      if (this.options.readUsage || tenantId === null || !projectId) {
+        const usageReport = this.options.readUsage
+          ? await this.options.readUsage({ tenantId, since, until })
+          : await reportAiUsage(this.db, {
+              by: ['prompt', 'model'],
+              tenantId,
+              since,
+              until,
+            });
+        const promptBuckets: Record<string, number> = {};
+        const modelBuckets: Record<string, number> = {};
+        for (const bucket of usageReport.buckets) {
+          const pKey = bucket.key.prompt ?? '(unattributed)';
+          const mKey = bucket.key.model ?? '(unattributed)';
+          promptBuckets[pKey] = (promptBuckets[pKey] ?? 0) + bucket.calls;
+          modelBuckets[mKey] = (modelBuckets[mKey] ?? 0) + bucket.calls;
+        }
+        usageSummary = {
+          calls: usageReport.totals.calls,
+          totalTokens: usageReport.totals.totalTokens,
+          estimatedCost: usageReport.totals.estimatedCost,
+          substitutions: usageReport.totals.substitutions,
+          blocked: usageReport.totals.blocked,
+          promptBuckets,
+          modelBuckets,
+        };
+        await this.collections.watermarks.advanceCursor({
+          tenantId,
+          scopeKey,
+          sourceName: 'usage',
+          projectId,
+          cursorTimestamp: clampCursorDate(until, now).toISOString(),
+          windowKey,
+          processedDelta: usageSummary.calls,
+        });
+      } else {
+        const drainedUsage = await drainAiUsageWindow(this.db, {
+          tenantId,
+          since,
+          until,
+          pageSize: this.options.signalPageSize,
+          throwOnError: true,
+        });
+        const knownRunIds = new Set(allRuns.map((r) => r.id));
+        const missingRunIds = drainedUsage
+          .map((row) => row.runId)
+          .filter((id): id is string => Boolean(id) && !knownRunIds.has(id!));
+        const extraRunMetaById =
+          missingRunIds.length > 0
+            ? await loadRunAttributionMetaChunked(
+                this.db,
+                tenantId,
+                missingRunIds,
+              )
+            : undefined;
+        const effectiveProjectRuns = extraRunMetaById
+          ? resolveProjectAttributedRunIds({
+              projectId,
+              runs: allRuns,
+              runTagsById: tagsByRunId,
+              extraRunMetaById,
+              linkedProjectRunIds,
+            })
+          : projectAttributedRunIds;
+        const projectUsageRows = drainedUsage.filter((row) =>
+          isUsageRowAttributedToProject(row, projectId, effectiveProjectRuns),
+        );
+        usageSummary = summarizeProjectUsageSignals(projectUsageRows);
+        const newestUsage = projectUsageRows[0];
+        await this.collections.watermarks.advanceCursor({
+          tenantId,
+          scopeKey,
+          sourceName: 'usage',
+          projectId,
+          cursorTimestamp: clampCursorDate(
+            newestUsage?.createdAt ?? until,
+            now,
+          ).toISOString(),
+          cursorId: newestUsage?.id ?? '',
+          windowKey,
+          processedDelta: usageSummary.calls,
+        });
+      }
+      watermarksUpdated.push('usage');
+    } catch (error) {
+      retrievalGaps.push({
+        source: 'runs',
+        code: 'AI_USAGE_READ_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+        recoverable: true,
+        occurredAt: new Date().toISOString(),
+      });
     }
 
     for (const run of windowRuns) {
@@ -733,7 +835,10 @@ export class DailyLogService {
         className: 'DailyLogService',
         ...this.options.trackedAi,
       });
-      const promptClient = await tracked.client(trackedPromptCall(resolved));
+      const promptClient = await tracked.client({
+        ...trackedPromptCall(resolved),
+        ...(tenantId !== null && projectId ? { projectId } : {}),
+      });
       const generated = await promptClient.message(
         resolved.text,
         promptMessageOptions(resolved.ai, { routeTier: false }),
@@ -746,14 +851,7 @@ export class DailyLogService {
       );
     }
 
-    const promptBuckets: Record<string, number> = {};
-    const modelBuckets: Record<string, number> = {};
-    for (const bucket of usageReport?.buckets ?? []) {
-      const pKey = bucket.key.prompt ?? '(unattributed)';
-      const mKey = bucket.key.model ?? '(unattributed)';
-      promptBuckets[pKey] = (promptBuckets[pKey] ?? 0) + bucket.calls;
-      modelBuckets[mKey] = (modelBuckets[mKey] ?? 0) + bucket.calls;
-    }
+    const { promptBuckets, modelBuckets } = usageSummary;
 
     const dedupedEvidence = deduplicateScopedReferences(evidenceRefs);
     const dedupedQuestions = [...questionIds];
@@ -776,9 +874,9 @@ export class DailyLogService {
         existing.failedRunCount = failedRunCount;
         existing.degradedRunCount = degradedRunCount;
         existing.waitingApprovalCount = waitingApprovalCount;
-        existing.callCount = usageReport?.totals.calls ?? 0;
-        existing.totalTokens = usageReport?.totals.totalTokens ?? 0;
-        existing.estimatedCostUsd = usageReport?.totals.estimatedCost ?? 0.0;
+        existing.callCount = usageSummary.calls;
+        existing.totalTokens = usageSummary.totalTokens;
+        existing.estimatedCostUsd = usageSummary.estimatedCost;
         existing.outcomeCount = outcomeCount;
         existing.openQuestionCount = openQuestionCount;
         existing.introspectionLlmCalls += llmCallsMade;
@@ -789,8 +887,8 @@ export class DailyLogService {
         existing.setMetrics({
           promptBuckets,
           modelBuckets,
-          substitutions: usageReport?.totals.substitutions ?? 0,
-          blockedCalls: usageReport?.totals.blocked ?? 0,
+          substitutions: usageSummary.substitutions,
+          blockedCalls: usageSummary.blocked,
           singleCallExternalCliRuns,
           compactedBytesSaved,
           triageCounts,
@@ -823,9 +921,9 @@ export class DailyLogService {
         failedRunCount,
         degradedRunCount,
         waitingApprovalCount,
-        callCount: usageReport?.totals.calls ?? 0,
-        totalTokens: usageReport?.totals.totalTokens ?? 0,
-        estimatedCostUsd: usageReport?.totals.estimatedCost ?? 0.0,
+        callCount: usageSummary.calls,
+        totalTokens: usageSummary.totalTokens,
+        estimatedCostUsd: usageSummary.estimatedCost,
         outcomeCount,
         openQuestionCount,
         introspectionLlmCalls: llmCallsMade,
@@ -836,8 +934,8 @@ export class DailyLogService {
         metricsJson: JSON.stringify({
           promptBuckets,
           modelBuckets,
-          substitutions: usageReport?.totals.substitutions ?? 0,
-          blockedCalls: usageReport?.totals.blocked ?? 0,
+          substitutions: usageSummary.substitutions,
+          blockedCalls: usageSummary.blocked,
           singleCallExternalCliRuns,
           compactedBytesSaved,
           triageCounts,
@@ -1131,49 +1229,6 @@ export class DailyLogService {
     limit = 30,
   ): Promise<SmrterDailyLog[]> {
     return this.collections.logs.listForProject(tenantId, projectId, limit);
-  }
-
-  private async loadRunTags(
-    runIds: readonly string[],
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const out = new Map<string, Record<string, unknown>>();
-    if (runIds.length === 0) return out;
-    try {
-      const marks = runIds.map((_, idx) => `$${idx + 1}`).join(', ');
-      const result = await this.db.query(
-        `SELECT id, tags FROM _smrt_ai_runs WHERE id IN (${marks})`,
-        ...runIds,
-      );
-      const rows = Array.isArray(result)
-        ? (result as Record<string, unknown>[])
-        : Array.isArray((result as { rows?: unknown[] })?.rows)
-          ? (result as { rows: Record<string, unknown>[] }).rows
-          : [];
-      for (const row of rows) {
-        const id = String(row.id ?? '');
-        const raw = row.tags;
-        if (!id || raw == null) continue;
-        if (typeof raw === 'object' && !Array.isArray(raw)) {
-          out.set(id, raw as Record<string, unknown>);
-        } else if (typeof raw === 'string' && raw.trim()) {
-          try {
-            const parsed = JSON.parse(raw);
-            if (
-              parsed &&
-              typeof parsed === 'object' &&
-              !Array.isArray(parsed)
-            ) {
-              out.set(id, parsed as Record<string, unknown>);
-            }
-          } catch {
-            // Ignore malformed tags JSON.
-          }
-        }
-      }
-    } catch {
-      // `_smrt_ai_runs` may not be bootstrapped yet.
-    }
-    return out;
   }
 
   private async loadQuestionRecord(

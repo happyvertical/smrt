@@ -43,7 +43,9 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ArtifactVerificationError,
   CanaryMonitor,
+  canonicalDigest,
   clearDirtyDatasetRevisionSinks,
   clearModelGapNominationSinks,
   DailyLogService,
@@ -53,6 +55,7 @@ import {
   type HeldOutEvaluationReport,
   LearningTrackCollection,
   LearningTrackService,
+  QuickCheckService,
   SMRT_JOB_SOURCE_TYPE,
   SMRTER_EVIDENCE_EXPORT_PERMISSION,
   SMRTER_EVIDENCE_REVIEW_PERMISSION,
@@ -65,13 +68,15 @@ import {
   SmrterSourceAccessDeniedError,
   SmrterTriageItemCollection,
   SmrterWatermarkCollection,
+  type StudioModelCandidate,
   smrterPrincipalFromPermissions,
   smrterProjectReadPermission,
   smrterSourceReadPermission,
   TrainingStudioExporter,
   TriageService,
+  verifyHeldOutEvaluation,
 } from '../server.js';
-import { sha256Hex } from '../utils/sha256.js';
+import { sha256BytesHex, sha256Hex } from '../utils/sha256.js';
 
 const TENANT_A = '11111111-1111-4111-8111-111111111111';
 const TENANT_B = '22222222-2222-4222-8222-222222222222';
@@ -1486,5 +1491,611 @@ describe('Pass-1 review blocker regressions (#6562-#6565)', () => {
       );
       expect(wm.cursorTimestamp).not.toContain('23:59:59.999Z');
     }
+  });
+
+  it('PR #6570 Thread 1: rejects adapter candidate promotion and canary rollout when evaluation report omits candidateAdapterDigest linkage', async () => {
+    const trackService = await LearningTrackService.create({ db });
+    const manager = smrterPrincipalFromPermissions(
+      [SMRTER_TRACKS_MANAGE_PERMISSION],
+      { id: 'mgr-adapter-eval', tenantId: TENANT_A },
+    );
+    const projectId = 'proj-adapter-eval-linkage';
+
+    await trackService.configureTrack({
+      principal: manager,
+      tenantId: TENANT_A,
+      projectId,
+      trackKey: 'adapter-sft-track',
+      recipe: 'sft-lora',
+      selector: { projectId, promptKey: TRACKED_CANARY_PROMPT.key },
+      schemaFingerprint: 'adapter-eval:v1',
+    });
+
+    const adapterBytes = new TextEncoder().encode(
+      'safetensors-weights-candidate-a-0001'.repeat(4),
+    );
+    const baseDigest = `sha256:${sha256Hex('frozen-qwen-base-v1')}`;
+    const datasetDigest = `sha256:${sha256Hex('clean-sft-dataset-v1')}`;
+    const candidate: StudioModelCandidate = {
+      version: 1,
+      status: 'qualified-local-smoke',
+      runId: 'run-qual-adapter-a',
+      startedAt: '2026-12-27T10:00:00.000Z',
+      finishedAt: '2026-12-27T10:05:00.000Z',
+      host: { hardware: 'Apple-M3-Max' },
+      backend: { name: 'mlx-lm', version: '0.32.2', mlxVersion: '0.32.2' },
+      model: {
+        id: 'mlx-community/Qwen2.5-0.5B-Instruct-4bit',
+        revision: 'a5339a4131f135d0fdc6a5c8b5bbed2753bbe0f3',
+        digest: baseDigest,
+        tokenizerDigest: `sha256:${sha256Hex('frozen-qwen-tok-v1')}`,
+      },
+      dataset: { digest: datasetDigest },
+      recipe: {
+        digest: `sha256:${sha256Hex('sft-recipe-v1')}`,
+        rank: 8,
+        numLayers: 16,
+        scale: 16.0,
+        dropout: 0.05,
+        steps: 24,
+        seed: 42,
+      },
+      qualification: {
+        durationMs: 12_000,
+        peakMemoryBytes: 256 * 1024 * 1024,
+      },
+      checkpoint: {
+        digest: `sha256:${sha256Hex('ckpt-12')}`,
+        resumedFromStep: 12,
+        completedStep: 24,
+      },
+      reload: {
+        durationMs: 300,
+        outputDigest: `sha256:${sha256Hex('reload-smoke')}`,
+        generatedTokens: 32,
+      },
+      adapter: {
+        format: 'safetensors',
+        digest: `sha256:${sha256BytesHex(adapterBytes)}`,
+        byteLength: adapterBytes.byteLength,
+      },
+    };
+
+    // 1. Evaluation report omitting BOTH candidateRunId and candidateAdapterDigest MUST fail!
+    const unlinkedEval: HeldOutEvaluationReport = {
+      version: 1,
+      completed: true,
+      finishedAt: '2026-12-27T10:10:00.000Z',
+      baseModelId: candidate.model.id,
+      baseDigest,
+      datasetDigest,
+      cases: 16,
+      netWins: 5,
+      pairedRegressions: 0,
+      permissionViolations: 0,
+    };
+
+    expect(() =>
+      verifyHeldOutEvaluation(unlinkedEval, { candidate }),
+    ).toThrowError(
+      expect.objectContaining({
+        rejectionCode: 'EVALUATION_BINDING_MISMATCH',
+      }),
+    );
+
+    await expect(
+      trackService.promoteTrack({
+        principal: manager,
+        tenantId: TENANT_A,
+        projectId,
+        trackKey: 'adapter-sft-track',
+        target: { model: 'mlx-adapter-a-v1' },
+        candidate,
+        adapterBytes,
+        evaluation: unlinkedEval,
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ArtifactVerificationError &&
+        err.rejectionCode === 'EVALUATION_BINDING_MISMATCH',
+    );
+
+    await expect(
+      trackService.startCanary({
+        principal: manager,
+        tenantId: TENANT_A,
+        projectId,
+        trackKey: 'adapter-sft-track',
+        target: { model: 'mlx-adapter-a-v1' },
+        candidate,
+        adapterBytes,
+        evaluation: unlinkedEval,
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ArtifactVerificationError &&
+        err.rejectionCode === 'EVALUATION_BINDING_MISMATCH',
+    );
+
+    // 2. Evaluation report with matching candidateRunId ONLY (missing candidateAdapterDigest) or Studio paired report missing candidateAdapterDigest MUST also fail!
+    await expect(
+      trackService.promoteTrack({
+        principal: manager,
+        tenantId: TENANT_A,
+        projectId,
+        trackKey: 'adapter-sft-track',
+        target: { model: 'mlx-adapter-a-v1' },
+        candidate,
+        adapterBytes,
+        evaluation: {
+          ...unlinkedEval,
+          candidateRunId: candidate.runId,
+        },
+      }),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ArtifactVerificationError &&
+        err.rejectionCode === 'EVALUATION_BINDING_MISMATCH',
+    );
+
+    const pairedMissingAdapterDigestBody = {
+      version: 1,
+      finishedAt: '2026-12-27T10:12:00.000Z',
+      workerOutcome: 'finished',
+      bindings: {
+        qualificationRunId: candidate.runId,
+        trainingDatasetDigest: datasetDigest,
+        model: candidate.model,
+      },
+      summary: {
+        cases: 10,
+        wins: 4,
+        losses: 0,
+        ties: 6,
+        permissionViolations: 0,
+        failedAttempts: 0,
+      },
+    };
+    expect(() =>
+      verifyHeldOutEvaluation(
+        {
+          ...pairedMissingAdapterDigestBody,
+          digest: canonicalDigest(pairedMissingAdapterDigestBody),
+        },
+        { candidate },
+      ),
+    ).toThrowError(
+      expect.objectContaining({
+        rejectionCode: 'EVALUATION_BINDING_MISMATCH',
+      }),
+    );
+
+    // 3. Matching candidateAdapterDigest + mismatched candidateRunId MUST fail!
+    expect(() =>
+      verifyHeldOutEvaluation(
+        {
+          ...unlinkedEval,
+          candidateAdapterDigest: candidate.adapter.digest,
+          candidateRunId: 'run-qual-different-adapter',
+        },
+        { candidate },
+      ),
+    ).toThrowError(
+      expect.objectContaining({
+        rejectionCode: 'EVALUATION_BINDING_MISMATCH',
+      }),
+    );
+
+    // 4. Positive control: matching candidateAdapterDigest (+ matching candidateRunId) promotes cleanly!
+    const promoted = await trackService.promoteTrack({
+      principal: manager,
+      tenantId: TENANT_A,
+      projectId,
+      trackKey: 'adapter-sft-track',
+      target: { model: 'mlx-adapter-a-v1' },
+      candidate,
+      adapterBytes,
+      evaluation: {
+        ...unlinkedEval,
+        candidateRunId: candidate.runId,
+        candidateAdapterDigest: candidate.adapter.digest,
+      },
+    });
+    expect(promoted.status).toBe('active');
+    expect(promoted.getEvaluationEvidence()?.candidateAdapterDigest).toBe(
+      candidate.adapter.digest,
+    );
+
+    trackService.dispose();
+  });
+
+  it('PR #6570 Thread 2: exhaustively drains multi-page descending runs, usage, jobs, and feedback windows (signalPageSize: 3 across 8 signals, including same-millisecond ties) before advancing watermarks', async () => {
+    await ProjectQuestionCollection.create({ db });
+    await ProjectGovernanceEventCollection.create({ db });
+    await ProjectQuestionEffectCollection.create({ db });
+    await ProjectWaitingItemCollection.create({ db });
+    const jobs = await SmrtJobCollection.create({ db });
+    const personas = await AgentPersonaCollection.create({ db });
+    const feedback = await FeedbackCollection.create({ db });
+
+    const quickChecks = await QuickCheckService.create(
+      { db },
+      { maxQuickChecks: 3, signalPageSize: 3 },
+    );
+    const questionsService = await ProjectQuestionsService.create(
+      { db },
+      { authorize: () => true },
+    );
+    quickChecks.setQuestionsService(questionsService);
+
+    const triage = await TriageService.create({ db }, { signalPageSize: 3 });
+    const dailyLogs = await DailyLogService.create(
+      { db },
+      {
+        questionsService,
+        triageService: triage,
+        quickCheckService: quickChecks,
+        signalPageSize: 3,
+      },
+    );
+
+    const projectId = 'proj-multipage-drain';
+    const runStore = { db, tenantId: TENANT_A, usageTracking: true };
+    const persona = await withTenant({ tenantId: TENANT_A }, async () => {
+      const p = await personas.create({
+        tenantId: TENANT_A,
+        name: 'Paged Drain Persona',
+        agentClass: '@happyvertical/smrt-agents:Agent',
+        runAsUserId: '44444444-4444-4444-8444-444444444444',
+      });
+      await p.save();
+      return p;
+    });
+
+    // Seed 8 signals per source across 3 pages (signalPageSize: 3):
+    // - Indices 3..6 share the EXACT SAME timestamp `10:05:00.000Z` (> pageSize = 3!) to prove tie-breaker pagination!
+    // - Index 1 (`10:01:00.000Z`, oldest row on page 3!) carries a unique Quick Check reason (`fallback-substitution`)
+    //   while indices 2..8 are `multi-attempt-repair`, proving QuickCheckService also drains all the way to page 3!
+    const createdRunIds: string[] = [];
+    for (let idx = 1; idx <= 8; idx += 1) {
+      const tsIso =
+        idx >= 3 && idx <= 6
+          ? '2026-12-27T10:05:00.000Z'
+          : `2026-12-27T10:0${idx}:00.000Z`;
+      const tsDate = new Date(tsIso);
+
+      const run = await openAiRun(
+        runStore,
+        {
+          id: `paged-run-0${idx}`,
+          type: 'turn',
+          definitionKey: 'paged.turn',
+          promptKey: TRACKED_CANARY_PROMPT.key,
+          tags: { projectId },
+        },
+        { now: () => tsDate },
+      );
+      await finishAiRun(
+        db,
+        run.id,
+        { status: 'failed' },
+        { now: () => tsDate },
+      );
+      createdRunIds.push(run.id);
+
+      const isOldestFallbackOnly = idx === 1;
+      await db.query(
+        `INSERT INTO _smrt_ai_usage (
+           id, provider, model, operation, prompt_tokens, completion_tokens,
+           total_tokens, estimated_cost, duration, class_name, tenant_id, tags,
+           created_at, prompt_key, template_hash, call_id, entry_call_id, attempt
+         ) VALUES (
+           $1, 'openai', 'gpt-4o-mini', 'message', 10, 5,
+           15, 0.001, 120, '@happyvertical/smrter:DailyLogService', $2, $3,
+           $4, $5, 'abcdef0123456789', $1, $1, $6
+         )`,
+        `paged-usage-0${idx}`,
+        TENANT_A,
+        JSON.stringify(
+          isOldestFallbackOnly
+            ? {
+                projectId,
+                substitutions: [{ from: 'gpt-4o', to: 'gpt-4o-mini' }],
+              }
+            : { projectId },
+        ),
+        tsIso,
+        TRACKED_CANARY_PROMPT.key,
+        isOldestFallbackOnly ? 1 : 2,
+      );
+
+      await withTenant({ tenantId: TENANT_A }, async () => {
+        const job = await jobs.create({
+          tenantId: TENANT_A,
+          objectType: '@happyvertical/smrt-projects:WorkItem',
+          method: 'syncPaged',
+          args: { projectId },
+          status: 'failed',
+          attempts: 3,
+          lastError: `Paged job timeout #${idx}`,
+          completedAt: tsDate,
+        });
+        await job.save();
+
+        const fb = await feedback.create({
+          tenantId: TENANT_A,
+          personaId: String(persona.id),
+          agentClass: '@happyvertical/smrt-agents:Agent',
+          signalType: 'correction',
+          source: 'human',
+          correlationId: `paged-fb-0${idx}`,
+          correction: `Paged feedback correction #${idx}`,
+          created_at: tsDate,
+          metadata: JSON.stringify({
+            projectId,
+            promptKey: TRACKED_CANARY_PROMPT.key,
+          }),
+        });
+        await fb.save();
+      });
+    }
+
+    const pass = await dailyLogs.runDailyIntrospectionPass({
+      tenantId: TENANT_A,
+      projectId,
+      now: new Date('2026-12-27T11:00:00.000Z'),
+    });
+
+    // DailyLogService drained all 8 runs and all 8 usage calls across 3 pages!
+    expect(pass.log.runCount).toBe(8);
+    expect(pass.log.failedRunCount).toBe(8);
+    expect(pass.log.callCount).toBe(8);
+    expect(pass.log.totalTokens).toBe(8 * 15);
+    expect(pass.log.getMetrics().substitutions).toBe(1);
+
+    // TriageService drained all 8 failed runs, all 8 failed jobs, all 8 feedback items, and all 7 repair-loop calls!
+    const items = pass.triageResult?.items ?? [];
+    const jobBug = items.find(
+      (i) => i.category === 'bug' && i.failureCode === 'JOB_TIMEOUT',
+    );
+    const runBug = items.find(
+      (i) => i.category === 'bug' && i.failureCode === 'RUN_FAILED',
+    );
+    const instructionItem = items.find((i) => i.category === 'instruction');
+    const repairGap = items.find((i) => i.category === 'model-gap');
+
+    expect(jobBug?.occurrences).toBe(8);
+    expect(runBug?.occurrences).toBe(8);
+    expect(runBug?.getProcessedSignalIds()).toContain(
+      `run:${createdRunIds[0]}`,
+    ); // oldest run on page 3!
+    expect(instructionItem?.occurrences).toBe(8);
+    expect(repairGap?.occurrences).toBe(7); // indices 2..8 (including index 2 on page 3!)
+    expect(repairGap?.getProcessedSignalIds()).toContain(
+      'repair:paged-usage-02',
+    );
+
+    // QuickCheckService drained to page 3 and selected the unique `fallback-substitution` on `paged-usage-01`!
+    const qcReasons = new Set(
+      pass.quickCheckResult?.candidates.map((c) => c.reason),
+    );
+    expect(qcReasons.has('fallback-substitution')).toBe(true);
+    expect(
+      pass.quickCheckResult?.candidates.some(
+        (c) => c.callId === 'paged-usage-01',
+      ),
+    ).toBe(true);
+  });
+
+  it('PR #6570 Thread 3: scopes SmrterDailyLog usage accounting, Quick Checks, and Rung-3 tier-drift strictly to projectId while keeping empty projectId tenant-wide', async () => {
+    await ProjectQuestionCollection.create({ db });
+    await ProjectGovernanceEventCollection.create({ db });
+    await ProjectQuestionEffectCollection.create({ db });
+    await ProjectWaitingItemCollection.create({ db });
+
+    const quickChecks = await QuickCheckService.create({ db });
+    const questionsService = await ProjectQuestionsService.create(
+      { db },
+      { authorize: () => true },
+    );
+    quickChecks.setQuestionsService(questionsService);
+    const triage = await TriageService.create({ db });
+    const dailyLogs = await DailyLogService.create(
+      { db },
+      {
+        questionsService,
+        triageService: triage,
+        quickCheckService: quickChecks,
+      },
+    );
+
+    const projectA = 'proj-active-alpha';
+    const projectB = 'proj-idle-beta';
+    const runStore = { db, tenantId: TENANT_A, usageTracking: true };
+
+    // 1. Seed a parent turn run attributed to projectA + a child fusion run inheriting attribution via parentRunId:
+    const parentRunA = await openAiRun(
+      runStore,
+      {
+        id: 'proj-a-parent-run',
+        type: 'turn',
+        definitionKey: 'alpha.turn',
+        tags: { projectId: projectA },
+      },
+      { now: () => new Date('2026-12-27T12:00:00.000Z') },
+    );
+    const childRunA = await openAiRun(
+      runStore,
+      {
+        id: 'proj-a-child-fusion-run',
+        parentRunId: parentRunA.id,
+        type: 'fusion',
+        definitionKey: 'alpha.fusion',
+      },
+      { now: () => new Date('2026-12-27T12:01:00.000Z') },
+    );
+    await finishAiRun(
+      db,
+      childRunA.id,
+      { status: 'done' },
+      { now: () => new Date('2026-12-27T12:01:30.000Z') },
+    );
+    await finishAiRun(
+      db,
+      parentRunA.id,
+      { status: 'done' },
+      { now: () => new Date('2026-12-27T12:02:00.000Z') },
+    );
+
+    // 2. Seed 6 direct projectA usage calls with fallback substitutions (triggers Rung-3 tier-fallback-drift for projectA):
+    for (let idx = 1; idx <= 6; idx += 1) {
+      await db.query(
+        `INSERT INTO _smrt_ai_usage (
+           id, provider, model, operation, prompt_tokens, completion_tokens,
+           total_tokens, estimated_cost, duration, class_name, tenant_id, tags,
+           created_at, prompt_key, tier_requested, tier_resolved, call_id, entry_call_id, attempt
+         ) VALUES (
+           $1, 'openai', 'gpt-4o-mini', 'message', 60, 40,
+           100, 0.01, 150, '@happyvertical/smrt-projects:WorkItem', $2, $3,
+           $4, 'alpha.prompt.direct', 'balanced', 'fast', $1, $1, 1
+         )`,
+        `alpha-direct-${idx}`,
+        TENANT_A,
+        JSON.stringify({
+          projectId: projectA,
+          substitutions: [{ from: 'gpt-4o', to: 'gpt-4o-mini' }],
+        }),
+        `2026-12-27T12:1${idx}:00.000Z`,
+      );
+    }
+
+    // 3. Seed 2 usage calls without tags.projectId that belong to parentRunA and childRunA via runId,
+    //    plus 1 blocked call for projectA:
+    for (const [idx, runId] of [
+      [1, parentRunA.id],
+      [2, childRunA.id],
+    ] as const) {
+      await db.query(
+        `INSERT INTO _smrt_ai_usage (
+           id, provider, model, operation, prompt_tokens, completion_tokens,
+           total_tokens, estimated_cost, duration, class_name, tenant_id, tags,
+           created_at, prompt_key, run_id, call_id, entry_call_id, attempt
+         ) VALUES (
+           $1, 'anthropic', 'claude-3-5-haiku', 'chat', 70, 30,
+           100, 0.01, 90, '@happyvertical/smrt-projects:WorkItem', $2, '{}',
+           $3, 'alpha.prompt.viaRun', $4, $1, $1, 1
+         )`,
+        `alpha-run-linked-${idx}`,
+        TENANT_A,
+        `2026-12-27T12:2${idx}:00.000Z`,
+        runId,
+      );
+    }
+    await db.query(
+      `INSERT INTO _smrt_ai_usage (
+         id, provider, model, operation, prompt_tokens, completion_tokens,
+         total_tokens, estimated_cost, duration, class_name, tenant_id, tags,
+         created_at, prompt_key, call_id, entry_call_id, attempt
+       ) VALUES (
+         'alpha-blocked-1', 'openai', 'gpt-4o', 'blocked', 0, 0,
+         0, 0, 0, '@happyvertical/smrt-projects:WorkItem', $1, $2,
+         '2026-12-27T12:25:00.000Z', 'alpha.prompt.direct', 'alpha-blocked-1', 'alpha-blocked-1', 1
+       )`,
+      TENANT_A,
+      JSON.stringify({ projectId: projectA }),
+    );
+
+    // 4. Seed 5 unattributed tenant-wide background calls (no tags.projectId and no project runId):
+    for (let idx = 1; idx <= 5; idx += 1) {
+      await db.query(
+        `INSERT INTO _smrt_ai_usage (
+           id, provider, model, operation, prompt_tokens, completion_tokens,
+           total_tokens, estimated_cost, duration, class_name, tenant_id, tags,
+           created_at, prompt_key, tier_requested, tier_resolved, call_id, entry_call_id, attempt
+         ) VALUES (
+           $1, 'openai', 'gpt-4o', 'message', 200, 100,
+           300, 0.05, 200, 'TenantBackgroundWorker', $2, $3,
+           $4, 'tenant.bg.prompt', 'balanced', 'fast', $1, $1, 1
+         )`,
+        `tenant-bg-${idx}`,
+        TENANT_A,
+        JSON.stringify({
+          substitutions: [{ from: 'gpt-4o', to: 'gpt-4o-mini' }],
+        }),
+        `2026-12-27T12:3${idx}:00.000Z`,
+      );
+    }
+
+    // --- Idle projectB MUST report 0 runs, 0 calls, 0 tokens, $0 cost, empty buckets, 0 Quick Checks, and 0 Rung-3 drift! ---
+    const passB = await dailyLogs.runDailyIntrospectionPass({
+      tenantId: TENANT_A,
+      projectId: projectB,
+      windowKey: '2026-12-27',
+      now: new Date('2026-12-27T13:00:00.000Z'),
+    });
+    expect(passB.log.status).toBe('green');
+    expect(passB.log.runCount).toBe(0);
+    expect(passB.log.callCount).toBe(0);
+    expect(passB.log.totalTokens).toBe(0);
+    expect(passB.log.estimatedCostUsd).toBe(0);
+    expect(passB.log.getMetrics().promptBuckets).toEqual({});
+    expect(passB.log.getMetrics().modelBuckets).toEqual({});
+    expect(passB.log.getMetrics().substitutions).toBe(0);
+    expect(passB.log.getMetrics().blockedCalls).toBe(0);
+    expect(passB.quickCheckResult?.questions ?? []).toHaveLength(0);
+    expect(passB.triageResult?.items ?? []).toHaveLength(0);
+    expect(passB.triageResult?.recommendations ?? []).toHaveLength(0);
+
+    // --- Active projectA reports ONLY projectA's 2 runs and 8 non-blocked calls (+ 1 blocked call)! ---
+    const passA = await dailyLogs.runDailyIntrospectionPass({
+      tenantId: TENANT_A,
+      projectId: projectA,
+      windowKey: '2026-12-27',
+      now: new Date('2026-12-27T13:00:00.000Z'),
+    });
+    expect(passA.log.runCount).toBe(2);
+    expect(passA.log.callCount).toBe(8);
+    expect(passA.log.totalTokens).toBe(800);
+    expect(passA.log.estimatedCostUsd).toBeCloseTo(0.08, 6);
+    expect(passA.log.getMetrics().substitutions).toBe(6);
+    expect(passA.log.getMetrics().blockedCalls).toBe(1);
+    expect(passA.log.getMetrics().promptBuckets).toEqual({
+      'alpha.prompt.direct': 6,
+      'alpha.prompt.viaRun': 2,
+    });
+    expect(passA.log.getMetrics().modelBuckets).toEqual({
+      'openai:gpt-4o-mini': 6,
+      'anthropic:claude-3-5-haiku': 2,
+    });
+    expect(
+      passA.triageResult?.recommendations.some(
+        (rec) =>
+          rec.failureCode === 'tier-fallback-drift' &&
+          rec.promptKey === 'alpha.prompt.direct',
+      ),
+    ).toBe(true);
+    expect(
+      passA.triageResult?.recommendations.some(
+        (rec) => rec.promptKey === 'tenant.bg.prompt',
+      ),
+    ).toBe(false);
+
+    // --- Explicit `projectId: ''` preserves tenant-wide triage & log listing behavior! ---
+    const tenantWideTriage = await triage.runTriagePass({
+      tenantId: TENANT_A,
+      projectId: '',
+      windowKey: '2026-12-27',
+      now: new Date('2026-12-27T13:00:00.000Z'),
+    });
+    expect(tenantWideTriage.scope).toBe(`tenant:${TENANT_A}`);
+    expect(
+      tenantWideTriage.recommendations.map((rec) => rec.promptKey).sort(),
+    ).toEqual(['alpha.prompt.direct', 'tenant.bg.prompt']);
+
+    const tenantWideLogs = await dailyLogs.listLogs(TENANT_A, '');
+    expect(tenantWideLogs.map((l) => l.projectId).sort()).toEqual([
+      projectA,
+      projectB,
+    ]);
   });
 });
