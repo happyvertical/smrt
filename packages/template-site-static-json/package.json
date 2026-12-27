@@ -50,5 +50,7 @@
     "registry": "https://registry.npmjs.org",
     "access": "public"
   },
-  "scripts": {}
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
 }

@@ -65,6 +65,12 @@ for the catalog contract and validation history.
 | `pnpm run workflow:caelus` | Explain the missing ingestion integration and exit 1 |
 | `pnpm run workflow:praeco` | Explain the missing ingestion integration and exit 1 |
 
+## Template package tests
+
+From the smrt workspace root after `pnpm build`, run
+`pnpm --filter @happyvertical/smrt-template-site-static-json test` to check the
+scaffold's catalogs, document language hook, and dependency and install policy.
+
 ## Optional ingestion
 
 The reader does not import or invoke Caelus or Praeco. Their `modules.caelus` and
