@@ -25,7 +25,8 @@ external effect (filesystem, pnpm, Node download, measurement, environment) is
 a seam so tests run offline with a fake installer (`testing/run-fixtures.ts`).
 Errors are `BundleError` with the one closed exit-code table in `errors.ts`
 (`bundleExitCode`); messages are fixed text and never carry a path, package
-name or child output. The report (`report.ts`) is closed and canonical with no
+name or child output. A missing declared native addon reports the supported
+target triple and validated install names in structured subjects. The report (`report.ts`) is closed and canonical with no
 timestamps; keep `smrt desktop bundle`, the README bundler section and the
 `B1`-`B14` threat table in step: a test checks that every closing-test title
 exists. The feature catalog is in `product-config.ts`; a package a compiled

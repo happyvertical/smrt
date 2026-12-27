@@ -70,6 +70,36 @@ describe('parseProductConfig', () => {
     expect(Object.isFrozen(config.features.default)).toBe(true);
   });
 
+  it('sorts and freezes exact package names for each declared target', () => {
+    const target = 'aarch64-pc-windows-gnullvm';
+    const parsed = parse({
+      requiredNativePackages: {
+        [target]: ['native-addon', '@example/binding'],
+      },
+    });
+    expect(parsed.requiredNativePackages?.[target]).toEqual([
+      '@example/binding',
+      'native-addon',
+    ]);
+    expect(Object.isFrozen(parsed.requiredNativePackages?.[target])).toBe(true);
+  });
+
+  it.each([
+    { 'win32-arm64': ['binding'] },
+    { 'aarch64-pc-windows-gnullvm': '@example/binding' },
+    { 'aarch64-pc-windows-gnullvm': ['@example/*'] },
+    { 'aarch64-pc-windows-gnullvm': ['@example/..'] },
+    { 'aarch64-pc-windows-gnullvm': ['binding', 'binding'] },
+  ])('rejects invalid target-to-native package declarations (%j)', (value) => {
+    expect(
+      failure(() => parse({ requiredNativePackages: value })),
+    ).toMatchObject({
+      code: 'config_invalid_field',
+      field: 'requiredNativePackages',
+      subjects: [],
+    });
+  });
+
   it('accepts a product accent with a dark variant and a Help directory shipped as runtime files', () => {
     const config = parse({
       accent: '#0b6a5a',

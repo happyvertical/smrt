@@ -868,6 +868,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./windows-storage",
+    "issue": 6487,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#.",
+      "@happyvertical/smrt-app-runtime#./sveltekit-runtime"
+    ],
+    "reason": "Share the runtime's Windows directory and database custody with App Shell workers while keeping application startup, framework registration and SvelteKit out of the worker's import graph. The helpers reuse the runtime's existing custody rules and delegate SQL execution to the SDK."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#.",
     "grandfathered": true
   },

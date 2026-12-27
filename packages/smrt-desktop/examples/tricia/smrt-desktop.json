@@ -11,6 +11,9 @@
   },
   "features": { "default": ["ai-providers"] },
   "workerBundle": true,
+  "requiredNativePackages": {
+    "x86_64-pc-windows-gnu": ["@libsql/win32-x64-msvc"]
+  },
   "acknowledgedDynamicImports": [
     { "from": "@happyvertical/sql", "specifier": "@duckdb/node-api" },
     { "from": "@happyvertical/smrt-core", "specifier": "tsx" },

@@ -344,6 +344,7 @@ test('the Tricia product configuration names the routes the shell mounts', () =>
     'displayName',
     'features',
     'productId',
+    'requiredNativePackages',
     'sidecar',
     'version',
     'workerBundle',
