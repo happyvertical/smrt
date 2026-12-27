@@ -1,5 +1,8 @@
 import { expectNoA11yViolations } from '@happyvertical/smrt-ui/test-support/a11y';
-import { createDefinitionFetchers } from '@happyvertical/smrt-web';
+import {
+  createDefinitionFetchers,
+  SmrtWebRequestError,
+} from '@happyvertical/smrt-web';
 import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,10 +42,84 @@ describe('EditForm', () => {
       priority: 5,
       done: true,
       dueAt: null,
-      ownerId: null,
     });
+    // A blank nobody filled is left to the model's own starting value.
+    expect(Object.keys(values)).not.toContain('ownerId');
     expect(Object.keys(values)).not.toContain('secretToken');
     expect(Object.keys(values)).not.toContain('id');
+  });
+
+  // An order as the server describes it: totals and bookkeeping are refused.
+  const protectedOrders = {
+    ...orders,
+    fields: {
+      ...orders.fields,
+      moneyAuthority: { type: 'text' as const, readonly: true },
+      totalAmount: { ...orders.fields.totalAmount, readonly: true },
+    },
+  };
+
+  it('create: shows a calculated total, and never offers or sends a refused field or a blank status (#6497)', async () => {
+    const onsubmit = vi.fn().mockResolvedValue(undefined);
+    render(EditForm, { props: { definition: protectedOrders, onsubmit } });
+    expect(screen.queryByLabelText(/Money authority/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Status/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: /Total amount/ }),
+    ).toHaveAttribute('readonly');
+    await userEvent.type(screen.getByLabelText('Number'), 'W-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(onsubmit).toHaveBeenCalledOnce());
+    const [values] = onsubmit.mock.calls[0];
+    expect(values.number).toBe('W-1');
+    for (const name of ['moneyAuthority', 'totalAmount', 'status', 'notes'])
+      expect(values).not.toHaveProperty(name);
+  });
+
+  it('edit: will not empty a set status (#6497)', async () => {
+    const onsubmit = vi.fn();
+    render(EditForm, {
+      props: { definition: protectedOrders, record: orderRecord, onsubmit },
+    });
+    await userEvent.selectOptions(screen.getByLabelText(/Status/), '');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('This field is required.'),
+    ).toBeInTheDocument();
+    expect(onsubmit).not.toHaveBeenCalled();
+    expect(screen.getByLabelText(/Status/)).toHaveFocus();
+  });
+
+  it('shows a failed save beside the Save button (#6497)', async () => {
+    render(EditForm, {
+      props: {
+        definition: orders,
+        record: orderRecord,
+        onsubmit: vi
+          .fn()
+          .mockRejectedValue(
+            new SmrtWebRequestError(
+              'Conflict',
+              undefined,
+              409,
+              'FROZEN_DOCUMENT',
+              undefined,
+              'This is not a draft.',
+            ),
+          ),
+      },
+    });
+    const save = screen.getByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('This is not a draft.');
+    const last = screen.getAllByRole('textbox').at(-1) as HTMLElement;
+    expect(
+      last.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      alert.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('blocks submit and reports required and malformed values', async () => {
