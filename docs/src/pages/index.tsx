@@ -17,19 +17,121 @@ type SurfaceTab = {
 };
 
 const MODEL_SNIPPET = `import { SmrtObject, smrt } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 
+@TenantScoped()
 @smrt({
   api: { include: ['list', 'get', 'create'] },
-  mcp: { include: ['list', 'get'] },
+  mcp: { include: ['list', 'get', 'summarize'] },
+  ai: { callable: ['summarize'] },
   cli: true,
 })
 export class Product extends SmrtObject {
+  @tenantId()
+  tenantId: string = '';
   name: string = '';
-  price: number = 0.0; // integer minor units or decimal
-  quantity: number = 0; // integer schema column
+  price: number = 0; // integer minor units
+  summary: string = '';
+
+  async summarize(): Promise<string> {
+    return this.do(\`Summarize \${this.name} for an approval review.\`);
+  }
 }`;
 
 const SURFACE_TABS: SurfaceTab[] = [
+  {
+    id: 'mcp',
+    label: 'Permissions & Server MCP',
+    summary:
+      'Bind external agents to verified user or bot principals, per-tool scopes, an immutable approval ledger, and persistent audit logs.',
+    language: 'typescript',
+    code: `import { ApprovalService, createApprovalMcpGate } from '@happyvertical/smrt-approvals';
+import { createSmrtMcpAuditStore } from '@happyvertical/smrt-app-mcp/audit-store';
+import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
+import { Product } from '$lib/objects/Product.js';
+import { runtime } from '$lib/server/smrt.js';
+
+export const POST = mountMcpAppRoute({
+  runtime,
+  models: [Product],
+  principalKinds: ['human', 'agent'],
+  requiredScopes: [],
+  toolScopes: { product_list: ['products.read'], product_get: ['products.read'], product_summarize: ['products.ai'] },
+  confirmTools: ['product_summarize'],
+  approvals: {
+    async check(request) {
+      const db = await runtime.database();
+      return createApprovalMcpGate({ service: new ApprovalService({ db }) }).check(request);
+    },
+  },
+  auditSink: createSmrtMcpAuditStore({ smrtOptions: () => ({ db: runtime.databaseConfig() }) }),
+});`,
+  },
+  {
+    id: 'webmcp',
+    label: 'Staged Browser Review',
+    summary:
+      'Browser assistants stage edits into ControlInteractionRegistry; people review every change and click Apply, Clear, or Undo.',
+    language: 'svelte',
+    code: `<script lang="ts">
+  import { Form } from '@happyvertical/smrt-svelte/forms';
+  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
+</script>
+
+<!-- Exposes product-editor_stage_changes and renders StagedControlReview -->
+<Form webmcp formId="product-editor">
+  <FormGroup label="Product name" id="name">
+    <Input name="name" bind:value={name} />
+  </FormGroup>
+</Form>`,
+  },
+  {
+    id: 'assistant',
+    label: 'Built-in Assistant & Harness',
+    summary:
+      'Host a route-aware <AssistantDock> inside your app shell and run multi-step supervised work through smrt-harness (Preview).',
+    language: 'typescript',
+    code: `// 1. In-app assistant hosted in AppShell / ShellDockTool:
+//    import { installWebMcpPageToolRegistry } from '@happyvertical/smrt-web/webmcp-page-tools';
+//    import { ShellDockTool } from '@happyvertical/smrt-svelte/workspace';
+//    import { AssistantDock } from '@happyvertical/smrt-chat/svelte';
+//    const pageTools = installWebMcpPageToolRegistry(); // call before tool registration
+//    <ShellDockTool id="assistant" label="Assistant">
+//      {#snippet render()}<AssistantDock {transport} {registry} {pageTools} />{/snippet}
+//    </ShellDockTool>
+
+// 2. Scoped background orchestration (@happyvertical/smrt-harness, Preview):
+import { HarnessRegistry, HarnessOrchestrator, HeadlessForeman } from '@happyvertical/smrt-harness';
+
+const orchestrator = new HarnessOrchestrator({
+  registry,
+  foreman: new HeadlessForeman({ ai, db, readOnlyTools }),
+  runs: { db, supervisorId, usageTracking: true, authorize: authorizeLocalRun },
+  artifacts: artifactStore,
+  transport,
+  authorize: resolveLiveJobAuthority,
+});`,
+  },
+  {
+    id: 'rest',
+    label: 'Allowlist REST & Forms',
+    summary:
+      'Allowlist-driven endpoints and progressive SvelteKit forms enforce the exact same principals, tenant isolation, and field policies.',
+    language: 'svelte',
+    code: `<script lang="ts">
+  import { enhance } from '$app/forms';
+  import { Form } from '@happyvertical/smrt-svelte/forms';
+  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
+</script>
+
+<!-- Generated REST: GET /api/products, GET /api/products/:id, POST /api/products -->
+<Form method="POST" action="?/create" enhance={enhance}>
+  <FormGroup label="Product name" id="name">
+    <Input name="name" required />
+  </FormGroup>
+  <button type="submit">Save product</button>
+</Form>`,
+  },
   {
     id: 'db',
     label: 'Database & Migrations',
@@ -42,70 +144,6 @@ pnpm smrt db:migrate
 pnpm smrt db:status --parity`,
   },
   {
-    id: 'rest',
-    label: 'REST API',
-    summary:
-      'Allowlist-driven endpoints enforce request principals, tenant isolation, and field policies on every route.',
-    language: 'typescript',
-    code: `// Generated from @smrt({ api: { include: ['list', 'get', 'create'] } })
-GET  /api/products
-GET  /api/products/:id
-POST /api/products`,
-  },
-  {
-    id: 'ui',
-    label: 'Browser UI & Forms',
-    summary:
-      'Progressive SvelteKit forms and reactive TanStack DB-backed collections stay aligned with server rules.',
-    language: 'svelte',
-    code: `<script lang="ts">
-  import { enhance } from '$app/forms';
-  import { Form } from '@happyvertical/smrt-svelte/forms';
-  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
-</script>
-
-<Form method="POST" action="?/create" enhance={enhance}>
-  <FormGroup label="Product name" id="name">
-    <Input name="name" required />
-  </FormGroup>
-  <button type="submit">Save product</button>
-</Form>`,
-  },
-  {
-    id: 'webmcp',
-    label: 'Browser WebMCP',
-    summary:
-      'Browser agents stage edits into ControlInteractionRegistry; people review and apply them explicitly.',
-    language: 'svelte',
-    code: `<script lang="ts">
-  import { Form } from '@happyvertical/smrt-svelte/forms';
-  import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
-</script>
-
-<Form webmcp formId="product-editor">
-  <FormGroup label="Product name" id="name">
-    <Input name="name" bind:value={name} />
-  </FormGroup>
-</Form>`,
-  },
-  {
-    id: 'mcp',
-    label: 'App MCP',
-    summary:
-      'Mount a stateless Streamable HTTP MCP server bound to verified session principals and explicit model allowlists.',
-    language: 'typescript',
-    code: `import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { Product } from '$lib/objects/Product.js';
-import { runtime } from '$lib/server/smrt.js';
-
-export const POST = mountMcpAppRoute({
-  runtime,
-  models: [Product],
-  requiredScopes: ['products.read'],
-  effects: ['read'],
-});`,
-  },
-  {
     id: 'cli',
     label: 'Branded CLI',
     summary:
@@ -113,7 +151,7 @@ export const POST = mountMcpAppRoute({
     language: 'bash',
     code: `# Generated operator commands from @smrt({ cli: true })
 smrt product:list
-smrt product:create --name "Field Recorder" --price 299.99`,
+smrt product:create --name "Field Recorder" --price 29999`,
   },
 ];
 
@@ -150,7 +188,7 @@ const DOMAINS: DomainCard[] = [
       { label: 'Preview', tone: 'preview' },
     ],
     summary:
-      'Three separate planes: read-only dev MCP, principal-bound server MCP & CLI, and human-supervised browser WebMCP.',
+      'Built-in AssistantDock & smrt-harness, unified user/bot permissions, staged WebMCP review, and three separate trust boundaries.',
   },
   {
     title: 'Workflows, jobs & approvals',
@@ -161,7 +199,7 @@ const DOMAINS: DomainCard[] = [
       { label: 'Experimental', tone: 'experimental' },
     ],
     summary:
-      'Durable background jobs, checkpointed AI workflows, signed outbound webhooks, and explicitly badged experimental approval ledgers.',
+      'Durable background jobs, scoped harness orchestration, signed webhooks, and revision-bound single-use approval ledgers.',
   },
   {
     title: 'Content, media & communications',
@@ -199,28 +237,29 @@ const DOMAINS: DomainCard[] = [
 
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
-  const [activeSurface, setActiveSurface] = useState<string>('db');
+  const [activeSurface, setActiveSurface] = useState<string>('mcp');
   const currentTab =
     SURFACE_TABS.find((tab) => tab.id === activeSurface) ?? SURFACE_TABS[0];
 
   return (
     <Layout
       title={siteConfig.title}
-      description="smrt is a TypeScript framework for agentic software. Define an application object once with @smrt() and expose persistence, REST, CLI, MCP, and browser UI under one set of permissions."
+      description="smrt is an agentic TypeScript framework where people, a built-in assistant, and external agents share typed data, screens, and human-reviewed permissions."
     >
       <header className={styles.heroBanner}>
         <div className="container">
           <div className={styles.heroInner}>
             <span className={styles.heroEyebrow}>
-              TypeScript framework · MIT licensed
+              Agentic application framework · TypeScript · MIT
             </span>
             <Heading as="h1" className={styles.heroTitle}>
-              One typed model for people and agents.
+              People, assistants, and external agents under one permission
+              model.
             </Heading>
             <p className={styles.heroSubtitle}>
-              Define an application object once with <code>@smrt()</code>. smrt
-              generates the database schema, REST routes, CLI commands, MCP
-              tools, and browser screens—under one set of permissions.
+              smrt gives your product a typed domain core where human users, a
+              built-in in-app assistant, and outside MCP or WebMCP agents share
+              the same permissions, tenant boundaries, and staged review gates.
             </p>
             <div className={styles.heroActions}>
               <Link
@@ -231,9 +270,9 @@ export default function Home(): ReactNode {
               </Link>
               <Link
                 className={clsx('button button--lg', styles.secondaryBtn)}
-                to="/domains"
+                to="/domains/agent-integration"
               >
-                Explore domains
+                Agent &amp; permission model
               </Link>
             </div>
             <div className={styles.cliPill}>
@@ -244,23 +283,28 @@ export default function Home(): ReactNode {
       </header>
 
       <main>
+        <HomepageFeatures />
+
         <section className={styles.surfacesSection}>
           <div className="container">
             <div className={styles.sectionHeader}>
               <span className={styles.sectionEyebrow}>
-                One @smrt() model -&gt; 6 surfaces
+                Permission-first design -&gt; One @smrt() model
               </span>
-              <Heading as="h2">Define once, expose deliberately</Heading>
+              <Heading as="h2">
+                Explicit AI opt-in, scoped tools, and built-in review
+              </Heading>
               <p className={styles.sectionLead}>
-                A model does not become publicly writable just because it
-                exists. Each <code>@smrt()</code> declaration chooses which
-                surfaces to publish and under which permissions.
+                A model never becomes agent-writable just because it exists. Opt
+                into AI methods and MCP tools on your class, then bind every
+                caller to real permissions, staged form review, and approval
+                ledgers.
               </p>
             </div>
 
             <div className={styles.surfacesGrid}>
               <div className={styles.modelColumn}>
-                <div className={styles.panelLabel}>Application model</div>
+                <div className={styles.panelLabel}>Model + AI/agent opt-in</div>
                 <CodeBlock language="typescript">{MODEL_SNIPPET}</CodeBlock>
               </div>
 
@@ -296,8 +340,6 @@ export default function Home(): ReactNode {
             </div>
           </div>
         </section>
-
-        <HomepageFeatures />
 
         <section className={styles.domainsSection}>
           <div className="container">
