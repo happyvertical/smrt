@@ -44,6 +44,6 @@ $effect(() => {
       <div><Radio value={option.id} label={option.label} /></div>
     {/each}
   </RadioGroup>
-  <Textarea name="details" label="Details" rows={3} />
+  <Textarea name="details" aria-label="Details" rows={3} />
   <button type="submit">Save</button>
 </Form>
