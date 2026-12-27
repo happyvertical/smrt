@@ -8,16 +8,16 @@ slug: /overview
 
 # smrt overview
 
-smrt is a TypeScript framework for agentic software — a brain for your application, and dashboards people can talk to. Instead of bolting a chat widget onto half a dozen disconnected libraries, smrt refactors the wheel: logins, permissions, commerce, content, messaging, workflows, and UI across web, desktop, and mobile already fit together—so your built-in assistant knows your data and procedures, operates every form, and plays by the same rules as people and outside agents.
+smrt is a TypeScript framework for agentic software — a brain for your application, and dashboards people can talk to. Instead of bolting a chat widget onto half a dozen disconnected libraries, smrt refactors the wheel: logins, permissions, commerce, content, messaging, workflows, and UI across web, desktop, and mobile already fit together—so your built-in assistant knows your data and procedures, operates opted-in forms, and plays by the same rules as people and outside agents.
 
 ## Six headaches smrt takes off your plate
 
-1. **[Months of plumbing before you start the part that's yours](./index.md)**: Accounts, roles, workspaces, orders, invoices, pages, media, email, chat, background jobs, and web, desktop, or mobile apps are already built to fit together—instead of gluing half a dozen separate libraries, services, and schemas together.
+1. **[Months of plumbing before you start the part that's yours](./domains/index.md)**: Accounts, roles, workspaces, orders, invoices, pages, media, email, chat, background jobs, and web, desktop, or mobile apps are already built to fit together—instead of gluing half a dozen separate libraries, services, and schemas together.
 2. **[Building everything twice — once for screens, once for agents](./domains/core-data.md)**: Describe a feature once. smrt turns it into your database table, the screens and forms people use, terminal commands, and the tools agents call—and every form comes with real actions so nothing drifts apart.
 3. **["How do we control what an agent is allowed to do?"](./domains/agent-integration.md)**: An agent never gets free rein. Requests require sign-in by default, you choose which actions are exposed, every agent works as a real user or scoped bot account inside one workspace, and private fields stay hidden from AI prompts.
 4. **[Agents changing data behind a person's back](./domains/workflows-approvals.md)**: On a web page, an agent fills in the actual form on screen and stops so a person can look it over, click Apply, or Undo. On the server, sensitive actions can wait for someone to say yes—and every answer leaves a record.
-5. **[Building your own assistant and agent runner from scratch](./domains/agent-integration.md)**: smrt includes a built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates every opted-in form, paired with a supervised background runner—while Claude, ChatGPT, browser agents, and CLIs connect through the same doors.
-6. **[AI calls vanishing into logs you can't learn from](./domains/ai-inference.md)**: Structured call, prompt, run, cost, and evaluation data is stored in your database—so you can govern spend, compare models, and use real runs from your software to feed task-specific model tuning.
+5. **[Building your own assistant and agent runner from scratch](./domains/agent-integration.md)**: smrt includes a built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates opted-in forms, paired with a supervised background runner—while Claude, ChatGPT, browser agents, and CLIs connect through the same doors.
+6. **[AI calls vanishing into logs you can't learn from](./domains/ai-inference.md)**: Structured call, prompt, run, cost, and evaluation data is stored in your database—so you can govern spend, compare prompt and model evaluations on real runs, and review feedback before updating instructions (weight and adapter tuning is tracked on the roadmap / external studio).
 
 ## What's in the box — and the shared wiring every part inherits
 
@@ -25,7 +25,7 @@ Compose only the building blocks your software needs, and every part inherits th
 
 1. **SQLite, DuckDB & Postgres** — Start locally on embedded databases and deploy to PostgreSQL with explicit migrations and schema parity.
 2. **Forms with staged human review** — Progressive forms where browser agents propose edits in place until a person clicks Apply, Clear, or Undo.
-3. **Built-in assistant & agent runner** — A docked assistant that knows your data and procedures and operates every opted-in form, plus a supervised runner for multi-step background work.
+3. **Built-in assistant & agent runner** — A docked assistant that knows your data and procedures and operates opted-in forms, plus a supervised runner for multi-step background work.
 4. **Opt-in API, CLI, MCP & WebMCP** — Allowlist-driven HTTP endpoints, operator commands, and external or browser agent tools generated from one definition.
 5. **One permission check & AI run history** — Real user or scoped bot principals, workspace isolation, approval gates, and full AI usage and evaluation records.
 

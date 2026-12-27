@@ -8,9 +8,15 @@ import { type ReactNode, useState } from 'react';
 import HomepageFeatures from '../components/HomepageFeatures';
 import styles from './index.module.css';
 
+type BuildingBlock = {
+  label: string;
+  to: string;
+};
+
 type SharedWiringItem = {
   step: string;
   label: string;
+  to: string;
 };
 
 type DomainCard = {
@@ -27,12 +33,39 @@ type SurfaceTab = {
   code: string;
 };
 
+const BUILDING_BLOCKS: BuildingBlock[] = [
+  { label: 'Accounts, roles & workspaces', to: '/domains/core-data' },
+  {
+    label: 'Orders, invoices, sales & projects',
+    to: '/domains/operations-modules',
+  },
+  { label: 'Pages, media, email & chat', to: '/domains/content-comms' },
+  { label: 'Schedules, jobs & approvals', to: '/domains/workflows-approvals' },
+  { label: 'Web, desktop & mobile shells', to: '/domains/ui-platforms' },
+];
+
 const SHARED_WIRING: SharedWiringItem[] = [
-  { step: '01', label: 'SQLite, DuckDB & Postgres' },
-  { step: '02', label: 'Forms with staged human review' },
-  { step: '03', label: 'Built-in assistant & agent runner' },
-  { step: '04', label: 'Opt-in API, CLI, MCP & WebMCP' },
-  { step: '05', label: 'One permission check & AI run history' },
+  { step: '01', label: 'SQLite, DuckDB & Postgres', to: '/domains/core-data' },
+  {
+    step: '02',
+    label: 'Forms with staged human review',
+    to: '/domains/ui-platforms',
+  },
+  {
+    step: '03',
+    label: 'Built-in assistant & agent runner',
+    to: '/domains/agent-integration',
+  },
+  {
+    step: '04',
+    label: 'Opt-in API, CLI, MCP & WebMCP',
+    to: '/domains/agent-integration',
+  },
+  {
+    step: '05',
+    label: 'One permission check & AI run history',
+    to: '/domains/ai-inference',
+  },
 ];
 
 const DOMAINS: DomainCard[] = [
@@ -52,7 +85,7 @@ const DOMAINS: DomainCard[] = [
     title: 'Agent integration',
     to: '/domains/agent-integration',
     summary:
-      'A built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates every opted-in form—paired with a supervised background runner and unified permissions.',
+      'A built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates opted-in forms—paired with a supervised background runner and unified permissions.',
   },
   {
     title: 'Workflows, jobs & approvals',
@@ -245,8 +278,8 @@ export default function Home(): ReactNode {
               libraries, smrt refactors the wheel: logins, permissions,
               commerce, content, messaging, workflows, and UI across web,
               desktop, and mobile already fit together—so your built-in
-              assistant knows your data and procedures, operates every form, and
-              plays by the same rules as people and outside agents.
+              assistant knows your data and procedures, operates opted-in forms,
+              and plays by the same rules as people and outside agents.
             </p>
             <div className={styles.heroActions}>
               <Link
@@ -287,17 +320,43 @@ export default function Home(): ReactNode {
               </p>
             </div>
 
-            <ol
-              className={styles.wiringStrip}
-              aria-label="Shared wiring every part inherits"
-            >
-              {SHARED_WIRING.map((item) => (
-                <li key={item.step} className={styles.wiringStripItem}>
-                  <span className={styles.wiringStep}>{item.step}</span>
-                  <span>{item.label}</span>
-                </li>
-              ))}
-            </ol>
+            <div className={styles.wiringGrid}>
+              <div className={styles.wiringColumn}>
+                <Heading as="h3" className={styles.wiringColumnTitle}>
+                  Ready-to-compose building blocks
+                </Heading>
+                <ul className={styles.buildingBlockList}>
+                  {BUILDING_BLOCKS.map((item) => (
+                    <li key={item.to}>
+                      <Link to={item.to} className={styles.buildingBlockLink}>
+                        <span>{item.label}</span>
+                        <span className={styles.buildingBlockArrow}>-&gt;</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={styles.wiringColumn}>
+                <Heading as="h3" className={styles.wiringColumnTitle}>
+                  Shared wiring every part inherits
+                </Heading>
+                <ol
+                  className={styles.wiringStrip}
+                  aria-label="Shared wiring every part inherits"
+                >
+                  {SHARED_WIRING.map((item) => (
+                    <li key={item.step}>
+                      <Link to={item.to} className={styles.wiringStripLink}>
+                        <span className={styles.wiringStep}>{item.step}</span>
+                        <span className={styles.wiringLabel}>{item.label}</span>
+                        <span className={styles.buildingBlockArrow}>-&gt;</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
 
             <div className={styles.domainsGrid}>
               {DOMAINS.map((domain) => (

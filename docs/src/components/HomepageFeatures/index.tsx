@@ -50,15 +50,15 @@ const FeatureList: FeatureItem[] = [
     to: '/domains/agent-integration',
     linkLabel: 'Explore assistant & runner',
     description:
-      'smrt includes a built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates every opted-in form, paired with a supervised background runner—while Claude, ChatGPT, browser agents, and CLIs connect through the same doors.',
+      'smrt includes a built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates opted-in forms, paired with a supervised background runner—while Claude, ChatGPT, browser agents, and CLIs connect through the same doors.',
   },
   {
     number: '06',
     title: "AI calls vanishing into logs you can't learn from",
     to: '/domains/ai-inference',
-    linkLabel: 'Explore AI calls & tuning',
+    linkLabel: 'Explore AI calls & evaluations',
     description:
-      'Structured call, prompt, run, cost, and evaluation data is stored in your database—so you can govern spend, compare models, and use real runs from your software to feed task-specific model tuning.',
+      'Structured call, prompt, run, cost, and evaluation data is stored in your database—so you can govern spend, compare prompt and model evaluations on real runs, and review feedback before updating instructions (weight and adapter tuning is tracked on the roadmap / external studio).',
   },
 ];
 
