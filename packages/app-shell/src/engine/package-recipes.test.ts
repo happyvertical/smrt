@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
+import { harnessDatabase } from './db/harness.ts';
+import { PACKAGE_OPERATIONS_TABLE } from './db/package-operations.ts';
 import { NoPrincipalError, PermissionDeniedError } from './errors.ts';
 import {
   AppHost,
@@ -49,6 +51,25 @@ const tmp = (name: string) => {
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
+
+/**
+ * The engine's record of who ran which package operation, read the way it
+ * leaves the app: from a backup, on either database.
+ */
+async function ranIn(dataDir: string, store: MemoryVersionStore) {
+  const db = onPglite ? await harnessDatabase(dataDir) : undefined;
+  try {
+    const bundle = await exportUserApp({
+      dataDir,
+      versions: await store.list(),
+      ...(db ? { database: db.config } : {}),
+    });
+    return (bundle.tables.find((t) => t.name === PACKAGE_OPERATIONS_TABLE)
+      ?.rows ?? []) as Array<Record<string, unknown>>;
+  } finally {
+    await db?.release?.();
+  }
+}
 
 describe.skipIf(packed)('an app with a package turned on', () => {
   let host: AppHost;
@@ -335,6 +356,86 @@ describe.skipIf(packed)('an app with a package turned on', () => {
     expect(Number((await level(skuId))?.qty)).toBe(8);
   });
 
+  it('names the signed-in user who ran an operation, once, and only when it wrote', async () => {
+    const receive = ['inventory.stock.receive'];
+    const input = { operationId: randomUUID(), skuId, locationId, qty: 1 };
+    const post = (
+      as = staff(receive),
+      request: Record<string, unknown> = input,
+    ) => host.packageOperation(as, STOCK, 'postReceipt', request);
+    const mine = async (operationId = input.operationId) =>
+      (await ranIn(dir, store)).filter((r) => r.operation_id === operationId);
+    const all = async () => (await ranIn(dir, store)).length;
+
+    // Every operation so far left one row; none of them holds a Profile.
+    const before = await all();
+    expect(before).toBeGreaterThan(0);
+    expect((await ranIn(dir, store)).map((r) => r.profile_id)).toEqual(
+      Array.from({ length: before }, () => null),
+    );
+
+    // Refused by the engine, by the package's schema and by the package's
+    // own rule: nothing was written, so nobody is named.
+    await expect(
+      host.packageOperation(staff([]), STOCK, 'postReceipt', input),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(
+      post(staff(receive), { ...input, qty: 'many' }),
+    ).rejects.toThrow(/input\.qty must be number/);
+    await expect(
+      post(staff(receive), { ...input, skuId: randomUUID() }),
+    ).rejects.toThrow(/unavailable in this tenant/);
+    expect(await mine()).toEqual([]);
+    expect(await all()).toBe(before);
+
+    // It ran: one row, with the user the engine trusted, not the owner.
+    await expect(post()).resolves.toMatchObject({
+      movementId: expect.any(String),
+    });
+    const rows = await mine();
+    expect(rows).toEqual([
+      expect.objectContaining({
+        recipe_id: STOCK,
+        operation: 'postReceipt',
+        operation_id: input.operationId,
+        user_id: STAFF_ID,
+        profile_id: null,
+        app_id: 'generated-app',
+        // A backup never names the app's tenant.
+        tenant_id: null,
+      }),
+    ]);
+    expect(String(rows[0].occurred_at)).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
+    expect(await all()).toBe(before + 1);
+
+    // The same request again is the package's replay: no second row.
+    await expect(post()).resolves.toMatchObject({
+      movementId: expect.any(String),
+    });
+    expect(await mine()).toEqual(rows);
+    expect(await all()).toBe(before + 1);
+
+    // The owner's own operation names the owner.
+    const own = randomUUID();
+    await post(owner(), { ...input, operationId: own });
+    expect(await mine(own)).toMatchObject([{ user_id: OWNER_ID }]);
+
+    // Another user replaying the first request: Inventory keeps one receipt
+    // per request, so nothing is written, and the engine cannot know that.
+    // The owner's request ran, so it is recorded; the first row stays first.
+    const movements = (await host.list(owner(), 'StockMovement')).length;
+    await expect(post(owner())).resolves.toMatchObject({
+      movementId: expect.any(String),
+    });
+    expect(await host.list(owner(), 'StockMovement')).toHaveLength(movements);
+    const both = (await mine()).sort((a, b) =>
+      String(a.occurred_at).localeCompare(String(b.occurred_at)),
+    );
+    expect(both.map((r) => r.user_id)).toEqual([STAFF_ID, OWNER_ID]);
+  }, 120_000);
+
   it('refuses a guest, another tenant and a package that is not on', async () => {
     const input = { operationId: randomUUID(), skuId, locationId, qty: 1 };
     const before = Number((await level(skuId))?.qty);
@@ -514,10 +615,15 @@ describe.skipIf(packed)('an app with a package turned on', () => {
       );
       expect(Number(there?.qty)).toBe(expected);
       expect(there?.note).toBe('count on Friday');
+      // Who ran what came along, row for row.
+      const ran = await ranIn(dir, store);
+      expect(ran.length).toBeGreaterThan(0);
+      expect(await ranIn(target, store)).toEqual(ran);
       // The same request is still a replay there, not a second receipt.
       await expect(
         restored.packageOperation(as, STOCK, 'postReceipt', input),
       ).resolves.toMatchObject({ movementId: first.movementId });
+      expect(await ranIn(target, store)).toEqual(ran);
       expect(
         Number(
           (await restored.list(as, 'StockLevel')).find((l) => l.skuId === skuId)
@@ -592,6 +698,57 @@ describe.skipIf(packed)('a package turned off and on again', () => {
       expect(await host.list(owner(), 'StockLevel')).toMatchObject([
         { qty: 5 },
       ]);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(packed)("an operation the app's limits take back", () => {
+  it('leaves no row naming who ran it', async () => {
+    const dir = tmp('engine-packages-capped-');
+    const store = new MemoryVersionStore();
+    const host = await AppHost.open(dir, {
+      store,
+      tenantId: TENANT,
+      packages: PACKAGES,
+      appLimits: { maxRowsPerModel: 1 },
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const run = (command: Command) =>
+      host.execute(owner(), command, { author: 'owner', approved: true });
+    try {
+      await run({ type: 'enableRecipe', recipe: 'products.clothing' });
+      await run({ type: 'enableRecipe', recipe: STOCK });
+      const product = await host.create(owner(), 'Product', { name: 'Mug' });
+      const sku = await host.create(owner(), 'Sku', {
+        productId: product.id,
+        code: 'MUG-1',
+      });
+      const location = (await host.packageOperation(
+        owner(),
+        STOCK,
+        'setupLocation',
+        { operationId: randomUUID(), name: 'Shop' },
+      )) as { id: string };
+      const receive = (operationId: string) =>
+        host.packageOperation(owner(), STOCK, 'postReceipt', {
+          operationId,
+          skuId: sku.id,
+          locationId: location.id,
+          qty: 1,
+        });
+      const first = randomUUID();
+      await receive(first);
+      const ran = await ranIn(dir, store);
+      expect(ran.map((r) => r.operation_id)).toContain(first);
+
+      // The package posted a second movement and the engine's row for it was
+      // written; the app's limit then took the whole operation back.
+      const second = randomUUID();
+      await expect(receive(second)).rejects.toThrow(/allowed per model/);
+      expect(await host.list(owner(), 'StockMovement')).toHaveLength(1);
+      expect(await ranIn(dir, store)).toEqual(ran);
     } finally {
       await host.close();
     }
@@ -673,6 +830,11 @@ describe.skipIf(packed)('an app whose first operation is refused', () => {
   }, 120_000);
 });
 
+// This one does not tell the two orders apart: today every record action
+// uses a model outside a transaction first, so it passes with or without the
+// engine making core's tables ahead of the first operation of any kind. It
+// pins what a person sees; the test above is the one that fails without the
+// guard, on the package operation's own path.
 describe.skipIf(packed)('an app whose first record action is refused', () => {
   it('still runs a package operation after it', async () => {
     const host = await AppHost.open(tmp('engine-packages-first-record-'), {

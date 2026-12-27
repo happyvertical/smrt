@@ -163,6 +163,31 @@ for that package.
   waiting or in a draft (`changes_waiting`), like `postSale`. The package's own
   refusal message is passed on; an unexpected failure under it keeps the
   engine's own error.
+- **Who ran it** (`db/package-operations.ts`, table `_app_package_operations`).
+  A package's records name a Profile and the engine has none for a user
+  (#6527), so the person is named here: one row per request that a package
+  operation with an `effect` other than `read` accepted, with recipe,
+  operation, the request's
+  replay key, the signed-in user's id, an empty `profile_id` (for #6527) and
+  the time as ISO text. It is written on the operation's own `tx` after the
+  package answered: a refused operation, or one the row caps take back,
+  leaves none. The replay key is the string `operationId` in the input of an
+  operation its package marks `idempotent` (core's `HostOperationDefinition`
+  says so); the same user sending it to the same operation again adds no row
+  (unique index on recipe, operation, key and user, `ON CONFLICT DO
+  NOTHING`), a request without one is a row each time. A row says "this
+  user's request ran", not "this request wrote": whether it was a replay is
+  the package's knowledge. A second user replaying the first user's key gets
+  a row of their own even where the package wrote nothing (Inventory keeps
+  one receipt per request; Products one per user, so there the second does
+  write). For one key the earliest row is the request that wrote first. The
+  table is made at every writable boot of an app with a package on, by the
+  statements in `Dialect.packageOperationsDDL` (the unique index is a
+  statement of its own, so a table an import had to build from column
+  descriptors gets it at the next boot). It is the app's data: it travels in
+  a backup like any table (its tenant column follows "A backup never names
+  the app's tenant"), is not counted by the row caps, has no screen and no
+  worker operation, and grants nothing. Tests read it from a backup.
 - **Tenant on SQLite.** Every operation runs in `tenantScope` on SQLite too:
   package code refuses to post without a tenant and stamps what it writes. An
   app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
@@ -180,6 +205,10 @@ for that package.
   engine on an empty database and then restores those tables from the bundle.
   A brokered database gets them at boot, as before; an app with no package on
   is left as it was. The cause is in core (the memo outlives a rollback).
+  The path that needs it today is a package operation refused first (tested);
+  every other operation uses a model outside a transaction first, so doing it
+  before any operation is a guard against a later path changing that order,
+  and no test tells the two apart.
 - **A backup never names the app's tenant.** The stamp is the engine's, a
   desktop app runs in its installation's tenant (or `desktop`, which is not a
   UUID), and no export caller says which tenant is the app's. So both
@@ -206,7 +235,10 @@ for that package.
   (`assertPackageLoadable`). Products that ship the packed worker cannot offer
   packages until the bundle can carry or share them.
 - **Backups and templates.** `exportUserApp` carries every table, the package's
-  own included, so a restored app replays an old request as a replay. A
+  own and the record of who ran its operations included, so a restored app
+  replays an old request as a replay and adds no second row for the same
+  user. A template
+  carries models and their records, never that record. A
   template cannot carry or write the records of a list a package keeps: export
   with records refuses when there are any, import refuses them.
 - Tests: `package-recipes.test.ts` (SQLite and brokered PGlite),

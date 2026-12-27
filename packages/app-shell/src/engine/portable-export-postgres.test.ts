@@ -468,6 +468,21 @@ describe.each(
         .flatMap((t) => t.rows.map((r) => r.tenant_id ?? null))
         .filter((t) => t !== null);
     expect(tenants(local)).toEqual([]);
+    // Who ran each package operation travels too, and names the user.
+    const ran = (bundle: PortableUserApp) =>
+      bundle.tables.find((t) => t.name === '_app_package_operations')?.rows;
+    expect(ran(local)).toMatchObject([
+      {
+        operation: 'setupLocation',
+        user_id: 'a0000000-0000-4000-8000-00000000000a',
+      },
+      {
+        operation: 'postReceipt',
+        operation_id: receipt.operationId,
+        user_id: 'a0000000-0000-4000-8000-00000000000a',
+        profile_id: null,
+      },
+    ]);
 
     const reopen = async (
       bundle: PortableUserApp,
@@ -524,6 +539,11 @@ describe.each(
       }),
     ) as PortableUserApp;
     expect(tenants(out)).toEqual([]);
+    const byId = (rows: Array<Record<string, unknown>> | undefined) =>
+      [...(rows ?? [])].sort((a, b) =>
+        String(a.id).localeCompare(String(b.id)),
+      );
+    expect(byId(ran(out))).toEqual(byId(ran(local)));
     // The hosted app found the kind of person it brought along: a row it
     // could not see would have been made a second time.
     const kinds = (bundle: PortableUserApp) =>
@@ -547,9 +567,13 @@ describe.each(
     );
     await holds(again);
     await again.close();
-    expect(
-      kinds(await exportUserApp({ dataDir: back, versions: out.versions })),
-    ).toBe(kinds(local));
+    const home = await exportUserApp({
+      dataDir: back,
+      versions: out.versions,
+    });
+    expect(kinds(home)).toBe(kinds(local));
+    // The replay named nobody a second time.
+    expect(byId(ran(home))).toEqual(byId(ran(local)));
 
     // The one-step move says the same: a host that does not offer the
     // packages refuses before a schema is made for the app.

@@ -50,6 +50,7 @@ import {
   readOfficialBusinessIdentity,
 } from './db/document-issuance.ts';
 import { projectIssuedStatus } from './db/document-status.ts';
+import { recordPackageOperation } from './db/package-operations.ts';
 import { useWindowsBuiltinSqlite } from './db/sqlite-storage.ts';
 import type {
   DocumentCounterparty,
@@ -276,6 +277,23 @@ export interface BootResult {
   skipped?: number;
   statements: string[];
   snapshot: string | null;
+}
+
+/**
+ * The replay key of a request to an operation its package marks idempotent:
+ * the string `operationId` of its input (core's `HostOperationDefinition`
+ * says where a host finds it), or null when the request has none.
+ */
+function replayKey(
+  operation: { idempotent: boolean },
+  input: unknown,
+): string | null {
+  if (!operation.idempotent) return null;
+  const id = (input as { operationId?: unknown } | null | undefined)
+    ?.operationId;
+  return typeof id === 'string' && id.length > 0 && id.length <= 256
+    ? id
+    : null;
 }
 
 export class AppRuntime {
@@ -575,6 +593,10 @@ export class AppRuntime {
     await this.db.query(
       `CREATE TABLE IF NOT EXISTS _app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     );
+    // Who ran which package operation: kept from the first boot with one on.
+    if (this.def.recipes.some((r) => RECIPES[r]?.package))
+      for (const statement of this.dialect.packageOperationsDDL)
+        await this.db.query(statement);
     await prepareOfficialBusinessIdentity(this.db);
     if (changedSale && !needed)
       await this.tx(async (tx) => {
@@ -3467,7 +3489,8 @@ export class AppRuntime {
     if (typeof recipeId !== 'string' || typeof name !== 'string')
       throw new AppError('Name the package and the action to run.');
     const caller = currentOpPrincipal();
-    if (caller.kind !== 'user' || !caller.userId)
+    const userId = caller.userId;
+    if (caller.kind !== 'user' || !userId)
       throw new PermissionDeniedError(
         'permission denied: a signed-in user is needed',
       );
@@ -3483,7 +3506,7 @@ export class AppRuntime {
       );
     const context: OperationContext = {
       tenantId: this.tenantId,
-      actor: { type: 'user', id: caller.userId },
+      actor: { type: 'user', id: userId },
     };
     // The surface answers anything it did not expect with one closed message.
     // An engine failure under it (a lost claim, a busy database) keeps its own.
@@ -3526,6 +3549,19 @@ export class AppRuntime {
             .catch((e: unknown) => {
               refusal = e;
               throw e;
+            });
+          // The person is named here, in the transaction of the writes: a
+          // refused operation leaves no row, and neither does one that only
+          // read. Whether an accepted request wrote or was a replay is the
+          // package's knowledge (see `db/package-operations.ts`).
+          if (operation.effect !== 'read')
+            await recordPackageOperation(tx, {
+              tenantId: this.tenantId,
+              appId: this.documentScope().appId,
+              recipeId,
+              operation: name,
+              operationId: replayKey(operation, input),
+              userId,
             });
           if (before) await this.caps?.checkGrowth(before, tx);
           return result;

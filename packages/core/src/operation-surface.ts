@@ -32,6 +32,11 @@ export interface HostOperationDefinition<Name extends string = string> {
   /** Permission slug a caller needs. */
   permission: string;
   effect: 'read' | 'write' | 'destructive';
+  /**
+   * The same request again changes nothing more. Such an operation takes its
+   * replay key as a string `operationId` in its input: a host that keeps a
+   * record of the operations it ran reads the key there.
+   */
   idempotent: boolean;
   /** The operation talks to a service outside the application. */
   openWorld: boolean;
