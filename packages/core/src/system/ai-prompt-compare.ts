@@ -25,9 +25,41 @@ export interface AiUsageTenantScope {
 }
 
 export type AiPromptCompareSelector =
-  | { templateHash: string; model?: never; tier?: never }
-  | { model: string; templateHash?: never; tier?: never }
-  | { tier: string; templateHash?: never; model?: never };
+  | {
+      templateHash: string;
+      model?: never;
+      tier?: never;
+      tag?: never;
+      tags?: never;
+    }
+  | {
+      model: string;
+      templateHash?: never;
+      tier?: never;
+      tag?: never;
+      tags?: never;
+    }
+  | {
+      tier: string;
+      templateHash?: never;
+      model?: never;
+      tag?: never;
+      tags?: never;
+    }
+  | {
+      tag: { key: string; value: string };
+      templateHash?: never;
+      model?: never;
+      tier?: never;
+      tags?: never;
+    }
+  | {
+      tags: Record<string, string>;
+      templateHash?: never;
+      model?: never;
+      tier?: never;
+      tag?: never;
+    };
 
 /** Options for {@link compareAiPromptRuns}. */
 export interface AiPromptCompareOptions extends AiUsageTenantScope {

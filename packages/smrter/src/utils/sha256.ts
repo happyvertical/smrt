@@ -1,9 +1,9 @@
 /**
- * Pure TypeScript synchronous UTF-8 SHA-256 helper (#6563).
+ * Pure TypeScript synchronous SHA-256 helpers (#6563, #6565).
  *
  * Free of `node:crypto` so `@happyvertical/smrter`'s package root loads cleanly
  * in browser bundles and passes `pnpm check:node-roots`, while matching
- * `createHash('sha256').update(text, 'utf8').digest('hex')` byte-for-byte.
+ * `createHash('sha256').update(bytes).digest('hex')` byte-for-byte.
  */
 
 const K = new Uint32Array([
@@ -27,15 +27,14 @@ function rotr(value: number, bits: number): number {
 }
 
 /**
- * Compute lowercase 64-character hexadecimal SHA-256 of UTF-8 `text`.
+ * Compute lowercase 64-character hexadecimal SHA-256 over raw `bytes`.
  */
-export function sha256Hex(text: string): string {
-  const bytes = encoder.encode(text);
-  const bitLen = bytes.length * 8;
-  const totalLen = Math.ceil((bytes.length + 9) / 64) * 64;
+export function sha256BytesHex(bytes: Uint8Array): string {
+  const bitLen = bytes.byteLength * 8;
+  const totalLen = Math.ceil((bytes.byteLength + 9) / 64) * 64;
   const padded = new Uint8Array(totalLen);
   padded.set(bytes);
-  padded[bytes.length] = 0x80;
+  padded[bytes.byteLength] = 0x80;
 
   const view = new DataView(padded.buffer);
   const highBits = Math.floor(bitLen / 0x100000000);
@@ -106,4 +105,11 @@ export function sha256Hex(text: string): string {
   return [h0, h1, h2, h3, h4, h5, h6, h7]
     .map((word) => word.toString(16).padStart(8, '0'))
     .join('');
+}
+
+/**
+ * Compute lowercase 64-character hexadecimal SHA-256 of UTF-8 `text`.
+ */
+export function sha256Hex(text: string): string {
+  return sha256BytesHex(encoder.encode(text));
 }

@@ -1,5 +1,39 @@
 /** Exact Spanish translations for stock field-policy labels. */
 export const fieldSpanishMessages: Readonly<Record<string, string>> = {
+  'smrter.fields.LearningTrack.approvedAt.label': 'Aprobado en',
+  'smrter.fields.LearningTrack.approvedBy.label': 'Aprobado por',
+  'smrter.fields.LearningTrack.autoRollback.label': 'Reversión automática',
+  'smrter.fields.LearningTrack.baseDigest.label': 'Resumen del modelo base',
+  'smrter.fields.LearningTrack.baseModelId.label': 'ID del modelo base',
+  'smrter.fields.LearningTrack.bindingRevision.label': 'Revisión de enlace',
+  'smrter.fields.LearningTrack.canaryStartedAt.label': 'Inicio de canario',
+  'smrter.fields.LearningTrack.datasetRevisionId.label':
+    'ID de revisión de conjunto de datos',
+  'smrter.fields.LearningTrack.evaluationEvidenceJson.label':
+    'Evidencia de evaluación (JSON)',
+  'smrter.fields.LearningTrack.minSamples.label': 'Muestras mínimas',
+  'smrter.fields.LearningTrack.needsCleanRebuild.label':
+    'Requiere reconstrucción limpia',
+  'smrter.fields.LearningTrack.previousTargetJson.label':
+    'Destino anterior (JSON)',
+  'smrter.fields.LearningTrack.projectId.label': 'ID del proyecto',
+  'smrter.fields.LearningTrack.qualifiedCandidateJson.label':
+    'Candidato calificado (JSON)',
+  'smrter.fields.LearningTrack.recipe.label': 'Receta',
+  'smrter.fields.LearningTrack.rehearsalMixRatio.label':
+    'Proporción de mezcla de repaso',
+  'smrter.fields.LearningTrack.revision.label': 'Revisión',
+  'smrter.fields.LearningTrack.rollbackQuestionId.label':
+    'ID de pregunta de reversión',
+  'smrter.fields.LearningTrack.route.label': 'Ruta',
+  'smrter.fields.LearningTrack.rubricDigest.label': 'Resumen de rúbrica',
+  'smrter.fields.LearningTrack.schemaFingerprint.label': 'Huella de esquema',
+  'smrter.fields.LearningTrack.selectorJson.label': 'Selector (JSON)',
+  'smrter.fields.LearningTrack.status.label': 'Estado',
+  'smrter.fields.LearningTrack.targetJson.label': 'Destino activo (JSON)',
+  'smrter.fields.LearningTrack.trackKey.label': 'Clave de pista',
+  'smrter.fields.LearningTrack.watchConfigJson.label':
+    'Configuración de vigilancia (JSON)',
   'smrter.fields.SmrterCuratedCase.chosenOutput.label': 'Salida elegida',
   'smrter.fields.SmrterCuratedCase.clusterHash.label': 'Hash de agrupación',
   'smrter.fields.SmrterCuratedCase.fixtureId.label': 'ID de fixture',

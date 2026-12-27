@@ -111,6 +111,12 @@ export interface TrackedPromptCall {
   tier?: InferenceTierRequest;
   latency?: InferenceLatency;
   minimumTier?: InferenceTier;
+  /** Optional project selector forwarded to track-aware resolvers (#6565). */
+  projectId?: string | null;
+  /** Optional persona selector forwarded to track-aware resolvers (#6565). */
+  personaId?: string | null;
+  /** Optional operation selector forwarded to track-aware resolvers (#6565). */
+  operation?: string;
   /** Merged under the call's own tags. */
   usageTags?: Record<string, string>;
 }
@@ -308,6 +314,13 @@ const TrackedAiHost = class extends SmrtClass {
     const client = await this.getAiClient(prompt.tier, {
       runTracking: true,
       promptKey: prompt.promptKey,
+      ...(prompt.projectId !== undefined
+        ? { projectId: prompt.projectId }
+        : {}),
+      ...(prompt.personaId !== undefined
+        ? { personaId: prompt.personaId }
+        : {}),
+      ...(prompt.operation ? { operation: prompt.operation } : {}),
       ...(prompt.latency ? { latency: prompt.latency } : {}),
       ...(prompt.minimumTier ? { minimumTier: prompt.minimumTier } : {}),
     });

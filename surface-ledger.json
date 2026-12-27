@@ -9058,5 +9058,15 @@
       "@happyvertical/smrter:SmrterDailyLog"
     ],
     "reason": "Persists published Training Studio v1 dataset revision metadata, inner and outer canonical SHA-256 digests, split counts, and needsCleanRebuild invalidation state when contributing sources are tombstoned."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:LearningTrack",
+    "issue": 6565,
+    "nearest": [
+      "@happyvertical/smrt-inference:InferenceOverride",
+      "@happyvertical/smrter:SmrterDatasetRevision"
+    ],
+    "reason": "Persists 1:N per-project learning track bindings (prompt-only, sft-lora, dpo-lora, decision-probe), explicit call selectors, Studio v1 candidate and held-out evaluation evidence, prior target rollback state, and canary watch configuration."
   }
 ]

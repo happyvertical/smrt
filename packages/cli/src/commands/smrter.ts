@@ -1,12 +1,12 @@
 /**
- * `smrt smrter logs`, `smrt smrter triage`, & `smrt smrter dataset` CLI
- * subcommands (#6562, #6563, #6564).
+ * `smrt smrter logs`, `smrt smrter triage`, `smrt smrter dataset`, &
+ * `smrt smrter tracks` CLI subcommands (#6562, #6563, #6564, #6565).
  *
  * Dynamically resolves `@happyvertical/smrter/server` at runtime so
  * `@happyvertical/smrt-cli` avoids a static workspace build cycle.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -176,6 +176,131 @@ interface SmrterTrainingStudioExporterLike {
   }>;
 }
 
+interface SmrterLearningTrackLike {
+  id?: string | null;
+  projectId: string;
+  trackKey: string;
+  recipe: 'prompt-only' | 'sft-lora' | 'dpo-lora' | 'decision-probe';
+  route: 'generation' | 'decision';
+  bindingRevision: number;
+  status: 'draft' | 'active' | 'canary' | 'rolled-back' | 'needs-clean-rebuild';
+  baseModelId: string;
+  baseDigest: string;
+  schemaFingerprint: string;
+  datasetRevisionId: string;
+  autoRollback: boolean;
+  needsCleanRebuild: boolean;
+  approvedBy: string;
+  approvedAt: string;
+  rollbackQuestionId: string;
+  revision: number;
+}
+
+interface SmrterLearningTrackServiceLike {
+  listTracks(
+    tenantId: string | null,
+    projectId: string,
+    options?: {
+      status?:
+        | 'draft'
+        | 'active'
+        | 'canary'
+        | 'rolled-back'
+        | 'needs-clean-rebuild'
+        | 'all';
+      route?: 'generation' | 'decision';
+      recipe?: 'prompt-only' | 'sft-lora' | 'dpo-lora' | 'decision-probe';
+      limit?: number;
+    },
+  ): Promise<SmrterLearningTrackLike[]>;
+  getTrack(
+    tenantId: string | null,
+    projectId: string,
+    trackKey: string,
+  ): Promise<SmrterLearningTrackLike | null>;
+  configureTrack(input: {
+    principal: unknown;
+    tenantId: string | null;
+    projectId: string;
+    trackKey: string;
+    recipe: 'prompt-only' | 'sft-lora' | 'dpo-lora' | 'decision-probe';
+    selector?: Record<string, unknown>;
+    datasetRevisionId?: string;
+    baseModelId?: string;
+    baseDigest?: string;
+    schemaFingerprint?: string;
+    autoRollback?: boolean;
+    watchConfig?: Record<string, unknown>;
+    expectedRevision?: number;
+  }): Promise<SmrterLearningTrackLike>;
+  promoteTrack(input: {
+    principal: unknown;
+    tenantId: string | null;
+    projectId: string;
+    trackKey: string;
+    target: Record<string, unknown>;
+    selector?: Record<string, unknown>;
+    datasetRevisionId?: string;
+    candidate?: unknown;
+    adapterBytes?: Uint8Array;
+    evaluation: unknown;
+    bareBaseEvaluation?: unknown;
+    baseModelId?: string;
+    baseDigest?: string;
+    schemaFingerprint?: string;
+    autoRollback?: boolean;
+    watchConfig?: Record<string, unknown>;
+    expectedRevision?: number;
+  }): Promise<SmrterLearningTrackLike>;
+  startCanary(input: {
+    principal: unknown;
+    tenantId: string | null;
+    projectId: string;
+    trackKey: string;
+    target: Record<string, unknown>;
+    selector?: Record<string, unknown>;
+    datasetRevisionId?: string;
+    candidate?: unknown;
+    adapterBytes?: Uint8Array;
+    evaluation: unknown;
+    bareBaseEvaluation?: unknown;
+    baseModelId?: string;
+    baseDigest?: string;
+    schemaFingerprint?: string;
+    autoRollback?: boolean;
+    watchConfig?: Record<string, unknown>;
+    expectedRevision?: number;
+  }): Promise<SmrterLearningTrackLike>;
+  rollbackTrack(input: {
+    principal: unknown;
+    tenantId: string | null;
+    projectId: string;
+    trackKey: string;
+    expectedRevision?: number;
+  }): Promise<{
+    track: SmrterLearningTrackLike;
+    rolledBack: boolean;
+    replay: boolean;
+  }>;
+}
+
+interface SmrterCanaryMonitorLike {
+  evaluateCanary(input: {
+    tenantId: string | null;
+    projectId: string;
+    trackKey: string;
+    promptKey?: string;
+    windowKey?: string;
+  }): Promise<{
+    status: string;
+    breached: boolean;
+    breaches: Array<{ kind: string; summary: string }>;
+    action: string;
+    track: SmrterLearningTrackLike;
+    replay: boolean;
+  }>;
+}
+
 interface SmrterServerModuleLike {
   DailyLogService: {
     create(options: {
@@ -197,7 +322,19 @@ interface SmrterServerModuleLike {
       db: DatabaseInterface;
     }): Promise<SmrterTrainingStudioExporterLike>;
   };
+  LearningTrackService: {
+    create(options: {
+      db: DatabaseInterface;
+    }): Promise<SmrterLearningTrackServiceLike>;
+  };
+  CanaryMonitor: {
+    create(
+      options: { db: DatabaseInterface },
+      monitorOptions?: { trackService?: SmrterLearningTrackServiceLike },
+    ): Promise<SmrterCanaryMonitorLike>;
+  };
   SMRTER_EVIDENCE_EXPORT_PERMISSION: string;
+  SMRTER_TRACKS_MANAGE_PERMISSION: string;
   smrterPrincipalFromPermissions(
     permissions: Iterable<string>,
     options?: { id?: string; tenantId?: string | null },
@@ -299,6 +436,77 @@ export interface SmrterDatasetCliOptions {
   limit?: string | number;
   json?: boolean;
   db?: DatabaseInterface;
+}
+
+export interface SmrterTracksCliOptions {
+  tenant?: string;
+  global?: boolean;
+  project?: string;
+  action?: string;
+  track?: string;
+  recipe?: string;
+  status?: string;
+  selector?: string;
+  target?: string;
+  candidate?: string;
+  adapter?: string;
+  evaluation?: string;
+  'bare-base-evaluation'?: string;
+  bareBaseEvaluation?: string;
+  'dataset-revision'?: string;
+  datasetRevision?: string;
+  'base-model'?: string;
+  baseModel?: string;
+  'base-digest'?: string;
+  baseDigest?: string;
+  'schema-fingerprint'?: string;
+  schemaFingerprint?: string;
+  watch?: string;
+  'auto-rollback'?: boolean;
+  autoRollback?: boolean;
+  'expected-revision'?: string | number;
+  expectedRevision?: string | number;
+  evaluate?: boolean;
+  prompt?: string;
+  window?: string;
+  principal?: string;
+  permissions?: string;
+  limit?: string | number;
+  json?: boolean;
+  db?: DatabaseInterface;
+}
+
+export function formatSmrterTracksSummary(
+  tracks: ReadonlyArray<SmrterLearningTrackLike>,
+): string {
+  if (tracks.length === 0) {
+    return 'No smrter learning tracks found for the requested scope.';
+  }
+  const lines: string[] = [];
+  for (const track of tracks) {
+    const basePart = track.baseModelId ? ` base=${track.baseModelId}` : '';
+    const autoRbPart = track.autoRollback ? ' autoRollback=true' : '';
+    const dirtyPart = track.needsCleanRebuild ? ' dirty=true' : '';
+    lines.push(
+      `[${track.trackKey}] project=${track.projectId} recipe=${track.recipe} route=${track.route} status=${track.status} bindingRev=${track.bindingRevision} rev=${track.revision}${basePart}${autoRbPart}${dirtyPart}`,
+    );
+  }
+  return lines.join('\n');
+}
+
+function readJsonOrFileOption(raw: string, flagName: string): unknown {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    throw new TypeError(`${flagName} requires a JSON string or file path.`);
+  }
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    return JSON.parse(trimmed);
+  }
+  const fullPath = resolve(process.cwd(), trimmed);
+  if (!existsSync(fullPath)) {
+    throw new Error(`File not found for ${flagName}: ${fullPath}`);
+  }
+  return readFileSync(fullPath, 'utf8');
 }
 
 export function formatSmrterDatasetRevisionsSummary(
@@ -991,6 +1199,471 @@ export const smrterCommands: Record<string, CLICommand> = {
 
         // Canonical Studio v1 compact UTF-8 JSON directly to stdout.
         console.log(exported.json);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(redactDatabaseUrlsInText(message));
+        process.exitCode = 1;
+      } finally {
+        if (ownsDb && db) {
+          await closeDatabaseConnection(db);
+        }
+      }
+    },
+  },
+
+  'smrter tracks': {
+    name: 'smrter tracks',
+    aliases: ['smrter:tracks'],
+    description:
+      'List, promote, canary, or roll back governed per-project learning tracks',
+    args: ['[action]', '[projectId]'],
+    options: {
+      tenant: {
+        type: 'string',
+        description: 'Tenant ID for tenant-scoped learning tracks',
+      },
+      global: {
+        type: 'boolean',
+        description: 'Use global structural scope (tenantId: null)',
+        default: false,
+      },
+      project: {
+        type: 'string',
+        description: 'Project ID (may also be passed as positional arg)',
+      },
+      track: {
+        type: 'string',
+        description:
+          'Learning track key (required for promote/canary/rollback)',
+      },
+      recipe: {
+        type: 'string',
+        description:
+          'Track recipe when creating/filtering: prompt-only, sft-lora, dpo-lora, or decision-probe',
+      },
+      status: {
+        type: 'string',
+        description:
+          'Status filter for list: draft, active, canary, rolled-back, needs-clean-rebuild, or all',
+      },
+      selector: {
+        type: 'string',
+        description: 'JSON selector object or path to JSON file',
+      },
+      target: {
+        type: 'string',
+        description:
+          'JSON target binding object or path to JSON file (required for promote/canary)',
+      },
+      candidate: {
+        type: 'string',
+        description:
+          'Training Studio v1 ModelCandidate JSON string or file path',
+      },
+      adapter: {
+        type: 'string',
+        description:
+          'Optional adapters.safetensors file path verified against candidate.adapter SHA-256',
+      },
+      evaluation: {
+        type: 'string',
+        description:
+          'Held-out evaluation report JSON string or file path (required for promote/canary)',
+      },
+      'bare-base-evaluation': {
+        type: 'string',
+        description:
+          'Bare-base held-out evaluation JSON string or file path (required on base/schema drift)',
+      },
+      'dataset-revision': {
+        type: 'string',
+        description: 'Linked SmrterDatasetRevision ID',
+      },
+      'base-model': {
+        type: 'string',
+        description: 'Base model ID (when promoting non-MLX recipes)',
+      },
+      'base-digest': {
+        type: 'string',
+        description:
+          'Base model SHA-256 digest (when promoting non-MLX recipes)',
+      },
+      'schema-fingerprint': {
+        type: 'string',
+        description: 'Target contract/output schema fingerprint',
+      },
+      watch: {
+        type: 'string',
+        description:
+          'JSON canary watch thresholds (minCalls, maxRepairRate, ...)',
+      },
+      'auto-rollback': {
+        type: 'boolean',
+        description:
+          'Opt into automatic atomic single-track rollback on canary breach',
+      },
+      'expected-revision': {
+        type: 'string',
+        description: 'Optional optimistic-concurrency revision guard',
+      },
+      evaluate: {
+        type: 'boolean',
+        description:
+          'Evaluate the active canary watch window via CanaryMonitor',
+        default: false,
+      },
+      prompt: {
+        type: 'string',
+        description: 'Prompt key override for --evaluate canary comparison',
+      },
+      window: {
+        type: 'string',
+        description: 'UTC calendar day window (YYYY-MM-DD) for canary alerts',
+      },
+      principal: {
+        type: 'string',
+        description: 'Operator principal ID recorded on approvals',
+      },
+      permissions: {
+        type: 'string',
+        description:
+          'Comma-separated permission slugs held by principal (defaults to smrter.tracks.manage for local CLI operator)',
+      },
+      limit: {
+        type: 'string',
+        description: 'Maximum tracks to list (default 50)',
+      },
+      json: {
+        type: 'boolean',
+        description: 'Output machine-readable JSON',
+        default: false,
+      },
+    },
+    handler: async (args: string[], rawOptions: unknown) => {
+      const options = (rawOptions ?? {}) as SmrterTracksCliOptions;
+      const firstArg = (args[0] ?? '').trim();
+      const secondArg = (args[1] ?? '').trim();
+      const knownActions = new Set(['list', 'promote', 'canary', 'rollback']);
+      const hasExplicitAction =
+        Boolean(secondArg) || knownActions.has(firstArg.toLowerCase());
+      const action = (
+        options.action?.trim() || (hasExplicitAction ? firstArg : 'list')
+      ).toLowerCase();
+
+      if (!knownActions.has(action)) {
+        console.error(
+          `Invalid tracks action "${action}". Expected "list", "promote", "canary", or "rollback".`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const positionalProject = hasExplicitAction ? secondArg : firstArg;
+      const projectId = (options.project ?? positionalProject).trim();
+
+      if (!options.global && !options.tenant?.trim()) {
+        console.error(
+          'Usage: smrt smrter tracks <list|promote|canary|rollback> <projectId> (--tenant <id> | --global) [--track <key>] [--json]',
+        );
+        process.exitCode = 2;
+        return;
+      }
+      if (options.global && options.tenant?.trim()) {
+        console.error('Cannot combine --tenant and --global.');
+        process.exitCode = 2;
+        return;
+      }
+      if (!projectId) {
+        console.error(
+          'Specify <projectId> (or --project <id>) for `smrt smrter tracks`.',
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const trackKey = (options.track ?? '').trim();
+      if (action !== 'list' && !trackKey) {
+        console.error(
+          `Specify --track <trackKey> for \`smrt smrter tracks ${action}\`.`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const tenantId = options.global ? null : (options.tenant?.trim() ?? null);
+      const principalId = (options.principal ?? 'cli-operator').trim();
+
+      let db: DatabaseInterface | undefined;
+      let ownsDb = false;
+
+      try {
+        const resolved = await resolveCliDatabase(options.db);
+        db = resolved.db;
+        ownsDb = resolved.ownsDb;
+
+        const mod = await loadSmrterServerModule();
+        const trackService = await mod.LearningTrackService.create({ db });
+
+        if (action === 'list') {
+          const parsedLimit = Number(options.limit ?? 50);
+          const limit = Number.isFinite(parsedLimit) ? parsedLimit : 50;
+          const tracks = await trackService.listTracks(tenantId, projectId, {
+            ...(options.status?.trim()
+              ? {
+                  status: options.status.trim() as
+                    | 'draft'
+                    | 'active'
+                    | 'canary'
+                    | 'rolled-back'
+                    | 'needs-clean-rebuild'
+                    | 'all',
+                }
+              : {}),
+            ...(options.recipe?.trim()
+              ? {
+                  recipe: options.recipe.trim() as
+                    | 'prompt-only'
+                    | 'sft-lora'
+                    | 'dpo-lora'
+                    | 'decision-probe',
+                }
+              : {}),
+            limit,
+          });
+
+          if (options.json) {
+            console.log(
+              JSON.stringify({ tenantId, projectId, tracks }, null, 2),
+            );
+            return;
+          }
+
+          console.log(`\nsmrter learning tracks (${resolved.displayDb})\n`);
+          console.log(formatSmrterTracksSummary(tracks));
+          return;
+        }
+
+        // Optional canary watch-window evaluation (`smrt smrter tracks canary <projectId> --track <k> --evaluate`).
+        if (action === 'canary' && options.evaluate) {
+          const monitor = await mod.CanaryMonitor.create(
+            { db },
+            { trackService },
+          );
+          const result = await monitor.evaluateCanary({
+            tenantId,
+            projectId,
+            trackKey,
+            ...(options.prompt?.trim()
+              ? { promptKey: options.prompt.trim() }
+              : {}),
+            ...(options.window?.trim()
+              ? { windowKey: options.window.trim() }
+              : {}),
+          });
+          if (options.json) {
+            console.log(JSON.stringify(result, null, 2));
+            return;
+          }
+          console.log(
+            `[canary:${trackKey}] status=${result.status} breached=${result.breached} action=${result.action} trackStatus=${result.track.status}`,
+          );
+          return;
+        }
+
+        const permissionSlugs =
+          options.permissions !== undefined
+            ? options.permissions
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : [mod.SMRTER_TRACKS_MANAGE_PERMISSION];
+
+        const principal = mod.smrterPrincipalFromPermissions(permissionSlugs, {
+          id: principalId,
+          tenantId,
+        });
+
+        const rawExpectedRev =
+          options['expected-revision'] ?? options.expectedRevision;
+        const expectedRevision =
+          rawExpectedRev !== undefined && String(rawExpectedRev).trim() !== ''
+            ? Number(rawExpectedRev)
+            : undefined;
+
+        if (action === 'rollback') {
+          const rolled = await trackService.rollbackTrack({
+            principal,
+            tenantId,
+            projectId,
+            trackKey,
+            ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+          });
+          if (options.json) {
+            console.log(JSON.stringify(rolled, null, 2));
+            return;
+          }
+          console.log(
+            `Rolled back track "${trackKey}" in project "${projectId}" (status=${rolled.track.status}, bindingRev=${rolled.track.bindingRevision}, replay=${rolled.replay})`,
+          );
+          return;
+        }
+
+        // `promote` or `canary`
+        if (!options.target?.trim()) {
+          console.error(
+            `Specify --target <json|file> for \`smrt smrter tracks ${action}\`.`,
+          );
+          process.exitCode = 2;
+          return;
+        }
+        if (!options.evaluation?.trim()) {
+          console.error(
+            `Specify --evaluation <json|file> for \`smrt smrter tracks ${action}\`.`,
+          );
+          process.exitCode = 2;
+          return;
+        }
+
+        const parsedTargetRaw = readJsonOrFileOption(
+          options.target,
+          '--target',
+        );
+        const parsedTarget = (
+          typeof parsedTargetRaw === 'string'
+            ? JSON.parse(parsedTargetRaw)
+            : parsedTargetRaw
+        ) as Record<string, unknown>;
+
+        const parsedSelector = options.selector?.trim()
+          ? ((typeof readJsonOrFileOption(options.selector, '--selector') ===
+            'string'
+              ? JSON.parse(
+                  readJsonOrFileOption(
+                    options.selector,
+                    '--selector',
+                  ) as string,
+                )
+              : readJsonOrFileOption(options.selector, '--selector')) as Record<
+              string,
+              unknown
+            >)
+          : undefined;
+
+        const parsedWatch = options.watch?.trim()
+          ? ((typeof readJsonOrFileOption(options.watch, '--watch') === 'string'
+              ? JSON.parse(
+                  readJsonOrFileOption(options.watch, '--watch') as string,
+                )
+              : readJsonOrFileOption(options.watch, '--watch')) as Record<
+              string,
+              unknown
+            >)
+          : undefined;
+
+        const candidate = options.candidate?.trim()
+          ? readJsonOrFileOption(options.candidate, '--candidate')
+          : undefined;
+        const adapterBytes = options.adapter?.trim()
+          ? new Uint8Array(
+              readFileSync(resolve(process.cwd(), options.adapter.trim())),
+            )
+          : undefined;
+        const evaluation = readJsonOrFileOption(
+          options.evaluation,
+          '--evaluation',
+        );
+        const rawBareBase =
+          options['bare-base-evaluation'] ?? options.bareBaseEvaluation;
+        const bareBaseParsed = rawBareBase?.trim()
+          ? readJsonOrFileOption(rawBareBase, '--bare-base-evaluation')
+          : undefined;
+        const bareBaseEvaluation =
+          typeof bareBaseParsed === 'string'
+            ? JSON.parse(bareBaseParsed)
+            : bareBaseParsed;
+
+        const datasetRevisionId = (
+          options['dataset-revision'] ??
+          options.datasetRevision ??
+          ''
+        ).trim();
+        const baseModelId = (
+          options['base-model'] ??
+          options.baseModel ??
+          ''
+        ).trim();
+        const baseDigest = (
+          options['base-digest'] ??
+          options.baseDigest ??
+          ''
+        ).trim();
+        const schemaFingerprint = (
+          options['schema-fingerprint'] ??
+          options.schemaFingerprint ??
+          ''
+        ).trim();
+        const autoRollback = options['auto-rollback'] ?? options.autoRollback;
+
+        // If the track does not exist yet and `--recipe` was provided, create it as draft first.
+        const existingTrack = await trackService.getTrack(
+          tenantId,
+          projectId,
+          trackKey,
+        );
+        if (!existingTrack && options.recipe?.trim()) {
+          await trackService.configureTrack({
+            principal,
+            tenantId,
+            projectId,
+            trackKey,
+            recipe: options.recipe.trim() as
+              | 'prompt-only'
+              | 'sft-lora'
+              | 'dpo-lora'
+              | 'decision-probe',
+            ...(parsedSelector ? { selector: parsedSelector } : {}),
+            ...(datasetRevisionId ? { datasetRevisionId } : {}),
+            ...(baseModelId ? { baseModelId } : {}),
+            ...(baseDigest ? { baseDigest } : {}),
+            ...(schemaFingerprint ? { schemaFingerprint } : {}),
+            ...(autoRollback !== undefined ? { autoRollback } : {}),
+            ...(parsedWatch ? { watchConfig: parsedWatch } : {}),
+          });
+        }
+
+        const promotionPayload = {
+          principal,
+          tenantId,
+          projectId,
+          trackKey,
+          target: parsedTarget,
+          ...(parsedSelector ? { selector: parsedSelector } : {}),
+          ...(datasetRevisionId ? { datasetRevisionId } : {}),
+          ...(candidate !== undefined ? { candidate } : {}),
+          ...(adapterBytes ? { adapterBytes } : {}),
+          evaluation,
+          ...(bareBaseEvaluation !== undefined ? { bareBaseEvaluation } : {}),
+          ...(baseModelId ? { baseModelId } : {}),
+          ...(baseDigest ? { baseDigest } : {}),
+          ...(schemaFingerprint ? { schemaFingerprint } : {}),
+          ...(autoRollback !== undefined ? { autoRollback } : {}),
+          ...(parsedWatch ? { watchConfig: parsedWatch } : {}),
+          ...(expectedRevision !== undefined ? { expectedRevision } : {}),
+        };
+
+        const updated =
+          action === 'canary'
+            ? await trackService.startCanary(promotionPayload)
+            : await trackService.promoteTrack(promotionPayload);
+
+        if (options.json) {
+          console.log(JSON.stringify({ track: updated }, null, 2));
+          return;
+        }
+
+        console.log(
+          `${action === 'canary' ? 'Started canary on' : 'Promoted'} track "${updated.trackKey}" in project "${updated.projectId}" (status=${updated.status}, bindingRev=${updated.bindingRevision}, rev=${updated.revision})`,
+        );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(redactDatabaseUrlsInText(message));

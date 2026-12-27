@@ -57,6 +57,10 @@ import {
   assertTenantReadAllowed,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
+import {
+  LearningTrackCollection,
+  SMRTER_LEARNING_TRACK_SOURCE_TYPE,
+} from '../models/LearningTrack.js';
 import { SmrterCuratedCaseCollection } from '../models/SmrterCuratedCase.js';
 import {
   type SmrterDailyLog,
@@ -201,6 +205,7 @@ interface DailyLogCollections {
   triageItems: SmrterTriageItemCollection;
   curatedCases: SmrterCuratedCaseCollection;
   datasetRevisions: SmrterDatasetRevisionCollection;
+  learningTracks: LearningTrackCollection;
   projects: ProjectCollection;
   outcomes: ProjectTaskOutcomeCollection;
   questions: ProjectQuestionCollection;
@@ -248,6 +253,7 @@ export class DailyLogService {
         triageItems: await SmrterTriageItemCollection.create(shared),
         curatedCases: await SmrterCuratedCaseCollection.create(shared),
         datasetRevisions: await SmrterDatasetRevisionCollection.create(shared),
+        learningTracks: await LearningTrackCollection.create(shared),
         projects: await ProjectCollection.create(shared),
         outcomes: await ProjectTaskOutcomeCollection.create(shared),
         questions: await ProjectQuestionCollection.create(shared),
@@ -1269,6 +1275,22 @@ export class DailyLogService {
         permitted: true,
         currentRevision: triageItem.revision,
         summary: triageItem.summary,
+      };
+    }
+
+    if (reference.sourceType === SMRTER_LEARNING_TRACK_SOURCE_TYPE) {
+      const track = await this.collections.learningTracks.findByIdInTenant(
+        tenantId,
+        reference.sourceId,
+      );
+      if (!track || track.projectId !== projectId) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: track.revision,
+        summary: `LearningTrack ${track.trackKey} (${track.recipe}, status=${track.status}, r${track.bindingRevision})`,
       };
     }
 

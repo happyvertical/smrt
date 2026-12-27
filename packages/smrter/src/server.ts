@@ -14,6 +14,24 @@ import './prompts.js';
 import { ensureSmrterPermissionsRegistered } from './permissions.js';
 
 export {
+  type CanaryWatchConfig,
+  type HeldOutEvaluationEvidence,
+  LEARNING_TRACK_RECIPES,
+  LEARNING_TRACK_ROUTES,
+  LEARNING_TRACK_STATUSES,
+  LearningTrack,
+  LearningTrackCollection,
+  type LearningTrackOptions,
+  type LearningTrackRecipe,
+  type LearningTrackRoute,
+  type LearningTrackSelector,
+  type LearningTrackStatus,
+  type LearningTrackTarget,
+  type ListLearningTracksOptions,
+  SMRTER_LEARNING_TRACK_SOURCE_TYPE,
+  type StudioModelCandidate,
+} from './models/LearningTrack.js';
+export {
   type ListCuratedCasesOptions,
   MAX_CURATED_CASE_LINEAGE_REFS,
   SMRTER_CURATED_CASE_SOURCE_TYPE,
@@ -28,6 +46,7 @@ export {
 export {
   SMRTER_DAILY_LOG_STATUSES,
   SmrterDailyLog,
+  type SmrterDailyLogCanaryAlert,
   SmrterDailyLogCollection,
   type SmrterDailyLogEvidenceMetrics,
   type SmrterDailyLogMetrics,
@@ -86,6 +105,33 @@ export {
 } from './permissions.js';
 export { smrterDailyLogNarrativePrompt } from './prompts.js';
 export {
+  type ArtifactRejectionCode,
+  ArtifactVerificationError,
+  ArtifactVerifier,
+  type BareBaseEvaluationReport,
+  type HeldOutEvaluationReport,
+  MAX_HELD_OUT_EVALUATION_BYTES,
+  MAX_STUDIO_ADAPTER_BYTES,
+  MAX_STUDIO_CANDIDATE_REPORT_BYTES,
+  parseStudioModelCandidate,
+  type VerifiedTrackPromotion,
+  type VerifyTrackPromotionInput,
+  verifyHeldOutEvaluation,
+} from './services/artifact-verifier.js';
+export {
+  CANARY_ROLLBACK_CONTEXT_MARKER,
+  CANARY_ROLLBACK_QUESTION_OPTIONS,
+  type CanaryBreachDetail,
+  type CanaryBreachKind,
+  CanaryMonitor,
+  type CanaryMonitorOptions,
+  DEFAULT_CANARY_MIN_CALLS,
+  type EvaluateCanaryAction,
+  type EvaluateCanaryInput,
+  type EvaluateCanaryResult,
+  type EvaluateCanaryStatus,
+} from './services/canary-monitor.js';
+export {
   DailyLogService,
   type DailyLogServiceOptions,
   type DailyWindowBounds,
@@ -123,6 +169,24 @@ export {
   type TombstoneSourceInput,
   type TombstoneSourceResult,
 } from './services/evidence-engine.js';
+export {
+  type ConfigureLearningTrackInput,
+  type CreateDecisionTrackResolverOptions,
+  invalidateTracksForDirtyRevisionsOnCollection,
+  LEARNING_TRACK_AMBIGUOUS_CODE,
+  LearningTrackAmbiguityError,
+  LearningTrackConflictError,
+  LearningTrackNotFoundError,
+  LearningTrackService,
+  type LearningTrackServiceOptions,
+  type PromoteLearningTrackInput,
+  type ResetCleanRebuildInput,
+  type RollbackLearningTrackInput,
+  type RollbackLearningTrackResult,
+  type StartCanaryTrackInput,
+  type StructuralTrackBindingCandidate,
+  type StructuralTrackLookupRequest,
+} from './services/learning-track-service.js';
 export {
   QUICK_CHECK_CONTEXT_MARKER,
   QUICK_CHECK_EVALUATION_METRIC,

@@ -54,6 +54,10 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import {
+  type LearningTrack,
+  LearningTrackCollection,
+} from '../models/LearningTrack.js';
+import {
   type ListCuratedCasesOptions,
   SMRTER_CURATED_CASE_SOURCE_TYPE,
   SMRTER_VERIFICATION_KINDS,
@@ -299,6 +303,8 @@ export interface TombstoneSourceResult {
   tombstonedCaseIds: string[];
   dirtyRevisions: SmrterDatasetRevision[];
   dirtyRevisionIds: string[];
+  dirtyTracks?: LearningTrack[];
+  dirtyTrackIds?: string[];
 }
 
 /** Options when nominating from a confirmed {@link FactSupersessionEvent}. */
@@ -421,6 +427,7 @@ export interface ProjectEvidenceSummary {
 interface EvidenceCollections {
   cases: SmrterCuratedCaseCollection;
   revisions: SmrterDatasetRevisionCollection;
+  tracks: LearningTrackCollection;
   watermarks: SmrterWatermarkCollection;
   feedback: FeedbackCollection;
 }
@@ -680,6 +687,7 @@ export class EvidenceEngine {
       {
         cases,
         revisions: await SmrterDatasetRevisionCollection.create(shared),
+        tracks: await LearningTrackCollection.create(shared),
         watermarks: await SmrterWatermarkCollection.create(shared),
         feedback: await FeedbackCollection.create(shared),
       },
@@ -2045,6 +2053,9 @@ export class EvidenceEngine {
       });
     }
 
+    const dirtyTracks: LearningTrack[] = [];
+    const dirtyTrackIds: string[] = [];
+
     if (dirtyRevisions.length > 0) {
       const event: DirtyDatasetRevisionsEvent = {
         tenantId,
@@ -2055,6 +2066,49 @@ export class EvidenceEngine {
         dirtyRevisions,
         reason,
       };
+
+      // Directly mark descendant LearningTracks on this database needsCleanRebuild = true
+      // before firing external sinks so invalidation holds even if no LearningTrackService
+      // instance is currently mounted in-process (#6565).
+      const dirtyIdSet = new Set(dirtyRevisionIds);
+      const dirtyDigestSet = new Set<string>();
+      const dirtyProjectTrackSet = new Set<string>();
+      for (const rev of dirtyRevisions) {
+        if (rev.digest) dirtyDigestSet.add(rev.digest);
+        if (rev.outerDigest) dirtyDigestSet.add(rev.outerDigest);
+        if (rev.projectId && rev.trackKey) {
+          dirtyProjectTrackSet.add(`${rev.projectId}\u0000${rev.trackKey}`);
+        }
+      }
+      const allTracks = await this.collections.tracks.listAllInTenant(tenantId);
+      await inOptionalTenant(tenantId, async () => {
+        for (const track of allTracks) {
+          const candDigest = track.getQualifiedCandidate()?.dataset.digest;
+          const evalDigest = track.getEvaluationEvidence()?.datasetDigest;
+          const matchesRev =
+            Boolean(track.datasetRevisionId) &&
+            dirtyIdSet.has(track.datasetRevisionId);
+          const matchesDigest =
+            (Boolean(candDigest) && dirtyDigestSet.has(candDigest!)) ||
+            (Boolean(evalDigest) && dirtyDigestSet.has(evalDigest!));
+          const matchesTrack = dirtyProjectTrackSet.has(
+            `${track.projectId}\u0000${track.trackKey}`,
+          );
+          if (!matchesRev && !matchesDigest && !matchesTrack) continue;
+          if (
+            !track.needsCleanRebuild ||
+            track.status !== 'needs-clean-rebuild'
+          ) {
+            track.needsCleanRebuild = true;
+            track.status = 'needs-clean-rebuild';
+            track.revision += 1;
+            await track.save();
+          }
+          dirtyTracks.push(track);
+          if (track.id) dirtyTrackIds.push(String(track.id));
+        }
+      });
+
       const sinks: DirtyDatasetRevisionSink[] = [
         ...(this.options.onDirtyDatasetRevisions
           ? [this.options.onDirtyDatasetRevisions]
@@ -2075,6 +2129,8 @@ export class EvidenceEngine {
       tombstonedCaseIds: [...tombstonedCaseIds],
       dirtyRevisions,
       dirtyRevisionIds,
+      dirtyTracks,
+      dirtyTrackIds,
     };
   }
 

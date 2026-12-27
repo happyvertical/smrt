@@ -241,11 +241,18 @@ export type {
   DecisionQuestion,
   DecisionRequest,
   DecisionResult,
+  DecisionTrackBinding,
+  DecisionTrackRequest,
+  DecisionTrackResolver,
   DecisionValue,
   EvaluateOptions,
   EvaluationResult,
 } from './decisions';
-export { executeDecision } from './decisions';
+export {
+  executeDecision,
+  getDecisionTrackResolver,
+  setDecisionTrackResolver,
+} from './decisions';
 export {
   applyPendingDecoratorRegistrations,
   type CompatibleMethodDecorator,

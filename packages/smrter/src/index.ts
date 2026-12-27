@@ -16,6 +16,24 @@ import './prompts.js';
 import { ensureSmrterPermissionsRegistered } from './permissions.js';
 
 export {
+  type CanaryWatchConfig,
+  type HeldOutEvaluationEvidence,
+  LEARNING_TRACK_RECIPES,
+  LEARNING_TRACK_ROUTES,
+  LEARNING_TRACK_STATUSES,
+  LearningTrack,
+  LearningTrackCollection,
+  type LearningTrackOptions,
+  type LearningTrackRecipe,
+  type LearningTrackRoute,
+  type LearningTrackSelector,
+  type LearningTrackStatus,
+  type LearningTrackTarget,
+  type ListLearningTracksOptions,
+  SMRTER_LEARNING_TRACK_SOURCE_TYPE,
+  type StudioModelCandidate,
+} from './models/LearningTrack.js';
+export {
   type ListCuratedCasesOptions,
   MAX_CURATED_CASE_LINEAGE_REFS,
   SMRTER_CURATED_CASE_SOURCE_TYPE,
@@ -30,6 +48,7 @@ export {
 export {
   SMRTER_DAILY_LOG_STATUSES,
   SmrterDailyLog,
+  type SmrterDailyLogCanaryAlert,
   SmrterDailyLogCollection,
   type SmrterDailyLogEvidenceMetrics,
   type SmrterDailyLogMetrics,

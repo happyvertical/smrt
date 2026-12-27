@@ -1,5 +1,35 @@
 /** Stock field-policy labels for known npm/class/field identities. Pure data; wire names stay unchanged. */
 export const fieldEnglishMessages: Readonly<Record<string, string>> = {
+  'smrter.fields.LearningTrack.approvedAt.label': 'Approved At',
+  'smrter.fields.LearningTrack.approvedBy.label': 'Approved By',
+  'smrter.fields.LearningTrack.autoRollback.label': 'Auto Rollback',
+  'smrter.fields.LearningTrack.baseDigest.label': 'Base Digest',
+  'smrter.fields.LearningTrack.baseModelId.label': 'Base Model Id',
+  'smrter.fields.LearningTrack.bindingRevision.label': 'Binding Revision',
+  'smrter.fields.LearningTrack.canaryStartedAt.label': 'Canary Started At',
+  'smrter.fields.LearningTrack.datasetRevisionId.label': 'Dataset Revision Id',
+  'smrter.fields.LearningTrack.evaluationEvidenceJson.label':
+    'Evaluation Evidence Json',
+  'smrter.fields.LearningTrack.minSamples.label': 'Min Samples',
+  'smrter.fields.LearningTrack.needsCleanRebuild.label': 'Needs Clean Rebuild',
+  'smrter.fields.LearningTrack.previousTargetJson.label':
+    'Previous Target Json',
+  'smrter.fields.LearningTrack.projectId.label': 'Project Id',
+  'smrter.fields.LearningTrack.qualifiedCandidateJson.label':
+    'Qualified Candidate Json',
+  'smrter.fields.LearningTrack.recipe.label': 'Recipe',
+  'smrter.fields.LearningTrack.rehearsalMixRatio.label': 'Rehearsal Mix Ratio',
+  'smrter.fields.LearningTrack.revision.label': 'Revision',
+  'smrter.fields.LearningTrack.rollbackQuestionId.label':
+    'Rollback Question Id',
+  'smrter.fields.LearningTrack.route.label': 'Route',
+  'smrter.fields.LearningTrack.rubricDigest.label': 'Rubric Digest',
+  'smrter.fields.LearningTrack.schemaFingerprint.label': 'Schema Fingerprint',
+  'smrter.fields.LearningTrack.selectorJson.label': 'Selector Json',
+  'smrter.fields.LearningTrack.status.label': 'Status',
+  'smrter.fields.LearningTrack.targetJson.label': 'Target Json',
+  'smrter.fields.LearningTrack.trackKey.label': 'Track Key',
+  'smrter.fields.LearningTrack.watchConfigJson.label': 'Watch Config Json',
   'smrter.fields.SmrterCuratedCase.chosenOutput.label': 'Chosen Output',
   'smrter.fields.SmrterCuratedCase.clusterHash.label': 'Cluster Hash',
   'smrter.fields.SmrterCuratedCase.fixtureId.label': 'Fixture Id',

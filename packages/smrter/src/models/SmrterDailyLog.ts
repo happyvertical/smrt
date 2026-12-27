@@ -40,6 +40,22 @@ export interface SmrterDailyLogEvidenceMetrics {
   revisionsNeedingRebuild: number;
 }
 
+/** Structured canary watch-window alert or auto-rollback incident entry (#6565). */
+export interface SmrterDailyLogCanaryAlert {
+  /** Breaching track key. */
+  trackKey: string;
+  /** Breaching canary binding revision. */
+  bindingRevision: number;
+  /** Alert handling mode (`'alert-only'` when `autoRollback: false`, `'auto-rollback'` when `true`). */
+  mode: 'alert-only' | 'auto-rollback';
+  /** UTC ISO-8601 timestamp when the breach was detected. */
+  occurredAt: string;
+  /** Human-readable breach summaries. */
+  breaches: string[];
+  /** Linked urgent rollback `ProjectQuestion` ID when `mode === 'alert-only'`. */
+  questionId?: string;
+}
+
 export interface SmrterDailyLogMetrics {
   promptBuckets?: Record<string, number>;
   modelBuckets?: Record<string, number>;
@@ -49,6 +65,7 @@ export interface SmrterDailyLogMetrics {
   compactedBytesSaved?: number;
   triageCounts?: SmrterDailyLogTriageMetrics;
   evidenceCounts?: SmrterDailyLogEvidenceMetrics;
+  canaryAlerts?: SmrterDailyLogCanaryAlert[];
 }
 
 export interface SmrterDailyLogOptions extends SmrtObjectOptions {

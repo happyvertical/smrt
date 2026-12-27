@@ -1,5 +1,18 @@
 /** Spanish enum option captions for stock model fields. */
 export const enumSpanishMessages = {
+  'smrter.fields.LearningTrack.recipe.values.decision-probe.label':
+    'Sonda de decisión',
+  'smrter.fields.LearningTrack.recipe.values.dpo-lora.label': 'LoRA DPO',
+  'smrter.fields.LearningTrack.recipe.values.prompt-only.label': 'Solo prompt',
+  'smrter.fields.LearningTrack.recipe.values.sft-lora.label': 'LoRA SFT',
+  'smrter.fields.LearningTrack.route.values.decision.label': 'Decisión',
+  'smrter.fields.LearningTrack.route.values.generation.label': 'Generación',
+  'smrter.fields.LearningTrack.status.values.active.label': 'Activo',
+  'smrter.fields.LearningTrack.status.values.canary.label': 'Canario',
+  'smrter.fields.LearningTrack.status.values.draft.label': 'Borrador',
+  'smrter.fields.LearningTrack.status.values.needs-clean-rebuild.label':
+    'Requiere reconstrucción limpia',
+  'smrter.fields.LearningTrack.status.values.rolled-back.label': 'Revertido',
   'smrter.fields.SmrterCuratedCase.split.values.development.label':
     'Desarrollo',
   'smrter.fields.SmrterCuratedCase.split.values.test.label': 'Prueba',
