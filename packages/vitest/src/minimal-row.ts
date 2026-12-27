@@ -438,7 +438,7 @@ async function loadConstructor(model: string): Promise<void> {
     const workspace = join(
       root,
       '..',
-      found.packageName.replace('@happyvertical/smrt-', ''),
+      found.packageName.replace(/^@happyvertical\/(?:smrt-)?/, ''),
     );
     if (existsSync(join(workspace, 'package.json'))) root = workspace;
   }

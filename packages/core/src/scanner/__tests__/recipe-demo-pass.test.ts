@@ -37,7 +37,7 @@ describe('generated browser capability table', () => {
     for (const [name, capability] of Object.entries(
       PACKAGE_BROWSER_CAPABILITY,
     )) {
-      expect(name).toMatch(/^@happyvertical\/smrt-/);
+      expect(name).toMatch(/^@happyvertical\/(?:smrt-|smrter$)/);
       expect(['browser-safe', 'server-only']).toContain(capability.status);
       if (capability.status === 'browser-safe') {
         expect(capability.issues).toBeUndefined();
