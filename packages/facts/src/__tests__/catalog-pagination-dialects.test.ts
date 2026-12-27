@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
   EmbeddingProvider,
@@ -482,7 +483,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
                 ).mockReturnValue('after-list-test');
                 if (path === 'semantic')
                   for (const row of rows)
-                    await EmbeddingStorage.upsert(collection.systemDb, {
+                    await EmbeddingStorage.upsert(collection.db, {
                       objectClass: Model.name,
                       objectId: row.id!,
                       fieldName: 'textRefined',
@@ -616,6 +617,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
             status: 'active',
             domain: 'allowed',
           });
+          assert(typeof owned.id === 'string');
           const global = await special.create({
             textRefined: 'K global',
             status: 'active',
@@ -768,7 +770,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           'catalog-policy-test',
         );
         for (const row of [owned, global, denied]) {
-          await EmbeddingStorage.upsert(facts.systemDb, {
+          await EmbeddingStorage.upsert(facts.db, {
             objectClass: 'Fact',
             objectId: row.id as string,
             fieldName: 'textRefined',
@@ -877,7 +879,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
         vi.spyOn(EmbeddingProvider.prototype, 'getModelName').mockReturnValue(
           'provider-origin-test',
         );
-        await EmbeddingStorage.upsert(facts.systemDb, {
+        await EmbeddingStorage.upsert(facts.db, {
           objectClass: 'Fact',
           objectId: fact.id!,
           fieldName: 'textRefined',
@@ -1272,6 +1274,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           status: 'active',
           confidence: 0.1,
         });
+        assert(typeof root.id === 'string');
         const leaf = await facts.create({
           tenantId: tenantA,
           previousFactId: root.id,
@@ -1337,6 +1340,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           textRefined: 'root',
           status: 'active',
         });
+        assert(typeof root.id === 'string');
         const older = await facts.create({
           textRefined: 'older',
           status: 'pending',
@@ -1374,6 +1378,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           textRefined: 'cycle root',
           status: 'active',
         });
+        assert(typeof root.id === 'string');
         const leaf = await facts.create({
           textRefined: 'cycle leaf',
           status: 'active',
@@ -1407,6 +1412,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           textRefined: 'special root',
           status: 'active',
         });
+        assert(typeof root.id === 'string');
         const other = await facts.create({
           tenantId: tenant,
           textRefined: 'base successor',
@@ -1461,6 +1467,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           status: 'active',
           confidence: 0.1,
         });
+        assert(typeof root.id === 'string');
         const global = await special.create({
           textRefined: 'Café global',
           status: 'active',
@@ -1529,6 +1536,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           textRefined: '300K root',
           status: 'active',
         });
+        assert(typeof root.id === 'string');
         const leaf = await special.create({
           textRefined: 'old successor',
           status: 'pending',
@@ -1570,7 +1578,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
             status: index === 0 ? 'pending' : 'active',
           });
           ranked.push(fact);
-          await EmbeddingStorage.upsert(special.systemDb, {
+          await EmbeddingStorage.upsert(special.db, {
             objectClass: 'CatalogSpecialFact',
             objectId: fact.id!,
             fieldName: 'textRefined',
@@ -1585,7 +1593,7 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           textRefined: 'foreign',
           status: 'active',
         });
-        await EmbeddingStorage.upsert(special.systemDb, {
+        await EmbeddingStorage.upsert(special.db, {
           objectClass: 'CatalogSpecialFact',
           objectId: foreign.id!,
           fieldName: 'textRefined',
