@@ -6,6 +6,7 @@ import {
   type WorkbookDecisions,
   type WorkbookMappedValue,
   NATIVE_WORKBOOK_MAX_BYTES,
+  workbookNameKey,
 } from '@happyvertical/smrt-template-sveltekit/host/workbook';
 import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { error, fail, redirect } from '@sveltejs/kit';
@@ -490,7 +491,12 @@ function readAnswers(fields: FormData): WorkbookDecisions {
   for (const [key, value] of fields) {
     if (typeof value !== 'string' || !value) continue;
     if (key.startsWith('answer.product.')) products[key.slice('answer.product.'.length)] = value;
-    if (key.startsWith('answer.location.')) locations[key.slice('answer.location.'.length)] = value;
+    if (key.startsWith('answer.location.')) {
+      const name = key.slice('answer.location.'.length);
+      // The new answer is for the place, however an earlier answer wrote its name.
+      for (const other of Object.keys(locations)) if (workbookNameKey(other) === workbookNameKey(name)) delete locations[other];
+      locations[name] = value;
+    }
   }
   const choice = fields.get('answer.repeats');
   const repeats = choice === 'add' ? 'all' as const

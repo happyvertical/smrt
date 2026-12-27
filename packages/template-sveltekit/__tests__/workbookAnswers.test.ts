@@ -362,37 +362,45 @@ it('uses every answer about a place or asks again', () => {
                   : 'waits without showing a question';
               for (const { row, location } of preview.opening) {
                 const name = rows[row - 2].location ?? '';
-                // An answer is for the place, however the rows left write it.
-                const given =
-                  answers[name] ??
-                  Object.entries(answers).find(
-                    ([key]) => normalized(key) === normalized(name),
-                  )?.[1];
-                if (given === undefined) continue;
+                // Answers are for the place, however the rows left write it.
+                const given = Object.entries(answers).flatMap(([key, value]) =>
+                  normalized(key) === normalized(name) ? [value] : [],
+                );
+                if (!given.length) continue;
                 const place = locations.find((entry) => entry.name === location);
-                const used =
-                  given === 'new'
-                    ? !place && normalized(location) === normalized(name)
-                    : `location:${place?.id}` === given;
                 const question = shown.get(normalized(name));
-                if (!used && !question)
-                  reason ??= `${name}: ${given} is dropped, and used ${location}`;
-                if (
-                  question &&
-                  !question.answer &&
-                  !(given === 'new' && normalized(name) === 'shop') &&
-                  given !== 'location:gone' &&
-                  !Object.values(answers).some((value) => value !== given)
-                )
-                  reason ??= `${name}: asked again, but ${given} can be used`;
-                if (
-                  !question?.answer &&
-                  !open &&
-                  !Object.values(preview.decisions?.locations ?? {}).includes(
-                    given,
+                if (question && !question.answer) {
+                  // Two answers for one place, a place that is gone, and a
+                  // second place with the name of one in the app.
+                  const [only] = given;
+                  if (
+                    new Set(given).size === 1 &&
+                    only !== 'location:gone' &&
+                    !(only === 'new' && normalized(name) === 'shop')
                   )
-                )
-                  reason ??= `${name}: the review does not name ${given}`;
+                    reason ??= `${name}: asked again, but ${only} can be used`;
+                  const offered = question.options.map(({ value }) => value);
+                  for (const value of given)
+                    if (/l\d$/.test(value) && !offered.includes(value))
+                      reason ??= `${name}: asked again without ${value}`;
+                  continue;
+                }
+                for (const value of given) {
+                  const used =
+                    value === 'new'
+                      ? !place && normalized(location) === normalized(name)
+                      : `location:${place?.id}` === value;
+                  if (!used)
+                    reason ??= `${name}: ${value} is dropped, and used ${location}`;
+                  const recorded = Object.entries(
+                    preview.decisions?.locations ?? {},
+                  ).some(
+                    ([key, saved]) =>
+                      normalized(key) === normalized(name) && saved === value,
+                  );
+                  if (!recorded)
+                    reason ??= `${name}: the review does not name ${value}`;
+                }
               }
               run(reason, () => ({ rows, answers, answer }));
             }

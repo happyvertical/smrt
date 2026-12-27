@@ -932,6 +932,38 @@ describe('answers and codes that must not be lost', () => {
       }
   });
 
+  it('asks again when one place has two different answers', async () => {
+    const app = new App();
+    app.apply(
+      await read({
+        stock: [
+          stockHead,
+          ['K1', 'Eggs', 'each', 12, 'Shop'],
+          ['K2', 'Tea', 'each', 3, 'Back room'],
+        ],
+      }),
+    );
+    const [first, second] = app.records.locations.map(
+      ({ id }) => `location:${id}`,
+    );
+    const { pending, questions } = app.match(
+      await read({
+        stock: [
+          stockHead,
+          ['K1', 'Eggs', 'each', 5, 'Main store'],
+          ['K2', 'Tea', 'each', 5, 'main store'],
+        ],
+      }),
+      { locations: { 'Main store': first, 'main store': second } },
+    );
+    expect(pending).toBe(true);
+    expect(questions.locations).toHaveLength(1);
+    expect(questions.locations[0].answer).toBeUndefined();
+    expect(
+      questions.locations[0].options.map(({ value }) => value).sort(),
+    ).toEqual([first, second].sort());
+  });
+
   it('asks again when a place that was new is in the app now', async () => {
     const app = new App();
     app.apply(

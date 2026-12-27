@@ -538,19 +538,20 @@ export function matchWorkbook(
       }
     // As for products: an answer is used, or its question is shown again.
     // The answer can be for a spelling whose rows are left out now.
-    const given = Object.entries(decisions.locations ?? {}).flatMap(
-      ([entry, value]) => (normalized(entry) === key ? [value] : []),
+    const given = new Set(
+      Object.entries(decisions.locations ?? {}).flatMap(([entry, value]) =>
+        normalized(entry) === key ? [value] : [],
+      ),
     );
-    const own = decisions.locations?.[name] ?? given[0];
+    // Two different answers for one place are no answer.
+    const own = given.size === 1 ? [...given][0] : undefined;
     const chosen = active.find(({ id }) => own === `location:${id}`);
     // A second place with the name of a place in the app cannot be added.
     const answer = chosen || (own === 'new' && !match) ? own : undefined;
     const expected = match ?? (held.size ? undefined : 'new');
     const settled =
       expected !== undefined &&
-      given.every(
-        (value) => value === (match ? `location:${match.id}` : 'new'),
-      );
+      (!given.size || own === (match ? `location:${match.id}` : 'new'));
     if (answer) used.locations[name] = answer;
     if (!settled) {
       const named = products.size
@@ -559,7 +560,9 @@ export function matchWorkbook(
       const ids = new Set([
         ...(match ? [match.id] : []),
         ...held,
-        ...(chosen ? [chosen.id] : []),
+        ...active.flatMap(({ id }) =>
+          given.has(`location:${id}`) ? [id] : [],
+        ),
       ]);
       locations.push({
         name,

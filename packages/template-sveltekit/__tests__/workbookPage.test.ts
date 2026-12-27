@@ -87,6 +87,13 @@ it('uses one answer for all products only for the questions it was given to', as
   expect(JSON.parse(shown.values.answers)).toEqual(checked);
 });
 
+it('replaces an earlier answer for the same place in another spelling', async () => {
+  workbookImport.preview.mockResolvedValue({ preview, digest: 'one', canSave: true, ready: true, allowed: true, missing: [] });
+  const answers = JSON.stringify({ locations: { 'Main store': 'location:l1', Shop: 'new' } });
+  await actions.preview(event({ ...columns, answers, 'answer.location.main  store': 'location:l2' }));
+  expect(workbookImport.preview.mock.lastCall?.[0].decisions).toEqual({ locations: { Shop: 'new', 'main  store': 'location:l2' } });
+});
+
 it('says which repeated sales an answer is about', async () => {
   workbookImport.preview.mockResolvedValue({ preview, digest: 'one', canSave: true, ready: true, allowed: true, missing: [] });
   const shown = await actions.preview(event({ ...columns, 'answer.repeats': 'leave', 'answer.repeatsFor': 'f1' })) as Record<string, any>;

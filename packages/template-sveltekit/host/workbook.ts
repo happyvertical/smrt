@@ -29,6 +29,8 @@ import {
   type WorkbookLeftOutRows,
 } from './workbook-tables.js';
 
+export { normalized as workbookNameKey } from './workbook-repeats.js';
+
 export const NATIVE_WORKBOOK_MAX_BYTES = 32 * 1024 * 1024;
 export const NATIVE_WORKBOOK_TOO_LARGE = `Choose an XLSX file up to ${NATIVE_WORKBOOK_MAX_BYTES / (1024 * 1024)} MB. Split a larger workbook into parts.`;
 const limits = {
