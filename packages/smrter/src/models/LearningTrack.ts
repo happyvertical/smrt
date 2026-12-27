@@ -8,12 +8,11 @@ import {
   smrt,
   ValidationError,
 } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 
 /** Canonical `ScopedReference.sourceType` for {@link LearningTrack}. */
 export const SMRTER_LEARNING_TRACK_SOURCE_TYPE =
@@ -374,7 +373,7 @@ function cleanWatchConfig(raw: unknown): CanaryWatchConfig {
  * automatically when contributing `SmrterDatasetRevision`s are invalidated by
  * `EvidenceEngine.tombstoneSource()`.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_learning_tracks',
   api: false,
@@ -394,7 +393,7 @@ function cleanWatchConfig(raw: unknown): CanaryWatchConfig {
 })
 export class LearningTrack extends SmrtObject {
   /** Tenant owning this learning track, or `null` for global structural scope. */
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   /** Project identifier (`1 project : N tracks`). */
@@ -681,6 +680,7 @@ export class LearningTrack extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'LearningTrack');
     this.projectId = this.projectId.trim();
     this.trackKey = this.trackKey.trim();
     this.baseModelId = this.baseModelId.trim();
@@ -776,15 +776,17 @@ export class LearningTrack extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'LearningTrackCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+function resolvePageSize(
+  input: number | { pageSize?: number } | undefined,
+  defaultSize = 250,
+): number {
+  const raw =
+    typeof input === 'number'
+      ? input
+      : input && typeof input === 'object' && input.pageSize !== undefined
+        ? input.pageSize
+        : defaultSize;
+  return Math.min(Math.max(1, Math.floor(raw)), 500);
 }
 
 /** Query filter options for {@link LearningTrackCollection.listForProject}. */
@@ -812,17 +814,23 @@ export class LearningTrackCollection extends SmrtCollection<LearningTrack> {
     const cleanProject = projectId.trim();
     const cleanKey = trackKey.trim();
     if (!cleanProject || !cleanKey) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          projectId: cleanProject,
-          trackKey: cleanKey,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 10,
-      });
-      return rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'LearningTrackCollection.findByTrackKey',
+      async () => {
+        const rows = await this.list({
+          where: {
+            tenantId,
+            projectId: cleanProject,
+            trackKey: cleanKey,
+          },
+          limit: 10,
+        });
+        return (
+          rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null
+        );
+      },
+    );
   }
 
   /** Find a track by primary-key ID within `tenantId`. */
@@ -832,16 +840,22 @@ export class LearningTrackCollection extends SmrtCollection<LearningTrack> {
   ): Promise<LearningTrack | null> {
     const clean = id.trim();
     if (!clean) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          id: clean,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 5,
-      });
-      return rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'LearningTrackCollection.findByIdInTenant',
+      async () => {
+        const rows = await this.list({
+          where: {
+            tenantId,
+            id: clean,
+          },
+          limit: 5,
+        });
+        return (
+          rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null
+        );
+      },
+    );
   }
 
   /** List tracks for `(tenantId, projectId)` ordered by `trackKey ASC`. */
@@ -852,31 +866,35 @@ export class LearningTrackCollection extends SmrtCollection<LearningTrack> {
   ): Promise<LearningTrack[]> {
     const cleanProject = projectId.trim();
     if (!cleanProject) return [];
-    return runInOptionalTenant(tenantId, async () => {
-      const where: Record<string, unknown> = {
-        projectId: cleanProject,
-      };
-      if (tenantId !== null) where.tenantId = tenantId;
-      if (options.status && options.status !== 'all') {
-        where.status = options.status;
-      }
-      if (options.route) {
-        where.route = options.route;
-      }
-      if (options.recipe) {
-        where.recipe = options.recipe;
-      }
-      const limit = Math.min(
-        Math.max(1, Math.floor(options.limit ?? 100)),
-        500,
-      );
-      const rows = await this.list({
-        where,
-        orderBy: ['trackKey ASC', 'created_at ASC'],
-        limit,
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'LearningTrackCollection.listForProject',
+      async () => {
+        const where: Record<string, unknown> = {
+          tenantId,
+          projectId: cleanProject,
+        };
+        if (options.status && options.status !== 'all') {
+          where.status = options.status;
+        }
+        if (options.route) {
+          where.route = options.route;
+        }
+        if (options.recipe) {
+          where.recipe = options.recipe;
+        }
+        const limit = Math.min(
+          Math.max(1, Math.floor(options.limit ?? 100)),
+          500,
+        );
+        const rows = await this.list({
+          where,
+          orderBy: ['trackKey ASC', 'created_at ASC'],
+          limit,
+        });
+        return rows.filter((item) => (item.tenantId ?? null) === tenantId);
+      },
+    );
   }
 
   /**
@@ -892,48 +910,69 @@ export class LearningTrackCollection extends SmrtCollection<LearningTrack> {
       limit?: number;
     } = {},
   ): Promise<LearningTrack[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const where: Record<string, unknown> = {
-        needsCleanRebuild: false,
-      };
-      if (tenantId !== null) where.tenantId = tenantId;
-      if (typeof options.projectId === 'string' && options.projectId.trim()) {
-        where.projectId = options.projectId.trim();
-      }
-      if (options.route) {
-        where.route = options.route;
-      }
-      const limit = Math.min(
-        Math.max(1, Math.floor(options.limit ?? 200)),
-        500,
-      );
-      const rows = await this.list({
-        where,
-        orderBy: 'trackKey ASC',
-        limit,
-      });
-      return rows.filter(
-        (item) =>
-          (item.tenantId ?? null) === tenantId &&
-          !item.needsCleanRebuild &&
-          (item.status === 'active' ||
-            item.status === 'canary' ||
-            item.status === 'rolled-back'),
-      );
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'LearningTrackCollection.listRoutableInTenant',
+      async () => {
+        const where: Record<string, unknown> = {
+          tenantId,
+          needsCleanRebuild: false,
+          'status in': ['active', 'canary', 'rolled-back'],
+        };
+        if (typeof options.projectId === 'string' && options.projectId.trim()) {
+          where.projectId = options.projectId.trim();
+        }
+        if (options.route) {
+          where.route = options.route;
+        }
+        const limit = Math.min(
+          Math.max(1, Math.floor(options.limit ?? 200)),
+          500,
+        );
+        const rows = await this.list({
+          where,
+          orderBy: 'trackKey ASC',
+          limit,
+        });
+        return rows.filter(
+          (item) =>
+            (item.tenantId ?? null) === tenantId &&
+            !item.needsCleanRebuild &&
+            (item.status === 'active' ||
+              item.status === 'canary' ||
+              item.status === 'rolled-back'),
+        );
+      },
+    );
   }
 
-  /** List all tracks in `tenantId` (used for dirty-dataset invalidation). */
+  /** Exhaustively paginate all tracks in `tenantId` (used for dirty-dataset invalidation). */
   async listAllInTenant(
     tenantId: string | null,
-    limit = 500,
+    options?: number | { pageSize?: number },
   ): Promise<LearningTrack[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: tenantId !== null ? { tenantId } : {},
-        limit: Math.min(Math.max(1, Math.floor(limit)), 1000),
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    const pageSize = resolvePageSize(options, 250);
+    return runInOptionalTenant(
+      tenantId,
+      'LearningTrackCollection.listAllInTenant',
+      async () => {
+        const out: LearningTrack[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: { tenantId },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
   }
 }

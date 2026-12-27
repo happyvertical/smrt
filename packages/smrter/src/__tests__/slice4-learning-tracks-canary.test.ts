@@ -50,6 +50,7 @@ import {
   SMRTER_TRACKS_MANAGE_PERMISSION,
   type StudioModelCandidate,
   smrterPrincipalFromPermissions,
+  smrterProjectReadPermission,
   TrainingStudioExporter,
 } from '../server.js';
 import { sha256BytesHex, sha256Hex } from '../utils/sha256.js';
@@ -538,20 +539,25 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
     const trackService = await LearningTrackService.create({ db });
     const verifier = new ArtifactVerifier();
 
+    const projectId = 'proj-verifier';
     const reviewer = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_REVIEW_PERMISSION],
+      [
+        SMRTER_EVIDENCE_REVIEW_PERMISSION,
+        smrterProjectReadPermission(projectId),
+      ],
       { id: 'rev-1', tenantId: TENANT_A },
     );
     const exporterActor = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_EXPORT_PERMISSION],
+      [
+        SMRTER_EVIDENCE_EXPORT_PERMISSION,
+        smrterProjectReadPermission(projectId),
+      ],
       { id: 'exp-1', tenantId: TENANT_A },
     );
     const trackManager = smrterPrincipalFromPermissions(
       [SMRTER_TRACKS_MANAGE_PERMISSION],
       { id: 'mgr-1', tenantId: TENANT_A },
     );
-
-    const projectId = 'proj-verifier';
 
     // Publish a reviewed dataset revision with 2 train + 1 dev cases.
     const c1 = (
@@ -1208,7 +1214,10 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       tenantId: TENANT_A,
       principalId: 'canary-owner',
       projectId,
-      permissions: ['projects.questions.answer'],
+      permissions: [
+        smrterProjectReadPermission(projectId),
+        'projects.questions.answer',
+      ],
     };
     const renderedAlertLog = await dailyLogs.renderDailyLogForViewer(viewer, {
       tenantId: TENANT_A,

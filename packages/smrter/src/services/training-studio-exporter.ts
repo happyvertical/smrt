@@ -28,10 +28,6 @@ import {
   SmrtError,
 } from '@happyvertical/smrt-core';
 import {
-  assertTenantReadAllowed,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
-import {
   SMRTER_CURATED_CASE_SOURCE_TYPE,
   type SmrterCuratedCase,
   SmrterCuratedCaseCollection,
@@ -44,11 +40,16 @@ import {
 import { SmrterWatermarkCollection } from '../models/SmrterWatermark.js';
 import {
   assertSmrterPermission,
+  hasExplicitSmrterSourceReadGrant,
   SMRTER_EVIDENCE_EXPORT_PERMISSION,
   type SmrterActorInput,
   SmrterSourceAccessDeniedError,
   toReferenceViewer,
 } from '../permissions.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import { sha256Hex } from '../utils/sha256.js';
 import {
   canonicalDigest,
@@ -136,15 +137,11 @@ interface ExporterCollections {
   watermarks: SmrterWatermarkCollection;
 }
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'TrainingStudioExporter');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+  return runInOptionalTenant(tenantId, 'TrainingStudioExporter', work);
 }
 
 function normalizeTimestampString(raw: unknown): string {
@@ -237,6 +234,10 @@ export class TrainingStudioExporter {
     input: PublishDatasetRevisionInput,
   ): Promise<ExportedStudioDatasetResult> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(
+      tenantId,
+      'TrainingStudioExporter.publishDatasetRevision',
+    );
     const principal = assertSmrterPermission(
       input.principal,
       SMRTER_EVIDENCE_EXPORT_PERMISSION,
@@ -313,6 +314,7 @@ export class TrainingStudioExporter {
     await this.assertLiveAccessForCases(
       viewer,
       tenantId,
+      projectId,
       selectedCases,
       input.referenceResolver ?? this.options.referenceResolver,
     );
@@ -434,6 +436,10 @@ export class TrainingStudioExporter {
     input: ExportDatasetRevisionInput,
   ): Promise<ExportedStudioDatasetResult> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(
+      tenantId,
+      'TrainingStudioExporter.exportDatasetRevision',
+    );
     assertSmrterPermission(
       input.principal,
       SMRTER_EVIDENCE_EXPORT_PERMISSION,
@@ -501,6 +507,7 @@ export class TrainingStudioExporter {
     await this.assertLiveAccessForCases(
       viewer,
       tenantId,
+      revision.projectId,
       loadedCases,
       input.referenceResolver ?? this.options.referenceResolver,
     );
@@ -572,6 +579,15 @@ export class TrainingStudioExporter {
     };
   }
 
+  /** Find a single published dataset revision by ID within `tenantId`. */
+  async getRevision(
+    tenantId: string | null,
+    revisionId: string,
+  ): Promise<SmrterDatasetRevision | null> {
+    assertOptionalTenantScope(tenantId, 'TrainingStudioExporter.getRevision');
+    return this.collections.revisions.findByIdInTenant(tenantId, revisionId);
+  }
+
   /** List published dataset revisions for `(tenantId, projectId)`. */
   async listRevisions(
     tenantId: string | null,
@@ -609,6 +625,7 @@ export class TrainingStudioExporter {
   private async assertLiveAccessForCases(
     viewer: ReferenceViewer,
     tenantId: string | null,
+    projectId: string,
     cases: readonly SmrterCuratedCase[],
     resolverInput?: ScopedReferenceResolverInput,
   ): Promise<void> {
@@ -650,10 +667,27 @@ export class TrainingStudioExporter {
       }
     }
 
-    const defaultResolver: ScopedReferenceResolver = async (v, ref) => ({
-      reference: ref,
-      permitted: v.tenantId === tenantId,
-    });
+    const defaultResolver: ScopedReferenceResolver = async (v, ref) => {
+      if (v.tenantId !== tenantId) {
+        return {
+          reference: ref,
+          permitted: false,
+          reason: 'tenant-mismatch',
+        };
+      }
+      if (hasExplicitSmrterSourceReadGrant(v, projectId, ref)) {
+        return {
+          reference: ref,
+          permitted: true,
+          currentRevision: ref.revision,
+        };
+      }
+      return {
+        reference: ref,
+        permitted: false,
+        reason: 'unauthorized',
+      };
+    };
 
     const resolutions = await resolveScopedReferencesForViewer(
       viewer,

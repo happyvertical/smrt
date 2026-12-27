@@ -21,6 +21,8 @@ import {
   ProjectQuestionsService,
   ProjectWorkingContextService,
   PullRequestCollection,
+  projectContextReadPermission,
+  projectSourceReadPermission,
   RepositoryCollection,
   utf8ByteLength,
 } from '../index.js';
@@ -62,6 +64,11 @@ describe('ProjectWorkingContextService (#6562)', () => {
       return created;
     });
     const projectId = String(project.id);
+    const projectViewer: ReferenceViewer = {
+      ...viewer,
+      projectId,
+      permissions: [projectContextReadPermission(projectId)],
+    };
 
     // Task A has a governing decision needed by active Task B.
     const decisionA = await governance.createDecision({
@@ -113,7 +120,7 @@ describe('ProjectWorkingContextService (#6562)', () => {
       dependsOnTaskIds: ['TASK-A'],
     });
 
-    const baseline = await service.assembleWorkingContext(viewer, {
+    const baseline = await service.assembleWorkingContext(projectViewer, {
       tenantId: TENANT_ID,
       projectId,
       request: 'Continue working on active tasks',
@@ -144,7 +151,7 @@ describe('ProjectWorkingContextService (#6562)', () => {
       });
     }
 
-    const after25Closed = await service.assembleWorkingContext(viewer, {
+    const after25Closed = await service.assembleWorkingContext(projectViewer, {
       tenantId: TENANT_ID,
       projectId,
       request: 'Continue working on active tasks',
@@ -162,7 +169,7 @@ describe('ProjectWorkingContextService (#6562)', () => {
     // Tier 5 excerpt is readable on demand under viewer permissions and pagination.
     const excerptRef = after25Closed.tiers.tier5.availableExcerpts[0]!;
     expect(excerptRef).toBeDefined();
-    const page1 = await service.readTaskExcerpt(viewer, {
+    const page1 = await service.readTaskExcerpt(projectViewer, {
       tenantId: TENANT_ID,
       projectId,
       ref: excerptRef,
@@ -219,6 +226,11 @@ describe('ProjectWorkingContextService (#6562)', () => {
       },
     );
     const projectId = String(project.id);
+    const projectViewer: ReferenceViewer = {
+      ...viewer,
+      projectId,
+      permissions: [projectContextReadPermission(projectId)],
+    };
 
     const asked = await questions.ask(
       { tenantId: TENANT_ID, actor: { type: 'agent', id: 'worker-1' } },
@@ -260,7 +272,7 @@ describe('ProjectWorkingContextService (#6562)', () => {
     });
     await finishAiRun(db, cliRun.id, { status: 'done' });
 
-    const context = await service.assembleWorkingContext(viewer, {
+    const context = await service.assembleWorkingContext(projectViewer, {
       tenantId: TENANT_ID,
       projectId,
       request: 'What is blocking Task B?',
@@ -295,7 +307,7 @@ describe('ProjectWorkingContextService (#6562)', () => {
     });
 
     // Essential budget block: tiny budget returns 'budget-blocked' without silently dropping gates!
-    const blocked = await service.assembleWorkingContext(viewer, {
+    const blocked = await service.assembleWorkingContext(projectViewer, {
       tenantId: TENANT_ID,
       projectId,
       request: 'What is blocking Task B?',
@@ -445,5 +457,117 @@ describe('ProjectWorkingContextService (#6562)', () => {
     });
     expect(deniedExcerpt.permitted).toBe(false);
     expect(deniedExcerpt.excerpt).toBe('');
+  });
+
+  it('fails closed by default for same-tenant viewers lacking explicit project or source permission grants', async () => {
+    const projects = await ProjectCollection.create({ db });
+    const governance = await ProjectGovernanceService.create({ db });
+    const service = await ProjectWorkingContextService.create({ db });
+
+    const project = await withTenant({ tenantId: TENANT_ID }, async () => {
+      const created = await projects.create({
+        tenantId: TENANT_ID,
+        title: 'Confidential Deal Room',
+        description: 'Top-secret acquisition workspace.',
+      });
+      await created.save();
+      return created;
+    });
+    const projectId = String(project.id);
+
+    const decision = await governance.createDecision({
+      tenantId: TENANT_ID,
+      projectType: PROJECT_SOURCE_TYPES.project,
+      projectId,
+      question: 'Secret target valuation cap?',
+      options: [{ id: 'cap-40m', label: '40M cap' }],
+      actor: { type: 'user', id: PRINCIPAL_ID, canManage: true },
+    });
+    await governance.decide({
+      tenantId: TENANT_ID,
+      projectType: PROJECT_SOURCE_TYPES.project,
+      projectId,
+      decisionId: String(decision.id),
+      outcome: 'cap-40m',
+      rationale: 'Board ceiling',
+      expectedRevision: decision.revision,
+      actor: { type: 'user', id: PRINCIPAL_ID, canManage: true },
+    });
+
+    const outcome = await service.compactTaskTransition({
+      tenantId: TENANT_ID,
+      projectId,
+      taskId: 'TASK-CONFIDENTIAL',
+      taskState: 'in_progress',
+      title: 'Draft term sheet',
+      summary: 'Term sheet under 40M cap',
+      rawTranscriptOrLog: 'CONFIDENTIAL_TERM_SHEET_TRANSCRIPT',
+    });
+    const excerptRef = outcome
+      .getSourceRefs()
+      .find((ref) => ref.sourceType === PROJECT_SOURCE_TYPES.taskExcerpt)!;
+
+    // 1. Bare same-tenant viewer (no permissions, no custom referenceResolver) -> DENIED!
+    const bareSameTenantViewer: ReferenceViewer = {
+      tenantId: TENANT_ID,
+      principalId: 'same-tenant-unprivileged',
+      projectId,
+    };
+    const deniedContext = await service.assembleWorkingContext(
+      bareSameTenantViewer,
+      {
+        tenantId: TENANT_ID,
+        projectId,
+        request: 'Show valuation cap and term sheet',
+        budget: { maxBytes: 4096, maxTokens: 1024 },
+      },
+    );
+    expect(deniedContext.tiers.tier1.title).toBe(projectId);
+    expect(deniedContext.tiers.tier1.goals).toEqual([]);
+    expect(deniedContext.tiers.tier1.governingConstraints).toEqual([]);
+    expect(deniedContext.tiers.tier2.activeTasks).toEqual([]);
+    expect(deniedContext.tiers.tier5.availableExcerpts).toEqual([]);
+    expect(deniedContext.renderedPrompt).not.toContain(
+      'Confidential Deal Room',
+    );
+    expect(deniedContext.renderedPrompt).not.toContain('Top-secret');
+    expect(deniedContext.renderedPrompt).not.toContain('cap-40m');
+    expect(deniedContext.renderedPrompt).not.toContain('Draft term sheet');
+
+    // Other-project permission in the same tenant ALSO fails closed!
+    const wrongProjectViewer: ReferenceViewer = {
+      tenantId: TENANT_ID,
+      principalId: 'other-project-member',
+      projectId: 'other-project-id',
+      permissions: [projectContextReadPermission('other-project-id')],
+    };
+    const wrongProjExcerpt = await service.readTaskExcerpt(wrongProjectViewer, {
+      tenantId: TENANT_ID,
+      projectId,
+      ref: excerptRef,
+      budget: { maxBytes: 512, maxTokens: 128 },
+    });
+    expect(wrongProjExcerpt.permitted).toBe(false);
+    expect(wrongProjExcerpt.reason).toBe('unauthorized');
+    expect(wrongProjExcerpt.excerpt).toBe('');
+
+    // 2. Explicit source-instance permission grant authorizes ONLY that excerpt!
+    const sourceScopedViewer: ReferenceViewer = {
+      tenantId: TENANT_ID,
+      principalId: 'auditor-1',
+      permissions: [
+        projectSourceReadPermission(excerptRef.sourceType, excerptRef.sourceId),
+      ],
+    };
+    const allowedExcerpt = await service.readTaskExcerpt(sourceScopedViewer, {
+      tenantId: TENANT_ID,
+      projectId,
+      ref: excerptRef,
+      budget: { maxBytes: 512, maxTokens: 128 },
+    });
+    expect(allowedExcerpt.permitted).toBe(true);
+    expect(allowedExcerpt.excerpt).toContain(
+      'CONFIDENTIAL_TERM_SHEET_TRANSCRIPT',
+    );
   });
 });

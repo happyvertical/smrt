@@ -9,12 +9,11 @@ import {
   smrt,
   ValidationError,
 } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import { sha256Hex } from '../utils/sha256.js';
 
 export const SMRTER_TRIAGE_CATEGORIES = [
@@ -197,7 +196,7 @@ function normalizeSnoozedUntil(
  * window replays, and tombstone state (`dismissed` / `snoozed`) — never raw
  * cross-principal secrets or prompts.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_triage_items',
   api: false,
@@ -216,7 +215,7 @@ function normalizeSnoozedUntil(
   ],
 })
 export class SmrterTriageItem extends SmrtObject {
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   @field({ required: true, requiredFor: 'identity' })
@@ -432,6 +431,7 @@ export class SmrterTriageItem extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'SmrterTriageItem');
     this.scope = this.scope.trim();
     this.projectId = this.projectId.trim();
     this.packageOrClass = this.packageOrClass.trim();
@@ -500,17 +500,6 @@ export class SmrterTriageItem extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'SmrterTriageItemCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
-}
-
 export interface ListTriageItemsOptions {
   scope?: string;
   projectId?: string;
@@ -528,19 +517,23 @@ export class SmrterTriageItemCollection extends SmrtCollection<SmrterTriageItem>
   ): Promise<SmrterTriageItem | null> {
     const clean = fingerprint.trim();
     if (!clean) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const candidates = await this.list({
-        where: {
-          fingerprint: clean,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 20,
-      });
-      // Explicit null-tenant match because SQL NULL != NULL in UNIQUE indexes.
-      return (
-        candidates.find((item) => (item.tenantId ?? null) === tenantId) ?? null
-      );
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterTriageItemCollection.findByFingerprint',
+      async () => {
+        const candidates = await this.list({
+          where: {
+            tenantId,
+            fingerprint: clean,
+          },
+          limit: 20,
+        });
+        return (
+          candidates.find((item) => (item.tenantId ?? null) === tenantId) ??
+          null
+        );
+      },
+    );
   }
 
   async findByIdOrFingerprint(
@@ -552,65 +545,78 @@ export class SmrterTriageItemCollection extends SmrtCollection<SmrterTriageItem>
     const byFingerprint = await this.findByFingerprint(tenantId, clean);
     if (byFingerprint) return byFingerprint;
 
-    return runInOptionalTenant(tenantId, async () => {
-      const candidates = await this.list({
-        where: {
-          id: clean,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 5,
-      });
-      return (
-        candidates.find((item) => (item.tenantId ?? null) === tenantId) ?? null
-      );
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterTriageItemCollection.findByIdOrFingerprint',
+      async () => {
+        const candidates = await this.list({
+          where: {
+            tenantId,
+            id: clean,
+          },
+          limit: 5,
+        });
+        return (
+          candidates.find((item) => (item.tenantId ?? null) === tenantId) ??
+          null
+        );
+      },
+    );
   }
 
   async listForScope(
     tenantId: string | null,
     options: ListTriageItemsOptions = {},
   ): Promise<SmrterTriageItem[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const where: Record<string, unknown> = {};
-      if (tenantId !== null) where.tenantId = tenantId;
-      if (options.scope?.trim()) where.scope = options.scope.trim();
-      if (options.projectId?.trim()) where.projectId = options.projectId.trim();
-      if (options.status && options.status !== 'all') {
-        where.status = options.status;
-      }
-      if (options.category) {
-        where.category = options.category;
-      }
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterTriageItemCollection.listForScope',
+      async () => {
+        const where: Record<string, unknown> = { tenantId };
+        if (options.scope?.trim()) where.scope = options.scope.trim();
+        if (options.projectId?.trim())
+          where.projectId = options.projectId.trim();
+        if (options.status && options.status !== 'all') {
+          where.status = options.status;
+        }
+        if (options.category) {
+          where.category = options.category;
+        }
 
-      const limit = Math.min(
-        Math.max(1, Math.floor(options.limit ?? 100)),
-        500,
-      );
-      const items = await this.list({
-        where,
-        orderBy: ['rung ASC', 'occurrences DESC'],
-        limit,
-      });
-      return items.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+        const limit = Math.min(
+          Math.max(1, Math.floor(options.limit ?? 100)),
+          500,
+        );
+        const items = await this.list({
+          where,
+          orderBy: ['rung ASC', 'occurrences DESC'],
+          limit,
+        });
+        return items.filter((item) => (item.tenantId ?? null) === tenantId);
+      },
+    );
   }
 
   async dismissItem(
     tenantId: string | null,
     idOrFingerprint: string,
   ): Promise<SmrterTriageItem | null> {
-    return runInOptionalTenant(tenantId, async () => {
-      const existing = await this.findByIdOrFingerprint(
-        tenantId,
-        idOrFingerprint,
-      );
-      if (!existing) return null;
-      existing.status = 'dismissed';
-      existing.snoozedUntil = null;
-      existing.revision += 1;
-      await existing.save();
-      return existing;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterTriageItemCollection.dismissItem',
+      async () => {
+        const existing = await this.findByIdOrFingerprint(
+          tenantId,
+          idOrFingerprint,
+        );
+        if (!existing) return null;
+        existing.status = 'dismissed';
+        existing.snoozedUntil = null;
+        existing.revision += 1;
+        await existing.save();
+        return existing;
+      },
+    );
   }
 
   async snoozeItem(
@@ -624,17 +630,21 @@ export class SmrterTriageItemCollection extends SmrtCollection<SmrterTriageItem>
         'snoozeItem requires a non-empty snoozedUntil timestamp.',
       );
     }
-    return runInOptionalTenant(tenantId, async () => {
-      const existing = await this.findByIdOrFingerprint(
-        tenantId,
-        idOrFingerprint,
-      );
-      if (!existing) return null;
-      existing.status = 'snoozed';
-      existing.snoozedUntil = normalized;
-      existing.revision += 1;
-      await existing.save();
-      return existing;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterTriageItemCollection.snoozeItem',
+      async () => {
+        const existing = await this.findByIdOrFingerprint(
+          tenantId,
+          idOrFingerprint,
+        );
+        if (!existing) return null;
+        existing.status = 'snoozed';
+        existing.snoozedUntil = normalized;
+        existing.revision += 1;
+        await existing.save();
+        return existing;
+      },
+    );
   }
 }

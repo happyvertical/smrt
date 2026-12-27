@@ -46,10 +46,6 @@ import {
   ProjectCollection,
 } from '@happyvertical/smrt-projects';
 import { PromptRegistry } from '@happyvertical/smrt-prompts';
-import {
-  assertTenantReadAllowed,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   computeTriageFingerprint,
@@ -63,6 +59,10 @@ import {
   SmrterWatermarkCollection,
   type SmrterWatermarkSource,
 } from '../models/SmrterWatermark.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import { sha256Hex } from '../utils/sha256.js';
 import { resolveDailyWindowBounds } from './daily-log-service.js';
 
@@ -677,15 +677,15 @@ function toDate(raw: unknown): Date {
   return Number.isNaN(parsed.getTime()) ? new Date(0) : parsed;
 }
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'TriageService');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+  return runInOptionalTenant(tenantId, 'TriageService', work);
+}
+
+function clampCursorDate(candidate: Date, now: Date): Date {
+  return candidate.getTime() <= now.getTime() ? candidate : now;
 }
 
 function extractCanonicalErrorCode(
@@ -859,9 +859,11 @@ export class TriageService {
   async runTriagePass(input: RunTriagePassInput): Promise<RunTriagePassResult> {
     const now = input.now ?? new Date();
     const { mode, tenantId, projectId, scope } = this.resolveScope(input);
+    assertOptionalTenantScope(tenantId, 'TriageService.runTriagePass');
     const bounds = resolveDailyWindowBounds(input.windowKey, now);
     const windowKey = bounds.windowKey;
-    const until = input.until ?? bounds.until;
+    const rawUntil = input.until ?? bounds.until;
+    const until = clampCursorDate(rawUntil, now);
     const explicitSince =
       input.since ?? (input.windowKey ? bounds.since : undefined);
     const watermarkScopeKey = `triage:${scope}`;
@@ -919,7 +921,10 @@ export class TriageService {
       scopeKey: watermarkScopeKey,
       sourceName: 'runs',
       projectId,
-      cursorTimestamp: (newestRun?.createdAt ?? until).toISOString(),
+      cursorTimestamp: clampCursorDate(
+        newestRun?.createdAt ?? until,
+        now,
+      ).toISOString(),
       cursorId: newestRun?.id ?? '',
       windowKey,
       processedDelta: windowRuns.length,
@@ -956,7 +961,10 @@ export class TriageService {
       scopeKey: watermarkScopeKey,
       sourceName: 'usage',
       projectId,
-      cursorTimestamp: (newestUsage?.createdAt ?? until).toISOString(),
+      cursorTimestamp: clampCursorDate(
+        newestUsage?.createdAt ?? until,
+        now,
+      ).toISOString(),
       cursorId: newestUsage?.id ?? '',
       windowKey,
       processedDelta: Math.max(
@@ -981,7 +989,10 @@ export class TriageService {
       scopeKey: watermarkScopeKey,
       sourceName: 'jobs',
       projectId,
-      cursorTimestamp: (newestJob?.timestamp ?? until).toISOString(),
+      cursorTimestamp: clampCursorDate(
+        newestJob?.timestamp ?? until,
+        now,
+      ).toISOString(),
       cursorId: newestJob?.id ?? '',
       windowKey,
       processedDelta: windowJobs.length,
@@ -1012,10 +1023,11 @@ export class TriageService {
       scopeKey: watermarkScopeKey,
       sourceName: 'feedback',
       projectId,
-      cursorTimestamp: (
+      cursorTimestamp: clampCursorDate(
         (newestFeedback?.created_at
           ? toDate(newestFeedback.created_at)
-          : undefined) ?? until
+          : undefined) ?? until,
+        now,
       ).toISOString(),
       cursorId: newestFeedback?.id ? String(newestFeedback.id) : '',
       windowKey,

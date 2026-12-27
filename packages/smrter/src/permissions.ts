@@ -10,7 +10,11 @@
  * tenant alignment when the principal carries a resolved `tenantId`.
  */
 
-import { type ReferenceViewer, SmrtError } from '@happyvertical/smrt-core';
+import {
+  type ReferenceViewer,
+  type ScopedReference,
+  SmrtError,
+} from '@happyvertical/smrt-core';
 import {
   type PermissionDefinition,
   registerPermissionDefinitions,
@@ -221,6 +225,95 @@ export function assertSmrterPermission(
     );
   }
   return principal;
+}
+
+const PROJECT_QUESTION_SOURCE_TYPE =
+  '@happyvertical/smrt-projects:ProjectQuestion';
+
+/**
+ * Build the canonical explicit project-scoped source read permission slug
+ * (`project:<projectId>:read`).
+ */
+export function smrterProjectReadPermission(projectId: string): string {
+  return `project:${projectId.trim()}:read`;
+}
+
+/**
+ * Build an explicit source-scoped read permission slug
+ * (`source:<sourceType>[:<sourceId>]:read`).
+ */
+export function smrterSourceReadPermission(
+  sourceType: string,
+  sourceId?: string,
+): string {
+  const cleanType = sourceType.trim();
+  const cleanId = sourceId?.trim();
+  return cleanId
+    ? `source:${cleanType}:${cleanId}:read`
+    : `source:${cleanType}:read`;
+}
+
+/**
+ * Evaluate whether `viewer` holds an explicit matching project or source read
+ * permission grant for `reference` when no custom `referenceResolver` is
+ * supplied.
+ *
+ * Fails closed: bare same-tenant membership (`viewer.tenantId === tenantId`),
+ * omitted `viewer.permissions`, or operational slugs (`smrter.evidence.review`,
+ * `smrter.evidence.export`, `smrter.tracks.manage`) NEVER grant live source
+ * access on their own.
+ */
+export function hasExplicitSmrterSourceReadGrant(
+  viewer: ReferenceViewer,
+  projectId: string | undefined,
+  reference: ScopedReference,
+): boolean {
+  const perms = viewer.permissions;
+  if (!Array.isArray(perms) || perms.length === 0) return false;
+  const granted = new Set(perms.map((p) => String(p).trim()).filter(Boolean));
+  const cleanProject = (projectId ?? '').trim();
+  const cleanType = reference.sourceType.trim();
+  const cleanId = reference.sourceId.trim();
+
+  if (
+    cleanType &&
+    cleanId &&
+    granted.has(`source:${cleanType}:${cleanId}:read`)
+  ) {
+    return true;
+  }
+  if (
+    cleanType &&
+    granted.has(`source:${cleanType}:read`) &&
+    (!cleanProject || !viewer.projectId || viewer.projectId === cleanProject)
+  ) {
+    return true;
+  }
+  if (
+    cleanProject &&
+    (granted.has(`project:${cleanProject}:read`) ||
+      granted.has(`projects:${cleanProject}:read`))
+  ) {
+    return true;
+  }
+  if (cleanType === PROJECT_QUESTION_SOURCE_TYPE && cleanProject) {
+    if (
+      granted.has(`project:${cleanProject}:questions.read`) ||
+      granted.has(`project:${cleanProject}:questions.answer`)
+    ) {
+      return true;
+    }
+    if (
+      viewer.projectId === cleanProject &&
+      (granted.has('projects.questions.read') ||
+        granted.has('projectquestions.read') ||
+        granted.has('projects.questions.answer') ||
+        granted.has('projectquestions.answer'))
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 let smrterPermissionsRegistered = false;

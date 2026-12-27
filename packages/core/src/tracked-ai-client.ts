@@ -34,6 +34,7 @@ import {
   type InferenceTarget,
   type InferenceTier,
   type InferenceTierRequest,
+  inferenceUsageTags,
   isInferenceTargetSource,
 } from './inference.js';
 import { SmrtError } from './smrt-error.js';
@@ -301,19 +302,23 @@ const TrackedAiHost = class extends SmrtClass {
     return this.aiRunStore();
   }
 
-  async tracked(prompt: TrackedPromptCall): Promise<AIClient> {
+  async tracked(prompt: TrackedPromptCall): Promise<{
+    client: AIClient;
+    usageTags: Record<string, string>;
+  }> {
     if (this.binding) {
       const { client, target, secrets } = this.binding;
-      return this.boundAiRunClient(
-        client,
-        target,
-        this.transcript,
-        () => secrets,
-      );
+      return {
+        client: this.boundAiRunClient(
+          client,
+          target,
+          this.transcript,
+          () => secrets,
+        ),
+        usageTags: {},
+      };
     }
-    const client = await this.getAiClient(prompt.tier, {
-      runTracking: true,
-      promptKey: prompt.promptKey,
+    const selectorFields = {
       ...(prompt.projectId !== undefined
         ? { projectId: prompt.projectId }
         : {}),
@@ -321,12 +326,51 @@ const TrackedAiHost = class extends SmrtClass {
         ? { personaId: prompt.personaId }
         : {}),
       ...(prompt.operation ? { operation: prompt.operation } : {}),
+    };
+    let tier = prompt.tier;
+    if (tier === undefined) {
+      const modeState = await this.resolveInferenceModeState({
+        ...selectorFields,
+        promptKey: prompt.promptKey,
+      });
+      if (!modeState || modeState.unavailable) {
+        const client = await this.getAiClient(undefined, {
+          runTracking: true,
+          promptKey: prompt.promptKey,
+          ...selectorFields,
+          modeState: modeState ?? null,
+        });
+        return {
+          client:
+            this.transcript === undefined
+              ? client
+              : this.transcriptClient(client, this.transcript),
+          usageTags: {},
+        };
+      }
+      tier = 'auto';
+    }
+    const resolution = await this.resolveInferenceTier({
+      tier,
+      promptKey: prompt.promptKey,
+      ...selectorFields,
+      ...(prompt.latency ? { latency: prompt.latency } : {}),
+    });
+    const client = await this.getAiClient(tier, {
+      runTracking: true,
+      promptKey: prompt.promptKey,
+      ...selectorFields,
       ...(prompt.latency ? { latency: prompt.latency } : {}),
       ...(prompt.minimumTier ? { minimumTier: prompt.minimumTier } : {}),
+      resolution,
     });
-    return this.transcript === undefined
-      ? client
-      : this.transcriptClient(client, this.transcript);
+    return {
+      client:
+        this.transcript === undefined
+          ? client
+          : this.transcriptClient(client, this.transcript),
+      usageTags: inferenceUsageTags(tier, resolution),
+    };
   }
 };
 type TrackedAiHost = InstanceType<typeof TrackedAiHost>;
@@ -447,11 +491,12 @@ export function createTrackedAiClient(
           ? await inScope(callOptions.runContext)
           : undefined;
       await initialized();
-      const inner = await host.tracked(call);
+      const { client: inner, usageTags: targetTags } = await host.tracked(call);
       const tags: Record<string, string> = {
         ...(call.usageTags ?? {}),
-        promptKey: call.promptKey,
         ...(call.templateHash ? { templateHash: call.templateHash } : {}),
+        ...targetTags,
+        promptKey: call.promptKey,
       };
       return new Proxy(inner as object, {
         get(target, property, receiver) {
@@ -519,6 +564,7 @@ export function createTrackedAiClient(
                   ...((forwarded.usageTags as
                     | Record<string, string>
                     | undefined) ?? {}),
+                  ...targetTags,
                   // The prompt's key is not the call's to change.
                   promptKey: call.promptKey,
                   ...(binding?.target.source

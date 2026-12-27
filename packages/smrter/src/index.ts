@@ -89,6 +89,7 @@ export {
 export {
   assertSmrterPermission,
   ensureSmrterPermissionsRegistered,
+  hasExplicitSmrterSourceReadGrant,
   registerSmrterPermissions,
   SMRTER_EVIDENCE_EXPORT_PERMISSION,
   SMRTER_EVIDENCE_EXPORT_PERMISSION_DEF,
@@ -102,6 +103,8 @@ export {
   type SmrterPrincipal,
   SmrterSourceAccessDeniedError,
   smrterPrincipalFromPermissions,
+  smrterProjectReadPermission,
+  smrterSourceReadPermission,
   toReferenceViewer,
   toSmrterPrincipal,
 } from './permissions.js';

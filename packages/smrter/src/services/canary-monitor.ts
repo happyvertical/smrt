@@ -36,10 +36,6 @@ import {
   type ProjectQuestionRecord,
   ProjectQuestionsService,
 } from '@happyvertical/smrt-projects/questions';
-import {
-  assertTenantReadAllowed,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type CanaryWatchConfig,
@@ -51,6 +47,10 @@ import {
   type SmrterDailyLogCanaryAlert,
   SmrterDailyLogCollection,
 } from '../models/SmrterDailyLog.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import { resolveDailyWindowBounds } from './daily-log-service.js';
 import {
   LearningTrackNotFoundError,
@@ -185,15 +185,11 @@ interface CanaryCollections {
   questions: ProjectQuestionCollection;
 }
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'CanaryMonitor');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+  return runInOptionalTenant(tenantId, 'CanaryMonitor', work);
 }
 
 function buildTrackCohortSelector(
@@ -338,6 +334,7 @@ export class CanaryMonitor {
         'evaluateCanary requires a non-empty tenantId or explicit null.',
       );
     }
+    assertOptionalTenantScope(tenantId, 'CanaryMonitor.evaluateCanary');
     const projectId = input.projectId.trim();
     const trackKey = input.trackKey.trim();
     const now = input.now ?? new Date();

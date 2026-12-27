@@ -59,6 +59,59 @@ export const PROJECT_SOURCE_TYPES = {
   taskExcerpt: '@happyvertical/smrt-projects:TaskExcerpt',
 } as const;
 
+/** Build the canonical explicit project-scoped read permission slug (`project:<projectId>:read`). */
+export function projectContextReadPermission(projectId: string): string {
+  return `project:${projectId.trim()}:read`;
+}
+
+/** Build an explicit source-scoped read permission slug (`source:<sourceType>[:<sourceId>]:read`). */
+export function projectSourceReadPermission(
+  sourceType: string,
+  sourceId?: string,
+): string {
+  const cleanType = sourceType.trim();
+  const cleanId = sourceId?.trim();
+  return cleanId
+    ? `source:${cleanType}:${cleanId}:read`
+    : `source:${cleanType}:read`;
+}
+
+function hasExplicitWorkingContextReadGrant(
+  viewer: ReferenceViewer,
+  projectId: string,
+  reference: ScopedReference,
+): boolean {
+  const perms = viewer.permissions;
+  if (!Array.isArray(perms) || perms.length === 0) return false;
+  const granted = new Set(perms.map((p) => String(p).trim()).filter(Boolean));
+  const cleanProject = projectId.trim();
+  const cleanType = reference.sourceType.trim();
+  const cleanId = reference.sourceId.trim();
+
+  if (
+    cleanType &&
+    cleanId &&
+    granted.has(`source:${cleanType}:${cleanId}:read`)
+  ) {
+    return true;
+  }
+  if (
+    cleanType &&
+    granted.has(`source:${cleanType}:read`) &&
+    (!cleanProject || !viewer.projectId || viewer.projectId === cleanProject)
+  ) {
+    return true;
+  }
+  if (
+    cleanProject &&
+    (granted.has(`project:${cleanProject}:read`) ||
+      granted.has(`projects:${cleanProject}:read`))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 const EXTERNAL_CLI_PROVIDERS = new Set(['claude-code', 'codex']);
 const encoder = new TextEncoder();
 
@@ -1081,13 +1134,46 @@ export class ProjectWorkingContextService {
       ? activeOutcomes.filter((o) => activeOutcomeFilter.has(o.taskId))
       : activeOutcomes;
 
-    // Tier 1: Project goals & project-wide governing constraints.
+    // Tier 1: Project goals & project-wide governing constraints (gated on live viewer access).
+    const projectRef: ScopedReference = {
+      sourceType: PROJECT_SOURCE_TYPES.project,
+      sourceId: projectId,
+      revision: 1,
+    };
+    const [projectRes] = await resolveScopedReferencesForViewer(
+      viewer,
+      [projectRef],
+      resolver,
+    );
+    const canReadProjectMeta = projectRes?.permitted === true;
+
+    let canReadSpecification = false;
+    if (specification) {
+      const [specRes] = await resolveScopedReferencesForViewer(
+        viewer,
+        [
+          {
+            sourceType: PROJECT_SOURCE_TYPES.specification,
+            sourceId: String(specification.id),
+            revision: 1,
+          },
+        ],
+        resolver,
+      );
+      canReadSpecification = specRes?.permitted === true;
+    }
+
     const goals: string[] = [];
-    if (project?.description?.trim()) goals.push(project.description.trim());
-    if (specification?.summary?.trim())
+    if (canReadProjectMeta && project?.description?.trim()) {
+      goals.push(project.description.trim());
+    }
+    if (canReadSpecification && specification?.summary?.trim()) {
       goals.push(specification.summary.trim());
-    for (const explicitGoal of options.explicitGoals ?? []) {
-      if (explicitGoal.trim()) goals.push(explicitGoal.trim());
+    }
+    if (canReadProjectMeta) {
+      for (const explicitGoal of options.explicitGoals ?? []) {
+        if (explicitGoal.trim()) goals.push(explicitGoal.trim());
+      }
     }
 
     const projectWideDecisions = allDecisions.filter((decision) => {
@@ -1129,7 +1215,10 @@ export class ProjectWorkingContextService {
 
     const tier1: Tier1ProjectContext = {
       projectId,
-      title: project?.title || specification?.title || projectId,
+      title:
+        (canReadProjectMeta ? project?.title : undefined) ||
+        (canReadSpecification ? specification?.title : undefined) ||
+        projectId,
       goals: [...new Set(goals)],
       governingConstraints: permittedTier1Constraints,
     };
@@ -1199,11 +1288,26 @@ export class ProjectWorkingContextService {
         reference: toQuestionRef(q),
       }));
 
+    const runLinkResolutions = await resolveScopedReferencesForViewer(
+      viewer,
+      executionLinks.map((link) => ({
+        sourceType: PROJECT_SOURCE_TYPES.aiRun,
+        sourceId: link.runId,
+        revision: link.runStatus,
+      })),
+      resolver,
+    );
+    const permittedExecutionLinks = executionLinks.filter(
+      (_, idx) => runLinkResolutions[idx]?.permitted === true,
+    );
+
     const approvalGatesMap = new Map<string, ApprovalGateSummary>();
-    for (const gate of options.pendingApprovals ?? []) {
-      approvalGatesMap.set(gate.id, gate);
+    if (canReadProjectMeta) {
+      for (const gate of options.pendingApprovals ?? []) {
+        approvalGatesMap.set(gate.id, gate);
+      }
     }
-    for (const link of executionLinks) {
+    for (const link of permittedExecutionLinks) {
       for (const approvalId of link.pendingApprovalIds) {
         if (!approvalGatesMap.has(approvalId)) {
           approvalGatesMap.set(approvalId, {
@@ -1217,7 +1321,7 @@ export class ProjectWorkingContextService {
       }
     }
 
-    const activeExecutionLinks = executionLinks.filter(
+    const activeExecutionLinks = permittedExecutionLinks.filter(
       (link) =>
         link.effectiveState === 'running' ||
         link.effectiveState === 'waiting-approval' ||
@@ -2096,11 +2200,23 @@ export class ProjectWorkingContextService {
         return custom(viewer, reference);
       }
 
-      // Default tenant-scoped verification for owned project records.
+      // Fail closed unless an explicit live host authorizer (`authorizeViewer`)
+      // or explicit matching project/source permission grant authorized `viewer`.
+      if (
+        this.options.authorizeViewer ||
+        hasExplicitWorkingContextReadGrant(viewer, projectId, reference)
+      ) {
+        return {
+          reference,
+          permitted: true,
+          currentRevision: reference.revision,
+        };
+      }
+
       return {
         reference,
-        permitted: true,
-        currentRevision: reference.revision,
+        permitted: false,
+        reason: 'unauthorized',
       };
     };
   }

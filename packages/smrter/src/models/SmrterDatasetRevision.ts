@@ -6,12 +6,11 @@ import {
   smrt,
   ValidationError,
 } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import {
   SMRTER_EXPORT_MODES,
   type SmrterExportMode,
@@ -86,7 +85,7 @@ function parseCaseIds(raw: unknown): string[] {
  * `true` so `TrainingStudioExporter` and downstream `LearningTrack`s refuse
  * stale exports until rebuilt cleanly from remaining reviewed cases.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_dataset_revisions',
   api: false,
@@ -104,7 +103,7 @@ function parseCaseIds(raw: unknown): string[] {
   ],
 })
 export class SmrterDatasetRevision extends SmrtObject {
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   @field({ required: true, requiredFor: 'identity' })
@@ -202,6 +201,7 @@ export class SmrterDatasetRevision extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'SmrterDatasetRevision');
     this.projectId = this.projectId.trim();
     this.trackKey = this.trackKey.trim();
     this.title = this.title.trim();
@@ -241,15 +241,17 @@ export class SmrterDatasetRevision extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'SmrterDatasetRevisionCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+function resolvePageSize(
+  input: number | { pageSize?: number } | undefined,
+  defaultSize = 250,
+): number {
+  const raw =
+    typeof input === 'number'
+      ? input
+      : input && typeof input === 'object' && input.pageSize !== undefined
+        ? input.pageSize
+        : defaultSize;
+  return Math.min(Math.max(1, Math.floor(raw)), 500);
 }
 
 /** Query filter options for {@link SmrterDatasetRevisionCollection.listForProject}. */
@@ -271,16 +273,22 @@ export class SmrterDatasetRevisionCollection extends SmrtCollection<SmrterDatase
   ): Promise<SmrterDatasetRevision | null> {
     const clean = id.trim();
     if (!clean) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          id: clean,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 5,
-      });
-      return rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDatasetRevisionCollection.findByIdInTenant',
+      async () => {
+        const rows = await this.list({
+          where: {
+            tenantId,
+            id: clean,
+          },
+          limit: 5,
+        });
+        return (
+          rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null
+        );
+      },
+    );
   }
 
   /** List dataset revisions for `(tenantId, projectId)` newest first. */
@@ -291,44 +299,100 @@ export class SmrterDatasetRevisionCollection extends SmrtCollection<SmrterDatase
   ): Promise<SmrterDatasetRevision[]> {
     const cleanProject = projectId.trim();
     if (!cleanProject) return [];
-    return runInOptionalTenant(tenantId, async () => {
-      const where: Record<string, unknown> = {
-        projectId: cleanProject,
-      };
-      if (tenantId !== null) where.tenantId = tenantId;
-      if (options.trackKey !== undefined) {
-        where.trackKey = options.trackKey.trim();
-      }
-      if (options.exportMode) {
-        where.exportMode = options.exportMode;
-      }
-      if (options.includeInvalidated === false) {
-        where.needsCleanRebuild = false;
-      }
-      const limit = Math.min(
-        Math.max(1, Math.floor(options.limit ?? 100)),
-        500,
-      );
-      const rows = await this.list({
-        where,
-        orderBy: ['publishedAt DESC', 'created_at DESC'],
-        limit,
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDatasetRevisionCollection.listForProject',
+      async () => {
+        const where: Record<string, unknown> = {
+          tenantId,
+          projectId: cleanProject,
+        };
+        if (options.trackKey !== undefined) {
+          where.trackKey = options.trackKey.trim();
+        }
+        if (options.exportMode) {
+          where.exportMode = options.exportMode;
+        }
+        if (options.includeInvalidated === false) {
+          where.needsCleanRebuild = false;
+        }
+        const limit = Math.min(
+          Math.max(1, Math.floor(options.limit ?? 100)),
+          500,
+        );
+        const rows = await this.list({
+          where,
+          orderBy: ['publishedAt DESC', 'created_at DESC'],
+          limit,
+        });
+        return rows.filter((item) => (item.tenantId ?? null) === tenantId);
+      },
+    );
   }
 
-  /** List all dataset revisions in `tenantId` (used for source-erasure invalidation). */
+  /** Exhaustively paginate all dataset revisions for `(tenantId, projectId)`. */
+  async listAllForProject(
+    tenantId: string | null,
+    projectId: string,
+    options?: { pageSize?: number },
+  ): Promise<SmrterDatasetRevision[]> {
+    const cleanProject = projectId.trim();
+    if (!cleanProject) return [];
+    const pageSize = resolvePageSize(options, 250);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDatasetRevisionCollection.listAllForProject',
+      async () => {
+        const out: SmrterDatasetRevision[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: {
+              tenantId,
+              projectId: cleanProject,
+            },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
+  }
+
+  /** Exhaustively paginate all dataset revisions in `tenantId` (used for source-erasure invalidation). */
   async listAllInTenant(
     tenantId: string | null,
-    limit = 500,
+    options?: number | { pageSize?: number },
   ): Promise<SmrterDatasetRevision[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: tenantId !== null ? { tenantId } : {},
-        limit: Math.min(Math.max(1, Math.floor(limit)), 1000),
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    const pageSize = resolvePageSize(options, 250);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDatasetRevisionCollection.listAllInTenant',
+      async () => {
+        const out: SmrterDatasetRevision[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: { tenantId },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
   }
 }

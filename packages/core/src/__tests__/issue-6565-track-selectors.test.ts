@@ -216,6 +216,7 @@ describe('Issue #6565: track selectors, DecisionTrackResolver, and tag cohort co
         db: host.db,
         tenantId: 't-1',
         ai: BASE_AI,
+        usage: { enabled: true, persist: true },
       });
       const promptClient = await tracked.client({
         promptKey: 'tracked.prompt',
@@ -231,6 +232,60 @@ describe('Issue #6565: track selectors, DecisionTrackResolver, and tag cohort co
         personaId: 'persona-tracked',
         operation: 'tracked-op',
         promptKey: 'tracked.prompt',
+      });
+
+      const trackedTierClient = await (getAIMock.mock.results[3]!
+        .value as Promise<FakeGenClient>);
+      expect(trackedTierClient.message.mock.calls[0]?.[1]).toMatchObject({
+        usageTags: {
+          learningTrackKey: 'summary-lora',
+          learningBindingRevision: '2',
+          projectId: 'proj-tracked',
+          tierRequested: 'good',
+          tierResolved: 'good',
+          promptKey: 'tracked.prompt',
+        },
+      });
+
+      // Also verify run-tracked calls via openRun() persist resolved target.usageTags into _smrt_ai_usage.tags!
+      const openedRun = await tracked.openRun({
+        type: 'turn',
+        promptKey: 'tracked.prompt',
+      });
+      const runBoundClient = await tracked.client(
+        {
+          promptKey: 'tracked.prompt',
+          templateHash: 'tmpl-v2',
+          tier: 'good',
+          projectId: 'proj-tracked',
+          personaId: 'persona-tracked',
+          operation: 'tracked-op',
+        },
+        { runContext: openedRun.context },
+      );
+      await runBoundClient.message('hello in run');
+      const rawUsage = await host.db.query(
+        `SELECT tags FROM _smrt_ai_usage WHERE prompt_key = 'tracked.prompt' AND run_id = $1`,
+        openedRun.run.id,
+      );
+      const usageRowList = Array.isArray(rawUsage)
+        ? (rawUsage as Array<{ tags: unknown }>)
+        : ((rawUsage as unknown as { rows?: Array<{ tags: unknown }> }).rows ??
+          []);
+      expect(usageRowList).toHaveLength(1);
+      const persistedTags =
+        typeof usageRowList[0]!.tags === 'string'
+          ? JSON.parse(usageRowList[0]!.tags)
+          : usageRowList[0]!.tags;
+      expect(persistedTags).toMatchObject({
+        learningTrackKey: 'summary-lora',
+        learningBindingRevision: '2',
+        projectId: 'proj-tracked',
+        tierRequested: 'good',
+        tierResolved: 'good',
+        promptKey: 'tracked.prompt',
+        templateHash: 'tmpl-v2',
+        runId: openedRun.run.id,
       });
     } finally {
       host.destroy();

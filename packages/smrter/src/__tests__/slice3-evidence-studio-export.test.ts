@@ -52,6 +52,7 @@ import {
   SmrterSourceAccessDeniedError,
   StudioValidationError,
   smrterPrincipalFromPermissions,
+  smrterProjectReadPermission,
   TrainingStudioExporter,
   TriageService,
   verifyStudioDatasetExport,
@@ -160,11 +161,17 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
     });
 
     const reviewerOnly = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_REVIEW_PERMISSION],
+      [
+        SMRTER_EVIDENCE_REVIEW_PERMISSION,
+        smrterProjectReadPermission(PROJECT_ID),
+      ],
       { id: 'reviewer-alice', tenantId: TENANT_A },
     );
     const exporterOnly = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_EXPORT_PERMISSION],
+      [
+        SMRTER_EVIDENCE_EXPORT_PERMISSION,
+        smrterProjectReadPermission(PROJECT_ID),
+      ],
       { id: 'exporter-bob', tenantId: TENANT_A },
     );
     const wrongTenantReviewer = smrterPrincipalFromPermissions(
@@ -899,11 +906,17 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
     const exporter = await TrainingStudioExporter.create({ db });
 
     const reviewer = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_REVIEW_PERMISSION],
+      [
+        SMRTER_EVIDENCE_REVIEW_PERMISSION,
+        smrterProjectReadPermission(PROJECT_ID),
+      ],
       { id: 'reviewer-1', tenantId: TENANT_A },
     );
     const exportOperator = smrterPrincipalFromPermissions(
-      [SMRTER_EVIDENCE_EXPORT_PERMISSION],
+      [
+        SMRTER_EVIDENCE_EXPORT_PERMISSION,
+        smrterProjectReadPermission(PROJECT_ID),
+      ],
       { id: 'exporter-1', tenantId: TENANT_A },
     );
 
@@ -1141,11 +1154,17 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
       const engine = await EvidenceEngine.create({ db });
       const exporter = await TrainingStudioExporter.create({ db });
       const reviewer = smrterPrincipalFromPermissions(
-        [SMRTER_EVIDENCE_REVIEW_PERMISSION],
+        [
+          SMRTER_EVIDENCE_REVIEW_PERMISSION,
+          smrterProjectReadPermission(PROJECT_ID),
+        ],
         { id: 'rev-1', tenantId: TENANT_A },
       );
       const exportOp = smrterPrincipalFromPermissions(
-        [SMRTER_EVIDENCE_EXPORT_PERMISSION],
+        [
+          SMRTER_EVIDENCE_EXPORT_PERMISSION,
+          smrterProjectReadPermission(PROJECT_ID),
+        ],
         { id: 'exp-1', tenantId: TENANT_A },
       );
 

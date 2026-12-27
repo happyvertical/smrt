@@ -33,6 +33,7 @@ import {
   listAiTranscripts,
   type ReferenceViewer,
   resolveScopedReferencesForViewer,
+  runOnce,
   type ScopedReference,
   type ScopedReferenceResolver,
   type ScopedReferenceResolverInput,
@@ -49,10 +50,7 @@ import {
   FeedbackCollection,
   HUMAN_SIGNAL_TYPES,
 } from '@happyvertical/smrt-personas';
-import {
-  assertTenantReadAllowed,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type LearningTrack,
   LearningTrackCollection,
@@ -72,11 +70,16 @@ import {
 import { SmrterWatermarkCollection } from '../models/SmrterWatermark.js';
 import {
   assertSmrterPermission,
+  hasExplicitSmrterSourceReadGrant,
   SMRTER_EVIDENCE_REVIEW_PERMISSION,
   type SmrterActorInput,
   SmrterSourceAccessDeniedError,
   toReferenceViewer,
 } from '../permissions.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import { sha256Hex } from '../utils/sha256.js';
 import {
   buildStudioPromptSignature,
@@ -101,6 +104,9 @@ import {
 
 /** Scope key in `SmrterWatermark` storing permanent source tombstones. */
 export const EVIDENCE_TOMBSTONE_SCOPE = 'evidence-tombstone';
+
+/** Scope key in `SmrterWatermark` storing permanent `(projectId, sourceGroup) -> split` locks. */
+export const EVIDENCE_SPLIT_LOCK_SCOPE = 'evidence-split-lock';
 
 /** Canonical `ScopedReference.sourceType` for audited AI call transcripts. */
 export const AI_TRANSCRIPT_SOURCE_TYPE =
@@ -168,6 +174,7 @@ export interface DirtyDatasetRevisionsEvent {
   dirtyRevisionIds: string[];
   dirtyRevisions: SmrterDatasetRevision[];
   reason: string;
+  pageSize?: number;
 }
 
 /** Callback invoked when published dataset revisions become invalidated by source erasure. */
@@ -224,6 +231,8 @@ export interface EvidenceEngineOptions {
   referenceResolver?: ScopedReferenceResolverInput;
   /** Instance-level callback notified when `tombstoneSource()` invalidates revisions. */
   onDirtyDatasetRevisions?: DirtyDatasetRevisionSink;
+  /** Page size used when exhaustively sweeping cases, revisions, and tracks on `tombstoneSource()`. */
+  tombstonePageSize?: number;
 }
 
 /** Input to {@link EvidenceEngine.nominateCase}. */
@@ -295,6 +304,8 @@ export interface TombstoneSourceInput {
   sourceId: string;
   requestKey?: string;
   reason?: string;
+  /** Optional batch page size override for exhaustive multi-page tombstone sweeps. */
+  pageSize?: number;
 }
 
 /** Result returned by {@link EvidenceEngine.tombstoneSource}. */
@@ -441,15 +452,52 @@ const SELF_VERIFIER_NAMES = new Set([
   'unverified',
 ]);
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'EvidenceEngine');
-    return withTenant({ tenantId }, work);
+  return runInOptionalTenant(tenantId, 'EvidenceEngine', work);
+}
+
+const projectNominationQueues = new WeakMap<
+  DatabaseInterface,
+  Map<string, Promise<void>>
+>();
+
+async function withSerializedProjectNomination<T>(
+  db: DatabaseInterface,
+  tenantId: string | null,
+  projectId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  let byScope = projectNominationQueues.get(db);
+  if (!byScope) {
+    byScope = new Map();
+    projectNominationQueues.set(db, byScope);
   }
-  return work();
+  const key = `${tenantId ?? '__global__'}\u0000${projectId}`;
+  const prior = byScope.get(key) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const chained = prior.then(() => gate);
+  byScope.set(key, chained);
+  await prior;
+  try {
+    return await work();
+  } finally {
+    release();
+    if (byScope.get(key) === chained) {
+      byScope.delete(key);
+    }
+  }
+}
+
+function splitLockSourceKey(projectId: string, sourceGroup: string): string {
+  return sha256Hex(
+    JSON.stringify([projectId.trim(), sourceGroup.trim().toLowerCase()]),
+  );
 }
 
 function tombstoneSourceKey(sourceType: string, sourceId: string): string {
@@ -733,6 +781,7 @@ export class EvidenceEngine {
         'nominateCase requires a non-empty tenantId or explicit null.',
       );
     }
+    assertOptionalTenantScope(tenantId, 'EvidenceEngine.nominateCase');
     const projectId = input.projectId.trim();
     if (!projectId) {
       throw new EvidenceValidationError(
@@ -741,6 +790,126 @@ export class EvidenceEngine {
       );
     }
 
+    return withSerializedProjectNomination(this.db, tenantId, projectId, () =>
+      this.nominateCaseSerialized(input, tenantId, projectId),
+    );
+  }
+
+  private async resolveAndLockCanonicalSplit(input: {
+    tenantId: string | null;
+    projectId: string;
+    sourceGroup: string;
+    requestedSplit?: StudioDatasetSplit;
+    isRegressionHoldout: boolean;
+  }): Promise<StudioDatasetSplit> {
+    const {
+      tenantId,
+      projectId,
+      sourceGroup,
+      requestedSplit,
+      isRegressionHoldout,
+    } = input;
+
+    if (
+      requestedSplit !== undefined &&
+      !(STUDIO_DATASET_SPLITS as readonly string[]).includes(requestedSplit)
+    ) {
+      throw new EvidenceValidationError(
+        'INVALID_EVIDENCE_PAYLOAD',
+        `Invalid split "${String(requestedSplit)}".`,
+      );
+    }
+
+    const lockKey = splitLockSourceKey(projectId, sourceGroup);
+    const lockCursor = await this.collections.watermarks.findCursor(
+      tenantId,
+      EVIDENCE_SPLIT_LOCK_SCOPE,
+      lockKey,
+    );
+    let lockedSplit: StudioDatasetSplit | undefined;
+    if (
+      lockCursor?.cursorId &&
+      (STUDIO_DATASET_SPLITS as readonly string[]).includes(lockCursor.cursorId)
+    ) {
+      lockedSplit = lockCursor.cursorId as StudioDatasetSplit;
+    }
+
+    if (!lockedSplit) {
+      const priorGroupRows = await this.collections.cases.listBySourceGroup(
+        tenantId,
+        projectId,
+        sourceGroup,
+      );
+      if (priorGroupRows.length > 0) {
+        lockedSplit = priorGroupRows[0]!.split;
+      }
+    }
+
+    if (!lockedSplit) {
+      const desiredSplit: StudioDatasetSplit = isRegressionHoldout
+        ? 'test'
+        : (requestedSplit ??
+          this.computeDeterministicSplit(tenantId, projectId, sourceGroup));
+
+      if (typeof this.db.transaction === 'function') {
+        const claimed = await runOnce<{ split: StudioDatasetSplit }>(
+          {
+            db: this.db,
+            tenantId: tenantId === null ? '__global__' : `tenant:${tenantId}`,
+            actor: 'smrter.evidence.split-lock',
+            token: `${projectId}\u0000${sourceGroup}`,
+            content: { projectId, sourceGroup },
+          },
+          async () => ({ split: desiredSplit }),
+        );
+        lockedSplit = claimed.split;
+      } else {
+        lockedSplit = desiredSplit;
+      }
+
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey: EVIDENCE_SPLIT_LOCK_SCOPE,
+        sourceName: lockKey,
+        projectId,
+        cursorTimestamp: new Date().toISOString(),
+        cursorId: lockedSplit,
+        processedDelta: 1,
+        metadata: {
+          projectId,
+          sourceGroup,
+          split: lockedSplit,
+        },
+      });
+    }
+
+    if (requestedSplit !== undefined && requestedSplit !== lockedSplit) {
+      throw new EvidenceValidationError(
+        'SPLIT_LOCK_CONFLICT',
+        `sourceGroup "${sourceGroup}" is permanently locked to split "${lockedSplit}" and cannot be assigned to "${requestedSplit}".`,
+        {
+          sourceGroup,
+          lockedSplit,
+          requestedSplit,
+        },
+      );
+    }
+    if (isRegressionHoldout && lockedSplit !== 'test') {
+      throw new EvidenceValidationError(
+        'SPLIT_LOCK_CONFLICT',
+        `sourceGroup "${sourceGroup}" is permanently locked to "${lockedSplit}" and cannot hold a "test" regression holdout.`,
+        { sourceGroup, lockedSplit },
+      );
+    }
+
+    return lockedSplit;
+  }
+
+  private async nominateCaseSerialized(
+    input: NominateCuratedCaseInput,
+    tenantId: string | null,
+    projectId: string,
+  ): Promise<NominateCuratedCaseResult> {
     // 1. Hard rejection of autonomous self-decisions & unverified outputs.
     if (input.selfDecision === true) {
       throw new EvidenceValidationError(
@@ -919,50 +1088,14 @@ export class EvidenceEngine {
       );
     }
 
-    // 6. Permanent `sourceGroup -> split` locking across ALL tracks, revisions, and tombstoned rows.
-    const priorGroupRows = await this.collections.cases.listBySourceGroup(
+    // 6. Permanent atomic `sourceGroup -> split` locking across ALL tracks, revisions, and tombstoned rows.
+    const assignedSplit = await this.resolveAndLockCanonicalSplit({
       tenantId,
       projectId,
       sourceGroup,
-    );
-    let assignedSplit: StudioDatasetSplit;
-    if (priorGroupRows.length > 0) {
-      assignedSplit = priorGroupRows[0]!.split;
-      if (input.split !== undefined && input.split !== assignedSplit) {
-        throw new EvidenceValidationError(
-          'SPLIT_LOCK_CONFLICT',
-          `sourceGroup "${sourceGroup}" is permanently locked to split "${assignedSplit}" and cannot be assigned to "${input.split}".`,
-          {
-            sourceGroup,
-            lockedSplit: assignedSplit,
-            requestedSplit: input.split,
-          },
-        );
-      }
-      if (isRegressionHoldout && assignedSplit !== 'test') {
-        throw new EvidenceValidationError(
-          'SPLIT_LOCK_CONFLICT',
-          `sourceGroup "${sourceGroup}" is permanently locked to "${assignedSplit}" and cannot hold a "test" regression holdout.`,
-          { sourceGroup, lockedSplit: assignedSplit },
-        );
-      }
-    } else if (isRegressionHoldout) {
-      assignedSplit = 'test';
-    } else if (input.split !== undefined) {
-      if (!(STUDIO_DATASET_SPLITS as readonly string[]).includes(input.split)) {
-        throw new EvidenceValidationError(
-          'INVALID_EVIDENCE_PAYLOAD',
-          `Invalid split "${String(input.split)}".`,
-        );
-      }
-      assignedSplit = input.split;
-    } else {
-      assignedSplit = this.computeDeterministicSplit(
-        tenantId,
-        projectId,
-        sourceGroup,
-      );
-    }
+      requestedSplit: input.split,
+      isRegressionHoldout,
+    });
 
     // 7. Cross-split near-duplicate isolation & same-split cluster cap against active corpus.
     const trackKey = (input.trackKey ?? '').trim();
@@ -978,10 +1111,10 @@ export class EvidenceEngine {
         exactPrompt: candidateSignature.exact,
       });
 
-    const projectCorpus = await this.collections.cases.listForProject(
+    const projectCorpus = await this.collections.cases.listAllForProject(
       tenantId,
       projectId,
-      { status: 'all', limit: 1000 },
+      { status: 'all' },
     );
     const activeCorpus = projectCorpus.filter(
       (row) => row.status !== 'tombstoned' && row.status !== 'rejected',
@@ -1571,6 +1704,10 @@ export class EvidenceEngine {
     input: HarvestVerifiedEvidenceInput,
   ): Promise<HarvestVerifiedEvidenceResult> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(
+      tenantId,
+      'EvidenceEngine.harvestVerifiedEvidence',
+    );
     const projectId = input.projectId.trim();
     const actor =
       input.actor?.trim() ||
@@ -1767,6 +1904,7 @@ export class EvidenceEngine {
    */
   async reviewCase(input: ReviewCuratedCaseInput): Promise<SmrterCuratedCase> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(tenantId, 'EvidenceEngine.reviewCase');
     const principal = assertSmrterPermission(
       input.principal,
       SMRTER_EVIDENCE_REVIEW_PERMISSION,
@@ -1914,10 +2052,10 @@ export class EvidenceEngine {
       } catch (error) {
         mapStudioErrorToEvidenceError(error);
       }
-      const projectCorpus = await this.collections.cases.listForProject(
+      const projectCorpus = await this.collections.cases.listAllForProject(
         tenantId,
         existing.projectId,
-        { status: 'all', limit: 1000 },
+        { status: 'all' },
       );
       for (const other of projectCorpus) {
         if (
@@ -1973,6 +2111,7 @@ export class EvidenceEngine {
     input: TombstoneSourceInput,
   ): Promise<TombstoneSourceResult> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(tenantId, 'EvidenceEngine.tombstoneSource');
     const sourceType = input.sourceType.trim();
     const sourceId = input.sourceId.trim();
     if (!sourceType || !sourceId) {
@@ -1982,6 +2121,7 @@ export class EvidenceEngine {
       );
     }
 
+    const pageSize = input.pageSize ?? this.options.tombstonePageSize;
     const nowIso = new Date().toISOString();
     const reason =
       input.reason?.trim() || `Source tombstoned: ${sourceType}:${sourceId}`;
@@ -2001,9 +2141,11 @@ export class EvidenceEngine {
       },
     });
 
-    // 2. Scrub all matching cases across all projects & tracks in this tenant.
-    const allTenantCases =
-      await this.collections.cases.listAllInTenant(tenantId);
+    // 2. Exhaustively scrub all matching cases across all pages, projects & tracks in this tenant.
+    const allTenantCases = await this.collections.cases.listAllInTenant(
+      tenantId,
+      pageSize !== undefined ? { pageSize } : undefined,
+    );
     const matchingCases = allTenantCases.filter((row) => {
       if (row.sourceType === sourceType && row.sourceId === sourceId) {
         return true;
@@ -2031,13 +2173,15 @@ export class EvidenceEngine {
       }
     });
 
-    // 3. Invalidate all dataset revisions referencing any tombstoned case ID.
+    // 3. Exhaustively invalidate all dataset revisions referencing any tombstoned case ID across all pages.
     const dirtyRevisions: SmrterDatasetRevision[] = [];
     const dirtyRevisionIds: string[] = [];
 
     if (tombstonedCaseIds.size > 0) {
-      const allRevisions =
-        await this.collections.revisions.listAllInTenant(tenantId);
+      const allRevisions = await this.collections.revisions.listAllInTenant(
+        tenantId,
+        pageSize !== undefined ? { pageSize } : undefined,
+      );
       await inOptionalTenant(tenantId, async () => {
         for (const rev of allRevisions) {
           const intersects = rev
@@ -2065,11 +2209,12 @@ export class EvidenceEngine {
         dirtyRevisionIds,
         dirtyRevisions,
         reason,
+        ...(pageSize !== undefined ? { pageSize } : {}),
       };
 
-      // Directly mark descendant LearningTracks on this database needsCleanRebuild = true
-      // before firing external sinks so invalidation holds even if no LearningTrackService
-      // instance is currently mounted in-process (#6565).
+      // Directly mark descendant LearningTracks across all pages on this database
+      // needsCleanRebuild = true before firing external sinks so invalidation holds
+      // even if no LearningTrackService instance is currently mounted in-process (#6565).
       const dirtyIdSet = new Set(dirtyRevisionIds);
       const dirtyDigestSet = new Set<string>();
       const dirtyProjectTrackSet = new Set<string>();
@@ -2080,7 +2225,10 @@ export class EvidenceEngine {
           dirtyProjectTrackSet.add(`${rev.projectId}\u0000${rev.trackKey}`);
         }
       }
-      const allTracks = await this.collections.tracks.listAllInTenant(tenantId);
+      const allTracks = await this.collections.tracks.listAllInTenant(
+        tenantId,
+        pageSize !== undefined ? { pageSize } : undefined,
+      );
       await inOptionalTenant(tenantId, async () => {
         for (const track of allTracks) {
           const candDigest = track.getQualifiedCandidate()?.dataset.digest;
@@ -2148,14 +2296,15 @@ export class EvidenceEngine {
     tenantId: string | null,
     projectId: string,
   ): Promise<ProjectEvidenceSummary> {
+    assertOptionalTenantScope(
+      tenantId,
+      'EvidenceEngine.summarizeProjectEvidence',
+    );
     const [cases, revisions] = await Promise.all([
-      this.collections.cases.listForProject(tenantId, projectId, {
+      this.collections.cases.listAllForProject(tenantId, projectId, {
         status: 'all',
-        limit: 1000,
       }),
-      this.collections.revisions.listForProject(tenantId, projectId, {
-        limit: 500,
-      }),
+      this.collections.revisions.listAllForProject(tenantId, projectId),
     ]);
 
     return {
@@ -2309,10 +2458,27 @@ export class EvidenceEngine {
       }
     }
 
-    const defaultResolver: ScopedReferenceResolver = async (v, ref) => ({
-      reference: ref,
-      permitted: v.tenantId === (curatedCase.tenantId ?? null),
-    });
+    const defaultResolver: ScopedReferenceResolver = async (v, ref) => {
+      if (v.tenantId !== (curatedCase.tenantId ?? null)) {
+        return {
+          reference: ref,
+          permitted: false,
+          reason: 'tenant-mismatch',
+        };
+      }
+      if (hasExplicitSmrterSourceReadGrant(v, curatedCase.projectId, ref)) {
+        return {
+          reference: ref,
+          permitted: true,
+          currentRevision: ref.revision,
+        };
+      }
+      return {
+        reference: ref,
+        permitted: false,
+        reason: 'unauthorized',
+      };
+    };
 
     const resolutions = await resolveScopedReferencesForViewer(
       viewer,

@@ -59,6 +59,7 @@ import {
   registerModelGapNominationSink,
   SmrterTriageItem,
   SmrterTriageItemCollection,
+  smrterProjectReadPermission,
   TriageService,
 } from '../server.js';
 import { triageRungBadgeVariant } from '../svelte/types.js';
@@ -405,6 +406,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-28',
+      now: new Date('2026-12-28T12:00:00.000Z'),
     });
     expect(w3.suppressedCount).toBe(1);
     expect(w3.reopenedCount).toBe(0);
@@ -445,6 +447,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-29',
+      now: new Date('2026-12-29T12:00:00.000Z'),
     });
     expect(w4.reopenedCount).toBe(1);
     const reopenedBug = w4.items.find((i) => i.category === 'bug')!;
@@ -999,7 +1002,10 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       principalId: OWNER_A,
       projectId,
-      permissions: ['projects.questions.answer'],
+      permissions: [
+        smrterProjectReadPermission(projectId),
+        'projects.questions.answer',
+      ],
     };
     const rendered = await dailyLogs.renderDailyLogForViewer(viewer, {
       tenantId: TENANT_A,

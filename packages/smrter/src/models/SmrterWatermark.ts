@@ -5,12 +5,11 @@ import {
   type SmrtObjectOptions,
   smrt,
 } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 
 export const SMRTER_WATERMARK_SOURCES = [
   'runs',
@@ -59,7 +58,7 @@ function parseMetadata(raw: unknown): Record<string, unknown> {
  * project introspection and `tenantId: null` zero-PII structural introspection
  * share one schema contract.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_watermarks',
   api: false,
@@ -74,7 +73,7 @@ function parseMetadata(raw: unknown): Record<string, unknown> {
   ],
 })
 export class SmrterWatermark extends SmrtObject {
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   @field({ required: true, requiredFor: 'identity' })
@@ -133,6 +132,7 @@ export class SmrterWatermark extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'SmrterWatermark');
     this.scopeKey = this.scopeKey.trim();
     this.sourceName = this.sourceName.trim();
     this.projectId = this.projectId.trim();
@@ -157,17 +157,6 @@ export class SmrterWatermark extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'SmrterWatermarkCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
-}
-
 export class SmrterWatermarkCollection extends SmrtCollection<SmrterWatermark> {
   static readonly _itemClass = SmrterWatermark;
 
@@ -176,19 +165,24 @@ export class SmrterWatermarkCollection extends SmrtCollection<SmrterWatermark> {
     scopeKey: string,
     sourceName: string,
   ): Promise<SmrterWatermark | null> {
-    return runInOptionalTenant(tenantId, async () => {
-      const candidates = await this.list({
-        where: {
-          scopeKey: scopeKey.trim(),
-          sourceName: sourceName.trim(),
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 20,
-      });
-      return (
-        candidates.find((item) => (item.tenantId ?? null) === tenantId) ?? null
-      );
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterWatermarkCollection.findCursor',
+      async () => {
+        const candidates = await this.list({
+          where: {
+            tenantId,
+            scopeKey: scopeKey.trim(),
+            sourceName: sourceName.trim(),
+          },
+          limit: 20,
+        });
+        return (
+          candidates.find((item) => (item.tenantId ?? null) === tenantId) ??
+          null
+        );
+      },
+    );
   }
 
   async advanceCursor(input: {
@@ -203,52 +197,59 @@ export class SmrterWatermarkCollection extends SmrtCollection<SmrterWatermark> {
     metadata?: Record<string, unknown>;
   }): Promise<SmrterWatermark> {
     const { tenantId } = input;
-    return runInOptionalTenant(tenantId, async () => {
-      const existing = await this.findCursor(
-        tenantId,
-        input.scopeKey,
-        input.sourceName,
-      );
-      if (existing) {
-        // Monotonic cursor progression: never move timestamp backward.
-        if (
-          !existing.cursorTimestamp ||
-          input.cursorTimestamp >= existing.cursorTimestamp
-        ) {
-          existing.cursorTimestamp = input.cursorTimestamp;
-          if (input.cursorId !== undefined) existing.cursorId = input.cursorId;
-        }
-        if (input.windowKey !== undefined) existing.windowKey = input.windowKey;
-        if (input.projectId !== undefined) existing.projectId = input.projectId;
-        existing.processedCount += Math.max(
-          0,
-          Math.floor(input.processedDelta ?? 0),
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterWatermarkCollection.advanceCursor',
+      async () => {
+        const existing = await this.findCursor(
+          tenantId,
+          input.scopeKey,
+          input.sourceName,
         );
-        existing.revision += 1;
-        if (input.metadata) {
-          existing.setMetadata({
-            ...existing.getMetadata(),
-            ...input.metadata,
-          });
+        if (existing) {
+          // Monotonic cursor progression: never move timestamp backward.
+          if (
+            !existing.cursorTimestamp ||
+            input.cursorTimestamp >= existing.cursorTimestamp
+          ) {
+            existing.cursorTimestamp = input.cursorTimestamp;
+            if (input.cursorId !== undefined)
+              existing.cursorId = input.cursorId;
+          }
+          if (input.windowKey !== undefined)
+            existing.windowKey = input.windowKey;
+          if (input.projectId !== undefined)
+            existing.projectId = input.projectId;
+          existing.processedCount += Math.max(
+            0,
+            Math.floor(input.processedDelta ?? 0),
+          );
+          existing.revision += 1;
+          if (input.metadata) {
+            existing.setMetadata({
+              ...existing.getMetadata(),
+              ...input.metadata,
+            });
+          }
+          await existing.save();
+          return existing;
         }
-        await existing.save();
-        return existing;
-      }
 
-      const created = await this.create({
-        tenantId,
-        scopeKey: input.scopeKey.trim(),
-        sourceName: input.sourceName.trim(),
-        projectId: input.projectId ?? '',
-        cursorTimestamp: input.cursorTimestamp,
-        cursorId: input.cursorId ?? '',
-        windowKey: input.windowKey ?? '',
-        processedCount: Math.max(0, Math.floor(input.processedDelta ?? 0)),
-        revision: 1,
-        metadataJson: JSON.stringify(input.metadata ?? {}),
-      });
-      await created.save();
-      return created;
-    });
+        const created = await this.create({
+          tenantId,
+          scopeKey: input.scopeKey.trim(),
+          sourceName: input.sourceName.trim(),
+          projectId: input.projectId ?? '',
+          cursorTimestamp: input.cursorTimestamp,
+          cursorId: input.cursorId ?? '',
+          windowKey: input.windowKey ?? '',
+          processedCount: Math.max(0, Math.floor(input.processedDelta ?? 0)),
+          revision: 1,
+          metadataJson: JSON.stringify(input.metadata ?? {}),
+        });
+        await created.save();
+        return created;
+      },
+    );
   }
 }

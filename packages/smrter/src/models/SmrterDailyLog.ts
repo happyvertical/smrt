@@ -9,12 +9,11 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import type { RetrievalGap } from '@happyvertical/smrt-projects';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 
 export const SMRTER_DAILY_LOG_STATUSES = [
   'green',
@@ -197,7 +196,7 @@ function parseMetrics(raw: unknown): SmrterDailyLogMetrics {
  * `retrievalGaps` — never raw cross-principal prose, so viewer permissions are
  * always evaluated live at render time.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_daily_logs',
   api: false,
@@ -212,7 +211,7 @@ function parseMetrics(raw: unknown): SmrterDailyLogMetrics {
   ],
 })
 export class SmrterDailyLog extends SmrtObject {
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   @field({ required: true, requiredFor: 'identity' })
@@ -378,6 +377,7 @@ export class SmrterDailyLog extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'SmrterDailyLog');
     this.projectId = this.projectId.trim();
     this.windowKey = this.windowKey.trim();
     if (!this.projectId) {
@@ -427,17 +427,6 @@ export class SmrterDailyLog extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'SmrterDailyLogCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
-}
-
 export class SmrterDailyLogCollection extends SmrtCollection<SmrterDailyLog> {
   static readonly _itemClass = SmrterDailyLog;
 
@@ -446,20 +435,24 @@ export class SmrterDailyLogCollection extends SmrtCollection<SmrterDailyLog> {
     projectId: string,
     windowKey: string,
   ): Promise<SmrterDailyLog | null> {
-    return runInOptionalTenant(tenantId, async () => {
-      const candidates = await this.list({
-        where: {
-          projectId: projectId.trim(),
-          windowKey: windowKey.trim(),
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 20,
-      });
-      // Explicit code-side null-tenant match because SQL NULL != NULL in UNIQUE indexes.
-      return (
-        candidates.find((item) => (item.tenantId ?? null) === tenantId) ?? null
-      );
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDailyLogCollection.findByWindow',
+      async () => {
+        const candidates = await this.list({
+          where: {
+            tenantId,
+            projectId: projectId.trim(),
+            windowKey: windowKey.trim(),
+          },
+          limit: 20,
+        });
+        return (
+          candidates.find((item) => (item.tenantId ?? null) === tenantId) ??
+          null
+        );
+      },
+    );
   }
 
   async listForProject(
@@ -467,16 +460,20 @@ export class SmrterDailyLogCollection extends SmrtCollection<SmrterDailyLog> {
     projectId: string,
     limit = 30,
   ): Promise<SmrterDailyLog[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const items = await this.list({
-        where: {
-          projectId: projectId.trim(),
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        orderBy: 'windowKey DESC',
-        limit: Math.min(Math.max(1, Math.floor(limit)), 100),
-      });
-      return items.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterDailyLogCollection.listForProject',
+      async () => {
+        const items = await this.list({
+          where: {
+            tenantId,
+            projectId: projectId.trim(),
+          },
+          orderBy: 'windowKey DESC',
+          limit: Math.min(Math.max(1, Math.floor(limit)), 100),
+        });
+        return items.filter((item) => (item.tenantId ?? null) === tenantId);
+      },
+    );
   }
 }

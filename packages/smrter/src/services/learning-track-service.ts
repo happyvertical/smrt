@@ -29,9 +29,8 @@ import {
   SmrtError,
 } from '@happyvertical/smrt-core';
 import {
-  assertTenantReadAllowed,
   getCurrentTenant,
-  withTenant,
+  withSystemContext,
 } from '@happyvertical/smrt-tenancy';
 import { getCurrentSessionPermissionContext } from '@happyvertical/smrt-users';
 import {
@@ -52,6 +51,10 @@ import {
   SMRTER_TRACKS_MANAGE_PERMISSION,
   type SmrterActorInput,
 } from '../permissions.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import {
   ArtifactVerificationError,
   ArtifactVerifier,
@@ -353,15 +356,11 @@ function getAmbientPrincipal():
     : { tenantId: sessionTenant };
 }
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'LearningTrackService');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+  return runInOptionalTenant(tenantId, 'LearningTrackService', work);
 }
 
 function effectiveNormalizedSelector(
@@ -527,7 +526,10 @@ export async function invalidateTracksForDirtyRevisionsOnCollection(
     }
   }
 
-  const allTracks = await tracksCollection.listAllInTenant(event.tenantId);
+  const allTracks = await tracksCollection.listAllInTenant(
+    event.tenantId,
+    event.pageSize !== undefined ? { pageSize: event.pageSize } : undefined,
+  );
   const dirtied: LearningTrack[] = [];
   await inOptionalTenant(event.tenantId, async () => {
     for (const track of allTracks) {
@@ -657,6 +659,7 @@ export class LearningTrackService {
         'configureTrack requires a non-empty tenantId or explicit null.',
       );
     }
+    assertOptionalTenantScope(tenantId, 'LearningTrackService.configureTrack');
     assertSmrterPermission(
       input.principal,
       SMRTER_TRACKS_MANAGE_PERMISSION,
@@ -822,6 +825,7 @@ export class LearningTrackService {
         'rollbackTrack requires a non-empty tenantId or explicit null.',
       );
     }
+    assertOptionalTenantScope(tenantId, 'LearningTrackService.rollbackTrack');
     if (input.systemAutoRollback !== true) {
       if (!input.principal) {
         assertSmrterPermission(
@@ -893,6 +897,10 @@ export class LearningTrackService {
     input: ResetCleanRebuildInput,
   ): Promise<LearningTrack> {
     const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    assertOptionalTenantScope(
+      tenantId,
+      'LearningTrackService.resetCleanRebuild',
+    );
     assertSmrterPermission(
       input.principal,
       SMRTER_TRACKS_MANAGE_PERMISSION,
@@ -952,28 +960,47 @@ export class LearningTrackService {
    * Build a structural `TrackBindingLookup` function compatible with
    * `@happyvertical/smrt-inference`'s `createTrackInferenceResolver({ lookup })`.
    */
-  createTrackBindingLookup(): (
+  createTrackBindingLookup(
+    options: {
+      principal?: () => { tenantId: string; userId?: string } | undefined;
+      allowCrossTenant?: boolean;
+    } = {},
+  ): (
     request: StructuralTrackLookupRequest,
   ) => Promise<StructuralTrackBindingCandidate[]> {
+    const principalOf = options.principal ?? getAmbientPrincipal;
     return async (
       request: StructuralTrackLookupRequest,
     ): Promise<StructuralTrackBindingCandidate[]> => {
-      const ambientTenant = text(getAmbientPrincipal()?.tenantId);
+      const principal = principalOf();
+      const ambientTenant = text(principal?.tenantId);
+      const requestedTenant =
+        request.tenantId === null ? null : text(request.tenantId);
+      if (
+        ambientTenant &&
+        requestedTenant !== undefined &&
+        requestedTenant !== ambientTenant &&
+        !options.allowCrossTenant
+      ) {
+        return [];
+      }
+
       const tenantId: string | null | undefined =
-        request.tenantId === null
-          ? null
-          : (text(request.tenantId) ?? ambientTenant);
+        request.tenantId === null ? null : (requestedTenant ?? ambientTenant);
       if (tenantId === undefined) return [];
 
-      const tracks = await this.collections.tracks.listRoutableInTenant(
-        tenantId,
-        {
+      const loadTracks = () =>
+        this.collections.tracks.listRoutableInTenant(tenantId, {
           ...(typeof request.projectId === 'string' && request.projectId.trim()
             ? { projectId: request.projectId.trim() }
             : {}),
           route: 'generation',
-        },
-      );
+        });
+
+      const tracks =
+        options.allowCrossTenant && ambientTenant && tenantId !== ambientTenant
+          ? await withSystemContext(loadTracks)
+          : await loadTracks();
 
       const candidates: StructuralTrackBindingCandidate[] = [];
       for (const track of tracks) {
@@ -1038,33 +1065,36 @@ export class LearningTrackService {
         }
 
         const principal = principalOf();
+        const ambientTenant = text(principal?.tenantId);
         const requestedTenant =
           request.tenantId === null ? null : text(request.tenantId);
         if (
-          principal?.tenantId &&
-          typeof requestedTenant === 'string' &&
-          requestedTenant !== principal.tenantId &&
+          ambientTenant &&
+          requestedTenant !== undefined &&
+          requestedTenant !== ambientTenant &&
           !options.allowCrossTenant
         ) {
           return undefined;
         }
 
         const effectiveTenantId: string | null | undefined =
-          request.tenantId === null
-            ? null
-            : (requestedTenant ?? text(principal?.tenantId));
+          request.tenantId === null ? null : (requestedTenant ?? ambientTenant);
         if (effectiveTenantId === undefined) return undefined;
 
-        const tracks = await this.collections.tracks.listRoutableInTenant(
-          effectiveTenantId,
-          {
+        const loadTracks = () =>
+          this.collections.tracks.listRoutableInTenant(effectiveTenantId, {
             ...(typeof request.projectId === 'string' &&
             request.projectId.trim()
               ? { projectId: request.projectId.trim() }
               : {}),
             route: 'decision',
-          },
-        );
+          });
+        const tracks =
+          options.allowCrossTenant &&
+          ambientTenant &&
+          effectiveTenantId !== ambientTenant
+            ? await withSystemContext(loadTracks)
+            : await loadTracks();
 
         const matches = tracks
           .map((track) =>
@@ -1160,6 +1190,10 @@ export class LearningTrackService {
         `${nextStatus === 'canary' ? 'startCanary' : 'promoteTrack'} requires a non-empty tenantId or explicit null.`,
       );
     }
+    assertOptionalTenantScope(
+      tenantId,
+      `LearningTrackService.${nextStatus === 'canary' ? 'startCanary' : 'promoteTrack'}`,
+    );
     const projectId = input.projectId.trim();
     const trackKey = input.trackKey.trim();
 

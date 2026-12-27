@@ -9,12 +9,11 @@ import {
   smrt,
   ValidationError,
 } from '@happyvertical/smrt-core';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
-  assertTenantReadAllowed,
-  TenantScoped,
-  tenantId,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import {
   STUDIO_DATASET_SPLITS,
   STUDIO_REDACTION_KINDS,
@@ -147,7 +146,7 @@ function parseRedactions(raw: unknown): StudioRedactionKind[] {
  * `prompt`, `chosenOutput`, and `rejectedOutput` so `toPublicJSON()`, AI
  * prompts, and `where`-filter probes never expose raw prompt/output text.
  */
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'optional', autoPopulate: false })
 @smrt({
   tableName: 'smrter_curated_cases',
   sensitive: true,
@@ -178,7 +177,7 @@ function parseRedactions(raw: unknown): StudioRedactionKind[] {
   ],
 })
 export class SmrterCuratedCase extends SmrtObject {
-  @tenantId({ nullable: true })
+  @tenantId({ nullable: true, required: false, autoPopulate: false })
   tenantId: string | null = null;
 
   @field({ required: true, requiredFor: 'identity' })
@@ -392,6 +391,7 @@ export class SmrterCuratedCase extends SmrtObject {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    assertOptionalTenantScope(this.tenantId, 'SmrterCuratedCase');
     this.projectId = this.projectId.trim();
     this.trackKey = this.trackKey.trim();
     this.sourceGroup = this.sourceGroup.trim().toLowerCase();
@@ -466,15 +466,17 @@ export class SmrterCuratedCase extends SmrtObject {
   }
 }
 
-async function runInOptionalTenant<T>(
-  tenantId: string | null,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'SmrterCuratedCaseCollection');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+function resolvePageSize(
+  input: number | { pageSize?: number } | undefined,
+  defaultSize = 500,
+): number {
+  const raw =
+    typeof input === 'number'
+      ? input
+      : input && typeof input === 'object' && input.pageSize !== undefined
+        ? input.pageSize
+        : defaultSize;
+  return Math.min(Math.max(1, Math.floor(raw)), 1000);
 }
 
 /** Query filter options for {@link SmrterCuratedCaseCollection.listForProject}. */
@@ -497,16 +499,22 @@ export class SmrterCuratedCaseCollection extends SmrtCollection<SmrterCuratedCas
   ): Promise<SmrterCuratedCase | null> {
     const clean = id.trim();
     if (!clean) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          id: clean,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 5,
-      });
-      return rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.findByIdInTenant',
+      async () => {
+        const rows = await this.list({
+          where: {
+            tenantId,
+            id: clean,
+          },
+          limit: 5,
+        });
+        return (
+          rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null
+        );
+      },
+    );
   }
 
   /** Find an existing curated case by `(tenantId, projectId, requestKey)` for replay idempotency. */
@@ -518,17 +526,23 @@ export class SmrterCuratedCaseCollection extends SmrtCollection<SmrterCuratedCas
     const cleanProject = projectId.trim();
     const cleanKey = requestKey.trim();
     if (!cleanProject || !cleanKey) return null;
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          projectId: cleanProject,
-          requestKey: cleanKey,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 10,
-      });
-      return rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null;
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.findByRequestKey',
+      async () => {
+        const rows = await this.list({
+          where: {
+            tenantId,
+            projectId: cleanProject,
+            requestKey: cleanKey,
+          },
+          limit: 10,
+        });
+        return (
+          rows.find((item) => (item.tenantId ?? null) === tenantId) ?? null
+        );
+      },
+    );
   }
 
   /**
@@ -540,21 +554,38 @@ export class SmrterCuratedCaseCollection extends SmrtCollection<SmrterCuratedCas
     tenantId: string | null,
     projectId: string,
     sourceGroup: string,
+    options?: { pageSize?: number },
   ): Promise<SmrterCuratedCase[]> {
     const cleanProject = projectId.trim();
     const cleanGroup = sourceGroup.trim().toLowerCase();
     if (!cleanProject || !cleanGroup) return [];
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          projectId: cleanProject,
-          sourceGroup: cleanGroup,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 500,
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    const pageSize = resolvePageSize(options, 500);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.listBySourceGroup',
+      async () => {
+        const out: SmrterCuratedCase[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: {
+              tenantId,
+              projectId: cleanProject,
+              sourceGroup: cleanGroup,
+            },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
   }
 
   /**
@@ -565,21 +596,38 @@ export class SmrterCuratedCaseCollection extends SmrtCollection<SmrterCuratedCas
     tenantId: string | null,
     sourceType: string,
     sourceId: string,
+    options?: { pageSize?: number },
   ): Promise<SmrterCuratedCase[]> {
     const cleanType = sourceType.trim();
     const cleanId = sourceId.trim();
     if (!cleanType || !cleanId) return [];
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: {
-          sourceType: cleanType,
-          sourceId: cleanId,
-          ...(tenantId !== null ? { tenantId } : {}),
-        },
-        limit: 500,
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    const pageSize = resolvePageSize(options, 500);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.listBySource',
+      async () => {
+        const out: SmrterCuratedCase[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: {
+              tenantId,
+              sourceType: cleanType,
+              sourceId: cleanId,
+            },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
   }
 
   /** List curated cases for `(tenantId, projectId)` with optional status/track/split filters. */
@@ -590,47 +638,118 @@ export class SmrterCuratedCaseCollection extends SmrtCollection<SmrterCuratedCas
   ): Promise<SmrterCuratedCase[]> {
     const cleanProject = projectId.trim();
     if (!cleanProject) return [];
-    return runInOptionalTenant(tenantId, async () => {
-      const where: Record<string, unknown> = {
-        projectId: cleanProject,
-      };
-      if (tenantId !== null) where.tenantId = tenantId;
-      if (options.trackKey !== undefined) {
-        where.trackKey = options.trackKey.trim();
-      }
-      if (options.status && options.status !== 'all') {
-        where.status = options.status;
-      }
-      if (options.split) {
-        where.split = options.split;
-      }
-      if (options.isRegressionHoldout !== undefined) {
-        where.isRegressionHoldout = options.isRegressionHoldout;
-      }
-      const limit = Math.min(
-        Math.max(1, Math.floor(options.limit ?? 250)),
-        1000,
-      );
-      const rows = await this.list({
-        where,
-        orderBy: ['created_at ASC', 'id ASC'],
-        limit,
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.listForProject',
+      async () => {
+        const where: Record<string, unknown> = {
+          tenantId,
+          projectId: cleanProject,
+        };
+        if (options.trackKey !== undefined) {
+          where.trackKey = options.trackKey.trim();
+        }
+        if (options.status && options.status !== 'all') {
+          where.status = options.status;
+        }
+        if (options.split) {
+          where.split = options.split;
+        }
+        if (options.isRegressionHoldout !== undefined) {
+          where.isRegressionHoldout = options.isRegressionHoldout;
+        }
+        const limit = Math.min(
+          Math.max(1, Math.floor(options.limit ?? 250)),
+          1000,
+        );
+        const rows = await this.list({
+          where,
+          orderBy: ['created_at ASC', 'id ASC'],
+          limit,
+        });
+        return rows.filter((item) => (item.tenantId ?? null) === tenantId);
+      },
+    );
   }
 
-  /** List all curated cases in `tenantId` (used for lineage tombstone sweeps). */
+  /** Exhaustively paginate every curated case for `(tenantId, projectId)`. */
+  async listAllForProject(
+    tenantId: string | null,
+    projectId: string,
+    options: Omit<ListCuratedCasesOptions, 'limit'> & {
+      pageSize?: number;
+    } = {},
+  ): Promise<SmrterCuratedCase[]> {
+    const cleanProject = projectId.trim();
+    if (!cleanProject) return [];
+    const pageSize = resolvePageSize(options, 500);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.listAllForProject',
+      async () => {
+        const where: Record<string, unknown> = {
+          tenantId,
+          projectId: cleanProject,
+        };
+        if (options.trackKey !== undefined) {
+          where.trackKey = options.trackKey.trim();
+        }
+        if (options.status && options.status !== 'all') {
+          where.status = options.status;
+        }
+        if (options.split) {
+          where.split = options.split;
+        }
+        if (options.isRegressionHoldout !== undefined) {
+          where.isRegressionHoldout = options.isRegressionHoldout;
+        }
+        const out: SmrterCuratedCase[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where,
+            orderBy: ['created_at ASC', 'id ASC'],
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
+  }
+
+  /** Exhaustively paginate all curated cases in `tenantId` (used for lineage tombstone sweeps). */
   async listAllInTenant(
     tenantId: string | null,
-    limit = 1000,
+    options?: number | { pageSize?: number },
   ): Promise<SmrterCuratedCase[]> {
-    return runInOptionalTenant(tenantId, async () => {
-      const rows = await this.list({
-        where: tenantId !== null ? { tenantId } : {},
-        limit: Math.min(Math.max(1, Math.floor(limit)), 2000),
-      });
-      return rows.filter((item) => (item.tenantId ?? null) === tenantId);
-    });
+    const pageSize = resolvePageSize(options, 500);
+    return runInOptionalTenant(
+      tenantId,
+      'SmrterCuratedCaseCollection.listAllInTenant',
+      async () => {
+        const out: SmrterCuratedCase[] = [];
+        let offset = 0;
+        for (;;) {
+          const batch = await this.list({
+            where: { tenantId },
+            orderBy: 'id ASC',
+            limit: pageSize,
+            offset,
+          });
+          for (const item of batch) {
+            if ((item.tenantId ?? null) === tenantId) out.push(item);
+          }
+          if (batch.length < pageSize) break;
+          offset += batch.length;
+        }
+        return out;
+      },
+    );
   }
 }

@@ -285,7 +285,31 @@ describe('createTrackInferenceResolver (#6565)', () => {
       source: 'local',
     });
 
-    // 2. Cross-tenant request from ambient principal in tenant-1 for tenant-2 refuses tenant-2 lookup.
+    // 2. Cross-tenant request from ambient principal in tenant-1 for tenant-2 OR global tenantId: null refuses lookup without allowCrossTenant.
+    const lookupWithGlobal = async (): Promise<TrackBindingCandidate[]> => [
+      ...(await lookup()),
+      {
+        trackKey: 'global-null-track',
+        bindingRevision: 5,
+        tenantId: null,
+        projectId: 'proj-global',
+        selector: { projectId: 'proj-global' },
+        target: {
+          provider: 'openai',
+          model: 'global-structural-model',
+        },
+      },
+    ];
+    const trackWithGlobalNoCross = createTrackInferenceResolver({
+      lookup: lookupWithGlobal,
+      principal: () => ({ tenantId: 'tenant-1', userId: 'user-1' }),
+    });
+    const trackWithGlobalAllowed = createTrackInferenceResolver({
+      lookup: lookupWithGlobal,
+      principal: () => ({ tenantId: 'tenant-1', userId: 'user-1' }),
+      allowCrossTenant: true,
+    });
+
     const crossTenant = await withTenant({ tenantId: 'tenant-1' }, () =>
       resolveInference(
         {
@@ -297,6 +321,28 @@ describe('createTrackInferenceResolver (#6565)', () => {
       ),
     );
     expect(crossTenant.target.model).toBeUndefined();
+
+    const nullUnderTenantPrincipalDenied = await resolveInference(
+      {
+        tier: 'good',
+        tenantId: null,
+        projectId: 'proj-global',
+      },
+      { resolver: trackWithGlobalNoCross },
+    );
+    expect(nullUnderTenantPrincipalDenied.target.model).toBeUndefined();
+
+    const nullUnderTenantPrincipalOptedIn = await resolveInference(
+      {
+        tier: 'good',
+        tenantId: null,
+        projectId: 'proj-global',
+      },
+      { resolver: trackWithGlobalAllowed },
+    );
+    expect(nullUnderTenantPrincipalOptedIn.target.model).toBe(
+      'global-structural-model',
+    );
 
     // 3. Endpoint without apiKey fails closed in core's bindInferenceTarget pair rule.
     await expect(

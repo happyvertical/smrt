@@ -1032,6 +1032,7 @@ export class SmrtClass {
       personaId?: string | null;
       operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1052,6 +1053,7 @@ export class SmrtClass {
       personaId?: string | null;
       operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1140,16 +1142,19 @@ export class SmrtClass {
       );
     }
 
-    const modeState = await this.resolveInferenceModeState({
-      ...(options.projectId !== undefined
-        ? { projectId: options.projectId }
-        : {}),
-      ...(options.personaId !== undefined
-        ? { personaId: options.personaId }
-        : {}),
-      ...(options.operation ? { operation: options.operation } : {}),
-      ...(options.promptKey ? { promptKey: options.promptKey } : {}),
-    });
+    const modeState =
+      options.modeState !== undefined
+        ? options.modeState
+        : await this.resolveInferenceModeState({
+            ...(options.projectId !== undefined
+              ? { projectId: options.projectId }
+              : {}),
+            ...(options.personaId !== undefined
+              ? { personaId: options.personaId }
+              : {}),
+            ...(options.operation ? { operation: options.operation } : {}),
+            ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+          });
     if (modeState?.unavailable) {
       throw new InferenceUnavailableError({
         reason: modeState.unavailable,
@@ -1660,6 +1665,7 @@ export class SmrtClass {
               ...selectorFields,
               ...(promptKey ? { promptKey } : {}),
               ...(runTracking ? { runTracking } : {}),
+              modeState: modeState ?? null,
             }),
             transcript,
           ),

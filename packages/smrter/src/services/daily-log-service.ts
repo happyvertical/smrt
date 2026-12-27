@@ -54,10 +54,6 @@ import {
   trackedPromptCall,
 } from '@happyvertical/smrt-prompts';
 import {
-  assertTenantReadAllowed,
-  withTenant,
-} from '@happyvertical/smrt-tenancy';
-import {
   LearningTrackCollection,
   SMRTER_LEARNING_TRACK_SOURCE_TYPE,
 } from '../models/LearningTrack.js';
@@ -75,6 +71,7 @@ import {
   SmrterWatermarkCollection,
   type SmrterWatermarkSource,
 } from '../models/SmrterWatermark.js';
+import { hasExplicitSmrterSourceReadGrant } from '../permissions.js';
 import { smrterDailyLogNarrativePrompt } from '../prompts.js';
 import type {
   RenderedDailyLogEvidenceItem,
@@ -83,6 +80,10 @@ import type {
   RenderedDailyLogTriageSummary,
   RenderedDailyLogView,
 } from '../svelte/types.js';
+import {
+  assertOptionalTenantScope,
+  runInOptionalTenant,
+} from '../utils/optional-tenant.js';
 import type {
   QuickCheckService,
   SelectAndAskQuickChecksResult,
@@ -125,6 +126,8 @@ export interface RunDailyIntrospectionPassInput {
   windowKey?: string;
   since?: Date;
   until?: Date;
+  /** Optional clock override for deterministic tests and mid-day cursor clamping. */
+  now?: Date;
   /**
    * Optional opt-in to generate a concise tracked status line ONLY when the
    * window is non-green (`attention` or `degraded`). Green windows ALWAYS make
@@ -215,15 +218,33 @@ interface DailyLogCollections {
   developmentRequests: DevelopmentRequestCollection;
 }
 
-async function inOptionalTenant<T>(
+function inOptionalTenant<T>(
   tenantId: string | null,
   work: () => Promise<T>,
 ): Promise<T> {
-  if (tenantId !== null) {
-    assertTenantReadAllowed(tenantId, 'DailyLogService');
-    return withTenant({ tenantId }, work);
-  }
-  return work();
+  return runInOptionalTenant(tenantId, 'DailyLogService', work);
+}
+
+function clampCursorDate(candidate: Date, now: Date): Date {
+  return candidate.getTime() <= now.getTime() ? candidate : now;
+}
+
+function hasExplicitQuestionAnswerPermission(
+  viewer: ReferenceViewer,
+  projectId: string,
+): boolean {
+  const perms = viewer.permissions;
+  if (!Array.isArray(perms) || perms.length === 0) return false;
+  const cleanProject = projectId.trim();
+  return perms.some((raw) => {
+    const perm = String(raw).trim();
+    if (cleanProject && perm === `project:${cleanProject}:questions.answer`) {
+      return true;
+    }
+    return (
+      perm === 'projects.questions.answer' || perm === 'projectquestions.answer'
+    );
+  });
 }
 
 export class DailyLogService {
@@ -281,14 +302,20 @@ export class DailyLogService {
         'runDailyIntrospectionPass requires non-empty tenantId or explicit null.',
       );
     }
+    assertOptionalTenantScope(
+      tenantId,
+      'DailyLogService.runDailyIntrospectionPass',
+    );
     const projectId = input.projectId.trim();
     if (!projectId) {
       throw new TypeError('runDailyIntrospectionPass requires projectId.');
     }
 
-    const bounds = resolveDailyWindowBounds(input.windowKey);
+    const now = input.now ?? new Date();
+    const bounds = resolveDailyWindowBounds(input.windowKey, now);
     const since = input.since ?? bounds.since;
-    const until = input.until ?? bounds.until;
+    const rawUntil = input.until ?? bounds.until;
+    const until = clampCursorDate(rawUntil, now);
     const windowKey = bounds.windowKey;
     const scopeKey =
       tenantId === null
@@ -330,7 +357,10 @@ export class DailyLogService {
         scopeKey,
         sourceName: 'runs',
         projectId,
-        cursorTimestamp: (newestRun?.createdAt ?? until).toISOString(),
+        cursorTimestamp: clampCursorDate(
+          newestRun?.createdAt ?? until,
+          now,
+        ).toISOString(),
         cursorId: newestRun?.id ?? '',
         windowKey,
         processedDelta: windowRuns.length,
@@ -362,7 +392,7 @@ export class DailyLogService {
         scopeKey,
         sourceName: 'usage',
         projectId,
-        cursorTimestamp: until.toISOString(),
+        cursorTimestamp: clampCursorDate(until, now).toISOString(),
         windowKey,
         processedDelta: usageReport.totals.calls,
       });
@@ -481,7 +511,7 @@ export class DailyLogService {
         scopeKey,
         sourceName: 'outcomes',
         projectId,
-        cursorTimestamp: until.toISOString(),
+        cursorTimestamp: clampCursorDate(until, now).toISOString(),
         windowKey,
         processedDelta: outcomes.length,
       });
@@ -492,7 +522,7 @@ export class DailyLogService {
         scopeKey,
         sourceName: 'questions',
         projectId,
-        cursorTimestamp: until.toISOString(),
+        cursorTimestamp: clampCursorDate(until, now).toISOString(),
         windowKey,
         processedDelta: questions.length,
       });
@@ -516,6 +546,7 @@ export class DailyLogService {
         windowKey,
         since,
         until,
+        now,
       });
     }
 
@@ -569,14 +600,12 @@ export class DailyLogService {
       if (dest) evidenceRefs.push(dest);
     }
 
-    const [projectCases, projectRevisions] = await Promise.all([
-      this.collections.curatedCases.listForProject(tenantId, projectId, {
+    const [projectCases, projectRevisions, existingLog] = await Promise.all([
+      this.collections.curatedCases.listAllForProject(tenantId, projectId, {
         status: 'all',
-        limit: 500,
       }),
-      this.collections.datasetRevisions.listForProject(tenantId, projectId, {
-        limit: 200,
-      }),
+      this.collections.datasetRevisions.listAllForProject(tenantId, projectId),
+      this.collections.logs.findByWindow(tenantId, projectId, windowKey),
     ]);
     const evidenceCounts: SmrterDailyLogEvidenceMetrics = {
       nominated: projectCases.filter((c) => c.status === 'nominated').length,
@@ -592,6 +621,55 @@ export class DailyLogService {
       ).length,
     };
 
+    // Preserve CanaryMonitor alerts, track refs, and open rollback questions recorded on this window (#6565).
+    const priorCanaryAlerts = existingLog?.getMetrics().canaryAlerts ?? [];
+    if (existingLog) {
+      const priorRefs = existingLog.getEvidenceRefs();
+      const preservedTrackRefs = priorRefs.filter(
+        (ref) => ref.sourceType === SMRTER_LEARNING_TRACK_SOURCE_TYPE,
+      );
+      // Prepend prior track refs so explicit fresher refs in `evidenceRefs` win during deduplication.
+      evidenceRefs.unshift(...preservedTrackRefs);
+
+      const rollbackQuestionIds = new Set<string>();
+      for (const alert of priorCanaryAlerts) {
+        if (alert.questionId?.trim()) {
+          rollbackQuestionIds.add(alert.questionId.trim());
+        }
+      }
+      for (const rollbackQId of rollbackQuestionIds) {
+        let terminal = false;
+        let currentRevision: string | number =
+          priorRefs.find(
+            (ref) =>
+              ref.sourceType === PROJECT_SOURCE_TYPES.question &&
+              ref.sourceId === rollbackQId,
+          )?.revision ?? 1;
+        if (tenantId !== null) {
+          const storedQ = await inOptionalTenant(tenantId, () =>
+            this.collections.questions.findOne({
+              where: { id: rollbackQId, tenantId },
+            }),
+          );
+          if (storedQ) {
+            currentRevision = storedQ.revision;
+            terminal =
+              storedQ.status === 'answered' ||
+              storedQ.status === 'dismissed' ||
+              storedQ.status === 'superseded';
+          }
+        }
+        if (!terminal) {
+          questionIds.add(rollbackQId);
+          evidenceRefs.push({
+            sourceType: PROJECT_SOURCE_TYPES.question,
+            sourceId: rollbackQId,
+            revision: currentRevision,
+          });
+        }
+      }
+    }
+
     const runCount = windowRuns.length;
     const completedRunCount = windowRuns.filter(
       (r) => r.status === 'done' && !r.degraded,
@@ -605,23 +683,31 @@ export class DailyLogService {
       waitingApprovalFromLinks,
     );
     const openQuestionCount = questionIds.size;
+    const hasAutoRollbackCanary = priorCanaryAlerts.some(
+      (alert) => alert.mode === 'auto-rollback',
+    );
+    const hasAnyCanaryAlert = priorCanaryAlerts.length > 0;
 
     const status: SmrterDailyLogStatus =
       retrievalGaps.length > 0 ||
       failedRunCount > 0 ||
       degradedRunCount > 0 ||
-      triageCounts.bug > 0
+      triageCounts.bug > 0 ||
+      hasAutoRollbackCanary
         ? 'degraded'
         : openQuestionCount > 0 ||
             waitingApprovalCount > 0 ||
             triageCounts.open > 0 ||
-            evidenceCounts.revisionsNeedingRebuild > 0
+            evidenceCounts.revisionsNeedingRebuild > 0 ||
+            hasAnyCanaryAlert
           ? 'attention'
           : 'green';
 
     // Strictly 0 LLM calls on green windows!
     let llmCallsMade = 0;
-    let narrativeCode = `window.${status}`;
+    let narrativeCode = hasAnyCanaryAlert
+      ? `window.${status}.canary`
+      : `window.${status}`;
     if (
       status !== 'green' &&
       input.enableAnomalyNarrative === true &&
@@ -673,11 +759,13 @@ export class DailyLogService {
     const dedupedQuestions = [...questionIds];
 
     return inOptionalTenant(tenantId, async () => {
-      const existing = await this.collections.logs.findByWindow(
-        tenantId,
-        projectId,
-        windowKey,
-      );
+      const existing =
+        existingLog ??
+        (await this.collections.logs.findByWindow(
+          tenantId,
+          projectId,
+          windowKey,
+        ));
 
       if (existing) {
         existing.windowStartIso = since.toISOString();
@@ -707,6 +795,9 @@ export class DailyLogService {
           compactedBytesSaved,
           triageCounts,
           evidenceCounts,
+          ...(priorCanaryAlerts.length > 0
+            ? { canaryAlerts: priorCanaryAlerts }
+            : {}),
         });
         existing.narrativeCode = narrativeCode;
         await existing.save();
@@ -783,6 +874,10 @@ export class DailyLogService {
     if (!viewer.principalId?.trim()) {
       throw new Error('Viewer principalId is required.');
     }
+    assertOptionalTenantScope(
+      tenantId,
+      'DailyLogService.renderDailyLogForViewer',
+    );
 
     const projectId = options.projectId.trim();
     const windowKey = options.windowKey.trim();
@@ -824,6 +919,19 @@ export class DailyLogService {
       });
     }
 
+    const rawQuestionRefById = new Map<string, ScopedReference>();
+    const resolvedQuestionVerdictById = new Map<string, boolean>();
+    for (let idx = 0; idx < rawRefs.length; idx += 1) {
+      const ref = rawRefs[idx]!;
+      if (ref.sourceType === PROJECT_SOURCE_TYPES.question) {
+        rawQuestionRefById.set(ref.sourceId, ref);
+        resolvedQuestionVerdictById.set(
+          ref.sourceId,
+          resolutions[idx]?.permitted === true,
+        );
+      }
+    }
+
     const questions: RenderedDailyLogQuestionEntry[] = [];
     const seenQuestions = new Set<string>();
     const authorizeQuestion =
@@ -834,11 +942,36 @@ export class DailyLogService {
       if (seenQuestions.has(questionId)) continue;
       seenQuestions.add(questionId);
 
+      // Gate question read access through `resolveScopedReferencesForViewer`
+      // BEFORE loading or surfacing prompt, options, answer, or attention link.
+      let questionPermitted = resolvedQuestionVerdictById.get(questionId);
+      if (questionPermitted === undefined) {
+        const questionRef: ScopedReference = rawQuestionRefById.get(
+          questionId,
+        ) ?? {
+          sourceType: PROJECT_SOURCE_TYPES.question,
+          sourceId: questionId,
+          revision: 1,
+        };
+        const [qRes] = await resolveScopedReferencesForViewer(
+          viewer,
+          [questionRef],
+          resolver,
+        );
+        questionPermitted = qRes?.permitted === true;
+      }
+      if (!questionPermitted) {
+        continue;
+      }
+
       const loadedRecord = await this.loadQuestionRecord(
         tenantId,
         viewer,
         questionId,
       );
+      if (!loadedRecord) {
+        continue;
+      }
 
       let decision: QuestionViewerAccessDecision;
       if (authorizeQuestion) {
@@ -847,21 +980,20 @@ export class DailyLogService {
           tenantId,
           projectId,
           questionId,
-          ...(loadedRecord ? { question: loadedRecord } : {}),
+          question: loadedRecord,
         });
-      } else if (loadedRecord) {
-        const canAnswerPerm =
-          viewer.permissions === undefined ||
-          viewer.permissions.includes('projects.questions.answer');
+      } else {
         decision = {
           canRead: true,
-          canAnswerInline: canAnswerPerm,
+          // Never default inline question answering to true when viewer permissions are omitted!
+          canAnswerInline: hasExplicitQuestionAnswerPermission(
+            viewer,
+            projectId,
+          ),
         };
-      } else {
-        decision = { canRead: false, canAnswerInline: false };
       }
 
-      if (!decision.canRead || !loadedRecord) {
+      if (!decision.canRead) {
         continue;
       }
 
@@ -903,6 +1035,21 @@ export class DailyLogService {
     );
     const renderedTriageItems: RenderedDailyLogTriageItem[] = [];
     for (const item of openTriageRows) {
+      const triageItemRef: ScopedReference = {
+        sourceType: SMRTER_TRIAGE_SOURCE_TYPE,
+        sourceId: String(item.id),
+        revision: item.revision,
+      };
+      const backingRefs = item.getEvidenceRefs();
+      const triageGateResolutions = await resolveScopedReferencesForViewer(
+        viewer,
+        [triageItemRef, ...backingRefs],
+        resolver,
+      );
+      if (!triageGateResolutions.every((res) => res.permitted === true)) {
+        continue;
+      }
+
       let destinationSummary: string | undefined;
       const destRef = item.getDestinationRef();
       if (destRef) {
@@ -1158,16 +1305,61 @@ export class DailyLogService {
         return custom(viewer, reference);
       }
 
-      return this.resolveOwnedRecordSummary(tenantId, projectId, reference);
+      return this.resolveOwnedRecordSummary(
+        viewer,
+        tenantId,
+        projectId,
+        reference,
+      );
     };
   }
 
   private async resolveOwnedRecordSummary(
+    viewer: ReferenceViewer,
     tenantId: string | null,
     projectId: string,
     reference: ScopedReference,
   ): Promise<ScopedReferenceResolution> {
+    if (!hasExplicitSmrterSourceReadGrant(viewer, projectId, reference)) {
+      return {
+        reference,
+        permitted: false,
+        reason: 'unauthorized',
+      };
+    }
+
     if (tenantId === null) {
+      if (reference.sourceType === SMRTER_TRIAGE_SOURCE_TYPE) {
+        const triageItem =
+          await this.collections.triageItems.findByIdOrFingerprint(
+            null,
+            reference.sourceId,
+          );
+        if (!triageItem) {
+          return { reference, permitted: false, reason: 'not-found' };
+        }
+        return {
+          reference,
+          permitted: true,
+          currentRevision: triageItem.revision,
+          summary: triageItem.summary,
+        };
+      }
+      if (reference.sourceType === SMRTER_LEARNING_TRACK_SOURCE_TYPE) {
+        const track = await this.collections.learningTracks.findByIdInTenant(
+          null,
+          reference.sourceId,
+        );
+        if (!track || track.projectId !== projectId) {
+          return { reference, permitted: false, reason: 'not-found' };
+        }
+        return {
+          reference,
+          permitted: true,
+          currentRevision: track.revision,
+          summary: `LearningTrack ${track.trackKey} (${track.recipe}, status=${track.status}, r${track.bindingRevision})`,
+        };
+      }
       return {
         reference,
         permitted: true,
@@ -1199,7 +1391,7 @@ export class DailyLogService {
           where: { id: reference.sourceId, tenantId },
         }),
       );
-      if (!pr) {
+      if (!pr || (pr.projectId && pr.projectId !== projectId)) {
         return { reference, permitted: false, reason: 'not-found' };
       }
       return {
@@ -1216,7 +1408,7 @@ export class DailyLogService {
           where: { id: reference.sourceId, tenantId },
         }),
       );
-      if (!issue) {
+      if (!issue || (issue.projectId && issue.projectId !== projectId)) {
         return { reference, permitted: false, reason: 'not-found' };
       }
       return {
@@ -1233,7 +1425,7 @@ export class DailyLogService {
           where: { id: reference.sourceId, tenantId },
         }),
       );
-      if (!decision) {
+      if (!decision || (decision.metaId && decision.metaId !== projectId)) {
         return { reference, permitted: false, reason: 'not-found' };
       }
       return {
@@ -1250,7 +1442,7 @@ export class DailyLogService {
           where: { id: reference.sourceId, tenantId },
         }),
       );
-      if (!question) {
+      if (!question || (question.metaId && question.metaId !== projectId)) {
         return { reference, permitted: false, reason: 'not-found' };
       }
       return {
@@ -1267,7 +1459,10 @@ export class DailyLogService {
           tenantId,
           reference.sourceId,
         );
-      if (!triageItem) {
+      if (
+        !triageItem ||
+        (triageItem.projectId && triageItem.projectId !== projectId)
+      ) {
         return { reference, permitted: false, reason: 'not-found' };
       }
       return {

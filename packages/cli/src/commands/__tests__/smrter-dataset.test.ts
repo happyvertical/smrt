@@ -38,7 +38,10 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
 
     const engine = await smrterServer.EvidenceEngine.create({ db });
     const reviewer = smrterServer.smrterPrincipalFromPermissions(
-      [smrterServer.SMRTER_EVIDENCE_REVIEW_PERMISSION],
+      [
+        smrterServer.SMRTER_EVIDENCE_REVIEW_PERMISSION,
+        smrterServer.smrterProjectReadPermission('proj-cli-ds'),
+      ],
       { id: 'cli-reviewer', tenantId: 'tenant-cli' },
     );
 

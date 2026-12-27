@@ -34,6 +34,7 @@ import {
   DailyLogService,
   SmrterDailyLogCollection,
   SmrterWatermarkCollection,
+  smrterProjectReadPermission,
 } from '../server.js';
 import { dailyLogBadgeVariant } from '../svelte/types.js';
 
@@ -227,13 +228,19 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: TENANT_ID,
       principalId: OWNER_ID,
       projectId,
-      permissions: ['projects.questions.answer'],
+      permissions: [
+        smrterProjectReadPermission(projectId),
+        'projects.questions.answer',
+      ],
     };
     const observerViewer: ReferenceViewer = {
       tenantId: TENANT_ID,
       principalId: OBSERVER_ID,
       projectId,
-      permissions: ['projects.questions.read'],
+      permissions: [
+        smrterProjectReadPermission(projectId),
+        'projects.questions.read',
+      ],
     };
 
     const greenRender1 = await dailyLogs.renderDailyLogForViewer(ownerViewer, {

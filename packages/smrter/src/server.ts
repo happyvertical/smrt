@@ -87,6 +87,7 @@ export {
 export {
   assertSmrterPermission,
   ensureSmrterPermissionsRegistered,
+  hasExplicitSmrterSourceReadGrant,
   registerSmrterPermissions,
   SMRTER_EVIDENCE_EXPORT_PERMISSION,
   SMRTER_EVIDENCE_EXPORT_PERMISSION_DEF,
@@ -100,6 +101,8 @@ export {
   type SmrterPrincipal,
   SmrterSourceAccessDeniedError,
   smrterPrincipalFromPermissions,
+  smrterProjectReadPermission,
+  smrterSourceReadPermission,
   toReferenceViewer,
   toSmrterPrincipal,
 } from './permissions.js';
@@ -149,6 +152,7 @@ export {
   type DirtyDatasetRevisionSink,
   type DirtyDatasetRevisionsEvent,
   type DomainFeedbackNominationInput,
+  EVIDENCE_SPLIT_LOCK_SCOPE,
   EVIDENCE_TOMBSTONE_SCOPE,
   EvidenceEngine,
   type EvidenceEngineOptions,

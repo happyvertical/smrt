@@ -345,13 +345,13 @@ export function createTrackInferenceResolver(
         return fallbackResolution;
       }
 
-      // Enforce cross-tenant isolation against the ambient principal.
+      // Enforce cross-tenant (including global `tenantId: null`) isolation against the ambient principal.
       const principal = principalOf();
       const requestedTenant =
         request.tenantId === null ? null : text(request.tenantId);
       if (
         principal?.tenantId &&
-        typeof requestedTenant === 'string' &&
+        requestedTenant !== undefined &&
         requestedTenant !== principal.tenantId &&
         !options.allowCrossTenant
       ) {

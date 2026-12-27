@@ -141,6 +141,10 @@ interface SmrterEvidenceEngineLike {
 }
 
 interface SmrterTrainingStudioExporterLike {
+  getRevision?(
+    tenantId: string | null,
+    revisionId: string,
+  ): Promise<SmrterDatasetRevisionLike | null>;
   listRevisions(
     tenantId: string | null,
     projectId: string,
@@ -399,6 +403,7 @@ export interface SmrterLogsCliOptions {
   project?: string;
   window?: string;
   principal?: string;
+  permissions?: string;
   run?: boolean;
   limit?: string | number;
   json?: boolean;
@@ -668,10 +673,18 @@ export const smrterCommands: Record<string, CLICommand> = {
 
       const tenantId = options.global ? null : (options.tenant?.trim() ?? null);
       const principalId = (options.principal ?? 'cli-operator').trim();
+      const permissions =
+        options.permissions !== undefined
+          ? options.permissions
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean)
+          : [`project:${projectId}:read`];
       const viewer: ReferenceViewer = {
         tenantId,
         principalId,
         projectId,
+        permissions,
       };
 
       let db: DatabaseInterface | undefined;
@@ -1149,13 +1162,32 @@ export const smrterCommands: Record<string, CLICommand> = {
           return;
         }
 
+        let effectiveProjectId = projectId;
+        if (
+          !effectiveProjectId &&
+          options.revision?.trim() &&
+          typeof exporter.getRevision === 'function'
+        ) {
+          const foundRev = await exporter.getRevision(
+            tenantId,
+            options.revision.trim(),
+          );
+          if (foundRev?.projectId) {
+            effectiveProjectId = foundRev.projectId.trim();
+          }
+        }
         const permissionSlugs =
           options.permissions !== undefined
             ? options.permissions
                 .split(',')
                 .map((s) => s.trim())
                 .filter(Boolean)
-            : [mod.SMRTER_EVIDENCE_EXPORT_PERMISSION];
+            : [
+                mod.SMRTER_EVIDENCE_EXPORT_PERMISSION,
+                ...(effectiveProjectId
+                  ? [`project:${effectiveProjectId}:read`]
+                  : []),
+              ];
 
         const principal = mod.smrterPrincipalFromPermissions(permissionSlugs, {
           id: principalId,
