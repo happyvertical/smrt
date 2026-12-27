@@ -2,7 +2,12 @@
  * Type definitions for @happyvertical/smrt-facts
  */
 
-import type { SmrtObjectOptions } from '@happyvertical/smrt-core';
+import type {
+  SmrtCollection,
+  SmrtCreateInput,
+  SmrtObject,
+  SmrtObjectOptions,
+} from '@happyvertical/smrt-core';
 import type { PromptConfigOverrideInput } from '@happyvertical/smrt-prompts';
 
 /**
@@ -76,6 +81,29 @@ export type FactContentRelationship =
   | 'contradicts'
   | 'related';
 
+type FactMetadataInput = string | Record<string, unknown>;
+type FactMetadataModel = SmrtObject & { metadata: string };
+
+type WithFactMetadata<Input> = {
+  [Field in keyof Input]: Field extends 'metadata'
+    ? FactMetadataInput
+    : Input[Field];
+};
+
+/**
+ * Input accepted by a Facts collection's `create()` method.
+ * Metadata accepts serialized JSON or a record, which the model serializes.
+ */
+export type FactCreateInput<Model extends FactMetadataModel> = WithFactMetadata<
+  SmrtCreateInput<Model>
+>;
+
+/** @internal */
+export type FactCreateArguments<Model extends FactMetadataModel> = [
+  options: FactCreateInput<Model>,
+  context?: Parameters<SmrtCollection<Model>['create']>[1],
+];
+
 /**
  * Options for creating a Fact instance
  */
@@ -97,7 +125,7 @@ export interface FactOptions extends SmrtObjectOptions {
   evolutionType?: EvolutionType;
   sourceCount?: number;
   confidence?: number;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
 }
 
@@ -112,7 +140,7 @@ export interface FactSourceOptions extends SmrtObjectOptions {
   sourceTitle?: string;
   credibility?: number;
   extractedAt?: Date;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
 }
 
@@ -132,7 +160,7 @@ export interface FactEvidenceOptions extends SmrtObjectOptions {
   locator?: string;
   extractionMethod?: string;
   confidence?: number;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
@@ -147,7 +175,7 @@ export interface FactSubjectOptions extends SmrtObjectOptions {
   entityType?: string;
   entityId?: string;
   role?: SubjectRole;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
 }
 
@@ -159,7 +187,7 @@ export interface FactContentOptions extends SmrtObjectOptions {
   factId?: string;
   contentId?: string;
   relationship?: FactContentRelationship;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
 }
 
@@ -170,7 +198,7 @@ export interface FactTagOptions extends SmrtObjectOptions {
   id?: string;
   factId?: string;
   tagSlug?: string;
-  metadata?: string | Record<string, unknown>;
+  metadata?: FactMetadataInput;
   tenantId?: string | null;
 }
 
