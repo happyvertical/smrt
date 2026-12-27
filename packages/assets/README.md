@@ -31,6 +31,14 @@ storage URLs.
 pnpm add @happyvertical/smrt-assets
 ```
 
+## Development checks
+
+Run `pnpm --filter @happyvertical/smrt-assets typecheck` to check package source
+and tests. Model and runtime tests use the no-emit TypeScript project, and
+component tests use Svelte's checker to validate component props. Run
+`pnpm --filter @happyvertical/smrt-assets test` for the Vitest suites and
+attachment contracts.
+
 ## Usage
 
 ```typescript

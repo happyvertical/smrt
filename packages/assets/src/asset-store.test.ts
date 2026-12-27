@@ -32,9 +32,14 @@ function createMemoryFilesystem(
     files.set(path, Buffer.isBuffer(content) ? content : Buffer.from(content));
   }
 
+  const deleted: string[] = [];
+  async function unexpectedOperation(): Promise<never> {
+    throw new Error('Unexpected operation on the in-memory filesystem');
+  }
+
   return {
     files,
-    deleted: [],
+    deleted,
     async read(path: string) {
       const data = files.get(path);
       if (!data) throw new Error(`Missing test file: ${path}`);
@@ -48,9 +53,34 @@ function createMemoryFilesystem(
     },
     async delete(path: string) {
       files.delete(path);
-      this.deleted.push(path);
+      deleted.push(path);
     },
-  } as unknown as MemoryFilesystem;
+    exists: unexpectedOperation,
+    copy: unexpectedOperation,
+    move: unexpectedOperation,
+    createDirectory: unexpectedOperation,
+    list: unexpectedOperation,
+    getStats: unexpectedOperation,
+    getMimeType: unexpectedOperation,
+    upload: unexpectedOperation,
+    download: unexpectedOperation,
+    downloadWithCache: unexpectedOperation,
+    cache: {
+      get: unexpectedOperation,
+      set: unexpectedOperation,
+      clear: unexpectedOperation,
+    },
+    getCapabilities: unexpectedOperation,
+    isFile: unexpectedOperation,
+    isDirectory: unexpectedOperation,
+    ensureDirectoryExists: unexpectedOperation,
+    uploadToUrl: unexpectedOperation,
+    downloadFromUrl: unexpectedOperation,
+    downloadFileWithCache: unexpectedOperation,
+    listFiles: unexpectedOperation,
+    getCached: unexpectedOperation,
+    setCached: unexpectedOperation,
+  };
 }
 
 describe('AssetStore storage resolver', () => {

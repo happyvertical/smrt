@@ -42,7 +42,7 @@ for (const type of ['sqlite', 'pglite'] as const)
       });
     });
     afterEach(async () => {
-      await db?.close();
+      await db?.close?.();
     });
     it('describes itself for a host mount', async () => {
       const definition = languageSettingsRecipeSurface({ catalogs });

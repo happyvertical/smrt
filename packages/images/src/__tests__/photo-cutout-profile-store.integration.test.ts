@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +11,10 @@ import {
 import type { DatabaseInterface } from '@happyvertical/sql';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PhotoCutoutProfileStore } from '../photo-cutout-profile-store.js';
+import {
+  type PhotoCutoutProfileOwner,
+  PhotoCutoutProfileStore,
+} from '../photo-cutout-profile-store.js';
 import { assembleCanadianSplitRig } from '../photo-cutout-setup.js';
 
 const rig = assembleCanadianSplitRig({
@@ -33,6 +37,21 @@ const rig = assembleCanadianSplitRig({
   width: 100,
   height: 120,
 });
+
+async function getProfileOwner(
+  profiles: ProfileCollection,
+  id: string,
+): Promise<PhotoCutoutProfileOwner | null> {
+  const profile = await profiles.get({ id });
+  if (!profile) return null;
+  assert.ok(profile.id, 'Expected a persisted profile ID');
+  return {
+    id: profile.id,
+    tenantId: profile.tenantId,
+    getAssets: profile.getAssets.bind(profile),
+    addAsset: profile.addAsset.bind(profile),
+  };
+}
 
 describe('PhotoCutoutProfileStore SQLite integration', () => {
   let db: DatabaseInterface | undefined;
@@ -62,18 +81,21 @@ describe('PhotoCutoutProfileStore SQLite integration', () => {
 
     let profileId = '';
     let assetId = '';
+    assert.ok(db.transaction, 'Expected SQLite transaction support');
     await db.transaction(async (tx) => {
       const types = await ProfileTypeCollection.create({ db: tx });
       const profiles = await ProfileCollection.create({ db: tx });
       const type = await types.create({ name: 'Person' });
       await type.save();
+      assert.ok(type.id, 'Expected a persisted profile type ID');
       const profile = await profiles.create({
         typeId: type.id,
         name: 'Owner',
         tenantId: 'tenant-a',
       });
       await profile.save();
-      profileId = profile.id as string;
+      assert.ok(profile.id, 'Expected a persisted profile ID');
+      profileId = profile.id;
 
       const runtime = await createAssetRuntime({
         db: tx,
@@ -81,7 +103,7 @@ describe('PhotoCutoutProfileStore SQLite integration', () => {
       });
       const store = new PhotoCutoutProfileStore({
         runtime,
-        getProfile: async (id) => profiles.get({ id }),
+        getProfile: (id) => getProfileOwner(profiles, id),
         authorize: ({ actorProfileId, profile: target }) =>
           actorProfileId === target.id,
       });
@@ -122,16 +144,18 @@ describe('PhotoCutoutProfileStore SQLite integration', () => {
     const types = await ProfileTypeCollection.create({ db });
     const type = await types.create({ name: 'Person' });
     await type.save();
+    assert.ok(type.id, 'Expected a persisted profile type ID');
     const profile = await profiles.create({
       typeId: type.id,
       name: 'Owner',
       tenantId: 'tenant-a',
     });
     await profile.save();
+    assert.ok(profile.id, 'Expected a persisted profile ID');
     const runtime = await createAssetRuntime({ db, storage: storageDir });
     const store = new PhotoCutoutProfileStore({
       runtime,
-      getProfile: async (id) => profiles.get({ id }),
+      getProfile: (id) => getProfileOwner(profiles, id),
       authorize: ({ actorProfileId, profile: target }) =>
         actorProfileId === target.id,
     });
@@ -149,7 +173,7 @@ describe('PhotoCutoutProfileStore SQLite integration', () => {
     await expect(
       store.save({
         actorProfileId: 'other-profile',
-        profileId: profile.id as string,
+        profileId: profile.id,
         tenantId: 'tenant-a',
         png,
         rig,
@@ -157,8 +181,8 @@ describe('PhotoCutoutProfileStore SQLite integration', () => {
     ).rejects.toThrow('authorization denied');
     await expect(
       store.save({
-        actorProfileId: profile.id as string,
-        profileId: profile.id as string,
+        actorProfileId: profile.id,
+        profileId: profile.id,
         tenantId: 'tenant-b',
         png,
         rig,
