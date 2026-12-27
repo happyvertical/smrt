@@ -70,7 +70,7 @@ describe('runBundle layout', () => {
     );
     expect(result.report.node.version).toBe('26.12.1');
     expect(result.report.node.pin.verification).toBe('gpg-verified');
-    expect(result.report.warnings).not.toEqual(
+    expect(result.warnings).not.toEqual(
       expect.arrayContaining([expect.stringContaining('NOT verified')]),
     );
   });
