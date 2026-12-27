@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-config",
-  "version": "0.80.12",
+  "version": "0.80.13",
   "type": "module",
   "description": "Centralized configuration management for smrt modules",
   "author": "HappyVertical",
