@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { DataSurfaceActionResult } from '@happyvertical/smrt-ui/data';
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ContentData } from '../../mock-smrt-client.js';
 import {
@@ -12,8 +12,14 @@ import {
   CONTENT_LIST_UNREPRESENTABLE_OPTION,
   normalizeContentToken,
 } from '../content-list-controller.js';
-import type { ContentListLifecycleBinding } from '../content-list-lifecycle.js';
-import type { ContentListQueryBinding } from '../content-list-query.js';
+import type {
+  ContentListLifecycleBinding,
+  ContentListLifecycleClient,
+} from '../content-list-lifecycle.js';
+import type {
+  ContentListDataQueryRequest,
+  ContentListQueryBinding,
+} from '../content-list-query.js';
 import {
   ContentListQueryError,
   contentListQueryRequestKey,
@@ -22,6 +28,8 @@ import { createContentListJobController } from '../content-list-runtime.js';
 import { createContentListMemorySavedViewStore } from '../content-list-saved-views.js';
 import type {
   ContentListWorkflowBinding,
+  ContentListWorkflowClient,
+  ContentListWorkflowJobStatus,
   ContentListWorkflowRequest,
 } from '../content-list-workflows.js';
 import { ContentListWorkflowError } from '../content-list-workflows.js';
@@ -34,7 +42,7 @@ import ContentList from './ContentList.svelte';
 
 const mountedComponents: Array<ReturnType<typeof mount>> = [];
 
-const contents: ContentData[] = [
+const contents = [
   {
     id: 'content-1',
     type: 'article',
@@ -55,12 +63,9 @@ const contents: ContentData[] = [
     state: 'deprecated',
     updatedAt: '2026-01-20T10:00:00.000Z',
   },
-];
+] satisfies ContentData[];
 
-interface RenderOptions {
-  contents?: ContentData[];
-  [key: string]: unknown;
-}
+type RenderOptions = Partial<ComponentProps<typeof ContentList>>;
 
 function renderList(props: RenderOptions = {}) {
   const target = document.createElement('div');
@@ -133,20 +138,13 @@ function switchTo(target: HTMLElement, label: string) {
 
 function workflowBinding(
   options: {
-    preview?: (
-      request: ContentListWorkflowRequest,
-    ) => Promise<DataSurfaceActionResult>;
-    apply?: (
-      request: ContentListWorkflowRequest,
-    ) => Promise<DataSurfaceActionResult>;
-    status?: ContentListWorkflowBinding['client']['status'];
+    preview?: ContentListWorkflowClient['preview'];
+    apply?: ContentListWorkflowClient['apply'];
+    status?: ContentListWorkflowClient['status'];
     maxSelectionSize?: number;
     identity?: ContentListWorkflowBinding['identity'];
   } = {},
-): ContentListWorkflowBinding & {
-  preview: ReturnType<typeof vi.fn>;
-  apply: ReturnType<typeof vi.fn>;
-} {
+) {
   const preview = vi.fn(
     options.preview ??
       (async (request: ContentListWorkflowRequest) => ({
@@ -168,7 +166,7 @@ function workflowBinding(
         },
       })),
   );
-  return {
+  const binding: ContentListWorkflowBinding = {
     client: {
       preview,
       apply,
@@ -179,9 +177,23 @@ function workflowBinding(
       ? { maxSelectionSize: options.maxSelectionSize }
       : {}),
     ...(options.identity ? { identity: options.identity } : {}),
-    preview,
-    apply,
   };
+  return { ...binding, preview, apply };
+}
+
+function mismatchedWorkflowResult(
+  result: DataSurfaceActionResult,
+  mismatch: 'version' | 'requestId' | 'identity',
+): DataSurfaceActionResult {
+  if (mismatch === 'version') {
+    // @ts-expect-error Both consumers must refuse a runtime response from an unsupported protocol version.
+    result.version = 2;
+  } else if (mismatch === 'requestId') {
+    result.requestId = 'another-request';
+  } else {
+    result.identity = { surfaceId: 'another-content-list', kind: 'table' };
+  }
+  return result;
 }
 
 function lifecycleBinding(
@@ -192,8 +204,8 @@ function lifecycleBinding(
 ): ContentListLifecycleBinding {
   return {
     client: {
-      preview: vi.fn(async () => ({ ok: true })),
-      apply: vi.fn(async () => ({ ok: true })),
+      preview: vi.fn(async (request) => ({ ...request, ok: true })),
+      apply: vi.fn(async (request) => ({ ...request, ok: true })),
     },
     ...(options.maxSelectionSize === undefined
       ? {}
@@ -870,9 +882,9 @@ describe('ContentList bulk workflows', () => {
   });
 
   it('prevents duplicate preview calls and shows the resolved preview consequences', async () => {
-    let resolvePreview: ((value: unknown) => void) | undefined;
+    let resolvePreview: ((value: DataSurfaceActionResult) => void) | undefined;
     const workflow = workflowBinding({
-      preview: (request) =>
+      preview: () =>
         new Promise((resolve) => {
           resolvePreview = resolve;
         }),
@@ -886,8 +898,7 @@ describe('ContentList bulk workflows', () => {
     expect(workflow.preview).toHaveBeenCalledTimes(1);
     expect(preview.disabled).toBe(true);
 
-    const request = workflow.preview.mock
-      .calls[0]?.[0] as ContentListWorkflowRequest;
+    const [request] = workflow.preview.mock.calls[0];
     resolvePreview?.({
       ...request,
       ok: true,
@@ -976,21 +987,11 @@ describe('ContentList bulk workflows', () => {
     'identity',
   ] as const)('rejects a direct preview result for another %s', async (mismatch) => {
     const workflow = workflowBinding({
-      preview: async (request) => ({
-        ...request,
-        ...(mismatch === 'version'
-          ? { version: 2 as const }
-          : mismatch === 'requestId'
-            ? { requestId: 'another-request' }
-            : {
-                identity: {
-                  surfaceId: 'another-content-list',
-                  kind: 'table' as const,
-                },
-              }),
-        ok: true,
-        confirmationToken: 'wrong-preview',
-      }),
+      preview: async (request) =>
+        mismatchedWorkflowResult(
+          { ...request, ok: true, confirmationToken: 'wrong-preview' },
+          mismatch,
+        ),
     });
     const target = renderList({ workflows: workflow });
     click(checkboxByLabel(target, 'Select Council budget explained'));
@@ -1046,7 +1047,7 @@ describe('ContentList bulk workflows', () => {
 
   it('retains skipped and failed rows after a partial apply', async () => {
     const workflow = workflowBinding({
-      apply: async (request) => ({
+      apply: async (request): Promise<DataSurfaceActionResult> => ({
         ...request,
         ok: true,
         details: {
@@ -1470,29 +1471,22 @@ describe('ContentList bulk workflows', () => {
     });
     remote.resolve(contents, 5);
     let applyRequest: ContentListWorkflowRequest | undefined;
-    const status = vi.fn(async () => {
+    const status = vi.fn(async (): Promise<ContentListWorkflowJobStatus> => {
       if (!applyRequest) throw new Error('apply request not captured');
       return {
         jobId: 'job-correlation',
-        status: 'succeeded' as const,
-        result: {
-          ...applyRequest,
-          ...(mismatch === 'version'
-            ? { version: 2 as const }
-            : mismatch === 'requestId'
-              ? { requestId: 'another-request' }
-              : {
-                  identity: {
-                    surfaceId: 'another-content-list',
-                    kind: 'table' as const,
-                  },
-                }),
-          ok: true,
-          details: {
-            accepted: 1,
-            outcomes: [{ rowId: 'content-1', status: 'accepted' }],
+        status: 'succeeded',
+        result: mismatchedWorkflowResult(
+          {
+            ...applyRequest,
+            ok: true,
+            details: {
+              accepted: 1,
+              outcomes: [{ rowId: 'content-1', status: 'accepted' }],
+            },
           },
-        },
+          mismatch,
+        ),
       };
     });
     const workflow = workflowBinding({
@@ -2909,13 +2903,15 @@ describe('ContentList data surface', () => {
     lifecycleCap,
     workflowCap,
   }) => {
-    const lifecyclePreview = vi.fn(async () => ({ ok: true }));
+    const lifecyclePreview = vi.fn<ContentListLifecycleClient['preview']>(
+      async (request) => ({ ...request, ok: true }),
+    );
     const workflow = workflowBinding({ maxSelectionSize: workflowCap });
     const target = renderList({
       lifecycle: {
         client: {
           preview: lifecyclePreview,
-          apply: vi.fn(async () => ({ ok: true })),
+          apply: vi.fn(async (request) => ({ ...request, ok: true })),
         },
         maxSelectionSize: lifecycleCap,
       },
@@ -2942,14 +2938,16 @@ describe('ContentList data surface', () => {
       truncated: false,
     });
     remote.resolve(contents, 2);
-    const lifecyclePreview = vi.fn(async () => ({ ok: true }));
+    const lifecyclePreview = vi.fn<ContentListLifecycleClient['preview']>(
+      async (request) => ({ ...request, ok: true }),
+    );
     const workflow = workflowBinding({ maxSelectionSize: 2 });
     const target = renderList({
       query: { bind: () => remote.binding },
       lifecycle: {
         client: {
           preview: lifecyclePreview,
-          apply: vi.fn(async () => ({ ok: true })),
+          apply: vi.fn(async (request) => ({ ...request, ok: true })),
         },
         maxSelectionSize: 1,
       },
@@ -2969,7 +2967,9 @@ describe('ContentList data surface', () => {
 
   it('accepts independently-created equivalent binding identities', async () => {
     const registry = createDataSurfaceRegistry();
-    const lifecyclePreview = vi.fn(async () => ({ ok: true }));
+    const lifecyclePreview = vi.fn<ContentListLifecycleClient['preview']>(
+      async (request) => ({ ...request, ok: true }),
+    );
     const lifecycleIdentity = {
       kind: 'table' as const,
       surfaceId: 'tenant-content-list',
@@ -2987,7 +2987,7 @@ describe('ContentList data surface', () => {
       lifecycle: {
         client: {
           preview: lifecyclePreview,
-          apply: vi.fn(async () => ({ ok: true })),
+          apply: vi.fn(async (request) => ({ ...request, ok: true })),
         },
         identity: lifecycleIdentity,
       },

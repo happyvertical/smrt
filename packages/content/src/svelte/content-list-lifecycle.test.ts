@@ -1,6 +1,7 @@
 import type { DataSurfaceActionResult } from '@happyvertical/smrt-ui/data';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  type ContentListLifecycleClient,
   createContentListLifecycleController,
   createContentListLifecycleTransport,
   readContentListLifecycleSummary,
@@ -199,7 +200,7 @@ describe('ContentList lifecycle controller', () => {
 
   it('retries a lost apply response with fresh correlation and the same authority envelope', async () => {
     const apply = vi
-      .fn<() => Promise<DataSurfaceActionResult>>()
+      .fn<ContentListLifecycleClient['apply']>()
       .mockRejectedValueOnce(new Error('response lost'))
       .mockResolvedValueOnce(
         result('apply', { ok: false, reason: 'idempotency_in_progress' }),
@@ -247,7 +248,7 @@ describe('ContentList lifecycle controller', () => {
       },
     );
     const apply = vi
-      .fn<() => Promise<DataSurfaceActionResult>>()
+      .fn<ContentListLifecycleClient['apply']>()
       .mockReturnValueOnce(firstApply)
       .mockResolvedValueOnce(result('apply'));
     const controller = createContentListLifecycleController({
@@ -287,7 +288,7 @@ describe('ContentList lifecycle controller', () => {
 
   it('blocks reset and a new preview until an ambiguous apply is replayed', async () => {
     const apply = vi
-      .fn<() => Promise<DataSurfaceActionResult>>()
+      .fn<ContentListLifecycleClient['apply']>()
       .mockRejectedValueOnce(new Error('response lost'))
       .mockResolvedValueOnce(result('apply'));
     const preview = vi.fn(async () => result('preview'));

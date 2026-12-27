@@ -46,6 +46,7 @@ export type {
   FactClaimSupportStatus,
   FactContentOptions,
   FactContentRelationship,
+  FactCreateInput,
   FactEvidenceOptions,
   FactEvidenceStatus,
   FactExtractionCandidate,

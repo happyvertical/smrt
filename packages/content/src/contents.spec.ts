@@ -59,9 +59,9 @@ async function createTrackedContents(
   return contents;
 }
 
-async function trackCollection<T extends { db: { close?: () => unknown } }>(
-  creation: Promise<T>,
-): Promise<T> {
+async function trackCollection<
+  T extends { db: { close?: () => void | Promise<void> } },
+>(creation: Promise<T>): Promise<T> {
   const collection = await creation;
   ownedDatabases.add(collection.db);
   return collection;
@@ -759,7 +759,7 @@ it('should persist content references via the ContentReference model', async () 
 
   const references = await reloadedSource?.getReferences();
   expect(references).toHaveLength(1);
-  expect(references[0]?.id).toBe(target.id);
+  expect(references?.[0]?.id).toBe(target.id);
 });
 
 it('addReference is idempotent: duplicate calls preserve the existing reference row id', async () => {

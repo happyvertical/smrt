@@ -29,8 +29,11 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import type {
   DataQueryFieldDescriptor,
+  DataQueryFilter,
   DataQueryRequest,
+  DataQueryRow,
   DataQuerySchema,
+  DataQueryValueCondition,
 } from '@happyvertical/smrt-types';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1306,7 +1309,7 @@ describe('Contents.queryAction', () => {
       status: 400,
     });
     await expect(
-      contents.queryAction(request({ mode: 'sql' })),
+      contents.queryAction({ ...request(), mode: 'sql' }),
     ).rejects.toMatchObject({ status: 400 });
   });
 });
@@ -1580,7 +1583,7 @@ describe('null entries in a ne / notIn value list', () => {
     if (db && typeof db.close === 'function') await db.close();
   });
 
-  const names = async (filter: Record<string, unknown>) => {
+  const names = async (filter: DataQueryFilter) => {
     const result = await executeContentQuery(
       contents as unknown as ContentQueryCollection,
       request({ projection: ['name'], filter }),
@@ -1588,8 +1591,11 @@ describe('null entries in a ne / notIn value list', () => {
     return result.rows.map((row) => String(row.name)).sort();
   };
 
-  const condition = (operator: string, value: unknown) => ({
-    kind: 'condition' as const,
+  const condition = (
+    operator: DataQueryValueCondition['operator'],
+    value: DataQueryValueCondition['value'],
+  ): DataQueryValueCondition => ({
+    kind: 'condition',
     field: 'author',
     operator,
     value,
@@ -1623,7 +1629,7 @@ describe('null entries in a ne / notIn value list', () => {
   });
 
   it('reaches the same lowering through not(in […])', async () => {
-    const negate = (filter: Record<string, unknown>) => ({
+    const negate = (filter: DataQueryFilter) => ({
       kind: 'not' as const,
       filter,
     });
@@ -1649,7 +1655,7 @@ describe('null entries in a ne / notIn value list', () => {
    * times it survived because the pair list was short. `like` is the only
    * operator excluded, because the executor refuses to negate one outright.
    */
-  const PARTITION_PAIRS: Array<[string, Record<string, unknown>]> = [
+  const PARTITION_PAIRS: Array<[string, DataQueryFilter]> = [
     ['eq', condition('eq', 'Ada Lovelace')],
     ['eq null', condition('eq', null)],
     ['ne', condition('ne', 'Ada Lovelace')],
@@ -1849,11 +1855,7 @@ describe('an empty application scope permits nothing (#2452)', () => {
   });
 
   const namesFor = async (
-    scope: Parameters<typeof executeContentQuery>[2] extends infer O
-      ? O extends { scope?: infer S }
-        ? S
-        : never
-      : never,
+    scope: NonNullable<Parameters<typeof executeContentQuery>[2]>['scope'],
     body: Record<string, unknown> = request({ projection: ['name'] }),
   ) => {
     const result = await executeContentQuery(
@@ -1882,7 +1884,7 @@ describe('an empty application scope permits nothing (#2452)', () => {
   });
 
   it('cannot be widened by ANY caller filter shape', async () => {
-    const shapes: Array<Record<string, unknown>> = [
+    const shapes: DataQueryFilter[] = [
       { kind: 'condition', field: 'name', operator: 'eq', value: 'alpha' },
       {
         kind: 'any',
@@ -1944,7 +1946,7 @@ describe('an empty application scope permits nothing (#2452)', () => {
   it('denies alongside a tenant scope rather than falling back to it', async () => {
     // The tenant scope alone would return the global rows; the empty app scope
     // must still deny, so the two AND rather than one replacing the other.
-    enableTenancy({ mode: 'optional' });
+    enableTenancy();
     try {
       expect(await namesFor([])).toEqual([]);
       // …and the same query without the app scope is not empty, so the empty

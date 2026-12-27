@@ -121,15 +121,15 @@ describe('Contents collection helpers', () => {
       parts: [{ content: 'Line one' }, { content: 'Line two' }],
     } as any);
     vi.spyOn(Content.prototype, 'initialize').mockImplementation(
-      async function initialize() {
+      async function initialize(this: Content) {
         return this;
       },
     );
-    vi.spyOn(Content.prototype, 'save').mockImplementation(
-      async function save() {
-        return this;
-      },
-    );
+    vi.spyOn(Content.prototype, 'save').mockImplementation(async function save(
+      this: Content,
+    ) {
+      return this;
+    });
 
     const mirrored = await contents.mirror({
       url: 'https://example.com/news/bridge-update.html',
