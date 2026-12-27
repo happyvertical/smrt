@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'analytics.package.label': 'Analytics',
   'analytics.package.description':
-    'Analytics integration models for SMRT framework',
+    'Analytics integration models for smrt framework',
 };

@@ -475,6 +475,7 @@ export * from './order-actions.js';
 export {
   type CommerceStockLocationValidator,
   normalizeCommerceStockBindingSettings,
+  openOrderCodeReason,
   validateCommerceStockBindingSettings,
 } from './order-stock-binding.js';
 export { commerceStockForms } from './order-stock-forms.js';
@@ -519,6 +520,14 @@ export {
   savePartyContacts,
   validatePartyContactRows,
 } from './party-contacts.js';
+export {
+  type PaymentReversalRefusalCode,
+  PaymentReversalRefusedError,
+  type ReversedPayment,
+  type ReversedPaymentInvoice,
+  type ReverseRecordedPaymentInput,
+  reverseRecordedPayment,
+} from './payment-reversal.js';
 export * from './procurement-rfq.js';
 export * from './procurement-rfq-types.js';
 export {

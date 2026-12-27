@@ -8,6 +8,7 @@
 import { SmrtJunction, smrt } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
 import { FactContent } from './fact-content';
+import type { FactCreateArguments } from './types';
 
 // Decorator with empty config — only needed so the scanner detects the
 // class (FRAMEWORK_BASE_CLASSES doesn't include SmrtJunction). Do NOT
@@ -15,6 +16,7 @@ import { FactContent } from './fact-content';
 // registration via ObjectRegistry.register(itemClass, {...config}) at
 // registry.ts:3094 and would clobber FactContent's own @smrt config.
 @smrt()
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactContentCollection extends SmrtJunction<FactContent> {
   static readonly _itemClass = FactContent;
   protected leftField = 'factId';
@@ -55,4 +57,8 @@ export class FactContentCollection extends SmrtJunction<FactContent> {
       'FactContent.findWithGlobals',
     );
   }
+}
+
+export interface FactContentCollection {
+  create(...args: FactCreateArguments<FactContent>): Promise<FactContent>;
 }

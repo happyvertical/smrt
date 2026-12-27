@@ -1070,7 +1070,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inventory.package.description',
       locale: 'en',
       template:
-        'Multi-location stock tracking for the SMRT framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services',
+        'Multi-location stock tracking for the smrt framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services',
     },
     {
       key: 'inventory.package.label',
@@ -2277,7 +2277,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inventory.package.description',
       locale: 'es',
       template:
-        'Seguimiento de existencias en múltiples ubicaciones para el framework SMRT: Sku, InventoryLocation, StockLevel, StockMovement, seguimiento de lotes y números de serie, y servicios de modificación de existencias y lotes',
+        'Seguimiento de existencias en múltiples ubicaciones para el framework smrt: Sku, InventoryLocation, StockLevel, StockMovement, seguimiento de lotes y números de serie, y servicios de modificación de existencias y lotes',
     },
     {
       key: 'inventory.package.label',

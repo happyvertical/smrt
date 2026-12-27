@@ -693,12 +693,19 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
     'Estado de reembolso conectado',
   'commerce.fields.Payment.applicationFeeRefunded.label':
     'Comisión de aplicación reembolsada',
+  'commerce.fields.Payment.reversedAt.label': 'Fecha de anulación',
+  'commerce.fields.Payment.reversedBy.label': 'Anulado por',
+  'commerce.fields.Payment.reversalReason.label': 'Motivo de la anulación',
+  'commerce.fields.Payment.reversalJournalId.label': 'Asiento de anulación',
+  'commerce.fields.Payment.reversalRequestId.label':
+    'ID de solicitud de anulación',
   'commerce.fields.PaymentAllocation.paymentId.label': 'Pago',
   'commerce.fields.PaymentAllocation.invoiceId.label': 'Factura',
   'commerce.fields.PaymentAllocation.amount.label': 'Importe',
   'commerce.fields.PaymentAllocation.allocatedAt.label': 'Fecha de asignación',
   'commerce.fields.PaymentAllocation.allocatedBy.label': 'Asignado por',
   'commerce.fields.PaymentAllocation.notes.label': 'Notas',
+  'commerce.fields.PaymentAllocation.reversedAt.label': 'Fecha de anulación',
   'commerce.fields.PaymentInstrument.customerId.label': 'Cliente',
   'commerce.fields.PaymentInstrument.backendId.label':
     'ID del adaptador de pago',

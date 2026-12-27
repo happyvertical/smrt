@@ -3,7 +3,80 @@
  *
  * Colours are the charcoal-gold brand palette (brand/tokens.json). The extra
  * primary shades are steps of the accent, which Infima needs for hover states.
+ * Fonts are the self-hosted Design Pack faces (SIL OFL 1.1) in static/fonts/.
  */
+
+/* Space Grotesk — display (variable weight) */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../../static/fonts/space-grotesk-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url('../../static/fonts/space-grotesk-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Inter — body / UI (variable weight) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../static/fonts/inter-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../../static/fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* JetBrains Mono — code / technical labels (variable weight) */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../static/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../../static/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
 
 :root {
   --ifm-color-primary: #8a5300;
@@ -18,7 +91,7 @@
   --ifm-background-color: #f5ecdc;
   --ifm-background-surface-color: #fcf6ea;
   --ifm-navbar-background-color: #fcf6ea;
-  --ifm-footer-background-color: #171311;
+  --ifm-footer-background-color: #fcf6ea;
   --ifm-font-color-base: #4a3b30;
   --ifm-heading-color: #241812;
   --ifm-navbar-link-color: #241812;
@@ -26,9 +99,18 @@
 
   --ifm-code-font-size: 95%;
   --ifm-font-family-base:
-    system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --ifm-heading-font-family: 'Space Grotesk', system-ui, sans-serif;
   --ifm-font-family-monospace:
-    "SF Mono", Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    'JetBrains Mono', ui-monospace, 'SF Mono', Monaco, Consolas, monospace;
+
+  --smrt-brand-muted: #6f5f52;
+  --smrt-brand-line: #d3c3a8;
+  --smrt-brand-card-border: #c7ad84;
+  --smrt-brand-btn-fill: rgba(138, 83, 0, 0.2);
+  --smrt-brand-btn-border: rgba(138, 83, 0, 0.55);
+  --smrt-brand-btn-text: #503000;
+  --smrt-brand-glow: rgba(138, 83, 0, 0.09);
 
   --ifm-navbar-height: 60px;
   --ifm-navbar-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -61,6 +143,40 @@ html[data-theme="dark"] {
   --ifm-toc-border-color: #40352e;
 
   --docusaurus-highlighted-code-line-bg: rgba(0, 0, 0, 0.3);
+
+  --smrt-brand-muted: #9c8f83;
+  --smrt-brand-line: #40352e;
+  --smrt-brand-card-border: #6a4e1f;
+  --smrt-brand-btn-fill: rgba(242, 168, 23, 0.2);
+  --smrt-brand-btn-border: rgba(242, 168, 23, 0.55);
+  --smrt-brand-btn-text: #f8cf7a;
+  --smrt-brand-glow: rgba(242, 168, 23, 0.09);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.hero__title,
+.navbar__title {
+  font-family: var(--ifm-heading-font-family);
+}
+
+/* Local search styling aligned with charcoal-gold tokens */
+html[data-theme]:root {
+  --search-local-modal-background: var(--ifm-background-surface-color);
+  --search-local-modal-shadow: 0 12px 32px rgba(23, 19, 17, 0.24);
+  --search-local-modal-width: 560px;
+  --search-local-hit-background: var(--ifm-background-color);
+  --search-local-hit-shadow: none;
+  --search-local-hit-color: var(--ifm-font-color-base);
+  --search-local-hit-height: 56px;
+  --search-local-highlight-color: var(--ifm-color-primary);
+  --search-local-muted-color: var(--smrt-brand-muted);
+  --search-local-icon-color: var(--smrt-brand-muted);
+  --search-local-input-background: var(--ifm-background-surface-color);
 }
 
 /*
@@ -284,4 +400,9 @@ html {
 .footer {
   background: var(--ifm-background-surface-color);
   border-top: 1px solid var(--ifm-toc-border-color);
+  color: var(--ifm-font-color-base);
+  --ifm-footer-color: var(--ifm-font-color-base);
+  --ifm-footer-title-color: var(--ifm-heading-color);
+  --ifm-footer-link-color: var(--ifm-font-color-base);
+  --ifm-footer-link-hover-color: var(--ifm-color-primary);
 }

@@ -4,6 +4,7 @@ import {
 } from '@happyvertical/smrt-ui/i18n/catalog';
 import { expect, it } from 'vitest';
 import { messageCatalog } from './catalog.js';
+import { packageCatalogs } from './catalogs.js';
 import { spanishMessages } from './spanish.js';
 
 it('ships generated-form Spanish exact keys and full plural messages with stable variables', () => {
@@ -63,4 +64,19 @@ it('ships an exact Spanish translation for every generated and policy-control ke
       source.key,
     ).toEqual(getMessagePlaceholders(source.template));
   }
+});
+
+it('composes the Fields catalog with its required package catalogs', () => {
+  const packageNames = packageCatalogs.map((catalog) => catalog.packageName);
+  expect(packageNames).toEqual([...new Set(packageNames)].sort());
+  expect(packageNames).toEqual(
+    expect.arrayContaining([
+      '@happyvertical/smrt-core',
+      '@happyvertical/smrt-fields',
+      '@happyvertical/smrt-tenancy',
+      '@happyvertical/smrt-ui',
+      '@happyvertical/smrt-users',
+    ]),
+  );
+  expect(packageCatalogs).toContain(messageCatalog);
 });

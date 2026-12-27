@@ -172,6 +172,58 @@ describe('payment sync and readback (#5139)', () => {
     );
 
   describe('payment push', () => {
+    it('sends nothing when the payment is reversed before the push is claimed', async () => {
+      const s = await seed();
+      const paymentId = await paidPayment(s);
+      const { impl, calls } = port();
+      // Commit the reversal between the first read and the claim.
+      const find = AccountingPaymentSyncCollection.prototype.findForPayment;
+      const spy = vi
+        .spyOn(AccountingPaymentSyncCollection.prototype, 'findForPayment')
+        .mockImplementationOnce(async function (
+          this: AccountingPaymentSyncCollection,
+          key,
+        ) {
+          await db.query(
+            "UPDATE payments SET status = 'reversed' WHERE id = ?",
+            paymentId,
+          );
+          return find.call(this, key);
+        });
+      await expect(run(paymentId, impl)).rejects.toMatchObject({
+        code: 'PAYMENT_NOT_SYNCABLE',
+      });
+      spy.mockRestore();
+      expect(calls).toHaveLength(0);
+      expect(await rowOf(paymentId)).toMatchObject({
+        status: 'rejected',
+        lastError: 'PAYMENT_REVERSED',
+      });
+    });
+
+    it('leaves the push retryable when the reversal check fails', async () => {
+      const s = await seed();
+      const paymentId = await paidPayment(s);
+      const { impl, calls } = port();
+      const get = PaymentCollection.prototype.get;
+      let reads = 0;
+      const spy = vi
+        .spyOn(PaymentCollection.prototype, 'get')
+        .mockImplementation(async function (this: PaymentCollection, ...args) {
+          reads += 1;
+          if (reads === 2) throw new Error('connection lost');
+          return get.apply(this, args);
+        });
+      await expect(run(paymentId, impl)).rejects.toThrow('connection lost');
+      spy.mockRestore();
+      expect(calls).toHaveLength(0);
+      expect(await rowOf(paymentId)).toMatchObject({
+        status: 'rejected',
+        lastError: 'NOT_SENT',
+      });
+      expect(await run(paymentId, impl)).toMatchObject({ status: 'synced' });
+    });
+
     it('persists the request before the push, pushes once, and is idempotent', async () => {
       const s = await seed();
       const paymentId = await paidPayment(s);

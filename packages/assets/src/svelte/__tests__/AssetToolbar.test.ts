@@ -8,16 +8,20 @@ import {
   screen,
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
+import type { ComponentProps } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import AssetToolbar from '../AssetToolbar.svelte';
 
-const baseProps = (over = {}) => ({
-  view: 'grid' as const,
+type ToolbarProps = ComponentProps<typeof AssetToolbar>;
+
+const baseProps = (over: Partial<ToolbarProps> = {}): ToolbarProps => ({
+  view: 'grid',
   filters: { search: '', types: [], tags: [], mimePatterns: [] },
-  sort: { field: 'name' as const, direction: 'asc' as const },
+  sort: { field: 'name', direction: 'asc' },
   onViewChange: vi.fn(),
   onFilterChange: vi.fn(),
   onSortChange: vi.fn(),
+  onUpload: vi.fn(),
   ...over,
 });
 

@@ -94,6 +94,34 @@ operation. Retrying the same intent in the same approved binding and with the
 same actor returns the retained snapshot, even if a product name later changes.
 Changing an accepted request under the same operation ID returns a conflict.
 
+## Correcting market sales
+
+`commerce.market-stock` also offers three corrections (#6496), one
+`CommerceOrderAction` each, with the same operation ID and replay rules:
+
+| Operation | Accepts | Does |
+|---|---|---|
+| `changeDraftOrder` | a DRAFT Order | Takes the full new content. Lines match by `skuId` and keep their identity, discount and tax choice; others are added or deleted. Units come from the current approval. The receipt keeps the `previous` content. |
+| `cancelDraftOrder` | a DRAFT Order | Sets CANCELLED. Skips the unit check, so a draft that can no longer be posted can still be closed. |
+| `reverseMarketSale` | an ACCEPTED Order with a retained `sale-post` receipt | Sets CANCELLED and receives the receipt's own lines back through the `reversal-stock` effect, reason `sale-reversal`. The receipt links `saleActionId`. |
+
+A reversal ignores today's units and hidden products: it returns what was
+issued. It refuses another stock location, a date before posting, and a live
+invoice, payment or delivery. Changing or cancelling a draft refuses the same
+linked records, since a deposit can be taken before posting. A payment
+[reversed](payment-reversal.md) as a mistake no longer counts. On the day of
+posting, the undo is stamped no earlier than the sale. Posted orders, their
+lines and stock movements are never edited or deleted.
+
+A hidden SKU (`active: false`) keeps its approved unit, so binding validation
+accepts it; otherwise hiding one product would pause recording. Only new draft
+lines need an active SKU. `openOrderCodeReason` tells a host why a SKU code
+cannot change while a draft order still carries it.
+
+Adding these operations changes the approval fingerprint. An app approved
+before them asks its owner once to review recording again, with the saved
+choices filled in.
+
 Commerce owns the native stock binding settings reader. Use
 `normalizeCommerceStockBindingSettings` to read the saved location and SKU
 units with their existing binding identity. Review the choices with

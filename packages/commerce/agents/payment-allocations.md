@@ -72,7 +72,8 @@ to noon UTC on that date; omission preserves current-clock ordinary posting.
 Customer-funds commands retain their reviewed date and reject a conflicting
 explicit override. Recording cash evidence does not initiate a provider transfer.
 Completed or refunded payment settlement dates and journal identities are immutable,
-including direct save; correcting evidence requires an explicit reversal workflow.
+including direct save; correcting evidence requires the explicit
+[reversal command](payment-reversal.md).
 Posting retains the caller transaction and rejects duplicate completion.
 
 Validation: shared payment-posting contracts and customer-funds proofs pass on

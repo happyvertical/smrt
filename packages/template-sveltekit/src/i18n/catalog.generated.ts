@@ -860,7 +860,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'template_sveltekit.brand.application_title',
       locale: 'en',
-      template: 's-m-r-t app',
+      template: 'smrt app',
     },
     {
       key: 'template_sveltekit.cookbook_model_page.is_not_exposed_over_this_apps_api_so_there_are_no_record_screens_for_it',
@@ -1078,7 +1078,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'template_sveltekit.page.prompts_settings_smrt_app',
       locale: 'en',
-      template: 'Prompts · Settings · s-m-r-t app',
+      template: 'Prompts · Settings · smrt app',
     },
     {
       key: 'template_sveltekit.page.report_drilldown_unavailable',
@@ -1108,7 +1108,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'template_sveltekit.page.settings_smrt_app',
       locale: 'en',
-      template: 'Settings · s-m-r-t app',
+      template: 'Settings · smrt app',
     },
     {
       key: 'template_sveltekit.page.start_your_first_note',

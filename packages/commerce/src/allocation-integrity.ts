@@ -1,5 +1,6 @@
 /** Transactional allocation invariants shared by the owning models. */
 import { isPostgresDatabase } from '@happyvertical/smrt-core';
+import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { getTenantId } from '@happyvertical/smrt-tenancy';
 import type { Invoice } from './models/Invoice.js';
 import type { Payment } from './models/Payment.js';
@@ -49,6 +50,21 @@ export function allocationTotal(
   }, 0n);
 }
 
+/**
+ * Payment-only deployments need not provision every commerce table. PostgreSQL's
+ * information_schema hides inaccessible tables, so use its catalog lookup and
+ * let the subsequent read report permission errors for an existing table.
+ */
+export async function allocationStorageExists(
+  db: DatabaseInterface,
+  tableName: string,
+): Promise<boolean> {
+  return isPostgresDatabase(db)
+    ? (await db.query('SELECT to_regclass(?) AS relation', [tableName])).rows[0]
+        ?.relation != null
+    : await db.tableExists(tableName);
+}
+
 /** Parent corrections cannot invalidate an already committed allocation. */
 export async function assertAllocationParent(
   parent: Payment | Invoice,
@@ -61,17 +77,8 @@ export async function assertAllocationParent(
   const allocations = await PaymentAllocationCollection.create({
     db: parent.db,
   });
-  // Payment-only deployments need not provision allocation storage. PostgreSQL's
-  // information_schema hides inaccessible tables, so use its catalog lookup and
-  // let the subsequent read report permission errors for an existing table.
-  const exists = isPostgresDatabase(parent.db)
-    ? (
-        await parent.db.query('SELECT to_regclass(?) AS relation', [
-          allocations.tableName,
-        ])
-      ).rows[0]?.relation != null
-    : await parent.db.tableExists(allocations.tableName);
-  if (!exists) return;
+  if (!(await allocationStorageExists(parent.db, allocations.tableName)))
+    return;
   const rows =
     kind === 'payment'
       ? await allocations.findByPayment(parent.id)

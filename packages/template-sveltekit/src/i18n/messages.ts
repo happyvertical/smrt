@@ -16,7 +16,7 @@ export const M = defineMessages({
   'template_sveltekit.workflow.note.done': 'This work is complete.',
   'template_sveltekit.workflow.note.needs_information':
     'No changes were made. I need a little more information.',
-  'template_sveltekit.brand.application_title': 's-m-r-t app',
+  'template_sveltekit.brand.application_title': 'smrt app',
   'template_sveltekit.layout.my_app': 'My app',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':
     'Could not save your layout preferences.',
@@ -86,10 +86,10 @@ export const M = defineMessages({
   'template_sveltekit.page.loading_the_contributors_for_the_selected_amount':
     'Loading the contributors for the selected amount.',
   'template_sveltekit.page.loading_report_details': 'Loading report details',
-  'template_sveltekit.page.settings_smrt_app': 'Settings · s-m-r-t app',
+  'template_sveltekit.page.settings_smrt_app': 'Settings · smrt app',
   'template_sveltekit.page.prompts': 'Prompts',
   'template_sveltekit.page.prompts_settings_smrt_app':
-    'Prompts · Settings · s-m-r-t app',
+    'Prompts · Settings · smrt app',
   'template_sveltekit.page.set_up_your_local_application':
     'Set up your local application',
   'cookbook.fresh.title': 'What would you like to build?',

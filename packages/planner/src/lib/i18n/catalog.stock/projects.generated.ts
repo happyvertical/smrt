@@ -4008,7 +4008,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.package.description',
       locale: 'en',
       template:
-        'Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework',
+        'Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for smrt framework',
       packageName: '@happyvertical/smrt-projects',
     },
     {
@@ -9411,7 +9411,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'projects.package.description',
       locale: 'es',
       template:
-        'Modelos de gestión de proyectos independientes del proveedor (incidencias, solicitudes de incorporación de cambios, repositorios y proyectos) para el framework SMRT',
+        'Modelos de gestión de proyectos independientes del proveedor (incidencias, solicitudes de incorporación de cambios, repositorios y proyectos) para el framework smrt',
       packageName: '@happyvertical/smrt-projects',
     },
     {

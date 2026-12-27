@@ -248,6 +248,15 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-ios-cloud-session",
+    "issue": 6531,
+    "nearest": [
+      "@happyvertical/smrt-ios"
+    ],
+    "reason": "Standalone SwiftPM library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return with zero KMP, npm, or external SwiftPM dependencies. smrt-ios is an XcodeGen/SwiftUI foundation tied to the SmrtMobile KMP framework, so cloud-browser hosts cannot depend on it without pulling in KMP."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-jobs",
     "grandfathered": true
   },
@@ -856,6 +865,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./vault-recovery",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./windows-storage",
+    "issue": 6487,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#.",
+      "@happyvertical/smrt-app-runtime#./sveltekit-runtime"
+    ],
+    "reason": "Share the runtime's Windows directory and database custody with App Shell workers while keeping application startup, framework registration and SvelteKit out of the worker's import graph. The helpers reuse the runtime's existing custody rules and delegate SQL execution to the SDK."
   },
   {
     "kind": "entry-point",

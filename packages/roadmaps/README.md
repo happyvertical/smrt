@@ -1,5 +1,7 @@
 # @happyvertical/smrt-roadmaps
 
+> **Package status (`Experimental` — 90-day triage)**: Flat per-subject roadmaps decoupled from `smrt-projects`; under 90-day review (`#6534`) to confirm cross-product adoption before either `Preview` graduation or folding into `@happyvertical/smrt-projects/roadmaps`.
+
 Flat, per-subject roadmaps. A roadmap is a list of items for one subject (any
 record, by `metaType` and `metaId`), never a tree. Each item sits in exactly
 one group, has a status, and may be blocked by other items. Everything a person

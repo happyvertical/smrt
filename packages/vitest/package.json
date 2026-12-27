@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-vitest",
-  "version": "0.80.9",
-  "description": "Vitest plugin for automatic cross-package manifest loading in SMRT tests",
+  "version": "0.80.13",
+  "description": "Vitest plugin for automatic cross-package manifest loading in smrt tests",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

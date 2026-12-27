@@ -77,7 +77,7 @@ it.each([
   expect(
     target.querySelector('[data-smrt-part="meta"]')?.textContent,
   ).toContain(heading);
-  expect(document.title).toBe(`${heading} · Planificador SMRT`);
+  expect(document.title).toBe(`${heading} · Planificador smrt`);
   if (route === Help) {
     const breadcrumb = target.querySelector('[data-smrt-part="meta"]');
     const parent = breadcrumb?.querySelector('a[href="/recipes/billing/"]');

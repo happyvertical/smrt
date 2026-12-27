@@ -440,7 +440,7 @@ describe('Image', () => {
       await image.save();
 
       expect(image.slug).toBeDefined();
-      expect(image.slug.length).toBeGreaterThan(0);
+      expect(image.slug?.length).toBeGreaterThan(0);
     });
   });
 });

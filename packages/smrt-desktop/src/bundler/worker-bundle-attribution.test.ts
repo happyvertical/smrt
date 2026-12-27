@@ -12,6 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BundleError } from './errors.js';
+import { machoThin } from './native/testing/native-fixtures.js';
 import {
   type BundleSeams,
   runBundle,
@@ -275,7 +276,12 @@ describe("Tricia's existing approvals with workerBundle on", () => {
         files: { 'index.js': 'export default 1;\n' },
       }),
     );
-    return fixture([writer(sql), writer(core), ...removed, ...extra], {
+    const binding: PackageSpec = {
+      name: '@libsql/darwin-arm64',
+      main: 'index.node',
+      files: { 'index.node': machoThin({ cpu: 'arm64', filetype: 8 }) },
+    };
+    return fixture([writer(sql), writer(core), binding, ...removed, ...extra], {
       config: tricia,
     });
   }

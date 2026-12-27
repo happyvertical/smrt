@@ -63,6 +63,15 @@ Workbook Apply uses `resolveStockProduct` in its authorized tenant transaction
 to reuse an active SKU and its linked product when the mapped code and product
 name match. The setup operation remains create-only.
 
+Corrections are separate operations with the same owner approval and replay
+rules (`src/lib/product-stock-corrections.ts`, #6496): `correctStockProduct`
+changes the name or SKU code, and `hideStockProduct` / `showStockProduct` set
+`Sku.active`. Products are never deleted, and a hidden product keeps its code.
+A host passes `codeGuard` to `productStockRecipeSurface` to refuse a code
+change with a plain reason while its open orders still use the old code. A
+form's `record` names the field that identifies the record it changes, and a
+field's `from` the record field it starts with.
+
 ## Triple-Consumption Pattern
 
 Same codebase consumed three ways:

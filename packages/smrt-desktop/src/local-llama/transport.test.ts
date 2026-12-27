@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { createServer as createHttpsServer } from 'node:https';
 import { createServer as createTcpServer, type Socket } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { certificatePin } from '@happyvertical/smrt-connection-ticket/node';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createLanCertificate } from '../lan/certificate.js';
@@ -24,7 +25,7 @@ async function fixture() {
   });
   const certificate = createLanCertificate(privateKey);
   const seen: { headers: unknown; body: unknown }[] = [];
-  const sockets = new Set<Socket>();
+  const sockets = new Set<Duplex>();
   const server = createHttpsServer(
     {
       key: privateKey.export({ type: 'pkcs8', format: 'pem' }),

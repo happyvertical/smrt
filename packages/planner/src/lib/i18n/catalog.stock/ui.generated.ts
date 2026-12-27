@@ -2466,7 +2466,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme',
       locale: 'en',
       template:
-        'Provider-free controls and data primitives rendered in the active s-m-r-t theme.',
+        'Provider-free controls and data primitives rendered in the active smrt theme.',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -6566,7 +6566,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme',
       locale: 'es',
       template:
-        'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de s-m-r-t.',
+        'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de smrt.',
       packageName: '@happyvertical/smrt-ui',
     },
     {

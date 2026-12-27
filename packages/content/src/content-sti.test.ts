@@ -9,7 +9,7 @@
 
 import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { Content } from './content';
 import './content-feed-source';
 import { Article, ContentDocument } from './content-types';
@@ -74,11 +74,12 @@ describe('Content STI Support', () => {
       await content.initialize();
       await content.save();
       const savedId = content.id;
+      assert(typeof savedId === 'string');
 
       // Load from database
       const loaded = new Content({ id: savedId, db });
       await loaded.initialize();
-      await loaded.loadFromId(savedId);
+      await loaded.loadFromId();
 
       expect(loaded.id).toBe(savedId);
       expect(loaded.title).toBe('Test Content');
@@ -141,11 +142,12 @@ describe('Content STI Support', () => {
       await doc.initialize();
       await doc.save();
       const savedId = doc.id;
+      assert(typeof savedId === 'string');
 
       // Load from database
       const loaded = new ContentDocument({ id: savedId, db });
       await loaded.initialize();
-      await loaded.loadFromId(savedId);
+      await loaded.loadFromId();
 
       expect(loaded.id).toBe(savedId);
       expect(loaded.title).toBe('Test Document');

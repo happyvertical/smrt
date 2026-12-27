@@ -31,6 +31,7 @@ const PAIRS = [
   ['teal', 'success'],
   ['rose', 'error'],
   ['orange', 'warning'],
+  ['charcoal-gold', 'warning'],
 ] as const;
 
 describe('brand colour vs its neighbouring status colour', () => {

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-bookings",
-  "version": "0.80.9",
-  "description": "Operator-managed service reservations for SMRT",
+  "version": "0.80.13",
+  "description": "Operator-managed service reservations for smrt",
   "type": "module",
   "author": "HappyVertical",
   "license": "MIT",
@@ -13,7 +13,11 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "AGENTS.md", "CLAUDE.md"],
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
   "scripts": {
     "build": "vite build --mode library",
     "clean": "rm -rf dist",

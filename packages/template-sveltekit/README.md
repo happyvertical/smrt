@@ -21,8 +21,15 @@ Run the copy command from the monorepo root. `smrt gnode create
 
 Generated projects require Node.js 26.0.0 or newer and pnpm 11.25.0. They pin
 all directly used `@happyvertical/smrt-*` packages to the current monorepo
-release, including opt-in MCP Apps dependencies (synced at publish by
-`scripts/sync-template-versions.mjs`; `--check` detects drift).
+release, including opt-in MCP Apps dependencies. Their direct
+`@happyvertical/sql` dependency uses the workspace catalog's range so the
+starter and smrt runtime packages resolve the same SQL release line. The
+template package declares that range as a peer because its public host APIs
+share database types and transaction handles with those runtime packages.
+Update the app's SQL dependency alongside the template package when you
+upgrade. The publish pipeline updates both sets of scaffold pins with
+`scripts/sync-template-versions.mjs`. After installing workspace dependencies,
+run it with `--check` to detect drift.
 
 `smrt gnode create <name> --mcp-apps` supports installed, local, and Git
 subdirectory templates. Plugin names must satisfy the pinned Agent Plugins

@@ -14,3 +14,19 @@ and ship later, choose **Warehouse sales with stock** instead.
 3. Post the sale when the customer takes the goods. You need enough available
    stock for every line at the approved location. If any line cannot be
    deducted, the whole sale stays unposted.
+
+### Correct a sale you have not posted
+
+1. Open the sale from your list of sales orders. Its status is Draft.
+2. Choose **Change sale draft** to correct the customer, products, quantities
+   or prices. Choose **Cancel sale draft** if you no longer need the sale.
+3. Stock does not change either way. A cancelled sale stays in your list.
+
+### Undo a sale you already posted
+
+1. Open the sale from your list of sales orders. Its status is Accepted.
+2. Choose **Undo posted sale** and confirm. Everything on the sale goes back
+   into stock, and the sale stays in your list as cancelled.
+3. If the sale has an invoice, a payment or a delivery, cancel or refund that
+   first.
+4. To record the sale correctly, create a new draft.

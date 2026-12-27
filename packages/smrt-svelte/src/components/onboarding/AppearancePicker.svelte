@@ -88,6 +88,7 @@ const paletteLabels = $derived({
   green: labels.palette_green,
   orange: labels.palette_orange,
   rose: labels.palette_rose,
+  'charcoal-gold': labels.palette_charcoal_gold ?? 'Charcoal Gold',
 } satisfies Record<ShippedPaletteId, string>);
 function paletteLabel(option: (typeof palettes)[number]): string {
   if (Object.hasOwn(paletteLabels, option.value)) {

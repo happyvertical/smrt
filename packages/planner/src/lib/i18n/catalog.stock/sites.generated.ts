@@ -321,7 +321,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'sites.package.description',
       locale: 'en',
-      template: 'Site lifecycle management for multi-tenant SMRT networks',
+      template: 'Site lifecycle management for multi-tenant smrt networks',
     },
     {
       key: 'sites.package.label',
@@ -647,7 +647,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'sites.package.description',
       locale: 'es',
       template:
-        'Gestión del ciclo de vida de sitios para redes SMRT con múltiples organizaciones',
+        'Gestión del ciclo de vida de sitios para redes smrt con múltiples organizaciones',
     },
     {
       key: 'sites.package.label',

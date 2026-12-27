@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict';
 import { fireEvent, within } from '@happyvertical/smrt-vitest/svelte';
-import { flushSync } from 'svelte';
+import { type ComponentProps, flushSync } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import type {
   ContentEditorAssistantContextChange,
@@ -207,7 +207,8 @@ it('groups picture positions while preserving the chooser index and insertion or
   assert(previewButton, 'Chooser preview button');
   previewButton.click();
   expect(onSelect).toHaveBeenCalledWith(999);
-  const onInsert = vi.fn();
+  const onInsert =
+    vi.fn<NonNullable<ComponentProps<typeof PictureDrawer>['onInsert']>>();
   const drawer = renderLocalized(PictureDrawer, { pictures, onInsert });
   const tiles = [
     ...drawer.container.querySelectorAll<HTMLButtonElement>(

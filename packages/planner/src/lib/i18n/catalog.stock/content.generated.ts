@@ -6473,7 +6473,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.package.description',
       locale: 'en',
       template:
-        'Content processing module for SMRT framework - handles documents, web content, and media',
+        'Content processing module for smrt framework - handles documents, web content, and media',
     },
     {
       key: 'content.package.label',
@@ -15106,7 +15106,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'content.package.description',
       locale: 'es',
       template:
-        'Módulo de procesamiento de contenido para el framework SMRT: gestiona documentos, contenido web y archivos multimedia',
+        'Módulo de procesamiento de contenido para el framework smrt: gestiona documentos, contenido web y archivos multimedia',
     },
     {
       key: 'content.package.label',

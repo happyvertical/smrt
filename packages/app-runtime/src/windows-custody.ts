@@ -441,7 +441,11 @@ export function validateExistingWindowsFile(
  */
 export function createWindowsDatabaseVerifier(
   rt: WindowsCustodyRuntime,
-  target: { readonly custodyRoot: string; readonly database: string },
+  target: {
+    readonly custodyRoot: string;
+    readonly database: string;
+    readonly sidecars?: readonly string[];
+  },
 ): (paths: readonly string[]) => void {
   const { custodyRoot, database } = target;
   assertCanonicalPath(custodyRoot, 'Local application data root');
@@ -472,11 +476,12 @@ export function createWindowsDatabaseVerifier(
     }
     const walked = walkWindowsChain(rt, custodyRoot, 'directory');
     if (!walked.complete) throw missingEntry(custodyRoot);
-    inspectWindowsChain(rt, walked, {
-      custodyRoot,
-      files: withLeaf ? [database] : [],
-    });
-    if (withLeaf) verifyWindowsFile(rt, database);
+    const sidecars = (target.sidecars ?? [])
+      .map((suffix) => database + suffix)
+      .filter((path) => tryLstat(rt, path) !== undefined);
+    const files = withLeaf ? [database, ...sidecars] : sidecars;
+    inspectWindowsChain(rt, walked, { custodyRoot, files });
+    for (const file of files) verifyWindowsFile(rt, file);
   };
 }
 
@@ -524,6 +529,8 @@ function lockCreatedDirectory(
 export interface PrivateTreeOptions {
   /** The directory that must end up private (also the custody root). */
   readonly directory: string;
+  /** The caller owns cleanup and must be the one to create the directory. */
+  readonly exclusive?: boolean;
   /** An exclusive-create file directly inside `directory`. */
   readonly file?: { readonly path: string; readonly size?: number };
 }
@@ -544,7 +551,7 @@ export function preparePrivateWindowsTree(
   rt: WindowsCustodyRuntime,
   options: PrivateTreeOptions,
 ): { createdDirectories: string[]; createdFile: boolean } {
-  const { directory, file } = options;
+  const { directory, file, exclusive = false } = options;
   if (
     file !== undefined &&
     foldWindowsCase(win32.dirname(file.path)) !== foldWindowsCase(directory)
@@ -556,6 +563,13 @@ export function preparePrivateWindowsTree(
   const target = file?.path ?? directory;
   const leafType = file === undefined ? 'directory' : 'file';
   const chain = walkWindowsChain(rt, target, leafType);
+  if (exclusive && chain.existing.some((entry) => entry.path === directory))
+    throw Object.assign(
+      new Error(`Private directory already exists: ${directory}`),
+      {
+        code: 'EEXIST',
+      },
+    );
   const { userSid } = inspectWindowsChain(rt, chain, {
     custodyRoot: directory,
   });
@@ -587,6 +601,7 @@ export function preparePrivateWindowsTree(
         // Planted or concurrently created: it is verified like any other
         // existing component below, and it is not ours to remove.
         if (errorCode(error) !== 'EEXIST') throw error;
+        if (exclusive && component === directory) throw error;
         continue;
       }
       // Every directory this call creates is locked before anything is written

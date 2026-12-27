@@ -6,6 +6,7 @@
  * here rather than a production query.
  */
 
+import assert from 'node:assert/strict';
 import {
   getTestDatabase,
   MAX_DATA_QUERY_FILTERS,
@@ -147,8 +148,12 @@ describe('the column to server-field map (H1)', () => {
   it('searches exactly the columns the adapter marks searchable', async () => {
     const searchableColumns = buildContentListColumns()
       .filter((column) => column.searchable !== false)
-      .map((column) => CONTENT_LIST_QUERY_FIELDS[column.id]?.field)
-      .filter((field): field is string => Boolean(field));
+      .flatMap((column) => {
+        const id = CONTENT_LIST_COLUMN_IDS.find((id) => id === column.id);
+        assert(id, `Unrecognized searchable column ${column.id}`);
+        const field = CONTENT_LIST_QUERY_FIELDS[id]?.field;
+        return field ? [field] : [];
+      });
     expect([...CONTENT_LIST_QUERY_SEARCH_FIELDS].sort()).toEqual(
       searchableColumns.sort(),
     );
@@ -557,19 +562,20 @@ describe('the fetch transport', () => {
 
   it('unwraps the generated { action, result } envelope', async () => {
     const result = { version: 1, requestId: 'r1', rows: [{ id: 'a' }] };
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn<typeof globalThis.fetch>(async () =>
       jsonResponse({ action: 'queryAction', result }),
     );
     const transport = createContentListQueryTransport({
       apiBaseUrl: '/api/v1',
-      fetch: fetchImpl as unknown as typeof globalThis.fetch,
+      fetch: fetchImpl,
     });
     await expect(transport.query(request)).resolves.toEqual(result);
 
-    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('/api/v1/contents/query');
-    expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body as string)).toEqual(request);
+    expect(init?.method).toBe('POST');
+    assert(typeof init?.body === 'string');
+    expect(JSON.parse(init.body)).toEqual(request);
   });
 
   it('accepts a bare envelope from a host gateway', async () => {
@@ -643,16 +649,16 @@ describe('the fetch transport', () => {
   });
 
   it('resolves caller headers per request', async () => {
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn<typeof globalThis.fetch>(async () =>
       jsonResponse({ action: 'queryAction', result: { rows: [] } }),
     );
     const transport = createContentListQueryTransport({
-      fetch: fetchImpl as never,
+      fetch: fetchImpl,
       headers: () => ({ 'x-tenant': 'acme' }),
     });
     await transport.query(request);
-    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
-    const headers = new Headers(init.headers);
+    const [, init] = fetchImpl.mock.calls[0];
+    const headers = new Headers(init?.headers);
     expect(headers.get('x-tenant')).toBe('acme');
     expect(headers.get('content-type')).toBe('application/json');
   });
@@ -2636,7 +2642,7 @@ describe('every lost list entry is reported', () => {
   it('leaves no lost entry unreported, for any list shape', () => {
     // The invariant: applied exactly, applied as a true superset, applied as a
     // true subset AND reported, or not applied. Never silently different.
-    const shapes: Array<[string, unknown[]]> = [
+    const shapes: Array<[string, string[]]> = [
       ['an unusable entry', ['2026-02-01', 'soon']],
       ['an impossible day', ['2026-02-01', '2026-02-31']],
       ['an offset-less time', ['2026-02-01', '2026-02-01T00:00']],

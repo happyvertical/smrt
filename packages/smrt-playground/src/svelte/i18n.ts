@@ -1,6 +1,6 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
-  'playground.host.title': 's-m-r-t playground',
+  'playground.host.title': 'smrt playground',
   'playground.host.subtitle':
     'Shared package previews with app-local overrides',
   'playground.host.find': 'Find a component',

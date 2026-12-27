@@ -387,7 +387,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'facts.package.description',
       locale: 'en',
       template:
-        'Distributed memory and knowledge management with provenance tracking for SMRT framework',
+        'Distributed memory and knowledge management with provenance tracking for smrt framework',
     },
     {
       key: 'facts.package.label',
@@ -778,7 +778,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'facts.package.description',
       locale: 'es',
       template:
-        'Memoria distribuida y gestión del conocimiento con seguimiento de procedencia para el framework SMRT',
+        'Memoria distribuida y gestión del conocimiento con seguimiento de procedencia para el framework smrt',
     },
     {
       key: 'facts.package.label',

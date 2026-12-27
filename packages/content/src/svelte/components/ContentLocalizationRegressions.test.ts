@@ -26,6 +26,7 @@ const requirements = [
     policyKey: 'facts',
     label: 'failed',
     blocking: false,
+    missing: false,
     satisfied: false,
     latestStatus: 'failed',
   },
@@ -475,7 +476,7 @@ it('localizes transparency kind and relationship identities, separating absent f
     component: ContentTransparencyReport,
     componentProps: { transparency },
   });
-  for (const column of [1, 2, 1]) {
+  for (const column of [1, 2, 1] as const) {
     for (const [index, row] of relationships.entries()) {
       const label = Array.from(container.querySelectorAll('strong'))
         .find((node) => node.textContent === `fact-${index}`)

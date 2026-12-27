@@ -930,7 +930,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.package.description',
       locale: 'en',
       template:
-        'Social media account management for multi-platform publishing in the SMRT ecosystem',
+        'Social media account management for multi-platform publishing in the smrt ecosystem',
       packageName: '@happyvertical/smrt-social',
     },
     {
@@ -2231,7 +2231,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'social.package.description',
       locale: 'es',
       template:
-        'Gestión de cuentas de redes sociales para publicación en múltiples plataformas en el ecosistema SMRT',
+        'Gestión de cuentas de redes sociales para publicación en múltiples plataformas en el ecosistema smrt',
       packageName: '@happyvertical/smrt-social',
     },
     {

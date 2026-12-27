@@ -155,10 +155,11 @@ description as its fallback.
 
 ### Localization regression checks
 
-The package test command covers the mounted formatting, locale switching, and
-accessibility regressions. Run
+Run `pnpm --filter @happyvertical/smrt-marketing test` for the mounted
+formatting, locale switching, and accessibility regressions, including the
+suite that verifies campaign objectives stay verbatim across interface
+languages. To run that suite on its own, use
 `pnpm --filter @happyvertical/smrt-marketing exec vitest run --config vitest.localization.config.ts`
-to verify that campaign objectives stay verbatim when the interface language
-changes. After building the package, run
+with the browser resolution conditions and jsdom. After building the package, run
 `node --test packages/marketing/agents/public-catalog.test.mjs` from the repository
 root to check the Node catalog exports.

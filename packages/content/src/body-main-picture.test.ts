@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import {
   bodyHasImage,
   editorHtmlToBody,
@@ -47,6 +47,7 @@ describe('resolveBodyMainPicture', () => {
   it('keeps the choice when pictures are reordered', () => {
     const chosen = setBodyMainImage(BODY, 'html', 'a-2');
     const [first, second] = chosen.match(/<img\b[^>]*>/g) ?? [];
+    assert(first !== undefined && second !== undefined);
     const reordered = chosen
       .replace(first, '__FIRST__')
       .replace(second, first)

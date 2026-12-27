@@ -968,7 +968,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'timesheets.package.description',
       locale: 'en',
       template:
-        'Shared time entries for the SMRT framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots',
+        'Shared time entries for the smrt framework: who worked how long on what, approval and correction, with immutable charge and compensation snapshots',
     },
     {
       key: 'timesheets.package.label',
@@ -2062,7 +2062,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'timesheets.package.description',
       locale: 'es',
       template:
-        'Registros de tiempo compartidos para el framework SMRT: quién trabajó, cuánto tiempo y en qué, aprobación y corrección, con instantáneas inmutables de cargos y remuneraciones',
+        'Registros de tiempo compartidos para el framework smrt: quién trabajó, cuánto tiempo y en qué, aprobación y corrección, con instantáneas inmutables de cargos y remuneraciones',
     },
     {
       key: 'timesheets.package.label',
