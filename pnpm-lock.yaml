@@ -1095,6 +1095,9 @@ importers:
       '@happyvertical/smrt-webhooks':
         specifier: workspace:*
         version: link:../webhooks
+      '@happyvertical/smrter':
+        specifier: workspace:*
+        version: link:../smrter
       '@libsql/client':
         specifier: 0.18.0
         version: 0.18.0
