@@ -105,7 +105,11 @@ function harness(
   };
 }
 
-function setup(archive: Buffer, target = LINUX, file?: string) {
+function setup(
+  archive: Buffer,
+  target: AcquireNodeBinaryOptions['target'] = LINUX,
+  file?: string,
+) {
   const layout = nodeDistLayout(VERSION, target);
   const pins: NodePinTable = {
     [VERSION]: { [file ?? layout.distFile]: sha(archive) },
