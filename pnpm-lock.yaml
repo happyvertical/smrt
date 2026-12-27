@@ -4581,6 +4581,9 @@ importers:
       '@happyvertical/smrt-facts':
         specifier: workspace:*
         version: link:../facts
+      '@happyvertical/smrt-personas':
+        specifier: workspace:*
+        version: link:../personas
       '@happyvertical/smrt-projects':
         specifier: workspace:*
         version: link:../projects
@@ -4597,6 +4600,9 @@ importers:
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
+      '@happyvertical/smrt-jobs':
+        specifier: workspace:*
+        version: link:../jobs
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest

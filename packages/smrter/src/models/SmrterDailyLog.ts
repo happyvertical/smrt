@@ -24,6 +24,14 @@ export const SMRTER_DAILY_LOG_STATUSES = [
 
 export type SmrterDailyLogStatus = 'green' | 'attention' | 'degraded';
 
+export interface SmrterDailyLogTriageMetrics {
+  open: number;
+  bug: number;
+  instruction: number;
+  tierDrift: number;
+  modelGap: number;
+}
+
 export interface SmrterDailyLogMetrics {
   promptBuckets?: Record<string, number>;
   modelBuckets?: Record<string, number>;
@@ -31,6 +39,7 @@ export interface SmrterDailyLogMetrics {
   blockedCalls?: number;
   singleCallExternalCliRuns?: number;
   compactedBytesSaved?: number;
+  triageCounts?: SmrterDailyLogTriageMetrics;
 }
 
 export interface SmrterDailyLogOptions extends SmrtObjectOptions {

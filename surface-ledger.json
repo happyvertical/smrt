@@ -9028,5 +9028,15 @@
       "@happyvertical/smrt-projects:ProjectTaskOutcome"
     ],
     "reason": "Persists daily window introspection metrics, ScopedReference pointers, questionIds, and retrievalGaps per (tenantId, projectId, windowKey) without storing cross-principal prose."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterTriageItem",
+    "issue": 6563,
+    "nearest": [
+      "@happyvertical/smrter:SmrterDailyLog",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "Persists canonical SHA-256 fingerprinted 4-rung introspection triage buckets, bounded ScopedReference evidence, processed signal dedup IDs, and dismiss/snooze tombstones across tenant project ops and tenantId:null structural mode."
   }
 ]

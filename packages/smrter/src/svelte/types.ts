@@ -3,6 +3,10 @@ import type { ScopedReference } from '@happyvertical/smrt-core';
 import type { RetrievalGap } from '@happyvertical/smrt-projects';
 import type { ProjectQuestionRecord } from '@happyvertical/smrt-projects/svelte/questions';
 import type { SmrterDailyLogStatus } from '../models/SmrterDailyLog.js';
+import type {
+  SmrterTriageCategory,
+  SmrterTriageStatus,
+} from '../models/SmrterTriageItem.js';
 
 /** One permitted evidence entry resolved against the current viewer's permissions. */
 export interface RenderedDailyLogEvidenceItem {
@@ -29,6 +33,32 @@ export type RenderedDailyLogQuestionEntry =
       attentionItem: DurableAttentionItem;
     };
 
+/** Viewer-safe projection of one active triage item linked to a Daily Log. */
+export interface RenderedDailyLogTriageItem {
+  id: string;
+  fingerprint: string;
+  category: SmrterTriageCategory;
+  rung: number;
+  packageOrClass: string;
+  promptKey: string;
+  failureCode: string;
+  status: SmrterTriageStatus;
+  occurrences: number;
+  windowRate: number;
+  summary: string;
+  destinationSummary?: string;
+}
+
+/** Aggregate 4-rung triage summary projected onto a Daily Log view. */
+export interface RenderedDailyLogTriageSummary {
+  openCount: number;
+  bugCount: number;
+  instructionCount: number;
+  tierDriftCount: number;
+  modelGapCount: number;
+  items: RenderedDailyLogTriageItem[];
+}
+
 /** Viewer-scoped projection of a persisted `SmrterDailyLog`. */
 export interface RenderedDailyLogView {
   id: string;
@@ -53,6 +83,7 @@ export interface RenderedDailyLogView {
   omittedEvidenceCount: number;
   questions: RenderedDailyLogQuestionEntry[];
   retrievalGaps: RetrievalGap[];
+  triage?: RenderedDailyLogTriageSummary;
   narrativeSummary?: string;
 }
 
@@ -66,6 +97,21 @@ export function dailyLogBadgeVariant(
       return 'warning';
     case 'degraded':
       return 'error';
+    default:
+      return 'neutral';
+  }
+}
+
+export function triageRungBadgeVariant(
+  rung: number,
+): 'error' | 'warning' | 'info' | 'neutral' {
+  switch (rung) {
+    case 1:
+      return 'error';
+    case 2:
+      return 'warning';
+    case 3:
+      return 'info';
     default:
       return 'neutral';
   }

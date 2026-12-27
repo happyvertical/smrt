@@ -35,6 +35,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} open questions',
     },
     {
+      key: 'smrter.interface.open_triage_items',
+      locale: 'en',
+      template: '{count} open triage items',
+    },
+    {
       key: 'smrter.interface.questions_section',
       locale: 'en',
       template: 'Pending Questions',
@@ -63,6 +68,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'smrter.interface.status_green',
       locale: 'en',
       template: 'Healthy',
+    },
+    {
+      key: 'smrter.interface.triage_occurrences',
+      locale: 'en',
+      template: '{count} occurrences',
+    },
+    {
+      key: 'smrter.interface.triage_rung_badge',
+      locale: 'en',
+      template: 'Rung {rung} · {category}',
+    },
+    {
+      key: 'smrter.interface.triage_section',
+      locale: 'en',
+      template: 'Triage Findings',
     },
     {
       key: 'smrter.interface.waiting_approvals',

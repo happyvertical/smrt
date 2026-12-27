@@ -61,7 +61,9 @@ import {
   type SmrterDailyLog,
   SmrterDailyLogCollection,
   type SmrterDailyLogStatus,
+  type SmrterDailyLogTriageMetrics,
 } from '../models/SmrterDailyLog.js';
+import { SmrterTriageItemCollection } from '../models/SmrterTriageItem.js';
 import {
   SmrterWatermarkCollection,
   type SmrterWatermarkSource,
@@ -70,8 +72,19 @@ import { smrterDailyLogNarrativePrompt } from '../prompts.js';
 import type {
   RenderedDailyLogEvidenceItem,
   RenderedDailyLogQuestionEntry,
+  RenderedDailyLogTriageItem,
+  RenderedDailyLogTriageSummary,
   RenderedDailyLogView,
 } from '../svelte/types.js';
+import type {
+  QuickCheckService,
+  SelectAndAskQuickChecksResult,
+} from './quick-check-service.js';
+import {
+  type RunTriagePassResult,
+  SMRTER_TRIAGE_SOURCE_TYPE,
+  type TriageService,
+} from './triage-service.js';
 
 export interface DailyWindowBounds {
   windowKey: string;
@@ -115,6 +128,10 @@ export interface RunDailyIntrospectionPassInput {
   retrievalGaps?: readonly RetrievalGap[];
   /** Optional extra `ScopedReference`s to record on the log. */
   additionalEvidenceRefs?: readonly ScopedReference[];
+  /** Execute an incremental 4-rung triage pass during this daily window pass. */
+  runTriage?: boolean;
+  /** Select and open up to 2–3 diverse Quick Check questions during this window pass. */
+  runQuickChecks?: boolean;
 }
 
 export interface RunDailyIntrospectionPassResult {
@@ -122,6 +139,8 @@ export interface RunDailyIntrospectionPassResult {
   created: boolean;
   llmCallsMade: number;
   watermarksUpdated: SmrterWatermarkSource[];
+  triageResult?: RunTriagePassResult;
+  quickCheckResult?: SelectAndAskQuickChecksResult;
 }
 
 export interface QuestionViewerAccessDecision {
@@ -131,6 +150,8 @@ export interface QuestionViewerAccessDecision {
 
 export interface DailyLogServiceOptions {
   questionsService?: ProjectQuestionsService;
+  triageService?: TriageService;
+  quickCheckService?: QuickCheckService;
   referenceResolver?: ScopedReferenceResolverInput;
   /** Origin for canonical HTTPS `DurableAttentionItem` link-outs; defaults to local app path when omitted. */
   attentionOrigin?: string;
@@ -174,6 +195,7 @@ export interface RenderDailyLogOptions {
 interface DailyLogCollections {
   logs: SmrterDailyLogCollection;
   watermarks: SmrterWatermarkCollection;
+  triageItems: SmrterTriageItemCollection;
   projects: ProjectCollection;
   outcomes: ProjectTaskOutcomeCollection;
   questions: ProjectQuestionCollection;
@@ -218,6 +240,7 @@ export class DailyLogService {
       {
         logs,
         watermarks: await SmrterWatermarkCollection.create(shared),
+        triageItems: await SmrterTriageItemCollection.create(shared),
         projects: await ProjectCollection.create(shared),
         outcomes: await ProjectTaskOutcomeCollection.create(shared),
         questions: await ProjectQuestionCollection.create(shared),
@@ -471,6 +494,68 @@ export class DailyLogService {
       });
     }
 
+    // 4. Optional integrated 4-rung Triage & Quick Check passes (#6563).
+    let triageResult: RunTriagePassResult | undefined;
+    if (this.options.triageService && input.runTriage !== false) {
+      triageResult = await this.options.triageService.runTriagePass({
+        tenantId,
+        projectId,
+        windowKey,
+        since,
+        until,
+      });
+    }
+
+    let quickCheckResult: SelectAndAskQuickChecksResult | undefined;
+    if (
+      tenantId !== null &&
+      this.options.quickCheckService &&
+      input.runQuickChecks !== false
+    ) {
+      quickCheckResult =
+        await this.options.quickCheckService.selectAndAskQuickChecks({
+          tenantId,
+          projectId,
+          windowKey,
+          since,
+          until,
+        });
+      for (const qId of quickCheckResult.questionIds) {
+        questionIds.add(qId);
+        evidenceRefs.push({
+          sourceType: PROJECT_SOURCE_TYPES.question,
+          sourceId: qId,
+          revision: 1,
+        });
+      }
+    }
+
+    const triageScope =
+      tenantId === null ? 'smrt-internals' : `project:${projectId}`;
+    const openTriageItems = await this.collections.triageItems.listForScope(
+      tenantId,
+      { scope: triageScope, status: 'open', limit: 100 },
+    );
+    const triageCounts: SmrterDailyLogTriageMetrics = {
+      open: openTriageItems.length,
+      bug: openTriageItems.filter((i) => i.category === 'bug').length,
+      instruction: openTriageItems.filter((i) => i.category === 'instruction')
+        .length,
+      tierDrift: openTriageItems.filter((i) => i.category === 'tier-drift')
+        .length,
+      modelGap: openTriageItems.filter((i) => i.category === 'model-gap')
+        .length,
+    };
+    for (const item of openTriageItems) {
+      evidenceRefs.push({
+        sourceType: SMRTER_TRIAGE_SOURCE_TYPE,
+        sourceId: String(item.id),
+        revision: item.revision,
+      });
+      const dest = item.getDestinationRef();
+      if (dest) evidenceRefs.push(dest);
+    }
+
     const runCount = windowRuns.length;
     const completedRunCount = windowRuns.filter(
       (r) => r.status === 'done' && !r.degraded,
@@ -486,9 +571,14 @@ export class DailyLogService {
     const openQuestionCount = questionIds.size;
 
     const status: SmrterDailyLogStatus =
-      retrievalGaps.length > 0 || failedRunCount > 0 || degradedRunCount > 0
+      retrievalGaps.length > 0 ||
+      failedRunCount > 0 ||
+      degradedRunCount > 0 ||
+      triageCounts.bug > 0
         ? 'degraded'
-        : openQuestionCount > 0 || waitingApprovalCount > 0
+        : openQuestionCount > 0 ||
+            waitingApprovalCount > 0 ||
+            triageCounts.open > 0
           ? 'attention'
           : 'green';
 
@@ -578,6 +668,7 @@ export class DailyLogService {
           blockedCalls: usageReport?.totals.blocked ?? 0,
           singleCallExternalCliRuns,
           compactedBytesSaved,
+          triageCounts,
         });
         existing.narrativeCode = narrativeCode;
         await existing.save();
@@ -586,6 +677,8 @@ export class DailyLogService {
           created: false,
           llmCallsMade,
           watermarksUpdated,
+          ...(triageResult ? { triageResult } : {}),
+          ...(quickCheckResult ? { quickCheckResult } : {}),
         };
       }
 
@@ -618,6 +711,7 @@ export class DailyLogService {
           blockedCalls: usageReport?.totals.blocked ?? 0,
           singleCallExternalCliRuns,
           compactedBytesSaved,
+          triageCounts,
         }),
         narrativeCode,
       });
@@ -627,6 +721,8 @@ export class DailyLogService {
         created: true,
         llmCallsMade,
         watermarksUpdated,
+        ...(triageResult ? { triageResult } : {}),
+        ...(quickCheckResult ? { quickCheckResult } : {}),
       };
     });
   }
@@ -760,6 +856,56 @@ export class DailyLogService {
       JSON.stringify([tenantId, projectId, windowKey]),
     );
 
+    const triageScope =
+      tenantId === null ? 'smrt-internals' : `project:${projectId}`;
+    const openTriageRows = await this.collections.triageItems.listForScope(
+      tenantId,
+      { scope: triageScope, status: 'open', limit: 100 },
+    );
+    const renderedTriageItems: RenderedDailyLogTriageItem[] = [];
+    for (const item of openTriageRows) {
+      let destinationSummary: string | undefined;
+      const destRef = item.getDestinationRef();
+      if (destRef) {
+        const [destRes] = await resolveScopedReferencesForViewer(
+          viewer,
+          [destRef],
+          resolver,
+        );
+        if (destRes?.permitted && destRes.summary) {
+          destinationSummary = destRes.summary;
+        }
+      }
+      renderedTriageItems.push({
+        id: String(item.id),
+        fingerprint: item.fingerprint,
+        category: item.category,
+        rung: item.rung,
+        packageOrClass: item.packageOrClass,
+        promptKey: item.promptKey,
+        failureCode: item.failureCode,
+        status: item.status,
+        occurrences: item.occurrences,
+        windowRate: item.windowRate,
+        summary: item.summary,
+        ...(destinationSummary ? { destinationSummary } : {}),
+      });
+    }
+    const triage: RenderedDailyLogTriageSummary = {
+      openCount: renderedTriageItems.length,
+      bugCount: renderedTriageItems.filter((i) => i.category === 'bug').length,
+      instructionCount: renderedTriageItems.filter(
+        (i) => i.category === 'instruction',
+      ).length,
+      tierDriftCount: renderedTriageItems.filter(
+        (i) => i.category === 'tier-drift',
+      ).length,
+      modelGapCount: renderedTriageItems.filter(
+        (i) => i.category === 'model-gap',
+      ).length,
+      items: renderedTriageItems,
+    };
+
     return {
       id: String(log.id),
       projectId: log.projectId,
@@ -788,6 +934,7 @@ export class DailyLogService {
       omittedEvidenceCount,
       questions,
       retrievalGaps: log.getRetrievalGaps(),
+      triage,
       ...(narrativeSummary ? { narrativeSummary } : {}),
     };
   }
@@ -1072,6 +1219,23 @@ export class DailyLogService {
         permitted: true,
         currentRevision: question.revision,
         summary: `Question ${question.id} (${question.status}): ${question.prompt}`,
+      };
+    }
+
+    if (reference.sourceType === SMRTER_TRIAGE_SOURCE_TYPE) {
+      const triageItem =
+        await this.collections.triageItems.findByIdOrFingerprint(
+          tenantId,
+          reference.sourceId,
+        );
+      if (!triageItem) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: triageItem.revision,
+        summary: triageItem.summary,
       };
     }
 

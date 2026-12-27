@@ -34,6 +34,11 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     template: '{count} preguntas abiertas',
   },
   {
+    key: 'smrter.interface.open_triage_items',
+    locale: 'es',
+    template: '{count} elementos de triaje abiertos',
+  },
+  {
     key: 'smrter.interface.questions_section',
     locale: 'es',
     template: 'Preguntas pendientes',
@@ -62,6 +67,21 @@ export const spanishMessages: readonly ApplicationMessage[] = [
     key: 'smrter.interface.status_green',
     locale: 'es',
     template: 'Saludable',
+  },
+  {
+    key: 'smrter.interface.triage_occurrences',
+    locale: 'es',
+    template: '{count} ocurrencias',
+  },
+  {
+    key: 'smrter.interface.triage_rung_badge',
+    locale: 'es',
+    template: 'Peldaño {rung} · {category}',
+  },
+  {
+    key: 'smrter.interface.triage_section',
+    locale: 'es',
+    template: 'Hallazgos de triaje',
   },
   {
     key: 'smrter.interface.waiting_approvals',

@@ -22,6 +22,22 @@ export {
   type SmrterDailyLogStatus,
 } from './models/SmrterDailyLog.js';
 export {
+  computeTriageFingerprint,
+  defaultRungForTriageCategory,
+  type ListTriageItemsOptions,
+  MAX_TRIAGE_EVIDENCE_REFS,
+  MAX_TRIAGE_PROCESSED_SIGNAL_IDS,
+  SMRTER_TRIAGE_CATEGORIES,
+  SMRTER_TRIAGE_STATUSES,
+  type SmrterTriageCategory,
+  SmrterTriageItem,
+  SmrterTriageItemCollection,
+  type SmrterTriageItemOptions,
+  type SmrterTriageRung,
+  type SmrterTriageStatus,
+  type TriageFingerprintInput,
+} from './models/SmrterTriageItem.js';
+export {
   SMRTER_WATERMARK_SOURCES,
   SmrterWatermark,
   SmrterWatermarkCollection,

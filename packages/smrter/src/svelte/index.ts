@@ -16,5 +16,8 @@ export {
   dailyLogBadgeVariant,
   type RenderedDailyLogEvidenceItem,
   type RenderedDailyLogQuestionEntry,
+  type RenderedDailyLogTriageItem,
+  type RenderedDailyLogTriageSummary,
   type RenderedDailyLogView,
+  triageRungBadgeVariant,
 } from './types.js';

@@ -1,8 +1,8 @@
 /**
- * `smrt smrter logs` CLI subcommand (#6562).
+ * `smrt smrter logs` & `smrt smrter triage` CLI subcommands (#6562, #6563).
  *
- * Runs an optional incremental daily introspection pass and lists or renders
- * viewer-scoped `SmrterDailyLog` entries for a project.
+ * Dynamically resolves `@happyvertical/smrter/server` at runtime so
+ * `@happyvertical/smrt-cli` avoids a static workspace build cycle.
  */
 
 import { existsSync } from 'node:fs';
@@ -52,11 +52,70 @@ interface SmrterDailyLogServiceLike {
   } | null>;
 }
 
+interface SmrterTriageItemLike {
+  id?: string | null;
+  fingerprint: string;
+  scope: string;
+  projectId: string;
+  category: string;
+  rung: number;
+  packageOrClass: string;
+  promptKey: string;
+  failureCode: string;
+  status: string;
+  occurrences: number;
+  windowRate: number;
+  baselineRate: number;
+  snoozedUntil: string | null;
+  summary: string;
+}
+
+interface SmrterTriageServiceLike {
+  runTriagePass(input: {
+    tenantId: string | null;
+    projectId?: string;
+    windowKey?: string;
+  }): Promise<{
+    mode: string;
+    scope: string;
+    windowKey: string;
+    createdCount: number;
+    updatedCount: number;
+    reopenedCount: number;
+    suppressedCount: number;
+    issuesFiledCount: number;
+    proposalsCreatedCount: number;
+  }>;
+  listItems(
+    tenantId: string | null,
+    options?: {
+      projectId?: string;
+      status?: 'open' | 'dismissed' | 'snoozed' | 'all';
+      category?: 'bug' | 'instruction' | 'tier-drift' | 'model-gap';
+      limit?: number;
+    },
+  ): Promise<SmrterTriageItemLike[]>;
+  dismissItem(
+    tenantId: string | null,
+    idOrFingerprint: string,
+  ): Promise<SmrterTriageItemLike | null>;
+  snoozeItem(
+    tenantId: string | null,
+    idOrFingerprint: string,
+    snoozedUntil: Date | string,
+  ): Promise<SmrterTriageItemLike | null>;
+}
+
 interface SmrterServerModuleLike {
   DailyLogService: {
     create(options: {
       db: DatabaseInterface;
     }): Promise<SmrterDailyLogServiceLike>;
+  };
+  TriageService: {
+    create(options: {
+      db: DatabaseInterface;
+    }): Promise<SmrterTriageServiceLike>;
   };
 }
 
@@ -89,8 +148,27 @@ async function loadSmrterServerModule(): Promise<SmrterServerModuleLike> {
   }
 
   throw new Error(
-    'Package @happyvertical/smrter is not installed in this project. Install @happyvertical/smrter to use `smrt smrter logs`.',
+    'Package @happyvertical/smrter is not installed in this project. Install @happyvertical/smrter to use `smrt smrter` commands.',
   );
+}
+
+async function resolveCliDatabase(injected?: DatabaseInterface): Promise<{
+  db: DatabaseInterface;
+  ownsDb: boolean;
+  displayDb: string;
+}> {
+  if (injected) {
+    return { db: injected, ownsDb: false, displayDb: 'injected' };
+  }
+  const { getPackageConfig } = await import('@happyvertical/smrt-config');
+  const { DEFAULT_CLI_CONFIG } = await import('../config.js');
+  const config = getPackageConfig('cli', DEFAULT_CLI_CONFIG);
+  const dbUrl = config.database?.url || process.env.DATABASE_URL || ':memory:';
+  const dbType = config.database?.type || 'sqlite';
+  const displayDb = formatDatabaseDisplayUrl(dbType, dbUrl);
+  const { getDatabase } = await import('@happyvertical/sql');
+  const db = await getDatabase({ type: dbType, url: dbUrl });
+  return { db, ownsDb: true, displayDb };
 }
 
 export interface SmrterLogsCliOptions {
@@ -100,6 +178,22 @@ export interface SmrterLogsCliOptions {
   window?: string;
   principal?: string;
   run?: boolean;
+  limit?: string | number;
+  json?: boolean;
+  db?: DatabaseInterface;
+}
+
+export interface SmrterTriageCliOptions {
+  tenant?: string;
+  global?: boolean;
+  project?: string;
+  window?: string;
+  run?: boolean;
+  dismiss?: string;
+  snooze?: string;
+  until?: string;
+  status?: string;
+  category?: string;
   limit?: string | number;
   json?: boolean;
   db?: DatabaseInterface;
@@ -132,6 +226,46 @@ export function formatSmrterDailyLogSummary(
   }
   return lines.join('\n');
 }
+
+export function formatSmrterTriageSummary(
+  items: ReadonlyArray<{
+    fingerprint: string;
+    rung: number;
+    category: string;
+    status: string;
+    failureCode: string;
+    packageOrClass: string;
+    promptKey: string;
+    occurrences: number;
+    windowRate: number;
+    snoozedUntil: string | null;
+  }>,
+): string {
+  if (items.length === 0) {
+    return 'No smrter triage items found for the requested scope.';
+  }
+  const lines: string[] = [];
+  for (const item of items) {
+    const shortFp = item.fingerprint.slice(0, 12);
+    const ratePct = (item.windowRate * 100).toFixed(1);
+    const snoozeSuffix = item.snoozedUntil
+      ? ` snoozedUntil=${item.snoozedUntil}`
+      : '';
+    const promptSuffix = item.promptKey ? ` prompt=${item.promptKey}` : '';
+    lines.push(
+      `[rung-${item.rung}:${item.category}] fp=${shortFp} status=${item.status} code=${item.failureCode} target=${item.packageOrClass}${promptSuffix} occurrences=${item.occurrences} rate=${ratePct}%${snoozeSuffix}`,
+    );
+  }
+  return lines.join('\n');
+}
+
+const VALID_TRIAGE_STATUSES = new Set(['open', 'dismissed', 'snoozed', 'all']);
+const VALID_TRIAGE_CATEGORIES = new Set([
+  'bug',
+  'instruction',
+  'tier-drift',
+  'model-gap',
+]);
 
 export const smrterCommands: Record<string, CLICommand> = {
   'smrter logs': {
@@ -210,24 +344,13 @@ export const smrterCommands: Record<string, CLICommand> = {
         projectId,
       };
 
-      let db: DatabaseInterface | undefined = options.db;
-      const ownsDb = !db;
-      let displayDb = 'injected';
+      let db: DatabaseInterface | undefined;
+      let ownsDb = false;
 
       try {
-        if (!db) {
-          const { getPackageConfig } = await import(
-            '@happyvertical/smrt-config'
-          );
-          const { DEFAULT_CLI_CONFIG } = await import('../config.js');
-          const config = getPackageConfig('cli', DEFAULT_CLI_CONFIG);
-          const dbUrl =
-            config.database?.url || process.env.DATABASE_URL || ':memory:';
-          const dbType = config.database?.type || 'sqlite';
-          displayDb = formatDatabaseDisplayUrl(dbType, dbUrl);
-          const { getDatabase } = await import('@happyvertical/sql');
-          db = await getDatabase({ type: dbType, url: dbUrl });
-        }
+        const resolved = await resolveCliDatabase(options.db);
+        db = resolved.db;
+        ownsDb = resolved.ownsDb;
 
         const { DailyLogService } = await loadSmrterServerModule();
         const service = await DailyLogService.create({ db });
@@ -280,7 +403,7 @@ export const smrterCommands: Record<string, CLICommand> = {
           return;
         }
 
-        console.log(`\nsmrter daily logs (${displayDb})\n`);
+        console.log(`\nsmrter daily logs (${resolved.displayDb})\n`);
         console.log(
           formatSmrterDailyLogSummary(
             rendered.map((view) => ({
@@ -299,6 +422,218 @@ export const smrterCommands: Record<string, CLICommand> = {
             })),
           ),
         );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(redactDatabaseUrlsInText(message));
+        process.exitCode = 1;
+      } finally {
+        if (ownsDb && db) {
+          await closeDatabaseConnection(db);
+        }
+      }
+    },
+  },
+
+  'smrter triage': {
+    name: 'smrter triage',
+    aliases: ['smrter:triage'],
+    description:
+      'Run, list, dismiss, or snooze 4-rung periodic introspection triage items',
+    args: ['[projectId]'],
+    options: {
+      tenant: {
+        type: 'string',
+        description: 'Tenant ID for tenant-scoped operational triage',
+      },
+      global: {
+        type: 'boolean',
+        description:
+          'Use global zero-PII smrt-internals scope (tenantId: null)',
+        default: false,
+      },
+      project: {
+        type: 'string',
+        description: 'Project ID (may also be passed as first positional arg)',
+      },
+      window: {
+        type: 'string',
+        description: 'UTC calendar day window (YYYY-MM-DD)',
+      },
+      run: {
+        type: 'boolean',
+        description: 'Execute an incremental 4-rung triage pass before listing',
+        default: false,
+      },
+      dismiss: {
+        type: 'string',
+        description: 'Dismiss a triage item by ID or SHA-256 fingerprint',
+      },
+      snooze: {
+        type: 'string',
+        description: 'Snooze a triage item by ID or SHA-256 fingerprint',
+      },
+      until: {
+        type: 'string',
+        description:
+          'ISO-8601 UTC timestamp for --snooze (defaults to 24h from now)',
+      },
+      status: {
+        type: 'string',
+        description:
+          'Filter by status: open, dismissed, snoozed, or all (default open)',
+      },
+      category: {
+        type: 'string',
+        description:
+          'Filter by category: bug, instruction, tier-drift, or model-gap',
+      },
+      limit: {
+        type: 'string',
+        description: 'Maximum number of triage items to list (default 50)',
+      },
+      json: {
+        type: 'boolean',
+        description: 'Output machine-readable JSON',
+        default: false,
+      },
+    },
+    handler: async (args: string[], rawOptions: unknown) => {
+      const options = (rawOptions ?? {}) as SmrterTriageCliOptions;
+      if (!options.global && !options.tenant?.trim()) {
+        console.error(
+          'Usage: smrt smrter triage [projectId] (--tenant <id> | --global) [--run] [--dismiss <id|fp>] [--snooze <id|fp> --until <ISO>] [--json]',
+        );
+        process.exitCode = 2;
+        return;
+      }
+      if (options.global && options.tenant?.trim()) {
+        console.error('Cannot combine --tenant and --global.');
+        process.exitCode = 2;
+        return;
+      }
+      if (options.dismiss?.trim() && options.snooze?.trim()) {
+        console.error('Cannot combine --dismiss and --snooze in one command.');
+        process.exitCode = 2;
+        return;
+      }
+
+      const statusRaw = options.status?.trim();
+      if (statusRaw && !VALID_TRIAGE_STATUSES.has(statusRaw)) {
+        console.error(
+          `Invalid --status "${statusRaw}". Expected open, dismissed, snoozed, or all.`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const categoryRaw = options.category?.trim();
+      if (categoryRaw && !VALID_TRIAGE_CATEGORIES.has(categoryRaw)) {
+        console.error(
+          `Invalid --category "${categoryRaw}". Expected bug, instruction, tier-drift, or model-gap.`,
+        );
+        process.exitCode = 2;
+        return;
+      }
+
+      const tenantId = options.global ? null : (options.tenant?.trim() ?? null);
+      const projectId = (options.project ?? args[0] ?? '').trim() || undefined;
+
+      let db: DatabaseInterface | undefined;
+      let ownsDb = false;
+
+      try {
+        const resolved = await resolveCliDatabase(options.db);
+        db = resolved.db;
+        ownsDb = resolved.ownsDb;
+
+        const { TriageService } = await loadSmrterServerModule();
+        const service = await TriageService.create({ db });
+
+        let passSummary:
+          | Awaited<ReturnType<SmrterTriageServiceLike['runTriagePass']>>
+          | undefined;
+        if (options.run) {
+          passSummary = await service.runTriagePass({
+            tenantId,
+            ...(projectId ? { projectId } : {}),
+            ...(options.window ? { windowKey: options.window.trim() } : {}),
+          });
+        }
+
+        let mutatedItem: SmrterTriageItemLike | null = null;
+        if (options.dismiss?.trim()) {
+          mutatedItem = await service.dismissItem(
+            tenantId,
+            options.dismiss.trim(),
+          );
+          if (!mutatedItem) {
+            console.error(
+              `Triage item not found in scope: ${options.dismiss.trim()}`,
+            );
+            process.exitCode = 1;
+            return;
+          }
+        } else if (options.snooze?.trim()) {
+          const defaultUntil = new Date(
+            Date.now() + 24 * 60 * 60 * 1000,
+          ).toISOString();
+          const snoozedUntil = options.until?.trim() || defaultUntil;
+          mutatedItem = await service.snoozeItem(
+            tenantId,
+            options.snooze.trim(),
+            snoozedUntil,
+          );
+          if (!mutatedItem) {
+            console.error(
+              `Triage item not found in scope: ${options.snooze.trim()}`,
+            );
+            process.exitCode = 1;
+            return;
+          }
+        }
+
+        const parsedLimit = Number(options.limit ?? 50);
+        const limit = Number.isFinite(parsedLimit) ? parsedLimit : 50;
+        const effectiveStatus = (statusRaw ?? (mutatedItem ? 'all' : 'open')) as
+          | 'open'
+          | 'dismissed'
+          | 'snoozed'
+          | 'all';
+
+        const items = await service.listItems(tenantId, {
+          ...(projectId ? { projectId } : {}),
+          status: effectiveStatus,
+          ...(categoryRaw
+            ? {
+                category: categoryRaw as
+                  | 'bug'
+                  | 'instruction'
+                  | 'tier-drift'
+                  | 'model-gap',
+              }
+            : {}),
+          limit,
+        });
+
+        if (options.json) {
+          console.log(
+            JSON.stringify(
+              {
+                tenantId,
+                projectId: projectId ?? null,
+                ...(passSummary ? { pass: passSummary } : {}),
+                ...(mutatedItem ? { updated: mutatedItem } : {}),
+                items,
+              },
+              null,
+              2,
+            ),
+          );
+          return;
+        }
+
+        console.log(`\nsmrter triage (${resolved.displayDb})\n`);
+        console.log(formatSmrterTriageSummary(items));
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         console.error(redactDatabaseUrlsInText(message));

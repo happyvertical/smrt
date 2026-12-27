@@ -52,6 +52,7 @@
     "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-facts": "workspace:*",
+    "@happyvertical/smrt-personas": "workspace:*",
     "@happyvertical/smrt-projects": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
@@ -62,6 +63,7 @@
     "svelte": "^5.57.1"
   },
   "devDependencies": {
+    "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@sveltejs/package": "^2.5.8",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",

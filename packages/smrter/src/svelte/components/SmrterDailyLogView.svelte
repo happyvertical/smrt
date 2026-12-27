@@ -9,7 +9,11 @@ import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Badge, Card, Disclosure } from '@happyvertical/smrt-ui/ui';
 import { M } from '../i18n.js';
-import { dailyLogBadgeVariant, type RenderedDailyLogView } from '../types.js';
+import {
+  dailyLogBadgeVariant,
+  type RenderedDailyLogView,
+  triageRungBadgeVariant,
+} from '../types.js';
 
 export interface Props {
   /** Viewer-scoped rendered Daily Log projection to display. */
@@ -73,7 +77,7 @@ function isSafeHref(href: string): boolean {
           outcomes: String(log.outcomeCount),
         })}
       </p>
-      {#if log.waitingApprovalCount > 0 || log.openQuestionCount > 0}
+      {#if log.waitingApprovalCount > 0 || log.openQuestionCount > 0 || (log.triage?.openCount ?? 0) > 0}
         <div class="smrt-daily-log-view__pills" data-smrt-part="meta">
           {#if log.waitingApprovalCount > 0}
             <Badge variant="warning" size="sm">
@@ -86,6 +90,13 @@ function isSafeHref(href: string): boolean {
             <Badge variant="info" size="sm">
               {t(M['smrter.interface.open_questions'], {
                 count: String(log.openQuestionCount),
+              })}
+            </Badge>
+          {/if}
+          {#if (log.triage?.openCount ?? 0) > 0}
+            <Badge variant="warning" size="sm">
+              {t(M['smrter.interface.open_triage_items'], {
+                count: String(log.triage?.openCount ?? 0),
               })}
             </Badge>
           {/if}
@@ -134,6 +145,34 @@ function isSafeHref(href: string): boolean {
               </li>
             {/each}
           </ul>
+        {/if}
+
+        {#if (log.triage?.items.length ?? 0) > 0}
+          <div class="smrt-daily-log-view__triage" data-smrt-part="group">
+            <h4 class="smrt-daily-log-view__subheading">
+              {t(M['smrter.interface.triage_section'])}
+            </h4>
+            <ul class="smrt-daily-log-view__evidence-list">
+              {#each log.triage?.items ?? [] as item (item.fingerprint)}
+                <li class="smrt-daily-log-view__evidence-item">
+                  <span>{item.summary}</span>
+                  <div class="smrt-daily-log-view__pills">
+                    <Badge variant={triageRungBadgeVariant(item.rung)} size="sm">
+                      {t(M['smrter.interface.triage_rung_badge'], {
+                        rung: String(item.rung),
+                        category: item.category,
+                      })}
+                    </Badge>
+                    <Badge variant="neutral" size="sm">
+                      {t(M['smrter.interface.triage_occurrences'], {
+                        count: String(item.occurrences),
+                      })}
+                    </Badge>
+                  </div>
+                </li>
+              {/each}
+            </ul>
+          </div>
         {/if}
 
         {#if log.questions.length > 0}
@@ -227,7 +266,8 @@ function isSafeHref(href: string): boolean {
     justify-content: space-between;
     gap: var(--smrt-spacing-2);
   }
-  .smrt-daily-log-view__questions {
+  .smrt-daily-log-view__questions,
+  .smrt-daily-log-view__triage {
     display: grid;
     gap: var(--smrt-spacing-3);
   }

@@ -31,6 +31,29 @@ export const fieldSpanishMessages: Readonly<Record<string, string>> = {
   'smrter.fields.SmrterDailyLog.windowKey.label': 'Clave de ventana',
   'smrter.fields.SmrterDailyLog.windowStartIso.label':
     'Inicio de ventana (ISO)',
+  'smrter.fields.SmrterTriageItem.baselineRate.label': 'Tasa base',
+  'smrter.fields.SmrterTriageItem.category.label': 'Categoría',
+  'smrter.fields.SmrterTriageItem.destinationRefJson.label':
+    'Referencia de destino (JSON)',
+  'smrter.fields.SmrterTriageItem.evidenceRefsJson.label':
+    'Referencias de evidencia (JSON)',
+  'smrter.fields.SmrterTriageItem.failureCode.label': 'Código de fallo',
+  'smrter.fields.SmrterTriageItem.fingerprint.label': 'Huella digital',
+  'smrter.fields.SmrterTriageItem.lastWindowKey.label':
+    'Última clave de ventana',
+  'smrter.fields.SmrterTriageItem.occurrences.label': 'Ocurrencias',
+  'smrter.fields.SmrterTriageItem.packageOrClass.label': 'Paquete o clase',
+  'smrter.fields.SmrterTriageItem.processedSignalIdsJson.label':
+    'IDs de señales procesadas (JSON)',
+  'smrter.fields.SmrterTriageItem.projectId.label': 'ID del proyecto',
+  'smrter.fields.SmrterTriageItem.promptKey.label': 'Clave de prompt',
+  'smrter.fields.SmrterTriageItem.revision.label': 'Revisión',
+  'smrter.fields.SmrterTriageItem.rung.label': 'Peldaño',
+  'smrter.fields.SmrterTriageItem.scope.label': 'Ámbito',
+  'smrter.fields.SmrterTriageItem.snoozedUntil.label': 'Pospuesto hasta',
+  'smrter.fields.SmrterTriageItem.status.label': 'Estado',
+  'smrter.fields.SmrterTriageItem.summary.label': 'Resumen',
+  'smrter.fields.SmrterTriageItem.windowRate.label': 'Tasa de ventana',
   'smrter.fields.SmrterWatermark.cursorId.label': 'ID del cursor',
   'smrter.fields.SmrterWatermark.cursorTimestamp.label':
     'Marca temporal del cursor',
