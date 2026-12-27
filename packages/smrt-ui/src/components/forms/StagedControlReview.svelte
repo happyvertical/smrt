@@ -352,7 +352,9 @@ function editedValue(snapshot: ControlSnapshot): unknown {
   const staged = snapshot.state.staged;
   if (!staged || staged.valueRedacted) return staged?.value;
   const key = draftKeyOf(snapshot);
-  if (key in picked) return picked[key];
+  // Only while the menu is what shows; a text box must apply its own text.
+  if (key in picked && choiceIndex(snapshot, staged.value) >= 0)
+    return picked[key];
   const draft = drafts[key] ?? '';
   const original = staged.value;
   if (typeof original === 'number') {

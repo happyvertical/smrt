@@ -108,6 +108,36 @@ describe('StagedControlReview', () => {
     }
   });
 
+  it('applies the text on screen when the proposed option disappears', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    const options = ['a', 'b', 'c'].map((id) => ({ value: id, label: id }));
+    const metadata = { kind: 'radio-group' as const, label: 'Pick', options };
+    registry.register({
+      identity,
+      get metadata() {
+        return { ...metadata };
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'a' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'b');
+    metadata.options = options.slice(1);
+    registry.refresh?.('profile');
+    const text = await screen.findByRole('textbox', { name: /Pick/ });
+    await userEvent.clear(text);
+    await userEvent.type(text, 'c');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('c'));
+  });
+
   it('keeps free text for a combobox, which may accept a custom value', async () => {
     const registry = createReviewRegistry();
     registry.register({
