@@ -4817,6 +4817,19 @@ importers:
       '@happyvertical/smrt-ui':
         specifier: workspace:*
         version: link:../smrt-ui
+    devDependencies:
+      '@happyvertical/smrt-content':
+        specifier: workspace:*
+        version: link:../content
+      '@happyvertical/smrt-events':
+        specifier: workspace:*
+        version: link:../events
+      '@happyvertical/smrt-places':
+        specifier: workspace:*
+        version: link:../places
+      '@happyvertical/smrt-profiles':
+        specifier: workspace:*
+        version: link:../profiles
 
   packages/template-sveltekit:
     dependencies:

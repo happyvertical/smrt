@@ -30,3 +30,9 @@ pipeline proof for the epic. User-facing help lives in `src/taxonomy.recipe.md`
 (#3591); keep it and the `@field({ description })` text on Tag/TagAlias in plain
 language. This recipe declares no standalone surface, provider, or demo seed. See
 [core recipes](../core/agents/recipes.md).
+
+## Validation
+
+`pnpm typecheck` checks production sources and then checks test files with
+Vitest globals in a separate no-emit TypeScript project. `pnpm test` runs the
+package tests.

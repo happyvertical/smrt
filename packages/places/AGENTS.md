@@ -22,6 +22,13 @@ Hierarchical geographic database with organic growth via geocoding integration.
 
 Hierarchy traversal: `getParent()`, `getChildren()`, `getAncestors()`, `getDescendants()`, `getHierarchy()`.
 
+## Testing
+
+From the workspace root, run `pnpm --filter @happyvertical/smrt-places test`
+for both `src/**/*.test.ts` and `src/**/*.spec.ts` suites. Run
+`pnpm --filter @happyvertical/smrt-places test:postgres` for the picture-link
+suite against PostgreSQL.
+
 ## Gotchas
 
 - **Geo providers**: Google Maps needs `GOOGLE_MAPS_API_KEY`; OpenStreetMap is default
