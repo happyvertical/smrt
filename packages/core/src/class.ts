@@ -148,6 +148,7 @@ import type { AiRunStore } from './system/ai-run-lifecycle.js';
 import { ensureSystemTables as ensureFrameworkSystemTables } from './system/bootstrap.js';
 import {
   ensureDeferredSystemTableCompatibility,
+  getDatabaseEngine,
   tableExists,
 } from './system/compatibility.js';
 import { SMRT_SCHEMA_VERSION } from './system/schema.js';
@@ -2475,16 +2476,17 @@ export class SmrtClass {
 
     const dbUrl = getDatabaseUrl(this._db);
 
-    // Some databases share URLs but are different instances:
-    // - :memory: databases (SQLite/DuckDB in-memory)
-    // - JSON databases (may have undefined or shared URLs)
-    // - Any database with undefined URL
-    // Use WeakSet for instance tracking, Set<string> for URL tracking
+    // A PostgreSQL URL does not identify the app schema: distinct handles
+    // can have distinct role defaults or transaction search paths. In-memory
+    // and JSON databases can likewise share a URL across separate instances.
     const dbConstructorName = this._db.constructor?.name || '';
     const isMemoryDb = isPerConnectionMemoryUrl(dbUrl);
     const isJsonDb = dbConstructorName.toLowerCase().includes('json');
-    const hasUndefinedUrl = !dbUrl;
-    const useInstanceTracking = isMemoryDb || isJsonDb || hasUndefinedUrl;
+    const useInstanceTracking =
+      getDatabaseEngine(this._db, this._dbEngineHint) === 'postgres' ||
+      isMemoryDb ||
+      isJsonDb ||
+      !dbUrl;
 
     if (useInstanceTracking) {
       // Check WeakSet for databases that may share URLs (track by instance)

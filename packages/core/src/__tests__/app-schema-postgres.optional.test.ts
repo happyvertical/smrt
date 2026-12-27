@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -9,6 +10,7 @@ import {
   disableTenancy,
   enableTenancy,
 } from '../../../tenancy/src/interceptor.js';
+import { SmrtClass } from '../class.js';
 import { createAppModelEditor } from '../cookbook/model-editor.js';
 import { COOKBOOK_SCHEMA_URL } from '../cookbook/validate.js';
 import { registerBuildSchema } from '../migrations/build-schema.js';
@@ -24,6 +26,12 @@ import { verifyPersistenceTable } from '../schema/table-verifier.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
 import { getTestDatabase } from '../testing/database.js';
 import { dropScratchDatabase } from './fixtures/postgres-scratch-database.js';
+
+class BootstrapProbe extends SmrtClass {
+  ready(): Promise<void> {
+    return this.initializeCoreResources();
+  }
+}
 
 const pgUrl =
   process.env.SMRT_TEST_POSTGRES_ADMIN_URL ??
@@ -178,6 +186,35 @@ const columns = async (db: DatabaseInterface) =>
 describe.runIf(pglite || Boolean(pgUrl))(
   'PostgreSQL app schema migrations',
   () => {
+    it('initializes system tables for each app handle sharing a database URL', async () => {
+      await withDatabase(async (open) => {
+        const db = await open('public');
+        const sharedUrl = db.url;
+        await new BootstrapProbe({ db }).ready();
+
+        const assertAppBootstrap = async (app: DatabaseInterface) => {
+          expect(app.url).toBe(sharedUrl);
+          const check = () =>
+            app.query(
+              "SELECT to_regclass('app_a._smrt_changes') IS NOT NULL AS initialized",
+            );
+          expect((await check()).rows[0].initialized).toBe(false);
+          await new BootstrapProbe({ db: app }).ready();
+          expect((await check()).rows[0].initialized).toBe(true);
+        };
+
+        if (pglite) {
+          await assertAppBootstrap(await open('app_a'));
+        } else {
+          assert(db.transaction);
+          await db.transaction(async (app) => {
+            await app.query('SET LOCAL search_path TO app_a, public');
+            await assertAppBootstrap(app);
+          });
+        }
+      });
+    });
+
     it('adds a live field and reuses the stored schema and edit on restart', async () => {
       const restore = snapshotObjectRegistryState();
       try {
@@ -300,6 +337,18 @@ describe.runIf(pglite || Boolean(pgUrl))(
             engineHint: 'postgres',
           });
           await verifyPersistenceTable(db, TABLE, MODEL, 'postgres');
+          if (!pglite) {
+            assert(db.beginTransaction);
+            const tx = await db.beginTransaction();
+            try {
+              await expect(tx.query('SELECT 1 / 0')).rejects.toThrow();
+              await expect(
+                verifyPersistenceTable(tx, TABLE, MODEL, 'postgres'),
+              ).rejects.toMatchObject({ phase: 'ledger-read', code: '22012' });
+            } finally {
+              await tx.rollback();
+            }
+          }
           await db.query(
             'CREATE TABLE public.fallback_only (id UUID PRIMARY KEY)',
           );

@@ -3,6 +3,7 @@ import corePackage from '../../package.json' with { type: 'json' };
 import { withEmbeddedWriteQueue } from '../embedded-write-queue.js';
 import { ObjectRegistry } from '../registry.js';
 import type { DatabaseEngine } from '../schema/ddl/types.js';
+import { postgresAppTableExists } from '../schema/inspection.js';
 import type {
   RetireConfirmationSource,
   SchemaChange,
@@ -266,7 +267,14 @@ async function readLastMigrateRow(
   db: DatabaseInterface,
   options: MigrateRecordOptions,
 ): Promise<LastMigrateRecord> {
-  if (!(await tableExists(db, '_smrt_migrate_runs', options.engineHint))) {
+  // A catalog failure in an aborted PostgreSQL transaction must reach the
+  // redacted ledger-read error, where its original SQLSTATE is preserved.
+  const ledger = '_smrt_migrate_runs';
+  const exists =
+    getDatabaseEngine(db, options.engineHint) === 'postgres'
+      ? await postgresAppTableExists(db, ledger)
+      : await tableExists(db, ledger, options.engineHint);
+  if (!exists) {
     return { state: 'none' };
   }
   const result = await db.query(
