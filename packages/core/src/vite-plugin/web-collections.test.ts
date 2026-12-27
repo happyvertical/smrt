@@ -1241,6 +1241,52 @@ describe('buildWebFieldDefinitions', () => {
   const field = (f: Partial<FieldDefinition>): FieldDefinition =>
     ({ type: 'text', ...f }) as FieldDefinition;
 
+  it('carries the choices of a field in its own type, from either metadata shape (#3957)', () => {
+    const fields = buildWebFieldDefinitions(
+      obj({
+        className: 'Bill',
+        collection: 'bills',
+        fields: {
+          status: field({ enum: ['draft', 'sent'] }),
+          runtime: field({ _meta: { enum: ['draft', 'sent'] } }),
+          level: field({ type: 'integer', enum: [1, 2] }),
+          mixed: field({ enum: ['a', 1] }),
+          notes: field({}),
+        },
+      }),
+    );
+    expect(fields.status.enum).toEqual(['draft', 'sent']);
+    expect(fields.runtime.enum).toEqual(['draft', 'sent']);
+    expect(fields.level.enum).toEqual([1, 2]);
+    expect(fields.mixed).not.toHaveProperty('enum');
+    expect(fields.notes).not.toHaveProperty('enum');
+  });
+
+  it('marks a field the server refuses as read-only (#6497)', () => {
+    const model = (api: unknown) =>
+      buildWebFieldDefinitions({
+        ...obj({
+          className: 'Bill',
+          collection: 'bills',
+          fields: {
+            amount: field({ type: 'integer' }),
+            authority: field({ type: 'text' }),
+            total: field({ type: 'integer', readonly: true }),
+          },
+        }),
+        decoratorConfig: { api },
+      } as SmartObjectDefinition);
+    const refused = (api: unknown) =>
+      Object.entries(model(api)).flatMap(([name, definition]) =>
+        definition.readonly ? [name] : [],
+      );
+    expect(refused({ include: ['create'] })).toEqual(['total']);
+    expect(refused({ include: ['create'], writable: ['amount'] })).toEqual([
+      'authority',
+      'total',
+    ]);
+  });
+
   it('carries scalar and reference columns through with required/default', () => {
     const fields = buildWebFieldDefinitions(
       obj({

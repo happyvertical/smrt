@@ -50,6 +50,7 @@ export function sanitizeFieldUIHints(value: unknown): FieldUIHints | undefined {
       ? { order: raw.order }
       : {}),
     ...(typeof raw.locked === 'boolean' ? { locked: raw.locked } : {}),
+    ...(typeof raw.hidden === 'boolean' ? { hidden: raw.hidden } : {}),
     ...(isFieldUIWidget(raw.widget) ? { widget: raw.widget } : {}),
     ...(isFieldUIFormat(raw.format) ? { format: raw.format } : {}),
   };
@@ -140,7 +141,7 @@ export function isUsableRequiredDefault(
  * cold-start rule (#2046): with no `ui.basic` markers anywhere on the object,
  * every field is `basic`; once any field is marked `basic: true`, unmarked
  * fields default to `advanced` (and an explicit `basic: false` is always
- * `advanced`).
+ * `advanced`). `ui.hidden` marks an internal field: always `hidden`.
  */
 export function buildCodeSeedVisibility(
   fields: ReadonlyMap<string, PolicyFieldDefinition>,
@@ -158,7 +159,9 @@ export function buildCodeSeedVisibility(
   const visibility = new Map<string, FieldPolicyVisibility>();
   for (const [name] of fields) {
     const ui = hints.get(name);
-    if (ui?.basic === true) {
+    if (ui?.hidden === true) {
+      visibility.set(name, 'hidden');
+    } else if (ui?.basic === true) {
       visibility.set(name, 'basic');
     } else if (ui?.basic === false || hasBasicMarkers) {
       visibility.set(name, 'advanced');
@@ -491,16 +494,91 @@ export function cookbookPolicyLayers(
   }));
 }
 
-/** Resolve raw cookbook app rows over an already-public generated definition. */
+/** One recipe `static options` field hint, as the catalog carries it. */
+export interface RecipeFieldHint {
+  default?: unknown;
+  label?: string;
+  help?: string;
+  order?: number;
+  visibility?: FieldPolicyVisibility;
+  locked?: boolean;
+  required?: boolean;
+}
+
+/** The part of a catalog recipe that curates a model's fields. */
+export interface RecipeFieldCuration {
+  id: string;
+  options?: Readonly<
+    Record<string, { fields?: Readonly<Record<string, RecipeFieldHint>> }>
+  >;
+}
+
+/** Field hints of the enabled recipes for one model, in the app's order. */
+function enabledRecipeHints(
+  modelIds: readonly string[],
+  enabled: readonly string[],
+  recipes: readonly RecipeFieldCuration[],
+): Readonly<Record<string, RecipeFieldHint>>[] {
+  return enabled.flatMap((id) => {
+    const options = recipes.find((recipe) => recipe.id === id)?.options;
+    return modelIds.flatMap((model) => {
+      const fields =
+        options && Object.hasOwn(options, model)
+          ? options[model].fields
+          : undefined;
+      return fields ? [fields] : [];
+    });
+  });
+}
+
+/**
+ * Resolve raw cookbook app rows over an already-public generated definition.
+ * With the catalog's `recipes`, the enabled ones' own field hints apply under
+ * the app's rows; the first enabled recipe that states a hint wins.
+ */
 export function resolveCookbookFieldPolicy(
   definition: {
     objectRef: string;
     replacedQualifiedNames?: readonly string[];
     fields: Readonly<Record<string, PolicyFieldDefinition>>;
   },
-  cookbook: { policies: readonly (PolicyRow & { objectRef: string })[] },
+  cookbook: {
+    recipes?: readonly string[];
+    policies: readonly (PolicyRow & { objectRef: string })[];
+  },
+  recipes: readonly RecipeFieldCuration[] = [],
 ): ExplainedObjectFieldPolicy {
-  return resolveFieldPolicyLayers(
+  const hints = enabledRecipeHints(
+    [definition.objectRef, ...(definition.replacedQualifiedNames ?? [])],
+    cookbook.recipes ?? [],
+    recipes,
+  );
+  const writable = (name: string) =>
+    !Object.hasOwn(definition.fields, name) ||
+    definition.fields[name].readonly !== true;
+  const recipeLayers = hints.toReversed().map(
+    (fields): PolicyRowLayer => ({
+      layer: 'app',
+      validateDefaults: true,
+      rows: new Map(
+        Object.entries(fields).map(([fieldName, hint]) => [
+          fieldName,
+          {
+            fieldName,
+            ...(hint.default !== undefined && writable(fieldName)
+              ? { defaultValue: JSON.stringify(hint.default) }
+              : {}),
+            visibility: hint.visibility,
+            label: hint.label,
+            help: hint.help,
+            displayOrder: hint.order,
+            locked: hint.locked,
+          },
+        ]),
+      ),
+    }),
+  );
+  const resolved = resolveFieldPolicyLayers(
     definition.objectRef,
     new Map(
       Object.entries(definition.fields).filter(
@@ -518,8 +596,39 @@ export function resolveCookbookFieldPolicy(
           !getFieldReadPermission(field),
       ),
     ),
-    cookbookPolicyLayers(definition, cookbook),
+    [
+      ...recipeLayers,
+      ...cookbookPolicyLayers(definition, {
+        // A field the server refuses takes no default: a row saved before the
+        // field was protected must not stop the page from loading.
+        policies: cookbook.policies.map((row) =>
+          row.defaultValue != null && !writable(row.fieldName)
+            ? { ...row, defaultValue: null }
+            : row,
+        ),
+      }),
+    ],
   );
+  for (const [name, field] of Object.entries(resolved.fields)) {
+    if (
+      writable(name) &&
+      field.visibility !== 'hidden' &&
+      // The first enabled recipe that states it wins, as for every hint.
+      hints.find((fields) => fields[name]?.required !== undefined)?.[name]
+        .required === true
+    )
+      resolved.fields[name] = {
+        ...field,
+        required: true,
+        // A field a person must fill in is never tucked away.
+        visibility: isUsableRequiredDefault(
+          field.hasDefault ? { value: field.defaultValue } : undefined,
+        )
+          ? field.visibility
+          : 'basic',
+      };
+  }
+  return resolved;
 }
 
 /** A stored row's sparse contribution (NULL columns contribute nothing). */
