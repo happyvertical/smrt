@@ -311,7 +311,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -428,7 +428,7 @@ jobs:
 
       - name: Upload the release tools
         id: upload
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-tools
           path: ${{ runner.temp }}/release-tools
@@ -466,7 +466,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -475,7 +475,7 @@ jobs:
       # job, so no caller-controlled code can touch the environment (GITHUB_ENV,
       # GITHUB_PATH, the runner) before a secret step.
       - name: Download the release tools
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.tools.outputs.artifact_id }}
           merge-multiple: true
@@ -607,7 +607,7 @@ jobs:
             librsvg2-dev libssl-dev libxdo-dev patchelf
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -779,7 +779,7 @@ jobs:
 
       - name: Upload the files for the Windows ARM64 smoke
         if: matrix.target == 'aarch64-pc-windows-gnullvm' && !inputs.release
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-smoke-${{ matrix.target }}
           path: ${{ runner.temp }}/arm64-smoke
@@ -797,7 +797,7 @@ jobs:
 
       - name: Upload the unsigned installer
         if: github.event_name != 'pull_request' && !inputs.release
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-installer-unsigned-${{ matrix.target }}
           path: ${{ runner.temp }}/installer.tar
@@ -811,7 +811,7 @@ jobs:
       # and restores the modes it needs). Hidden files are included.
       - name: Upload the bundle for signing
         if: inputs.release
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/bundle
@@ -822,7 +822,7 @@ jobs:
       # Windows release only: the binaries Tauri asked to sign, as a directory.
       - name: Upload the Windows binaries for signing
         if: inputs.release && contains(matrix.target, '-pc-windows-')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-pe-record-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
@@ -831,7 +831,7 @@ jobs:
 
       - name: Upload the unsigned output for signing
         if: inputs.release
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-unsigned-${{ matrix.target }}
           path: ${{ runner.temp }}/installer
@@ -855,12 +855,12 @@ jobs:
         shell: bash
     steps:
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
       - name: Download the installer, the bundle and the smoke script
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-smoke-aarch64-pc-windows-gnullvm
           path: ${{ runner.temp }}/arm64-smoke
@@ -929,7 +929,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -938,7 +938,7 @@ jobs:
       # job, so no caller-controlled code can touch the environment (GITHUB_ENV,
       # GITHUB_PATH, the runner) before a secret step.
       - name: Download the release tools
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.tools.outputs.artifact_id }}
           merge-multiple: true
@@ -998,13 +998,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/desktop-bundle" "$RUNNER_TEMP/desktop-unsigned" "$RUNNER_TEMP/desktop-signed"
 
       - name: Download the bundle
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-bundle
 
       - name: Download the unsigned build
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-unsigned-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-unsigned
@@ -1229,7 +1229,7 @@ jobs:
             --out .desktop-leg
 
       - name: Upload the leg
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-release-${{ matrix.target }}
           path: .desktop-leg
@@ -1275,12 +1275,12 @@ jobs:
         shell: bash
     steps:
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
       - name: Download the release tools
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.tools.outputs.artifact_id }}
           merge-multiple: true
@@ -1327,7 +1327,7 @@ jobs:
         run: echo "DESKTOP_PKG=$RUNNER_TEMP/release-tools" >> "$GITHUB_ENV"
 
       - name: Download the recorded binaries
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-pe-record-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
@@ -1339,7 +1339,7 @@ jobs:
       # SECRET STEP 1 of 2: the federated identity only. No client secret
       # exists; the token is minted from this job's OIDC claim.
       - name: Log in to Azure (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -1386,7 +1386,7 @@ jobs:
           node "$DESKTOP_PKG/wrapper/scripts/release-windows.mjs" check-record --dir "$RUNNER_TEMP/pe-record" --signed
 
       - name: Upload the signed binaries
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-pe-signed-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
@@ -1435,7 +1435,7 @@ jobs:
             librsvg2-dev libssl-dev libxdo-dev patchelf
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -1494,13 +1494,13 @@ jobs:
         run: pnpm --dir "$APP_DIR" install --frozen-lockfile --ignore-scripts
 
       - name: Download the bundle
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/bundle
 
       - name: Download the signed binaries
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-pe-signed-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-signed
@@ -1521,7 +1521,7 @@ jobs:
             --sign-relay apply --sign-relay-dir "$RUNNER_TEMP/pe-signed"
 
       - name: Upload the repackaged installer
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-repacked-${{ matrix.target }}
           path: ${{ runner.temp }}/installer
@@ -1556,12 +1556,12 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
       - name: Download the release tools
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.tools.outputs.artifact_id }}
           merge-multiple: true
@@ -1619,13 +1619,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/desktop-bundle" "$RUNNER_TEMP/desktop-unsigned" "$RUNNER_TEMP/desktop-signed"
 
       - name: Download the bundle
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-bundle
 
       - name: Download the repackaged installer
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: desktop-repacked-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-unsigned
@@ -1664,7 +1664,7 @@ jobs:
 
       # SECRET STEP 1 of 3: the federated identity only.
       - name: Log in to Azure (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -1748,7 +1748,7 @@ jobs:
             --out .desktop-leg
 
       - name: Upload the leg
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: desktop-release-${{ env.TARGET }}
           path: .desktop-leg
@@ -1814,7 +1814,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ inputs.node_version }}
 
@@ -1823,7 +1823,7 @@ jobs:
       # job, so no caller-controlled code can touch the environment (GITHUB_ENV,
       # GITHUB_PATH, the runner) before a secret step.
       - name: Download the release tools
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           artifact-ids: ${{ needs.tools.outputs.artifact_id }}
           merge-multiple: true
@@ -1870,7 +1870,7 @@ jobs:
         run: echo "DESKTOP_PKG=$RUNNER_TEMP/release-tools" >> "$GITHUB_ENV"
 
       - name: Download every leg
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: desktop-release-*
           path: .desktop-legs

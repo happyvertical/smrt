@@ -53,14 +53,14 @@
   },
   "devDependencies": {
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.5",
     "typescript": "6.0.3",
     "vite": "8.1.7",
     "vitest": "4.1.12",
     "@sveltejs/package": "^2.5.8",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6"
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2"
   },
   "keywords": [
     "smrt",

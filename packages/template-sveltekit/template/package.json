@@ -33,12 +33,12 @@
     "docs:agents": "smrt docs:agents"
   },
   "devDependencies": {
-    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/adapter-node": "^6.0.8",
     "@sveltejs/kit": "3.4.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "@types/node": "^24.13.6",
-    "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "@types/node": "^24.19.5",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "typescript": "6.0.3",
     "vite": "8.3.7",
     "@happyvertical/smrt-cli": "^0.80.12"
@@ -62,8 +62,8 @@
     "@happyvertical/smrt-ui": "^0.80.12",
     "@happyvertical/smrt-users": "^0.80.12",
     "@happyvertical/smrt-web": "^0.80.12",
-    "@happyvertical/sql": "^0.126.5",
-    "@modelcontextprotocol/server": "^2.3.1",
+    "@happyvertical/sql": "^0.126.6",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@happyvertical/smrt-reports": "^0.80.12",
     "@happyvertical/smrt-secrets": "^0.80.12",
     "@happyvertical/smrt-template-sveltekit": "^0.80.12",

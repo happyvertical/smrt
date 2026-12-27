@@ -38,11 +38,11 @@
   },
   "devDependencies": {
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.5",
     "typescript": "6.0.3",
     "vite": "8.1.7",
     "vitest": "4.1.12",
-    "ajv": "8.20.0"
+    "ajv": "8.21.0"
   },
   "keywords": [
     "smrt",
