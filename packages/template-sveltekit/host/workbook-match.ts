@@ -305,18 +305,25 @@ export function matchWorkbook(
     place(group, candidate);
     offer(candidate);
   }
-  /** The new product of rows with the same code and the same name. */
-  const sameNew = (group: Group) =>
-    group.codes
-      .map(normalized)
-      .flatMap((code) =>
-        list(byCode, code).filter(
-          ({ from }) =>
-            from?.codes.some((own) => normalized(own) === code) &&
-            normalized(from.product) === normalized(group.product),
+  /** The one new product made for rows with this code, name and unit. */
+  function sameNew(group: Group) {
+    const made = new Set(
+      group.codes
+        .map(normalized)
+        .flatMap((code) =>
+          list(byCode, code).filter(
+            ({ from }) =>
+              from?.codes.some((own) => normalized(own) === code) &&
+              normalized(from.product) === normalized(group.product),
+          ),
         ),
-      )
-      .find((candidate) => unitFits(candidate, group));
+    );
+    const [only] = made;
+    return made.size === 1 &&
+      normalized(only.from?.unit ?? '') === normalized(group.unit)
+      ? only
+      : undefined;
+  }
   /**
    * The only place that decides which product rows belong to. The owner's answer
    * comes first: it is used, or the question is shown again. A suggestion counts
@@ -502,74 +509,70 @@ export function matchWorkbook(
   for (const balance of records.balances)
     push(balancesOf, balance.skuId, balance);
   const activeNames = new Map(active.map(({ id, name }) => [id, name]));
-  for (const name of new Set(opening.map(({ location }) => location))) {
-    const key = normalized(name);
-    const seen = places.get(key);
-    if (seen) continue;
+  // One place can be written in several ways. It has one question and one answer.
+  const spellings = new Map<string, string[]>();
+  for (const name of new Set(opening.map(({ location }) => location)))
+    push(spellings, normalized(name), name);
+  for (const [key, names] of spellings) {
+    const [name] = names;
     const known = list(byLocation, key);
     const match =
       known.find((entry) => entry.name === name) ??
       (known.length === 1 ? known[0] : undefined);
-    // As for products: an answer is used, or the question is shown again.
-    const given = decisions.locations?.[name];
-    const elsewhere =
-      given !== undefined &&
-      given !== 'new' &&
-      given !== (match && `location:${match.id}`);
-    if (match && !elsewhere) {
-      places.set(key, match);
-      continue;
-    }
     // A place the app does not know, for products that have stock elsewhere:
     // either new stock, or a new name for the same shelf.
+    const here = opening.filter((row) => normalized(row.location) === key);
     const products = new Set<string>();
     const held = new Set<string>();
-    for (const row of opening) {
-      if (normalized(row.location) !== key) continue;
-      const link = links[row.productKey];
-      for (const balance of (link && balancesOf.get(link.skuId)) || [])
-        if (
-          balance.available + balance.allocated &&
-          activeNames.has(balance.locationId)
-        ) {
-          products.add(row.product);
-          held.add(balance.locationId);
-        }
-    }
-    if (!products.size && !elsewhere) {
-      places.set(key, { name });
-      continue;
-    }
-    // Without stock elsewhere, name the products that are counted here.
-    const named = products.size
-      ? products
-      : new Set(
-          opening.flatMap((row) =>
-            normalized(row.location) === key ? [row.product] : [],
-          ),
-        );
-    const earlier = active.find(({ id }) => given === `location:${id}`);
-    if (earlier) held.add(earlier.id);
-    const options = [...held].map((id) => ({
-      value: `location:${id}`,
-      name: activeNames.get(id) ?? '',
-    }));
-    const chosen = options.find(({ value }) => value === given);
-    const answer = chosen || given === 'new' ? given : undefined;
-    locations.push({
-      name,
-      products: [...named].slice(0, 5),
-      productCount: named.size,
-      options,
-      ...(answer ? { answer } : {}),
-    });
-    if (answer) used.locations[name] = answer;
-    places.set(
-      key,
-      chosen
-        ? { id: chosen.value.slice('location:'.length), name: chosen.name }
-        : { name },
+    if (!match)
+      for (const row of here) {
+        const link = links[row.productKey];
+        for (const balance of (link && balancesOf.get(link.skuId)) || [])
+          if (
+            balance.available + balance.allocated &&
+            activeNames.has(balance.locationId)
+          ) {
+            products.add(row.product);
+            held.add(balance.locationId);
+          }
+      }
+    // As for products: an answer is used, or its question is shown again.
+    // The answer can be for a spelling whose rows are left out now.
+    const given = Object.entries(decisions.locations ?? {}).flatMap(
+      ([entry, value]) => (normalized(entry) === key ? [value] : []),
     );
+    const own = decisions.locations?.[name] ?? given[0];
+    const chosen = active.find(({ id }) => own === `location:${id}`);
+    // A second place with the name of a place in the app cannot be added.
+    const answer = chosen || (own === 'new' && !match) ? own : undefined;
+    const expected = match ?? (held.size ? undefined : 'new');
+    const settled =
+      expected !== undefined &&
+      given.every(
+        (value) => value === (match ? `location:${match.id}` : 'new'),
+      );
+    if (answer) used.locations[name] = answer;
+    if (!settled) {
+      const named = products.size
+        ? products
+        : new Set(here.map(({ product }) => product));
+      const ids = new Set([
+        ...(match ? [match.id] : []),
+        ...held,
+        ...(chosen ? [chosen.id] : []),
+      ]);
+      locations.push({
+        name,
+        products: [...named].slice(0, 5),
+        productCount: named.size,
+        options: [...ids].map((id) => ({
+          value: `location:${id}`,
+          name: activeNames.get(id) ?? '',
+        })),
+        ...(answer ? { answer } : {}),
+      });
+    }
+    places.set(key, chosen ?? match ?? { name });
   }
   const counted = new Map<string, number>();
   opening = opening.map((row) => {

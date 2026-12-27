@@ -947,8 +947,9 @@ to the chosen table, `workbook-match.ts` compares them with the app, and
   its code stays taken, so a new product for that row gets a made-up code.
 - **Answers:** `decide` in `workbook-match.ts` is the only place that puts product
   rows on a product. An answer is used, or its question is shown again; matching
-  only suggests. "New" joins another new product only for the same code and name.
-  `workbookAnswers.test.ts` checks this for every small workbook.
+  only suggests. "New" joins another new product only for the same code, name and
+  unit, and only when there is one such product. A place has one answer, however
+  its name is written. `workbookAnswers.test.ts` checks this for small workbooks.
 - **Repeated sales:** a line ID counts together with its receipt. A sale equal to
   one already imported is listed as a possible repeat. The owner leaves the rows
   out or says they are different sales before the import can be saved. An answer

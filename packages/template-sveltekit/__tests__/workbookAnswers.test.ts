@@ -19,13 +19,91 @@ interface Row {
   role: Role;
   product: string;
   code: string;
-}
-interface Case {
-  rows: Row[];
-  catalog: string;
-  answers: Record<string, string>;
+  /** A second code, from the column that names products. */
+  key?: string;
+  unit: string;
+  location?: string;
 }
 
+function source(rows: readonly Row[]): NativeWorkbookPreview {
+  const read = (role: Role) =>
+    rows.flatMap((row, index) =>
+      row.role === role
+        ? [
+            {
+              row: index + 2,
+              sourceRowId: `row-${index}`,
+              productKey: keyOf(row),
+              product: row.product,
+              ...(row.code ? { sku: row.code } : {}),
+              quantity: 1,
+              unit: row.unit,
+              // One place each, so that two counts are never a problem here.
+              location: row.location ?? `Shop ${index}`,
+              date: '2026-12-01',
+              amountMinor: 100,
+              currency: 'CAD',
+              transactionKey: `sale-${index}`,
+            },
+          ]
+        : [],
+    );
+  return {
+    mapping: { stock: { sheet: 'stock' }, sales: { sheet: 'sales' } },
+    opening: read('stock'),
+    sales: read('sales'),
+  } as unknown as NativeWorkbookPreview;
+}
+const keyOf = ({ product, code, key }: Row) =>
+  key ? `external:${key}` : code ? `sku:${code}` : `name:${product}`;
+const idOf = (row: Row) => `${row.role}:${keyOf(row)}`;
+const match = (
+  rows: readonly Row[],
+  records: Partial<WorkbookAppRecords>,
+  decisions: WorkbookDecisions,
+) =>
+  matchWorkbook(
+    source(rows),
+    { products: [], locations: [], balances: [], ...records },
+    new WorkbookEvidence(),
+    decisions,
+  );
+
+/** Every way to give each item one of its choices, or none. */
+function* answered(
+  choices: readonly (readonly [string, readonly string[]])[],
+  given: Record<string, string> = {},
+): Generator<Record<string, string>> {
+  const [first, ...rest] = choices;
+  if (!first) {
+    yield given;
+    return;
+  }
+  yield* answered(rest, given);
+  for (const choice of first[1])
+    yield* answered(rest, { ...given, [first[0]]: choice });
+}
+
+/** Run every case, and keep one example of each way to break the rule. */
+function check() {
+  const failures = new Map<string, string>();
+  let count = 0;
+  return {
+    run(reason: string | undefined, entry: () => unknown) {
+      count++;
+      const kind = reason?.replace(/[KC]\d/gi, 'K');
+      if (kind && !failures.has(kind))
+        failures.set(kind, `${reason} ${JSON.stringify(entry())}`);
+    },
+    /** The number of cases is checked too, so that a change to it is seen. */
+    done(cases: number) {
+      expect([...failures.values()]).toEqual([]);
+      expect(count).toBe(cases);
+    },
+  };
+}
+
+// Products -------------------------------------------------------------------
 const product = (
   skuId: string,
   name: string,
@@ -47,181 +125,277 @@ const catalogs: Record<string, WorkbookAppRecords['products']> = {
   'two of one name': [product('s1', 'Eggs'), product('s2', 'Eggs', 'E0')],
   'in another unit': [product('s1', 'Eggs', 'K1', ['dozen'])],
 };
+type Shape = Omit<Row, 'role'>;
+const shape = (name: string, code = '', unit = 'each', key?: string): Shape => ({
+  product: name,
+  code,
+  unit,
+  ...(key ? { key } : {}),
+});
 const shapes = [
-  ['Eggs', ''],
-  ['Eggs', 'K1'],
-  ['Eggs', 'K2'],
-  ['Milk', ''],
-  ['Milk', 'K1'],
-] as const;
+  shape('Eggs'),
+  shape('Eggs', 'K1'),
+  shape('Eggs', 'K2'),
+  shape('Milk'),
+  shape('Milk', 'K1'),
+];
+const dozen = shape('Eggs', 'K1', 'dozen');
+const twoCodes = [
+  shape('Eggs', '', 'each', 'C1'),
+  shape('Eggs', 'K1', 'each', 'C1'),
+];
 
-const keyOf = ({ product, code }: Row) =>
-  code ? `sku:${code}` : `name:${product}`;
-const idOf = (row: Row) => `${row.role}:${keyOf(row)}`;
-
-function sheets(role: Role): Row[][] {
-  const row = ([name, code]: (typeof shapes)[number], second = false): Row => ({
+function sheets(role: Role, from: readonly Shape[]): Row[][] {
+  const row = (values: Shape, second = false): Row => ({
+    ...values,
     role,
-    product: name,
     // Rows with one code are one group, unless the code is written differently.
-    code: second ? code.toLowerCase() : code,
+    ...(second && {
+      code: values.code.toLowerCase(),
+      ...(values.key ? { key: values.key.toLowerCase() } : {}),
+    }),
   });
   return [
     [],
-    ...shapes.map((shape) => [row(shape)]),
-    ...shapes.flatMap((first) =>
-      shapes
+    ...from.map((first) => [row(first)]),
+    ...from.flatMap((first) =>
+      from
         .map((second) => [row(first), row(second, true)])
         .filter(([a, b]) => keyOf(a) !== keyOf(b)),
     ),
   ];
 }
 
-function source(rows: readonly Row[]): NativeWorkbookPreview {
-  const read = (role: Role) =>
-    rows.flatMap((row, index) =>
-      row.role === role
-        ? [
-            {
-              row: index + 2,
-              sourceRowId: `row-${index}`,
-              productKey: keyOf(row),
-              product: row.product,
-              ...(row.code ? { sku: row.code } : {}),
-              quantity: 1,
-              unit: 'each',
-              // One place each, so that two counts are never a problem here.
-              location: `Shop ${index}`,
-              date: '2026-12-01',
-              amountMinor: 100,
-              currency: 'CAD',
-              transactionKey: `sale-${index}`,
-            },
-          ]
-        : [],
-    );
-  return {
-    mapping: { stock: { sheet: 'stock' }, sales: { sheet: 'sales' } },
-    opening: read('stock'),
-    sales: read('sales'),
-  } as unknown as NativeWorkbookPreview;
-}
-
-function match({ rows, catalog, answers }: Case) {
-  return matchWorkbook(
-    source(rows),
-    { products: catalogs[catalog], locations: [], balances: [] },
-    new WorkbookEvidence(),
-    { products: answers } satisfies WorkbookDecisions,
-  );
-}
+const codesOf = ({ code, key = '' }: Row) =>
+  [code, key].filter(Boolean).map(normalized);
+const sameCode = (a: Row, b: Row) =>
+  a.product === b.product &&
+  codesOf(a).some((code) => codesOf(b).includes(code));
 
 /** What is wrong with the result, or nothing. */
-function broken(entry: Case): string | undefined {
-  const { preview, questions, pending } = match(entry);
-  const { rows, answers } = entry;
-  const open = questions.products.filter(({ answer }) => !answer);
-  const lost = open.find(
-    ({ id, options }) =>
-      ['new', 'skip'].includes(answers[id]) ||
-      options.some(
-        ({ value, otherUnit }) => !otherUnit && value === answers[id],
-      ),
+function brokenProduct(
+  rows: readonly Row[],
+  products: WorkbookAppRecords['products'],
+  answers: Record<string, string>,
+): string | undefined {
+  const { preview, questions, pending } = match(
+    rows,
+    { products },
+    { products: answers },
   );
-  if (lost) return `${lost.id}: asks again, but ${answers[lost.id]} is offered`;
-  if (pending)
-    return open.length ? undefined : 'waits without showing a question';
-  const placed = new Map(
-    [...preview.opening, ...preview.sales].map((row) => [row.row, row]),
+  const open = new Set(
+    questions.products.flatMap(({ id, answer }) => (answer ? [] : [id])),
   );
+  if (pending !== open.size > 0) return 'waits without showing a question';
+  // Rows with an open question are not on a product yet.
+  const keys = new Map(
+    [...preview.opening, ...preview.sales].flatMap(({ row, productKey }) =>
+      open.has(idOf(rows[row - 2])) ? [] : [[row - 2, productKey] as const],
+    ),
+  );
+  /** The row a new product was made for. It has the key of that row. */
+  const makerOf = (key: string | undefined) =>
+    key === undefined || preview.links?.[key]
+      ? undefined
+      : rows.find(
+          (row, at) =>
+            keys.get(at) === key && keyOf(row) === key.split('#')[0],
+        );
+  const units = new Set([
+    ...rows.map(({ unit }) => unit),
+    ...products.flatMap((item) => item.units),
+  ]);
   for (const [index, row] of rows.entries()) {
     const id = idOf(row);
     const given = answers[id];
     if (given === undefined) continue;
-    const result = placed.get(index + 2);
-    if (given === 'skip') {
-      if (result) return `${id}: left out, but imported`;
+    const key = keys.get(index);
+    if (open.has(id)) {
+      const target = rows.findIndex((other) => `row:${idOf(other)}` === given);
+      const there =
+        given.startsWith('sku:') ||
+        (rows[target]?.role === 'stock' &&
+          row.role === 'sales' &&
+          makerOf(keys.get(target)) === rows[target]);
+      // Only stock in another unit, or a product that is gone, is refused.
+      if (
+        given === 'new' ||
+        given === 'skip' ||
+        (there && !(row.role === 'stock' && units.size > 1))
+      )
+        return `${id}: asked again, but ${given} can be used`;
       continue;
     }
-    if (!result) return `${id}: ${given}, but not imported`;
-    const key = result.productKey;
-    const link = preview.links?.[key];
-    const sharing = rows.filter(
-      (_, other) => placed.get(other + 2)?.productKey === key,
-    );
-    if (given.startsWith('sku:')) {
-      if (`sku:${link?.skuId}` !== given) return `${id}: not on ${given}`;
-    } else if (given.startsWith('row:')) {
-      if (link || !sharing.some((other) => `row:${idOf(other)}` === given))
+    if (given === 'skip') {
+      if (key !== undefined) return `${id}: left out, but imported`;
+    } else if (key === undefined) return `${id}: ${given}, but not imported`;
+    else if (given.startsWith('sku:')) {
+      if (`sku:${preview.links?.[key]?.skuId}` !== given)
         return `${id}: not on ${given}`;
     } else {
-      if (link) return `${id}: new, but linked to ${link.skuId}`;
-      // The product has the key of the row it was made for.
-      const maker = sharing.find((other) => keyOf(other) === key.split('#')[0]);
-      const same =
-        maker?.code &&
-        normalized(maker.code) === normalized(row.code) &&
-        maker.product === row.product;
-      if (maker !== row && !same)
-        return `${id}: new, but merged into ${maker && idOf(maker)}`;
+      const maker = makerOf(key);
+      // "New" for the same code, name and unit is one new product, when there
+      // is only one that it can mean.
+      const joined =
+        maker &&
+        sameCode(maker, row) &&
+        maker.unit === row.unit &&
+        !rows.some(
+          (other, at) =>
+            other !== maker &&
+            other !== row &&
+            sameCode(other, row) &&
+            // Stock is read first, so its products are there to choose from.
+            other.role === 'stock' &&
+            row.role === 'sales' &&
+            makerOf(keys.get(at)) === other,
+        );
+      if (given === 'new' && maker !== row && !joined)
+        return `${id}: new, but merged into ${maker ? idOf(maker) : key}`;
+      if (given !== 'new' && (!maker || `row:${idOf(maker)}` !== given))
+        return `${id}: not on ${given}`;
     }
-  }
-  // The person confirms the plan, so it has to say which answers it used.
-  for (const [id, given] of Object.entries(answers))
+    // The person confirms the plan, so it has to say which answers it used.
     if (preview.decisions?.products?.[id] !== given)
       return `${id}: the review does not name the answer ${given}`;
-}
-
-/** Every answer the review can offer for each group, whatever the others say. */
-function* cases(rows: Row[], catalog: string): Generator<Case> {
-  const ids = rows.map(idOf);
-  const choices = rows.map((_, index) => [
-    undefined,
-    'new',
-    'skip',
-    ...catalogs[catalog].map(({ skuId }) => `sku:${skuId}`),
-    // A row can be linked to the product of a row that was read before it.
-    ...ids.slice(0, index).map((id) => `row:${id}`),
-  ]);
-  const answers: (string | undefined)[] = [];
-  function* fill(index: number): Generator<Case> {
-    if (index === rows.length) {
-      yield {
-        rows,
-        catalog,
-        answers: Object.fromEntries(
-          ids.flatMap((id, at) => {
-            const answer = answers[at];
-            return answer ? [[id, answer]] : [];
-          }),
-        ),
-      };
-      return;
-    }
-    for (const choice of choices[index]) {
-      answers[index] = choice;
-      yield* fill(index + 1);
-    }
   }
-  yield* fill(0);
 }
 
-it('uses every answer or asks again, for every small workbook', () => {
-  let count = 0;
-  const failures = new Map<string, string>();
+it('uses every answer about a product or asks again, for every small workbook', () => {
+  const { run, done } = check();
+  const all = (
+    from: readonly Shape[],
+    catalog: string,
+    wanted: (rows: readonly Row[]) => boolean,
+  ) => {
+    const products = catalogs[catalog];
+    for (const stock of sheets('stock', from))
+      for (const sales of sheets('sales', from)) {
+        const rows = [...stock, ...sales];
+        if (!wanted(rows)) continue;
+        const ids = rows.map(idOf);
+        const choices = ids.map(
+          (id, index) =>
+            [
+              id,
+              [
+                'new',
+                'skip',
+                ...products.map(({ skuId }) => `sku:${skuId}`),
+                // The product of a row that was read before this one.
+                ...ids.slice(0, index).map((other) => `row:${other}`),
+              ],
+            ] as const,
+        );
+        for (const answers of answered(choices))
+          run(brokenProduct(rows, products, answers), () => ({
+            rows,
+            catalog,
+            answers,
+          }));
+      }
+  };
+  // Every shape with every product and four rows takes minutes.
   for (const catalog of Object.keys(catalogs))
-    for (const stock of sheets('stock'))
-      for (const sales of sheets('sales'))
-        // Four rows with products in the app too take most of a minute.
-        if (stock.length + sales.length < 4 || catalog === 'empty')
-          for (const entry of cases([...stock, ...sales], catalog)) {
-            count++;
-            const reason = broken(entry);
-            const kind = reason?.replace(/K\d/gi, 'K');
-            if (kind && !failures.has(kind))
-              failures.set(kind, `${reason} ${JSON.stringify(entry)}`);
-          }
-  expect([...failures.values()]).toEqual([]);
-  // The number of cases, so that a change to them is seen.
-  expect(count).toBe(371_848);
+    all([...shapes, dozen], catalog, (rows) => rows.length < 4);
+  all(
+    [...shapes, dozen, ...twoCodes],
+    'empty',
+    (rows) => rows.length < 4 && rows.some(({ key }) => key),
+  );
+  all(shapes.slice(0, 4), 'empty', (rows) => rows.length === 4);
+  done(425_602);
 }, 60_000);
+
+// Places ---------------------------------------------------------------------
+it('uses every answer about a place or asks again', () => {
+  const { run, done } = check();
+  const names = ['Shop', 'shop', 'Main store', 'main store'];
+  const locations = [
+    { id: 'l1', name: 'Shop', active: true },
+    { id: 'l2', name: 'Back room', active: true },
+  ];
+  const products = [product('s1', 'Eggs', 'K1'), product('s2', 'Tea', 'K2')];
+  const balances = [
+    { skuId: 's1', locationId: 'l1', available: 12, allocated: 0 },
+  ];
+  // With stock, without stock, and new.
+  const items = [shape('Eggs', 'K1'), shape('Tea', 'K2'), shape('Milk', 'K3')];
+  for (const first of items)
+    for (const second of items)
+      for (const at of names)
+        for (const to of names) {
+          if (first === second) continue;
+          const rows: Row[] = [
+            { ...first, role: 'stock', location: at },
+            { ...second, role: 'stock', location: to },
+          ];
+          const choices = [...new Set([at, to])].map(
+            (name) =>
+              [
+                name,
+                ['new', 'location:l1', 'location:l2', 'location:gone'],
+              ] as const,
+          );
+          for (const answers of answered(choices))
+            for (const answer of [undefined, 'skip', 'new']) {
+              const { preview, questions, pending } = match(
+                rows,
+                { products, locations, balances },
+                {
+                  locations: answers,
+                  ...(answer && {
+                    products: { [idOf(rows[0])]: answer },
+                  }),
+                },
+              );
+              const shown = new Map(
+                questions.locations.map((question) => [
+                  normalized(question.name),
+                  question,
+                ]),
+              );
+              const open = [...shown.values()].some(({ answer }) => !answer);
+              let reason =
+                pending === open || questions.problems.length
+                  ? undefined
+                  : 'waits without showing a question';
+              for (const { row, location } of preview.opening) {
+                const name = rows[row - 2].location ?? '';
+                // An answer is for the place, however the rows left write it.
+                const given =
+                  answers[name] ??
+                  Object.entries(answers).find(
+                    ([key]) => normalized(key) === normalized(name),
+                  )?.[1];
+                if (given === undefined) continue;
+                const place = locations.find((entry) => entry.name === location);
+                const used =
+                  given === 'new'
+                    ? !place && normalized(location) === normalized(name)
+                    : `location:${place?.id}` === given;
+                const question = shown.get(normalized(name));
+                if (!used && !question)
+                  reason ??= `${name}: ${given} is dropped, and used ${location}`;
+                if (
+                  question &&
+                  !question.answer &&
+                  !(given === 'new' && normalized(name) === 'shop') &&
+                  given !== 'location:gone' &&
+                  !Object.values(answers).some((value) => value !== given)
+                )
+                  reason ??= `${name}: asked again, but ${given} can be used`;
+                if (
+                  !question?.answer &&
+                  !open &&
+                  !Object.values(preview.decisions?.locations ?? {}).includes(
+                    given,
+                  )
+                )
+                  reason ??= `${name}: the review does not name ${given}`;
+              }
+              run(reason, () => ({ rows, answers, answer }));
+            }
+        }
+  done(5760);
+});

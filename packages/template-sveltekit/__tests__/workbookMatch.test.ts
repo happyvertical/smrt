@@ -880,6 +880,74 @@ describe('answers and codes that must not be lost', () => {
     expect(gone.questions.locations).toHaveLength(1);
   });
 
+  it('does not guess which new product a second new one means', async () => {
+    const file = await read({
+      stock: [
+        stockHead,
+        ['k1', 'Eggs', 'dozen', 5, 'Shop'],
+        ['K1', 'Eggs', 'each', 5, 'Main store'],
+      ],
+      sales: [
+        codes,
+        ['2026-12-01', 'k1', 'Eggs', 1, 6],
+        ['2026-12-02', 'K1', 'Eggs', 1, 6],
+      ],
+    });
+    const { preview } = new App().match(file, {
+      products: {
+        'stock:sku:K1': 'new',
+        'sales:sku:k1': 'row:stock:sku:k1',
+        'sales:sku:K1': 'new',
+      },
+    });
+    const [dozen, each] = preview.opening.map(({ productKey }) => productKey);
+    expect(dozen).not.toBe(each);
+    expect(preview.sales[0].productKey).toBe(dozen);
+    expect([dozen, each]).not.toContain(preview.sales[1].productKey);
+  });
+
+  it('uses one answer for a place that is written in two ways', async () => {
+    const app = new App();
+    app.apply(
+      await read({ stock: [stockHead, ['K1', 'Eggs', 'each', 12, 'Shop']] }),
+    );
+    const shop = `location:${app.records.locations[0].id}`;
+    const file = await read({
+      stock: [
+        stockHead,
+        ['K2', 'Milk', 'each', 5, 'Main store'],
+        ['K3', 'Tea', 'each', 3, 'main store'],
+      ],
+    });
+    for (const name of ['Main store', 'main store'])
+      for (const answer of ['new', 'skip']) {
+        const { preview, questions } = app.match(file, {
+          products: { 'stock:sku:K2': answer },
+          locations: { [name]: shop },
+        });
+        expect(preview.opening.map(({ location }) => location)).toEqual(
+          answer === 'skip' ? ['Shop'] : ['Shop', 'Shop'],
+        );
+        expect(questions.locations).toMatchObject([{ answer: shop }]);
+      }
+  });
+
+  it('asks again when a place that was new is in the app now', async () => {
+    const app = new App();
+    app.apply(
+      await read({ stock: [stockHead, ['K1', 'Eggs', 'each', 12, 'Shop']] }),
+    );
+    const { pending, questions } = app.match(
+      await read({ stock: [stockHead, ['K1', 'Eggs', 'each', 5, 'Shop']] }),
+      { locations: { Shop: 'new' } },
+    );
+    expect(pending).toBe(true);
+    expect(questions.locations).toMatchObject([
+      { name: 'Shop', options: [{ name: 'Shop' }] },
+    ]);
+    expect(questions.locations[0].answer).toBeUndefined();
+  });
+
   it('makes one new product of one code that is new in both spellings', async () => {
     const app = new App();
     app.add('Eggs', 'E0');
