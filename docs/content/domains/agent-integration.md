@@ -8,7 +8,7 @@ sidebar_label: Agent integration
 
 > **Readiness**: **`Stable`** (`smrt-core` REST/MCP generators, `smrt-users`, `smrt-agents`, `smrt-chat` `<AssistantDock>`, `smrt-dev-mcp`, `smrt-cli`, `smrt-ui`, `smrt-svelte` progressive forms) · **`Preview`** (`smrt-harness`, `smrt-personas`, `smrt-approvals`, `smrt-web`, `smrt-svelte` WebMCP, `smrt-app-mcp`, `smrt-app-cli`, `smrt-mcp-apps`, `smrt-mcp-openai` — **M8 host acceptance open**) · **`Internal`** (`smrt-mcp-conformance-fixture`)
 
-smrt gives people, your built-in in-app assistant, external MCP clients, and coding agents separate, governed doors into the same application logic—so reading code, calling an authenticated server, running background worker loops, and staging edits in a user's open form never collapse into one unsafe privilege level.
+Instead of bolting a chat widget onto disconnected libraries, smrt refactors the wheel—acting as a brain for your application and turning screens into dashboards people can talk to. People, your built-in in-app assistant, external MCP clients, and coding agents use separate, governed doors into the same application logic—so reading code, calling an authenticated server, running background worker loops, and operating opted-in forms in a user's open browser never collapse into one unsafe privilege level.
 
 ## How agent permissions & human review work
 
@@ -21,9 +21,9 @@ smrt gives people, your built-in in-app assistant, external MCP clients, and cod
 
 ### In-app assistant (`<AssistantDock>`, `Stable`)
 
-Ship an in-app assistant without inventing custom page-state plumbing:
-- **`<AssistantDock>` (`@happyvertical/smrt-chat/svelte`, `Stable`)**: Route-aware assistant panel hosted inside `AppShell` / `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or wrapped by `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`).
-- **Live registry and page-tool awareness**: Pass `DataSurfaceRegistry` (`registry`) used by `DataTable` and `mountListDataSurface()` so the assistant inspects mounted tables, and install `const pageTools = installWebMcpPageToolRegistry()` from `@happyvertical/smrt-web/webmcp-page-tools` before tool registration and pass `{pageTools}` to `<AssistantDock {transport} {registry} {pageTools} />` when offering `<Form webmcp>` staging tools on the route without scraping the DOM.
+Turn every screen into a dashboard people can talk to without inventing custom page-state plumbing:
+- **`<AssistantDock>` (`@happyvertical/smrt-chat/svelte`, `Stable`)**: Route-aware assistant panel hosted inside `AppShell` / `ShellDockTool` (`@happyvertical/smrt-svelte/workspace`) or wrapped by `OnboardingAssistant` (`@happyvertical/smrt-svelte/onboarding`) that knows your application's data and procedures.
+- **Live registry and form-operating awareness**: Pass `DataSurfaceRegistry` (`registry`) used by `DataTable` and `mountListDataSurface()` so the assistant inspects mounted tables. To let the assistant operate `<Form webmcp>` routes via staged human review without scraping the DOM, install `const pageTools = installWebMcpPageToolRegistry()` from `@happyvertical/smrt-web/webmcp-page-tools` before tool registration and pass `{pageTools}` to `<AssistantDock {transport} {registry} {pageTools} />`. `<Form webmcp>` supplies a `['read', 'write']` fallback when no `Provider` ancestor sets `effects`, while an explicit `<Provider webmcp={{ effects: [...] }}>` policy overrides that fallback (so it must include `'write'`). On the SvelteKit assistant route (`packages/chat/src/sveltekit.ts`), `clientToolAllowList` defaults to `[]` (admitting no browser tools by default) and requires exact tool names or `prefix*` patterns ending with `*` (for example, `['product-editor_stage_changes']` or `['product-editor_*']`; a bare prefix without `*` matches only literally).
 
 ### Scoped job orchestration (`@happyvertical/smrt-harness`, `Preview`)
 

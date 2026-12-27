@@ -8,6 +8,23 @@ import { type ReactNode, useState } from 'react';
 import HomepageFeatures from '../components/HomepageFeatures';
 import styles from './index.module.css';
 
+type BuildingBlock = {
+  label: string;
+  to: string;
+};
+
+type SharedWiringItem = {
+  step: string;
+  label: string;
+  to: string;
+};
+
+type DomainCard = {
+  title: string;
+  to: string;
+  summary: string;
+};
+
 type SurfaceTab = {
   id: string;
   label: string;
@@ -15,6 +32,86 @@ type SurfaceTab = {
   language: string;
   code: string;
 };
+
+const BUILDING_BLOCKS: BuildingBlock[] = [
+  { label: 'Accounts, roles & workspaces', to: '/domains/core-data' },
+  {
+    label: 'Orders, invoices, sales & projects',
+    to: '/domains/operations-modules',
+  },
+  { label: 'Pages, media, email & chat', to: '/domains/content-comms' },
+  { label: 'Schedules, jobs & approvals', to: '/domains/workflows-approvals' },
+  { label: 'Web, desktop & mobile shells', to: '/domains/ui-platforms' },
+];
+
+const SHARED_WIRING: SharedWiringItem[] = [
+  { step: '01', label: 'SQLite, DuckDB & Postgres', to: '/domains/core-data' },
+  {
+    step: '02',
+    label: 'Forms with staged human review',
+    to: '/domains/ui-platforms',
+  },
+  {
+    step: '03',
+    label: 'Built-in assistant & agent runner',
+    to: '/domains/agent-integration',
+  },
+  {
+    step: '04',
+    label: 'Opt-in API, CLI, MCP & WebMCP',
+    to: '/domains/agent-integration',
+  },
+  {
+    step: '05',
+    label: 'One permission check & AI run history',
+    to: '/domains/ai-inference',
+  },
+];
+
+const DOMAINS: DomainCard[] = [
+  {
+    title: 'Core data, accounts & storage',
+    to: '/domains/core-data',
+    summary:
+      'Define your data models once, keep each workspace isolated, store secrets safely, and run on local databases in development before deploying to PostgreSQL.',
+  },
+  {
+    title: 'AI calls, prompts & inference',
+    to: '/domains/ai-inference',
+    summary:
+      'Save every prompt version, model call, cost, and quality score in your database, route across providers with spend limits, and review proposed instruction updates.',
+  },
+  {
+    title: 'Agent integration',
+    to: '/domains/agent-integration',
+    summary:
+      'A built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates opted-in forms—paired with a supervised background runner and unified permissions.',
+  },
+  {
+    title: 'Workflows, jobs & approvals',
+    to: '/domains/workflows-approvals',
+    summary:
+      'Durable background jobs, multi-step AI workflows, signed webhooks, and human approval queues that pause sensitive actions until someone says yes.',
+  },
+  {
+    title: 'Content, media & communications',
+    to: '/domains/content-comms',
+    summary:
+      'Optional building blocks for pages, digital assets, video, voice, chat rooms, email and messaging, knowledge facts, and websites.',
+  },
+  {
+    title: 'Operations modules',
+    to: '/domains/operations-modules',
+    summary:
+      'Opt-in modules for orders, invoices, ledgers, sales, subscriptions, projects, bookings, support, inventory, and events—switch on only what your software needs.',
+  },
+  {
+    title: 'Web, desktop & mobile UI',
+    to: '/domains/ui-platforms',
+    summary:
+      'Shared UI components, progressive forms, reactive browser data, desktop wrappers, and mobile shells built on one set of screens and permissions.',
+  },
+];
 
 const MODEL_SNIPPET = `import { SmrtObject, smrt } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
@@ -155,86 +252,6 @@ smrt product:create --name "Field Recorder" --price 29999`,
   },
 ];
 
-type DomainCard = {
-  title: string;
-  to: string;
-  badges: Array<{ label: string; tone: 'stable' | 'preview' | 'experimental' }>;
-  summary: string;
-};
-
-const DOMAINS: DomainCard[] = [
-  {
-    title: 'Core model, tenancy & storage',
-    to: '/domains/core-data',
-    badges: [{ label: 'Stable', tone: 'stable' }],
-    summary:
-      'Typed SmrtObject persistence, STI discriminators, @crossPackageRef, row-level tenancy, secrets, and local-to-Postgres parity.',
-  },
-  {
-    title: 'AI calls, prompts & inference',
-    to: '/domains/ai-inference',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-    ],
-    summary:
-      'Per-call _smrt_ai_usage ledgers, runs, evaluations, layered prompt overrides, tier fallback chains, and governed persona reflection.',
-  },
-  {
-    title: 'Agent integration',
-    to: '/domains/agent-integration',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-    ],
-    summary:
-      'Built-in AssistantDock & smrt-harness, unified user/bot permissions, staged WebMCP review, and three separate trust boundaries.',
-  },
-  {
-    title: 'Workflows, jobs & approvals',
-    to: '/domains/workflows-approvals',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-      { label: 'Experimental', tone: 'experimental' },
-    ],
-    summary:
-      'Durable background jobs, scoped harness orchestration, signed webhooks, and revision-bound single-use approval ledgers.',
-  },
-  {
-    title: 'Content, media & communications',
-    to: '/domains/content-comms',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-    ],
-    summary:
-      'Optional packages for versioned documents, digital assets, video, voice, chat rooms, multi-channel messaging, and sites.',
-  },
-  {
-    title: 'Operations modules',
-    to: '/domains/operations-modules',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-      { label: 'Experimental', tone: 'experimental' },
-    ],
-    summary:
-      'Opt-in commerce, ledgers, sales, subscriptions, projects, support, inventory, and events—switch on only what your app needs.',
-  },
-  {
-    title: 'Browser, desktop & mobile UI',
-    to: '/domains/ui-platforms',
-    badges: [
-      { label: 'Stable', tone: 'stable' },
-      { label: 'Preview', tone: 'preview' },
-      { label: 'Experimental', tone: 'experimental' },
-    ],
-    summary:
-      'Svelte 5 primitives (smrt-ui, smrt-svelte), reactive browser stores, runtime profiles, desktop sidecars, and mobile contracts.',
-  },
-];
-
 export default function Home(): ReactNode {
   const { siteConfig } = useDocusaurusContext();
   const [activeSurface, setActiveSurface] = useState<string>('mcp');
@@ -244,22 +261,25 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title={siteConfig.title}
-      description="smrt is an agentic TypeScript framework where people, a built-in assistant, and external agents share typed data, screens, and human-reviewed permissions."
+      description="smrt is a TypeScript framework for agentic software — a brain for your application and dashboards people can talk to, where people, your built-in assistant, and outside agents share the same rules."
     >
       <header className={styles.heroBanner}>
         <div className="container">
           <div className={styles.heroInner}>
             <span className={styles.heroEyebrow}>
-              Agentic application framework · TypeScript · MIT
+              TypeScript framework for agentic software · MIT licensed
             </span>
             <Heading as="h1" className={styles.heroTitle}>
-              People, assistants, and external agents under one permission
-              model.
+              Build agentic software — a brain for your app, and dashboards
+              people can talk to.
             </Heading>
             <p className={styles.heroSubtitle}>
-              smrt gives your product a typed domain core where human users, a
-              built-in in-app assistant, and outside MCP or WebMCP agents share
-              the same permissions, tenant boundaries, and staged review gates.
+              Instead of bolting a chat widget onto half a dozen disconnected
+              libraries, smrt refactors the wheel: logins, permissions,
+              commerce, content, messaging, workflows, and UI across web,
+              desktop, and mobile already fit together—so your built-in
+              assistant knows your data and procedures, operates opted-in forms,
+              and plays by the same rules as people and outside agents.
             </p>
             <div className={styles.heroActions}>
               <Link
@@ -285,11 +305,84 @@ export default function Home(): ReactNode {
       <main>
         <HomepageFeatures />
 
+        <section className={styles.boxSection}>
+          <div className="container">
+            <div className={styles.sectionHeader}>
+              <span className={styles.sectionEyebrow}>One foundation</span>
+              <Heading as="h2">
+                What&apos;s in the box — and the shared wiring every part
+                inherits
+              </Heading>
+              <p className={styles.sectionLead}>
+                Compose only the parts your software needs. Every building block
+                and custom feature inherits the same shared wiring—keeping
+                package lists and readiness badges inside each domain guide.
+              </p>
+            </div>
+
+            <div className={styles.wiringGrid}>
+              <div className={styles.wiringColumn}>
+                <Heading as="h3" className={styles.wiringColumnTitle}>
+                  Ready-to-compose building blocks
+                </Heading>
+                <ul className={styles.buildingBlockList}>
+                  {BUILDING_BLOCKS.map((item) => (
+                    <li key={item.to}>
+                      <Link to={item.to} className={styles.buildingBlockLink}>
+                        <span>{item.label}</span>
+                        <span className={styles.buildingBlockArrow}>-&gt;</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className={styles.wiringColumn}>
+                <Heading as="h3" className={styles.wiringColumnTitle}>
+                  Shared wiring every part inherits
+                </Heading>
+                <ol
+                  className={styles.wiringStrip}
+                  aria-label="Shared wiring every part inherits"
+                >
+                  {SHARED_WIRING.map((item) => (
+                    <li key={item.step}>
+                      <Link to={item.to} className={styles.wiringStripLink}>
+                        <span className={styles.wiringStep}>{item.step}</span>
+                        <span className={styles.wiringLabel}>{item.label}</span>
+                        <span className={styles.buildingBlockArrow}>-&gt;</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+
+            <div className={styles.domainsGrid}>
+              {DOMAINS.map((domain) => (
+                <Link
+                  key={domain.to}
+                  to={domain.to}
+                  className={styles.domainCard}
+                >
+                  <Heading as="h3" className={styles.domainTitle}>
+                    {domain.title}
+                  </Heading>
+                  <p className={styles.domainSummary}>{domain.summary}</p>
+                  <span className={styles.domainLink}>
+                    Read domain guide -&gt;
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <section className={styles.surfacesSection}>
           <div className="container">
             <div className={styles.sectionHeader}>
               <span className={styles.sectionEyebrow}>
-                Permission-first design -&gt; One @smrt() model
+                See it in code -&gt; One @smrt() model
               </span>
               <Heading as="h2">
                 Explicit AI opt-in, scoped tools, and built-in review
@@ -341,59 +434,14 @@ export default function Home(): ReactNode {
           </div>
         </section>
 
-        <section className={styles.domainsSection}>
-          <div className="container">
-            <div className={styles.sectionHeader}>
-              <span className={styles.sectionEyebrow}>Platform domains</span>
-              <Heading as="h2">Explore capabilities by domain</Heading>
-              <p className={styles.sectionLead}>
-                Start from the three core platform layers, then add optional
-                workflow, content, operations, or native platform packages with
-                clear readiness badges.
-              </p>
-            </div>
-
-            <div className={styles.domainsGrid}>
-              {DOMAINS.map((domain) => (
-                <Link
-                  key={domain.to}
-                  to={domain.to}
-                  className={styles.domainCard}
-                >
-                  <div className={styles.domainHeader}>
-                    <Heading as="h3" className={styles.domainTitle}>
-                      {domain.title}
-                    </Heading>
-                    <div className={styles.badgeRow}>
-                      {domain.badges.map((badge) => (
-                        <span
-                          key={badge.label}
-                          className={clsx(styles.badge, styles[badge.tone])}
-                        >
-                          {badge.label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <p className={styles.domainSummary}>{domain.summary}</p>
-                  <span className={styles.domainLink}>
-                    Read domain guide -&gt;
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </section>
-
         <section className={styles.startSection}>
           <div className="container">
             <div className={styles.startBox}>
               <div>
                 <Heading as="h2">Ready in five minutes</Heading>
                 <p className={styles.sectionLead}>
-                  Scaffold a SvelteKit app with <code>smrt-cli</code>, connect
-                  read-only <code>smrt-dev-mcp</code> to your coding agent, or
-                  browse the brand assets and architecture docs.
+                  Start a new app from the terminal, read the plain-English
+                  overview, or browse the brand assets and design rules.
                 </p>
               </div>
               <div className={styles.startLinks}>
