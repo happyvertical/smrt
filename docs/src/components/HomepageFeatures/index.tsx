@@ -1,107 +1,77 @@
+import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
 import type { ReactNode } from 'react';
 import styles from './styles.module.css';
 
 type FeatureItem = {
-  eyebrow: string;
+  number: string;
   title: string;
-  description: ReactNode;
-  mechanics: string;
+  to: string;
+  linkLabel: string;
+  description: string;
 };
 
 const FeatureList: FeatureItem[] = [
   {
-    eyebrow: '01 · Agent permissions',
-    title: 'How do we control what an agent is allowed to do?',
-    description: (
-      <>
-        In-app assistants and external agents act under real user or bot
-        principals, row-level tenant isolation, and explicit{' '}
-        <code>toolScopes</code>. High-risk calls can require a human sign-off in{' '}
-        <code>@happyvertical/smrt-approvals</code> before anything executes.
-      </>
-    ),
-    mechanics: 'smrt-users · smrt-app-mcp (toolScopes) · smrt-approvals',
+    number: '01',
+    title: "Months of plumbing before you start the part that's yours",
+    to: '/overview',
+    linkLabel: 'Read the overview',
+    description:
+      'Accounts, roles, workspaces, orders, invoices, pages, media, email, chat, background jobs, and web, desktop, or mobile apps are already built to fit together—instead of gluing half a dozen separate libraries, services, and schemas together.',
   },
   {
-    eyebrow: '02 · Built-in assistant & harness',
-    title: 'Do we have to build our own in-app assistant and agent loop?',
-    description: (
-      <>
-        No. Drop in the route-aware <code>&lt;AssistantDock&gt;</code> connected
-        to mounted forms and tables, run multi-step supervised jobs with{' '}
-        <code>@happyvertical/smrt-harness</code>, and schedule domain agents
-        through <code>@happyvertical/smrt-agents</code>.
-      </>
-    ),
-    mechanics: 'smrt-chat/svelte (AssistantDock) · smrt-harness · smrt-agents',
+    number: '02',
+    title: 'Building everything twice — once for screens, once for agents',
+    to: '/domains/core-data',
+    linkLabel: 'Explore core data',
+    description:
+      'Describe a feature once. smrt turns it into your database table, the screens and forms people use, terminal commands, and the tools agents call—and every form comes with real actions so nothing drifts apart.',
   },
   {
-    eyebrow: '03 · Single typed contract',
-    title: 'Building every feature twice—once for screens, once for AI',
-    description: (
-      <>
-        Define an object once with <code>@smrt()</code>. Database schemas,
-        allowlist-scoped REST endpoints, CLI commands, server MCP tools, browser
-        WebMCP tools, and Svelte form actions all stay aligned from one
-        manifest.
-      </>
-    ),
-    mechanics: 'SmrtObject · @smrt({ api, mcp, ai, cli }) · smrt-svelte',
+    number: '03',
+    title: '"How do we control what an agent is allowed to do?"',
+    to: '/domains/agent-integration',
+    linkLabel: 'See agent permissions',
+    description:
+      'An agent never gets free rein. Requests require sign-in by default, you choose which actions are exposed, every agent works as a real user or scoped bot account inside one workspace, and private fields stay hidden from AI prompts.',
   },
   {
-    eyebrow: '04 · Supervised UI staging',
-    title: 'Agents changing data silently with no review or undo',
-    description: (
-      <>
-        Browser agents never overwrite a user&apos;s open screen silently.{' '}
-        <code>&lt;Form webmcp&gt;</code> records agent proposals into{' '}
-        <code>ControlInteractionRegistry</code>, and{' '}
-        <code>&lt;StagedControlReview&gt;</code> makes a person apply or undo
-        every edit.
-      </>
-    ),
-    mechanics:
-      '<Form webmcp> · <StagedControlReview> · ControlInteractionRegistry',
+    number: '04',
+    title: "Agents changing data behind a person's back",
+    to: '/domains/workflows-approvals',
+    linkLabel: 'See workflows & approvals',
+    description:
+      'On a web page, an agent fills in the actual form on screen and stops so a person can look it over, click Apply, or Undo. On the server, sensitive actions can wait for someone to say yes—and every answer leaves a record.',
   },
   {
-    eyebrow: '05 · Observable AI & reflection',
-    title: "Every AI call disappears into logs you can't learn from",
-    description: (
-      <>
-        Every model call records structured usage rows in{' '}
-        <code>_smrt_ai_usage</code> tied to runs, layered prompts, and
-        evaluations. Compare prompt versions via <code>smrt ai:compare</code>{' '}
-        and route feedback into human-approved directive updates.
-      </>
-    ),
-    mechanics: '_smrt_ai_* · smrt-prompts · smrt-inference · smrt-personas',
+    number: '05',
+    title: 'Building your own assistant and agent runner from scratch',
+    to: '/domains/agent-integration',
+    linkLabel: 'Explore assistant & runner',
+    description:
+      'smrt includes a built-in assistant that knows your data and procedures, turns screens into dashboards people can talk to, and operates every opted-in form, paired with a supervised background runner—while Claude, ChatGPT, browser agents, and CLIs connect through the same doors.',
   },
   {
-    eyebrow: '06 · Zero SaaS plumbing',
-    title: 'Months of SaaS plumbing before you build your actual product',
-    description: (
-      <>
-        Start on embedded SQLite, DuckDB, or PGlite and deploy to PostgreSQL
-        with checked schema parity, multi-tenant isolation, RBAC/RLS, durable
-        jobs, and opt-in domain modules.
-      </>
-    ),
-    mechanics:
-      'smrt-tenancy · smrt db:migrate · smrt db:status --parity · smrt-jobs',
+    number: '06',
+    title: "AI calls vanishing into logs you can't learn from",
+    to: '/domains/ai-inference',
+    linkLabel: 'Explore AI calls & tuning',
+    description:
+      'Structured call, prompt, run, cost, and evaluation data is stored in your database—so you can govern spend, compare models, and use real runs from your software to feed task-specific model tuning.',
   },
 ];
 
-function Feature({ eyebrow, title, description, mechanics }: FeatureItem) {
+function Feature({ number, title, to, linkLabel, description }: FeatureItem) {
   return (
-    <article className={styles.featureCard}>
-      <span className={styles.eyebrow}>{eyebrow}</span>
+    <Link to={to} className={styles.featureCard}>
+      <span className={styles.eyebrow}>{number}</span>
       <Heading as="h3" className={styles.cardTitle}>
         {title}
       </Heading>
       <p className={styles.cardDescription}>{description}</p>
-      <code className={styles.mechanics}>{mechanics}</code>
-    </article>
+      <span className={styles.cardLink}>{linkLabel} -&gt;</span>
+    </Link>
   );
 }
 
@@ -111,15 +81,15 @@ export default function HomepageFeatures(): ReactNode {
       <div className="container">
         <div className={styles.sectionHeader}>
           <span className={styles.sectionEyebrow}>Why smrt</span>
-          <Heading as="h2">Problems smrt eliminates</Heading>
+          <Heading as="h2">Six headaches smrt takes off your plate.</Heading>
           <p className={styles.sectionLead}>
-            Build software where people, your built-in assistant, and outside
-            agents share one set of permissions, review gates, and domain rules.
+            Build agentic software where people, your built-in assistant, and
+            outside agents work by the same rules.
           </p>
         </div>
         <div className={styles.grid}>
           {FeatureList.map((props) => (
-            <Feature key={props.title} {...props} />
+            <Feature key={props.number} {...props} />
           ))}
         </div>
       </div>

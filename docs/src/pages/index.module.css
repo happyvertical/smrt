@@ -85,8 +85,8 @@
   color: var(--ifm-heading-color);
 }
 
-.surfacesSection,
-.domainsSection {
+.boxSection,
+.surfacesSection {
   padding: 3.5rem 0;
   border-top: 1px solid var(--smrt-brand-line);
 }
@@ -99,10 +99,9 @@
 .sectionEyebrow {
   display: inline-block;
   font-family: var(--ifm-font-family-monospace);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.03em;
   color: var(--ifm-color-primary);
   margin-bottom: 0.5rem;
 }
@@ -111,6 +110,36 @@
   color: var(--smrt-brand-muted);
   font-size: 1.05rem;
   margin-bottom: 0;
+}
+
+.wiringStrip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.85rem;
+  list-style: none;
+  margin: 0 0 2rem;
+  padding: 0;
+}
+
+.wiringStripItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid var(--smrt-brand-card-border);
+  background: var(--ifm-background-surface-color);
+  color: var(--ifm-heading-color);
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.wiringStep {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ifm-color-primary);
 }
 
 .surfacesGrid {
@@ -199,48 +228,9 @@
   transform: translateY(-2px);
 }
 
-.domainHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-}
-
 .domainTitle {
   margin: 0;
   font-size: 1.15rem;
-  color: var(--ifm-heading-color);
-}
-
-.badgeRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.badge {
-  font-family: var(--ifm-font-family-monospace);
-  font-size: 0.72rem;
-  font-weight: 600;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid var(--smrt-brand-line);
-}
-
-.stable {
-  background: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.45);
-  color: var(--ifm-heading-color);
-}
-
-.preview {
-  background: var(--smrt-brand-btn-fill);
-  border-color: var(--smrt-brand-btn-border);
-  color: var(--smrt-brand-btn-text);
-}
-
-.experimental {
-  background: rgba(232, 80, 42, 0.14);
-  border-color: rgba(232, 80, 42, 0.5);
   color: var(--ifm-heading-color);
 }
 
@@ -260,6 +250,7 @@
 
 .startSection {
   padding: 3rem 0 4rem;
+  border-top: 1px solid var(--smrt-brand-line);
 }
 
 .startBox {
@@ -289,12 +280,14 @@
     grid-template-columns: 1fr;
   }
 
+  .wiringStrip,
   .domainsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media screen and (max-width: 640px) {
+  .wiringStrip,
   .domainsGrid {
     grid-template-columns: 1fr;
   }
