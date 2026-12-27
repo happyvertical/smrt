@@ -16,6 +16,7 @@ import {
 import { BUNDLE_STAGES, BundleError, bundleFailureDocument } from './errors.js';
 import { elf, machoThin, pe } from './native/testing/native-fixtures.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
+import { parseProductConfig } from './product-config.js';
 import {
   assertVerifiedNodePin,
   BUNDLE_FILES_FILENAME,
@@ -792,6 +793,73 @@ try { require('optional-lib'); } catch {}
       item.seams({ arch: 'arm64' }),
     );
     expect(report.importScan.unresolvedBareImports).toBe(2);
+  });
+});
+
+describe('Tricia native package requirements', () => {
+  const binding = '@libsql/win32-x64-msvc';
+  const tricia = parseProductConfig(
+    readFileSync(
+      new URL('../../examples/tricia/smrt-desktop.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const base = {
+    config: { requiredNativePackages: tricia.requiredNativePackages },
+    buildFiles: { 'index.js': "import 'libsql';" },
+    dependencies: { libsql: '0.5.29' },
+  };
+  const libsql = {
+    name: 'libsql',
+    version: '0.5.29',
+    optionalDependencies: { [binding]: '0.5.29' },
+    files: { 'index.js': `if (process.arch === 'x64') require('${binding}');` },
+  };
+
+  it('requires the verified LibSQL binding in the Tricia Windows x64 bundle', async () => {
+    const target = 'x86_64-pc-windows-gnu';
+    const missing = fixture({ ...base, packages: [libsql] });
+    const error = await failure(
+      runBundle(
+        await missing.plan({ target }),
+        missing.seams({ arch: 'arm64' }),
+      ),
+    );
+    expect(bundleFailureDocument(error)).toMatchObject({
+      code: 'required_native_package_missing',
+      exitCode: 5,
+      subjects: [target, binding],
+    });
+    assertNothingLeft(missing);
+
+    const present = fixture({
+      ...base,
+      packages: [
+        libsql,
+        {
+          name: binding,
+          version: '0.5.29',
+          files: { 'index.node': pe({ machine: 'x64', dll: true }) },
+        },
+      ],
+    });
+    const { report } = await runBundle(
+      await present.plan({ target }),
+      present.seams({ arch: 'arm64' }),
+    );
+    expect(report.natives.map(({ path }) => path)).toContain(
+      `resources/app/node_modules/${binding}/index.node`,
+    );
+  });
+
+  it('bundles Tricia for Windows ARM64 without the Windows x64 binding', async () => {
+    const item = fixture({ ...base, packages: [libsql] });
+    const plan = await item.plan({ target: 'aarch64-pc-windows-gnullvm' });
+    expect(plan.requiredNativePackages).toEqual([]);
+    const { report } = await runBundle(plan, item.seams({ arch: 'x64' }));
+    expect(report.natives.map(({ path }) => path)).not.toContain(
+      `resources/app/node_modules/${binding}/index.node`,
+    );
   });
 });
 

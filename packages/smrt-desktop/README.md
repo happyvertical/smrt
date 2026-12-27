@@ -1057,6 +1057,8 @@ package ships only another CPU's addon, `smrt desktop bundle` stops at `natives`
 ARM64 binding package, declare it in `requiredNativePackages` to also catch
 its absence. App Shell uses Node's built-in SQLite for its app database on
 Windows ARM64, so that database has no LibSQL binding requirement there.
+The Tricia product declares `@libsql/win32-x64-msvc` for its Windows x64
+`x86_64-pc-windows-gnu` bundle, where App Shell opens its database with LibSQL.
 
 The app is a standalone pnpm project: its own `package.json` and
 `pnpm-lock.yaml`, not a member of a workspace (the bundler installs production
