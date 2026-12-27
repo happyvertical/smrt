@@ -36,6 +36,41 @@ function dispatchLocalGesture<T>(
 }
 
 describe('StagedControlReview', () => {
+  it('shows a choice by its label and applies the option picked in the review', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown = 'option-1';
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'radio-group',
+        label: 'Queue',
+        options: [
+          { value: 'option-1', label: 'Postgres' },
+          { value: 'option-2', label: 'Redis' },
+          { value: 'option-3', label: 'None' },
+        ],
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'option-2' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+
+    const choice = screen.getByRole('combobox', { name: /Queue/ });
+    expect(choice).toHaveDisplayValue('Redis');
+    expect(screen.getByText('Postgres', { selector: 'dd' })).toBeVisible();
+    expect(screen.queryByText(/option-\d/)).toBeNull();
+
+    await userEvent.selectOptions(choice, 'None');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('option-3'));
+  });
+
   it('keeps a click-driven composite edit made during a failed async apply', async () => {
     const registry = createReviewRegistry();
     const onchange = vi.fn();

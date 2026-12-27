@@ -105,6 +105,19 @@ function formatValue(value: unknown): string {
   }
 }
 
+function optionFor(snapshot: ControlSnapshot, value: unknown) {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined;
+  return snapshot.metadata.options?.find(
+    (option) => String(option.value) === String(value),
+  );
+}
+
+/** A choice reads as its label: its value is often an id nobody can judge. */
+function currentText(snapshot: ControlSnapshot): string {
+  const { value } = snapshot.state;
+  return optionFor(snapshot, value)?.label ?? formatValue(value);
+}
+
 /** Text longer than this wraps, so nobody applies words they cannot see. */
 const WRAP_LENGTH = 48;
 
@@ -624,7 +637,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
           </div>
           <dl>
             {#if hasCurrentValue(snapshot)}
-            <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : formatValue(snapshot.state.value)}</dd></div>
+            <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : currentText(snapshot)}</dd></div>
             {/if}
             <div class="smrt-staged-control-review__proposed">
               <dt>{text.after}</dt>
@@ -646,6 +659,18 @@ async function discardAll(event: MouseEvent): Promise<void> {
                       if (event.key === 'Enter') event.preventDefault();
                     }}
                   />
+                {:else if optionFor(snapshot, staged?.value)}
+                  <select
+                    aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
+                    value={drafts[draftKeyOf(snapshot)] ?? ''}
+                    onchange={(event) => {
+                      drafts = { ...drafts, [draftKeyOf(snapshot)]: event.currentTarget.value };
+                    }}
+                  >
+                    {#each snapshot.metadata.options ?? [] as option (option.value)}
+                      <option value={String(option.value)} disabled={option.disabled}>{option.label}</option>
+                    {/each}
+                  </select>
                 {:else if typeof staged?.value === 'string' && (staged.value.includes('\n') || staged.value.length > WRAP_LENGTH)}
                   {@const singleLine = !staged.value.includes('\n')}
                   <textarea
@@ -740,7 +765,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
     margin: .25rem 0 0;
     overflow-wrap: anywhere;
   }
-  input, textarea {
+  input, select, textarea {
     width: 100%;
     box-sizing: border-box;
     padding: .4rem .5rem;
@@ -859,7 +884,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
   dt {
     font-weight: 600;
   }
-  input, textarea {
+  input, select, textarea {
     color: inherit;
     background: var(--smrt-color-surface);
     border: var(--smrt-hairline-strong);
@@ -876,7 +901,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
     background: transparent;
     border-color: var(--smrt-hairline-strong-color);
   }
-  button:focus-visible, input:focus-visible, textarea:focus-visible {
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
   }
