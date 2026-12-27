@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import {
   isEmbeddedDatabase,
   withEmbeddedWriteTransaction,
@@ -87,10 +86,10 @@ async function appendRow(
   attributes: Row,
   content: object,
 ) {
-  const id = randomUUID();
+  const id = globalThis.crypto.randomUUID();
   const recordedAt = new Date().toISOString();
   const contentJson = JSON.stringify(content);
-  if (Buffer.byteLength(contentJson, 'utf8') > 8 * 1024 * 1024)
+  if (new TextEncoder().encode(contentJson).byteLength > 8 * 1024 * 1024)
     throw new ProgressionEditorialValidationError(
       'Editorial snapshot exceeds 8 MiB',
     );
