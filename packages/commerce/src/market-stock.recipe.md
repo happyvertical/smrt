@@ -32,4 +32,6 @@ and ship later, choose **Warehouse sales with stock** instead.
    service or a fee was never in stock, so nothing goes back for it.
 3. If the sale has an invoice, a payment or a delivery, cancel or refund that
    first.
-4. To record the sale correctly, create a new draft.
+4. If you stopped counting stock for a product after the sale took it from
+   stock, turn counting on for that product first. Its stock can then go back.
+5. To record the sale correctly, create a new draft.

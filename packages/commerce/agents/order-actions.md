@@ -86,7 +86,16 @@ dropped from it, and Inventory still ships what the sale reserved. Undoing a
 posted sale (`reverseMarketSale`) puts back the lines on that receipt and
 nothing else, so no stock goes back for a line that moved none. Changing a
 draft applies the same rule as creating one, and cancelling a draft touches
-no stock. A product that is counted again
+no stock.
+
+One undo waits. If a product was counted when its sale posted and counting is
+turned off afterwards, undoing the sale still asks the stock provider to take
+that line back, and Inventory refuses a receipt for a product that is not
+counted. The undo is refused whole: the sale stays posted and no stock moves.
+It goes through once counting is on again. Commerce does not skip the line,
+because the stock would then be short by that quantity when counting resumes.
+
+A product that is counted again
 before the sale posts needs an approved unit like any other counted line. A
 sale of uncounted lines alone posts with no stock operation.
 

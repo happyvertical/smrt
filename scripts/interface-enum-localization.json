@@ -5087,7 +5087,7 @@
       "objectRef": "@happyvertical/smrt-products:Product",
       "field": "productType",
       "sourcePath": "packages/products/src/lib/models/Product.ts",
-      "sourceSha256": "95e9b1949f61f846e289b61ea3125e5e1d46ae87bdeeb6dd69851c6998bdaf5d",
+      "sourceSha256": "92428216d35aa9edd7acb9e8e751873fa28def07a87cb6834c8aae6bead3b39d",
       "values": [
         "product",
         "material",

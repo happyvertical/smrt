@@ -298,6 +298,30 @@ it('corrects products and sales by hand with no AI connected', async () => {
     ).toEqual([]);
     expect(await available()).toEqual([10]);
 
+    // Counting turned off after a sale took stock: the undo is refused whole,
+    // and it goes through once counting is on again. Nothing is lost between.
+    const taken = await draft(bread);
+    await run(market, 'postMarketSale', { contractId: taken });
+    expect(await available()).toEqual([8]);
+    const recount = (stock: string) =>
+      correct('correctStockProduct', { skuId: bread, name: 'Bread', stock });
+    await recount('not_counted');
+    await expect(
+      run(market, 'reverseMarketSale', { contractId: taken }),
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('Stock is not counted'),
+    });
+    expect(await surface.modelRecord(order, taken, locals)).toMatchObject({
+      status: 'accepted',
+    });
+    expect(await available()).toEqual([8]);
+    await recount('counted');
+    await run(market, 'reverseMarketSale', { contractId: taken });
+    expect(await available()).toEqual([10]);
+    expect(await surface.modelRecord(order, taken, locals)).toMatchObject({
+      status: 'cancelled',
+    });
+
     // An app approved before these operations existed keeps its choices and
     // asks its owner to review them once.
     const db = await own.runtime().database();
