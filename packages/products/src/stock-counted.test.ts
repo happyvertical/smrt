@@ -145,4 +145,74 @@ describe(`Product stock counting on ${databaseType}`, () => {
       not_counted: expect.any(String),
     });
   });
+
+  it('switches stock counting off and on for a product that already exists', async () => {
+    const setup = await surface();
+    const saved = await setup.invoke(
+      productStockSetupOperation.operation,
+      context,
+      { operationId: 'reviewed-sharpening', name: 'Sharpening' },
+    );
+    const productId = saved.productId as string;
+    const change = {
+      operationId: 'sharpening-is-labour',
+      skuId: saved.skuId,
+      name: 'Sharpening',
+      stock: 'not_counted',
+    };
+    const off = await setup.invoke('correctStockProduct', context, change);
+    expect(off).toMatchObject({
+      productId,
+      name: 'Sharpening',
+      stockCounted: false,
+      previous: { name: 'Sharpening', stockCounted: true },
+    });
+    expect((await reload(productId))?.stockCounted).toBe(false);
+
+    // A correction that leaves the choice out keeps it, and says nothing of it.
+    const renamed = await setup.invoke('correctStockProduct', context, {
+      operationId: 'sharpening-renamed',
+      skuId: saved.skuId,
+      name: 'Knife sharpening',
+    });
+    expect(renamed).toMatchObject({ name: 'Knife sharpening' });
+    expect(renamed).not.toHaveProperty('stockCounted');
+    expect(renamed.previous).not.toHaveProperty('stockCounted');
+    expect((await reload(productId))?.stockCounted).toBe(false);
+
+    // The reviewed change replays as saved and cannot return with another choice.
+    expect(await setup.invoke('correctStockProduct', context, change)).toEqual(
+      off,
+    );
+    expect((await reload(productId))?.stockCounted).toBe(false);
+    await expect(
+      setup.invoke('correctStockProduct', context, {
+        ...change,
+        stock: 'counted',
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      setup.invoke('correctStockProduct', context, {
+        ...change,
+        operationId: 'sharpening-sometimes',
+        stock: 'sometimes',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+
+    const on = await setup.invoke('correctStockProduct', context, {
+      operationId: 'sharpening-counted-again',
+      skuId: saved.skuId,
+      name: 'Knife sharpening',
+      stock: 'counted',
+    });
+    expect(on).toMatchObject({
+      stockCounted: true,
+      previous: { stockCounted: false },
+    });
+    expect((await reload(productId))?.stockCounted).toBe(true);
+
+    expect(productStockForms[1].fields.stock.optionLabels).toEqual(
+      productStockForms[0].fields.stock.optionLabels,
+    );
+  });
 });

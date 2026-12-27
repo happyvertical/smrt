@@ -21,6 +21,9 @@ one list, with the price next to it, and change it whenever it moves.
    choose "Do not count stock".
 3. Save. You sell it like any other product. It is never received or counted
    in Inventory, and selling it moves no stock.
+4. To change a product you already have, open it, choose **Change product**
+   and pick the choice under **Stock**. Stock already recorded for it stays
+   where it is, and you can turn counting on again the same way.
 
 ### Change a price
 

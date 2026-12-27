@@ -53,6 +53,11 @@ export const productStockActivationModelIds = [
 /** The native profile reads these models while Products owns its writes. */
 export const productStockProtectedModelIds = productStockActivationModelIds;
 
+const stockChoices = {
+  counted: 'Count stock for this product',
+  not_counted: 'Do not count stock (labour, a service or a fee)',
+} as const;
+
 export const productStockForms = [
   {
     ...productStockSetupOperation,
@@ -63,26 +68,24 @@ export const productStockForms = [
     fields: {
       name: { label: 'Product name' },
       skuCode: { label: 'SKU code (optional)' },
-      stock: {
-        label: 'Stock',
-        optionLabels: {
-          counted: 'Count stock for this product',
-          not_counted: 'Do not count stock (labour, a service or a fee)',
-        },
-      },
+      stock: { label: 'Stock', optionLabels: stockChoices },
     },
   },
   {
     ...productStockCorrectionOperations[0],
     title: 'Change product',
     consequence:
-      'Correct the name or code. Sales already recorded keep the name they were made with.',
+      'Correct the name or code, or change whether stock is counted. Sales already recorded keep the name they were made with. If you stop counting a product, the stock already recorded for it stays on your stock list as it is.',
     success: 'Product changed.',
     record: 'skuId',
     fields: {
       skuId: stockItem,
       name: { label: 'Product name', from: 'name' },
       skuCode: { label: 'SKU code', from: 'code' },
+      stock: {
+        label: 'Stock (leave empty to keep it as it is)',
+        optionLabels: stockChoices,
+      },
     },
   },
   {

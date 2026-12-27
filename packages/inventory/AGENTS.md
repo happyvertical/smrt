@@ -66,8 +66,10 @@ A caller that composes them checks first with `stockCountedReader`.
 `stockCountedReader({ database, tenantId })` answers per SKU and reads each
 SKU once. Hand it to `StockLevelsReader.isStockCounted` and
 `resolveStockLevelQuery` returns `{ status: 'not_counted', product }` for
-such a product, not a zero. Use the same function to leave these SKUs out of a
-list of levels.
+such a product, not a zero. A list of levels is not filtered by the marker:
+a product that had stock when counting was turned off keeps its level rows,
+and they show in a list until counting is turned on again and they are
+corrected. The same function is there for a caller that wants them left out.
 
 ## Stock-level reads (#6293)
 

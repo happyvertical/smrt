@@ -50,10 +50,16 @@ export const productCorrectionOperations: readonly HostOperationDefinition[] = [
   operation(
     'correctStockProduct',
     'correct-stock-product',
-    'Correct the name or SKU code of one product. Leave the code out to keep it.',
+    'Correct the name or SKU code of one product, or change whether its stock is counted. Leave the code or the stock choice out to keep it.',
     {
       name: { type: 'string', minLength: 1, maxLength: 120 },
       skuCode: { type: 'string', maxLength: 80 },
+      stock: {
+        type: 'string',
+        enum: ['counted', 'not_counted'],
+        description:
+          'Leave out to keep the product as it is. Give not_counted for labour, a service or a fee, or counted for goods kept in stock. The choice covers every stock item of the product.',
+      },
     },
     ['name'],
   ),
@@ -82,6 +88,8 @@ interface ProductState {
   name: string;
   skuCode: string;
   hidden: boolean;
+  /** Present when the change named the stock choice. */
+  stockCounted?: boolean;
 }
 
 /** What the product was and what it is now, kept as the operation's result. */
@@ -95,7 +103,12 @@ async function correct(
   transaction: DatabaseInterface,
   tenantId: string,
   skuId: string,
-  change: { name?: string; skuCode?: string; hidden?: boolean },
+  change: {
+    name?: string;
+    skuCode?: string;
+    hidden?: boolean;
+    stockCounted?: boolean;
+  },
   codeGuard?: ProductCodeGuard,
 ): Promise<CorrectionResult> {
   const products = await ProductCollection.create({ db: transaction });
@@ -114,15 +127,22 @@ async function correct(
 
   // A size or colour can have its own name; the product then keeps its name.
   const namesProduct = !sku.name || sku.name === product.name;
+  // The marker is the product's, so it covers every stock item of it.
+  const stock =
+    change.stockCounted === undefined
+      ? undefined
+      : { was: product.stockCounted !== false, is: change.stockCounted };
   const previous = {
     name: sku.name || product.name,
     skuCode: sku.code,
     hidden: !sku.active,
+    ...(stock ? { stockCounted: stock.was } : {}),
   };
   const next = {
     name: change.name ?? previous.name,
     skuCode: change.skuCode || previous.skuCode,
     hidden: change.hidden ?? previous.hidden,
+    ...(stock ? { stockCounted: stock.is } : {}),
   };
   if (next.skuCode !== previous.skuCode) {
     // The code is the row's natural key, so a clash must stop before any write.
@@ -144,10 +164,11 @@ async function correct(
     });
     if (reason) throw new OperationError('conflict', reason);
   }
-  if (namesProduct && next.name !== previous.name) {
-    product.name = next.name;
-    await product.save();
-  }
+  const renamed = namesProduct && next.name !== previous.name;
+  const recount = stock && stock.is !== stock.was ? stock.is : undefined;
+  if (renamed) product.name = next.name;
+  if (recount !== undefined) product.stockCounted = recount;
+  if (renamed || recount !== undefined) await product.save();
   sku.name = next.name;
   sku.code = next.skuCode;
   sku.active = !next.hidden;
@@ -159,6 +180,14 @@ async function correct(
     saved.active === next.hidden
   )
     throw new OperationError('conflict', 'The product could not be changed.');
+  if (recount !== undefined) {
+    const kept = await products.get(
+      { id: product.id, tenantId },
+      { cache: false },
+    );
+    if (!kept || (kept.stockCounted !== false) !== recount)
+      throw new OperationError('conflict', 'The product could not be changed.');
+  }
   return { productId: product.id, skuId, ...next, previous };
 }
 
@@ -200,7 +229,17 @@ export async function runProductCorrection(
         'invalid',
         'Enter a product name and a valid SKU code.',
       );
-    change = { name: label, skuCode };
+    const { stock } = input;
+    if (stock !== undefined && stock !== 'counted' && stock !== 'not_counted')
+      throw new OperationError(
+        'invalid',
+        'Choose whether stock is counted for this product.',
+      );
+    change = {
+      name: label,
+      skuCode,
+      ...(stock === undefined ? {} : { stockCounted: stock === 'counted' }),
+    };
   } else change = { hidden: name === 'hideStockProduct' };
 
   const { resolveDatabase, runOnce, RunOnceClaimError } = await import(

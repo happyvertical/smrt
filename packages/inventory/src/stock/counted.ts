@@ -28,8 +28,9 @@ export async function isStockCountedProduct(
 
 /**
  * A per-SKU answer for stock-level reads, on the caller's tenant-scoped
- * executor. Hand it to {@link StockLevelsReader.isStockCounted}, or use it to
- * leave such SKUs out of a list of levels. Each SKU is read once.
+ * executor. Hand it to {@link StockLevelsReader.isStockCounted}. A list of
+ * levels is not filtered for the caller; this answers which rows to leave
+ * out. Each SKU is read once.
  */
 export function stockCountedReader({
   database,

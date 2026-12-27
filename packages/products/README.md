@@ -66,7 +66,8 @@ const sharpening = await products.create({
 `stockCounted` is `true` unless you turn it off. A product with it turned off
 is sold like any other and no stock is counted for it: a stock sale moves
 nothing for its lines, and Inventory refuses to receive, count or issue it.
-The setup operation takes the same choice as `stock: 'not_counted'`.
+The setup operation takes the same choice as `stock: 'not_counted'`, and
+`correctStockProduct` takes it to switch a product that already exists.
 
 ### Three consumption modes
 

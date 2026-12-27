@@ -80,7 +80,10 @@ name match. The setup operation remains create-only.
 Corrections are separate operations with the same owner approval and replay
 rules (`src/lib/product-stock-corrections.ts`, #6496): `correctStockProduct`
 changes the name or SKU code, and `hideStockProduct` / `showStockProduct` set
-`Sku.active`. Products are never deleted, and a hidden product keeps its code.
+`Sku.active`. `correctStockProduct` also takes the optional `stock` choice of
+the setup operation and sets `stockCounted` on the product, so on every stock
+item of it. Left out, the marker stays, and the result names the marker only
+when the request did. Stock rows already recorded stay as they are. Products are never deleted, and a hidden product keeps its code.
 A host passes `codeGuard` to `productStockRecipeSurface` to refuse a code
 change with a plain reason while its open orders still use the old code. A
 form's `record` names the field that identifies the record it changes, and a

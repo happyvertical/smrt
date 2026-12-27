@@ -276,6 +276,28 @@ it('corrects products and sales by hand with no AI connected', async () => {
     expect(await names(product, 'only')).toEqual([]);
     expect(await names(product)).toEqual(['Bread', 'Brioche']);
 
+    // A product that turns out to be labour stops being counted. It then goes
+    // on a sale with no unit approved for it, and posting moves no stock.
+    const fitting = await add('Fitting');
+    await expect(draft(fitting)).rejects.toMatchObject({ code: 'invalid' });
+    expect(
+      await correct('correctStockProduct', {
+        skuId: fitting,
+        name: 'Fitting',
+        stock: 'not_counted',
+      }),
+    ).toMatchObject({ stockCounted: false, previous: { stockCounted: true } });
+    const labour = await draft(fitting);
+    await run(market, 'postMarketSale', { contractId: labour });
+    expect(await surface.modelRecord(order, labour, locals)).toMatchObject({
+      status: 'accepted',
+      totalAmount: 900,
+    });
+    expect(
+      await surface.modelChildren(level, 'skuId', fitting, locals),
+    ).toEqual([]);
+    expect(await available()).toEqual([10]);
+
     // An app approved before these operations existed keeps its choices and
     // asks its owner to review them once.
     const db = await own.runtime().database();
