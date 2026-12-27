@@ -3,6 +3,10 @@
   "extends": ["//"],
   "tasks": {
     "test": {
+      "dependsOn": [
+        "@happyvertical/smrt-core#build",
+        "@happyvertical/smrt-ui#build"
+      ],
       "inputs": [
         "tests/**",
         "template/**",

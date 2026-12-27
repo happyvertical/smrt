@@ -42,6 +42,12 @@
   "dependencies": {
     "@happyvertical/smrt-ui": "workspace:*"
   },
+  "devDependencies": {
+    "@happyvertical/smrt-content": "workspace:*",
+    "@happyvertical/smrt-events": "workspace:*",
+    "@happyvertical/smrt-places": "workspace:*",
+    "@happyvertical/smrt-profiles": "workspace:*"
+  },
   "peerDependencies": {
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*"

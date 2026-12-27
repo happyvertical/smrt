@@ -70,6 +70,9 @@ for the catalog contract and validation history.
 From the smrt workspace root after `pnpm build`, run
 `pnpm --filter @happyvertical/smrt-template-site-static-json test` to check the
 scaffold's catalogs, document language hook, and dependency and install policy.
+The package declares workspace development dependencies for sibling manifests
+read by the version check so a change to a sibling schedules this suite in
+affected CI. Generated sites take their dependencies from `template.config.js`.
 
 ## Optional ingestion
 
