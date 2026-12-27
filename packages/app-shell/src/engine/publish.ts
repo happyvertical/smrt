@@ -378,6 +378,8 @@ export function makeRehearsalDir(dataDir: string, windows = false): string {
   prepareSqliteDirectory(dir, { exclusive: true, windows });
   try {
     prepareSqliteDirectory(join(dir, 'final'), { windows });
+    // Rehearsal starts its worker directly, so AppHost.open does not prepare this.
+    if (windows) prepareSqliteDirectory(join(dir, 'snapshots'), { windows });
     return dir;
   } catch (error) {
     removeRehearsal(dataDir, dir);

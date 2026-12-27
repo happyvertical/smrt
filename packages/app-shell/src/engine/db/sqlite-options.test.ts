@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { getDatabase } from '@happyvertical/sql';
@@ -12,12 +12,14 @@ import {
   verifyUserApp,
 } from '../index.ts';
 import { onPglite } from '../pglite-env.ts';
+import { makeRehearsalDir } from '../publish.ts';
 import { workerEnv } from '../worker-handle.ts';
 import { copyDatabaseTo, sqliteOptions } from './sqlite.ts';
 
-const { verify, builtin } = vi.hoisted(() => ({
+const { verify, builtin, prepareDirectory } = vi.hoisted(() => ({
   verify: vi.fn(),
   builtin: { active: false },
+  prepareDirectory: vi.fn(),
 }));
 vi.mock('./sqlite-storage.ts', async (original) => {
   const actual = await original<typeof import('./sqlite-storage.ts')>();
@@ -30,7 +32,10 @@ vi.mock('./sqlite-storage.ts', async (original) => {
     prepareSqliteDirectory: (
       path: string,
       options?: Parameters<typeof actual.prepareSqliteDirectory>[1],
-    ) => actual.prepareSqliteDirectory(path, { ...options, windows: false }),
+    ) => {
+      prepareDirectory(path, options);
+      actual.prepareSqliteDirectory(path, { ...options, windows: false });
+    },
   };
 });
 vi.mock(
@@ -89,6 +94,25 @@ it('selects the SDK built-in SQLite driver with runtime custody on Windows ARM64
     },
   });
 });
+
+// The PostgreSQL harness loads publish.ts before the Windows custody mock.
+it.skipIf(onPglite)(
+  'prepares storage custody for snapshots made by a Windows SQLite rehearsal worker',
+  () => {
+    const root = mkdtempSync(
+      join(realpathSync(homedir()), 'app-sqlite-rehearsal-'),
+    );
+    try {
+      const snapshots = join(makeRehearsalDir(root, true), 'snapshots');
+      expect(prepareDirectory).toHaveBeenCalledWith(snapshots, {
+        windows: true,
+      });
+      expect(statSync(snapshots).isDirectory()).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
 
 it.skipIf(process.platform === 'win32')(
   'reopens an existing LibSQL app.db, rolls back a rejected write, and copies committed records',
