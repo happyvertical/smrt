@@ -766,6 +766,51 @@ describe('answers and codes that must not be lost', () => {
     check(first, second);
   });
 
+  it('makes a new product for sales without a code when that is the answer', async () => {
+    const app = new App();
+    const { preview, pending } = app.match(
+      await read({
+        stock: [
+          stockHead,
+          ['K1', 'Eggs', 'each', 5, 'Shop'],
+          ['K2', 'Eggs', 'each', 3, 'Shop'],
+        ],
+        sales: [
+          ['Date', 'Item', 'Sold', 'Price'],
+          ['2026-12-01', 'Eggs', 1, 6],
+        ],
+      }),
+      { products: { 'stock:sku:K2': 'skip', 'sales:name:Eggs': 'new' } },
+    );
+    expect(pending).toBe(false);
+    expect(preview.sales[0].productKey).not.toBe('sku:K1');
+    expect(preview.summary.products).toBe(2);
+  });
+
+  it.each(['skip', 'new'])(
+    'keeps the product chosen for sales when the stock answer becomes %s',
+    async (stock) => {
+      const app = new App();
+      const eggs = app.add('Eggs', 'E0');
+      const file = await read({
+        stock: [stockHead, ['K1', 'Eggs', 'each', 5, 'Shop']],
+        sales: [codes, ['2026-12-01', 'K1', 'Milk', 1, 6]],
+      });
+      const { preview, pending } = app.match(file, {
+        products: { 'stock:sku:K1': stock, 'sales:sku:K1': `sku:${eggs}` },
+      });
+      expect(pending).toBe(false);
+      expect(preview.links?.[preview.sales[0].productKey]).toMatchObject({
+        skuId: eggs,
+      });
+      // A choice that is gone is asked again, never made into a new product.
+      const gone = app.match(file, {
+        products: { 'stock:sku:K1': stock, 'sales:sku:K1': 'sku:gone' },
+      });
+      expect(gone.pending).toBe(true);
+    },
+  );
+
   it('makes one new product of one code that is new in both spellings', async () => {
     const app = new App();
     app.add('Eggs', 'E0');

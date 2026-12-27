@@ -33,6 +33,8 @@ export interface WorkbookAppRecords {
     /** Units approved for recording stock. */
     units: readonly string[];
   }[];
+  /** Codes of products the owner has hidden. No other product can use them. */
+  hiddenCodes?: readonly string[];
   locations: { id: string; name: string; active: boolean }[];
   balances: {
     skuId: string;
@@ -189,6 +191,7 @@ export function matchWorkbook(
   // Products ---------------------------------------------------------------
   const byCode = new Map<string, Candidate[]>();
   const byName = new Map<string, Candidate[]>();
+  const byValue = new Map<string, Candidate>();
   const onHand = new Map<string, number>();
   for (const { skuId, available, allocated } of records.balances)
     onHand.set(skuId, (onHand.get(skuId) ?? 0) + available + allocated);
@@ -196,6 +199,7 @@ export function matchWorkbook(
   for (const [code, skuIds] of evidence.codes)
     for (const skuId of skuIds) push(aliases, skuId, code);
   function offer(candidate: Candidate) {
+    byValue.set(candidate.value, candidate);
     push(byName, normalized(candidate.product), candidate);
     for (const code of candidate.codes) push(byCode, code, candidate);
   }
@@ -297,13 +301,18 @@ export function matchWorkbook(
     reason: WorkbookProductQuestion['reason'],
     candidates: readonly Candidate[],
   ) {
-    const options = candidates.slice(0, 50);
+    const answered = decisions.products?.[group.id];
+    // The product chosen before stays a choice, whatever other answers changed.
+    const earlier = answered && byValue.get(answered);
+    const options = [
+      ...new Set([...candidates.slice(0, 50), ...(earlier ? [earlier] : [])]),
+    ];
     // Stock counted in one unit cannot be added to stock in another.
     const otherUnit = ({ stockUnits }: Candidate) =>
       group.role === 'stock' &&
       stockUnits.size > 0 &&
       !stockUnits.has(normalized(group.unit));
-    const given = decisions.products?.[group.id] ?? decisions.products?.['*'];
+    const given = answered ?? decisions.products?.['*'];
     const chosen = options.find(
       (option) => option.value === given && !otherUnit(option),
     );
@@ -353,16 +362,17 @@ export function matchWorkbook(
     const agrees =
       given === undefined ||
       given === candidate.value ||
-      // "New" for the stock row and for the sale of it is one new product.
-      (given === 'new' && !candidate.link);
+      // "New" for the stock row and for the sale of its code is one new product.
+      (given === 'new' && byOwnCode && !candidate.link);
     if (!agrees) ask(group, 'code', options);
     else if (unitFits(candidate, group)) place(group, candidate, byOwnCode);
     else ask(group, 'unit', [candidate]);
   }
-  /** No product fits these rows. An answer to leave them out still counts. */
+  /** No product fits these rows. An earlier answer about them still counts. */
   function add(group: Group) {
-    if (decisions.products?.[group.id] === 'skip') ask(group, 'code', []);
-    else create(group);
+    const given = decisions.products?.[group.id];
+    if (given === undefined || given === 'new') create(group);
+    else ask(group, 'code', []);
   }
   const unplaced = (role: Role, coded: boolean) =>
     [...groups.values()].filter(

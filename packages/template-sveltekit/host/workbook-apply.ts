@@ -370,7 +370,10 @@ async function applyPlan(
   const locations = new Map<string, string>();
   const openings: WorkbookReceipt['openings'] = [];
   const corrections: NonNullable<WorkbookReceipt['corrections']> = [];
-  const codes = new Set(records.products.map(({ skuCode }) => skuCode));
+  const codes = new Set([
+    ...records.products.map(({ skuCode }) => skuCode),
+    ...(records.hiddenCodes ?? []),
+  ]);
   const sales: WorkbookReceipt['sales'] = [];
   const firstRows = new Map<
     string,

@@ -206,11 +206,14 @@ export interface StockProduct {
   name: string;
   /** False when setup made the code up because the owner gave none. */
   ownCode: boolean;
+  /** False when the owner has hidden it. Its code stays taken. */
+  active: boolean;
 }
 
 /**
- * List the tenant's active stock products, so a caller can link a record that
- * names a product to the one it means. The caller owns permission checks.
+ * List the tenant's stock products, hidden ones too, so a caller can link a
+ * record that names a product to the one it means. The caller owns permission
+ * checks.
  */
 export async function listStockProducts(
   database: DatabaseInterface,
@@ -240,13 +243,14 @@ export async function listStockProducts(
     );
     for (const sku of page) {
       const name = sku.productId ? owners.get(sku.productId) : undefined;
-      if (sku.id && sku.productId && sku.active && name !== undefined)
+      if (sku.id && sku.productId && name !== undefined)
         listed.push({
           productId: sku.productId,
           skuId: sku.id,
           skuCode: sku.code,
           name,
           ownCode: !/^SKU-[0-9A-F]{16}$/.test(sku.code),
+          active: sku.active,
         });
     }
     if (page.length < pageSize) return listed;

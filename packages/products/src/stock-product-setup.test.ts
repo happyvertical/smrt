@@ -69,7 +69,7 @@ describe(`Products native setup on ${databaseType}`, () => {
     }));
   }
 
-  it('lists active stock products of the current tenant and tells made-up codes apart', async () => {
+  it('lists stock products of the current tenant and tells made-up codes apart', async () => {
     const surface = await create();
     const setup = (operationId: string, name: string, skuCode?: string) =>
       surface.invoke('setupStockProduct', context, {
@@ -92,15 +92,17 @@ describe(`Products native setup on ${databaseType}`, () => {
     );
     expect(
       listed
-        .map(({ name, skuCode, ownCode }) => [
+        .map(({ name, skuCode, ownCode, active }) => [
           name,
+          active,
           ownCode,
           ownCode && skuCode,
         ])
         .sort(),
     ).toEqual([
-      ['Eggs', false, false],
-      ['Honey', true, 'K1'],
+      ['Bowls', false, true, 'K2'],
+      ['Eggs', true, false, false],
+      ['Honey', true, true, 'K1'],
     ]);
     expect(
       await withTenant({ tenantId: otherTenant }, () =>

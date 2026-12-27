@@ -280,6 +280,35 @@ it('names the features an import needs and adds them with the file and columns k
       ),
     ).toEqual(['P1', 'P2']);
 
+    // A hidden product keeps its code, so an import cannot use that code again.
+    const db = await app.runtime().database();
+    await db.query(
+      `UPDATE product_skus SET active = 0 WHERE tenant_id = ? AND code = 'P2'`,
+      app.owner.tenantId,
+    );
+    const recount = {
+      openingOn: '2026-12-01',
+      uploadId: await upload({
+        'Parts stock': [
+          shop['Parts stock'][0],
+          ['P1', 'Brake pad', 10, 'each'],
+          ['P2', 'Chain', 3, 'each'],
+        ],
+      }),
+      mapping: { stock: partsMapping },
+    };
+    const counted = await ok('preview', recount);
+    expect(counted).toMatchObject({ canSave: true });
+    const recounted = await ok('save', { ...recount, digest: counted.digest });
+    const { receipt } = await ok('apply', {
+      proposalId: recounted.proposalId,
+      digest: counted.digest,
+    });
+    expect(receipt?.products.map(({ skuCode }) => skuCode)).toEqual([
+      'P1',
+      expect.stringMatching(/^SKU-[0-9A-F]{16}$/),
+    ]);
+
     // Sales that only have codes: the products are known, a feature is missing.
     const coded = await ok('preview', {
       uploadId: await upload({

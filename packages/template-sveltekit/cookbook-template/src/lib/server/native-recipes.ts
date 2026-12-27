@@ -81,7 +81,7 @@ interface CompiledProfile {
       database: DatabaseInterface, tenantId: string, skuCode: string, name: string,
     ): Promise<{ productId: string; skuId: string; skuCode: string } | null>;
     listStockProducts(database: DatabaseInterface, tenantId: string): Promise<{
-      productId: string; skuId: string; skuCode: string; name: string; ownCode: boolean;
+      productId: string; skuId: string; skuCode: string; name: string; ownCode: boolean; active: boolean;
     }[]>;
   };
   reports: { runtimeReportsRecipeSurface(): RecipeSurfaceDefinition };
@@ -288,10 +288,12 @@ export async function createNativeRecipes(
       async records(database, tenantId) {
         const approved = await approvedBindings(tenantId, database);
         const { locations, balances } = await inventory.listStockBalances(database, tenantId);
+        const listed = await products.listStockProducts(database, tenantId);
         return {
           locations,
           balances,
-          products: (await products.listStockProducts(database, tenantId)).map((item) => ({
+          hiddenCodes: listed.flatMap(({ active, skuCode }) => active ? [] : [skuCode]),
+          products: listed.filter(({ active }) => active).map((item) => ({
             ...item,
             units: [...new Set(approved.flatMap(({ skuUnits }) => Object.hasOwn(skuUnits, item.skuId) && skuUnits[item.skuId] ? [skuUnits[item.skuId]] : []))],
           })),
