@@ -145,10 +145,17 @@ describe('Issue #6565: track selectors, DecisionTrackResolver, and tag cohort co
           tierResolved: request.tier === 'auto' ? 'good' : request.tier,
           target: {
             model: 'lora-summary-v2',
+            ...(request.operation === 'override-op'
+              ? { source: 'byo' as const }
+              : {}),
             usageTags: {
               learningTrackKey: 'summary-lora',
               learningBindingRevision: '2',
-              ...(request.projectId ? { projectId: request.projectId } : {}),
+              ...(request.operation === 'override-op'
+                ? { projectId: 'A' }
+                : request.projectId
+                  ? { projectId: request.projectId }
+                  : {}),
             },
           },
           via: 'resolver',
@@ -285,6 +292,84 @@ describe('Issue #6565: track selectors, DecisionTrackResolver, and tag cohort co
         tierResolved: 'good',
         promptKey: 'tracked.prompt',
         templateHash: 'tmpl-v2',
+        runId: openedRun.run.id,
+      });
+
+      // Verify target.usageTags sit UNDER prompt and per-call usageTags (so explicit caller
+      // `{ projectId: 'B' }` wins over `target.usageTags` `{ projectId: 'A' }` while keeping
+      // `learningTrackKey` / `learningBindingRevision`), AND reserved identity tags
+      // (`promptKey`, `templateHash`, `tierRequested`, `tierResolved`, `source`, `runId`)
+      // cannot be spoofed by caller usageTags.
+      const overrideClient = await tracked.client({
+        promptKey: 'tracked.override',
+        templateHash: 'tmpl-override-v1',
+        tier: 'auto',
+        projectId: 'A',
+        operation: 'override-op',
+        usageTags: {
+          projectId: 'B-prompt',
+          promptKey: 'spoof.prompt',
+          templateHash: 'spoof-prompt-hash',
+          tierRequested: 'fast',
+          tierResolved: 'fast',
+          source: 'hosted',
+          runId: 'spoof-prompt-run',
+        },
+      });
+      await overrideClient.message('prompt-level override');
+      const promptOverrideCallOpts = trackedTierClient.message.mock.calls.at(
+        -1,
+      )?.[1] as { usageTags?: Record<string, string> } | undefined;
+      expect(promptOverrideCallOpts?.usageTags).toEqual({
+        learningTrackKey: 'summary-lora',
+        learningBindingRevision: '2',
+        projectId: 'B-prompt',
+        promptKey: 'tracked.override',
+        templateHash: 'tmpl-override-v1',
+        tierRequested: 'auto',
+        tierResolved: 'good',
+        source: 'byo',
+      });
+
+      await overrideClient.message('per-call override', {
+        runContext: openedRun.context,
+        usageTags: {
+          projectId: 'B',
+          customCallerTag: 'kept',
+          promptKey: 'spoof.call',
+          templateHash: 'spoof-call-hash',
+          tierRequested: 'best',
+          tierResolved: 'best',
+          source: 'local',
+          runId: 'spoof-call-run',
+        },
+      } as never);
+      const rawOverrideUsage = await host.db.query(
+        `SELECT tags FROM _smrt_ai_usage WHERE prompt_key = 'tracked.override' AND run_id = $1`,
+        openedRun.run.id,
+      );
+      const overrideRows = Array.isArray(rawOverrideUsage)
+        ? (rawOverrideUsage as Array<{ tags: unknown }>)
+        : ((
+            rawOverrideUsage as unknown as {
+              rows?: Array<{ tags: unknown }>;
+            }
+          ).rows ?? []);
+      expect(overrideRows).toHaveLength(1);
+      const overridePersistedTags =
+        typeof overrideRows[0]?.tags === 'string'
+          ? JSON.parse(overrideRows[0].tags)
+          : overrideRows[0]?.tags;
+      expect(overridePersistedTags).toMatchObject({
+        learningTrackKey: 'summary-lora',
+        learningBindingRevision: '2',
+        projectId: 'B',
+        customCallerTag: 'kept',
+        promptKey: 'tracked.override',
+        templateHash: 'tmpl-override-v1',
+        tierRequested: 'auto',
+        tierResolved: 'good',
+        source: 'byo',
         runId: openedRun.run.id,
       });
     } finally {

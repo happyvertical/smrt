@@ -34,7 +34,6 @@ import {
   type InferenceTarget,
   type InferenceTier,
   type InferenceTierRequest,
-  inferenceUsageTags,
   isInferenceTargetSource,
 } from './inference.js';
 import { SmrtError } from './smrt-error.js';
@@ -249,6 +248,32 @@ function prepareBinding(options: TrackedAiClientOptions): BoundAi | undefined {
   };
 }
 
+const RESERVED_USAGE_TAG_KEYS = new Set([
+  'promptKey',
+  'templateHash',
+  'tierRequested',
+  'tierResolved',
+  'source',
+  'runId',
+]);
+
+function stripReservedUsageTags(
+  tags: Record<string, string> | undefined,
+): Record<string, string> {
+  if (!tags || typeof tags !== 'object') return {};
+  const cleaned: Record<string, string> = {};
+  for (const [key, value] of Object.entries(tags)) {
+    if (
+      key !== '' &&
+      !RESERVED_USAGE_TAG_KEYS.has(key) &&
+      typeof value === 'string'
+    ) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
 /**
  * The runtime that builds the tracked client. It is a helper, not a model: a
  * class expression, because the manifest scanner registers every class
@@ -304,7 +329,8 @@ const TrackedAiHost = class extends SmrtClass {
 
   async tracked(prompt: TrackedPromptCall): Promise<{
     client: AIClient;
-    usageTags: Record<string, string>;
+    targetTags: Record<string, string>;
+    identityTags: Record<string, string>;
   }> {
     if (this.binding) {
       const { client, target, secrets } = this.binding;
@@ -315,7 +341,8 @@ const TrackedAiHost = class extends SmrtClass {
           this.transcript,
           () => secrets,
         ),
-        usageTags: {},
+        targetTags: {},
+        identityTags: target.source ? { source: target.source } : {},
       };
     }
     const selectorFields = {
@@ -345,7 +372,8 @@ const TrackedAiHost = class extends SmrtClass {
             this.transcript === undefined
               ? client
               : this.transcriptClient(client, this.transcript),
-          usageTags: {},
+          targetTags: {},
+          identityTags: {},
         };
       }
       tier = 'auto';
@@ -364,12 +392,18 @@ const TrackedAiHost = class extends SmrtClass {
       ...(prompt.minimumTier ? { minimumTier: prompt.minimumTier } : {}),
       resolution,
     });
+    const source = resolution.target?.source;
     return {
       client:
         this.transcript === undefined
           ? client
           : this.transcriptClient(client, this.transcript),
-      usageTags: inferenceUsageTags(tier, resolution),
+      targetTags: stripReservedUsageTags(resolution.target?.usageTags),
+      identityTags: {
+        tierRequested: tier,
+        tierResolved: resolution.tierResolved,
+        ...(isInferenceTargetSource(source) ? { source } : {}),
+      },
     };
   }
 };
@@ -491,11 +525,19 @@ export function createTrackedAiClient(
           ? await inScope(callOptions.runContext)
           : undefined;
       await initialized();
-      const { client: inner, usageTags: targetTags } = await host.tracked(call);
-      const tags: Record<string, string> = {
-        ...(call.usageTags ?? {}),
-        ...(call.templateHash ? { templateHash: call.templateHash } : {}),
+      const {
+        client: inner,
+        targetTags,
+        identityTags,
+      } = await host.tracked(call);
+      const baseTags: Record<string, string> = {
         ...targetTags,
+        ...stripReservedUsageTags(call.usageTags),
+      };
+      const protectedTags: Record<string, string> = {
+        ...(call.templateHash ? { templateHash: call.templateHash } : {}),
+        ...identityTags,
+        // The prompt's key is not the call's to change.
         promptKey: call.promptKey,
       };
       return new Proxy(inner as object, {
@@ -560,16 +602,11 @@ export function createTrackedAiClient(
               {
                 ...forwarded,
                 usageTags: {
-                  ...tags,
-                  ...((forwarded.usageTags as
-                    | Record<string, string>
-                    | undefined) ?? {}),
-                  ...targetTags,
-                  // The prompt's key is not the call's to change.
-                  promptKey: call.promptKey,
-                  ...(binding?.target.source
-                    ? { source: binding.target.source }
-                    : {}),
+                  ...baseTags,
+                  ...stripReservedUsageTags(
+                    forwarded.usageTags as Record<string, string> | undefined,
+                  ),
+                  ...protectedTags,
                 },
                 ...(context ? { runContext: context } : {}),
               },
