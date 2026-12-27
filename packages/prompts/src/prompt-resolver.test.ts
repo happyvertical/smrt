@@ -102,14 +102,14 @@ describe('@happyvertical/smrt-prompts', () => {
       key: 'test.precedence',
       tenantId: null,
       model: 'claude-3-7-sonnet',
-      params: { maxTokens: 500 },
+      params: JSON.stringify({ maxTokens: 500 }),
     });
 
     await overrides.create({
       key: 'test.precedence',
       tenantId: 'tenant-a',
       template: 'Tenant {name}',
-      params: { temperature: 0.7 },
+      params: JSON.stringify({ temperature: 0.7 }),
     });
 
     const resolved = await resolvePrompt('test.precedence', {
@@ -155,14 +155,14 @@ describe('@happyvertical/smrt-prompts', () => {
     await overrides.create({
       key: 'test.routing.params',
       tenantId: null,
-      params: {
+      params: JSON.stringify({
         profile: 'evil-profile',
         provider: 'evil-app-provider',
         model: 'evil-app-model',
         type: 'evil-app-type',
         defaultModel: 'evil-app-default',
         maxTokens: 400,
-      },
+      }),
     });
 
     const resolved = await resolvePrompt('test.routing.params', {

@@ -114,7 +114,10 @@ describe('prompt reasoning effort', () => {
     await overrides.create({
       key: 'effort.params',
       tenantId: null,
-      params: { effort: 'unbounded', reasoning: { effort: 'unbounded' } },
+      params: JSON.stringify({
+        effort: 'unbounded',
+        reasoning: { effort: 'unbounded' },
+      }),
     });
     const resolved = await resolvePrompt('effort.params', { db });
     expect(resolved.ai.params).toEqual({ topP: 0.5 });

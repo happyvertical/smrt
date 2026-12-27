@@ -103,7 +103,7 @@ describe('prompt usage tags (#4751)', () => {
     await overrides.create({
       key: 'tags.layers',
       tenantId: 'tenant-a',
-      params: { temperature: 0.3 },
+      params: JSON.stringify({ temperature: 0.3 }),
     });
     clearPromptCache();
 
@@ -259,7 +259,11 @@ describe('prompt usage tags (#4751)', () => {
     await overrides.create({
       key: 'tags.params-tier',
       tenantId: null,
-      params: { tier: 'great', promptKey: 'injected', topP: 0.5 },
+      params: JSON.stringify({
+        tier: 'great',
+        promptKey: 'injected',
+        topP: 0.5,
+      }),
     });
 
     const resolved = await resolvePrompt('tags.params-tier', { db });

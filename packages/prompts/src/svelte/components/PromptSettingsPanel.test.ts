@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PromptSettingsView } from '../types.js';
 import PanelContextHarness from './__tests__/panel-context-harness.svelte';
@@ -8,7 +8,9 @@ import PromptSettingsPanel from './PromptSettingsPanel.svelte';
 
 const mounted: Array<ReturnType<typeof mount>> = [];
 
-function render(props: Record<string, unknown> = {}): HTMLElement {
+function render(
+  props: ComponentProps<typeof PromptSettingsPanel> = {},
+): HTMLElement {
   const target = document.createElement('div');
   document.body.appendChild(target);
   mounted.push(mount(PromptSettingsPanel, { target, props }));
@@ -17,20 +19,11 @@ function render(props: Record<string, unknown> = {}): HTMLElement {
 }
 
 /** Mount the panel behind a harness that can replace `prompts` afterwards. */
-function renderWithHarness(props: Record<string, unknown>): {
-  target: HTMLElement;
-  harness: {
-    setPrompts: (next: PromptSettingsView[]) => void;
-    setContextKey: (next: unknown) => void;
-  };
-} {
+function renderWithHarness(props: ComponentProps<typeof PanelContextHarness>) {
   const target = document.createElement('div');
   document.body.appendChild(target);
-  const harness = mount(PanelContextHarness, { target, props }) as unknown as {
-    setPrompts: (next: PromptSettingsView[]) => void;
-    setContextKey: (next: unknown) => void;
-  };
-  mounted.push(harness as unknown as ReturnType<typeof mount>);
+  const harness = mount(PanelContextHarness, { target, props });
+  mounted.push(harness);
   flushSync();
   return { target, harness };
 }
