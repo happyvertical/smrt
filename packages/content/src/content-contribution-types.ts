@@ -6,7 +6,7 @@ import {
   type ContentContributionTypeOptions,
 } from './content-contribution-type';
 
-// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already passes allowed channels and promotion to the model constructor.
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already passes raw JSON-backed inputs to the model constructor.
 export class ContentContributionTypeCollection extends SmrtCollection<ContentContributionType> {
   static readonly _itemClass = ContentContributionType;
 
@@ -34,11 +34,14 @@ export class ContentContributionTypeCollection extends SmrtCollection<ContentCon
 }
 
 export interface ContentContributionTypeCollection {
-  /** Create a contribution type with structured channels and promotion, or their JSON strings. */
+  /** Create a contribution type with structured channels, promotion, and metadata or their JSON strings. */
   create(
     ...args: CollectionCreateArguments<
       ContentContributionType,
-      Pick<ContentContributionTypeOptions, 'allowedChannels' | 'promotion'>
+      Pick<
+        ContentContributionTypeOptions,
+        'allowedChannels' | 'promotion' | 'metadata'
+      >
     >
   ): Promise<ContentContributionType>;
 }
