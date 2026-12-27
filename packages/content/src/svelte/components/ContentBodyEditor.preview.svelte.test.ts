@@ -30,31 +30,22 @@ function renderStory(story = STORY) {
   const props = $state({ value: story, format: 'html', onChange });
   const target = document.createElement('div');
   document.body.appendChild(target);
-  let editor: {
-    previewImage(index: number, src: string | null): boolean;
-    clearImagePreviews(): void;
-    replaceImage(index: number, asset: unknown): boolean;
-    insertImageAsset(asset: unknown): void;
-  } | null = null;
-  mounted.push(
-    mount(ContentBodyEditor, {
-      target,
-      props: {
-        get value() {
-          return props.value;
-        },
-        format: 'html',
-        onChange,
+  const editor = mount(ContentBodyEditor, {
+    target,
+    props: {
+      get value() {
+        return props.value;
       },
-    }),
-  );
+      format: 'html',
+      onChange,
+    },
+  });
+  mounted.push(editor);
   flushSync();
   const surface = target.querySelector('[contenteditable]') as HTMLElement;
-  // The component instance exposes the exported functions.
-  editor = mounted[mounted.length - 1] as unknown as typeof editor;
   return {
     surface,
-    editor: editor as NonNullable<typeof editor>,
+    editor,
     bodies,
     onChange,
   };

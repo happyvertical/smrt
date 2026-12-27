@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
 
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ContentContributionTypeManager from './ContentContributionTypeManager.svelte';
 
 const mountedComponents: Array<ReturnType<typeof mount>> = [];
 
-function renderManager(props: Record<string, any>) {
+function renderManager(
+  props: ComponentProps<typeof ContentContributionTypeManager>,
+) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   const component = mount(ContentContributionTypeManager, {

@@ -1,13 +1,23 @@
+import type { AIInterface } from '@happyvertical/ai';
 import { ChatService } from '@happyvertical/smrt-chat';
 import { clearCache, setConfig } from '@happyvertical/smrt-config';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   clearPromptCache,
+  PromptOverride,
   PromptOverrideCollection,
   PromptRegistry,
 } from '@happyvertical/smrt-prompts';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   contentChatSessionIsAuthorized,
   contentChatSessionMatchesContent,
@@ -28,6 +38,11 @@ import {
 import { POST as postContentChatThread } from './routes/api/v1/contents/[id]/chat/threads/[threadId]/+server';
 
 let currentContents: Contents | undefined;
+
+function getFixtureContents(): Contents {
+  if (!currentContents) throw new Error('Test collection not initialized');
+  return currentContents;
+}
 const getAIMock = vi.fn();
 
 vi.mock('@happyvertical/ai', () => ({
@@ -87,10 +102,7 @@ describe('content chat prompt integration', () => {
     });
 
     db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
-    currentContents = await Contents.create({
-      tenantId: 'tenant-a',
-      db,
-    });
+    currentContents = await Contents.create({ db });
     overrides = await PromptOverrideCollection.create({ db });
   });
 
@@ -180,14 +192,15 @@ describe('content chat prompt integration', () => {
   });
 
   it('creates tenant-specific content editor sessions from resolved prompts', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-1',
       title: 'Draft 1',
       body: 'Initial body',
     });
 
-    await overrides.create({
+    const override = new PromptOverride({
+      db,
       key: contentEditorSessionPrompt.key,
       tenantId: 'tenant-a',
       template: 'Tenant A content editor prompt',
@@ -197,6 +210,8 @@ describe('content chat prompt integration', () => {
         maxTokens: 1500,
       },
     });
+    await override.initialize();
+    await override.save();
 
     const tenantAResponse = await getContentChat({
       params: { id: content.id },
@@ -230,7 +245,7 @@ describe('content chat prompt integration', () => {
       maxTokens: 1500,
     });
 
-    const tenantBContent = await currentContents?.create({
+    const tenantBContent = await getFixtureContents().create({
       tenantId: 'tenant-b',
       name: 'draft-tenant-b',
       title: 'Tenant B Draft',
@@ -401,7 +416,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('rejects thread reads for sessions without a content editor content binding', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-missing-binding',
       title: 'Draft Missing Binding',
@@ -441,7 +456,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('preserves an existing session systemPrompt as the runtime override seam', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-2',
       title: 'Draft 2',
@@ -481,7 +496,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('updates provider alongside model changes when creating a new topic', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-3',
       title: 'Draft 3',
@@ -534,7 +549,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('rejects disallowed models when creating a new topic', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-topic-disallowed-model',
       title: 'Draft Topic Disallowed Model',
@@ -577,6 +592,7 @@ describe('content chat prompt integration', () => {
       error: 'AI model is not allowed for content chat',
     });
 
+    assert(typeof session.chatRoomId === 'string');
     const createdThreads = await chatService.listRoomThreads({
       roomId: session.chatRoomId,
       actorProfileId: 'profile-a',
@@ -586,7 +602,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('keeps the stored provider when creating a topic with the current model', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-3b',
       title: 'Draft 3b',
@@ -637,7 +653,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('preserves the stored provider when the UI resubmits the current model', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-4',
       title: 'Draft 4',
@@ -707,7 +723,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('resolves tenant-specific editor interaction instructions for thread turns', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-4b',
       title: 'Draft 4b',
@@ -748,7 +764,9 @@ describe('content chat prompt integration', () => {
       title: 'General',
     });
 
-    const chatMock = vi.fn(async () => ({ content: 'Assistant reply' }));
+    const chatMock = vi.fn<
+      (...args: Parameters<AIInterface['chat']>) => Promise<{ content: string }>
+    >(async () => ({ content: 'Assistant reply' }));
     getAIMock.mockResolvedValue({
       chat: chatMock,
     });
@@ -788,13 +806,13 @@ describe('content chat prompt integration', () => {
   });
 
   it('delimits, strips, and caps attached reference material in prompts', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-reference-prompt',
       title: 'Draft Reference Prompt',
       body: 'Body',
     });
-    const reference = await currentContents?.create({
+    const reference = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'reference-prompt-injection',
       title: '<strong>Reference Title</strong>',
@@ -834,7 +852,9 @@ describe('content chat prompt integration', () => {
       title: 'General',
     });
 
-    const chatMock = vi.fn(async () => ({ content: 'Assistant reply' }));
+    const chatMock = vi.fn<
+      (...args: Parameters<AIInterface['chat']>) => Promise<{ content: string }>
+    >(async () => ({ content: 'Assistant reply' }));
     getAIMock.mockResolvedValue({
       chat: chatMock,
     });
@@ -873,13 +893,13 @@ describe('content chat prompt integration', () => {
   });
 
   it('omits attached reference material from another tenant', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-cross-tenant-reference',
       title: 'Draft Cross Tenant Reference',
       body: 'Body',
     });
-    const otherTenantReference = await currentContents?.create({
+    const otherTenantReference = await getFixtureContents().create({
       tenantId: 'tenant-b',
       name: 'other-tenant-reference',
       title: 'Other Tenant Reference',
@@ -919,7 +939,9 @@ describe('content chat prompt integration', () => {
       title: 'General',
     });
 
-    const chatMock = vi.fn(async () => ({ content: 'Assistant reply' }));
+    const chatMock = vi.fn<
+      (...args: Parameters<AIInterface['chat']>) => Promise<{ content: string }>
+    >(async () => ({ content: 'Assistant reply' }));
     getAIMock.mockResolvedValue({
       chat: chatMock,
     });
@@ -953,7 +975,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('clears a stored prompt profile when a thread request switches to a different model', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-5',
       title: 'Draft 5',
@@ -1029,7 +1051,7 @@ describe('content chat prompt integration', () => {
   });
 
   it('rejects requested chat models outside the configured allow-list', async () => {
-    const content = await currentContents?.create({
+    const content = await getFixtureContents().create({
       tenantId: 'tenant-a',
       name: 'draft-disallowed-model',
       title: 'Draft Disallowed Model',
@@ -1146,7 +1168,9 @@ describe('content chat prompt integration', () => {
       title: 'General',
     });
 
-    const chatMock = vi.fn(async () => ({ content: 'Assistant reply' }));
+    const chatMock = vi.fn<
+      (...args: Parameters<AIInterface['chat']>) => Promise<{ content: string }>
+    >(async () => ({ content: 'Assistant reply' }));
     const getAIClient = vi.fn(async () => ({ chat: chatMock }));
 
     const response = await sendContentEditorChatThreadMessage({

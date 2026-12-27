@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContentVersionKind } from '../content-governance';
 import '../content-feed-source';
 import { Content } from '../content';
+import { ContentVersion } from '../content-version';
 import { ContentVersionCollection } from '../content-versions';
 import manifest from '../manifest/manifest.json';
 import { serializeContentVersion } from '../serialization';
@@ -58,7 +59,8 @@ describe('ContentVersionKind', () => {
       await content.initialize();
       await content.save();
 
-      const created = await versions.create({
+      const created = new ContentVersion({
+        db,
         slug: 'generated-version-v1',
         contentId: content.id as string,
         version: 1,
@@ -67,6 +69,9 @@ describe('ContentVersionKind', () => {
         snapshot: { title: 'Generated planning asset' },
         metadata: { source: 'planning-asset-ingestion' },
       });
+
+      await created.initialize();
+      await created.save();
 
       expect(created.kind).toBe('auto-generated');
 

@@ -6,7 +6,7 @@ import {
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { syncSchema } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { Content } from './content';
 import {
   configureContentContributions,
@@ -15,6 +15,10 @@ import {
   getEffectiveContentContributionConfig,
   resetContentContributionConfig,
 } from './content-contribution-config';
+import {
+  ContentContributionType,
+  type ContentContributionTypeOptions,
+} from './content-contribution-type';
 import { ContentContributionTypeCollection } from './content-contribution-types';
 import { ContentContributions } from './content-contributions';
 import { ContentContributorCollection } from './content-contributors';
@@ -388,14 +392,8 @@ describe('content contributions', () => {
       ].join('\n'),
     });
 
-    contributions = await ContentContributions.create({
-      db,
-      tenantId: 'tenant-1',
-    });
-    contents = await Contents.create({
-      db,
-      tenantId: 'tenant-1',
-    });
+    contributions = await ContentContributions.create({ db });
+    contents = await Contents.create({ db });
 
     configureContentContributions({
       types: [
@@ -540,9 +538,17 @@ describe('content contributions', () => {
     expect(attachments?.[0].promotedAssetId).toBeNull();
   });
 
+  async function createContributionType(
+    options: ContentContributionTypeOptions,
+  ) {
+    const record = new ContentContributionType({ ...options, db });
+    await record.initialize();
+    await record.save();
+    return record;
+  }
+
   it('applies persisted type overrides on top of configured defaults', async () => {
-    const types = await ContentContributionTypeCollection.create({ db });
-    const record = await types.create({
+    const record = await createContributionType({
       key: 'letter',
       label: 'Letters & opinions',
       allowedChannels: ['web', 'email'],
@@ -562,7 +568,6 @@ describe('content contributions', () => {
   });
 
   it('scopes persisted contribution type state to global and selected tenant rows', async () => {
-    const types = await ContentContributionTypeCollection.create({ db });
     for (const input of [
       {
         key: 'global-letter',
@@ -580,7 +585,7 @@ describe('content contributions', () => {
         tenantId: 'tenant-2',
       },
     ]) {
-      const record = await types.create({
+      const record = await createContributionType({
         ...input,
         allowedChannels: ['web'],
         allowText: true,
@@ -618,7 +623,6 @@ describe('content contributions', () => {
   });
 
   it('keys contribution types per tenant (#3126)', async () => {
-    const types = await ContentContributionTypeCollection.create({ db });
     const input = {
       key: 'letter-to-the-editor',
       allowedChannels: ['web' as const],
@@ -626,13 +630,13 @@ describe('content contributions', () => {
       promotion: { targetContentType: 'article' },
     };
 
-    const first = await types.create({
+    const first = await createContributionType({
       ...input,
       label: 'Tenant one letters',
       tenantId: 'tenant-1',
     });
     await first.save();
-    const second = await types.create({
+    const second = await createContributionType({
       ...input,
       label: 'Tenant two letters',
       tenantId: 'tenant-2',
@@ -670,7 +674,7 @@ describe('content contributions', () => {
       ['Global tips', null],
       ['Tenant two tips', 'tenant-2'],
     ] as const) {
-      const record = await types.create({
+      const record = await createContributionType({
         key: 'tips',
         label,
         tenantId,
@@ -693,7 +697,7 @@ describe('content contributions', () => {
       await inTenant('tenant-2', () => types.getByKey('missing')),
     ).toBeNull();
 
-    const tenantOnly = await types.create({
+    const tenantOnly = await createContributionType({
       key: 'tenant-only',
       tenantId: 'tenant-2',
       allowedChannels: ['web'],
@@ -707,16 +711,21 @@ describe('content contributions', () => {
   });
 
   it('checks delete references within the type tenant only (#3126)', async () => {
-    const types = await ContentContributionTypeCollection.create({ db });
     const input = {
       key: 'qa-tenant-delete',
       allowedChannels: ['web' as const],
       allowText: true,
       promotion: { targetContentType: 'article' },
     };
-    const tenantOne = await types.create({ ...input, tenantId: 'tenant-1' });
+    const tenantOne = await createContributionType({
+      ...input,
+      tenantId: 'tenant-1',
+    });
     await tenantOne.save();
-    const tenantTwo = await types.create({ ...input, tenantId: 'tenant-2' });
+    const tenantTwo = await createContributionType({
+      ...input,
+      tenantId: 'tenant-2',
+    });
     await tenantTwo.save();
 
     const contributors = await ContentContributorCollection.create({ db });
@@ -743,7 +752,7 @@ describe('content contributions', () => {
 
   it('deletes an unused custom contribution type cleanly', async () => {
     const types = await ContentContributionTypeCollection.create({ db });
-    const record = await types.create({
+    const record = await createContributionType({
       key: 'qa-delete',
       label: 'QA delete',
       allowedChannels: ['web'],
@@ -761,8 +770,7 @@ describe('content contributions', () => {
   });
 
   it('blocks deleting a custom contribution type that is already referenced', async () => {
-    const types = await ContentContributionTypeCollection.create({ db });
-    const record = await types.create({
+    const record = await createContributionType({
       key: 'qa-delete-blocked',
       label: 'QA delete blocked',
       allowedChannels: ['web'],
@@ -823,11 +831,13 @@ describe('content contributions', () => {
     });
 
     expect(result.contribution.status).toBe('promoted');
+    assert('content' in result && result.content);
     expect(result.content.status).toBe('review');
 
     const promoted = await contents.get({ id: result.content.id });
     expect(promoted).toBeInstanceOf(Content);
-    expect(promoted?.metadata?.contribution?.contributionId).toBe(
+    expect(promoted?.metadata).toHaveProperty(
+      'contribution.contributionId',
       result.contribution.id,
     );
   });
@@ -842,7 +852,8 @@ describe('content contributions', () => {
         body: 'Body text.',
         tenantId: 'tenant-1',
       });
-      let contentId = submitted.content?.id;
+      let contentId =
+        'content' in submitted ? submitted.content?.id : undefined;
       if (!contentId) {
         const record = await contributions.get({
           id: submitted.contribution.id,
@@ -898,11 +909,13 @@ describe('content contributions', () => {
     });
 
     expect(promoted?.contribution.status).toBe('promoted');
-    expect(promoted?.content.status).toBe('draft');
+    assert(promoted?.content);
+    expect(promoted.content.status).toBe('draft');
     expect(promoted?.assets).toHaveLength(1);
 
-    const savedContent = await contents.get({ id: promoted?.content.id });
-    expect(savedContent?.metadata?.contribution?.contributionId).toBe(
+    const savedContent = await contents.get({ id: promoted.content.id });
+    expect(savedContent?.metadata).toHaveProperty(
+      'contribution.contributionId',
       contribution?.id,
     );
     expect(await savedContent?.getAssets('attachment')).toHaveLength(1);
@@ -910,11 +923,8 @@ describe('content contributions', () => {
   });
 
   it('normalizes inbound email into a contribution and appends replies as revisions', async () => {
-    const emails = await EmailCollection.create({ db, tenantId: 'tenant-1' });
-    const attachments = await AttachmentCollection.create({
-      db,
-      tenantId: 'tenant-1',
-    });
+    const emails = await EmailCollection.create({ db });
+    const attachments = await AttachmentCollection.create({ db });
 
     const firstEmail = await emails.create({
       tenantId: 'tenant-1',
@@ -980,7 +990,7 @@ describe('content contributions', () => {
   });
 
   it('reapplies intake rules to email-thread follow-up revisions', async () => {
-    const emails = await EmailCollection.create({ db, tenantId: 'tenant-1' });
+    const emails = await EmailCollection.create({ db });
 
     const firstEmail = await emails.create({
       tenantId: 'tenant-1',
@@ -1017,6 +1027,7 @@ describe('content contributions', () => {
       tenantId: 'tenant-1',
     });
 
+    assert('intake' in rejected && 'revision' in rejected);
     expect(rejected.intake.decision).toBe('rejected');
     expect(rejected.revision).toBeNull();
 
