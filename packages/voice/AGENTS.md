@@ -17,3 +17,10 @@ TTS voice profiles with two creation modes: AI design or audio cloning. Word-lev
 - **Status transitions not enforced**: can manually set status without triggering generation workflow
 - **voiceData is opaque**: `{ [key: string]: any }` — provider-specific, no schema
 - **Optional tenancy**: tenantId=null for global/default voices
+
+## Validation
+
+`pnpm typecheck` checks production sources and then checks test files with
+Vitest globals in a separate no-emit TypeScript project. The test project keeps
+the DOM library and `noImplicitAny` for consistent inference in imported Content
+sources. `pnpm test` runs the package tests.
