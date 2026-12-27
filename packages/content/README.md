@@ -181,6 +181,9 @@ const corrections = await article.listCorrections();
 Content versions track snapshots of content state. Publication versions
 are created automatically when governed content is published.
 
+`ContentVersionCollection.create()` accepts records or JSON strings for
+`snapshot` and `metadata`. The model serializes records before saving them.
+
 ```typescript
 // Manual version snapshot
 await article.mutateVersionAction({
@@ -313,6 +316,10 @@ const factCatalog = await contents.browseFacts();
 ```
 
 ## Content Contributions
+
+`ContentContributionTypeCollection.create()` accepts a channel array for
+`allowedChannels` and a configuration object for `promotion`. Both fields
+also accept JSON strings.
 
 ```typescript
 import {

@@ -4,7 +4,6 @@ import { clearCache, setConfig } from '@happyvertical/smrt-config';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import {
   clearPromptCache,
-  PromptOverride,
   PromptOverrideCollection,
   PromptRegistry,
 } from '@happyvertical/smrt-prompts';
@@ -199,8 +198,7 @@ describe('content chat prompt integration', () => {
       body: 'Initial body',
     });
 
-    const override = new PromptOverride({
-      db,
+    await overrides.create({
       key: contentEditorSessionPrompt.key,
       tenantId: 'tenant-a',
       template: 'Tenant A content editor prompt',
@@ -210,8 +208,6 @@ describe('content chat prompt integration', () => {
         maxTokens: 1500,
       },
     });
-    await override.initialize();
-    await override.save();
 
     const tenantAResponse = await getContentChat({
       params: { id: content.id },

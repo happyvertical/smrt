@@ -1,7 +1,12 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
-import { ContentContributionType } from './content-contribution-type';
+import type { CollectionCreateArguments } from './collection-create-input';
+import {
+  ContentContributionType,
+  type ContentContributionTypeOptions,
+} from './content-contribution-type';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already passes allowed channels and promotion to the model constructor.
 export class ContentContributionTypeCollection extends SmrtCollection<ContentContributionType> {
   static readonly _itemClass = ContentContributionType;
 
@@ -26,4 +31,14 @@ export class ContentContributionTypeCollection extends SmrtCollection<ContentCon
       null
     );
   }
+}
+
+export interface ContentContributionTypeCollection {
+  /** Create a contribution type with structured channels and promotion, or their JSON strings. */
+  create(
+    ...args: CollectionCreateArguments<
+      ContentContributionType,
+      Pick<ContentContributionTypeOptions, 'allowedChannels' | 'promotion'>
+    >
+  ): Promise<ContentContributionType>;
 }

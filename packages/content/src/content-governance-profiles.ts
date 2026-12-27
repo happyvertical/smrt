@@ -1,4 +1,5 @@
-import { SmrtCollection, type SmrtCreateInput } from '@happyvertical/smrt-core';
+import { SmrtCollection } from '@happyvertical/smrt-core';
+import type { CollectionCreateArguments } from './collection-create-input';
 import {
   ContentGovernanceProfile,
   type ContentGovernanceProfileOptions,
@@ -27,16 +28,12 @@ export class ContentGovernanceProfileCollection extends SmrtCollection<ContentGo
   }
 }
 
-type WithProfileRequirements<Input> = {
-  [Field in keyof Input]: Field extends 'requirements'
-    ? Required<ContentGovernanceProfileOptions>['requirements']
-    : Input[Field];
-};
-
 export interface ContentGovernanceProfileCollection {
   /** Create a profile with structured requirements or their serialized JSON. */
   create(
-    options: WithProfileRequirements<SmrtCreateInput<ContentGovernanceProfile>>,
-    context?: Parameters<SmrtCollection<ContentGovernanceProfile>['create']>[1],
+    ...args: CollectionCreateArguments<
+      ContentGovernanceProfile,
+      Pick<ContentGovernanceProfileOptions, 'requirements'>
+    >
   ): Promise<ContentGovernanceProfile>;
 }

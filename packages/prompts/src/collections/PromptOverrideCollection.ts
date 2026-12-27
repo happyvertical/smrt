@@ -1,7 +1,11 @@
-import { SmrtCollection } from '@happyvertical/smrt-core';
-import { PromptOverride } from '../models/PromptOverride.js';
+import { SmrtCollection, type SmrtCreateInput } from '@happyvertical/smrt-core';
+import {
+  PromptOverride,
+  type PromptOverrideOptions,
+} from '../models/PromptOverride.js';
 import type { PromptOverrideScopeType } from '../types.js';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already forwards params to the model constructor.
 export class PromptOverrideCollection extends SmrtCollection<PromptOverride> {
   static readonly _itemClass = PromptOverride;
 
@@ -133,4 +137,18 @@ export class PromptOverrideCollection extends SmrtCollection<PromptOverride> {
     await existing.delete();
     return true;
   }
+}
+
+type WithPromptOverrideParams<Input> = {
+  [Field in keyof Input]: Field extends 'params'
+    ? Required<PromptOverrideOptions>['params']
+    : Input[Field];
+};
+
+export interface PromptOverrideCollection {
+  /** Create an override with structured params or their serialized JSON. */
+  create(
+    options: WithPromptOverrideParams<SmrtCreateInput<PromptOverride>>,
+    context?: Parameters<SmrtCollection<PromptOverride>['create']>[1],
+  ): Promise<PromptOverride>;
 }

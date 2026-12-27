@@ -15,10 +15,6 @@ import {
   getEffectiveContentContributionConfig,
   resetContentContributionConfig,
 } from './content-contribution-config';
-import {
-  ContentContributionType,
-  type ContentContributionTypeOptions,
-} from './content-contribution-type';
 import { ContentContributionTypeCollection } from './content-contribution-types';
 import { ContentContributions } from './content-contributions';
 import { ContentContributorCollection } from './content-contributors';
@@ -538,17 +534,9 @@ describe('content contributions', () => {
     expect(attachments?.[0].promotedAssetId).toBeNull();
   });
 
-  async function createContributionType(
-    options: ContentContributionTypeOptions,
-  ) {
-    const record = new ContentContributionType({ ...options, db });
-    await record.initialize();
-    await record.save();
-    return record;
-  }
-
   it('applies persisted type overrides on top of configured defaults', async () => {
-    const record = await createContributionType({
+    const types = await ContentContributionTypeCollection.create({ db });
+    const record = await types.create({
       key: 'letter',
       label: 'Letters & opinions',
       allowedChannels: ['web', 'email'],
@@ -568,6 +556,7 @@ describe('content contributions', () => {
   });
 
   it('scopes persisted contribution type state to global and selected tenant rows', async () => {
+    const types = await ContentContributionTypeCollection.create({ db });
     for (const input of [
       {
         key: 'global-letter',
@@ -585,7 +574,7 @@ describe('content contributions', () => {
         tenantId: 'tenant-2',
       },
     ]) {
-      const record = await createContributionType({
+      const record = await types.create({
         ...input,
         allowedChannels: ['web'],
         allowText: true,
@@ -623,6 +612,7 @@ describe('content contributions', () => {
   });
 
   it('keys contribution types per tenant (#3126)', async () => {
+    const types = await ContentContributionTypeCollection.create({ db });
     const input = {
       key: 'letter-to-the-editor',
       allowedChannels: ['web' as const],
@@ -630,13 +620,13 @@ describe('content contributions', () => {
       promotion: { targetContentType: 'article' },
     };
 
-    const first = await createContributionType({
+    const first = await types.create({
       ...input,
       label: 'Tenant one letters',
       tenantId: 'tenant-1',
     });
     await first.save();
-    const second = await createContributionType({
+    const second = await types.create({
       ...input,
       label: 'Tenant two letters',
       tenantId: 'tenant-2',
@@ -674,7 +664,7 @@ describe('content contributions', () => {
       ['Global tips', null],
       ['Tenant two tips', 'tenant-2'],
     ] as const) {
-      const record = await createContributionType({
+      const record = await types.create({
         key: 'tips',
         label,
         tenantId,
@@ -697,7 +687,7 @@ describe('content contributions', () => {
       await inTenant('tenant-2', () => types.getByKey('missing')),
     ).toBeNull();
 
-    const tenantOnly = await createContributionType({
+    const tenantOnly = await types.create({
       key: 'tenant-only',
       tenantId: 'tenant-2',
       allowedChannels: ['web'],
@@ -711,21 +701,16 @@ describe('content contributions', () => {
   });
 
   it('checks delete references within the type tenant only (#3126)', async () => {
+    const types = await ContentContributionTypeCollection.create({ db });
     const input = {
       key: 'qa-tenant-delete',
       allowedChannels: ['web' as const],
       allowText: true,
       promotion: { targetContentType: 'article' },
     };
-    const tenantOne = await createContributionType({
-      ...input,
-      tenantId: 'tenant-1',
-    });
+    const tenantOne = await types.create({ ...input, tenantId: 'tenant-1' });
     await tenantOne.save();
-    const tenantTwo = await createContributionType({
-      ...input,
-      tenantId: 'tenant-2',
-    });
+    const tenantTwo = await types.create({ ...input, tenantId: 'tenant-2' });
     await tenantTwo.save();
 
     const contributors = await ContentContributorCollection.create({ db });
@@ -752,7 +737,7 @@ describe('content contributions', () => {
 
   it('deletes an unused custom contribution type cleanly', async () => {
     const types = await ContentContributionTypeCollection.create({ db });
-    const record = await createContributionType({
+    const record = await types.create({
       key: 'qa-delete',
       label: 'QA delete',
       allowedChannels: ['web'],
@@ -770,7 +755,8 @@ describe('content contributions', () => {
   });
 
   it('blocks deleting a custom contribution type that is already referenced', async () => {
-    const record = await createContributionType({
+    const types = await ContentContributionTypeCollection.create({ db });
+    const record = await types.create({
       key: 'qa-delete-blocked',
       label: 'QA delete blocked',
       allowedChannels: ['web'],

@@ -54,6 +54,7 @@ what lets a prompt arena run a draft through the app's real method. Facts:
 
 - **Namespace prompt keys** by package or domain: `projects.issue.incorporateFeedback`, `content.summarize.headline`
 - **Stored overrides use nullable fields** so inheritance stays field-by-field — null means "use the lower layer"
+- **Structured params on create**: `PromptOverrideCollection.create()` accepts a `PromptParams` object, a JSON string, or null for `params`. The model constructor serializes objects. The saved model exposes `params` as a string or null and `getParams()` returns the parsed object.
 - **Provider selection is indirect** in v1: prompts select named profiles, and profiles resolve to provider/model in `smrt-config`
 - **`editable` flags are enforced on `PromptOverride.save()`** — definitions can lock specific fields against tenant override
 - **Reasoning effort** (#5005): `ai.effort` (`low | medium | high | xhigh | max`, core's `REASONING_EFFORTS`) is a named field, validated at the code default, config and runtime layers (an invalid value throws). Stored app/tenant overrides carry none, and params never carry `effort` or `reasoning` (stripped at every layer), so a tenant cannot widen it. `promptMessageOptions()` sends it as `reasoning: { effort }` with or without `routeTier`. Precedence: the caller's own `reasoning` (spread after), the prompt, the tier binding's `params.reasoning` (core spreads target params under call options), the provider default.
