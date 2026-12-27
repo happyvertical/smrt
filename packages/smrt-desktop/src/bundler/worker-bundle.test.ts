@@ -330,10 +330,11 @@ describe('the worker_bundle stage', () => {
   });
 
   it('refuses a worker bundle holding anything but JavaScript and its manifest', async () => {
-    for (const files of [
+    const filesByCase: Record<string, string>[] = [
       { 'app-worker.js': 'export default 1;\n', 'addon.node': 'x' },
       { 'app-worker.js': 'export default 1;\n', 'app-worker.js.map': '{}' },
-    ]) {
+    ];
+    for (const files of filesByCase) {
       const item = fixture();
       const error = await failure(
         runBundle(await item.plan(), seamsWith(item, fakeEsbuild(files))),

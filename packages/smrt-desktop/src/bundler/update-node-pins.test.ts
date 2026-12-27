@@ -1,3 +1,4 @@
+import { ok } from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -11,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error plain ESM script with JSDoc types; only its pure exports run.
 import * as script from '../../scripts/update-node-pins.mjs';
 import {
   lookupPinBytes,
@@ -69,8 +69,8 @@ describe('update-node-pins (offline parts)', () => {
     const entries = script.parseShasums(shasumsFor('1.2.3'));
     const pins = script.selectPins('1.2.3', entries);
     expect(pins).toHaveLength(6);
-    expect(pins.map(([file]: [string]) => file)).toEqual(
-      [...pins.map(([file]: [string]) => file)].sort(),
+    expect(pins.map(([file]) => file)).toEqual(
+      [...pins.map(([file]) => file)].sort(),
     );
     entries.delete('win-arm64/node.exe');
     expect(() => script.selectPins('1.2.3', entries)).toThrow(
@@ -220,6 +220,7 @@ describe('update-node-pins (offline parts)', () => {
     const kept = script
       .parsePinsBlock(merged)
       .find((r: { version: string }) => r.version === '26.8.1');
+    ok(kept, 'expected the previous Node pin to remain');
     expect(kept.provenance.verification).toBe('unverified');
   });
 
@@ -326,7 +327,7 @@ describe('update-node-pins (offline parts)', () => {
       script.parseShasums(shasumsFor('1.2.3')),
     );
     const provenance = {
-      verification: 'gpg-verified',
+      verification: 'gpg-verified' as const,
       source: 'https://nodejs.org/dist/v1.2.3/SHASUMS256.txt',
       retrieved: '2026-12-01T00:00:00Z',
       shasumsSha256: H('9'),
@@ -377,13 +378,24 @@ describe('update-node-pins (offline parts)', () => {
   });
 
   it('refuses to render a malformed pin', () => {
-    const record = (file: string, hash: string) => ({
+    const record = (file: string, hash: string): script.PinRecord => ({
       version: '1.0.0',
-      comment: [],
       pins: [[file, hash]],
+      sizes: { [file]: 42 },
+      provenance: {
+        verification: 'unverified',
+        source: 'https://nodejs.org/dist/v1.0.0/SHASUMS256.txt',
+        retrieved: '2026-12-01T00:00:00Z',
+        shasumsSha256: H('9'),
+        signerFingerprints: [],
+      },
     });
-    expect(() => script.renderPinsBlock([record('f', 'abc')])).toThrow();
-    expect(() => script.renderPinsBlock([record("f'x", H('a'))])).toThrow();
+    expect(() => script.renderPinsBlock([record('f', 'abc')])).toThrow(
+      /malformed pin/,
+    );
+    expect(() => script.renderPinsBlock([record("f'x", H('a'))])).toThrow(
+      /malformed pin/,
+    );
     expect(() =>
       script.renderPinsBlock([{ ...record('f', H('a')), version: '1.0' }]),
     ).toThrow();
@@ -449,17 +461,10 @@ describe('update-node-pins (offline parts)', () => {
         '26.9.0',
         '26.8.1',
       ]);
-      const fresh = records.find(
-        (r: { version: string }) => r.version === '26.9.0',
-      ) as {
-        provenance: { verification: string; signerFingerprints: string[] };
-      };
+      const fresh = records.find((r) => r.version === '26.9.0');
+      ok(fresh, 'expected the newly generated Node pin');
       expect(fresh.provenance.verification).toBe('unverified');
-      expect(
-        records.find((r: { version: string }) => r.version === '26.9.0').sizes[
-          'win-x64/node.exe'
-        ],
-      ).toBe('win-x64/node.exe'.length);
+      expect(fresh.sizes['win-x64/node.exe']).toBe('win-x64/node.exe'.length);
       expect(fresh.provenance.signerFingerprints).toEqual([]);
       // Changed local bytes fail verification and leave the generated file untouched.
       writeFileSync(join(dir, 'win-x64/node.exe'), 'tampered');
