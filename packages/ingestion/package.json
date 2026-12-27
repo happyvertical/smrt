@@ -89,12 +89,12 @@
     "sharp": "catalog:",
     "@happyvertical/smrt-agents": "workspace:*",
     "@happyvertical/smrt-playbooks": "workspace:*",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "@happyvertical/smrt-ui": "workspace:*"
   },
   "devDependencies": {
     "@happyvertical/smrt-vitest": "workspace:*",
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.5",
     "typescript": "6.0.3",
     "vite": "8.1.7",
     "vitest": "4.1.12",
@@ -103,13 +103,13 @@
     "@happyvertical/email": "catalog:",
     "@happyvertical/smrt-users": "workspace:*",
     "@sveltejs/package": "^2.5.8",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "svelte": "^5.57.1",
-    "svelte-check": "^4.7.6",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "@testing-library/svelte": "^5.4.2",
-    "@testing-library/user-event": "^14.6.7",
+    "@testing-library/user-event": "^14.6.15",
     "jsdom": "^29.1.1",
-    "@playwright/test": "^1.63.0"
+    "@playwright/test": "^1.66.1"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

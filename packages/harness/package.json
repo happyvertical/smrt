@@ -32,7 +32,7 @@
   },
   "devDependencies": {
     "@happyvertical/smrt-core": "workspace:*",
-    "@types/node": "24.13.6",
+    "@types/node": "24.19.5",
     "typescript": "6.0.3",
     "vite": "8.1.7",
     "vitest": "4.1.12",
@@ -51,7 +51,7 @@
     "directory": "packages/harness"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "2.15.0",
+    "@agentclientprotocol/sdk": "2.16.1",
     "@happyvertical/smrt-agents": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*"

@@ -246,38 +246,38 @@ minimumReleaseAgeExclude:
   - '@happyvertical/ocr@0.62.1'
 
 catalog:
-  '@aws-sdk/client-sqs': ^3.1136.0
-  '@google-cloud/tasks': ^7.1.1
-  '@happyvertical/accounting': ^0.126.5
-  '@happyvertical/ai': ^0.126.5
-  '@happyvertical/auth': ^0.126.5
-  '@happyvertical/cache': ^0.126.5
-  '@happyvertical/documents': ^0.126.5
-  '@happyvertical/email': ^0.126.5
-  '@happyvertical/encryption': ^0.126.5
-  '@happyvertical/files': ^0.126.5
-  '@happyvertical/geo': ^0.126.5
-  '@happyvertical/images': ^0.126.5
-  '@happyvertical/jobs': ^0.126.5
-  '@happyvertical/payments': ^0.126.5
-  '@happyvertical/json': ^0.126.5
-  '@happyvertical/logger': ^0.126.5
-  '@happyvertical/messages': ^0.126.5
-  '@happyvertical/ocr': ^0.62.1
-  '@happyvertical/pdf': ^0.67.2
-  '@happyvertical/projects': ^0.126.5
-  '@happyvertical/repos': ^0.126.5
-  '@happyvertical/secrets': ^0.126.5
-  '@happyvertical/signatures': ^0.126.5
-  '@happyvertical/speech': ^0.126.5
-  '@happyvertical/spreadsheets': ^0.126.5
-  '@happyvertical/spider': ^1.1.13
-  '@happyvertical/sql': ^0.126.5
-  '@happyvertical/utils': ^0.126.5
-  '@sentry/node': ^10.75.0
+  '@aws-sdk/client-sqs': ^3.1197.0
+  '@google-cloud/tasks': ^7.4.1
+  '@happyvertical/accounting': ^0.126.6
+  '@happyvertical/ai': ^0.126.6
+  '@happyvertical/auth': ^0.126.6
+  '@happyvertical/cache': ^0.126.6
+  '@happyvertical/documents': ^0.126.6
+  '@happyvertical/email': ^0.126.6
+  '@happyvertical/encryption': ^0.126.6
+  '@happyvertical/files': ^0.126.6
+  '@happyvertical/geo': ^0.126.6
+  '@happyvertical/images': ^0.126.6
+  '@happyvertical/jobs': ^0.126.6
+  '@happyvertical/payments': ^0.126.6
+  '@happyvertical/json': ^0.126.6
+  '@happyvertical/logger': ^0.126.6
+  '@happyvertical/messages': ^0.126.6
+  '@happyvertical/ocr': ^0.62.3
+  '@happyvertical/pdf': ^0.67.5
+  '@happyvertical/projects': ^0.126.6
+  '@happyvertical/repos': ^0.126.6
+  '@happyvertical/secrets': ^0.126.6
+  '@happyvertical/signatures': ^0.126.6
+  '@happyvertical/speech': ^0.126.6
+  '@happyvertical/spreadsheets': ^0.126.6
+  '@happyvertical/spider': ^1.1.15
+  '@happyvertical/sql': ^0.126.6
+  '@happyvertical/utils': ^0.126.6
+  '@sentry/node': ^10.78.2
   bull: ^4.16.5
-  bullmq: ^6.3.8
-  sharp: ^0.35.5
+  bullmq: ^6.9.3
+  sharp: ^0.35.6
 
 allowBuilds:
   esbuild: true

@@ -71,17 +71,17 @@
     "@happyvertical/smrt-playground": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
-    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/adapter-static": "^4.0.2",
     "@sveltejs/kit": "3.4.1",
-    "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "svelte": "^5.57.1",
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "svelte": "^5.63.0",
     "tinyglobby": "0.2.17",
-    "tsx": "^4.23.13",
+    "tsx": "^4.23.16",
     "vite": "8.1.7"
   },
   "peerDependencies": {
     "svelte": "^5.57.1",
-    "vite": "^8.1.7"
+    "vite": "8.4.6"
   },
   "peerDependenciesMeta": {
     "svelte": {
@@ -93,8 +93,8 @@
   },
   "devDependencies": {
     "@sveltejs/package": "^2.5.8",
-    "@types/node": "24.13.6",
-    "svelte-check": "^4.7.6",
+    "@types/node": "24.19.5",
+    "svelte-check": "^4.8.2",
     "typescript": "6.0.3",
     "vitest": "4.1.12"
   },

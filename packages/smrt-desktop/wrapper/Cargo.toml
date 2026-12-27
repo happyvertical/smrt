@@ -40,29 +40,29 @@ regex = "1"
 ureq = { version = "3", default-features = false }
 # Per-launch owner-link secret from the OS random source (already in the tree
 # through tauri-utils).
-getrandom = "0.3"
+getrandom = "0.4"
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 # Already locked through Tauri; use the fallible API rather than swallowed errors.
-window-vibrancy = "=0.8.1"
-rfd = { version = "0.17", default-features = false }
+window-vibrancy = "=0.9.0"
+rfd = { version = "0.18", default-features = false }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 base64 = "=0.23.1"
 heck = "=0.5.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
-rustls = { version = "=0.23.48", default-features = false, features = ["ring"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["ring"] }
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 tempfile = "=3.27.0"
 # Already locked through the single-instance plugin; session and login1 inhibitors.
 zbus = "5.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows-version = "=0.1.7"
-windows = { version = "=0.62.2", features = ["Foundation", "UI_ViewManagement", "Win32_Foundation", "Win32_System_Power", "Win32_System_Threading"] }
+windows-version = "=0.101.0"
+windows = { version = "=0.101.0", features = ["Foundation", "UI_ViewManagement", "Win32_Foundation", "Win32_System_Power", "Win32_System_Threading"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSProcessInfo", "NSNotification", "NSOperation", "NSString", "block2"] }
@@ -71,9 +71,9 @@ block2 = "=0.6.2"
 objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWorkspace", "NSAccessibility", "NSColor", "NSColorSpace"] }
 # Share the pinned updater's transport and macOS archive dependencies.
 flate2 = "=1.1.11"
-object = { version = "=0.41.0", default-features = false, features = ["read_core", "macho", "std", "unaligned"] }
-plist = "=1.10.3"
-tar = "=0.4.46"
+object = { version = "=0.41.1", default-features = false, features = ["read_core", "macho", "std", "unaligned"] }
+plist = "=1.11.0"
+tar = "=0.4.47"
 tempfile = "=3.27.0"
 
 [target.'cfg(unix)'.dependencies]
