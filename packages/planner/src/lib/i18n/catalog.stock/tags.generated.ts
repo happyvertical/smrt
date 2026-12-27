@@ -132,7 +132,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'tags.package.description',
       locale: 'en',
       template:
-        'Reusable tagging system with hierarchies, contexts, and multi-language support for SMRT framework',
+        'Reusable tagging system with hierarchies, contexts, and multi-language support for smrt framework',
     },
     {
       key: 'tags.package.label',
@@ -333,7 +333,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'tags.package.description',
       locale: 'es',
       template:
-        'Sistema de etiquetado reutilizable con jerarquías, contextos y compatibilidad con varios idiomas para el framework SMRT',
+        'Sistema de etiquetado reutilizable con jerarquías, contextos y compatibilidad con varios idiomas para el framework smrt',
     },
     {
       key: 'tags.package.label',

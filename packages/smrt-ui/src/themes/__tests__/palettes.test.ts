@@ -46,7 +46,7 @@ const read = (name: string) =>
   readFileSync(join(process.cwd(), 'src/themes/styles', name), 'utf8');
 
 describe('shipped palettes', () => {
-  it('ship blue (default), violet, teal, green, orange and rose', () => {
+  it('ship blue (default), violet, teal, green, orange, rose and charcoal-gold', () => {
     expect(availablePalettes).toEqual([
       'blue',
       'violet',
@@ -54,6 +54,7 @@ describe('shipped palettes', () => {
       'green',
       'orange',
       'rose',
+      'charcoal-gold',
     ]);
     expect(defaultPaletteId).toBe('blue');
     expect(shippedPalettes.map((p) => p.name)).toEqual([
@@ -63,6 +64,7 @@ describe('shipped palettes', () => {
       'Green',
       'Orange',
       'Rose',
+      'Charcoal Gold',
     ]);
   });
 
@@ -92,6 +94,10 @@ describe('shipped palettes', () => {
     expect(palettes.teal.dark.primary).toBe('#4fd1c5');
     expect(palettes.green.dark.primary).toBe('#6fd08c');
     expect(palettes.orange.dark.primary).toBe('#ff9a5c');
+    expect(palettes['charcoal-gold'].light.primary).toBe('#8a5300');
+    expect(palettes['charcoal-gold'].dark.primary).toBe('#f2a817');
+    expect(palettes['charcoal-gold'].light.secondary).toBe('#5e4e41');
+    expect(palettes['charcoal-gold'].dark.secondary).toBe('#b4a497');
   });
 });
 
@@ -196,8 +202,17 @@ describe('no baked hues', () => {
       for (const [scheme, isDark] of SCHEMES) {
         it(`${palette.id} on ${theme.id} ${scheme} leaks no blue-palette colour`, () => {
           const own = new Set(Object.values(palette[scheme]));
+          const roleKeySet = new Set<string>(roleColorKeys);
+          // Neutral surface/outline/ink colours defined by the preset itself
+          // (e.g. smrt's cool-grey onSurfaceVariant/surfaceContainerHighest)
+          // are preset-owned neutrals, not leaked blue-palette role colours.
+          const presetOwned = new Set(
+            Object.entries(theme[scheme])
+              .filter(([key]) => !roleKeySet.has(key))
+              .map(([, value]) => String(value).toLowerCase()),
+          );
           const blue = Object.values(palettes.blue[scheme]).filter(
-            (hex) => !own.has(hex),
+            (hex) => !own.has(hex) && !presetOwned.has(hex),
           );
           const vars = generateThemeVariables(theme, isDark, { palette });
           const text = Object.values(vars).join('\n').toLowerCase();
@@ -284,11 +299,15 @@ describe('registry', () => {
   });
 
   it('lists shipped palettes first with labels', () => {
-    expect(getAllPalettes()).toHaveLength(6);
+    expect(getAllPalettes()).toHaveLength(7);
     expect(getPaletteOptions().slice(0, 2)).toEqual([
       { value: 'blue', label: 'Blue' },
       { value: 'violet', label: 'Violet' },
     ]);
+    expect(getPaletteOptions().at(6)).toEqual({
+      value: 'charcoal-gold',
+      label: 'Charcoal Gold',
+    });
   });
 
   it('registers a custom palette that starts from blue and resolves by id', () => {

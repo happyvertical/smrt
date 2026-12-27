@@ -2288,7 +2288,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.package.description',
       locale: 'en',
       template:
-        'AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the SMRT framework',
+        'AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the smrt framework',
       packageName: '@happyvertical/smrt-support',
     },
     {
@@ -5308,7 +5308,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'support.package.description',
       locale: 'es',
       template:
-        'Casos de soporte centrados en IA: recepción independiente del canal, ciclo de vida, asignación, objetivos de servicio y tiempo de servicio para el framework SMRT',
+        'Casos de soporte centrados en IA: recepción independiente del canal, ciclo de vida, asignación, objetivos de servicio y tiempo de servicio para el framework smrt',
       packageName: '@happyvertical/smrt-support',
     },
     {

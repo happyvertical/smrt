@@ -2158,7 +2158,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const chatgpt = async () => {
     if (options.chatgpt) return options.chatgpt;
     connection ??= createChatGPTPlanConnection({
-      appName: options.title ?? 'SMRT app',
+      appName: options.title ?? 'smrt app',
       credentialsPath: join(
         (await runtime.localRuntime()).paths.root,
         'chatgpt-credentials.json',

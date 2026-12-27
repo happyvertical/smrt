@@ -49,6 +49,9 @@ describe('smrt-prompts generated surfaces', () => {
     });
     await override.save();
 
+    const id = override.id;
+    if (!id) throw new Error('Expected a persisted prompt override ID');
+
     const api = new APIGenerator({ authMiddleware: passThroughAuth }, { db });
     api.registerCollection('promptoverride', overrides);
     const handler = api.generateHandler();
@@ -57,7 +60,7 @@ describe('smrt-prompts generated surfaces', () => {
       new Request('http://localhost/api/v1/promptoverride'),
     );
     const getOverride = await handler(
-      new Request(`http://localhost/api/v1/promptoverride/${override.id}`),
+      new Request(`http://localhost/api/v1/promptoverride/${id}`),
     );
     const createOverride = await handler(
       new Request('http://localhost/api/v1/promptoverride', {
@@ -71,7 +74,7 @@ describe('smrt-prompts generated surfaces', () => {
       }),
     );
     const deleteOverride = await handler(
-      new Request(`http://localhost/api/v1/promptoverride/${override.id}`, {
+      new Request(`http://localhost/api/v1/promptoverride/${id}`, {
         method: 'DELETE',
       }),
     );
@@ -90,7 +93,7 @@ describe('smrt-prompts generated surfaces', () => {
     expect(
       await overrides.getTenantOverride('@test/pkg:Demo#greeting', 'tenant-2'),
     ).toBeNull();
-    expect(await overrides.get(override.id)).not.toBeNull();
+    expect(await overrides.get(id)).not.toBeNull();
 
     const cli = new CLIGenerator({ prompt: false }, { db });
     const overrideCommands = await (cli as any).generateObjectCommands(

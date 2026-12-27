@@ -2,5 +2,5 @@
 export const packageSpanishMessages: Record<string, string> = {
   'fields.package.label': 'Campos',
   'fields.package.description':
-    'Almacén y resolución de políticas de campos por capas (valores predeterminados, niveles de visibilidad y texto de ayuda) para objetos SMRT',
+    'Almacén y resolución de políticas de campos por capas (valores predeterminados, niveles de visibilidad y texto de ayuda) para objetos smrt',
 };

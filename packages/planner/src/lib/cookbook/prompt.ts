@@ -99,7 +99,7 @@ export function buildAgentPrompt(
   const delimiter = heredocDelimiter(json);
   const cli = cliCommand(version);
   const text = [
-    `Create a new s-m-r-t app from the cookbook below. Work in a new, empty directory outside any existing project, run the steps in order, and when you finish report what you ran and what happened, including anything that failed.`,
+    `Create a new smrt app from the cookbook below. Work in a new, empty directory outside any existing project, run the steps in order, and when you finish report what you ran and what happened, including anything that failed.`,
     '',
     `1. Prerequisites: ${NODE_REQUIREMENT} (\`node --version\`), git, and ${PNPM_REQUIREMENT} or newer (\`npm install -g pnpm\` if missing).`,
     '',

@@ -14,6 +14,14 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   command without `approved: true`; `callAppTool` does the same for
   `<model>_delete`, and `rest` for `DELETE`. Approval carries reviewed mutation counts: the plan is recomputed inside the
   execute queue and growing load/extract/merge, calculation, field-removal or type-conversion counts require a fresh decision before writes.
+- **SQLite on Windows ARM64.** The engine opens the same `app.db` through
+  the SQL SDK's secure built-in SQLite driver. App Runtime prepares private
+  NTFS directories and checks their ACLs, database files and SQLite sidecars.
+  The rule applies to live, draft, rehearsal, report and portable-restore
+  connections, and to snapshot and backup copies. Windows x64 uses LibSQL.
+  Android uses built-in SQLite with its existing app-private root. The worker
+  inherits only the Runtime custody allowlist for Windows OS inputs, matched
+  case-insensitively.
 - **Queue.** Work inside the change queue must call `callApp`, never `onApp`
   (which awaits the queue): the old `clean_up` deadlock.
 - **Migrations** (`app-runtime.ts`) run in one transaction in the new worker,

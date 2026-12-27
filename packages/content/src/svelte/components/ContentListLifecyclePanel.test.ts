@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 
 import type { DataSurfaceActionResult } from '@happyvertical/smrt-ui/data';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContentListLifecycleBinding } from '../content-list-lifecycle.js';
+import type {
+  ContentListLifecycleBinding,
+  ContentListLifecycleClient,
+} from '../content-list-lifecycle.js';
 import BindingHarness from './__tests__/content-list-lifecycle-binding-harness.svelte';
 import ContentListLifecyclePanel from './ContentListLifecyclePanel.svelte';
 
@@ -49,7 +52,9 @@ function button(target: HTMLElement, name: string): HTMLButtonElement {
   return found;
 }
 
-function renderPanel(overrides: Record<string, unknown> = {}) {
+function renderPanel(
+  overrides: Partial<ComponentProps<typeof ContentListLifecyclePanel>> = {},
+) {
   const preview = vi.fn(async () => lifecycleResult('preview'));
   const apply = vi.fn(async () => lifecycleResult('apply'));
   const oncomplete = vi.fn();
@@ -65,7 +70,12 @@ function renderPanel(overrides: Record<string, unknown> = {}) {
         },
         mode: 'trash',
         selectedRowIds: ['article-1', 'document-2'],
-        query: { version: 1, page: { limit: 20, offset: 0 } },
+        query: {
+          version: 1,
+          requestId: 'trash-query',
+          mode: 'rows',
+          page: { kind: 'offset', limit: 20, offset: 0 },
+        },
         queryFingerprint: 'server-query-fingerprint',
         exactMatchingCount: 2,
         viewKey: 'trash-query',
@@ -122,15 +132,17 @@ describe('ContentListLifecyclePanel', () => {
           resolveFirst = resolve;
         }),
     );
-    const secondPreview = vi.fn(async () => ({
-      ...lifecycleResult('preview'),
-      actionId: 'move-to-trash' as const,
-      identity: secondIdentity,
-    }));
+    const secondPreview = vi.fn<ContentListLifecycleClient['preview']>(
+      async () => ({
+        ...lifecycleResult('preview'),
+        actionId: 'move-to-trash' as const,
+        identity: secondIdentity,
+      }),
+    );
     const { target, setBinding } = renderBindingHarness({
       client: {
         preview: firstPreview,
-        apply: vi.fn(async () => ({ ok: true })),
+        apply: vi.fn(async (request) => ({ ...request, ok: true })),
       },
       identity: firstIdentity,
       revision: 1,
@@ -141,7 +153,7 @@ describe('ContentListLifecyclePanel', () => {
     setBinding({
       client: {
         preview: secondPreview,
-        apply: vi.fn(async () => ({ ok: true })),
+        apply: vi.fn(async (request) => ({ ...request, ok: true })),
       },
       identity: secondIdentity,
       revision: 2,
@@ -311,7 +323,7 @@ describe('ContentListLifecyclePanel', () => {
 
   it('keeps ambiguous applies open until their exact replay completes', async () => {
     const apply = vi
-      .fn<() => Promise<DataSurfaceActionResult>>()
+      .fn<ContentListLifecycleClient['apply']>()
       .mockRejectedValueOnce(new Error('response lost'))
       .mockResolvedValueOnce(lifecycleResult('apply'));
     const { target, oncomplete } = renderPanel({

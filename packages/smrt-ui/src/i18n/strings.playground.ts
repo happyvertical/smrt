@@ -267,7 +267,7 @@ export const P = defineMessages({
   'ui.playground.sort_sorting': 'Sort: {sorting}',
   'ui.playground.ui_foundation': 'UI Foundation',
   'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme':
-    'Provider-free controls and data primitives rendered in the active s-m-r-t theme.',
+    'Provider-free controls and data primitives rendered in the active smrt theme.',
   'ui.playground.permission_picker': 'Permission Picker',
   'ui.playground.grouped_searchable_native_form_permission_grants_with_retained_server_retry_selections':
     'Grouped, searchable native-form permission grants with retained server retry selections.',

@@ -13,6 +13,7 @@
  * minor units — which is why the lint treats the two vocabularies separately.
  */
 
+import assert from 'node:assert/strict';
 import {
   createIsolatedTestDbFromManifest,
   type IsolatedTestDbResult,
@@ -96,6 +97,7 @@ describePostgres('facts confidence columns on PostgreSQL (#2361)', () => {
       confidence: 0.82,
     });
 
+    assert(typeof record.id === 'string');
     expect((await evidence.get(record.id))?.confidence).toBeCloseTo(0.82, 6);
     expect((await facts.get(fact.id as string))?.confidence).toBeCloseTo(
       0.91,
@@ -116,6 +118,7 @@ describePostgres('facts confidence columns on PostgreSQL (#2361)', () => {
       credibility: 0.73,
     });
 
+    assert(typeof source.id === 'string');
     expect((await sources.get(source.id))?.credibility).toBeCloseTo(0.73, 6);
   });
 });

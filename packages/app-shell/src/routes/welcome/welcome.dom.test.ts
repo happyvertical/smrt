@@ -652,6 +652,7 @@ it('the colour row picks a palette (Continue stays) and is off for the happyvert
     'green',
     'orange',
     'rose',
+    'charcoal-gold',
   ]);
   expect(
     [...document.querySelectorAll('label')].some(

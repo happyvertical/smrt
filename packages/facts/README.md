@@ -105,6 +105,21 @@ const briefing = await facts.getEntityBriefing('Place', placeId);
 | `FactContentCollection` | Fact-to-content relationships |
 | `FactTagCollection` | Fact tag management |
 
+The Facts collections accept serialized JSON or a record as `metadata` in
+`create()`. Use the exported `FactCreateInput<Fact>` type to build a payload
+separately from the call. Like the base collection input, it also accepts
+dynamic field keys.
+
+```typescript
+const fact = await facts.create({
+  textRefined: 'A new fact',
+  metadata: { origin: 'import' },
+});
+
+fact.metadata; // Stored JSON string
+fact.getMetadata(); // Parsed object
+```
+
 ### Functions
 
 | Export | Description |

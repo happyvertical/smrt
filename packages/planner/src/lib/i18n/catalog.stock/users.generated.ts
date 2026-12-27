@@ -3005,7 +3005,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.package.description',
       locale: 'en',
       template:
-        'Multi-tenant user management for the SMRT framework - users, tenants, roles, permissions, groups',
+        'Multi-tenant user management for the smrt framework - users, tenants, roles, permissions, groups',
       packageName: '@happyvertical/smrt-users',
     },
     {
@@ -6263,7 +6263,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.package.description',
       locale: 'es',
       template:
-        'Gestión de usuarios con múltiples organizaciones para el framework SMRT: usuarios, organizaciones, roles, permisos y grupos',
+        'Gestión de usuarios con múltiples organizaciones para el framework smrt: usuarios, organizaciones, roles, permisos y grupos',
       packageName: '@happyvertical/smrt-users',
     },
     {

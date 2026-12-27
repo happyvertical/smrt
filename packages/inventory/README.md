@@ -319,7 +319,11 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts`.
+Quantity displays retain the complete finite JavaScript Number precision with
+locale grouping. Threshold predicates use the original quantities.
 
 
 ## Posting dated receipts and corrections

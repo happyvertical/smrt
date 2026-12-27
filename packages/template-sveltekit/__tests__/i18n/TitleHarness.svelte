@@ -18,5 +18,5 @@ const data = $derived({
 <section data-test="template-setup"><TemplateSetup data={{...setup,productName:null}} form={null} /></section>
 <section data-test="branded-template-setup"><TemplateSetup data={{...setup,productName:"Tricia"}} form={null} /></section>
 <section data-test="template-layout"><TemplateLayout {data}>{#snippet children()}<p>Host content</p>{/snippet}</TemplateLayout></section>
-<section data-test="literal-setup"><OwnerSetupForm data={setup} title="s-m-r-t app" /></section>
-<section data-test="literal-layout"><AppShell i18n={snapshot} title="s-m-r-t app" config={{left:{initial:'expanded'}}}>{#snippet children()}<p>Host content</p>{/snippet}</AppShell></section>
+<section data-test="literal-setup"><OwnerSetupForm data={setup} title="smrt app" /></section>
+<section data-test="literal-layout"><AppShell i18n={snapshot} title="smrt app" config={{left:{initial:'expanded'}}}>{#snippet children()}<p>Host content</p>{/snippet}</AppShell></section>

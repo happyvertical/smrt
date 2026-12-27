@@ -2,5 +2,5 @@
 export const packageSpanishMessages: Record<string, string> = {
   'reports.package.label': 'Informes',
   'reports.package.description':
-    'Modelos de informes agregados materializados para SMRT',
+    'Modelos de informes agregados materializados para smrt',
 };

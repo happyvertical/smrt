@@ -1,5 +1,5 @@
 export const spanishMessages = {
-  'playground.host.title': 'Entorno de pruebas s-m-r-t',
+  'playground.host.title': 'Entorno de pruebas smrt',
   'playground.host.subtitle':
     'Vistas previas de paquetes compartidos con ajustes de la aplicación',
   'playground.host.find': 'Buscar un componente',

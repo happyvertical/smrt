@@ -60,6 +60,13 @@ node packages/smrt-desktop/wrapper/scripts/build-desktop-app.mjs --app tricia \
 `--measure` starts the bundle on an empty data directory (the app creates its
 own schema, the health route must answer 2xx).
 
+Tricia opens its app database with LibSQL on macOS ARM64, Linux x64 (glibc),
+and Windows x64. The product configuration requires the corresponding
+`@libsql/darwin-arm64`, `@libsql/linux-x64-gnu`, or `@libsql/win32-x64-msvc`
+addon in the bundle. A missing binding fails the bundle with the package name
+and target triple. Windows ARM64 opens the app database with Node's built-in
+SQLite driver.
+
 ## Run it
 
 ```sh

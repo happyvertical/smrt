@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-planner",
-  "version": "0.80.11",
+  "version": "0.80.13",
   "type": "module",
   "description": "The smrt planner as a mountable Svelte component with a typed command set and plan snapshot.",
   "license": "MIT",
@@ -110,7 +110,6 @@
     "@happyvertical/smrt-facts": "workspace:*",
     "@happyvertical/smrt-features": "workspace:*",
     "@happyvertical/smrt-fields": "workspace:*",
-    "@happyvertical/smrt-gnode": "workspace:*",
     "@happyvertical/smrt-human-resources": "workspace:*",
     "@happyvertical/smrt-images": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",

@@ -9,7 +9,7 @@ import ContentList from './ContentList.svelte';
 
 const mounted: Array<ReturnType<typeof mount>> = [];
 const identity = { surfaceId: 'content-list', kind: 'table' as const };
-const contents: ContentData[] = [
+const contents = [
   {
     id: 'article-1',
     type: 'article',
@@ -23,7 +23,7 @@ const contents: ContentData[] = [
     status: 'deleted',
   },
   { id: 'mirror-3', type: 'mirror', title: 'Active mirror', status: 'draft' },
-];
+] satisfies ContentData[];
 
 function result(phase: 'preview' | 'apply'): DataSurfaceActionResult {
   return {
@@ -121,6 +121,9 @@ describe('ContentList trash lifecycle integration', () => {
         target,
         props: {
           lifecycleMode: 'trash',
+          onEdit: vi.fn(),
+          onDelete: vi.fn(),
+          onAdd: vi.fn(),
           lifecycle: {
             client: {
               preview: vi.fn(async () => result('preview')),
@@ -149,7 +152,13 @@ describe('ContentList trash lifecycle integration', () => {
     mounted.push(
       mount(ContentList, {
         target,
-        props: { contents, lifecycleMode: 'trash', onDelete },
+        props: {
+          contents,
+          lifecycleMode: 'trash',
+          onEdit: vi.fn(),
+          onDelete,
+          onAdd: vi.fn(),
+        },
       }),
     );
     flushSync();
@@ -212,6 +221,9 @@ describe('ContentList trash lifecycle integration', () => {
         props: {
           contents: [contents[0]],
           lifecycleMode: 'trash',
+          onEdit: vi.fn(),
+          onDelete: vi.fn(),
+          onAdd: vi.fn(),
           lifecycle: {
             client: {
               preview: async () => ({
@@ -256,6 +268,9 @@ describe('ContentList trash lifecycle integration', () => {
         target,
         props: {
           lifecycleMode: 'trash',
+          onEdit: vi.fn(),
+          onDelete: vi.fn(),
+          onAdd: vi.fn(),
           lifecycle: {
             client: {
               preview: async () => result('preview'),

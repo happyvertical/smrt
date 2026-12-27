@@ -19,26 +19,26 @@ it('updates the three actual stock setup/layout titles while preserving equal-lo
   try {
     await tick();
     for (const part of ['app-setup', 'template-setup', 'template-layout']) {
-      expect(target.querySelector(`[data-test="${part}"]`)?.textContent).toContain('s-m-r-t app');
+      expect(target.querySelector(`[data-test="${part}"]`)?.textContent).toContain('smrt app');
     }
     store.snapshot = { locale: 'es', messages: messages('es') };
     await tick();
     for (const part of ['app-setup', 'template-setup', 'template-layout']) {
-      expect(target.querySelector(`[data-test="${part}"]`)?.textContent).toContain('Aplicación s-m-r-t');
+      expect(target.querySelector(`[data-test="${part}"]`)?.textContent).toContain('Aplicación smrt');
     }
     const branded = target.querySelector('[data-test="branded-template-setup"]');
     expect(branded?.textContent).toContain('Tricia');
-    expect(branded?.textContent).not.toContain('Aplicación s-m-r-t');
+    expect(branded?.textContent).not.toContain('Aplicación smrt');
     for (const part of ['literal-setup', 'literal-layout']) {
       const text = target.querySelector(`[data-test="${part}"]`)?.textContent;
-      expect(text).toContain('s-m-r-t app');
-      expect(text).not.toContain('Aplicación s-m-r-t');
+      expect(text).toContain('smrt app');
+      expect(text).not.toContain('Aplicación smrt');
     }
     store.snapshot = { locale: 'en', messages: messages('en') };
     await tick();
-    expect(target.querySelector('[data-test="template-layout"]')?.textContent).toContain('s-m-r-t app');
+    expect(target.querySelector('[data-test="template-layout"]')?.textContent).toContain('smrt app');
     expect(branded?.textContent).toContain('Tricia');
-    expect(branded?.textContent).not.toContain('s-m-r-t app');
+    expect(branded?.textContent).not.toContain('smrt app');
   } finally {
     await unmount(instance);
     target.remove();
@@ -48,5 +48,5 @@ it('updates the three actual stock setup/layout titles while preserving equal-lo
 
 it('ships matching raw copied starter keys with the exact Spanish application title', () => {
   expect(Object.keys(spanish).sort()).toEqual(Object.keys(english).sort());
-  expect(spanish['template_sveltekit.brand.application_title']).toBe('Aplicación s-m-r-t');
+  expect(spanish['template_sveltekit.brand.application_title']).toBe('Aplicación smrt');
 });

@@ -13,6 +13,7 @@ import { isTransactionHandle } from '@happyvertical/sql/query';
 import { MoneyValidationError } from './money.js';
 import {
   CommerceDraftOperationConflictError,
+  type CommerceMarketDraftChangeInput,
   type CommerceMarketDraftInput,
   type CommerceOrderActionInput,
   type CommercePurchaseDraftInput,
@@ -28,11 +29,14 @@ import {
   acceptWarehouseSale,
   type CommerceRecipeStockBinding,
   type CommerceRecipeStockScope,
+  cancelMarketDraftOrder,
+  changeMarketDraftOrder,
   createMarketDraftOrder,
   createStockedDraftPurchaseOrder,
   issueStockedPurchaseOrder,
   postMarketSale,
   receiveStockedPurchaseLine,
+  reverseMarketSale,
   shipWarehouseFulfillment,
 } from './order-stock-recipes.js';
 
@@ -43,6 +47,9 @@ export type CommerceStockRecipeId =
 
 type OperationName =
   | 'createDraftOrder'
+  | 'changeDraftOrder'
+  | 'cancelDraftOrder'
+  | 'reverseMarketSale'
   | 'createDraftPurchaseOrder'
   | 'postMarketSale'
   | 'acceptWarehouseSale'
@@ -122,9 +129,29 @@ const operationsByRecipe: Record<
     ),
     operation(
       'commerce-market-stock',
+      'changeDraftOrder',
+      'change-draft-order',
+      'Correct a draft sale. Give its full new content: lines left out are removed.',
+      { contractId: id, customerId: id },
+      draft,
+    ),
+    operation(
+      'commerce-market-stock',
+      'cancelDraftOrder',
+      'cancel-draft-order',
+      'Cancel a draft sale that has not been posted.',
+    ),
+    operation(
+      'commerce-market-stock',
       'postMarketSale',
       'post-market-sale',
       'Post a market sale and issue available stock.',
+    ),
+    operation(
+      'commerce-market-stock',
+      'reverseMarketSale',
+      'reverse-market-sale',
+      'Undo a posted sale: cancel it and put its stock back.',
     ),
   ],
   'commerce.warehouse-stock': [
@@ -267,6 +294,33 @@ export function commerceStockRecipeSurface(
                         principal,
                         binding,
                         input as unknown as CommerceMarketDraftInput,
+                      )),
+                    };
+                  case 'changeDraftOrder':
+                    return {
+                      ...(await changeMarketDraftOrder(
+                        scope,
+                        principal,
+                        binding,
+                        input as unknown as CommerceMarketDraftChangeInput,
+                      )),
+                    };
+                  case 'cancelDraftOrder':
+                    return {
+                      ...(await cancelMarketDraftOrder(
+                        scope,
+                        principal,
+                        binding,
+                        orderInput,
+                      )),
+                    };
+                  case 'reverseMarketSale':
+                    return {
+                      ...(await reverseMarketSale(
+                        scope,
+                        principal,
+                        binding,
+                        orderInput,
                       )),
                     };
                   case 'createDraftPurchaseOrder':

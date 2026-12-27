@@ -1,10 +1,11 @@
 import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
-import { mount, tick, unmount } from 'svelte';
+import { type ComponentProps, mount, tick, unmount } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   languageFillCatalog,
   languageFillEnglish,
 } from '../../fill-catalog.js';
+import type { LanguageFillSelection } from '../../language-fill.js';
 import Harness from './LanguageFillPanel.test.svelte';
 
 let component: ReturnType<typeof mount>;
@@ -25,7 +26,7 @@ const props = () => ({
   keys: ['test.greeting'],
   scopeLabel: 'Tenant A',
   onPreview: vi.fn(async () => ({ eligibleCount: 1 })),
-  onEnqueue: vi.fn(async () => ({
+  onEnqueue: vi.fn(async (_selection: LanguageFillSelection) => ({
     jobs: [{ id: 'job-1', key: 'test.greeting', status: 'enqueued' }],
     errors: [],
   })),
@@ -120,13 +121,17 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
-for (const [name, patch] of [
+const contextChanges: [
+  string,
+  Partial<ComponentProps<typeof Harness>['panel']>,
+][] = [
   ['locale', { locale: 'fr' }],
   ['selected keys', { keys: ['test.other'] }],
   ['scope', { scopeLabel: 'Tenant B' }],
   ['search', { search: 'different' }],
   ['package', { packageName: 'other-package' }],
-] as const) {
+];
+for (const [name, patch] of contextChanges) {
   it(`discards a pending preview after the ${name} changes`, async () => {
     const pending = deferred<{ eligibleCount: number }>();
     const panel = props();

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-inventory",
-  "version": "0.80.11",
-  "description": "Multi-location stock tracking for the SMRT framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services",
+  "version": "0.80.13",
+  "description": "Multi-location stock tracking for the smrt framework — Sku, InventoryLocation, StockLevel, StockMovement, lot and serial tracking, and stock-mutation and lot services",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -38,7 +38,7 @@
     "clean": "rm -rf dist",
     "dev": "vite dev",
     "prepack": "node ../../scripts/prepack-package.js",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.localization.config.ts && vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."

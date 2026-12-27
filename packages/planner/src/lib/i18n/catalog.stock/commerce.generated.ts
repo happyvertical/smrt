@@ -8610,7 +8610,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.package.description',
       locale: 'en',
       template:
-        'Commerce models for the SMRT framework - contracts, fulfillments, payments',
+        'Commerce models for the smrt framework - contracts, fulfillments, payments',
     },
     {
       key: 'commerce.package.label',
@@ -18913,7 +18913,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.package.description',
       locale: 'es',
       template:
-        'Modelos comerciales para el framework SMRT: contratos, entregas y pagos',
+        'Modelos comerciales para el framework smrt: contratos, entregas y pagos',
     },
     {
       key: 'commerce.package.label',

@@ -63,6 +63,14 @@ describe('accepted publication regressions', () => {
   });
   it('release producer detects and updates the optional dependency map', () => {
     const p = root();
+    cpSync(resolve('../../node_modules/yaml'), join(p, 'node_modules/yaml'), {
+      recursive: true,
+      dereference: true,
+    });
+    writeFileSync(
+      join(p, 'pnpm-workspace.yaml'),
+      "catalog:\n  '@happyvertical/sql': ^0.126.5\n",
+    );
     mkdirSync(join(p, 'scripts'));
     mkdirSync(join(p, 'packages/core'), { recursive: true });
     mkdirSync(join(p, 'packages/template-sveltekit/template'), {
@@ -97,7 +105,7 @@ describe('accepted publication regressions', () => {
         [join(p, 'scripts/sync-template-versions.mjs'), '--check'],
         { stdio: 'pipe' },
       ),
-    ).toThrow();
+    ).toThrow(/package\.dependencies\.json: @happyvertical\/smrt-app-mcp/);
     execFileSync(process.execPath, [
       join(p, 'scripts/sync-template-versions.mjs'),
     ]);

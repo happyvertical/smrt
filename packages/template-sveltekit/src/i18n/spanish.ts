@@ -17,7 +17,7 @@ export const spanishMessages = {
   'template_sveltekit.workflow.note.done': 'Este trabajo está terminado.',
   'template_sveltekit.workflow.note.needs_information':
     'No se ha realizado ningún cambio. Necesito un poco más de información.',
-  'template_sveltekit.brand.application_title': 'Aplicación s-m-r-t',
+  'template_sveltekit.brand.application_title': 'Aplicación smrt',
   'template_sveltekit.layout.my_app': 'Mi aplicación',
   'template_sveltekit.layout.could_not_save_your_layout_preferences':
     'No se han podido guardar tus preferencias de diseño.',
@@ -88,10 +88,10 @@ export const spanishMessages = {
     'Cargando los contribuyentes del importe seleccionado.',
   'template_sveltekit.page.loading_report_details':
     'Cargando detalles del informe',
-  'template_sveltekit.page.settings_smrt_app': 'Configuración · s-m-r-t app',
+  'template_sveltekit.page.settings_smrt_app': 'Configuración · smrt app',
   'template_sveltekit.page.prompts': 'Instrucciones',
   'template_sveltekit.page.prompts_settings_smrt_app':
-    'Instrucciones · Configuración · s-m-r-t app',
+    'Instrucciones · Configuración · smrt app',
   'template_sveltekit.page.set_up_your_local_application':
     'Configura tu aplicación local',
   'cookbook.fresh.title': '¿Qué te gustaría crear?',

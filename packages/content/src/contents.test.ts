@@ -1,7 +1,7 @@
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { syncSchema } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { Contents } from './contents';
 import {
   ContentGovernanceAssignmentCollection,
@@ -164,10 +164,7 @@ describe('Contents', () => {
 
   beforeEach(async () => {
     db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
-    contents = await Contents.create({
-      tenantId: 'test-tenant',
-      db,
-    });
+    contents = await Contents.create({ db });
     await syncSchema({ db, schema: CONTENT_REFERENCES_SCHEMA });
     await syncSchema({ db, schema: CONTENT_VERSIONS_SCHEMA });
     await syncSchema({ db, schema: CONTENT_REVIEWS_SCHEMA });
@@ -190,6 +187,7 @@ describe('Contents', () => {
       tenantId: 'test-tenant',
     } as any);
 
+    assert(typeof created.slug === 'string');
     const result = await contents.getBySlug({
       slug: created.slug,
       status: 'published',
@@ -300,6 +298,7 @@ describe('Contents', () => {
 
   it('scopes governance definitions to global and selected tenant rows', async () => {
     const policies = await ContentGovernancePolicyCollection.create({ db });
+    const profiles = await ContentGovernanceProfileCollection.create({ db });
     for (const input of [
       {
         key: 'global-policy',

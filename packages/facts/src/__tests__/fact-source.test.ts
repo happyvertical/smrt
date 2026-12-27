@@ -2,6 +2,7 @@
  * FactSource model tests - CRUD, getForFact, countForFact, credibility
  */
 
+import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -179,7 +180,8 @@ describe('FactSource', () => {
       await source.save();
 
       const loaded = await sources.get({ id: source.id });
-      const meta = loaded?.getMetadata();
+      assert(loaded);
+      const meta = loaded.getMetadata();
       expect(meta.endpoint).toBe('/data');
       expect(meta.responseCode).toBe(200);
     });

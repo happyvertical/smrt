@@ -50,7 +50,12 @@ describe('theme palette', () => {
       'green',
       'orange',
       'rose',
+      'charcoal-gold',
     ]);
+    expect(parseTheme({ preset: 'glass', palette: 'charcoal-gold' })).toEqual({
+      ok: true,
+      theme: { preset: 'glass', palette: 'charcoal-gold' },
+    });
     expect(parseTheme({ preset: 'glass', palette: 'teal' })).toEqual({
       ok: true,
       theme: { preset: 'glass', palette: 'teal' },
