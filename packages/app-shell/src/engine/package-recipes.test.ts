@@ -356,7 +356,7 @@ describe.skipIf(packed)('an app with a package turned on', () => {
     expect(Number((await level(skuId))?.qty)).toBe(8);
   });
 
-  it('names the signed-in user who ran an operation, once, and only when it wrote', async () => {
+  it('names the signed-in user whose request ran, once for each user, and nobody for a refused one', async () => {
     const receive = ['inventory.stock.receive'];
     const input = { operationId: randomUUID(), skuId, locationId, qty: 1 };
     const post = (
@@ -927,6 +927,35 @@ describe.skipIf(packed)('an app with simple products', () => {
         { skuId: made.skuId, locationId: location.id },
       ]);
       expect(Number((await host.list(owner(), 'StockLevel'))[0].qty)).toBe(3);
+
+      // The recipe's other operations run the same way, with no code here
+      // that knows them: correct the name, hide it, show it again.
+      expect(
+        (await host.packageOperations(owner()))
+          .filter((o) => o.recipe === 'products.simple')
+          .map((o) => o.name)
+          .sort(),
+      ).toEqual([
+        'correctStockProduct',
+        'hideStockProduct',
+        'setupStockProduct',
+        'showStockProduct',
+      ]);
+      const product = (operation: string, input: Record<string, unknown>) =>
+        host.packageOperation(owner(), 'products.simple', operation, {
+          operationId: randomUUID(),
+          skuId: made.skuId,
+          ...input,
+        });
+      await product('correctStockProduct', { name: 'Mug, large' });
+      expect(await host.list(owner(), 'Product')).toMatchObject([
+        { id: made.productId, name: 'Mug, large' },
+      ]);
+      await product('hideStockProduct', {});
+      await product('showStockProduct', {});
+      expect(await host.list(owner(), 'Product')).toMatchObject([
+        { id: made.productId, name: 'Mug, large' },
+      ]);
 
       // Someone without the operation's permission is refused.
       await expect(

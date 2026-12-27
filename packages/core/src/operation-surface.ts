@@ -33,9 +33,11 @@ export interface HostOperationDefinition<Name extends string = string> {
   permission: string;
   effect: 'read' | 'write' | 'destructive';
   /**
-   * The same request again changes nothing more. Such an operation takes its
-   * replay key as a string `operationId` in its input: a host that keeps a
-   * record of the operations it ran reads the key there.
+   * The same request again changes nothing more. Where such an operation
+   * tells one request from the next by a key (a posting, a set-up), the key
+   * is a string `operationId` in its input, and a host that keeps a record
+   * of the operations it ran reads it there. One that is idempotent by
+   * nature (setting a value) has none.
    */
   idempotent: boolean;
   /** The operation talks to a service outside the application. */

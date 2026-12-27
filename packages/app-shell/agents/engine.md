@@ -172,8 +172,9 @@ for that package.
   the time as ISO text. It is written on the operation's own `tx` after the
   package answered: a refused operation, or one the row caps take back,
   leaves none. The replay key is the string `operationId` in the input of an
-  operation its package marks `idempotent` (core's `HostOperationDefinition`
-  says so); the same user sending it to the same operation again adds no row
+  operation its package marks `idempotent`, where it has one (core's
+  `HostOperationDefinition` says so; an operation idempotent by nature, like
+  setting a value, has none); the same user sending it to the same operation again adds no row
   (unique index on recipe, operation, key and user, `ON CONFLICT DO
   NOTHING`), a request without one is a row each time. A row says "this
   user's request ran", not "this request wrote": whether it was a replay is
@@ -188,7 +189,10 @@ for that package.
   no statement (`runtime-rls.postgres.test.ts` boots a role-bound app whose
   tables an earlier login made). The unique index is a statement of its own,
   so a table an import had to build from column descriptors gets it at the
-  next boot. It is the app's data: it travels in
+  next boot of an app with a package on, when that boot owns the table (on
+  SQLite always; on a PostgreSQL server once the shell's provisioning has
+  given the app's tables to its owner role; not tested). It is the app's
+  data: it travels in
   a backup like any table (its tenant column follows "A backup never names
   the app's tenant"), is not counted by the row caps, has no screen and no
   worker operation, and grants nothing. Tests read it from a backup.
