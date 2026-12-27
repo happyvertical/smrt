@@ -305,7 +305,7 @@ interface SmrterCanaryMonitorLike {
   }>;
 }
 
-interface SmrterServerModuleLike {
+export interface SmrterServerModuleLike {
   DailyLogService: {
     create(options: {
       db: DatabaseInterface;
@@ -345,7 +345,27 @@ interface SmrterServerModuleLike {
   ): unknown;
 }
 
+let smrterServerLoaderOverride:
+  | (() => SmrterServerModuleLike | Promise<SmrterServerModuleLike>)
+  | undefined;
+
+/**
+ * Override the dynamic `@happyvertical/smrter/server` loader (used by CLI unit
+ * tests so `@happyvertical/smrt-cli` tests remain independent of
+ * `@happyvertical/smrter` build artifacts).
+ */
+export function setSmrterServerModuleLoader(
+  loader:
+    | (() => SmrterServerModuleLike | Promise<SmrterServerModuleLike>)
+    | undefined,
+): void {
+  smrterServerLoaderOverride = loader;
+}
+
 async function loadSmrterServerModule(): Promise<SmrterServerModuleLike> {
+  if (smrterServerLoaderOverride) {
+    return await smrterServerLoaderOverride();
+  }
   const specifier = '@happyvertical/smrter/server';
   const cwdPkg = join(process.cwd(), 'package.json');
   if (existsSync(cwdPkg)) {

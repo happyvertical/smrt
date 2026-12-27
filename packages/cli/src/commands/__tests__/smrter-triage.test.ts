@@ -1,55 +1,187 @@
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { ensureSystemTables } from '@happyvertical/smrt-core';
-import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { smrterCommands } from '../smrter.js';
+import {
+  type SmrterServerModuleLike,
+  setSmrterServerModuleLoader,
+  smrterCommands,
+} from '../smrter.js';
 
 describe('smrt smrter triage CLI command (#6563)', () => {
   let db: DatabaseInterface;
 
-  beforeEach(async () => {
-    await import(
-      pathToFileURL(
-        join(import.meta.dirname, '../../../../smrter/dist/server.js'),
-      ).href
-    );
-    db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
-    await ensureSystemTables(db);
+  beforeEach(() => {
+    db = { query: vi.fn() } as unknown as DatabaseInterface;
+    const items = new Map<
+      string,
+      {
+        id: string;
+        tenantId: string | null;
+        fingerprint: string;
+        scope: string;
+        projectId: string;
+        category: 'bug' | 'instruction' | 'tier-drift' | 'model-gap';
+        rung: number;
+        packageOrClass: string;
+        promptKey: string;
+        failureCode: string;
+        status: 'open' | 'dismissed' | 'snoozed';
+        occurrences: number;
+        windowRate: number;
+        baselineRate: number;
+        snoozedUntil: string | null;
+        summary: string;
+      }
+    >();
+
+    const stubServer: SmrterServerModuleLike = {
+      DailyLogService: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      TriageService: {
+        async create() {
+          return {
+            async runTriagePass(input) {
+              const mode =
+                input.tenantId === null ? 'smrt-internals' : 'project';
+              const projectId =
+                mode === 'smrt-internals'
+                  ? 'smrt-internals'
+                  : (input.projectId ?? '');
+              const scope =
+                mode === 'smrt-internals'
+                  ? 'smrt-internals'
+                  : projectId
+                    ? `project:${projectId}`
+                    : `tenant:${input.tenantId}`;
+              const fp = `fp-${scope}-missing-cap`;
+              if (mode === 'project' && !items.has(fp)) {
+                items.set(fp, {
+                  id: 'triage-1',
+                  tenantId: input.tenantId,
+                  fingerprint: fp,
+                  scope,
+                  projectId,
+                  category: 'bug',
+                  rung: 1,
+                  packageOrClass: '@happyvertical/smrt-projects:WorkItem',
+                  promptKey: 'smrt.cli.prompt',
+                  failureCode: 'missing-capability',
+                  status: 'open',
+                  occurrences: 1,
+                  windowRate: 1,
+                  baselineRate: 1,
+                  snoozedUntil: null,
+                  summary:
+                    '[bug] missing-capability on @happyvertical/smrt-projects:WorkItem',
+                });
+              }
+              return {
+                mode,
+                scope,
+                windowKey: input.windowKey ?? '2026-12-27',
+                createdCount: mode === 'project' ? 1 : 0,
+                updatedCount: 0,
+                reopenedCount: 0,
+                suppressedCount: 0,
+                issuesFiledCount: mode === 'project' ? 1 : 0,
+                proposalsCreatedCount: 0,
+              };
+            },
+            async listItems(tenantId, options = {}) {
+              return [...items.values()].filter((item) => {
+                if (item.tenantId !== tenantId) return false;
+                if (options.projectId && item.projectId !== options.projectId) {
+                  return false;
+                }
+                if (
+                  options.status &&
+                  options.status !== 'all' &&
+                  item.status !== options.status
+                ) {
+                  return false;
+                }
+                return true;
+              });
+            },
+            async snoozeItem(tenantId, idOrFingerprint, snoozedUntil) {
+              const found = [...items.values()].find(
+                (i) =>
+                  i.tenantId === tenantId &&
+                  (i.fingerprint === idOrFingerprint ||
+                    i.id === idOrFingerprint),
+              );
+              if (!found) return null;
+              found.status = 'snoozed';
+              found.snoozedUntil =
+                snoozedUntil instanceof Date
+                  ? snoozedUntil.toISOString()
+                  : String(snoozedUntil);
+              return found;
+            },
+            async dismissItem(tenantId, idOrFingerprint) {
+              const found = [...items.values()].find(
+                (i) =>
+                  i.tenantId === tenantId &&
+                  (i.fingerprint === idOrFingerprint ||
+                    i.id === idOrFingerprint),
+              );
+              if (!found) return null;
+              found.status = 'dismissed';
+              found.snoozedUntil = null;
+              return found;
+            },
+          };
+        },
+      },
+      EvidenceEngine: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      TrainingStudioExporter: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      LearningTrackService: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      CanaryMonitor: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      SMRTER_EVIDENCE_EXPORT_PERMISSION: 'smrter.evidence.export',
+      SMRTER_TRACKS_MANAGE_PERMISSION: 'smrter.tracks.manage',
+      smrterPrincipalFromPermissions: (permissions, options) => ({
+        permissions: [...permissions],
+        ...options,
+      }),
+    };
+
+    setSmrterServerModuleLoader(() => stubServer);
   });
 
-  afterEach(async () => {
+  afterEach(() => {
+    setSmrterServerModuleLoader(undefined);
     process.exitCode = undefined;
     vi.restoreAllMocks();
-    await db.close?.();
   });
 
   it('runs incremental triage, lists items in text and JSON, and supports --snooze and --dismiss', async () => {
-    const command = smrterCommands['smrter triage']!;
-    expect(command.aliases).toContain('smrter:triage');
-
-    await db.query(
-      `INSERT INTO _smrt_ai_usage (
-         id, provider, model, operation, duration, class_name, tenant_id,
-         tags, created_at, prompt_key, attempt
-       ) VALUES (
-         'cli-triage-blocked-1', 'openai', 'gpt-4o-mini', 'blocked', 0,
-         '@happyvertical/smrt-projects:WorkItem', 'tenant-cli',
-         $1, '2026-12-27T12:00:00.000Z', 'smrt.cli.prompt', 1
-       )`,
-      JSON.stringify({
-        projectId: 'proj-cli-triage',
-        missingCapability: 'json-schema',
-      }),
-    );
+    const command = smrterCommands['smrter triage'];
+    expect(command?.aliases).toContain('smrter:triage');
 
     const lines: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
       lines.push(args.map(String).join(' '));
     });
 
-    await command.handler!(['proj-cli-triage'], {
+    await command?.handler?.(['proj-cli-triage'], {
       tenant: 'tenant-cli',
       window: '2026-12-27',
       run: true,
@@ -58,7 +190,7 @@ describe('smrt smrter triage CLI command (#6563)', () => {
     });
 
     expect(lines).toHaveLength(1);
-    const payload = JSON.parse(lines[0]!);
+    const payload = JSON.parse(lines[0] ?? '{}');
     expect(payload.tenantId).toBe('tenant-cli');
     expect(payload.projectId).toBe('proj-cli-triage');
     expect(payload.items).toHaveLength(1);
@@ -73,14 +205,14 @@ describe('smrt smrter triage CLI command (#6563)', () => {
 
     // Snooze item:
     lines.length = 0;
-    await command.handler!(['proj-cli-triage'], {
+    await command?.handler?.(['proj-cli-triage'], {
       tenant: 'tenant-cli',
       snooze: fp,
       until: '2026-12-29T00:00:00.000Z',
       json: true,
       db,
     });
-    const snoozedPayload = JSON.parse(lines[0]!);
+    const snoozedPayload = JSON.parse(lines[0] ?? '{}');
     expect(snoozedPayload.updated.status).toBe('snoozed');
     expect(snoozedPayload.updated.snoozedUntil).toBe(
       '2026-12-29T00:00:00.000Z',
@@ -88,7 +220,7 @@ describe('smrt smrter triage CLI command (#6563)', () => {
 
     // Dismiss item + text output:
     lines.length = 0;
-    await command.handler!(['proj-cli-triage'], {
+    await command?.handler?.(['proj-cli-triage'], {
       tenant: 'tenant-cli',
       dismiss: fp,
       db,
@@ -97,30 +229,30 @@ describe('smrt smrter triage CLI command (#6563)', () => {
   });
 
   it('supports --global smrt-internals triage and rejects invalid flag combinations with exitCode 2', async () => {
-    const command = smrterCommands['smrter triage']!;
+    const command = smrterCommands['smrter triage'];
     const lines: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
       lines.push(args.map(String).join(' '));
     });
     vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await command.handler!([], {
+    await command?.handler?.([], {
       global: true,
       window: '2026-12-27',
       run: true,
       json: true,
       db,
     });
-    const globalPayload = JSON.parse(lines[0]!);
+    const globalPayload = JSON.parse(lines[0] ?? '{}');
     expect(globalPayload.tenantId).toBeNull();
     expect(globalPayload.pass.mode).toBe('smrt-internals');
 
     process.exitCode = undefined;
-    await command.handler!([], { db });
+    await command?.handler?.([], { db });
     expect(process.exitCode).toBe(2);
 
     process.exitCode = undefined;
-    await command.handler!([], {
+    await command?.handler?.([], {
       tenant: 'tenant-cli',
       global: true,
       db,

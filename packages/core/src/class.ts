@@ -479,6 +479,17 @@ export interface SmrtClassOptions {
 }
 
 /**
+ * Decision-track clients per SmrtClass instance, keyed by
+ * `[type, baseUrl, defaultModel]`, then credential key (#6565).
+ * Kept in a module-level WeakMap so constructed SmrtClass/SmrtObject instances
+ * gain zero new own properties.
+ */
+const trackDecisionClientsByInstance = new WeakMap<
+  object,
+  Map<string, Map<string, Promise<DecisionClient>>>
+>();
+
+/**
  * Foundation class providing core functionality for the SMRT framework
  *
  * SmrtClass provides unified access to database, filesystem, and AI client
@@ -514,11 +525,6 @@ export class SmrtClass {
 
   /** Tier clients keyed by resolved `[provider, model, baseUrl]`, then key. */
   private _tierAiClients = new Map<string, Map<string, Promise<AIClient>>>();
-  /** Decision-track clients keyed by `[type, baseUrl, defaultModel]`, then key (#6565). */
-  private _trackDecisionClients = new Map<
-    string,
-    Map<string, Promise<DecisionClient>>
-  >();
   /** Transcript wrappers (#4780) per raw client, built while enabled. */
   private readonly _aiTranscriptClients = new WeakMap<object, unknown>();
   /** Tier-target keys this instance built clients with, masked (#4780). */
@@ -2397,10 +2403,15 @@ export class SmrtClass {
       trim(merged.baseUrl),
       trim(merged.defaultModel),
     ]);
-    let byCredential = this._trackDecisionClients.get(cacheKey);
+    let instanceClients = trackDecisionClientsByInstance.get(this);
+    if (!instanceClients) {
+      instanceClients = new Map();
+      trackDecisionClientsByInstance.set(this, instanceClients);
+    }
+    let byCredential = instanceClients.get(cacheKey);
     if (!byCredential) {
       byCredential = new Map();
-      this._trackDecisionClients.set(cacheKey, byCredential);
+      instanceClients.set(cacheKey, byCredential);
     }
     const cached = byCredential.get(resolvedKey);
     if (cached) return cached;
@@ -3260,6 +3271,7 @@ export class SmrtClass {
     // AI usage handler cleanup there alongside other connection-bound state.
     this._aiUsageCollector = undefined;
     this._aiUsageHandlers = [];
+    trackDecisionClientsByInstance.delete(this);
   }
 
   private mergeAiUsageConfig(

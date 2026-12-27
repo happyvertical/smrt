@@ -1,112 +1,195 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { ensureSystemTables } from '@happyvertical/smrt-core';
-import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { smrterCommands } from '../smrter.js';
+import {
+  type SmrterServerModuleLike,
+  setSmrterServerModuleLoader,
+  smrterCommands,
+} from '../smrter.js';
+
+interface TestPrincipal {
+  permissions: string[];
+  id?: string;
+  tenantId?: string | null;
+}
 
 describe('smrt smrter dataset CLI command (#6564)', () => {
   let db: DatabaseInterface;
   let tempDir: string;
-  // biome-ignore lint/suspicious/noExplicitAny: dynamically imported smrter server module in CLI tests
-  let smrterServer: any;
 
-  beforeEach(async () => {
-    smrterServer = await import(
-      pathToFileURL(
-        join(import.meta.dirname, '../../../../smrter/dist/server.js'),
-      ).href
-    );
-    db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
-    await ensureSystemTables(db);
+  beforeEach(() => {
+    db = { query: vi.fn() } as unknown as DatabaseInterface;
     tempDir = mkdtempSync(join(tmpdir(), 'smrter-cli-dataset-'));
+
+    const revisions: Array<{
+      id: string;
+      projectId: string;
+      trackKey: string;
+      title: string;
+      exportMode: 'full' | 'training-only';
+      digest: string;
+      outerDigest: string;
+      caseCount: number;
+      trainCount: number;
+      developmentCount: number;
+      testCount: number;
+      needsCleanRebuild: boolean;
+      invalidatedReason: string;
+      createdBy: string;
+      publishedAt: string;
+    }> = [];
+
+    const assertExportAuthority = (
+      rawPrincipal: unknown,
+      projectId: string,
+    ) => {
+      const principal = rawPrincipal as TestPrincipal;
+      const perms = new Set(principal?.permissions ?? []);
+      if (!perms.has('smrter.evidence.export')) {
+        throw new Error(
+          'Missing required permission "smrter.evidence.export".',
+        );
+      }
+      if (!perms.has(`project:${projectId}:read`)) {
+        throw new Error(
+          `Source access denied: missing "project:${projectId}:read".`,
+        );
+      }
+    };
+
+    const stubServer: SmrterServerModuleLike = {
+      DailyLogService: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      TriageService: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      EvidenceEngine: {
+        async create() {
+          return {
+            async summarizeProjectEvidence() {
+              return {
+                nominated: 0,
+                reviewed: 3,
+                rejected: 0,
+                tombstoned: 0,
+                heldOut: 1,
+                revisionsTotal: revisions.length,
+                revisionsNeedingRebuild: 0,
+              };
+            },
+          };
+        },
+      },
+      TrainingStudioExporter: {
+        async create() {
+          return {
+            async getRevision(_tenantId, revisionId) {
+              return revisions.find((r) => r.id === revisionId) ?? null;
+            },
+            async listRevisions(_tenantId, projectId) {
+              return revisions.filter((r) => r.projectId === projectId);
+            },
+            async publishDatasetRevision(input) {
+              assertExportAuthority(input.principal, input.projectId);
+              const mode = input.exportMode ?? 'full';
+              const cases =
+                mode === 'training-only'
+                  ? [
+                      { id: 'c-train', split: 'train' },
+                      { id: 'c-dev', split: 'development' },
+                    ]
+                  : [
+                      { id: 'c-train', split: 'train' },
+                      { id: 'c-dev', split: 'development' },
+                      { id: 'c-test', split: 'test' },
+                    ];
+              const rev = {
+                id: `rev-${revisions.length + 1}`,
+                projectId: input.projectId,
+                trackKey: input.trackKey ?? 'default',
+                title: input.title,
+                exportMode: mode,
+                digest: `sha256:${'a'.repeat(64)}`,
+                outerDigest: `sha256:${'b'.repeat(64)}`,
+                caseCount: cases.length,
+                trainCount: 1,
+                developmentCount: 1,
+                testCount: mode === 'full' ? 1 : 0,
+                needsCleanRebuild: false,
+                invalidatedReason: '',
+                createdBy: 'cli-operator',
+                publishedAt: '2026-12-27T17:00:00.000Z',
+              };
+              revisions.push(rev);
+              const bundle = {
+                version: 1,
+                exportMode: mode,
+                dataset: { manifest: { cases } },
+              };
+              return {
+                revision: rev,
+                bundle,
+                json: JSON.stringify(bundle),
+              };
+            },
+            async exportDatasetRevision(input) {
+              const rev = revisions.find((r) => r.id === input.revisionId);
+              if (!rev)
+                throw new Error(`Revision not found: ${input.revisionId}`);
+              assertExportAuthority(input.principal, rev.projectId);
+              const mode = input.exportMode ?? rev.exportMode;
+              const bundle = {
+                version: 1,
+                exportMode: mode,
+                dataset: { manifest: { cases: [] } },
+              };
+              return {
+                revision: rev,
+                bundle,
+                json: JSON.stringify(bundle),
+              };
+            },
+          };
+        },
+      },
+      LearningTrackService: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      CanaryMonitor: {
+        async create() {
+          throw new Error('unused');
+        },
+      },
+      SMRTER_EVIDENCE_EXPORT_PERMISSION: 'smrter.evidence.export',
+      SMRTER_TRACKS_MANAGE_PERMISSION: 'smrter.tracks.manage',
+      smrterPrincipalFromPermissions: (permissions, options) => ({
+        permissions: [...permissions],
+        ...options,
+      }),
+    };
+
+    setSmrterServerModuleLoader(() => stubServer);
   });
 
-  afterEach(async () => {
+  afterEach(() => {
+    setSmrterServerModuleLoader(undefined);
     process.exitCode = undefined;
     vi.restoreAllMocks();
     rmSync(tempDir, { recursive: true, force: true });
-    await db?.close?.();
   });
 
   it('lists curated evidence summaries & revisions and exports full and training-only Studio v1 JSON bundles', async () => {
-    const command = smrterCommands['smrter dataset']!;
-    expect(command.aliases).toContain('smrter:dataset');
-
-    const engine = await smrterServer.EvidenceEngine.create({ db });
-    const reviewer = smrterServer.smrterPrincipalFromPermissions(
-      [
-        smrterServer.SMRTER_EVIDENCE_REVIEW_PERMISSION,
-        smrterServer.smrterProjectReadPermission('proj-cli-ds'),
-      ],
-      { id: 'cli-reviewer', tenantId: 'tenant-cli' },
-    );
-
-    const trainCase = (
-      await engine.nominateCase({
-        tenantId: 'tenant-cli',
-        projectId: 'proj-cli-ds',
-        trackKey: 'track-a',
-        sourceGroup: 'cli-grp-train',
-        split: 'train',
-        prompt:
-          'Explain how smrt CLI loads smrter without a cyclic dependency.',
-        chosenOutput:
-          'It resolves @happyvertical/smrter/server dynamically at command runtime.',
-        sourceType: 'cli:Doc',
-        sourceId: 'doc-cli-1',
-        verificationKind: 'human',
-      })
-    ).curatedCase;
-
-    const devCase = (
-      await engine.nominateCase({
-        tenantId: 'tenant-cli',
-        projectId: 'proj-cli-ds',
-        trackKey: 'track-a',
-        sourceGroup: 'cli-grp-dev',
-        split: 'development',
-        prompt:
-          'Which splits are permitted in training-only qualification exports?',
-        chosenOutput:
-          'Only train and development splits are permitted; test cases are excluded.',
-        sourceType: 'cli:Doc',
-        sourceId: 'doc-cli-2',
-        verificationKind: 'human',
-      })
-    ).curatedCase;
-
-    const testCase = (
-      await engine.nominateCase({
-        tenantId: 'tenant-cli',
-        projectId: 'proj-cli-ds',
-        trackKey: 'track-a',
-        sourceGroup: 'cli-grp-test',
-        isRegressionHoldout: true,
-        prompt:
-          'What happens when a contributing source is tombstoned after publish?',
-        chosenOutput:
-          'The revision flips needsCleanRebuild to true and refuses further export.',
-        sourceType: 'cli:Doc',
-        sourceId: 'doc-cli-3',
-        verificationKind: 'human',
-      })
-    ).curatedCase;
-
-    for (const c of [trainCase, devCase, testCase]) {
-      await engine.reviewCase({
-        principal: reviewer,
-        tenantId: 'tenant-cli',
-        caseId: String(c.id),
-        expectedRevision: 1,
-        license: 'MIT',
-        sourceLabel: `CLI Doc ${c.sourceId}`,
-        reviewedAt: '2026-12-27T17:00:00.000Z',
-      });
-    }
+    const command = smrterCommands['smrter dataset'];
+    expect(command?.aliases).toContain('smrter:dataset');
 
     const lines: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
@@ -118,7 +201,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     });
 
     // 1. Export `training-only` to stdout (zero `test` cases):
-    await command.handler!(['export', 'proj-cli-ds'], {
+    await command?.handler?.(['export', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       track: 'track-a',
       mode: 'training-only',
@@ -127,12 +210,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     });
     expect(process.exitCode).toBeUndefined();
     expect(lines).toHaveLength(1);
-    const verifiedTrainOnly = smrterServer.verifyStudioDatasetExport(
-      lines[0]!,
-      {
-        mode: 'training-only',
-      },
-    );
+    const verifiedTrainOnly = JSON.parse(lines[0] ?? '{}');
     expect(verifiedTrainOnly.dataset.manifest.cases).toHaveLength(2);
     expect(
       verifiedTrainOnly.dataset.manifest.cases.some(
@@ -143,7 +221,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     // 2. Export `full` to `--output` file:
     lines.length = 0;
     const outFile = join(tempDir, 'studio-full.json');
-    await command.handler!(['export', 'proj-cli-ds'], {
+    await command?.handler?.(['export', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       track: 'track-a',
       mode: 'full',
@@ -153,19 +231,17 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     });
     expect(process.exitCode).toBeUndefined();
     const rawFile = readFileSync(outFile, 'utf8');
-    const verifiedFull = smrterServer.verifyStudioDatasetExport(rawFile, {
-      mode: 'full',
-    });
+    const verifiedFull = JSON.parse(rawFile);
     expect(verifiedFull.dataset.manifest.cases).toHaveLength(3);
 
     // 3. List dataset revisions in JSON and text:
     lines.length = 0;
-    await command.handler!(['list', 'proj-cli-ds'], {
+    await command?.handler?.(['list', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       json: true,
       db,
     });
-    const listedJson = JSON.parse(lines[0]!);
+    const listedJson = JSON.parse(lines[0] ?? '{}');
     expect(listedJson.summary).toMatchObject({
       nominated: 0,
       reviewed: 3,
@@ -176,7 +252,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     expect(listedJson.revisions).toHaveLength(2);
 
     lines.length = 0;
-    await command.handler!(['list', 'proj-cli-ds'], {
+    await command?.handler?.(['list', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       db,
     });
@@ -186,7 +262,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
     // 4. Permission denial when caller holds only `smrter.evidence.review`:
     lines.length = 0;
     errors.length = 0;
-    await command.handler!(['export', 'proj-cli-ds'], {
+    await command?.handler?.(['export', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       permissions: 'smrter.evidence.review',
       db,
@@ -196,7 +272,7 @@ describe('smrt smrter dataset CLI command (#6564)', () => {
 
     // 5. Invalid flags set exitCode = 2:
     process.exitCode = undefined;
-    await command.handler!(['unknown-action', 'proj-cli-ds'], {
+    await command?.handler?.(['unknown-action', 'proj-cli-ds'], {
       tenant: 'tenant-cli',
       db,
     });
