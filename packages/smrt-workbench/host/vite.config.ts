@@ -54,7 +54,8 @@ function createWorkspacePackageAliases(workspaceRoot: string | null) {
     const packageName = packageJson.name;
     if (
       typeof packageName !== 'string' ||
-      !packageName.startsWith('@happyvertical/smrt-')
+      (!packageName.startsWith('@happyvertical/smrt-') &&
+        packageName !== '@happyvertical/smrter')
     ) {
       continue;
     }

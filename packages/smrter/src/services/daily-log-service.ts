@@ -1,0 +1,1104 @@
+/**
+ * Watermarked incremental Daily Log introspection and viewer-scoped renderer (#6562).
+ *
+ * Key invariants:
+ * - **0 LLM and 0 embedding calls on green windows** (and on green replays).
+ * - Never persists raw cross-principal prose: stores `ScopedReference[]`,
+ *   `questionIds`, aggregate counts, and `retrievalGaps`.
+ * - Optional anomaly narrative summaries (when opted in on non-green windows)
+ *   use `createTrackedAiClient` + `resolvePrompt('smrter.dailyLog.narrative')`.
+ * - `renderDailyLogForViewer()` resolves every `ScopedReference` via
+ *   `resolveScopedReferencesForViewer()` and embeds `ProjectQuestionRecord`
+ *   only when the viewer may answer inline, projecting a read-only
+ *   `DurableAttentionItem` link-out otherwise.
+ */
+
+import {
+  DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX,
+  type DurableAttentionItem,
+  durableAttentionActionHref,
+} from '@happyvertical/smrt-attention';
+import {
+  type AiRunRecord,
+  type AiUsageReport,
+  createTrackedAiClient,
+  deduplicateScopedReferences,
+  listAiRuns,
+  type ReferenceViewer,
+  reportAiUsage,
+  resolveScopedReferencesForViewer,
+  type ScopedReference,
+  type ScopedReferenceResolution,
+  type ScopedReferenceResolver,
+  type ScopedReferenceResolverInput,
+  type SmrtClassOptions,
+  type TrackedAiClientOptions,
+} from '@happyvertical/smrt-core';
+import {
+  DevelopmentRequestCollection,
+  IssueCollection,
+  PROJECT_SOURCE_TYPES,
+  ProjectCollection,
+  ProjectDecisionCollection,
+  ProjectQuestionCollection,
+  type ProjectQuestionRecord,
+  type ProjectQuestionsService,
+  ProjectTaskOutcomeCollection,
+  ProjectWorkingContextService,
+  PullRequestCollection,
+  type RetrievalGap,
+} from '@happyvertical/smrt-projects';
+import {
+  promptMessageOptions,
+  resolvePrompt,
+  trackedPromptCall,
+} from '@happyvertical/smrt-prompts';
+import {
+  assertTenantReadAllowed,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import {
+  type SmrterDailyLog,
+  SmrterDailyLogCollection,
+  type SmrterDailyLogStatus,
+} from '../models/SmrterDailyLog.js';
+import {
+  SmrterWatermarkCollection,
+  type SmrterWatermarkSource,
+} from '../models/SmrterWatermark.js';
+import { smrterDailyLogNarrativePrompt } from '../prompts.js';
+import type {
+  RenderedDailyLogEvidenceItem,
+  RenderedDailyLogQuestionEntry,
+  RenderedDailyLogView,
+} from '../svelte/types.js';
+
+export interface DailyWindowBounds {
+  windowKey: string;
+  since: Date;
+  until: Date;
+}
+
+/** Parse a `YYYY-MM-DD` UTC day key (defaults to the UTC date of `now`). */
+export function resolveDailyWindowBounds(
+  windowKey?: string,
+  now: Date = new Date(),
+): DailyWindowBounds {
+  const key = (windowKey ?? now.toISOString().slice(0, 10)).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) {
+    throw new TypeError(
+      `Invalid Daily Log windowKey "${key}": expected YYYY-MM-DD.`,
+    );
+  }
+  const since = new Date(`${key}T00:00:00.000Z`);
+  const until = new Date(`${key}T23:59:59.999Z`);
+  if (Number.isNaN(since.getTime()) || Number.isNaN(until.getTime())) {
+    throw new TypeError(`Invalid calendar date for windowKey "${key}".`);
+  }
+  return { windowKey: key, since, until };
+}
+
+export interface RunDailyIntrospectionPassInput {
+  tenantId: string | null;
+  projectId: string;
+  windowKey?: string;
+  since?: Date;
+  until?: Date;
+  /**
+   * Optional opt-in to generate a concise tracked status line ONLY when the
+   * window is non-green (`attention` or `degraded`). Green windows ALWAYS make
+   * 0 LLM calls regardless of this flag.
+   */
+  enableAnomalyNarrative?: boolean;
+  /** Optional RetrievalGaps observed upstream during this window. */
+  retrievalGaps?: readonly RetrievalGap[];
+  /** Optional extra `ScopedReference`s to record on the log. */
+  additionalEvidenceRefs?: readonly ScopedReference[];
+}
+
+export interface RunDailyIntrospectionPassResult {
+  log: SmrterDailyLog;
+  created: boolean;
+  llmCallsMade: number;
+  watermarksUpdated: SmrterWatermarkSource[];
+}
+
+export interface QuestionViewerAccessDecision {
+  canRead: boolean;
+  canAnswerInline: boolean;
+}
+
+export interface DailyLogServiceOptions {
+  questionsService?: ProjectQuestionsService;
+  referenceResolver?: ScopedReferenceResolverInput;
+  /** Origin for canonical HTTPS `DurableAttentionItem` link-outs; defaults to local app path when omitted. */
+  attentionOrigin?: string;
+  attentionActionPathPrefix?: string;
+  /** Configured AI options forwarded exclusively to `createTrackedAiClient` for opted-in anomaly narratives. */
+  trackedAi?: Omit<TrackedAiClientOptions, 'db' | 'tenantId'>;
+  /** Hook allowing tests/hosts to simulate or override source reads (e.g., fault injection). */
+  readRuns?: (input: {
+    tenantId: string | null;
+    since: Date;
+    until: Date;
+  }) => Promise<AiRunRecord[]>;
+  readUsage?: (input: {
+    tenantId: string | null;
+    since: Date;
+    until: Date;
+  }) => Promise<AiUsageReport>;
+  /**
+   * Evaluates live viewer access to a `ProjectQuestion` at render time:
+   * - `canRead: false` omits the question completely;
+   * - `canRead: true, canAnswerInline: true` embeds `ProjectQuestionCard`;
+   * - `canRead: true, canAnswerInline: false` renders a read-only `DurableAttentionItem` link-out.
+   */
+  authorizeQuestionForViewer?: (input: {
+    viewer: ReferenceViewer;
+    tenantId: string | null;
+    projectId: string;
+    questionId: string;
+    question?: ProjectQuestionRecord;
+  }) => QuestionViewerAccessDecision | Promise<QuestionViewerAccessDecision>;
+}
+
+export interface RenderDailyLogOptions {
+  tenantId?: string | null;
+  projectId: string;
+  windowKey: string;
+  referenceResolver?: ScopedReferenceResolverInput;
+  authorizeQuestionForViewer?: DailyLogServiceOptions['authorizeQuestionForViewer'];
+}
+
+interface DailyLogCollections {
+  logs: SmrterDailyLogCollection;
+  watermarks: SmrterWatermarkCollection;
+  projects: ProjectCollection;
+  outcomes: ProjectTaskOutcomeCollection;
+  questions: ProjectQuestionCollection;
+  decisions: ProjectDecisionCollection;
+  issues: IssueCollection;
+  pullRequests: PullRequestCollection;
+  developmentRequests: DevelopmentRequestCollection;
+}
+
+async function inOptionalTenant<T>(
+  tenantId: string | null,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (tenantId !== null) {
+    assertTenantReadAllowed(tenantId, 'DailyLogService');
+    return withTenant({ tenantId }, work);
+  }
+  return work();
+}
+
+export class DailyLogService {
+  private readonly anomalyNarratives = new Map<string, string>();
+
+  private constructor(
+    private readonly db: SmrterDailyLogCollection['db'],
+    private readonly classOptions: SmrtClassOptions,
+    private readonly collections: DailyLogCollections,
+    private readonly workingContext: ProjectWorkingContextService,
+    private readonly options: DailyLogServiceOptions,
+  ) {}
+
+  static async create(
+    classOptions: SmrtClassOptions,
+    options: DailyLogServiceOptions = {},
+  ): Promise<DailyLogService> {
+    const logs = await SmrterDailyLogCollection.create(classOptions);
+    const db = logs.db;
+    const shared = { ...classOptions, db };
+    return new DailyLogService(
+      db,
+      shared,
+      {
+        logs,
+        watermarks: await SmrterWatermarkCollection.create(shared),
+        projects: await ProjectCollection.create(shared),
+        outcomes: await ProjectTaskOutcomeCollection.create(shared),
+        questions: await ProjectQuestionCollection.create(shared),
+        decisions: await ProjectDecisionCollection.create(shared),
+        issues: await IssueCollection.create(shared),
+        pullRequests: await PullRequestCollection.create(shared),
+        developmentRequests: await DevelopmentRequestCollection.create(shared),
+      },
+      await ProjectWorkingContextService.create(shared),
+      options,
+    );
+  }
+
+  /**
+   * Run an incremental watermarked daily introspection pass for `(tenantId, projectId, windowKey)`.
+   *
+   * Spends **0 LLM tokens and 0 embedding calls** on green windows and green replays.
+   */
+  async runDailyIntrospectionPass(
+    input: RunDailyIntrospectionPassInput,
+  ): Promise<RunDailyIntrospectionPassResult> {
+    const tenantId = input.tenantId === null ? null : input.tenantId.trim();
+    if (input.tenantId !== null && !tenantId) {
+      throw new TypeError(
+        'runDailyIntrospectionPass requires non-empty tenantId or explicit null.',
+      );
+    }
+    const projectId = input.projectId.trim();
+    if (!projectId) {
+      throw new TypeError('runDailyIntrospectionPass requires projectId.');
+    }
+
+    const bounds = resolveDailyWindowBounds(input.windowKey);
+    const since = input.since ?? bounds.since;
+    const until = input.until ?? bounds.until;
+    const windowKey = bounds.windowKey;
+    const scopeKey =
+      tenantId === null
+        ? `smrt-internals:${projectId}`
+        : `project:${projectId}`;
+
+    const retrievalGaps: RetrievalGap[] = [...(input.retrievalGaps ?? [])];
+    const evidenceRefs: ScopedReference[] = [
+      ...(input.additionalEvidenceRefs ?? []),
+    ];
+    const questionIds = new Set<string>();
+    const watermarksUpdated: SmrterWatermarkSource[] = [];
+
+    // 1. Inspect AI runs in window.
+    let windowRuns: AiRunRecord[] = [];
+    try {
+      const allRuns = this.options.readRuns
+        ? await this.options.readRuns({ tenantId, since, until })
+        : await listAiRuns(this.db, {
+            tenantId,
+            since,
+            until,
+            limit: 1000,
+          });
+      const tagsByRunId = await this.loadRunTags(allRuns.map((r) => r.id));
+      windowRuns = allRuns.filter((run) => {
+        if (tenantId === null) return true;
+        const meta = {
+          ...(tagsByRunId.get(run.id) ?? {}),
+          ...(run.details ?? {}),
+        };
+        const runProjectId =
+          typeof meta.projectId === 'string' ? meta.projectId : undefined;
+        return runProjectId === undefined || runProjectId === projectId;
+      });
+      const newestRun = windowRuns[0];
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey,
+        sourceName: 'runs',
+        projectId,
+        cursorTimestamp: (newestRun?.createdAt ?? until).toISOString(),
+        cursorId: newestRun?.id ?? '',
+        windowKey,
+        processedDelta: windowRuns.length,
+      });
+      watermarksUpdated.push('runs');
+    } catch (error) {
+      retrievalGaps.push({
+        source: 'runs',
+        code: 'AI_RUNS_READ_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+        recoverable: true,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    // 2. Inspect AI usage report in window.
+    let usageReport: AiUsageReport | null = null;
+    try {
+      usageReport = this.options.readUsage
+        ? await this.options.readUsage({ tenantId, since, until })
+        : await reportAiUsage(this.db, {
+            by: ['prompt', 'model'],
+            tenantId,
+            since,
+            until,
+          });
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey,
+        sourceName: 'usage',
+        projectId,
+        cursorTimestamp: until.toISOString(),
+        windowKey,
+        processedDelta: usageReport.totals.calls,
+      });
+      watermarksUpdated.push('usage');
+    } catch (error) {
+      retrievalGaps.push({
+        source: 'runs',
+        code: 'AI_USAGE_READ_FAILED',
+        message: error instanceof Error ? error.message : String(error),
+        recoverable: true,
+        occurredAt: new Date().toISOString(),
+      });
+    }
+
+    // 3. Inspect tenant-scoped project outcomes, questions, execution links, and delivery artifacts.
+    let outcomeCount = 0;
+    let compactedBytesSaved = 0;
+    let singleCallExternalCliRuns = 0;
+    let waitingApprovalFromLinks = 0;
+
+    if (tenantId !== null) {
+      const [outcomes, questions, pullRequests, issues, executionLinks] =
+        await inOptionalTenant(tenantId, () =>
+          Promise.all([
+            this.collections.outcomes.list({
+              where: { tenantId, projectId },
+              limit: 200,
+            }),
+            this.collections.questions.list({
+              where: {
+                tenantId,
+                metaId: projectId,
+                'status in': ['open', 'deferred'],
+              },
+              limit: 200,
+            }),
+            this.collections.pullRequests.list({
+              where: { tenantId, projectId },
+              limit: 100,
+            }),
+            this.collections.issues.list({
+              where: { tenantId, projectId },
+              limit: 100,
+            }),
+            this.workingContext.correlateProjectRuns({
+              tenantId,
+              projectId,
+              since,
+              until,
+              limit: 200,
+            }),
+          ]),
+        );
+
+      outcomeCount = outcomes.length;
+      for (const outcome of outcomes) {
+        compactedBytesSaved += Math.max(
+          0,
+          outcome.rawByteCount - outcome.compactedByteCount,
+        );
+        evidenceRefs.push({
+          sourceType: PROJECT_SOURCE_TYPES.taskOutcome,
+          sourceId: outcome.taskId,
+          revision: outcome.revision,
+        });
+        for (const ref of outcome.getDeliveryRefs()) evidenceRefs.push(ref);
+        for (const ref of outcome.getSourceRefs()) {
+          if (ref.sourceType !== PROJECT_SOURCE_TYPES.taskExcerpt) {
+            evidenceRefs.push(ref);
+          }
+        }
+        for (const qId of outcome.getQuestionIds()) {
+          if (questions.some((q) => String(q.id) === qId)) {
+            questionIds.add(qId);
+          }
+        }
+      }
+
+      for (const pr of pullRequests) {
+        evidenceRefs.push({
+          sourceType: PROJECT_SOURCE_TYPES.pullRequest,
+          sourceId: String(pr.id),
+          revision: pr.updated_at?.toISOString() ?? 1,
+        });
+      }
+      for (const issue of issues) {
+        evidenceRefs.push({
+          sourceType: PROJECT_SOURCE_TYPES.workItem,
+          sourceId: String(issue.id),
+          revision: issue.version,
+        });
+      }
+      for (const question of questions) {
+        const qId = String(question.id);
+        questionIds.add(qId);
+        evidenceRefs.push({
+          sourceType: PROJECT_SOURCE_TYPES.question,
+          sourceId: qId,
+          revision: question.revision,
+        });
+      }
+      for (const link of executionLinks) {
+        if (link.singleCallExternalCli) singleCallExternalCliRuns += 1;
+        if (
+          link.effectiveState === 'waiting-approval' ||
+          link.pendingApprovalIds.length > 0
+        ) {
+          waitingApprovalFromLinks += 1;
+        }
+        for (const qId of link.pendingQuestionIds) questionIds.add(qId);
+        for (const ref of link.deliveryRefs) evidenceRefs.push(ref);
+      }
+
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey,
+        sourceName: 'outcomes',
+        projectId,
+        cursorTimestamp: until.toISOString(),
+        windowKey,
+        processedDelta: outcomes.length,
+      });
+      watermarksUpdated.push('outcomes');
+
+      await this.collections.watermarks.advanceCursor({
+        tenantId,
+        scopeKey,
+        sourceName: 'questions',
+        projectId,
+        cursorTimestamp: until.toISOString(),
+        windowKey,
+        processedDelta: questions.length,
+      });
+      watermarksUpdated.push('questions');
+    }
+
+    for (const run of windowRuns) {
+      evidenceRefs.push({
+        sourceType: PROJECT_SOURCE_TYPES.aiRun,
+        sourceId: run.id,
+        revision: run.finishedAt?.toISOString() ?? run.status,
+      });
+    }
+
+    const runCount = windowRuns.length;
+    const completedRunCount = windowRuns.filter(
+      (r) => r.status === 'done' && !r.degraded,
+    ).length;
+    const failedRunCount = windowRuns.filter(
+      (r) => r.status === 'failed',
+    ).length;
+    const degradedRunCount = windowRuns.filter((r) => r.degraded).length;
+    const waitingApprovalCount = Math.max(
+      windowRuns.filter((r) => r.status === 'waiting-approval').length,
+      waitingApprovalFromLinks,
+    );
+    const openQuestionCount = questionIds.size;
+
+    const status: SmrterDailyLogStatus =
+      retrievalGaps.length > 0 || failedRunCount > 0 || degradedRunCount > 0
+        ? 'degraded'
+        : openQuestionCount > 0 || waitingApprovalCount > 0
+          ? 'attention'
+          : 'green';
+
+    // Strictly 0 LLM calls on green windows!
+    let llmCallsMade = 0;
+    let narrativeCode = `window.${status}`;
+    if (
+      status !== 'green' &&
+      input.enableAnomalyNarrative === true &&
+      this.options.trackedAi
+    ) {
+      const resolved = await resolvePrompt(smrterDailyLogNarrativePrompt.key, {
+        db: this.db,
+        ...(tenantId !== null ? { tenantId } : {}),
+        variables: {
+          windowKey,
+          status,
+          runCount,
+          failedRunCount,
+          degradedRunCount,
+          waitingApprovalCount,
+          openQuestionCount,
+          retrievalGapCount: retrievalGaps.length,
+        },
+      });
+      const tracked = createTrackedAiClient({
+        db: this.db,
+        tenantId,
+        className: 'DailyLogService',
+        ...this.options.trackedAi,
+      });
+      const promptClient = await tracked.client(trackedPromptCall(resolved));
+      const generated = await promptClient.message(
+        resolved.text,
+        promptMessageOptions(resolved.ai, { routeTier: false }),
+      );
+      llmCallsMade = 1;
+      narrativeCode = `window.${status}.summarized`;
+      this.anomalyNarratives.set(
+        JSON.stringify([tenantId, projectId, windowKey]),
+        generated.trim(),
+      );
+    }
+
+    const promptBuckets: Record<string, number> = {};
+    const modelBuckets: Record<string, number> = {};
+    for (const bucket of usageReport?.buckets ?? []) {
+      const pKey = bucket.key.prompt ?? '(unattributed)';
+      const mKey = bucket.key.model ?? '(unattributed)';
+      promptBuckets[pKey] = (promptBuckets[pKey] ?? 0) + bucket.calls;
+      modelBuckets[mKey] = (modelBuckets[mKey] ?? 0) + bucket.calls;
+    }
+
+    const dedupedEvidence = deduplicateScopedReferences(evidenceRefs);
+    const dedupedQuestions = [...questionIds];
+
+    return inOptionalTenant(tenantId, async () => {
+      const existing = await this.collections.logs.findByWindow(
+        tenantId,
+        projectId,
+        windowKey,
+      );
+
+      if (existing) {
+        existing.windowStartIso = since.toISOString();
+        existing.windowEndIso = until.toISOString();
+        existing.status = status;
+        existing.runCount = runCount;
+        existing.completedRunCount = completedRunCount;
+        existing.failedRunCount = failedRunCount;
+        existing.degradedRunCount = degradedRunCount;
+        existing.waitingApprovalCount = waitingApprovalCount;
+        existing.callCount = usageReport?.totals.calls ?? 0;
+        existing.totalTokens = usageReport?.totals.totalTokens ?? 0;
+        existing.estimatedCostUsd = usageReport?.totals.estimatedCost ?? 0.0;
+        existing.outcomeCount = outcomeCount;
+        existing.openQuestionCount = openQuestionCount;
+        existing.introspectionLlmCalls += llmCallsMade;
+        existing.revision += 1;
+        existing.setEvidenceRefs(dedupedEvidence);
+        existing.setQuestionIds(dedupedQuestions);
+        existing.setRetrievalGaps(retrievalGaps);
+        existing.setMetrics({
+          promptBuckets,
+          modelBuckets,
+          substitutions: usageReport?.totals.substitutions ?? 0,
+          blockedCalls: usageReport?.totals.blocked ?? 0,
+          singleCallExternalCliRuns,
+          compactedBytesSaved,
+        });
+        existing.narrativeCode = narrativeCode;
+        await existing.save();
+        return {
+          log: existing,
+          created: false,
+          llmCallsMade,
+          watermarksUpdated,
+        };
+      }
+
+      const created = await this.collections.logs.create({
+        tenantId,
+        projectId,
+        windowKey,
+        windowStartIso: since.toISOString(),
+        windowEndIso: until.toISOString(),
+        status,
+        runCount,
+        completedRunCount,
+        failedRunCount,
+        degradedRunCount,
+        waitingApprovalCount,
+        callCount: usageReport?.totals.calls ?? 0,
+        totalTokens: usageReport?.totals.totalTokens ?? 0,
+        estimatedCostUsd: usageReport?.totals.estimatedCost ?? 0.0,
+        outcomeCount,
+        openQuestionCount,
+        introspectionLlmCalls: llmCallsMade,
+        revision: 1,
+        evidenceRefsJson: JSON.stringify(dedupedEvidence),
+        questionIdsJson: JSON.stringify(dedupedQuestions),
+        retrievalGapsJson: JSON.stringify(retrievalGaps),
+        metricsJson: JSON.stringify({
+          promptBuckets,
+          modelBuckets,
+          substitutions: usageReport?.totals.substitutions ?? 0,
+          blockedCalls: usageReport?.totals.blocked ?? 0,
+          singleCallExternalCliRuns,
+          compactedBytesSaved,
+        }),
+        narrativeCode,
+      });
+      await created.save();
+      return {
+        log: created,
+        created: true,
+        llmCallsMade,
+        watermarksUpdated,
+      };
+    });
+  }
+
+  /**
+   * Render a persisted `SmrterDailyLog` under the requesting viewer's live
+   * permissions, omitting revoked sources and choosing between inline
+   * `ProjectQuestionCard` vs read-only `DurableAttentionItem` link-out.
+   */
+  async renderDailyLogForViewer(
+    viewer: ReferenceViewer,
+    options: RenderDailyLogOptions,
+  ): Promise<RenderedDailyLogView | null> {
+    const tenantId =
+      options.tenantId !== undefined ? options.tenantId : viewer.tenantId;
+    if (viewer.tenantId !== tenantId) {
+      throw new Error('Viewer tenant mismatch when rendering SmrterDailyLog.');
+    }
+    if (!viewer.principalId?.trim()) {
+      throw new Error('Viewer principalId is required.');
+    }
+
+    const projectId = options.projectId.trim();
+    const windowKey = options.windowKey.trim();
+    const log = await this.collections.logs.findByWindow(
+      tenantId,
+      projectId,
+      windowKey,
+    );
+    if (!log) return null;
+
+    const resolver = this.buildViewerReferenceResolver(
+      tenantId,
+      projectId,
+      options.referenceResolver,
+    );
+    const rawRefs = log.getEvidenceRefs();
+    const resolutions = await resolveScopedReferencesForViewer(
+      viewer,
+      rawRefs,
+      resolver,
+    );
+
+    const evidence: RenderedDailyLogEvidenceItem[] = [];
+    let omittedEvidenceCount = 0;
+    for (const res of resolutions) {
+      if (!res.permitted) {
+        omittedEvidenceCount += 1;
+        continue;
+      }
+      evidence.push({
+        reference: res.reference,
+        summary:
+          res.summary ??
+          `${res.reference.sourceType.split(':').pop() ?? res.reference.sourceType} ${res.reference.sourceId} (r${String(res.reference.revision)})`,
+        stale: Boolean(res.stale),
+        ...(res.currentRevision !== undefined && {
+          currentRevision: res.currentRevision,
+        }),
+      });
+    }
+
+    const questions: RenderedDailyLogQuestionEntry[] = [];
+    const seenQuestions = new Set<string>();
+    const authorizeQuestion =
+      options.authorizeQuestionForViewer ??
+      this.options.authorizeQuestionForViewer;
+
+    for (const questionId of log.getQuestionIds()) {
+      if (seenQuestions.has(questionId)) continue;
+      seenQuestions.add(questionId);
+
+      const loadedRecord = await this.loadQuestionRecord(
+        tenantId,
+        viewer,
+        questionId,
+      );
+
+      let decision: QuestionViewerAccessDecision;
+      if (authorizeQuestion) {
+        decision = await authorizeQuestion({
+          viewer,
+          tenantId,
+          projectId,
+          questionId,
+          ...(loadedRecord ? { question: loadedRecord } : {}),
+        });
+      } else if (loadedRecord) {
+        const canAnswerPerm =
+          viewer.permissions === undefined ||
+          viewer.permissions.includes('projects.questions.answer');
+        decision = {
+          canRead: true,
+          canAnswerInline: canAnswerPerm,
+        };
+      } else {
+        decision = { canRead: false, canAnswerInline: false };
+      }
+
+      if (!decision.canRead || !loadedRecord) {
+        continue;
+      }
+
+      // Only open/deferred questions stay actionable as cards/attention links;
+      // answered/dismissed/superseded questions remain visible when inline-authorized
+      // or drop out of pending attention links.
+      const isPending =
+        loadedRecord.status === 'open' || loadedRecord.status === 'deferred';
+
+      if (decision.canAnswerInline) {
+        questions.push({
+          mode: 'inline-card',
+          questionId,
+          question: loadedRecord,
+        });
+      } else if (isPending) {
+        const attentionItem = this.toDurableAttentionLink(
+          tenantId,
+          projectId,
+          loadedRecord,
+        );
+        questions.push({
+          mode: 'attention-link',
+          questionId,
+          attentionItem,
+        });
+      }
+    }
+
+    const narrativeSummary = this.anomalyNarratives.get(
+      JSON.stringify([tenantId, projectId, windowKey]),
+    );
+
+    return {
+      id: String(log.id),
+      projectId: log.projectId,
+      windowKey: log.windowKey,
+      windowStartIso: log.windowStartIso,
+      windowEndIso: log.windowEndIso,
+      status: log.status as SmrterDailyLogStatus,
+      runCount: log.runCount,
+      completedRunCount: log.completedRunCount,
+      failedRunCount: log.failedRunCount,
+      degradedRunCount: log.degradedRunCount,
+      waitingApprovalCount: log.waitingApprovalCount,
+      callCount: log.callCount,
+      totalTokens: log.totalTokens,
+      estimatedCostUsd: log.estimatedCostUsd,
+      outcomeCount: log.outcomeCount,
+      openQuestionCount: questions.filter(
+        (entry) =>
+          entry.mode === 'attention-link' ||
+          entry.question.status === 'open' ||
+          entry.question.status === 'deferred',
+      ).length,
+      introspectionLlmCalls: log.introspectionLlmCalls,
+      revision: log.revision,
+      evidence,
+      omittedEvidenceCount,
+      questions,
+      retrievalGaps: log.getRetrievalGaps(),
+      ...(narrativeSummary ? { narrativeSummary } : {}),
+    };
+  }
+
+  async listLogs(
+    tenantId: string | null,
+    projectId: string,
+    limit = 30,
+  ): Promise<SmrterDailyLog[]> {
+    return this.collections.logs.listForProject(tenantId, projectId, limit);
+  }
+
+  private async loadRunTags(
+    runIds: readonly string[],
+  ): Promise<Map<string, Record<string, unknown>>> {
+    const out = new Map<string, Record<string, unknown>>();
+    if (runIds.length === 0) return out;
+    try {
+      const marks = runIds.map((_, idx) => `$${idx + 1}`).join(', ');
+      const result = await this.db.query(
+        `SELECT id, tags FROM _smrt_ai_runs WHERE id IN (${marks})`,
+        ...runIds,
+      );
+      const rows = Array.isArray(result)
+        ? (result as Record<string, unknown>[])
+        : Array.isArray((result as { rows?: unknown[] })?.rows)
+          ? (result as { rows: Record<string, unknown>[] }).rows
+          : [];
+      for (const row of rows) {
+        const id = String(row.id ?? '');
+        const raw = row.tags;
+        if (!id || raw == null) continue;
+        if (typeof raw === 'object' && !Array.isArray(raw)) {
+          out.set(id, raw as Record<string, unknown>);
+        } else if (typeof raw === 'string' && raw.trim()) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed)
+            ) {
+              out.set(id, parsed as Record<string, unknown>);
+            }
+          } catch {
+            // Ignore malformed tags JSON.
+          }
+        }
+      }
+    } catch {
+      // `_smrt_ai_runs` may not be bootstrapped yet.
+    }
+    return out;
+  }
+
+  private async loadQuestionRecord(
+    tenantId: string | null,
+    viewer: ReferenceViewer,
+    questionId: string,
+  ): Promise<ProjectQuestionRecord | null> {
+    if (tenantId === null) return null;
+    if (this.options.questionsService) {
+      try {
+        return await this.options.questionsService.get(
+          {
+            tenantId,
+            actor: { type: 'user', id: viewer.principalId },
+          },
+          questionId,
+        );
+      } catch {
+        return null;
+      }
+    }
+
+    const question = await inOptionalTenant(tenantId, () =>
+      this.collections.questions.findOne({
+        where: { id: questionId, tenantId },
+      }),
+    );
+    if (!question) return null;
+    return {
+      id: String(question.id),
+      target: {
+        type: question.metaType,
+        id: question.metaId,
+      },
+      prompt: question.prompt,
+      options: question.getOptions(),
+      selectedOptionId: question.selectedOptionId,
+      answer: question.answer,
+      answerMedia: question.getAnswerMedia(),
+      status: question.status,
+      visibility: question.visibility,
+      owner:
+        question.ownerType && question.ownerId
+          ? { type: question.ownerType, id: question.ownerId }
+          : null,
+      askedBy: null,
+      askedAt: question.created_at ? question.created_at.toISOString() : null,
+      answeredAt: question.answeredAt
+        ? question.answeredAt.toISOString()
+        : null,
+      revision: question.revision,
+      waiting: null,
+      effect: null,
+      contextReferences: question.getContextReferences(),
+      externalProjectRef: question.getExternalProjectRef(),
+    };
+  }
+
+  private toDurableAttentionLink(
+    tenantId: string | null,
+    projectId: string,
+    question: ProjectQuestionRecord,
+  ): DurableAttentionItem {
+    const companyId = tenantId ?? 'global';
+    const itemId = `project-question-${question.id}`;
+    const prefix =
+      this.options.attentionActionPathPrefix ??
+      DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX;
+    const canonicalHttps = this.options.attentionOrigin
+      ? durableAttentionActionHref(
+          {
+            origin: this.options.attentionOrigin,
+            actionPathPrefix: prefix,
+          },
+          {
+            companyId,
+            projectId,
+            id: itemId,
+          },
+        )
+      : null;
+    const href =
+      canonicalHttps ?? `${prefix}/${companyId}/${projectId}/${itemId}`;
+    const rawUrgency = question.waiting?.urgency;
+    const urgency =
+      rawUrgency === 'urgent'
+        ? 'critical'
+        : rawUrgency === 'high' ||
+            rawUrgency === 'normal' ||
+            rawUrgency === 'low'
+          ? rawUrgency
+          : 'normal';
+
+    return {
+      sourceId: 'project-questions',
+      id: itemId,
+      projectId,
+      projectName: projectId,
+      title: question.waiting?.brief ?? question.prompt.slice(0, 240),
+      href,
+      kind: 'project-question',
+      ...(question.askedAt ? { raisedAt: question.askedAt } : {}),
+      urgency,
+    };
+  }
+
+  private buildViewerReferenceResolver(
+    tenantId: string | null,
+    projectId: string,
+    override?: ScopedReferenceResolverInput,
+  ): ScopedReferenceResolver {
+    return async (
+      viewer: ReferenceViewer,
+      reference: ScopedReference,
+    ): Promise<ScopedReferenceResolution | null | undefined> => {
+      if (viewer.tenantId !== tenantId) {
+        return {
+          reference,
+          permitted: false,
+          reason: 'tenant-mismatch',
+        };
+      }
+
+      const custom = selectCustomResolver(
+        override ?? this.options.referenceResolver,
+        reference.sourceType,
+      );
+      if (custom) {
+        return custom(viewer, reference);
+      }
+
+      return this.resolveOwnedRecordSummary(tenantId, projectId, reference);
+    };
+  }
+
+  private async resolveOwnedRecordSummary(
+    tenantId: string | null,
+    projectId: string,
+    reference: ScopedReference,
+  ): Promise<ScopedReferenceResolution> {
+    if (tenantId === null) {
+      return {
+        reference,
+        permitted: true,
+        currentRevision: reference.revision,
+        summary: `${reference.sourceType.split(':').pop() ?? reference.sourceType} ${reference.sourceId}`,
+      };
+    }
+
+    if (reference.sourceType === PROJECT_SOURCE_TYPES.taskOutcome) {
+      const outcome = await this.collections.outcomes.findByProjectAndTask(
+        tenantId,
+        projectId,
+        reference.sourceId,
+      );
+      if (!outcome) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: outcome.revision,
+        summary: `Task ${outcome.taskId} (${outcome.taskState}): ${outcome.title}`,
+      };
+    }
+
+    if (reference.sourceType === PROJECT_SOURCE_TYPES.pullRequest) {
+      const pr = await inOptionalTenant(tenantId, () =>
+        this.collections.pullRequests.findOne({
+          where: { id: reference.sourceId, tenantId },
+        }),
+      );
+      if (!pr) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: pr.updated_at?.toISOString() ?? reference.revision,
+        summary: `PR #${pr.number || pr.id}: ${pr.title} (${pr.merged ? 'merged' : pr.state})`,
+      };
+    }
+
+    if (reference.sourceType === PROJECT_SOURCE_TYPES.workItem) {
+      const issue = await inOptionalTenant(tenantId, () =>
+        this.collections.issues.findOne({
+          where: { id: reference.sourceId, tenantId },
+        }),
+      );
+      if (!issue) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: issue.version,
+        summary: `Issue ${issue.key ?? issue.number ?? issue.id}: ${issue.title} (${issue.state})`,
+      };
+    }
+
+    if (reference.sourceType === PROJECT_SOURCE_TYPES.decision) {
+      const decision = await inOptionalTenant(tenantId, () =>
+        this.collections.decisions.findOne({
+          where: { id: reference.sourceId, tenantId },
+        }),
+      );
+      if (!decision) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: decision.revision,
+        summary: `Decision ${decision.id}: ${decision.question} => ${decision.outcome}`,
+      };
+    }
+
+    if (reference.sourceType === PROJECT_SOURCE_TYPES.question) {
+      const question = await inOptionalTenant(tenantId, () =>
+        this.collections.questions.findOne({
+          where: { id: reference.sourceId, tenantId },
+        }),
+      );
+      if (!question) {
+        return { reference, permitted: false, reason: 'not-found' };
+      }
+      return {
+        reference,
+        permitted: true,
+        currentRevision: question.revision,
+        summary: `Question ${question.id} (${question.status}): ${question.prompt}`,
+      };
+    }
+
+    return {
+      reference,
+      permitted: true,
+      currentRevision: reference.revision,
+      summary: `${reference.sourceType.split(':').pop() ?? reference.sourceType} ${reference.sourceId}`,
+    };
+  }
+}
+
+function selectCustomResolver(
+  input: ScopedReferenceResolverInput | undefined,
+  sourceType: string,
+): ScopedReferenceResolver | undefined {
+  if (!input) return undefined;
+  if (typeof input === 'function') return input;
+  if (input instanceof Map) {
+    return input.get(sourceType) ?? input.get('*');
+  }
+  const record = input as Readonly<
+    Record<string, ScopedReferenceResolver | undefined>
+  >;
+  return Object.hasOwn(record, sourceType)
+    ? record[sourceType]
+    : Object.hasOwn(record, '*')
+      ? record['*']
+      : undefined;
+}

@@ -238,7 +238,12 @@ function declaredPackages(root: string): Set<string> {
       ...json.peerDependencies,
       ...json.devDependencies,
     })) {
-      if (!name.startsWith('@happyvertical/smrt-') || found.has(name)) continue;
+      if (
+        (!name.startsWith('@happyvertical/smrt-') &&
+          name !== '@happyvertical/smrter') ||
+        found.has(name)
+      )
+        continue;
       const installed = findInstalledPackageJson(directory, name);
       if (installed) visit(dirname(installed), installed);
       else found.add(name);

@@ -955,7 +955,10 @@ export function smrtConsumer(
         packageJson.peerDependencies,
       ]) {
         for (const dependency of Object.keys(dependencies ?? {})) {
-          if (dependency.startsWith('@happyvertical/smrt-')) {
+          if (
+            dependency.startsWith('@happyvertical/smrt-') ||
+            dependency === '@happyvertical/smrter'
+          ) {
             pending.push({
               packageName: dependency,
               searchFrom: path.dirname(packageJsonPath),

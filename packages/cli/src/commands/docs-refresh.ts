@@ -170,7 +170,10 @@ export interface AgentDocsInspection {
 
 function hasSmrtPackage(docsRoot: DocsRoot): boolean {
   return collectWorkspacePackageEntries(docsRoot).some(
-    (entry) => entry.name === 'smrt' || entry.name.startsWith('smrt-'),
+    (entry) =>
+      entry.name === 'smrt' ||
+      entry.name === 'smrter' ||
+      entry.name.startsWith('smrt-'),
   );
 }
 

@@ -1025,8 +1025,13 @@ export function extractSmrtImports(
 
     const moduleName = source.value;
 
-    // Only process @happyvertical/smrt-* packages
-    if (!moduleName.startsWith('@happyvertical/smrt-')) continue;
+    // Only process @happyvertical/smrt-* and @happyvertical/smrter packages
+    if (
+      !moduleName.startsWith('@happyvertical/smrt-') &&
+      moduleName !== '@happyvertical/smrter' &&
+      !moduleName.startsWith('@happyvertical/smrter/')
+    )
+      continue;
 
     // Get or create the set for this package
     let classSet = imports.get(moduleName);
