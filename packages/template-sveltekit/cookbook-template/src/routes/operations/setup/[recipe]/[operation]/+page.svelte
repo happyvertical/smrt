@@ -22,6 +22,11 @@ const problem = $derived(
           : '',
 );
 
+const back = $derived(data.record?.href ?? '/operations/review');
+/** The change stays on its product through each step. */
+const step = (name: string) => `?/${name}${data.record ? `&record=${encodeURIComponent(data.record.id)}` : ''}`;
+const shown = (name: string) => form?.values?.[name] ?? data.record?.values[name] ?? '';
+
 // A form post reloads the page, so its answer has to be brought to the reader.
 $effect(() => { notice?.focus(); });
 
@@ -39,12 +44,12 @@ function submitting(event: SubmitEvent) {
   <PageHeader
     title={data.view.title}
     subtitle={data.view.consequence}
-    backHref="/operations/review"
-    backLabel={t(M['cookbook.native.setup_back'])}
+    backHref={back}
+    backLabel={t(M[data.record ? 'cookbook.product.view' : 'cookbook.native.setup_back'])}
   />
   {#if form?.success}
     <div bind:this={notice} tabindex="-1"><Alert variant="success">{form.success}</Alert></div>
-    <div class="actions"><Button href="/operations/review">{t(M['cookbook.native.done'])}</Button></div>
+    <div class="actions"><Button href={back}>{t(M['cookbook.native.done'])}</Button></div>
   {:else if review}
     <Card>
       <div class="stack">
@@ -54,7 +59,7 @@ function submitting(event: SubmitEvent) {
             <div><dt>{field.label}</dt><dd>{field.value}</dd></div>
           {/each}
         </dl>
-        <Form action="?/approve" method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
+        <Form action={step('approve')} method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
           <Input name="revision" type="hidden" value={review.revision} interaction={false} />
           <Input name="digest" type="hidden" value={review.digest} interaction={false} />
           <Input name="input" type="hidden" value={review.input} interaction={false} />
@@ -70,20 +75,23 @@ function submitting(event: SubmitEvent) {
       <div bind:this={notice} tabindex="-1"><Alert variant="error">{problem}</Alert></div>
     {/if}
     <Card>
-      <Form action="?/preview" method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
+      <Form action={step('preview')} method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
         <div class="stack fields">
           <Input name="operationId" type="hidden" value={form?.operationId ?? data.operationId} interaction={false} />
           {#each data.view.fields as field (field.name)}
             <FormGroup label={field.label} required={field.required}>
-              {#if field.kind === 'select'}
-                <Select name={field.name} required={field.required} value={form?.values?.[field.name] ?? ''}>
+              {#if data.record && field.name === data.view.record}
+                <span class="fixed">{data.record.name}</span>
+                <Input name={field.name} type="hidden" value={data.record.id} interaction={false} />
+              {:else if field.kind === 'select'}
+                <Select name={field.name} required={field.required} value={shown(field.name)}>
                   <option value="">{t(M['cookbook.native.choose_option'])}</option>
                   {#each field.options ?? [] as option (option.id)}
                     <option value={option.id}>{option.label}</option>
                   {/each}
                 </Select>
               {:else}
-                <Input name={field.name} type={field.kind} required={field.required} value={form?.values?.[field.name] ?? ''} maxlength={field.maxLength} />
+                <Input name={field.name} type={field.kind} required={field.required} value={shown(field.name)} maxlength={field.maxLength} />
               {/if}
             </FormGroup>
           {/each}
@@ -108,7 +116,7 @@ function submitting(event: SubmitEvent) {
   h2, dl, dd { margin: 0; }
   dl { display: grid; gap: var(--smrt-spacing-2); }
   dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--smrt-spacing-3); }
-  dt, dd { overflow-wrap: anywhere; }
+  dt, dd, .fixed { overflow-wrap: anywhere; }
   @media (max-width: 30rem) {
     .setup { padding: var(--smrt-spacing-4); }
   }

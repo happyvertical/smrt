@@ -1342,7 +1342,16 @@ describe('schema portability', () => {
     expect(font).not.toHaveProperty('anyOf');
     const props = tool('set_theme').properties;
     expect(props.palette).toMatchObject({
-      enum: ['blue', 'violet', 'teal', 'green', 'orange', 'rose', null],
+      enum: [
+        'blue',
+        'violet',
+        'teal',
+        'green',
+        'orange',
+        'rose',
+        'charcoal-gold',
+        null,
+      ],
     });
     expect(props.palette).not.toHaveProperty('anyOf');
     const hosted = buildCommandTools({

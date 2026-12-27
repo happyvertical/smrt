@@ -20,6 +20,7 @@ export const DEFAULT_THEME_PALETTES: readonly string[] = [
   'green',
   'orange',
   'rose',
+  'charcoal-gold',
 ];
 export const DEFAULT_PRESET = 'smrt';
 export const DEFAULT_COLOR_SCHEME = 'system';

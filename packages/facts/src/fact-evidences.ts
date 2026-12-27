@@ -4,7 +4,11 @@
 
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { FactEvidence } from './fact-evidence';
-import type { FactEvidenceOptions, FactEvidenceStatus } from './types';
+import type {
+  FactCreateArguments,
+  FactEvidenceOptions,
+  FactEvidenceStatus,
+} from './types';
 
 const FACT_EVIDENCE_STATUSES: FactEvidenceStatus[] = [
   'supports',
@@ -60,6 +64,7 @@ export function createFactEvidenceKey(
   );
 }
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactEvidenceCollection extends SmrtCollection<FactEvidence> {
   static readonly _itemClass = FactEvidence;
 
@@ -244,4 +249,8 @@ export class FactEvidenceCollection extends SmrtCollection<FactEvidence> {
       evidenceKey,
     });
   }
+}
+
+export interface FactEvidenceCollection {
+  create(...args: FactCreateArguments<FactEvidence>): Promise<FactEvidence>;
 }

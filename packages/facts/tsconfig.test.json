@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.package-test.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "ES2024.Promise"],
+    "noImplicitAny": true
+  },
+  "include": ["src/**/*.test.ts", "src/**/*.spec.ts"],
+  "exclude": ["node_modules", "dist"]
+}

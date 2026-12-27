@@ -45,6 +45,7 @@ import type {
   FactClaimSupportOptions,
   FactClaimSupportStatus,
   FactContentRelationship,
+  FactCreateArguments,
   FactExtractionCandidate,
   FactExtractionOptions,
   FactOptions,
@@ -208,6 +209,7 @@ function asMessageCapableAi(ai: unknown): MessageCapableAi | null {
     : null;
 }
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactCollection extends SmrtCollection<Fact> {
   static readonly _itemClass = Fact;
 
@@ -1569,4 +1571,8 @@ export class FactCollection extends SmrtCollection<Fact> {
       byStatus,
     };
   }
+}
+
+export interface FactCollection {
+  create(...args: FactCreateArguments<Fact>): Promise<Fact>;
 }

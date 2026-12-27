@@ -7,7 +7,9 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
 import { FactSource } from './fact-source';
+import type { FactCreateArguments } from './types';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactSourceCollection extends SmrtCollection<FactSource> {
   static readonly _itemClass = FactSource;
 
@@ -87,4 +89,8 @@ export class FactSourceCollection extends SmrtCollection<FactSource> {
       'FactSource.findWithGlobals',
     );
   }
+}
+
+export interface FactSourceCollection {
+  create(...args: FactCreateArguments<FactSource>): Promise<FactSource>;
 }

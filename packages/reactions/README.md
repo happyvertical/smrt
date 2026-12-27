@@ -1,5 +1,7 @@
 # @happyvertical/smrt-reactions
 
+> **Package status (`Experimental` — 90-day triage)**: Currently a SQLite/PostgreSQL-only milestone while DuckDB multi-connection visibility awaits [SDK #1452](https://github.com/happyvertical/sdk/issues/1452) (`#3837`). Under 90-day review (`#6534`) for either `Preview` graduation or consolidation under `@happyvertical/smrt-comments/reactions`.
+
 Generic reactions and lightweight multi-option polls on arbitrary tenant-owned records. The package root exports models, collections and types without this package’s Node runtime; the Node-owned runtime lives at `/server`. This is not a governance ballot, secret election, quorum or legal audit system.
 
 `Reaction`, `Poll`, `PollVote` and their collections publish smrt manifests.

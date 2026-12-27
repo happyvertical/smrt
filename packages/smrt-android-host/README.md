@@ -4,7 +4,7 @@ Turns a [`smrt-desktop`](../smrt-desktop) app into an Android app that works on
 its own. The phone runs the same server as the desktop, keeps its data in the
 app's private storage and needs no account or connection.
 
-> Test builds only. The tool makes debug APKs with a community build of Node for
+> **Status: `Experimental`** — Test builds only. The CLI is distributed via npm for template builds and makes debug APKs with a community build of Node for
 > Android. Signing, store releases and iOS are not covered.
 
 ## Use

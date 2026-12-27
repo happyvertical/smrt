@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exposedCrudVerbs } from '@happyvertical/smrt-core';
 import { ManifestGenerator } from '@happyvertical/smrt-core/manifest';
 import { ManifestAdapter, OxcScanner } from '@happyvertical/smrt-scanner';
 import type { RecipeDefinition } from '@happyvertical/smrt-types';
@@ -80,13 +81,9 @@ describe('video recipes (#4409)', () => {
       recipes = manifest.recipes ?? [];
       exposedModels = new Set(
         Object.entries(manifest.objects)
-          .filter(([, object]) => {
-            const api = object.decoratorConfig?.api;
-            if (api === false) return false;
-            if (api === true || api === undefined) return true;
-            const include = (api as { include?: string[] }).include;
-            return !include || include.includes('list');
-          })
+          .filter(([, object]) =>
+            exposedCrudVerbs(object.decoratorConfig?.api).includes('list'),
+          )
           .map(([name]) => name.split(':').pop() ?? name),
       );
     });
@@ -158,8 +155,12 @@ describe('video recipes (#4409)', () => {
 
     it('lists every nav model on the generated surface', () => {
       const recipe = recipes.find((entry) => entry.id === 'video.library');
-      for (const entry of recipe?.nav ?? []) {
-        const model = entry.model.split(':').pop();
+      if (!recipe) throw new Error('Published Video recipe is missing');
+      const models = recipe.nav.map((entry) => entry.model.split(':').pop());
+      expect(models).toEqual(
+        VideoLibraryRecipe.nav.map(({ model }) => model.name),
+      );
+      for (const model of models) {
         expect(exposedModels.has(model ?? ''), model).toBe(true);
       }
     });

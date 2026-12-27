@@ -2,5 +2,5 @@
 export const packageSpanishMessages: Record<string, string> = {
   'commerce.package.label': 'Comercio',
   'commerce.package.description':
-    'Modelos comerciales para el framework SMRT: contratos, entregas y pagos',
+    'Modelos comerciales para el framework smrt: contratos, entregas y pagos',
 };

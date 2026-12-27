@@ -86,7 +86,7 @@ describe('the agent prompt', () => {
 
   it('walks the released CLI: prerequisites, write, validate, apply, install, doctor', () => {
     const order = [
-      'Create a new s-m-r-t app from the cookbook below',
+      'Create a new smrt app from the cookbook below',
       'report what you ran',
       '1. Prerequisites: Node 26 or newer',
       'pnpm 11',

@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-ledgers",
-  "version": "0.80.11",
-  "description": "Double-entry accounting ledger for the SMRT framework",
+  "version": "0.80.13",
+  "description": "Double-entry accounting ledger for the smrt framework",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

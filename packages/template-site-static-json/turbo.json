@@ -1,0 +1,25 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "dependsOn": [
+        "@happyvertical/smrt-core#build",
+        "@happyvertical/smrt-ui#build"
+      ],
+      "inputs": [
+        "tests/**",
+        "template/**",
+        "template.config.js",
+        "package.json",
+        "$TURBO_ROOT$/packages/config/package.json",
+        "$TURBO_ROOT$/packages/content/package.json",
+        "$TURBO_ROOT$/packages/core/package.json",
+        "$TURBO_ROOT$/packages/events/package.json",
+        "$TURBO_ROOT$/packages/places/package.json",
+        "$TURBO_ROOT$/packages/profiles/package.json",
+        "$TURBO_ROOT$/packages/smrt-ui/package.json"
+      ]
+    }
+  }
+}

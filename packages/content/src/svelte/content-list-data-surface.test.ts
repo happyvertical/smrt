@@ -2,7 +2,7 @@ import {
   createDataSurfaceCommandBridge,
   type DataSurfaceBridgeConnectionState,
   type DataSurfaceBridgeMessage,
-  type DataSurfaceBridgePeer,
+  type DataSurfaceBridgeTransport,
 } from '@happyvertical/smrt-chat';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
@@ -38,9 +38,8 @@ function context(
 }
 
 function disconnectedTransport() {
-  const listeners = new Set<
-    (message: unknown, peer: DataSurfaceBridgePeer) => void
-  >();
+  type Listener = Parameters<DataSurfaceBridgeTransport['subscribe']>[0];
+  const listeners = new Set<Listener>();
   const statuses = new Set<(state: DataSurfaceBridgeConnectionState) => void>();
   const messages: DataSurfaceBridgeMessage[] = [];
   return {
@@ -48,9 +47,7 @@ function disconnectedTransport() {
     send(message: DataSurfaceBridgeMessage) {
       messages.push(message);
     },
-    subscribe(
-      listener: (message: unknown, peer: DataSurfaceBridgePeer) => void,
-    ) {
+    subscribe(listener: Listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },

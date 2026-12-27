@@ -11,10 +11,13 @@ describe('smrt-images Vite config (#2199)', () => {
       (plugin) =>
         plugin &&
         typeof plugin === 'object' &&
+        'name' in plugin &&
         plugin.name === 'smrt-auto-service',
-    ) as { api?: { options?: { projectRoot?: string } } } | undefined;
+    );
 
     expect(config.root).toBe(packageRoot);
-    expect(smrtGenerator?.api?.options?.projectRoot).toBe(packageRoot);
+    expect(smrtGenerator).toMatchObject({
+      api: { options: { projectRoot: packageRoot } },
+    });
   });
 });

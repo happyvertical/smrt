@@ -75,3 +75,6 @@ exports the import surface. `src/index.ts` is the type-only root, and
 `pnpm --filter @happyvertical/smrt-spreadsheets build|typecheck|test`.
 Tests build workbooks in code with the SDK's `createWorkbook`/`createSheet`;
 no binary fixtures, no containers.
+Run `node scripts/check-coverage.mjs --packages spreadsheets` from the
+repository root. Coverage includes the published SQLite reference target in
+`src/testing.ts` and excludes declarations, fixtures, and tests.

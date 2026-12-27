@@ -488,14 +488,14 @@ describe('runBuild', () => {
     const fixture = createFixture();
     fixture.exit.tauri = 1;
     const error = await runBuild(plan(), fixture.seams).catch(
-      (e) => e as BuildError,
+      (cause: unknown) => cause,
     );
     expect(error).toMatchObject({
       code: 'tauri_failed',
       exitCode: 7,
       stage: 'tauri_build',
     });
-    expect(error.message).toBe('tauri build failed');
+    expect(error).toHaveProperty('message', 'tauri build failed');
     expect([...fixture.fs.files.keys()].some((p) => p.startsWith(OUT))).toBe(
       false,
     );

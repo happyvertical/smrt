@@ -8,8 +8,8 @@
  * dim-4 finding). The floor is a HARD floor: a touched package must measure at or
  * above its tier floor to pass, no grandfathering.
  *
- * Floors + tier assignments are the machine-readable mirror of
- * docs/content/PRODUCTION_READINESS.md §Tiers — keep the two in sync.
+ * scripts/coverage-policy.json defines the workspace dispositions. See
+ * docs/content/PRODUCTION_READINESS.md §Tiers for the rubric.
  *
  * Usage:
  *   node scripts/check-coverage.mjs                 # touched packages vs BASE_REF (CI)
@@ -35,115 +35,23 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { FLOORS, policy } from './check-coverage-policy.mjs';
+
+export { FLOORS };
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKGS = join(ROOT, 'packages');
 
-export const FLOORS = { T1: 80, T2: 70, T3: 50 };
-
-// Tier assignments — mirror of docs/content/PRODUCTION_READINESS.md §Tiers.
-// Package directory name → tier. `types` is coverage-waived (zero-runtime).
-// Packages absent from this map are "untiered": skipped with a warning until a
-// tier is ratified for them (gnode/subscriptions/templates/etc.).
-export const TIERS = {
-  // T1 Foundation (80%)
-  cli: 'T1',
-  config: 'T1',
-  core: 'T1',
-  scanner: 'T1',
-  tenancy: 'T1',
-  vitest: 'T1',
-  // T2 Mature domain (70%)
-  agents: 'T2',
-  approvals: 'T2',
-  assets: 'T2',
-  chat: 'T2',
-  commerce: 'T2',
-  content: 'T2',
-  expenses: 'T2',
-  jobs: 'T2',
-  ledgers: 'T2',
-  messages: 'T2',
-  profiles: 'T2',
-  secrets: 'T2',
-  'smrt-svelte': 'T2',
-  users: 'T2',
-  // T3 Light domain (50%)
-  'access-relay': 'T3',
-  ads: 'T3',
-  affiliates: 'T3',
-  analytics: 'T3',
-  'app-cli': 'T3',
-  'assets-ergot': 'T3',
-  'assets-local': 'T3',
-  budgets: 'T3',
-  events: 'T3',
-  facts: 'T3',
-  features: 'T3',
-  'human-resources': 'T3',
-  images: 'T3',
-  inventory: 'T3',
-  languages: 'T3',
-  manufacturing: 'T3',
-  places: 'T3',
-  preferences: 'T3',
-  products: 'T3',
-  projects: 'T3',
-  prompts: 'T3',
-  properties: 'T3',
-  roadmaps: 'T3',
-  sites: 'T3',
-  'smrt-dev-mcp': 'T3',
-  'smrt-mobile-contract': 'T3',
-  'smrt-product-kit': 'T3',
-  'smrt-support-contract': 'T3',
-  'smrt-connection-ticket': 'T3',
-  social: 'T3',
-  tags: 'T3',
-  timesheets: 'T3',
-  video: 'T3',
-  voice: 'T3',
-};
-// Coverage-waived packages (zero-runtime). See rubric footnote †.
-export const WAIVED = new Set(['types']);
-
-// Packages temporarily exempt from the line-coverage gate (distinct from WAIVED:
-// these DO ship runtime code, but v8 line coverage isn't a meaningful gate for
-// them yet).
-//   - smrt-svelte: Svelte-heavy and v8 cannot instrument `.svelte`, so the
-//     `.ts`-only measure both understates and destabilizes (importing a
-//     component pulls its untested transitive `.ts` into the denominator). Real
-//     component coverage is the deliverable of S11 (#1416 — UI test harness).
-//   - vitest (`@happyvertical/smrt-vitest`): the shared test/build plugin. Its
-//     uncovered surface is the Vite plugin lifecycle (config/transform/manifest
-//     hooks, workspace fs scanning) — exercised through every package's test run
-//     rather than unit line-coverage; its "product" is test infrastructure.
-// Revisit both as their respective coverage stories mature.
-export const GATE_EXEMPT = new Set(['smrt-svelte', 'vitest']);
-
-// Interim ratchet floors for packages that measure BELOW their ratified tier
-// floor. S6 (#1411) explicitly deferred per-package coverage *uplift* to Wave 3;
-// a hard tier floor on a package that has never measured at it doesn't just
-// block regressions — it freezes all development that adds new measured source
-// to the package (the modified-only debt exemption below can't cover a new
-// file). The interim floor pins the package's measured baseline so PRs still
-// can't regress it, while the uplift to the tier floor is tracked as its own
-// work item. Ratchet upward as uplift lands; delete the entry once the package
-// measures at its tier floor.
-export const INTERIM_FLOORS = {
-  // core: interim floor removed — the #1500 coverage uplift took core from
-  // ~66% to 83.79% lines (2026-06-21), clearing the ratified T1 80% floor. The
-  // gate now enforces the real tier floor for core. Add new entries here only
-  // for packages still measuring below their tier floor.
-  //
-  // affiliates / voice: the S4 noExplicitAny ratchet (#1579) graduated these
-  // T3 packages, but they sit far below the 50% T3 floor (~12% lines) and their
-  // coverage uplift is deferred to Wave 3 per S6 (#1411). Pin the measured
-  // baseline so the type-only ratchet change lands without regressing them;
-  // remove (or ratchet upward) once their coverage is uplifted to the T3 floor.
-  affiliates: 12,
-  voice: 11,
-};
+const dispositions = new Map(
+  policy
+    .filter((entry) => entry.path.startsWith('packages/'))
+    .map((entry) => [entry.path.slice('packages/'.length), entry]),
+);
+export const INTERIM_FLOORS = Object.fromEntries(
+  [...dispositions]
+    .filter(([, entry]) => entry.interimFloor !== undefined)
+    .map(([pkg, entry]) => [pkg, entry.interimFloor]),
+);
 
 function flagValue(name) {
   const i = process.argv.indexOf(name);
@@ -243,8 +151,8 @@ function measureCoverage(pkg) {
       { cwd, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test' } },
     );
   } catch {
-    // Non-zero exit (failing/zero tests). Fall through to read any summary; if
-    // none exists the package is treated as uncovered (gate fails).
+    // A failed run can leave a summary from an earlier or incomplete run.
+    return null;
   }
   return readCoverageSummary(join(cwd, 'coverage', 'coverage-summary.json'));
 }
@@ -318,27 +226,25 @@ export function touchesMeasuredSource(touchedRel, coverageFiles) {
 
 /**
  * Split touched packages into the ones the gate checks and the ones it skips
- * (waived, exempt, untiered), attaching each checked package's effective floor.
+ * under its recorded disposition, attaching each checked package's effective floor.
  * Pure: shared by the CI gates and the unit tests.
  */
 export function selectGatedPackages(touched) {
   const checked = [];
   const skipped = [];
   for (const pkg of [...touched].sort()) {
-    if (WAIVED.has(pkg)) {
-      skipped.push(`${pkg} (coverage waived)`);
+    const { status, tier, interimFloor: interim, issue } = dispositions.get(pkg) ?? {};
+    if (status !== 'enforced') {
+      const reason = {
+        waived: 'coverage waived',
+        exempt: 'line coverage gate exempt',
+        alternate: 'alternate verification lane',
+        scaffold: 'T4 scaffold',
+        pending: `pending ${tier} floor activation #${issue}`,
+      }[status] ?? 'untiered — no ratified floor';
+      skipped.push(`${pkg} (${reason})`);
       continue;
     }
-    if (GATE_EXEMPT.has(pkg)) {
-      skipped.push(`${pkg} (gate exempt — coverage owned by S11 #1416)`);
-      continue;
-    }
-    const tier = TIERS[pkg];
-    if (!tier) {
-      skipped.push(`${pkg} (untiered — no ratified floor)`);
-      continue;
-    }
-    const interim = INTERIM_FLOORS[pkg];
     checked.push({
       pkg,
       tier,

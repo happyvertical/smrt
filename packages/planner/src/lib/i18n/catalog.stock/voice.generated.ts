@@ -406,7 +406,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'voice.package.description',
       locale: 'en',
       template:
-        'Voice profile management for AI-powered voice synthesis and cloning in the SMRT ecosystem',
+        'Voice profile management for AI-powered voice synthesis and cloning in the smrt ecosystem',
     },
     {
       key: 'voice.package.label',
@@ -970,7 +970,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'voice.package.description',
       locale: 'es',
       template:
-        'Gestión de perfiles de voz para síntesis y clonación de voz mediante IA en el ecosistema SMRT',
+        'Gestión de perfiles de voz para síntesis y clonación de voz mediante IA en el ecosistema smrt',
     },
     {
       key: 'voice.package.label',

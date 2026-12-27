@@ -6,7 +6,7 @@
  * menu is held back only during a press on a picture. Without a host
  * callback none of it shows.
  */
-import { flushSync, mount, unmount } from 'svelte';
+import { type ComponentProps, flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ContentBodyEditor from './ContentBodyEditor.svelte';
 
@@ -24,8 +24,12 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function renderStory(onRequestImageChange?: (request: unknown) => void) {
-  const props = $state({
+type EditorProps = ComponentProps<typeof ContentBodyEditor>;
+
+function renderStory(
+  onRequestImageChange?: EditorProps['onRequestImageChange'],
+) {
+  const props = $state<EditorProps>({
     value: STORY,
     format: 'html',
     onChange: () => {},

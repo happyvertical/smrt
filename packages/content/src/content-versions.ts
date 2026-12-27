@@ -1,10 +1,12 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import type { FactContentRelationship } from '@happyvertical/smrt-facts';
+import type { CollectionCreateArguments } from './collection-create-input';
 import type { Content } from './content';
 import type { CreateContentVersionOptions } from './content-governance';
 import { resolveEffectiveContentGovernance } from './content-governance';
-import { ContentVersion } from './content-version';
+import { ContentVersion, type ContentVersionOptions } from './content-version';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: The inherited create method already passes snapshots and metadata to the model constructor.
 export class ContentVersionCollection extends SmrtCollection<ContentVersion> {
   static readonly _itemClass = ContentVersion;
 
@@ -369,4 +371,14 @@ export class ContentVersionCollection extends SmrtCollection<ContentVersion> {
 
     return content;
   }
+}
+
+export interface ContentVersionCollection {
+  /** Create a version with a snapshot and metadata supplied as records or JSON strings. */
+  create(
+    ...args: CollectionCreateArguments<
+      ContentVersion,
+      Pick<ContentVersionOptions, 'snapshot' | 'metadata'>
+    >
+  ): Promise<ContentVersion>;
 }

@@ -2,6 +2,7 @@
 import NativeRecordPager from '../../../../../lib/native-operations/NativeRecordPager.svelte';
 import { type ListCell, listWord, readableCode } from '../../../../../lib/native-operations/list.js';
 import OrderDocument from './order-detail.svelte';
+import ProductPage from './product-detail.svelte';
 import SalesActivityNav from '../../../../../lib/components/SalesActivityNav.svelte';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../../../../lib/i18n/cookbook.js';
@@ -36,6 +37,7 @@ const columns = $derived((view?.columns ?? []).map((entry: ViewColumn): DataTabl
   accessor: `cells.${entry.id}.text`,
   align: entry.kind === 'number' || entry.kind === 'money' ? 'right' : 'left',
 })));
+const opens = $derived(!!view && (view.isOrder || view.isProduct));
 const recordHref = (id: string) => `${view?.backHref ?? ''}?record=${encodeURIComponent(id)}`;
 const word = (kind: string, code: string) => {
   const known = listWord(kind, code);
@@ -59,15 +61,18 @@ function written(id: string, cell: ListCell | undefined) {
 }
 </script>
 
-<svelte:head>{#if view}<title>{title}</title>{/if}</svelte:head>
+<svelte:head>{#if view || ('productDetail' in data && data.productDetail)}<title>{title}</title>{/if}</svelte:head>
 
 {#if 'orderDetail' in data && data.orderDetail}
-  <OrderDocument detail={data.orderDetail} backHref={data.backHref} />
+  <OrderDocument detail={data.orderDetail} backHref={data.backHref} tasks={data.orderTasks} turnOnHref={data.turnOnHref} recordingOff={data.recordingOff} />
+{:else if 'productDetail' in data && data.productDetail}
+  <ProductPage detail={data.productDetail} backHref={data.backHref} unitHref={data.unitHref} />
 {:else if view}
   {@const primary = view.setupLink ?? view.tasks[0]}
   <main class="protected-view" data-smrt-component="ProtectedRecordList">
     <PageHeader {title}>
       {#snippet actions()}
+        {#if view.hidden}<Button href={view.hidden.href} variant="ghost">{t(M[view.hidden.only ? 'cookbook.product.show_active' : 'cookbook.product.show_hidden'])}</Button>{/if}
         {#each view.tasks.slice(1) as task (task.href)}<Button href={task.href} variant="secondary">{task.title}</Button>{/each}
         {#if primary}<Button href={primary.href}>{primary.title}</Button>{/if}
       {/snippet}
@@ -84,12 +89,12 @@ function written(id: string, cell: ListCell | undefined) {
         caption={title}
         phoneLayout="cards"
         hoverable
-        onRowClick={view.isOrder ? (row: Row) => { void goto(recordHref(row.id)); } : undefined}
+        onRowClick={opens ? (row: Row) => { void goto(recordHref(row.id)); } : undefined}
       >
         {#snippet cell({ row, column }: { row: Row; column: DataTableColumn<Row> })}
           {@const entry = row.cells[column.id]}
           {@const kind = kinds.get(column.id)}
-          {#if view?.isOrder && column.id === 'reference'}
+          {#if opens && column.id === (view?.isOrder ? 'reference' : 'name')}
             <a class="record-link" href={recordHref(row.id)}>{entry?.text}</a>
           {:else if entry?.amount !== undefined && entry.currency}
             <CurrencyDisplay amount={entry.amount} currency={entry.currency} unit="cents" />

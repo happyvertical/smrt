@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'content.package.label': 'Content',
   'content.package.description':
-    'Content processing module for SMRT framework - handles documents, web content, and media',
+    'Content processing module for smrt framework - handles documents, web content, and media',
 };

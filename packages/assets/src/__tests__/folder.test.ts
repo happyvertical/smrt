@@ -10,6 +10,7 @@
  *   end-to-end against a real in-memory SQLite DB.
  */
 
+import assert from 'node:assert/strict';
 import { generateSchema } from '@happyvertical/smrt-core/schema/utils';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -86,7 +87,8 @@ describe('Folder hierarchy traversal', () => {
       slug: 'a1',
     })) as Folder;
     // Child becomes a child of A
-    const a = (await collection.get({ slug: 'a' })) as Folder;
+    const a = await collection.get({ slug: 'a' });
+    assert.ok(a?.id);
     child.parentId = a.id;
     await child.save();
 

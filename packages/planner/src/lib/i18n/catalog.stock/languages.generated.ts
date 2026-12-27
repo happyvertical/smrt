@@ -108,7 +108,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'languages.package.description',
       locale: 'en',
       template:
-        'Code-first language strings with config + tenant overrides and AI auto-translation for SMRT',
+        'Code-first language strings with config + tenant overrides and AI auto-translation for smrt',
     },
     {
       key: 'languages.package.label',
@@ -372,7 +372,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'languages.package.description',
       locale: 'es',
       template:
-        'Cadenas de idioma definidas en el código, con ajustes por configuración y organización y traducción automática con IA para SMRT',
+        'Cadenas de idioma definidas en el código, con ajustes por configuración y organización y traducción automática con IA para smrt',
     },
     {
       key: 'languages.package.label',

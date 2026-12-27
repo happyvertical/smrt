@@ -4,10 +4,13 @@
  * The jsdom `<dialog>` showModal/close polyfill comes from the shared setup.
  */
 import { render, screen, userEvent } from '@happyvertical/smrt-vitest/svelte';
+import type { ComponentProps } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import CreateAssetModal from '../CreateAssetModal.svelte';
 
-const baseProps = (over = {}) => ({
+type ModalProps = ComponentProps<typeof CreateAssetModal>;
+
+const baseProps = (over: Partial<ModalProps> = {}): ModalProps => ({
   open: true,
   oncreate: vi.fn(),
   onclose: vi.fn(),
@@ -20,14 +23,14 @@ describe('CreateAssetModal', () => {
     expect(
       screen.getByRole('heading', { name: 'Upload Asset', hidden: true }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Drag & drop/, { hidden: true })).toBeTruthy();
+    expect(screen.getByText(/Drag & drop/)).toBeInTheDocument();
   });
 
   it('pre-loads an initial file into the metadata form', () => {
     // A non-image file avoids URL.createObjectURL (unimplemented in jsdom).
     const file = new File(['x'], 'notes.txt', { type: 'text/plain' });
     render(CreateAssetModal, { props: baseProps({ initialFile: file }) });
-    expect(screen.getByText('notes.txt', { hidden: true })).toBeInTheDocument();
+    expect(screen.getByText('notes.txt')).toBeInTheDocument();
   });
 
   it('closes via Cancel', async () => {

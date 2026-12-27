@@ -33,7 +33,7 @@ test('/settings lists the sections and each is its own page', async ({
 }) => {
   const spanish = await ownerPage.goto('/settings?lang=es');
   expect(spanish?.status()).toBe(200);
-  expect(await spanish!.text()).toContain('<title>Configuración · Aplicación s-m-r-t</title>');
+  expect(await spanish!.text()).toContain('<title>Configuración · Aplicación smrt</title>');
   await ownerPage.goto('/settings', { waitUntil: 'networkidle' });
   const menu = ownerPage.getByRole('navigation', { name: 'Settings sections' });
   for (const name of [

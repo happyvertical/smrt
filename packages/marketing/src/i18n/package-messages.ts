@@ -2,5 +2,5 @@
 export const packageEnglishMessages: Record<string, string> = {
   'marketing.package.label': 'Marketing',
   'marketing.package.description':
-    'Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for SMRT',
+    'Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for smrt',
 };
