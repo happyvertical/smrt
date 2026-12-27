@@ -11,7 +11,7 @@ import { resetTenancy, setupTestTenancy } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearPromptCache } from './cache.js';
-import { PromptOverrideCollection } from './collections/PromptOverrideCollection.js';
+import { PromptOverride } from './models/PromptOverride.js';
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
 import { resolvePrompt } from './prompt-resolver.js';
 import { promptMessageOptions } from './utils.js';
@@ -20,7 +20,6 @@ const EDITABLE = { template: true, profile: true, model: true, params: true };
 
 describe('prompt reasoning effort', () => {
   let db: DatabaseInterface;
-  let overrides: PromptOverrideCollection;
 
   beforeEach(async () => {
     setupTestTenancy();
@@ -29,7 +28,6 @@ describe('prompt reasoning effort', () => {
     clearCache();
     setConfig({ packages: { prompts: {} } });
     db = await getTestDatabase({ classes: ['PromptOverride'] });
-    overrides = await PromptOverrideCollection.create({ db });
   });
 
   afterEach(async () => {
@@ -111,14 +109,14 @@ describe('prompt reasoning effort', () => {
       },
       editable: EDITABLE,
     });
-    await overrides.create({
+    const override = new PromptOverride({
+      db,
       key: 'effort.params',
       tenantId: null,
-      params: JSON.stringify({
-        effort: 'unbounded',
-        reasoning: { effort: 'unbounded' },
-      }),
+      params: { effort: 'unbounded', reasoning: { effort: 'unbounded' } },
     });
+    await override.initialize();
+    await override.save();
     const resolved = await resolvePrompt('effort.params', { db });
     expect(resolved.ai.params).toEqual({ topP: 0.5 });
     expect(resolved.ai.effort).toBe('medium');

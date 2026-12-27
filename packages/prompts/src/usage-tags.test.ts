@@ -14,6 +14,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clearPromptCache } from './cache.js';
 import { PromptOverrideCollection } from './collections/PromptOverrideCollection.js';
+import { PromptOverride } from './models/PromptOverride.js';
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
 import { resolvePrompt } from './prompt-resolver.js';
 import type { ResolvedPromptAI } from './types.js';
@@ -100,11 +101,14 @@ describe('prompt usage tags (#4751)', () => {
       template: 'App',
     });
     // A tenant row that only changes params does not supply the template.
-    await overrides.create({
+    const tenantOverride = new PromptOverride({
+      db,
       key: 'tags.layers',
       tenantId: 'tenant-a',
-      params: JSON.stringify({ temperature: 0.3 }),
+      params: { temperature: 0.3 },
     });
+    await tenantOverride.initialize();
+    await tenantOverride.save();
     clearPromptCache();
 
     const app = await resolvePrompt('tags.layers', {
@@ -256,15 +260,14 @@ describe('prompt usage tags (#4751)', () => {
       ai: { params: { tier: 'best', latency: 'interactive', promptKey: 'x' } },
       editable: EDITABLE,
     });
-    await overrides.create({
+    const override = new PromptOverride({
+      db,
       key: 'tags.params-tier',
       tenantId: null,
-      params: JSON.stringify({
-        tier: 'great',
-        promptKey: 'injected',
-        topP: 0.5,
-      }),
+      params: { tier: 'great', promptKey: 'injected', topP: 0.5 },
     });
+    await override.initialize();
+    await override.save();
 
     const resolved = await resolvePrompt('tags.params-tier', { db });
     expect(resolved.ai.params).toEqual({ topP: 0.5 });

@@ -34,7 +34,11 @@ import { ImageCollection } from '../images';
 // `derive()` calls `ai.generateImage(prompt, { size })` and reads
 // `response.images[0].data`. `generateImageMock` is reassignable per-test.
 type GenerateImage = AIInterface['generateImage'];
-let generateImageMock: Mock<GenerateImage>;
+type GeneratedImage = Awaited<ReturnType<GenerateImage>>['images'][number];
+type GenerateImageFixture = (
+  ...args: Parameters<GenerateImage>
+) => Promise<{ images: Pick<GeneratedImage, 'data'>[] }>;
+let generateImageMock: Mock<GenerateImageFixture>;
 
 vi.mock('@happyvertical/ai', () => ({
   getAI: vi.fn(async () => ({
@@ -61,7 +65,7 @@ describe('ImageDeriver (extended)', () => {
       .mockImplementation(async (asset: Image) => `stored://${asset.name}.png`);
     store = { storeFile: storeFileMock } as unknown as AssetStore;
 
-    generateImageMock = vi.fn<GenerateImage>();
+    generateImageMock = vi.fn<GenerateImageFixture>();
   });
 
   afterEach(async () => {
@@ -84,9 +88,7 @@ describe('ImageDeriver (extended)', () => {
 
   function aiReturnsBuffer() {
     generateImageMock.mockResolvedValue({
-      images: [
-        { data: Buffer.from('generated-png-bytes'), mimeType: 'image/png' },
-      ],
+      images: [{ data: Buffer.from('generated-png-bytes') }],
     });
   }
 
@@ -193,9 +195,7 @@ describe('ImageDeriver (extended)', () => {
 
     it('throws when the AI returns image data that is not a Buffer', async () => {
       generateImageMock.mockResolvedValue({
-        images: [
-          { data: 'a-base64-string-not-a-buffer', mimeType: 'image/png' },
-        ],
+        images: [{ data: 'a-base64-string-not-a-buffer' }],
       });
       const source = await makeSource('string-data');
 
