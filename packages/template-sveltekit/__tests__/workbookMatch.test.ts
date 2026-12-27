@@ -811,6 +811,75 @@ describe('answers and codes that must not be lost', () => {
     },
   );
 
+  it('makes a product of its own for a new code with the name of a stock row', async () => {
+    const { preview, pending } = new App().match(
+      await read({
+        stock: [stockHead, ['', 'Eggs', 'each', 5, 'Shop']],
+        sales: [codes, ['2026-12-01', 'K1', 'Eggs', 1, 6]],
+      }),
+      { products: { 'sales:sku:K1': 'new' } },
+    );
+    expect(pending).toBe(false);
+    expect(preview.decisions?.products).toEqual({ 'sales:sku:K1': 'new' });
+    expect(preview.opening[0].productKey).toBe('name:Eggs');
+    expect(preview.sales[0].productKey).toBe('sku:K1');
+    expect(productCodes(preview.sales[0])).toEqual(['K1']);
+  });
+
+  it('asks again when the row that a sale was linked to is read later', async () => {
+    const app = new App();
+    app.add('Eggs', 'A2');
+    const file = await read({
+      stock: [stockHead, ['A1', 'Eggs', 'each', 5, 'Shop']],
+      sales: [
+        codes,
+        ['2026-12-01', 'A1', 'Milk', 1, 6],
+        ['2026-12-02', 'A2', 'Milk', 1, 6],
+      ],
+    });
+    const { pending, questions } = app.match(file, {
+      products: {
+        'stock:sku:A1': 'skip',
+        'sales:sku:A1': 'new',
+        'sales:sku:A2': 'row:sales:sku:A1',
+      },
+    });
+    expect(pending).toBe(true);
+    const open = questions.products.filter(({ answer }) => !answer);
+    expect(open.map(({ id }) => id)).toEqual(['sales:sku:A2']);
+  });
+
+  it('keeps an answer about a place when the product answer changes', async () => {
+    const app = new App();
+    app.apply(
+      await read({ stock: [stockHead, ['K1', 'Eggs', 'each', 12, 'Shop']] }),
+    );
+    const eggs = app.records.products[0].skuId;
+    const file = await read({
+      stock: [stockHead, ['K2', 'Eggs', 'each', 5, 'Main store']],
+    });
+    const shop = `location:${app.records.locations[0].id}`;
+    const locations = { 'Main store': shop };
+    const linked = app.match(file, {
+      products: { 'stock:sku:K2': `sku:${eggs}` },
+      locations,
+    });
+    expect(linked.preview.opening[0].location).toBe('Shop');
+    const added = app.match(file, {
+      products: { 'stock:sku:K2': 'new' },
+      locations,
+    });
+    expect(added.pending).toBe(false);
+    expect(added.questions.locations).toMatchObject([{ answer: shop }]);
+    expect(added.preview.opening[0].location).toBe('Shop');
+    const gone = app.match(file, {
+      products: { 'stock:sku:K2': 'new' },
+      locations: { 'Main store': 'location:gone' },
+    });
+    expect(gone.pending).toBe(true);
+    expect(gone.questions.locations).toHaveLength(1);
+  });
+
   it('makes one new product of one code that is new in both spellings', async () => {
     const app = new App();
     app.add('Eggs', 'E0');

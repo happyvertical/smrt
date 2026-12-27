@@ -309,6 +309,33 @@ it('names the features an import needs and adds them with the file and columns k
       expect.stringMatching(/^SKU-[0-9A-F]{16}$/),
     ]);
 
+    // Its code is changed after the review: the workbook's code is free then.
+    const recode = (from: string, to: string) =>
+      db.query(
+        `UPDATE product_skus SET code = ? WHERE tenant_id = ? AND active = 0 AND code = ?`,
+        to,
+        app.owner.tenantId,
+        from,
+      );
+    await recode('P2', 'P9');
+    const bells = {
+      openingOn: '2026-12-02',
+      uploadId: await upload({
+        'Parts stock': [shop['Parts stock'][0], ['P9', 'Bell', 3, 'each']],
+      }),
+      mapping: { stock: partsMapping },
+    };
+    const bell = await ok('preview', bells);
+    const savedBell = await ok('save', { ...bells, digest: bell.digest });
+    await recode('P9', 'P3');
+    const addedBell = await ok('apply', {
+      proposalId: savedBell.proposalId,
+      digest: bell.digest,
+    });
+    expect(addedBell.receipt?.products.map(({ skuCode }) => skuCode)).toEqual([
+      'P9',
+    ]);
+
     // Sales that only have codes: the products are known, a feature is missing.
     const coded = await ok('preview', {
       uploadId: await upload({

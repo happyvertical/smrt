@@ -161,8 +161,16 @@ interface Candidate {
   link?: WorkbookProductLink;
   /** The key its rows share, once a row of this workbook belongs to it. */
   key?: string;
-  /** Roles whose own code already named it. */
+  /** Roles with rows of it that have a code. */
   coded: Set<Role>;
+  /** The rows it was made for, when the workbook adds it. */
+  from?: Group;
+}
+/** What the rows look like without an answer: at most one product fits. */
+interface Suggestion {
+  match?: Candidate;
+  reason: WorkbookProductQuestion['reason'];
+  options: readonly Candidate[];
 }
 
 const list = <T>(map: ReadonlyMap<string, T[]>, key: string) =>
@@ -262,7 +270,7 @@ export function matchWorkbook(
         : [...candidate.stockUnits];
     return !known.length || known.includes(normalized(unit));
   };
-  function place(group: Group, candidate: Candidate, byOwnCode = false) {
+  function place(group: Group, candidate: Candidate) {
     if (!candidate.key) {
       let key = group.key;
       for (let n = 2; keys.has(key); n++) key = `${group.key}#${n}`;
@@ -274,7 +282,7 @@ export function matchWorkbook(
     );
     if (group.role === 'stock' || !candidate.unit)
       candidate.unit ??= group.unit;
-    if (byOwnCode) candidate.coded.add(group.role);
+    if (group.codes.length) candidate.coded.add(group.role);
     // Later rows with this code mean the same product, whatever they call it.
     for (const code of group.codes.map(normalized))
       if (!candidate.codes.has(code)) {
@@ -292,87 +300,88 @@ export function matchWorkbook(
       stockUnits: new Set(),
       saleUnits: new Set(),
       coded: new Set(),
+      from: group,
     };
-    place(group, candidate, group.codes.length > 0);
+    place(group, candidate);
     offer(candidate);
   }
-  function ask(
-    group: Group,
-    reason: WorkbookProductQuestion['reason'],
-    candidates: readonly Candidate[],
-  ) {
-    const answered = decisions.products?.[group.id];
-    // The product chosen before stays a choice, whatever other answers changed.
-    const earlier = answered && byValue.get(answered);
-    const options = [
-      ...new Set([...candidates.slice(0, 50), ...(earlier ? [earlier] : [])]),
-    ];
+  /** The new product of rows with the same code and the same name. */
+  const sameNew = (group: Group) =>
+    group.codes
+      .map(normalized)
+      .flatMap((code) =>
+        list(byCode, code).filter(
+          ({ from }) =>
+            from?.codes.some((own) => normalized(own) === code) &&
+            normalized(from.product) === normalized(group.product),
+        ),
+      )
+      .find((candidate) => unitFits(candidate, group));
+  /**
+   * The only place that decides which product rows belong to. The owner's answer
+   * comes first: it is used, or the question is shown again. A suggestion counts
+   * only for rows without an answer.
+   */
+  function decide(group: Group, { match, reason, options }: Suggestion) {
+    const own = decisions.products?.[group.id];
+    const fits = match && unitFits(match, group) ? match : undefined;
+    if (own === undefined && fits) return place(group, fits);
+    if (own === undefined && !match && !options.length) return create(group);
+
     // Stock counted in one unit cannot be added to stock in another.
     const otherUnit = ({ stockUnits }: Candidate) =>
       group.role === 'stock' &&
       stockUnits.size > 0 &&
       !stockUnits.has(normalized(group.unit));
-    const given = answered ?? decisions.products?.['*'];
-    const chosen = options.find(
+    // The product chosen before stays a choice, whatever other answers changed.
+    const earlier = own === undefined ? undefined : byValue.get(own);
+    const offered = [
+      ...new Set([
+        ...(match && !fits ? [match] : options.slice(0, 50)),
+        ...(earlier ? [earlier] : []),
+      ]),
+    ];
+    const given = own ?? decisions.products?.['*'];
+    const chosen = offered.find(
       (option) => option.value === given && !otherUnit(option),
     );
     const answer =
       chosen || given === 'new' || given === 'skip' ? given : undefined;
-    questions.push({
-      id: group.id,
-      role: group.role,
-      reason,
-      product: group.product,
-      ...(group.codes[0] ? { code: group.codes[0] } : {}),
-      unit: group.unit,
-      rows: group.rows.slice(0, 10),
-      rowCount: group.rows.length,
-      options: options.map((option) => {
-        const { value, product, code, link } = option;
-        const unit =
-          option.unit ?? [...option.stockUnits, ...option.saleUnits][0];
-        return {
-          value,
-          product,
-          ...(code ? { code } : {}),
-          ...(unit ? { unit } : {}),
-          ...(link ? { stock: onHand.get(link.skuId) ?? 0 } : {}),
-          ...(otherUnit(option) ? { otherUnit: true as const } : {}),
-        };
-      }),
-      ...(answer ? { answer } : {}),
-    });
+    const target = chosen ?? (answer === 'new' ? sameNew(group) : undefined);
+    // Nothing to ask when the answer is what these rows get without one.
+    const expected = fits
+      ? target === fits
+      : answer === 'new' && !offered.length;
+    if (!expected)
+      questions.push({
+        id: group.id,
+        role: group.role,
+        reason: match ? (fits ? 'code' : 'unit') : reason,
+        product: group.product,
+        ...(group.codes[0] ? { code: group.codes[0] } : {}),
+        unit: group.unit,
+        rows: group.rows.slice(0, 10),
+        rowCount: group.rows.length,
+        options: offered.map((option) => {
+          const { value, product, code, link } = option;
+          const unit =
+            option.unit ?? [...option.stockUnits, ...option.saleUnits][0];
+          return {
+            value,
+            product,
+            ...(code ? { code } : {}),
+            ...(unit ? { unit } : {}),
+            ...(link ? { stock: onHand.get(link.skuId) ?? 0 } : {}),
+            ...(otherUnit(option) ? { otherUnit: true as const } : {}),
+          };
+        }),
+        ...(answer ? { answer } : {}),
+      });
     if (!answer) return;
     used.products[group.id] = answer;
     if (answer === 'skip') placed.set(group.id, null);
-    else if (chosen) place(group, chosen, group.codes.length > 0);
+    else if (target) place(group, target);
     else create(group);
-  }
-  /**
-   * Link the one candidate, unless its unit or the answer to an earlier question
-   * about these rows says it is something else.
-   */
-  function settle(
-    group: Group,
-    candidate: Candidate,
-    byOwnCode = false,
-    options: readonly Candidate[] = [candidate],
-  ) {
-    const given = decisions.products?.[group.id];
-    const agrees =
-      given === undefined ||
-      given === candidate.value ||
-      // "New" for the stock row and for the sale of its code is one new product.
-      (given === 'new' && byOwnCode && !candidate.link);
-    if (!agrees) ask(group, 'code', options);
-    else if (unitFits(candidate, group)) place(group, candidate, byOwnCode);
-    else ask(group, 'unit', [candidate]);
-  }
-  /** No product fits these rows. An earlier answer about them still counts. */
-  function add(group: Group) {
-    const given = decisions.products?.[group.id];
-    if (given === undefined || given === 'new') create(group);
-    else ask(group, 'code', []);
   }
   const unplaced = (role: Role, coded: boolean) =>
     [...groups.values()].filter(
@@ -382,29 +391,33 @@ export function matchWorkbook(
         !placed.has(group.id) &&
         !questions.some(({ id }) => id === group.id),
     );
-  const asked = new Set<string>();
-  /** False when no product has a code of these rows. `others` can be chosen too. */
-  function placeByCode(group: Group, others: readonly Candidate[] = []) {
+  /** Products with a code of these rows, if any. `others` can be chosen too. */
+  function byItsCode(
+    group: Group,
+    others: readonly Candidate[],
+  ): Suggestion | undefined {
     const found = [
       ...new Set(group.codes.flatMap((code) => list(byCode, normalized(code)))),
     ];
-    if (!found.length) return false;
+    if (!found.length) return undefined;
     const named = found.filter(
       ({ product }) => normalized(product) === normalized(group.product),
     );
-    const options = [...new Set([...found, ...others])];
-    if (named.length === 1) settle(group, named[0], true, options);
-    else ask(group, named.length ? 'several' : 'name', options);
-    asked.add(group.id);
-    return true;
+    return {
+      ...(named.length === 1 ? { match: named[0] } : {}),
+      reason: named.length ? 'several' : 'name',
+      options: [...new Set([...found, ...others])],
+    };
   }
   for (const role of ['stock', 'sales'] as const) {
     // A code says which product a row means, so codes go first.
-    for (const group of unplaced(role, true))
-      placeByCode(group, list(byName, normalized(group.product)));
-    const uncoded = unplaced(role, true).filter(({ id }) => !asked.has(id));
+    for (const group of unplaced(role, true)) {
+      const known = byItsCode(group, list(byName, normalized(group.product)));
+      if (known) decide(group, known);
+    }
+    const newCodes = unplaced(role, true);
     const claims = new Map<string, number>();
-    for (const { product } of uncoded)
+    for (const { product } of newCodes)
       claims.set(
         normalized(product),
         (claims.get(normalized(product)) ?? 0) + 1,
@@ -412,31 +425,36 @@ export function matchWorkbook(
     // Another code in the same column is another product, whatever its name.
     // Read before the loop, so one answer does not take the next question away.
     const named = new Map(
-      uncoded.map(({ id, product }) => [
+      newCodes.map(({ id, product }) => [
         id,
         list(byName, normalized(product)).filter(
           (candidate) => !candidate.coded.has(role),
         ),
       ]),
     );
-    for (const group of uncoded) {
-      const found = list(named, group.id);
-      // The same code written in another way, on a row above.
-      if (placeByCode(group, found)) continue;
-      if (!found.length) add(group);
-      else if (
-        found.length === 1 &&
-        !ownCodes(found[0]) &&
-        claims.get(normalized(group.product)) === 1
-      )
-        settle(group, found[0], true);
-      else ask(group, found.length > 1 ? 'several' : 'code', found);
+    for (const group of newCodes) {
+      const options = list(named, group.id);
+      const only =
+        options.length === 1 &&
+        !ownCodes(options[0]) &&
+        claims.get(normalized(group.product)) === 1;
+      decide(
+        group,
+        // The same code written in another way, on a row above.
+        byItsCode(group, options) ?? {
+          ...(only ? { match: options[0] } : {}),
+          reason: options.length > 1 ? 'several' : 'code',
+          options,
+        },
+      );
     }
     for (const group of unplaced(role, false)) {
-      const found = list(byName, normalized(group.product));
-      if (!found.length) add(group);
-      else if (found.length === 1) settle(group, found[0]);
-      else ask(group, 'several', found);
+      const options = list(byName, normalized(group.product));
+      decide(group, {
+        ...(options.length === 1 ? { match: options[0] } : {}),
+        reason: 'several',
+        options,
+      });
     }
   }
 
@@ -492,7 +510,13 @@ export function matchWorkbook(
     const match =
       known.find((entry) => entry.name === name) ??
       (known.length === 1 ? known[0] : undefined);
-    if (match) {
+    // As for products: an answer is used, or the question is shown again.
+    const given = decisions.locations?.[name];
+    const elsewhere =
+      given !== undefined &&
+      given !== 'new' &&
+      given !== (match && `location:${match.id}`);
+    if (match && !elsewhere) {
       places.set(key, match);
       continue;
     }
@@ -512,11 +536,20 @@ export function matchWorkbook(
           held.add(balance.locationId);
         }
     }
-    if (!products.size) {
+    if (!products.size && !elsewhere) {
       places.set(key, { name });
       continue;
     }
-    const given = decisions.locations?.[name];
+    // Without stock elsewhere, name the products that are counted here.
+    const named = products.size
+      ? products
+      : new Set(
+          opening.flatMap((row) =>
+            normalized(row.location) === key ? [row.product] : [],
+          ),
+        );
+    const earlier = active.find(({ id }) => given === `location:${id}`);
+    if (earlier) held.add(earlier.id);
     const options = [...held].map((id) => ({
       value: `location:${id}`,
       name: activeNames.get(id) ?? '',
@@ -525,8 +558,8 @@ export function matchWorkbook(
     const answer = chosen || given === 'new' ? given : undefined;
     locations.push({
       name,
-      products: [...products].slice(0, 5),
-      productCount: products.size,
+      products: [...named].slice(0, 5),
+      productCount: named.size,
       options,
       ...(answer ? { answer } : {}),
     });
