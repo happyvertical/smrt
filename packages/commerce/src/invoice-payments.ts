@@ -184,6 +184,8 @@ export async function recordInvoicePayment(
           id: paymentId,
           tenantId,
           customerId: invoice.customerId,
+          // A sale cannot be undone while money for it is still held.
+          contractId: invoice.contractId || null,
           amount: amountMinor,
           currency: invoice.currency,
           method,
