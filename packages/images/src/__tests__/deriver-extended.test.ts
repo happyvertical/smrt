@@ -11,24 +11,35 @@
  * `AssetStore` is a lightweight stub since it is provider-agnostic file I/O.
  */
 
+import type { AIInterface } from '@happyvertical/ai';
 import type {
   AssetAssociationCollection,
   AssetStore,
 } from '@happyvertical/smrt-assets';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from 'vitest';
 import { ImageDeriver } from '../deriver';
 import type { Image } from '../image';
 import { ImageCollection } from '../images';
 
 // `derive()` calls `ai.generateImage(prompt, { size })` and reads
 // `response.images[0].data`. `generateImageMock` is reassignable per-test.
-let generateImageMock: ReturnType<typeof vi.fn>;
+type GenerateImage = AIInterface['generateImage'];
+let generateImageMock: Mock<GenerateImage>;
 
 vi.mock('@happyvertical/ai', () => ({
   getAI: vi.fn(async () => ({
-    generateImage: (...args: unknown[]) => generateImageMock(...args),
+    generateImage: (...args: Parameters<GenerateImage>) =>
+      generateImageMock(...args),
   })),
 }));
 
@@ -50,7 +61,7 @@ describe('ImageDeriver (extended)', () => {
       .mockImplementation(async (asset: Image) => `stored://${asset.name}.png`);
     store = { storeFile: storeFileMock } as unknown as AssetStore;
 
-    generateImageMock = vi.fn();
+    generateImageMock = vi.fn<GenerateImage>();
   });
 
   afterEach(async () => {
@@ -73,7 +84,9 @@ describe('ImageDeriver (extended)', () => {
 
   function aiReturnsBuffer() {
     generateImageMock.mockResolvedValue({
-      images: [{ data: Buffer.from('generated-png-bytes') }],
+      images: [
+        { data: Buffer.from('generated-png-bytes'), mimeType: 'image/png' },
+      ],
     });
   }
 
@@ -180,7 +193,9 @@ describe('ImageDeriver (extended)', () => {
 
     it('throws when the AI returns image data that is not a Buffer', async () => {
       generateImageMock.mockResolvedValue({
-        images: [{ data: 'a-base64-string-not-a-buffer' }],
+        images: [
+          { data: 'a-base64-string-not-a-buffer', mimeType: 'image/png' },
+        ],
       });
       const source = await makeSource('string-data');
 

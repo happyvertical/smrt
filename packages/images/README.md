@@ -183,6 +183,11 @@ A supported pixel/vision feature requires a separately scoped API.
 See [`AGENTS.md`](./AGENTS.md) for package architecture, invariants, validation,
 and contributor guidance.
 
+Run `pnpm --filter @happyvertical/smrt-images typecheck` to check production
+code and test files. The TypeScript test project checks backend and tooling
+tests. Svelte Check checks tests under `src/svelte` against the components'
+actual prop types. Run `pnpm --filter @happyvertical/smrt-images test` for the
+Vitest suite.
 
 ### Local photographic head isolation
 
