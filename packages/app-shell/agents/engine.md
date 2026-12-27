@@ -181,10 +181,14 @@ for that package.
   a row of their own even where the package wrote nothing (Inventory keeps
   one receipt per request; Products one per user, so there the second does
   write). For one key the earliest row is the request that wrote first. The
-  table is made at every writable boot of an app with a package on, by the
-  statements in `Dialect.packageOperationsDDL` (the unique index is a
-  statement of its own, so a table an import had to build from column
-  descriptors gets it at the next boot). It is the app's data: it travels in
+  table is made at a writable boot of an app with a package on, by the
+  statements in `Dialect.packageOperationsDDL`, only when the table or its
+  index is missing (`packageOperationsPresent`): making an index needs the
+  table's owner even when the index exists, so a boot that found both runs
+  no statement (`runtime-rls.postgres.test.ts` boots a role-bound app whose
+  tables an earlier login made). The unique index is a statement of its own,
+  so a table an import had to build from column descriptors gets it at the
+  next boot. It is the app's data: it travels in
   a backup like any table (its tenant column follows "A backup never names
   the app's tenant"), is not counted by the row caps, has no screen and no
   worker operation, and grants nothing. Tests read it from a backup.

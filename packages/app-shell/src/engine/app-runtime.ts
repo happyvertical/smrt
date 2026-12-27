@@ -50,7 +50,10 @@ import {
   readOfficialBusinessIdentity,
 } from './db/document-issuance.ts';
 import { projectIssuedStatus } from './db/document-status.ts';
-import { recordPackageOperation } from './db/package-operations.ts';
+import {
+  packageOperationsPresent,
+  recordPackageOperation,
+} from './db/package-operations.ts';
 import { useWindowsBuiltinSqlite } from './db/sqlite-storage.ts';
 import type {
   DocumentCounterparty,
@@ -594,7 +597,10 @@ export class AppRuntime {
       `CREATE TABLE IF NOT EXISTS _app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     );
     // Who ran which package operation: kept from the first boot with one on.
-    if (this.def.recipes.some((r) => RECIPES[r]?.package))
+    if (
+      this.def.recipes.some((r) => RECIPES[r]?.package) &&
+      !(await packageOperationsPresent(this.db, ledgerDialect))
+    )
       for (const statement of this.dialect.packageOperationsDDL)
         await this.db.query(statement);
     await prepareOfficialBusinessIdentity(this.db);

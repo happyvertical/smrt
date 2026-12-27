@@ -23,6 +23,29 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 
 /** The table, also its name in a backup. */
 export const PACKAGE_OPERATIONS_TABLE = '_app_package_operations';
+/** Its unique index: one row per recipe, operation, replay key and user. */
+const PACKAGE_OPERATIONS_INDEX = '_app_package_operations_once';
+
+/**
+ * Are the table and its index both there? Boot asks before it makes them:
+ * making an index needs the table's owner even when the index exists, and a
+ * boot must not need more rights than the app's first one did.
+ */
+export async function packageOperationsPresent(
+  db: Pick<DatabaseInterface, 'query'>,
+  dialect: 'sqlite' | 'postgres',
+): Promise<boolean> {
+  const names = [PACKAGE_OPERATIONS_TABLE, PACKAGE_OPERATIONS_INDEX];
+  const { rows } = await db.query(
+    dialect === 'sqlite'
+      ? `SELECT name FROM sqlite_schema WHERE name IN (?, ?)`
+      : `SELECT c.relname AS name FROM pg_class c
+          WHERE c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
+            AND c.relname IN (?, ?)`,
+    names,
+  );
+  return rows.length === names.length;
+}
 
 /** One package operation that wrote, and the signed-in user who ran it. */
 export interface PackageOperationRecord {
