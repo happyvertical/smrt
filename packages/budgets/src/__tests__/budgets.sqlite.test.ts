@@ -588,6 +588,38 @@ describe('budgets (SQLite)', () => {
       }
     });
 
+    it('skips a commitment whose open balance exceeds the safe integer range', async () => {
+      const { id: budgetId } = await approvedBudget(w, {
+        startsOn: '2026-10-01',
+        endsOn: '2026-10-31',
+      });
+      const { id: commitmentId } = await w.commitment(Number.MAX_SAFE_INTEGER);
+      await w.service.linkCommitment(w.manager, { budgetId, commitmentId });
+      expect(await w.service.position(w.agent, w.subject)).toMatchObject({
+        committedMinor: Number.MAX_SAFE_INTEGER,
+        skippedCommitmentIds: [],
+      });
+
+      await w.inTenant(async () => {
+        const source = await w.expense({ amount: 2, commitmentId });
+        const { id: refundId } = await w.expense({
+          amount: -2,
+          commitmentId,
+          refundOfId: source.id,
+        });
+        const refund = await w.expenses.get({ id: refundId }, { cache: false });
+        if (!refund) throw new Error('Refund was not found');
+        await refund.review({ reviewerProfileId: randomUUID() });
+      });
+
+      expect(await w.service.position(w.agent, w.subject)).toMatchObject({
+        committedMinor: 0,
+        skippedCommitmentIds: [commitmentId],
+      });
+      const result = await expectReason(1, 'commitment_uncounted');
+      expect(result.budgetId).toBe(budgetId);
+    });
+
     it('unlinks a commitment', async () => {
       const { id } = await approvedBudget(w);
       const po = await w.inTenant(() => w.commitment(30_000));
