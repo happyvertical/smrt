@@ -104,7 +104,8 @@ export function registryForPackage(
 }
 
 /** A package this CLI may fetch from a registry without installing it. */
-export const SMRT_PACKAGE_NAME = /^@happyvertical\/smrt-[a-z0-9][a-z0-9-]*$/;
+export const SMRT_PACKAGE_NAME =
+  /^@happyvertical\/(?:smrt-[a-z0-9][a-z0-9-]*|smrter)$/;
 
 /** A registry-supplied version is a path segment in the planner cache. */
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;

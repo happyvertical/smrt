@@ -60,8 +60,9 @@ for (const entry of readdirSync(PACKAGES, { withFileTypes: true })) {
     continue;
   }
   if (!pkg.name || EXEMPT.has(pkg.name)) continue;
-  const smrtPeers = Object.keys(pkg.peerDependencies ?? {}).filter((k) =>
-    k.startsWith('@happyvertical/smrt-'),
+  const smrtPeers = Object.keys(pkg.peerDependencies ?? {}).filter(
+    (k) =>
+      k.startsWith('@happyvertical/smrt-') || k === '@happyvertical/smrter',
   );
   if (smrtPeers.length) violations.push({ pkg: pkg.name, peers: smrtPeers });
   if (!FANOUT_TOOL_EXEMPT.has(pkg.name)) {

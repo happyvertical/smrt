@@ -106,7 +106,8 @@ async function discoverConsumerPlaygroundSpecifiers(
 
   for (const dependencyName of dependencyNames(packageJson)) {
     if (
-      !dependencyName.startsWith('@happyvertical/smrt-') ||
+      (!dependencyName.startsWith('@happyvertical/smrt-') &&
+        dependencyName !== '@happyvertical/smrter') ||
       dependencyName === '@happyvertical/smrt-playground' ||
       dependencyName === '@happyvertical/smrt-workbench'
     ) {

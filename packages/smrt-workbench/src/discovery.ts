@@ -265,17 +265,21 @@ function dependencyNames(packageJson: PackageJsonLike): string[] {
   }).sort();
 }
 
-function smrtDependencyNames(packageJson: PackageJsonLike): string[] {
-  return dependencyNames(packageJson).filter((name) =>
-    name.startsWith('@happyvertical/smrt-'),
+function isSmrtPackage(name: string | undefined): name is string {
+  return (
+    typeof name === 'string' &&
+    (name.startsWith('@happyvertical/smrt-') ||
+      name === '@happyvertical/smrter')
   );
+}
+
+function smrtDependencyNames(packageJson: PackageJsonLike): string[] {
+  return dependencyNames(packageJson).filter((name) => isSmrtPackage(name));
 }
 
 function sdkDependencyNames(packageJson: PackageJsonLike): string[] {
   return dependencyNames(packageJson).filter(
-    (name) =>
-      name.startsWith('@happyvertical/') &&
-      !name.startsWith('@happyvertical/smrt-'),
+    (name) => name.startsWith('@happyvertical/') && !isSmrtPackage(name),
   );
 }
 
@@ -437,10 +441,12 @@ function resolveManifestSourcePath(
 }
 
 function typedocPackageSlug(packageName: string | undefined): string | null {
-  if (!packageName?.startsWith('@happyvertical/smrt-')) {
+  if (!isSmrtPackage(packageName)) {
     return null;
   }
-
+  if (packageName === '@happyvertical/smrter') {
+    return 'smrter';
+  }
   return packageName.replace('@happyvertical/smrt-', '');
 }
 
@@ -1562,11 +1568,7 @@ async function discoverWorkspacePackageDirs(
       packageJson: readJson<PackageJsonLike>(packageJsonPath),
       source: 'workspace' as const,
     }))
-    .filter(
-      (item) =>
-        typeof item.packageJson.name === 'string' &&
-        item.packageJson.name.startsWith('@happyvertical/smrt-'),
-    )
+    .filter((item) => isSmrtPackage(item.packageJson.name))
     .sort((left, right) =>
       (left.packageJson.name || '').localeCompare(right.packageJson.name || ''),
     );
@@ -1604,14 +1606,12 @@ async function discoverConsumerPackageDirs(
   packageDirs.push({
     packageDir: projectRoot,
     packageJson,
-    source: packageJson.name?.startsWith('@happyvertical/smrt-')
-      ? 'package'
-      : 'app',
+    source: isSmrtPackage(packageJson.name) ? 'package' : 'app',
   });
 
   for (const dependencyName of Object.keys(dependencies).sort()) {
     if (
-      !dependencyName.startsWith('@happyvertical/smrt-') ||
+      !isSmrtPackage(dependencyName) ||
       dependencyName === '@happyvertical/smrt-workbench'
     ) {
       continue;
@@ -1779,7 +1779,7 @@ export async function discoverInstalledWorkbenches(
 
   for (const dependencyName of Object.keys(dependencies).sort()) {
     if (
-      !dependencyName.startsWith('@happyvertical/smrt-') ||
+      !isSmrtPackage(dependencyName) ||
       dependencyName === '@happyvertical/smrt-workbench'
     ) {
       continue;

@@ -785,6 +785,24 @@ export {
 } from './schema/system-table-shapes';
 // Schema types (for generated code from SchemaCodeGenerator)
 export type { SchemaDefinition } from './schema/types';
+// Viewer-scoped provenance references and checkpoint composition (#6562)
+export {
+  createScopedCheckpointState,
+  deduplicateScopedReferences,
+  isScopedCheckpointState,
+  isScopedReference,
+  normalizeScopedReference,
+  type ReferenceViewer,
+  resolveScopedReferencesForViewer,
+  SCOPED_CHECKPOINT_STATE_VERSION,
+  type ScopedCheckpointState,
+  type ScopedReference,
+  type ScopedReferenceDenialReason,
+  type ScopedReferenceResolution,
+  type ScopedReferenceResolver,
+  type ScopedReferenceResolverInput,
+  scopedReferenceIdentityKey,
+} from './scoped-reference';
 // Option keys that configure services rather than describe a row, and the
 // request-body rule built on them.
 export {

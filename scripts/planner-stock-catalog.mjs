@@ -6,7 +6,7 @@ export const plannerPackageName = '@happyvertical/smrt-planner';
 export const plannerStockFile = 'packages/planner/src/lib/i18n/catalog.stock.generated.ts';
 export function selectedStockOwners(catalog) {
   const names = catalog.packages.map((pkg) => pkg.packageName);
-  if (names.some(name => typeof name !== 'string' || !/^@happyvertical\/smrt-[a-z0-9-]+$/.test(name))) throw new Error('Planner stock catalog requires explicit owning framework package identities');
+  if (names.some(name => typeof name !== 'string' || !/^@happyvertical\/(?:smrt-[a-z0-9-]+|smrter)$/.test(name))) throw new Error('Planner stock catalog requires explicit owning framework package identities');
   if (new Set(names).size !== names.length || names.includes(plannerPackageName)) throw new Error('Duplicate or self-referential Planner stock owner');
   return [...names].sort();
 }

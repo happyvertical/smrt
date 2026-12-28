@@ -124,10 +124,13 @@ interface CliGeneratorLike {
 const packageNames = Object.keys(
   JSON.parse(readFileSync(path.resolve(here, '../../package.json'), 'utf8'))
     .devDependencies as Record<string, string>,
-).filter((name) => name.startsWith('@happyvertical/smrt-'));
+).filter(
+  (name) =>
+    name.startsWith('@happyvertical/smrt-') || name === '@happyvertical/smrter',
+);
 
 function readManifest(packageName: string) {
-  const dir = packageName.replace('@happyvertical/smrt-', '');
+  const dir = packageName.replace(/^@happyvertical\/(?:smrt-)?/, '');
   // Svelte-packaged libraries publish their manifest under `dist/lib/`.
   for (const relative of ['dist/manifest.json', 'dist/lib/manifest.json']) {
     try {
@@ -295,7 +298,8 @@ describe('model subclasses never publish more than their parent model', () => {
     const widenings: Record<string, unknown> = {};
     for (const key of subclasses.keys()) {
       const widen = ObjectRegistry.getConfig(key).widenParentExposure;
-      if (widen) widenings[key.replace('@happyvertical/smrt-', '')] = widen;
+      if (widen)
+        widenings[key.replace(/^@happyvertical\/(?:smrt-)?/, '')] = widen;
     }
     expect(widenings).toEqual(DECLARED_WIDENINGS);
   });

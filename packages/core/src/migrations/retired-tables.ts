@@ -145,7 +145,8 @@ export const RETIRED_TABLE_DEFINITION_SCRIPT =
 /** smrt's own packages: only they may retire a `_smrt_` table. */
 export const FRAMEWORK_PACKAGE_PREFIX = '@happyvertical/smrt-';
 export const isFrameworkPackage = (packageName: string) =>
-  packageName.startsWith(FRAMEWORK_PACKAGE_PREFIX);
+  packageName.startsWith(FRAMEWORK_PACKAGE_PREFIX) ||
+  packageName === '@happyvertical/smrter';
 
 /** The package part of a qualified class name, or undefined when malformed. */
 export function ownerPackage(lastOwner: string): string | undefined {

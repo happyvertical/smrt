@@ -333,6 +333,9 @@ export interface InferenceRequest {
   latency?: InferenceLatency;
   tenantId?: string | null;
   userId?: string | null;
+  projectId?: string | null;
+  personaId?: string | null;
+  operation?: string;
   className?: string;
   promptKey?: string;
 }

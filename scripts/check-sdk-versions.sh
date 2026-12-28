@@ -49,7 +49,7 @@ echo "OK: Catalog SDK packages at ${unique_catalog}"
 
 # Also check SDK entries in the pnpm 11 workspace overrides block.
 override_entries=$(extract_section_entries overrides \
-  | grep -vE "'@happyvertical/(smrt-|ocr|pdf|spider)" || true)
+  | grep -vE "'@happyvertical/(smrt-|smrter'|ocr|pdf|spider)" || true)
 override_versions=$(printf '%s\n' "$override_entries" \
   | awk -F': ' 'NF > 1 {print $2}' || true)
 

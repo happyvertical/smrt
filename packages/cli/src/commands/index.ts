@@ -34,5 +34,6 @@ export { initCommands } from './init.js';
 export { kitchenCommands } from './kitchen.js';
 export { mcpAppsCommands } from './mcp-apps-packaging.js';
 export { playgroundCommands } from './playground.js';
+export { smrterCommands } from './smrter.js';
 export { utilityCommands } from './utilities.js';
 export { workbenchCommands } from './workbench.js';

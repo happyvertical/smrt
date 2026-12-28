@@ -80,7 +80,10 @@ import {
   type DecisionOptions,
   type DecisionRequest,
   type DecisionResult,
+  type DecisionTrackBinding,
+  type DecisionTrackRequest,
   executeDecision,
+  getDecisionTrackResolver,
 } from './decisions.js';
 import { isPerConnectionMemoryUrl } from './embedded-write-queue.js';
 import { createFilesystemAdapter } from './filesystem-loader.js';
@@ -474,6 +477,17 @@ export interface SmrtClassOptions {
    */
   _deferRuntimeInitialization?: boolean;
 }
+
+/**
+ * Decision-track clients per SmrtClass instance, keyed by
+ * `[type, baseUrl, defaultModel]`, then credential key (#6565).
+ * Kept in a module-level WeakMap so constructed SmrtClass/SmrtObject instances
+ * gain zero new own properties.
+ */
+const trackDecisionClientsByInstance = new WeakMap<
+  object,
+  Map<string, Map<string, Promise<DecisionClient>>>
+>();
 
 /**
  * Foundation class providing core functionality for the SMRT framework
@@ -1020,7 +1034,11 @@ export class SmrtClass {
     options: {
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1037,7 +1055,11 @@ export class SmrtClass {
     options: {
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1050,6 +1072,13 @@ export class SmrtClass {
         tier,
         ...(options.latency ? { latency: options.latency } : {}),
         ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+        ...(options.projectId !== undefined
+          ? { projectId: options.projectId }
+          : {}),
+        ...(options.personaId !== undefined
+          ? { personaId: options.personaId }
+          : {}),
+        ...(options.operation ? { operation: options.operation } : {}),
       };
       const resolution =
         options.resolution ?? (await this.resolveInferenceTier(request));
@@ -1119,7 +1148,19 @@ export class SmrtClass {
       );
     }
 
-    const modeState = await this.resolveInferenceModeState();
+    const modeState =
+      options.modeState !== undefined
+        ? options.modeState
+        : await this.resolveInferenceModeState({
+            ...(options.projectId !== undefined
+              ? { projectId: options.projectId }
+              : {}),
+            ...(options.personaId !== undefined
+              ? { personaId: options.personaId }
+              : {}),
+            ...(options.operation ? { operation: options.operation } : {}),
+            ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+          });
     if (modeState?.unavailable) {
       throw new InferenceUnavailableError({
         reason: modeState.unavailable,
@@ -1430,13 +1471,28 @@ export class SmrtClass {
    * The stored mode for an untiered call (registered resolver's `mode()`).
    * A non-`off` result means untiered calls route through `auto`.
    */
-  protected async resolveInferenceModeState() {
+  protected async resolveInferenceModeState(
+    selectors: {
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
+      promptKey?: string;
+    } = {},
+  ) {
     const { resolver, tenantId, userId } = this.inferenceRequestScope();
     return resolveInferenceMode(
       {
         className: this._className,
         ...(tenantId !== undefined ? { tenantId } : {}),
         ...(userId === null ? { userId: null } : {}),
+        ...(selectors.projectId !== undefined
+          ? { projectId: selectors.projectId }
+          : {}),
+        ...(selectors.personaId !== undefined
+          ? { personaId: selectors.personaId }
+          : {}),
+        ...(selectors.operation ? { operation: selectors.operation } : {}),
+        ...(selectors.promptKey ? { promptKey: selectors.promptKey } : {}),
       },
       resolver ? { resolver } : {},
     );
@@ -1537,6 +1593,9 @@ export class SmrtClass {
       tier?: InferenceTierRequest;
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       usageTags?: Record<string, string>;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
@@ -1553,6 +1612,9 @@ export class SmrtClass {
       | 'tier'
       | 'latency'
       | 'promptKey'
+      | 'projectId'
+      | 'personaId'
+      | 'operation'
       | 'minimumTier'
       | 'allowPartial'
       | 'toolUse'
@@ -1573,6 +1635,9 @@ export class SmrtClass {
       tier: requestedTier,
       latency,
       promptKey,
+      projectId,
+      personaId,
+      operation,
       minimumTier,
       allowPartial,
       toolUse,
@@ -1581,6 +1646,11 @@ export class SmrtClass {
       transcript,
       ...rest
     } = options;
+    const selectorFields = {
+      ...(projectId !== undefined ? { projectId } : {}),
+      ...(personaId !== undefined ? { personaId } : {}),
+      ...(operation ? { operation } : {}),
+    };
     // A `runContext` (#5005) is the run this call belongs to, passed
     // explicitly: it stays in the call's options, the tracked client reserves
     // and settles under it, and strips it before the provider sees the call.
@@ -1590,14 +1660,19 @@ export class SmrtClass {
       // An explicit stored mode (#4757) routes untiered calls through `auto`
       // so the chosen binding answers with its model, params and tags; an
       // unavailable mode throws from getAiClient().
-      const modeState = await this.resolveInferenceModeState();
+      const modeState = await this.resolveInferenceModeState({
+        ...selectorFields,
+        ...(promptKey ? { promptKey } : {}),
+      });
       if (!modeState || modeState.unavailable) {
         return {
           ai: this.transcriptClient(
-            await this.getAiClient(
-              undefined,
-              runTracking ? { runTracking } : {},
-            ),
+            await this.getAiClient(undefined, {
+              ...selectorFields,
+              ...(promptKey ? { promptKey } : {}),
+              ...(runTracking ? { runTracking } : {}),
+              modeState: modeState ?? null,
+            }),
             transcript,
           ),
           aiOptions: rest,
@@ -1610,6 +1685,7 @@ export class SmrtClass {
       tier,
       latency,
       ...(promptKey ? { promptKey } : {}),
+      ...selectorFields,
     });
     // `getAiClient()` stays the seam subclasses override; the per-call
     // directive re-wraps its (already wrapped) client.
@@ -1617,6 +1693,7 @@ export class SmrtClass {
       await this.getAiClient(tier, {
         latency,
         promptKey,
+        ...selectorFields,
         resolution,
         ...(minimumTier ? { minimumTier } : {}),
         ...(allowPartial ? { allowPartial } : {}),
@@ -1672,6 +1749,9 @@ export class SmrtClass {
         | 'tier'
         | 'latency'
         | 'promptKey'
+        | 'projectId'
+        | 'personaId'
+        | 'operation'
         | 'minimumTier'
         | 'allowPartial'
         | 'toolUse'
@@ -2280,6 +2360,148 @@ export class SmrtClass {
   }
 
   /**
+   * Resolve a cached `DecisionClient` for an explicit track `DecisionConfig`,
+   * enforcing endpoint/key pairing when overriding a base decision config and
+   * separating cached clients by credential (#6565).
+   */
+  private async getDecisionClientForConfig(
+    trackConfig: DecisionConfig,
+  ): Promise<DecisionClient> {
+    if (trackConfig.type !== 'typesafe') {
+      throw new Error("Decision configuration requires type: 'typesafe'.");
+    }
+    const base = this.getDecisionConfig();
+    const trim = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const trackBaseUrl = trim(trackConfig.baseUrl);
+    const trackApiKey = trim(trackConfig.apiKey);
+    const baseBaseUrl = trim(base?.baseUrl);
+    const keepsBaseEndpoint =
+      Boolean(baseBaseUrl) && trackBaseUrl === baseBaseUrl;
+
+    if (trackBaseUrl && !trackApiKey && !keepsBaseEndpoint) {
+      throw new InferenceBindingError(
+        `${this._className}: a decision track target that names its own baseUrl must carry its own apiKey.`,
+      );
+    }
+    if (trackApiKey && !trackBaseUrl && !baseBaseUrl) {
+      throw new InferenceBindingError(
+        `${this._className}: a decision track target that brings its own apiKey must name its baseUrl.`,
+      );
+    }
+
+    const merged: DecisionConfig = {
+      ...(base ?? {}),
+      ...trackConfig,
+      type: 'typesafe',
+    };
+    const resolvedKey = trim(merged.apiKey);
+    if (resolvedKey) {
+      this._aiTranscriptKeys.add(resolvedKey);
+    }
+    const cacheKey = JSON.stringify([
+      merged.type,
+      trim(merged.baseUrl),
+      trim(merged.defaultModel),
+    ]);
+    let instanceClients = trackDecisionClientsByInstance.get(this);
+    if (!instanceClients) {
+      instanceClients = new Map();
+      trackDecisionClientsByInstance.set(this, instanceClients);
+    }
+    let byCredential = instanceClients.get(cacheKey);
+    if (!byCredential) {
+      byCredential = new Map();
+      instanceClients.set(cacheKey, byCredential);
+    }
+    const cached = byCredential.get(resolvedKey);
+    if (cached) return cached;
+
+    const pending = (async () => {
+      const { getAI } = await importAI();
+      return (await getAI(
+        merged as Parameters<typeof getAI>[0],
+      )) as unknown as DecisionClient;
+    })();
+    byCredential.set(resolvedKey, pending);
+    pending.catch(() => {
+      if (byCredential.get(resolvedKey) === pending) {
+        byCredential.delete(resolvedKey);
+      }
+    });
+    return pending;
+  }
+
+  /**
+   * Resolve the active typed-decision route for a call (#6565): consults the
+   * registered {@link DecisionTrackResolver} when present, falling back to
+   * {@link getDecisionClient} when unbound. Configured or track-resolved
+   * decision errors propagate directly and never fall back to generation.
+   */
+  protected async resolveDecisionRoute(
+    selectors: {
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
+      promptKey?: string;
+    } = {},
+  ): Promise<
+    { client: DecisionClient; binding?: DecisionTrackBinding } | undefined
+  > {
+    const trackResolver = getDecisionTrackResolver();
+    if (!trackResolver) {
+      const client = await this.getDecisionClient();
+      return client ? { client } : undefined;
+    }
+
+    await this.ensureRuntimeServicesInitialized();
+    const { tenantId, userId } = this.inferenceRequestScope();
+    const request: DecisionTrackRequest = {
+      className: this._className,
+      ...(tenantId !== undefined ? { tenantId } : {}),
+      ...(userId === null ? { userId: null } : {}),
+      ...(selectors.projectId !== undefined
+        ? { projectId: selectors.projectId }
+        : {}),
+      ...(selectors.personaId !== undefined
+        ? { personaId: selectors.personaId }
+        : {}),
+      ...(selectors.operation ? { operation: selectors.operation } : {}),
+      ...(selectors.promptKey ? { promptKey: selectors.promptKey } : {}),
+    };
+    const binding = await trackResolver.resolve(request);
+    if (binding === undefined) {
+      const client = await this.getDecisionClient();
+      return client ? { client } : undefined;
+    }
+    if (binding.unavailable) {
+      throw new InferenceUnavailableError({
+        reason: binding.unavailable,
+        ...(binding.mode ? { mode: binding.mode } : {}),
+        owner: this._className,
+      });
+    }
+    if (binding.client) {
+      if (typeof binding.client.decide !== 'function') {
+        throw new Error(
+          `${this._className}: decision track resolver returned a client without decide().`,
+        );
+      }
+      return { client: binding.client, binding };
+    }
+    if (binding.config) {
+      const client = await this.getDecisionClientForConfig(binding.config);
+      return { client, binding };
+    }
+    const fallbackClient = await this.getDecisionClient();
+    if (!fallbackClient) {
+      throw new Error(
+        `${this._className}: decision track "${binding.trackKey ?? 'unnamed'}" matched without a configured decision client or provider config.`,
+      );
+    }
+    return { client: fallbackClient, binding };
+  }
+
+  /**
    * Attempt one typed decision batch against caller-curated state.
    *
    * `undefined` is the explicit legacy-route signal: no decision client was
@@ -2290,13 +2512,27 @@ export class SmrtClass {
   protected async attemptDecision(
     request: DecisionRequest,
     options?: DecisionOptions,
+    resolvedRoute?: { client: DecisionClient; binding?: DecisionTrackBinding },
   ): Promise<DecisionResult | undefined> {
-    const decision = await this.getDecisionClient();
+    const decision = resolvedRoute?.client ?? (await this.getDecisionClient());
     if (!decision) return undefined;
 
     const { transcript, ...decisionOptions } = (options ?? {}) as
-      | (DecisionOptions & { transcript?: boolean })
+      | (DecisionOptions & {
+          transcript?: boolean;
+          usageTags?: Record<string, string>;
+        })
       | Record<string, never>;
+    const binding = resolvedRoute?.binding;
+    const trackTags: Record<string, string> | undefined = binding
+      ? {
+          ...(binding.usageTags ?? {}),
+          ...(binding.trackKey ? { learningTrackKey: binding.trackKey } : {}),
+          ...(binding.bindingRevision !== undefined
+            ? { learningBindingRevision: String(binding.bindingRevision) }
+            : {}),
+        }
+      : undefined;
     // One captured call (#4780): the decision request and its answers, with
     // the call's id on the usage row while transcripts are enabled.
     return captureAiTranscriptCall(
@@ -2320,7 +2556,17 @@ export class SmrtClass {
             model: result.provenance.model,
             operation: 'decision',
             usage: result.usage,
-            tags: { operation: 'decision', ...(callId ? { callId } : {}) },
+            tags: {
+              ...(trackTags ?? {}),
+              ...(trackTags &&
+              'usageTags' in decisionOptions &&
+              decisionOptions.usageTags &&
+              typeof decisionOptions.usageTags === 'object'
+                ? decisionOptions.usageTags
+                : {}),
+              operation: 'decision',
+              ...(callId ? { callId } : {}),
+            },
           },
           result.provenance,
         );
@@ -3025,6 +3271,7 @@ export class SmrtClass {
     // AI usage handler cleanup there alongside other connection-bound state.
     this._aiUsageCollector = undefined;
     this._aiUsageHandlers = [];
+    trackDecisionClientsByInstance.delete(this);
   }
 
   private mergeAiUsageConfig(
