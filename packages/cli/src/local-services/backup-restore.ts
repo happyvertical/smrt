@@ -445,8 +445,17 @@ async function takeCustody(
   }
 }
 
-/** Put the replaced data back. The restored copy goes, anything else is kept. */
-async function putBack(work: Carrying, problem: BackupProblem): Promise<void> {
+/**
+ * Put the replaced data back. The restored copy goes, anything else is kept.
+ * `served`: an earlier start put the restored data in place, so the app may
+ * have run on it since. Then the access of now goes back with the old data,
+ * and what was restored is kept: it may hold what was written meanwhile.
+ */
+async function putBack(
+  work: Carrying,
+  problem: BackupProblem,
+  served: boolean,
+): Promise<void> {
   const { stateRoot, dataRoot: liveRoot } = work.place;
   const { installed } = work.request;
   if (!installed) return;
@@ -456,12 +465,16 @@ async function putBack(work: Carrying, problem: BackupProblem): Promise<void> {
     keep(work, { installed: { ...installed, undo: problem } });
     // Gone: an earlier start already put it back.
     if (existsSync(previous)) {
+      // A phone, a token or a session may have been revoked since.
+      if (served && existsSync(liveRoot))
+        await keepOwnAccess(previous, liveRoot);
       await swapDataRoot({
         stateRoot,
         liveRoot,
         candidateRoot: previous,
-        // Only the restored copy is disposable.
-        keepPrevious: installationOf(liveRoot) !== installed.installationId,
+        // Only the restored copy is disposable, and only untouched.
+        keepPrevious:
+          served || installationOf(liveRoot) !== installed.installationId,
       });
       await rm(setAsideStamp(previous), { force: true });
     }
@@ -567,8 +580,10 @@ async function carryOut(work: Carrying): Promise<string | null> {
   const { source } = request;
   // Rolled back since: the swap it speaks of never became final.
   const { installed } = request;
+  // Put in place by an earlier start: the app may have run on it since.
+  let served = installed !== undefined;
   if (installed?.undo) {
-    await putBack(work, installed.undo);
+    await putBack(work, installed.undo, served);
     throw new RestoreRefused(installed.undo);
   }
   if (
@@ -582,8 +597,10 @@ async function carryOut(work: Carrying): Promise<string | null> {
       // A vault restore whose place in the history was not recorded yet would
       // be refused by the next backup: start it over from the old data.
       if (source.kind === 'vault' && !vaultPositionKept(work))
-        await putBack(work, 'failed');
+        await putBack(work, 'failed', served);
     }
+    // What is installed from here on is installed by this start.
+    if (!work.request.installed) served = false;
     if (!work.request.installed) {
       if (request.attempts >= MAX_ATTEMPTS) throw new RestoreRefused('failed');
       keep(work, { attempts: request.attempts + 1 });
@@ -596,7 +613,7 @@ async function carryOut(work: Carrying): Promise<string | null> {
     if (error instanceof RestoreUnsettled) throw error;
     if (!work.request.installed) throw error;
     if (!vaultPositionKept(work)) {
-      await putBack(work, restoreProblemOf(error));
+      await putBack(work, restoreProblemOf(error), served);
       throw error;
     }
   }
@@ -608,7 +625,7 @@ async function carryOut(work: Carrying): Promise<string | null> {
     await takeCustody(work, done.installationId);
   } catch (error) {
     if (source.kind === 'vault' || done.previous === null) throw error;
-    await putBack(work, 'failed');
+    await putBack(work, 'failed', served);
     throw new RestoreRefused('failed');
   }
   return done.previous;

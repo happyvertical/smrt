@@ -25,6 +25,7 @@ import {
   dataRootSiblingPath,
   dataRootSwapPending,
   initializeLocalApplicationRuntime,
+  inspectDataRootInstallation,
   leaveVaultAccount,
   prepareApplicationStateRoot,
   readVaultWriterRecord,
@@ -1838,6 +1839,89 @@ describe('the vault', () => {
       expect(await app.accepts(kept.token)).toBe(true);
       expect(await app.signedIn(signedOut)).toBe(false);
       expect(await app.signedIn(session)).toBe(true);
+    });
+  });
+
+  it('puts back nothing that was revoked since, when a start has to undo a restore the app already ran on', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const { lost, kept } = await whileOpen(one, async (app) => ({
+      lost: await app.issue(),
+      kept: await app.issue(),
+    }));
+    const first = await product.device('dev-1');
+    const service = vaultOf(one, first);
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect((await settled(service)).problem).toBeNull();
+    await service.close();
+
+    // Another computer publishes something newer, so the first has a restore.
+    const two = computer('two');
+    await boot(two);
+    const second = await product.device('dev-2');
+    const other = vaultOf(two, second);
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.close();
+    await boot(two, second);
+    write(two, 'later');
+    const newer = vaultOf(two, second);
+    await newer.run(TENANT);
+    expect((await settled(newer)).problem).toBeNull();
+    await newer.close();
+
+    const again = vaultOf(one, first);
+    await again.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await again.close();
+    const request = await readRestoreRequest(one.stateRoot);
+    if (!request) throw new Error('no restore was prepared');
+    await boot(one, first);
+    expect(note(one)).toBe('later');
+    const { restored } = (await readBackupSettings(one.stateRoot)).saved;
+    expect(restored).toMatchObject({ problem: null });
+    const previous = restored?.previous ?? null;
+    expect(previous).not.toBeNull();
+    // As a start leaves it whose result could not be saved: the data is in
+    // place and the request still says so.
+    const installationId = (root: string) =>
+      inspectDataRootInstallation(join(root, 'secrets')).installationId;
+    writeRestoreRequest(one.stateRoot, {
+      ...request,
+      attempts: 1,
+      installed: {
+        previous,
+        installationId: installationId(one.dataRoot),
+        replacedId: installationId(previous as string),
+      },
+    });
+
+    // The app runs on the restored data, and the owner revokes a token.
+    await whileOpen(one, async (app) => {
+      expect(await app.accepts(lost.token)).toBe(true);
+      await app.revoke(lost.id);
+    });
+    write(one, 'written since');
+    // As the running app does at its first write.
+    await admitVaultWrite({ stateRoot: one.stateRoot });
+
+    // The next start finds local writes the vault does not have, and undoes
+    // the restore.
+    await boot(one, first);
+    expect(await readRestoreRequest(one.stateRoot)).toBeNull();
+    // The old data is back, with the access of now, not of then.
+    expect(note(one)).toBe('mine');
+    await whileOpen(one, async (app) => {
+      expect(await app.accepts(lost.token)).toBe(false);
+      expect(await app.accepts(kept.token)).toBe(true);
     });
   });
 
