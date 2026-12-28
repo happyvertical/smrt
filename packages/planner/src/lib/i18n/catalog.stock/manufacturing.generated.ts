@@ -467,6 +467,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Specifications',
     },
     {
+      key: 'manufacturing.fields.Assembly.stockCounted.label',
+      locale: 'en',
+      template: 'Stock counted',
+    },
+    {
       key: 'manufacturing.fields.Assembly.tags.label',
       locale: 'en',
       template: 'Tags',
@@ -2030,6 +2035,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'manufacturing.fields.Assembly.specifications.label',
       locale: 'es',
       template: 'Especificaciones',
+    },
+    {
+      key: 'manufacturing.fields.Assembly.stockCounted.label',
+      locale: 'es',
+      template: 'Existencias contadas',
     },
     {
       key: 'manufacturing.fields.Assembly.tags.label',

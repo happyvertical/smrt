@@ -33,6 +33,11 @@ import {
   isCurrentCommerceStockProduct,
   isTenantCommerceStockSku,
 } from './order-stock-binding.js';
+import {
+  type DraftLineStock,
+  draftLineStock,
+  stockCountedReader,
+} from './order-uncounted-lines.js';
 import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import {
   ContractStatus,
@@ -113,7 +118,8 @@ export interface StockOrderComposition {
   key: string;
   legacyKey: string;
   checkLines(
-    lines: readonly Pick<CommerceStockLine, 'skuId' | 'unit'>[],
+    lines: readonly (Pick<CommerceStockLine, 'skuId' | 'unit'> &
+      Pick<DraftLineStock, 'stockCounted'>)[],
     unlinkedLineCount?: number,
   ): void;
 }
@@ -192,6 +198,8 @@ interface DraftReceiptBase extends ActionReceiptBase {
     sku: string;
     description: string;
     unitPrice: number;
+    /** `false` on a line whose product's stock is not counted. */
+    stockCounted?: false;
   })[];
 }
 
@@ -328,6 +336,7 @@ async function stockLines(
   const skus = lines.some((line) => line.skuId)
     ? await SkuCollection.create({ db })
     : null;
+  const stockCounted = await stockCountedReader(db, tenantId);
   for (const line of lines) {
     if (line.tenantId !== tenantId)
       invalid('Order line belongs to a different tenant');
@@ -335,7 +344,6 @@ async function stockLines(
     if (!line.skuId && !line.unit) continue;
     const lineId = identifier(line.id ?? '', 'Order line ID');
     const skuId = identifier(line.skuId, 'Catalog SKU ID');
-    const unit = identifier(line.unit, 'Quantity unit');
     const sku = await skus?.get({ id: skuId, tenantId }, { cache: false });
     if (
       !sku ||
@@ -344,6 +352,9 @@ async function stockLines(
       (line.sku && line.sku !== sku.code)
     )
       invalid('Catalog SKU does not match the tenant and order line');
+    // Decided now, from the product as it is: such a line moves no stock.
+    if (!(await stockCounted(sku.productId))) continue;
+    const unit = identifier(line.unit, 'Quantity unit');
     result.push({ lineId, skuId, unit, quantity: line.quantity });
   }
   return result;
@@ -536,6 +547,7 @@ async function draftLineSnapshot(
   tenantId: string,
   approvedUnits: ReadonlyMap<string, string>,
   inputLine: CommerceDraftLineInput,
+  kind: 'market-order-draft' | 'purchase-order-draft',
   /** A product hidden after it went on this draft may stay on it. */
   alreadyOnDraft = false,
 ) {
@@ -544,25 +556,26 @@ async function draftLineSnapshot(
   );
   const products = await ProductCollection.create({ db });
   const skus = await SkuCollection.create({ db });
-  const unit = approvedUnits.get(inputLine.skuId);
-  if (!unit)
-    invalid(
-      'A product on this order has no unit in your recording settings. Set the unit there, or choose another product',
-    );
-  identifier(unit, 'Approved SKU unit');
   const sku = await skus.get(
     { id: inputLine.skuId, tenantId },
     { cache: false },
   );
+  const product = sku?.productId
+    ? await products.get({ id: sku.productId, tenantId }, { cache: false })
+    : null;
+  // A counted product needs its approved unit, and that is refused first.
+  // A product whose stock is not counted goes on a sale without one.
+  const stock = draftLineStock(
+    kind,
+    approvedUnits.get(inputLine.skuId),
+    product,
+  );
+  if (stock.stockCounted !== false) identifier(stock.unit, 'Approved SKU unit');
   if (
     !isTenantCommerceStockSku(sku, tenantId, inputLine.skuId) ||
     (!sku.active && !alreadyOnDraft)
   )
     invalid('A product on this order is hidden or no longer available');
-  const product = await products.get(
-    { id: sku.productId, tenantId },
-    { cache: false },
-  );
   if (!isCurrentCommerceStockProduct(product, tenantId, sku.productId))
     invalid('The selected SKU has no available product in this tenant');
   return {
@@ -570,8 +583,16 @@ async function draftLineSnapshot(
     productId: product.id,
     sku: sku.code,
     description: product.name,
-    unit,
+    ...stock,
   };
+}
+
+/** The columns of a draft line. The not-counted marker lives on the receipt. */
+function savedLine<T extends { stockCounted?: false }>(
+  line: T,
+): Omit<T, 'stockCounted'> {
+  const { stockCounted: _marker, ...row } = line;
+  return row;
 }
 
 /** Drafts are written by hosts, so check who is asking before any lookup. */
@@ -677,8 +698,13 @@ export async function createStockRecipeDraft(
             tenantId,
             approvedUnits,
             inputLine,
+            request.kind,
           );
-          const saved = await storage.create({ ...line, tenantId, contractId });
+          const saved = await storage.create({
+            ...savedLine(line),
+            tenantId,
+            contractId,
+          });
           snapshots.push({
             ...line,
             lineId: identifier(saved.id ?? '', 'Order line ID'),
@@ -793,6 +819,7 @@ export async function changeStockRecipeDraft(
                   tenantId,
                   approvedUnits,
                   line,
+                  'market-order-draft',
                   kept.has(line.skuId),
                 ),
               );
@@ -812,9 +839,9 @@ export async function changeStockRecipeDraft(
                 ? await storage.get({ id, tenantId }, { cache: false })
                 : null;
               const saved = current
-                ? await Object.assign(current, line).save()
+                ? await Object.assign(current, savedLine(line)).save()
                 : await storage.create({
-                    ...line,
+                    ...savedLine(line),
                     tenantId,
                     contractId: base.contractId,
                   });

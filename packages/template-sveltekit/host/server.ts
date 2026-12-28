@@ -1414,6 +1414,24 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     let onboarding:
       | Awaited<ReturnType<typeof createCookbookOnboarding>>
       | undefined;
+    /** Whether a list has a record. A list that cannot be read counts as one. */
+    const anyRecords = (
+      principal: { tenantId: string; userId?: string },
+      models: Iterable<string>,
+    ) =>
+      withTenant(principal, async () => {
+        for (const id of new Set(models)) {
+          const table = ObjectRegistry.getTableName(id);
+          if (!table) return true;
+          if (!(await db.tableExists(table))) continue;
+          const collection = await ObjectRegistry.getCollection(id, {
+            ...runtime.classOptions(id),
+            db,
+          });
+          if (await collection.count()) return true;
+        }
+        return false;
+      });
     const service = createCookbookToolService({
       ...(admitComposition ? { admitComposition } : {}),
       ...(options.activation ? { activation: options.activation() } : {}),
@@ -1465,24 +1483,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           cookbook: engine.cookbook(),
           catalog: app.catalog,
         });
-        return withTenant(
+        return !(await anyRecords(
           { tenantId: context.tenantId, userId: context.userId ?? undefined },
-          async () => {
-            for (const id of new Set(
-              [...shell.entries.values()].map((entry) => entry.model.id),
-            )) {
-              const table = ObjectRegistry.getTableName(id);
-              if (!table) return false;
-              if (!(await db.tableExists(table))) continue;
-              const collection = await ObjectRegistry.getCollection(id, {
-                ...runtime.classOptions(id),
-                db,
-              });
-              if (await collection.count()) return false;
-            }
-            return true;
-          },
-        );
+          [...shell.entries.values()].map((entry) => entry.model.id),
+        ));
       },
       commit: state.commit,
       audit: state.audit,
@@ -1527,6 +1531,77 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         await PermissionResolver.create({ db })
       ).resolvePermissions(actor.userId, actor.tenantId);
       return permissions.has('inference.customize');
+    };
+    type OnboardingInvoke = Parameters<
+      typeof createCookbookOnboarding
+    >[0]['invoke'];
+    /** An owner's own cookbook change, within the session's permissions. */
+    const invokeAsOwner: OnboardingInvoke = async (
+      actor,
+      name,
+      args,
+      initialSetup = false,
+    ) => {
+      const permissions = [
+        ...(
+          await (
+            await PermissionResolver.create({ db })
+          ).resolvePermissions(actor.userId, actor.tenantId)
+        ).permissions,
+      ];
+      if (!actor.permissions?.includes(name))
+        throw new CookbookToolError(
+          'forbidden',
+          'This operation is not in the session permission snapshot.',
+        );
+      const ceiling = permissions.filter((permission) =>
+        actor.permissions!.includes(permission),
+      );
+      return continuations.capture(
+        {
+          id: actor.userId,
+          tenantId: actor.tenantId,
+          permissions: ceiling,
+          allowedTools: [name],
+        },
+        () =>
+          service.invoke(name, args, {
+            ...actor,
+            surface: 'mcp',
+            initialSetup,
+            requireTemplatePreview: true,
+          }),
+      );
+    };
+    /** Add features one by one. Nothing the app has is changed or removed. */
+    const enableRecipes = async (
+      event: RequestEvent,
+      owner: { tenantId: string; actorId: string },
+      recipeIds: readonly string[],
+    ) => {
+      const actor = {
+        tenantId: owner.tenantId,
+        userId: owner.actorId,
+        permissions: [
+          ...((event.locals as SmrtRuntimeLocals).permissions ?? []),
+        ],
+      };
+      try {
+        for (const id of recipeIds) {
+          const saved = await state.nativeState(owner.tenantId);
+          if (!saved || saved.cookbook.recipes.includes(id)) continue;
+          await invokeAsOwner(actor, 'recipes.enable', {
+            id,
+            expectedRevision: saved.revision,
+          });
+        }
+      } catch (error) {
+        if (!(error instanceof CookbookToolError)) throw error;
+        throw new OperationError(
+          error.code === 'forbidden' ? 'forbidden' : 'conflict',
+          'These features could not be added now. Your file and columns are still here. Try again, or add them in Settings.',
+        );
+      }
     };
     const workbookContext = async (
       event: RequestEvent | undefined,
@@ -1658,38 +1733,22 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                 }
               : null;
           },
-          invoke: async (actor, name, args, initialSetup = false) => {
-            const permissions = [
-              ...(
-                await (
-                  await PermissionResolver.create({ db })
-                ).resolvePermissions(actor.userId, actor.tenantId)
-              ).permissions,
-            ];
-            if (!actor.permissions?.includes(name))
-              throw new CookbookToolError(
-                'forbidden',
-                'This operation is not in the session permission snapshot.',
-              );
-            const ceiling = permissions.filter((permission) =>
-              actor.permissions!.includes(permission),
-            );
-            return continuations.capture(
-              {
-                id: actor.userId,
-                tenantId: actor.tenantId,
-                permissions: ceiling,
-                allowedTools: [name],
-              },
-              () =>
-                service.invoke(name, args, {
-                  ...actor,
-                  surface: 'mcp',
-                  initialSetup,
-                  requireTemplatePreview: true,
-                }),
-            );
+          appInUse: async (actor) => {
+            const saved = await state.nativeState(actor.tenantId);
+            if (!saved) return null;
+            const withRecords: string[] = [];
+            for (const recipe of app.catalog.recipes)
+              if (
+                saved.cookbook.recipes.includes(recipe.id) &&
+                (await anyRecords(
+                  { tenantId: actor.tenantId, userId: actor.userId },
+                  recipe.nav.map(({ model }) => model),
+                ))
+              )
+                withRecords.push(recipe.id);
+            return { cookbook: saved.cookbook, withRecords };
           },
+          invoke: invokeAsOwner,
           approval: async (actor, id) => {
             const record = await authority.get(actor.tenantId, id);
             if (!record || record.requestedBy !== actor.userId) return null;
@@ -1967,6 +2026,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       admitComposition,
       compiledCollections,
       onboarding,
+      enableRecipes,
       state,
       authority,
       continuations,
@@ -2044,6 +2104,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           },
           async (inspection) =>
             adviseWorkbook(inspection, (await ready()).catalog).mappingHints,
+          async (event, owner, recipeIds) =>
+            (await ready()).enableRecipes(event, owner, recipeIds),
         )
       : undefined;
   const publishedDefinitions = new Map<

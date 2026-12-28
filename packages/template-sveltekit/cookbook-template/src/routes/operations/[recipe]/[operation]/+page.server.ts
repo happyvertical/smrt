@@ -6,6 +6,7 @@ import { approvedOperationForms, fieldBase, MAX_FORM_ROWS, operationFormView, pa
 import { nativeOperationForms, nativeRecordSetupLink } from '../../../../lib/server/native-recipes.js';
 import { nativePage, type NativePageState } from '../../../../lib/native-operations/paging.js';
 import { referenceLabels, scopeModels } from '../../../../lib/native-operations/profile-models.js';
+import { distinctProducts } from '../../../../lib/server/product-labels.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type Event = Parameters<PageServerLoad>[0];
@@ -36,13 +37,11 @@ async function choices(
     : await surface.modelPage(model, locals, read.page, relation ? '' : read.search, among);
   if (!relation) {
     const label = surface.referenceLabelField(model);
-    return {
-      ...result,
-      options: label ? result.rows.flatMap((row) => {
-        const value = row[label];
-        return typeof value === 'string' && value.trim() ? [{ id: row.id, label: value }] : [];
-      }) : [],
-    };
+    const options = label ? result.rows.flatMap((row) => {
+      const value = row[label];
+      return typeof value === 'string' && value.trim() ? [{ id: row.id, label: value }] : [];
+    }) : [];
+    return { ...result, options: model === scopeModels.product ? await distinctProducts(surface, locals, result.rows, options) : options };
   }
   const ids = result.rows.flatMap((row) => {
     const id = row[relation.field];

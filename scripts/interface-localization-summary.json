@@ -3,8 +3,8 @@
   "packageCount": 96,
   "catalogCount": 65,
   "aggregateCount": 69,
-  "english": 21122,
-  "spanish": 21122,
+  "english": 21126,
+  "spanish": 21126,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -193,8 +193,8 @@
     },
     "manufacturing": {
       "kind": "interface",
-      "english": 310,
-      "spanish": 310
+      "english": 311,
+      "spanish": 311
     },
     "marketing": {
       "kind": "interface",
@@ -248,8 +248,8 @@
     },
     "products": {
       "kind": "interface",
-      "english": 249,
-      "spanish": 249
+      "english": 252,
+      "spanish": 252
     },
     "profiles": {
       "kind": "interface",

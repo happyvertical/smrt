@@ -749,7 +749,13 @@ async function proveAppliedHost(name: string, production: boolean) {
       else process.env.SMRT_ROOT = oldRoot;
     }
     // Build alone does not check inherited route-to-layout data contracts.
-    execFileSync('pnpm', ['typecheck'], { cwd: root, stdio: 'inherit' });
+    // Without SMRT_ROOT pnpm sees other overrides and first swaps this checkout
+    // for the published packages, so the check would run on released types.
+    execFileSync('pnpm', ['typecheck'], {
+      cwd: root,
+      env: { ...process.env, SMRT_ROOT: repository },
+      stdio: 'inherit',
+    });
     for (const name of report.packages)
       expect(
         existsSync(join(root, 'node_modules', name, 'package.json')),

@@ -863,6 +863,12 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       ],
       ['Shed 2'],
     );
+    // Labour is sold, never counted: no unit, no stock (#6503).
+    await setup(app, 'products.simple', 'setupStockProduct', {
+      operationId: 'product:Sharpening',
+      name: 'Sharpening',
+      stock: 'not_counted',
+    });
     const before = await snapshot(app);
 
     // The tool is in the assistant's catalog, read-only.
@@ -963,6 +969,11 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect((await lookup(app, { product: 'leek' })).body).toEqual({
       status: 'not_found',
       field: 'product',
+    });
+    // A product whose stock is not counted says so, and shows no zero.
+    expect((await lookup(app, { product: 'sharpening' })).body).toEqual({
+      status: 'not_counted',
+      product: { id: expect.any(String), label: 'Sharpening' },
     });
     expect((await lookup(app, { product: 'kale', unknown: '1' })).status).toBe(
       400,

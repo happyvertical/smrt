@@ -452,6 +452,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The price in minor units (cents), for example 1999 for 19.99.',
     },
     {
+      key: 'products.fields.product.stockcounted.description',
+      locale: 'en',
+      template:
+        'Turn this off for labour, services and fees. They are sold like any other product, and no stock is counted for them.',
+    },
+    {
       key: 'products.fields.productvariant.allowedvalues.description',
       locale: 'en',
       template:

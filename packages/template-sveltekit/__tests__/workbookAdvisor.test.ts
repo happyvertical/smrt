@@ -170,6 +170,33 @@ describe('local workbook recipe advice', () => {
     const unambiguous = await advise(ledger);
     expect(unambiguous.recipeIds).toContain('ledgers.bookkeeping');
   });
+  it('proposes everything a shop workbook needs, with dated repair jobs and no sales sheet', async () => {
+    const result = await advise(
+      ['Repair jobs', [
+        ['Date', 'Customer', 'Job', 'Hours', 'Price', 'Status'],
+        ['2026-11-02', 'Pat', 'Brake pads', 1, 80, 'Done'], ['2026-11-03', 'Sam', 'New chain', 2, 45, 'Done'],
+      ]],
+      ['Parts stock', [
+        ['Part no', 'Item', 'On hand', 'Unit'], ['P1', 'Brake pad', 12, 'each'], ['P2', 'Chain', 4, 'each'],
+      ]],
+      ['Service prices', [['Service', 'Price'], ['Tune-up', 60], ['Wheel true', 25]]],
+    );
+    expect(result.recipeIds).toEqual(expect.arrayContaining(['commerce.historical-sales', 'commerce.market-stock', 'inventory.stock']));
+    expect(result.evidence.filter(({ recipeId }) => recipeId === 'commerce.historical-sales').map(({ sheet, headers }) => ({ sheet, headers })))
+      .toEqual([{ sheet: 'Repair jobs', headers: ['Date', 'Job', 'Price'] }]);
+  });
+  it.each(['In stock', 'Qty', 'Available', 'On hand'])('proposes stock for a plain list of items under "%s", whatever the sheet is called', async (heading) => {
+    const result = await advise(['Sheet1', [['Item', heading], ['Mugs', 4], ['Bowls', 7]]]);
+    expect(result.recipeIds).toEqual(expect.arrayContaining(['commerce.market-stock', 'inventory.stock']));
+    expect(result.mappingHints.find(({ role }) => role === 'stock')?.fields).toEqual({ product: 1, quantity: 2 });
+  });
+  it('does not take purchases or expenses for past sales', async () => {
+    for (const [name, rows] of [
+      ['Expenses', [['Date', 'Description', 'Amount'], ['2026-11-02', 'Paint', 20], ['2026-11-03', 'Glue', 5]]],
+      ['Sheet1', [['Date', 'Supplier', 'Item', 'Price'], ['2026-11-02', 'V1', 'Clay', 20], ['2026-11-03', 'V2', 'Glaze', 5]]],
+    ] as [string, Rows][])
+      expect((await advise([name, rows])).recipeIds).not.toContain('commerce.historical-sales');
+  });
   it('reports multiple suggested source regions as uncertain, avoiding a guessed native role', async () => {
     const result = await advise(stock, ['Inventory second', stock[1]]);
     expect(result.mapping?.stock).toBeUndefined();
