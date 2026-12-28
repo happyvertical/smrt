@@ -122,6 +122,7 @@ export {
   type StockFulfillmentInput,
   type StockIssueInput,
   type StockMutationOptions,
+  StockNotCountedError,
   StockOperationConflictError,
   type StockPostingResult,
   StockPostingTargetError,
@@ -136,6 +137,7 @@ export {
   type TraceOptions,
 } from './services/index.js';
 export { isActiveInventoryStockLocation } from './stock/binding-target.js';
+export { stockCountedReader } from './stock/counted.js';
 export { inventoryStockForms } from './stock/forms.js';
 export {
   INVENTORY_STOCK_LEVELS_READ,
