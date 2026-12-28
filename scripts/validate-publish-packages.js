@@ -165,7 +165,8 @@ if (missingReleasePackages.length > 0) {
 const publishableSmrtPackagesMissingFixedGroup = publishablePackages
   .filter(
     (pkg) =>
-      pkg.name.startsWith('@happyvertical/smrt-') &&
+      (pkg.name.startsWith('@happyvertical/smrt-') ||
+        pkg.name === '@happyvertical/smrter') &&
       !releasePackageNames.has(pkg.name),
   )
   .map((pkg) => pkg.name);

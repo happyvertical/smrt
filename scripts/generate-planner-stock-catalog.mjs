@@ -13,7 +13,7 @@ import { mergeCatalogInventories } from './catalog-graph.mjs';
 import { plannerSnapshotOwners, plannerStockFile } from './planner-stock-catalog.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
-const stockChunk = owner => `catalog.stock/${owner.replace('@happyvertical/smrt-', '')}.generated.ts`;
+const stockChunk = owner => `catalog.stock/${owner.replace(/^@happyvertical\/(?:smrt-)?/, '')}.generated.ts`;
 
 export function snapshotSelection(ownerRows) {
   const selectedOwners = ownerRows.filter(row => row.selectedStock).map(row => row.packageName);

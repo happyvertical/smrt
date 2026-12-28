@@ -11,6 +11,7 @@ import { ProductCollection } from './lib/collections/ProductCollection.js';
 import { SkuCollection } from './lib/collections/SkuCollection.js';
 import type { ProductCodeGuard } from './lib/product-stock-corrections.js';
 import {
+  listStockProducts,
   productStockRecipeSurface,
   productStockSetupOperation,
   resolveStockProduct,
@@ -67,6 +68,56 @@ describe(`Products native setup on ${databaseType}`, () => {
       }),
     }));
   }
+
+  it('lists stock products of the current tenant and tells made-up codes apart', async () => {
+    const surface = await create();
+    const setup = (operationId: string, name: string, skuCode?: string) =>
+      surface.invoke('setupStockProduct', context, {
+        operationId,
+        name,
+        ...(skuCode ? { skuCode } : {}),
+      });
+    await setup('coded', 'Honey', 'K1');
+    await setup('uncoded', 'Eggs');
+    const retired = await setup('retired', 'Bowls', 'K2');
+    await withTenant({ tenantId }, async () => {
+      const skus = await SkuCollection.create({ db });
+      const sku = await skus.get(String(retired.skuId));
+      if (!sku) throw new Error('The product was not added.');
+      sku.active = false;
+      await sku.save();
+    });
+    const listed = await withTenant({ tenantId }, () =>
+      listStockProducts(db, tenantId),
+    );
+    expect(
+      listed
+        .map(({ name, skuCode, ownCode, active }) => [
+          name,
+          active,
+          ownCode,
+          ownCode && skuCode,
+        ])
+        .sort(),
+    ).toEqual([
+      ['Bowls', false, true, 'K2'],
+      ['Eggs', true, false, false],
+      ['Honey', true, true, 'K1'],
+    ]);
+    expect(
+      await withTenant({ tenantId: otherTenant }, () =>
+        listStockProducts(db, otherTenant),
+      ),
+    ).toEqual([]);
+    await expect(
+      withTenant({ tenantId: otherTenant }, () =>
+        listStockProducts(db, tenantId),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(listStockProducts(db, tenantId)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+  });
 
   it('requires the confirmed owner grant and refuses caller-supplied lifecycle or identity', async () => {
     const blocked = await create(false);

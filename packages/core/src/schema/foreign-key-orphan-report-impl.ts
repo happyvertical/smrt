@@ -390,7 +390,7 @@ async function listLiveTables(
 ): Promise<Set<string>> {
   const sql =
     engine === 'postgres'
-      ? `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`
+      ? `SELECT table_name FROM information_schema.tables WHERE table_schema = pg_catalog.current_schema()`
       : `SELECT name FROM sqlite_master WHERE type='table' AND ${sqliteUserObjectName()}`;
 
   const result = await db.query(sql);

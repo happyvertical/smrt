@@ -75,6 +75,7 @@ let _workbenchCommands: Record<string, Command> | null = null;
 let _cookbookCommands: Record<string, Command> | null = null;
 let _kitchenCommands: Record<string, Command> | null = null;
 let _desktopCommands: Record<string, Command> | null = null;
+let _smrterCommands: Record<string, Command> | null = null;
 
 async function getGnodeCommands(): Promise<Record<string, Command>> {
   if (!_gnodeCommands) {
@@ -162,6 +163,14 @@ async function getDesktopCommands(): Promise<Record<string, Command>> {
     _desktopCommands = desktopCommands;
   }
   return _desktopCommands;
+}
+
+async function getSmrterCommands(): Promise<Record<string, Command>> {
+  if (!_smrterCommands) {
+    const { smrterCommands } = await import('./commands/index.js');
+    _smrterCommands = smrterCommands;
+  }
+  return _smrterCommands;
 }
 
 async function getWorkbenchCommands(): Promise<Record<string, Command>> {
@@ -1653,6 +1662,7 @@ export class CLIGenerator {
       cookbookCommands,
       kitchenCommands,
       desktopCommands,
+      smrterCommands,
     ] = await Promise.all([
       getGnodeCommands(),
       getGenerateCommands(),
@@ -1666,6 +1676,7 @@ export class CLIGenerator {
       getCookbookCommands(),
       getKitchenCommands(),
       getDesktopCommands(),
+      getSmrterCommands(),
     ]);
     const builtInCommands = {
       ...gnodeCommands,
@@ -1680,6 +1691,7 @@ export class CLIGenerator {
       ...cookbookCommands,
       ...kitchenCommands,
       ...desktopCommands,
+      ...smrterCommands,
     };
 
     const builtInMatch = matchLeadingCommand(
@@ -2059,6 +2071,7 @@ export class CLIGenerator {
       cookbookCommands,
       kitchenCommands,
       desktopCommands,
+      smrterCommands,
     ] = await Promise.all([
       getGnodeCommands(),
       getGenerateCommands(),
@@ -2072,6 +2085,7 @@ export class CLIGenerator {
       getCookbookCommands(),
       getKitchenCommands(),
       getDesktopCommands(),
+      getSmrterCommands(),
     ]);
 
     console.log('Project Setup:');
@@ -2100,6 +2114,12 @@ export class CLIGenerator {
 
     console.log('Desktop:');
     for (const command of Object.values(desktopCommands)) {
+      this.showCommandHelp(command);
+    }
+    console.log();
+
+    console.log('Introspection (smrter):');
+    for (const command of Object.values(smrterCommands)) {
       this.showCommandHelp(command);
     }
     console.log();

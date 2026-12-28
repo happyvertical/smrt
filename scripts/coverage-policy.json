@@ -505,6 +505,11 @@
     "verification": "Run test:e2e in the host plus test:consumer, verify:pack and test:kit-host from smrt-workbench."
   },
   {
+    "path": "packages/smrter",
+    "tier": "T2",
+    "status": "enforced"
+  },
+  {
     "path": "packages/social",
     "tier": "T3",
     "status": "enforced"

@@ -98,7 +98,8 @@
       "@happyvertical/smrt-web",
       "@happyvertical/smrt-webhooks",
       "@happyvertical/smrt-workbench",
-      "@happyvertical/smrt-workflows"
+      "@happyvertical/smrt-workflows",
+      "@happyvertical/smrter"
     ]
   ],
   "linked": [],

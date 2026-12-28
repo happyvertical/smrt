@@ -128,6 +128,13 @@ workbook before preview or approval; no workbook contents or unreviewed mapping
 become app records. Native stock/historical sales import is a separate typed
 mapping and transaction after composition completion. Other roles remain advisory.
 
+The advisor proposes everything the sheets need to be imported, so a stock list
+brings the stock features and dated work with prices brings past sales. When
+setup is reviewed again with a workbook, the proposal starts from the current
+app (`appInUse`): its features, names, layout and own lists stay, and `inUse`
+and `holdsRecords` mark what is on now. Start blank is the choice to start over.
+The page names every list that will leave the menu before the owner goes ahead.
+
 ## Test design
 
 | Behavior / trigger | Positive | Failure | Actor/context | Executor/transaction | Runtime/edge | Level / command |

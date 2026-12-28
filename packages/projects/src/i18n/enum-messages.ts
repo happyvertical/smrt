@@ -199,4 +199,12 @@ export const enumEnglishMessages = {
   'projects.fields.WorkItemClaim.state.values.active.label': 'Active',
   'projects.fields.WorkItemClaim.state.values.expired.label': 'Expired',
   'projects.fields.WorkItemClaim.state.values.released.label': 'Released',
+  'projects.fields.ProjectTaskOutcome.taskState.values.open.label': 'Open',
+  'projects.fields.ProjectTaskOutcome.taskState.values.in_progress.label':
+    'In progress',
+  'projects.fields.ProjectTaskOutcome.taskState.values.blocked.label':
+    'Blocked',
+  'projects.fields.ProjectTaskOutcome.taskState.values.closed.label': 'Closed',
+  'projects.fields.ProjectTaskOutcome.taskState.values.reopened.label':
+    'Reopened',
 } as const;

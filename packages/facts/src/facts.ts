@@ -32,6 +32,11 @@ import { Fact } from './fact';
 import { FactSourceCollection } from './fact-sources';
 import { FactSubjectCollection } from './fact-subjects';
 import {
+  type FactSupersessionInput,
+  type FactSupersessionReceipt,
+  supersedeFactWithProvenance,
+} from './nomination';
+import {
   smrtFactsAssessClaimSupportPrompt,
   smrtFactsExtractArticleClaimsPrompt,
   smrtFactsExtractCandidatesPrompt,
@@ -1376,6 +1381,17 @@ export class FactCollection extends SmrtCollection<Fact> {
     }
 
     return successor;
+  }
+
+  /**
+   * Supersede an existing fact with revision/idempotency guards and provenance
+   * references, creating a `correction` successor and notifying optional
+   * post-commit nomination sinks (#6562).
+   */
+  async supersedeFactWithProvenance(
+    input: FactSupersessionInput,
+  ): Promise<FactSupersessionReceipt> {
+    return supersedeFactWithProvenance(this, input);
   }
 
   /**

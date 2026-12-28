@@ -21,7 +21,16 @@ export interface OnboardingProposal {
   sourceDigest: string | null;
   sourceAvailable: boolean;
   title: string;
-  recipes: { id: string; label: string; reason: string; selected: boolean }[];
+  recipes: {
+    id: string;
+    label: string;
+    reason: string;
+    selected: boolean;
+    /** Part of the app before this review. */
+    inUse?: boolean;
+    /** In use, and at least one of its lists has a record. */
+    holdsRecords?: boolean;
+  }[];
   evidence: {
     recipeId: string;
     sheet: string;

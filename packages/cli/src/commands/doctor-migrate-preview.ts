@@ -192,7 +192,7 @@ export async function buildMigratePreview(
     let live = new Set<string>();
     if (engine === 'postgres') {
       const result = await db.query(
-        `SELECT con.conname AS name FROM pg_constraint AS con JOIN pg_class AS rel ON rel.oid = con.conrelid JOIN pg_namespace AS ns ON ns.oid = rel.relnamespace WHERE con.contype = 'c' AND ns.nspname = 'public' AND rel.relname = $1`,
+        `SELECT con.conname AS name FROM pg_constraint AS con JOIN pg_class AS rel ON rel.oid = con.conrelid JOIN pg_namespace AS ns ON ns.oid = rel.relnamespace WHERE con.contype = 'c' AND ns.nspname = pg_catalog.current_schema() AND rel.relname = $1`,
         [schema.tableName],
       );
       live = new Set(

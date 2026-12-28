@@ -123,7 +123,9 @@ describe.skipIf(!pgUrl)('bounded read plan PostgreSQL pool (#2304)', () => {
     const originalQuery = readDb.query.bind(readDb);
     let queryCount = 0;
     readDb.query = ((...args: unknown[]) => {
-      queryCount += 1;
+      // Scope verification shares this public query API but is not a data read.
+      if (typeof args[0] === 'string' && args[0].includes(TABLE))
+        queryCount += 1;
       return (originalQuery as (...queryArgs: unknown[]) => unknown)(...args);
     }) as DatabaseInterface['query'];
 

@@ -4,30 +4,70 @@ import {
   type EngineCatalog,
 } from '@happyvertical/smrt-core/cookbook/engine';
 import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
+import type { Cookbook } from '@happyvertical/smrt-types';
 import type { inspectNativeWorkbook } from './workbook.js';
-import { adviseWorkbook, type WorkbookAdvice } from './workbook-advisor.js';
+import {
+  adviseWorkbook,
+  importRequirements,
+  type WorkbookAdvice,
+} from './workbook-advisor.js';
 
 export type CompositionSource = {
   inspection: Awaited<ReturnType<typeof inspectNativeWorkbook>>;
   draftDigest: string;
+  /** Sheets the owner matched by hand on the import page. */
+  matched?: { stock: boolean; sales: boolean };
+};
+/** The app as it is when setup is reviewed again. */
+export type AppInUse = {
+  cookbook: Cookbook;
+  /** Recipes with a list that has at least one record. */
+  withRecords: readonly string[];
 };
 export type StoredComposition = {
   proposal: OnboardingProposal;
   originalHints: WorkbookAdvice['mappingHints'];
   sourceDraftDigest: string | null;
   providerIdentity?: string;
+  /** The app the review started from, so unrelated choices are kept. */
+  base?: Cookbook;
 };
 
-function documentFor(catalog: EngineCatalog, recipeIds: string[]) {
-  const engine = createCookbookEngine({ catalog });
+function documentFor(
+  catalog: EngineCatalog,
+  recipeIds: string[],
+  base?: Cookbook,
+) {
+  const engine = createCookbookEngine({
+    catalog,
+    ...(base ? { cookbook: base } : {}),
+  });
+  const off = engine.cookbook().recipes.filter((id) => !recipeIds.includes(id));
+  if (
+    off.length &&
+    !engine.run({ name: 'remove_recipes', input: { ids: off } }).ok
+  )
+    return null;
   if (recipeIds.length) {
     const result = engine.run({
       name: 'add_recipes',
       input: { ids: recipeIds },
     });
-    if (!result.ok || engine.snapshot().unavailable.length) return null;
+    if (!result.ok) return null;
   }
-  return engine.cookbook();
+  return engine.snapshot().unavailable.length ? null : engine.cookbook();
+}
+
+/** The current app, without features this installation no longer has. */
+function keptApp(catalog: EngineCatalog, { cookbook }: AppInUse): Cookbook {
+  const missing = new Set(
+    createCookbookEngine({ catalog, cookbook }).snapshot().unavailable,
+  );
+  return {
+    ...cookbook,
+    recipes: cookbook.recipes.filter((id) => !missing.has(id)),
+    features: cookbook.features.filter((id) => !missing.has(id)),
+  };
 }
 
 export function createCompositionProposal(
@@ -35,10 +75,27 @@ export function createCompositionProposal(
   providerIdentity: string | undefined,
   uploadId: string | null,
   source: CompositionSource | null,
+  inUse?: AppInUse | null,
 ): StoredComposition | null {
   const advice = source && adviseWorkbook(source.inspection, catalog);
-  const document = documentFor(catalog, advice?.recipeIds ?? []);
+  // A workbook adds to the app. Starting blank is a choice to start over.
+  const base = inUse && source ? keptApp(catalog, inUse) : undefined;
+  const document = documentFor(
+    catalog,
+    [
+      ...new Set([
+        ...(base?.recipes ?? []),
+        ...(advice?.recipeIds ?? []),
+        ...(source?.matched?.stock || source?.matched?.sales
+          ? importRequirements(catalog, source.matched)
+          : []),
+      ]),
+    ],
+    base,
+  );
   if (!document) return null;
+  const used = new Set(inUse?.cookbook.recipes);
+  const holding = new Set(inUse?.withRecords);
   const selected = new Set(document.recipes);
   const recipes = catalog.recipes
     .filter((recipe) => documentFor(catalog, [recipe.id]) !== null)
@@ -49,10 +106,14 @@ export function createCompositionProposal(
         label: recipe.label,
         reason:
           advice?.evidence.find((item) => item.recipeId === id)?.reason ??
-          (selected.has(id)
-            ? 'Required by the proposed app.'
-            : 'Available to add to your app.'),
+          (used.has(id)
+            ? 'Already in your app.'
+            : selected.has(id)
+              ? 'Required by the proposed app.'
+              : 'Available to add to your app.'),
         selected: selected.has(id),
+        ...(used.has(id) ? { inUse: true } : {}),
+        ...(used.has(id) && holding.has(id) ? { holdsRecords: true } : {}),
       };
     });
   const originalHints = advice?.mappingHints ?? [];
@@ -71,6 +132,7 @@ export function createCompositionProposal(
     originalHints,
     sourceDraftDigest: source?.draftDigest ?? null,
     providerIdentity,
+    ...(base ? { base } : {}),
   };
 }
 
@@ -167,7 +229,7 @@ export function editCompositionProposal(
     new Set(recipeIds).size !== recipeIds.length
   )
     return null;
-  const document = documentFor(catalog, recipeIds);
+  const document = documentFor(catalog, recipeIds, stored.base);
   const hints = editHints(stored, mappingHints, source);
   if (!document || !hints) return null;
   const selected = new Set(document.recipes);
@@ -201,6 +263,7 @@ export function resolveCompositionProposal(
     proposal.recipes
       .filter((recipe) => recipe.selected)
       .map((recipe) => recipe.id),
+    stored.base,
   );
   if (!document) return null;
   return {

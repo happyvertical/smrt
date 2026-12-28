@@ -51,9 +51,10 @@
  *
  * Names: declarations are lower case. SQLite and DuckDB compare table names
  * without case, so their live tables match without case; PostgreSQL matches
- * exactly. On PostgreSQL every read and every statement names the `public`
- * schema, the one the differ reads live tables from, whatever the
- * `search_path`.
+ * exactly. The retirement contract on PostgreSQL is limited to `public`.
+ * A declaration matching a live table in another active application schema
+ * stops before any checks or statements target it. Public-only matches outside
+ * the active application schema are never considered.
  *
  * A table that is not live is nothing to do, so the step is idempotent; one
  * another run drops while this one plans or applies is nothing to do as well
@@ -138,6 +139,8 @@ export interface PlanTableRetirementsOptions extends RetirementContext {
   engine: DatabaseEngine;
   /** The tables the live database holds. */
   liveTables: ReadonlySet<string>;
+  /** Active application schema captured alongside PostgreSQL table discovery. */
+  postgresSchema?: string;
   /**
    * The differ's comparison of a declared table with the live one, as for a
    * model table, with the run's own options (`postgresTimestampMigration`,
@@ -768,6 +771,21 @@ export async function planTableRetirements(
           item,
           'table.retire-unsupported',
           `${item.table} is declared retired (${label(item)}) but the JSON adapter cannot check what depends on a table, so it never drops one. Remove the table's data by hand. It is not dropped.`,
+        ),
+      );
+    return stops;
+  }
+
+  if (
+    engine === 'postgres' &&
+    options.postgresSchema !== RETIRE_POSTGRES_SCHEMA
+  ) {
+    for (const item of items)
+      stops.push(
+        stop(
+          item,
+          'table.retire-unsupported',
+          `${item.table} is declared retired (${label(item)}). Automatic PostgreSQL table retirement is only supported in the public application schema. Review the live table and perform an explicit, schema-qualified maintenance migration if it should be removed.`,
         ),
       );
     return stops;

@@ -160,6 +160,12 @@ export interface ResolveInferenceTargetOptions {
    * from a string here.
    */
   userId?: string | null;
+  /** Optional project selector forwarded to track-aware resolvers (#6565). */
+  projectId?: string | null;
+  /** Optional persona selector forwarded to track-aware resolvers (#6565). */
+  personaId?: string | null;
+  /** Optional operation selector forwarded to track-aware resolvers (#6565). */
+  operation?: string;
   className?: string;
   promptKey?: string;
   /** Resolver to use instead of the registered one (tests, instances). */
@@ -254,6 +260,13 @@ export async function resolveInferenceTarget(
     ...(options.latency ? { latency: options.latency } : {}),
     ...(options.tenantId !== undefined ? { tenantId: options.tenantId } : {}),
     ...(options.userId !== undefined ? { userId: options.userId } : {}),
+    ...(options.projectId !== undefined
+      ? { projectId: options.projectId }
+      : {}),
+    ...(options.personaId !== undefined
+      ? { personaId: options.personaId }
+      : {}),
+    ...(options.operation ? { operation: options.operation } : {}),
     ...(options.className ? { className: options.className } : {}),
     ...(options.promptKey ? { promptKey: options.promptKey } : {}),
   };

@@ -53,6 +53,11 @@ export const productStockActivationModelIds = [
 /** The native profile reads these models while Products owns its writes. */
 export const productStockProtectedModelIds = productStockActivationModelIds;
 
+const stockChoices = {
+  counted: 'Count stock for this product',
+  not_counted: 'Do not count stock (labour, a service or a fee)',
+} as const;
+
 export const productStockForms = [
   {
     ...productStockSetupOperation,
@@ -63,19 +68,24 @@ export const productStockForms = [
     fields: {
       name: { label: 'Product name' },
       skuCode: { label: 'SKU code (optional)' },
+      stock: { label: 'Stock', optionLabels: stockChoices },
     },
   },
   {
     ...productStockCorrectionOperations[0],
     title: 'Change product',
     consequence:
-      'Correct the name or code. Sales already recorded keep the name they were made with.',
+      'Correct the name or code, or change whether stock is counted. Sales already recorded keep the name they were made with. If you stop counting a product, the stock already recorded for it stays on your stock list as it is.',
     success: 'Product changed.',
     record: 'skuId',
     fields: {
       skuId: stockItem,
       name: { label: 'Product name', from: 'name' },
       skuCode: { label: 'SKU code', from: 'code' },
+      stock: {
+        label: 'Stock (leave empty to keep it as it is)',
+        optionLabels: stockChoices,
+      },
     },
   },
   {
@@ -113,6 +123,12 @@ const setupOperation = {
       operationId: { type: 'string', minLength: 1, maxLength: 256 },
       name: { type: 'string', minLength: 1, maxLength: 120 },
       skuCode: { type: 'string', maxLength: 80 },
+      stock: {
+        type: 'string',
+        enum: ['counted', 'not_counted'],
+        description:
+          'Leave out or give counted for goods kept in stock. Give not_counted for labour, a service or a fee: it is sold like any other product and no stock is counted for it.',
+      },
     },
     required: ['operationId', 'name'],
     additionalProperties: false,
@@ -199,10 +215,69 @@ export async function resolveStockProduct(
   return { productId: product.id, skuId: sku.id, skuCode };
 }
 
+export interface StockProduct {
+  productId: string;
+  skuId: string;
+  skuCode: string;
+  name: string;
+  /** False when setup made the code up because the owner gave none. */
+  ownCode: boolean;
+  /** False when the owner has hidden it. Its code stays taken. */
+  active: boolean;
+}
+
+/**
+ * List the tenant's stock products, hidden ones too, so a caller can link a
+ * record that names a product to the one it means. The caller owns permission
+ * checks.
+ */
+export async function listStockProducts(
+  database: DatabaseInterface,
+  tenantId: string,
+): Promise<StockProduct[]> {
+  if (isSystemContext() || getCurrentTenant()?.tenantId !== tenantId)
+    throw new OperationError(
+      'forbidden',
+      'Listing stock products needs an authorized tenant.',
+    );
+  const skus = await SkuCollection.create({ db: database });
+  const products = await ProductCollection.create({ db: database });
+  const listed: StockProduct[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await skus.list({
+      where: { tenantId },
+      orderBy: 'id ASC',
+      limit: pageSize,
+      offset,
+    });
+    const ids = [...new Set(page.flatMap(({ productId }) => productId || []))];
+    const owners = new Map(
+      (ids.length ? await products.listByIds(ids) : [])
+        .filter((product) => product.tenantId === tenantId)
+        .map((product) => [product.id, product.name]),
+    );
+    for (const sku of page) {
+      const name = sku.productId ? owners.get(sku.productId) : undefined;
+      if (sku.id && sku.productId && name !== undefined)
+        listed.push({
+          productId: sku.productId,
+          skuId: sku.id,
+          skuCode: sku.code,
+          name,
+          ownCode: !/^SKU-[0-9A-F]{16}$/.test(sku.code),
+          active: sku.active,
+        });
+    }
+    if (page.length < pageSize) return listed;
+  }
+}
+
 async function writeStockProduct(
   transaction: DatabaseInterface,
   tenantId: string,
   proposed: SetupResult,
+  stockCounted = true,
 ): Promise<SetupResult> {
   const { isTransactionHandle } = await import('@happyvertical/sql/query');
   if (!isTransactionHandle(transaction))
@@ -239,6 +314,7 @@ async function writeStockProduct(
     slug: `stock-product-${proposed.productId}`,
     tenantId,
     name: proposed.name,
+    stockCounted,
     _insertOnly: true,
   });
   const sku = await skus.create({
@@ -254,6 +330,7 @@ async function writeStockProduct(
     product.id !== proposed.productId ||
     product.tenantId !== tenantId ||
     product.name !== proposed.name ||
+    (product.stockCounted !== false) !== stockCounted ||
     sku.id !== proposed.skuId ||
     sku.tenantId !== tenantId ||
     sku.productId !== proposed.productId ||
@@ -272,13 +349,15 @@ async function setupStockProduct(
   database: DatabaseConfig,
   tenantId: string,
   actorId: string,
-  { operationId, name, skuCode }: Record<string, unknown>,
+  { operationId, name, skuCode, stock }: Record<string, unknown>,
 ): Promise<SetupResult> {
   const label = businessText(name, 120);
   const code = skuCode === undefined ? '' : businessText(skuCode, 80);
+  const stockCounted = stock !== 'not_counted';
   if (
     !label ||
     code === undefined ||
+    (stock !== undefined && stock !== 'counted' && stock !== 'not_counted') ||
     typeof operationId !== 'string' ||
     !operationId.length ||
     operationId.trim() !== operationId ||
@@ -314,15 +393,26 @@ async function setupStockProduct(
       },
       async (transaction) => ({
         requestedCode: code,
-        result: await writeStockProduct(transaction, tenantId, {
-          productId: product.id,
-          skuId: sku.id,
-          name: label,
-          skuCode: code || sku.code,
-        }),
+        // Absent on a submission saved before the choice existed: counted.
+        ...(stockCounted ? {} : { stockNotCounted: true }),
+        result: await writeStockProduct(
+          transaction,
+          tenantId,
+          {
+            productId: product.id,
+            skuId: sku.id,
+            name: label,
+            skuCode: code || sku.code,
+          },
+          stockCounted,
+        ),
       }),
     );
-    if (saved.result.name !== label || saved.requestedCode !== code)
+    if (
+      saved.result.name !== label ||
+      saved.requestedCode !== code ||
+      (saved.stockNotCounted === true) === stockCounted
+    )
       throw new OperationError(
         'conflict',
         'This operation ID was used for different product details.',

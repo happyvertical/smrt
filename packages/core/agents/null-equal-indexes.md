@@ -39,8 +39,8 @@ leading line-comment advisory entries still execute the complete statement.
 1. Generate current manifests and run ordinary schema migration to establish
    the current tables/conflict column shapes. Ordinary parity does not replace
    an existing index merely because its NULL semantics differ.
-2. Run `smrt db:migrate-null-equal-indexes --dry-run` against the intended
-   database. The command discovers framework schema markers, checks server
+2. Run `smrt db:migrate-null-equal-indexes --dry-run` against the database containing
+   the app in `public`. The command discovers framework schema markers, checks server
    version and exact public-schema index catalogs, and prints readiness and
    replacement SQL. It performs no DDL or data writes in dry-run mode.
 3. Resolve blocked findings explicitly. Duplicate NULL-equal groups are counted

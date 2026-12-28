@@ -246,61 +246,121 @@ async function inChunks(
  * - `tier` matches the tier the call resolved to (`tier_resolved`), or the
  *   requested tier when no resolved tier was recorded.
  */
-type SelectorKind = 'templateHash' | 'model' | 'tier';
+type NormalizedSelector =
+  | {
+      kind: 'templateHash';
+      value: string;
+      selector: AiPromptCompareSelector;
+    }
+  | { kind: 'model'; value: string; selector: AiPromptCompareSelector }
+  | { kind: 'tier'; value: string; selector: AiPromptCompareSelector }
+  | {
+      kind: 'tag';
+      key: string;
+      value: string;
+      selector: AiPromptCompareSelector;
+    }
+  | {
+      kind: 'tags';
+      entries: ReadonlyArray<readonly [string, string]>;
+      selector: AiPromptCompareSelector;
+    };
 
 function normalizeSelector(
   value: unknown,
   side: 'a' | 'b',
-): { kind: SelectorKind; value: string; selector: AiPromptCompareSelector } {
+): NormalizedSelector {
   const fn = 'compareAiPromptRuns';
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new TypeError(
-      `${fn}: ${side} must be { templateHash } | { model } | { tier }`,
+      `${fn}: ${side} must be { templateHash } | { model } | { tier } | { tag } | { tags }`,
     );
   }
   const record = value as Record<string, unknown>;
-  const kinds = (['templateHash', 'model', 'tier'] as const).filter(
-    (kind) => record[kind] !== undefined,
-  );
+  const kinds = (
+    ['templateHash', 'model', 'tier', 'tag', 'tags'] as const
+  ).filter((kind) => record[kind] !== undefined);
   if (kinds.length !== 1) {
     throw new TypeError(
-      `${fn}: ${side} must name exactly one of templateHash, model, tier`,
+      `${fn}: ${side} must name exactly one of templateHash, model, tier, tag, tags`,
     );
   }
-  const kind = kinds[0] as SelectorKind;
+  const kind = kinds[0]!;
+  if (kind === 'tag') {
+    const rawTag = record.tag;
+    if (!rawTag || typeof rawTag !== 'object' || Array.isArray(rawTag)) {
+      throw new TypeError(`${fn}: ${side}.tag must be { key, value }`);
+    }
+    const tagRec = rawTag as Record<string, unknown>;
+    const key = requireText(tagRec.key, `${side}.tag.key`, fn).trim();
+    const tagValue = requireText(tagRec.value, `${side}.tag.value`, fn).trim();
+    return {
+      kind: 'tag',
+      key,
+      value: tagValue,
+      selector: { tag: { key, value: tagValue } },
+    };
+  }
+  if (kind === 'tags') {
+    const rawTags = record.tags;
+    if (!rawTags || typeof rawTags !== 'object' || Array.isArray(rawTags)) {
+      throw new TypeError(
+        `${fn}: ${side}.tags must be a non-empty key/value object`,
+      );
+    }
+    const entries = Object.entries(rawTags as Record<string, unknown>)
+      .map(([rawKey, rawVal]): [string, string] => [
+        requireText(rawKey, `${side}.tags key`, fn).trim(),
+        requireText(rawVal, `${side}.tags.${rawKey}`, fn).trim(),
+      ])
+      .sort(([left], [right]) => left.localeCompare(right));
+    if (entries.length === 0) {
+      throw new TypeError(
+        `${fn}: ${side}.tags must name at least one tag key and value`,
+      );
+    }
+    return {
+      kind: 'tags',
+      entries,
+      selector: { tags: Object.fromEntries(entries) },
+    };
+  }
   const text = requireText(record[kind], `${side}.${kind}`, fn).trim();
-  return {
-    kind,
-    value: text,
-    selector:
-      kind === 'templateHash'
-        ? { templateHash: text }
-        : kind === 'model'
-          ? { model: text }
-          : { tier: text },
-  };
+  return kind === 'templateHash'
+    ? { kind: 'templateHash', value: text, selector: { templateHash: text } }
+    : kind === 'model'
+      ? { kind: 'model', value: text, selector: { model: text } }
+      : { kind: 'tier', value: text, selector: { tier: text } };
 }
 
 function matchesSelector(
-  kind: SelectorKind,
-  value: string,
+  normalized: NormalizedSelector,
   row: Record<string, unknown>,
   tags: Record<string, unknown> | undefined,
 ): boolean {
-  switch (kind) {
+  switch (normalized.kind) {
     case 'templateHash':
       return (
         (nullableString(row.template_hash) ??
-          tagString(tags, 'templateHash')) === value
+          tagString(tags, 'templateHash')) === normalized.value
       );
     case 'model': {
       const model = String(row.model);
-      return model === value || `${String(row.provider)}:${model}` === value;
+      return (
+        model === normalized.value ||
+        `${String(row.provider)}:${model}` === normalized.value
+      );
     }
     case 'tier':
       return (
         (nullableString(row.tier_resolved) ??
-          nullableString(row.tier_requested)) === value
+          nullableString(row.tier_requested)) === normalized.value
+      );
+    case 'tag':
+      return tagString(tags, normalized.key) === normalized.value;
+    case 'tags':
+      return normalized.entries.every(
+        ([key, expected]) => tagString(tags, key) === expected,
       );
   }
 }
@@ -313,8 +373,7 @@ function percentile(sorted: number[], p: number): number | null {
 }
 
 interface SideAccumulator {
-  kind: SelectorKind;
-  value: string;
+  normalized: NormalizedSelector;
   side: AiPromptCompareSide;
   durations: number[];
   scoreSum: number;
@@ -327,16 +386,11 @@ interface SideAccumulator {
   repaired: Set<string>;
 }
 
-function emptySide(
-  kind: SelectorKind,
-  value: string,
-  selector: AiPromptCompareSelector,
-): SideAccumulator {
+function emptySide(normalized: NormalizedSelector): SideAccumulator {
   return {
-    kind,
-    value,
+    normalized,
     side: {
-      selector,
+      selector: normalized.selector,
       calls: 0,
       blocked: 0,
       promptTokens: 0,
@@ -439,10 +493,7 @@ export async function compareAiPromptRuns(
       ? { tenantId: options.tenantId }
       : { allowCrossTenant: true };
 
-  const sides = [
-    emptySide(a.kind, a.value, a.selector),
-    emptySide(b.kind, b.value, b.selector),
-  ] as const;
+  const sides = [emptySide(a), emptySide(b)] as const;
   let rows = 0;
   let unmatched = 0;
   let inBoth = 0;
@@ -476,7 +527,7 @@ export async function compareAiPromptRuns(
       rows++;
       const tags = parseTags(row.tags);
       const on = sides.filter((acc) =>
-        matchesSelector(acc.kind, acc.value, row, tags),
+        matchesSelector(acc.normalized, row, tags),
       );
       if (on.length === 0) {
         unmatched++;
@@ -644,7 +695,13 @@ export async function compareAiPromptRuns(
       sidesByCall.get(id),
     );
     const fusionSides = new Map<string, SideAccumulator[]>();
-    const templateSides = sides.filter((acc) => acc.kind === 'templateHash');
+    const templateSides = sides.filter(
+      (
+        acc,
+      ): acc is SideAccumulator & {
+        normalized: Extract<NormalizedSelector, { kind: 'templateHash' }>;
+      } => acc.normalized.kind === 'templateHash',
+    );
     if (templateSides.length > 0) {
       let lastId: string | null = null;
       for (;;) {
@@ -674,7 +731,9 @@ export async function compareAiPromptRuns(
         );
         for (const row of page) {
           const hash = nullableString(row.template_hash);
-          const on = templateSides.filter((acc) => acc.value === hash);
+          const on = templateSides.filter(
+            (acc) => acc.normalized.value === hash,
+          );
           if (on.length > 0) fusionSides.set(String(row.id), on);
         }
         if (page.length < PAGE_SIZE) break;

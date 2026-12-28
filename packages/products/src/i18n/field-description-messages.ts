@@ -10,6 +10,8 @@ export const fieldMessages = defineMessages({
     'The tax code normally used when this product is sold.',
   'products.fields.product.defaultpurchasetaxcodeid.description':
     'The tax code normally used when this product is purchased.',
+  'products.fields.product.stockcounted.description':
+    'Turn this off for labour, services and fees. They are sold like any other product, and no stock is counted for them.',
   'products.fields.productvariant.productid.description':
     'The product this choice belongs to.',
   'products.fields.productvariant.axisname.description':

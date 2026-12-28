@@ -222,7 +222,7 @@ async function discoverInstalledPackages(
   const { readdirSync } = await import('node:fs');
 
   for (const entry of installedDirectories) {
-    if (!entry.name.startsWith('smrt-')) continue;
+    if (!entry.name.startsWith('smrt-') && entry.name !== 'smrter') continue;
     const pkg = loadPackageInfo(
       entry.realDirectory,
       entry.name,
@@ -250,7 +250,11 @@ async function discoverInstalledPackages(
           const packageJson = JSON.parse(
             readFileSync(packageJsonPath, 'utf-8'),
           );
-          if (!packageJson.name?.startsWith('@happyvertical/smrt-')) continue;
+          if (
+            !packageJson.name?.startsWith('@happyvertical/smrt-') &&
+            packageJson.name !== '@happyvertical/smrter'
+          )
+            continue;
 
           const pkg = loadPackageInfo(packagePath, entry.name, complete);
           if (pkg) packages.push(pkg);
@@ -273,7 +277,12 @@ function discoverSdkPackages(
 ): PackageInfo[] {
   const found: Array<{ pkg: PackageInfo; location: string }> = [];
   for (const entry of installedDirectories) {
-    if (entry.name.startsWith('smrt-') || entry.name === 'smrt') continue;
+    if (
+      entry.name.startsWith('smrt-') ||
+      entry.name === 'smrt' ||
+      entry.name === 'smrter'
+    )
+      continue;
     const pkg = loadPackageInfo(
       entry.realDirectory,
       entry.name,

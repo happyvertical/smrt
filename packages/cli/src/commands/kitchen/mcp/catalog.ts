@@ -239,7 +239,11 @@ export async function loadCatalog(
     },
   );
   for (const name of options.packages ?? []) {
-    const full = name.startsWith('@') ? name : `${SMRT_SCOPE}/smrt-${name}`;
+    const full = name.startsWith('@')
+      ? name
+      : name === 'smrter'
+        ? `${SMRT_SCOPE}/smrter`
+        : `${SMRT_SCOPE}/smrt-${name}`;
     if (index.packages.has(full) || options.registry === false) continue;
     if (!(await loadRegistryManifest(index, full, { dir: options.dir }))) {
       warnings.push(`Could not find a manifest for ${full}.`);

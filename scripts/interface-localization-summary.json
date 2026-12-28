@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 95,
-  "catalogCount": 64,
-  "aggregateCount": 68,
-  "english": 20927,
-  "spanish": 20927,
+  "packageCount": 96,
+  "catalogCount": 65,
+  "aggregateCount": 69,
+  "english": 21126,
+  "spanish": 21126,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -193,8 +193,8 @@
     },
     "manufacturing": {
       "kind": "interface",
-      "english": 310,
-      "spanish": 310
+      "english": 311,
+      "spanish": 311
     },
     "marketing": {
       "kind": "interface",
@@ -248,8 +248,8 @@
     },
     "products": {
       "kind": "interface",
-      "english": 249,
-      "spanish": 249
+      "english": 252,
+      "spanish": 252
     },
     "profiles": {
       "kind": "interface",
@@ -258,8 +258,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 894,
-      "spanish": 894
+      "english": 920,
+      "spanish": 920
     },
     "prompts": {
       "kind": "interface",
@@ -395,6 +395,11 @@
       "kind": "interface",
       "english": 117,
       "spanish": 117
+    },
+    "smrter": {
+      "kind": "interface",
+      "english": 169,
+      "spanish": 169
     },
     "social": {
       "kind": "interface",
