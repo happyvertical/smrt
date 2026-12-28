@@ -791,6 +791,14 @@ export class UserCollection extends SmrtCollection<User> {
         claims.email,
       );
       if (collision) {
+        // The same login can commit in between the two lookups. Start again,
+        // so that it is found by its identity and not refused by its email.
+        if (await this.findUniqueOidcIdentity(identityCollection, claims)) {
+          throw new CanonicalPersonProfileError(
+            'reservation_conflict',
+            'The OIDC identity was created by a concurrent login.',
+          );
+        }
         throw new OidcProvisioningError(
           'rejected',
           `OIDC email ${claims.email} is not verified and already belongs to a Profile.`,
