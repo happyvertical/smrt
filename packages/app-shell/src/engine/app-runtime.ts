@@ -16,6 +16,7 @@ import {
   invalidateCollectionCache,
   isEmbeddedDatabase,
   ObjectRegistry,
+  operationPermissionOf,
   planRuntimeModelDDL,
   registerRuntimeModel,
   resolveDbCacheKey,
@@ -186,7 +187,7 @@ import { validateWrites } from './method-writes.ts';
 import { importPackageModule } from './package-import.ts';
 import {
   appPermissionSlugs,
-  coreReadSlugs,
+  coreSlugs,
   slugFor,
   toolTarget,
 } from './permissions.ts';
@@ -1677,12 +1678,17 @@ export class AppRuntime {
 
   /**
    * The permission slugs the running operation's caller acts with in core:
-   * its own, and the `.read` they amount to there.
+   * its own, and what they amount to there.
    */
   private callerSlugs(p: EnginePrincipal): string[] {
     const slugs =
       p.kind === 'system' ? appPermissionSlugs(this.def) : p.permissions;
-    return [...slugs, ...coreReadSlugs(this.def, slugs)];
+    return [
+      ...slugs,
+      ...coreSlugs(this.def, slugs, (model, action) =>
+        operationPermissionOf(this.qualified(model), action),
+      ),
+    ];
   }
 
   /** The generated MCP surface, acting as the running operation's caller (#5188). */

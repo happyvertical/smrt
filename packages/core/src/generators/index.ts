@@ -159,6 +159,7 @@ export {
 export {
   customActionPermission,
   modelRoutePolicy,
+  operationPermissionOf,
   RequestPrincipalRefusal,
   readActionPermission,
 } from './request-principal';
