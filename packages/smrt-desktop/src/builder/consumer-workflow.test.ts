@@ -118,6 +118,7 @@ const plan = (env: Record<string, string>) => {
             'node_modules/@happyvertical/smrt-app-cli/dist/bin/smrt-mcp-bridge.mjs',
           DESKTOP_VERSION: '',
           RELEASE: 'false',
+          USE_MANUAL_RELEASE_ENVIRONMENT: 'false',
           GITHUB_OUTPUT: out,
           ...env,
         },
@@ -383,14 +384,42 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     );
   });
 
-  it('runs the release legs in the desktop-release environment, on a release only', () => {
+  it('defaults to desktop-release and only opts into the fixed manual environment', () => {
+    expect(text).toMatch(
+      /^ {6}use_manual_release_environment:\n {8}description: >-\n(?: {10}[^\n]+\n)+ {8}type: boolean\n {8}default: false$/m,
+    );
+    expect(job('plan').body).toContain(
+      'USE_MANUAL_RELEASE_ENVIRONMENT: ${{ inputs.use_manual_release_environment }}',
+    );
+    expect(job('plan').body).toContain(
+      'release_environment: ${{ steps.plan.outputs.release_environment }}',
+    );
+    for (const [input, expected] of [
+      ['false', 'desktop-release'],
+      ['true', 'desktop-release-manual'],
+    ] as const) {
+      const result = plan({
+        RELEASE: 'true',
+        USE_MANUAL_RELEASE_ENVIRONMENT: input,
+      });
+      expect(result.status).toBe(0);
+      expect(result.outputs.get('release_environment')).toBe(expected);
+    }
+    const invalid = plan({ USE_MANUAL_RELEASE_ENVIRONMENT: 'production' });
+    expect(invalid.status).toBe(1);
+    expect(invalid.outputs.has('release_environment')).toBe(false);
+  });
+
+  it('uses the planned environment for every protected job on releases only', () => {
     for (const id of [
       'release-preflight',
       'sign',
       ...WINDOWS_JOBS,
       'publish',
     ]) {
-      expect(job(id).body, id).toMatch(/environment: desktop-release/);
+      expect(job(id).body, id).toContain(
+        '    environment: ${{ needs.plan.outputs.release_environment }}',
+      );
       expect(job(id).body, id).toMatch(/inputs\.release/);
     }
     // the Windows legs are a Windows release only
@@ -562,7 +591,10 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       (s) => s.name === 'Verify the environment is protected',
     );
     expect(step?.body).toContain('release-environment.mjs');
-    expect(step?.body).toContain('--environment desktop-release');
+    expect(step?.body).toContain(
+      'RELEASE_ENVIRONMENT: ${{ needs.plan.outputs.release_environment }}',
+    );
+    expect(step?.body).toContain('--environment "$RELEASE_ENVIRONMENT"');
     expect(step?.body).toContain('--branch "$BRANCH"');
     expect(step?.body).toContain('default_branch');
     expect(secretNames(step?.body ?? '')).toEqual([]);

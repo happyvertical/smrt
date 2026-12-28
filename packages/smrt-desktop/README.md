@@ -1594,7 +1594,16 @@ stops the job before bundling. This option applies to the unsigned build job
 in both pull-request and release runs.
 
 With `release: true` (default branch only) it builds, signs, notarizes and
-publishes, in these jobs:
+publishes. The table shows the default `desktop-release` environment.
+
+If another workflow needs a different approval policy on `desktop-release`,
+set `use_manual_release_environment: true` in the caller's `with` block.
+This selects `desktop-release-manual` for preflight, every signing job and
+publication. Create that environment in the caller's repository first, require
+a reviewer, disable administrator bypass, restrict deployments to the default
+branch alone and supply its signing secrets. Both environments have the same
+checks. The option defaults to `false` and never enables a release by itself.
+Unsigned jobs use neither environment.
 
 | Job | Environment | Secrets | What it does |
 | --- | --- | --- | --- |
@@ -1633,7 +1642,7 @@ on Linux; only its signing uses Windows. It needs at least one macOS or Linux ta
 Windows releases" otherwise; macOS and Linux releases never read them).
 
 Authentication is GitHub OIDC only; there is no client secret. Set these six
-secrets in the caller's `desktop-release` environment (all are required once
+secrets in the caller's selected release environment (all are required once
 Windows is a release target and the preflight names any that are missing):
 
 | Secret | Value |
@@ -1646,9 +1655,11 @@ Windows is a release target and the preflight names any that are missing):
 | `AZURE_SIGNING_CERT_PROFILE` | the certificate profile (public trust) |
 
 In Azure the app needs a federated credential with subject
-`repo:<owner>/<repo>:environment:desktop-release` and the `Artifact Signing
-Certificate Profile Signer` role on the account or profile. Because the
-subject is bound to the environment, a job without it cannot sign even with
+`repo:<owner>/<repo>:environment:desktop-release` by default, or
+`repo:<owner>/<repo>:environment:desktop-release-manual` when opted in.
+Grant the `Artifact Signing Certificate Profile Signer` role on the account
+or profile. The subject is bound to the environment, so a job without it
+cannot sign even with
 `id-token: write`. The calling job must grant `id-token: write` (GitHub checks
 the caller's permissions even for skipped jobs, so every caller that picks up
 this workflow version adds it). The optional `windows_publisher` input pins a
@@ -1684,11 +1695,11 @@ profile.
 
 What the caller commits: `smrt-desktop.json` with the product identity,
 `icons` and `updaterPublicKey` (the public half of the Tauri updater key; the
-private half only ever lives in the `desktop-release` secrets), the icon files,
+private half stays in the selected environment), the icon files,
 the lockfile pinning `@happyvertical/smrt-desktop` (and `@happyvertical/smrt-cli`,
 which provides `smrt`), and a `bridge_path`: the file in the installed
 `@happyvertical/smrt-app-cli` (see "Bridge"), or a committed one.
-What the caller creates in its repository settings: the `desktop-release`
+What the caller creates in its repository settings: the selected release
 environment (restricted to the default branch, required reviewers, the secrets
 above). macOS signing uses the hosted `macos-15` runner and Windows signing
 uses `windows-latest`. Linux staging uses the corresponding hosted Linux
@@ -1739,7 +1750,8 @@ for callers in the same organization or enterprise as this repository. The
 environment is the CALLER's; this repository's secrets are never involved.
 Unsigned runs need none of it, and a pull request run reads no secret.
 
-Inputs: `app_dir`, `targets`, `release`, `smrt_desktop_version` (empty means the
+Inputs: `app_dir`, `targets`, `release`, `use_manual_release_environment`,
+`smrt_desktop_version` (empty means the
 lockfile's version; a different value fails the run), `bridge_path` (required: the bundler has no default, and on a release the
 preflight refuses an empty value too), `node_version`, `pnpm_version`. Artifact names (`desktop-bundle-<target>`,
 `desktop-unsigned-<target>`, `desktop-release-<target>`) are run-wide: call the
@@ -1749,7 +1761,7 @@ example; the called `publish` job also serializes itself.
 A release needs these owner inputs in the consuming repository, and the
 preflight refuses until each exists (nothing is defaulted or generated):
 
-- the `desktop-release` environment, protected as the environment check demands:
+- the selected release environment, protected as the environment check demands:
   at least one required reviewer, admin bypass off, and a deployment branch rule
   of exactly `main` (selected branches);
 - the eight secrets above in that environment;

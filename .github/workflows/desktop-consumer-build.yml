@@ -20,7 +20,7 @@
 # environment. A pull request in the caller's repository can run it.
 #
 # Release path (release: true, default branch only): the preflight runs in the
-# caller's `desktop-release` environment and refuses unless every signing input
+# caller's selected release environment and refuses unless every signing input
 # exists (the packaged release-preflight.mjs, fail closed; no default, fallback
 # or generated value for any of them, and no unsigned-release escape hatch).
 # Only after it passes does anything build, and the legs mirror this
@@ -40,7 +40,7 @@
 #                      release it also uploads the verified-by-digest bundle and
 #                      the unsigned output as DIRECTORIES (never an archive the
 #                      signing job would have to extract).
-#   sign               one job per target in the `desktop-release` environment.
+#   sign               one job per target in the selected release environment.
 #                      It runs no cargo, rustup, app build or `smrt` command:
 #                      it re-verifies the bundle against the Node pin table
 #                      committed in the caller's installed package, then uses
@@ -70,10 +70,11 @@
 #                           payload over those exact bytes.
 #
 # The calling job must grant `id-token: write` (GitHub checks it even when the
-# Windows jobs are skipped) and the caller's `desktop-release` environment holds
+# Windows jobs are skipped) and the caller's selected release environment holds
 # AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_SUBSCRIPTION_ID, AZURE_SIGNING_ENDPOINT,
 # AZURE_SIGNING_ACCOUNT and AZURE_SIGNING_CERT_PROFILE. The Entra app's federated
-# credential subject is repo:<owner>/<repo>:environment:desktop-release.
+# credential subject must match the environment, either desktop-release (default)
+# or desktop-release-manual, as repo:<owner>/<repo>:environment:<environment>.
 #
 # Every script (release-preflight.mjs, release-feed.mjs, minisign.mjs, the
 # signing-tools lockfile, the Node pin table) is resolved from the caller's
@@ -86,7 +87,7 @@
 # that are skipped); every job here narrows its own token again.
 #
 # The secrets are declared so a caller can pass them with `secrets:` or
-# `secrets: inherit`; when they live in the caller's `desktop-release`
+# `secrets: inherit`; when they live in the caller's selected release
 # environment, the jobs below that name that environment read them from it.
 # They reach exactly one preflight step and three signing steps, never a step
 # that installs, builds or publishes. See "Reusable workflow" in
@@ -126,6 +127,13 @@ on:
           Build, sign, notarize and publish the rolling release (default branch
           only). Fails closed before building unless every signing secret and
           the updater key exist.
+        type: boolean
+        default: false
+      use_manual_release_environment:
+        description: >-
+          Use desktop-release-manual instead of desktop-release for the protected
+          jobs. Both require the same reviewer and branch rules. This input
+          alone never enables a release.
         type: boolean
         default: false
       smrt_desktop_version:
@@ -218,6 +226,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      release_environment: ${{ steps.plan.outputs.release_environment }}
       matrix: ${{ steps.plan.outputs.matrix }}
       sign_matrix: ${{ steps.plan.outputs.sign_matrix }}
       targets: ${{ steps.plan.outputs.targets }}
@@ -233,6 +242,7 @@ jobs:
           BRIDGE_PATH: ${{ inputs.bridge_path }}
           DESKTOP_VERSION: ${{ inputs.smrt_desktop_version }}
           RELEASE: ${{ inputs.release }}
+          USE_MANUAL_RELEASE_ENVIRONMENT: ${{ inputs.use_manual_release_environment }}
         run: |
           node --input-type=module -e '
             import { appendFileSync } from "node:fs";
@@ -243,6 +253,9 @@ jobs:
             if (BRIDGE_PATH === "") fail("bridge_path is required: smrt desktop bundle needs the pre-bundled MCP bridge file");
             if (!safe.test(BRIDGE_PATH)) fail("bridge_path must be a relative path of plain segments");
             if (DESKTOP_VERSION !== "" && !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(DESKTOP_VERSION)) fail("smrt_desktop_version must be an exact version");
+            const manual = process.env.USE_MANUAL_RELEASE_ENVIRONMENT;
+            if (manual !== "true" && manual !== "false") fail("use_manual_release_environment must be a boolean");
+            const releaseEnvironment = manual === "true" ? "desktop-release-manual" : "desktop-release";
             const isWindows = (target) => target.includes("-pc-windows-");
             const table = {
               "aarch64-apple-darwin": { runner: "macos-15", smoke: true },
@@ -273,6 +286,7 @@ jobs:
             const windows = hasWindows
               ? targets.filter(isWindows).map((target) => ({ target, runner: table[target].runner }))
               : [];
+            appendFileSync(process.env.GITHUB_OUTPUT, "release_environment=" + releaseEnvironment + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "windows_matrix=" + JSON.stringify({ include: windows }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.join(",") + "\n");
@@ -441,7 +455,7 @@ jobs:
     needs: [plan, tools]
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: desktop-release
+    environment: ${{ needs.plan.outputs.release_environment }}
     # `actions: read` lets the environment check read the environment's rules.
     permissions:
       contents: read
@@ -528,13 +542,14 @@ jobs:
       # control. No secret in this step.
       - name: Verify the environment is protected
         env:
+          RELEASE_ENVIRONMENT: ${{ needs.plan.outputs.release_environment }}
           GITHUB_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           node "$DESKTOP_PKG/wrapper/scripts/release-environment.mjs" \
             --repo "$REPO" \
-            --environment desktop-release \
+            --environment "$RELEASE_ENVIRONMENT" \
             --branch "$BRANCH"
 
       # Presence only. The script names what is missing and never prints a
@@ -901,7 +916,7 @@ jobs:
 
   # Signs and verifies one target and uploads the result as a workflow artifact.
   # It publishes nothing and holds only `contents: read`; the secrets come from
-  # the `desktop-release` environment and reach only the three signing steps
+  # the selected release environment and reach only the three signing steps
   # named below. It runs no cargo, rustup, `smrt` or app build: only OS signing
   # tools and the Tauri CLI installed from the packaged, integrity-locked
   # signing-tools lockfile in a step that has no secrets.
@@ -913,7 +928,7 @@ jobs:
     # job's closed table); no repository variable can name another runner.
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
-    environment: desktop-release
+    environment: ${{ needs.plan.outputs.release_environment }}
     permissions:
       contents: read
     defaults:
@@ -1255,7 +1270,7 @@ jobs:
   # digests first) and verifies each signature. It installs and builds nothing
   # of the caller's and runs no cargo. The OIDC token is the only credential:
   # the Entra app's federated credential must name this repository's
-  # `desktop-release` environment, so a job without that environment cannot
+  # selected release environment, so a job without that environment cannot
   # sign even with `id-token: write`.
   sign-windows-binaries:
     name: Sign the Windows binaries (${{ matrix.target }})
@@ -1266,7 +1281,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
     runs-on: windows-latest
     timeout-minutes: 30
-    environment: desktop-release
+    environment: ${{ needs.plan.outputs.release_environment }}
     permissions:
       contents: read
       id-token: write
@@ -1540,7 +1555,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
     runs-on: windows-latest
     timeout-minutes: 60
-    environment: desktop-release
+    environment: ${{ needs.plan.outputs.release_environment }}
     permissions:
       contents: read
       id-token: write
@@ -1769,7 +1784,7 @@ jobs:
   # leg, a failed signature check or a missing artifact publishes nothing. New
   # assets are uploaded first and latest.json last, so the feed never points at
   # an asset that is not there yet. It holds no secret and runs in the
-  # `desktop-release` environment. The release lives in the CALLER's repository.
+  # selected release environment. The release lives in the CALLER's repository.
   publish:
     name: Publish the release (all legs verified)
     # A status function is needed only because the Windows leg is skipped when
@@ -1783,7 +1798,7 @@ jobs:
     needs: [plan, tools, sign, sign-windows]
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: desktop-release
+    environment: ${{ needs.plan.outputs.release_environment }}
     # One publish at a time per repository; a later run waits rather than
     # cancelling a publish that is mid-upload (a queued one is replaced by
     # the newest). Callers should also set their own workflow `concurrency`.

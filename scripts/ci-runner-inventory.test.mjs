@@ -917,9 +917,14 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
     'sign-windows:Sign the updater payload',
   ]);
   for (const id of ['plan', 'tools', 'build', 'smoke-windows-arm', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
+  const selected = '${{ needs.plan.outputs.release_environment }}';
+  assert.equal(workflow.jobs.plan.outputs.release_environment, '${{ steps.plan.outputs.release_environment }}');
   for (const id of ['release-preflight', 'sign', 'sign-windows-binaries', 'sign-windows', 'publish']) {
-    assert.equal(workflow.jobs[id].environment, 'desktop-release', id);
+    assert.ok(workflow.jobs[id].needs.includes('plan'), id);
+    assert.equal(workflow.jobs[id].environment, selected, id);
   }
+  const guard = workflow.jobs['release-preflight'].steps.find((step) => step.name === 'Verify the environment is protected');
+  assert.equal(guard.env.RELEASE_ENVIRONMENT, selected);
   // Nothing refers to a path of this repository.
   const code = text.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n');
   assert.ok(!code.includes('packages/smrt-desktop'));
