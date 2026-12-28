@@ -679,12 +679,14 @@ writes.
   candidate made from a snapshot, right before `swapDataRoot`: the phones, the
   identity key, the local MCP tokens and the sessions in the snapshot are
   dropped, this computer's own are kept as they are now, and phone access is off
-  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). Tokens
-  and sessions are kept only when the snapshot is of the same installation, and
-  a live database that cannot be read has none to keep. People, their roles,
+  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). They are
+  kept only when the snapshot is of the same installation, and tokens and phones
+  only of a person who holds `installation.owner` here now, whatever the snapshot
+  says. A live database that cannot be read has none to keep. A recovery link in
+  the snapshot no longer works; make a new one. People, their roles,
   passwords and passkeys are data and come with the snapshot.
-  `leaveOutIssuedAccess(file)` empties the tokens and sessions of a database copy
-  that goes into a backup.
+  `leaveOutIssuedAccess(file)` empties the tokens, the sessions and a recovery
+  link of a database copy that goes into a backup.
 - **Candidate check**: `inspectDataRootInstallation` judges a data root's own
   seed and custody record without a state root.
 - **Retired locations**: `inspectLocationCustodyRecord` reads only this

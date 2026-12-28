@@ -366,11 +366,13 @@ hours. Nothing here expires, signs the person out or stops the app.
 
 A backup holds no paired phones, app tokens or sign-in sessions. After a restore
 phone access is off until the person turns it on. Phones paired with this
-computer then work again without pairing; a revoked phone stays revoked, and a
-new computer has no phones yet. App tokens and sessions stay as they are on this
+computer then work again without pairing if the person who paired them owns the
+app on this computer; a revoked phone stays revoked, and a new computer has no
+phones yet. App tokens and sessions stay as they are on this
 computer: what works before the restore works after it, what was revoked or
-signed out stays so, and a new computer issues its own. After a
-backup of another app, no token or session is kept: the owner signs in again.
+signed out stays so, and a new computer issues its own. App tokens of a person
+who no longer owns the app here stay unusable. After a backup of another app, no
+phone, token or session is kept: the owner signs in again.
 
 - **Folder**: any folder only this user can write to, on another drive or one a
   sync program (Google Drive, iCloud) uploads. No account and no service. Each
