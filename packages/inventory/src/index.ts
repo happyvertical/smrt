@@ -136,6 +136,7 @@ export {
   type TraceNode,
   type TraceOptions,
 } from './services/index.js';
+export { listStockBalances, type StockBalance } from './stock/balances-read.js';
 export { isActiveInventoryStockLocation } from './stock/binding-target.js';
 export { stockCountedReader } from './stock/counted.js';
 export { inventoryStockForms } from './stock/forms.js';

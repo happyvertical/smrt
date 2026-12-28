@@ -3,7 +3,7 @@ import { Checkbox, FormGroup, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
-import type { Snippet } from 'svelte';
+import { untrack, type Snippet } from 'svelte';
 import { M } from '../i18n/cookbook.js';
 import WorkbookDesignerProgress from './WorkbookDesignerProgress.svelte';
 
@@ -24,16 +24,17 @@ let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField,
 } = $props();
 const { t } = useI18n();
 const id = $props.id();
-let showTasks = $state(false);
+// An empty app starts from the list of tasks, so it is open at once.
+let showTasks = $state(untrack(() => !proposal.uploadId && !recipeIds.length));
 let taskQuery = $state('');
 const relevant = $derived(new Set([
   ...proposal.evidence.map(({ recipeId }) => recipeId),
   ...hints.map(({ recipeId }) => recipeId),
 ]));
 const primaryTasks = $derived(proposal.recipes.filter(recipe =>
-  recipe.selected || recipeIds.includes(recipe.id) || relevant.has(recipe.id)));
+  recipe.selected || recipe.inUse || recipeIds.includes(recipe.id) || relevant.has(recipe.id)));
 const additionalTasks = $derived(proposal.recipes.filter(recipe =>
-  !recipe.selected && !recipeIds.includes(recipe.id) && !relevant.has(recipe.id)));
+  !recipe.selected && !recipe.inUse && !recipeIds.includes(recipe.id) && !relevant.has(recipe.id)));
 const filteredTasks = $derived(additionalTasks.filter(recipe =>
   recipe.label.toLocaleLowerCase().includes(taskQuery.trim().toLocaleLowerCase())));
 
@@ -61,10 +62,14 @@ function fieldLabel(field: string) {
             <li>
               <Checkbox label={recipe.label} checked={recipeIds.includes(recipe.id)} disabled={busy || pending} onchange={(event) => onToggle(recipe.id, event.currentTarget.checked)} interaction={false} />
               {#if relevant.has(recipe.id)}<p class="source">{recipe.reason}</p>{/if}
+              {#if recipe.inUse && !recipeIds.includes(recipe.id)}
+                <p class={recipe.holdsRecords ? 'warning' : 'source'}>{t(M[recipe.holdsRecords ? 'cookbook.onboarding.off_with_records' : 'cookbook.onboarding.off_in_use'])}</p>
+              {/if}
             </li>
           {/each}
         </ul>
-      {:else}<p>{t(M['cookbook.onboarding.empty_proposal'])}</p>{/if}
+      {/if}
+      {#if !recipeIds.length}<p>{t(M['cookbook.onboarding.empty_app'])}</p>{/if}
       {#if additionalTasks.length}
         <div class="add-task">
           <Button variant="secondary" aria-expanded={showTasks} aria-controls="{id}-additional" disabled={busy || pending} onclick={() => { showTasks = !showTasks; }}>
@@ -171,6 +176,7 @@ function fieldLabel(field: string) {
   .designer-review, section, .revision { display: grid; gap: var(--smrt-spacing-3); min-inline-size: 0; }
   .designer-review { margin-block: var(--smrt-spacing-4); }
   h2,h3,p,ul { margin: 0; }
+  .warning { color: var(--smrt-color-error); }
   .source { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-medium-size); }
   .more > summary { cursor: pointer; font: var(--smrt-typography-title-medium-font); }
   .more[open] > summary { margin-block-end: var(--smrt-spacing-3); }
