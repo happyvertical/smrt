@@ -87,7 +87,7 @@ export class NodeModulesFallbackSource implements ManifestSource {
 
     const packages = builtins.fs
       .readdirSync(scopeDir)
-      .filter((name: string) => name.startsWith('smrt-'));
+      .filter((name: string) => name.startsWith('smrt-') || name === 'smrter');
 
     let loaded = 0;
     for (const dir of packages) {

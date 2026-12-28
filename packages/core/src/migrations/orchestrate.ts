@@ -17,6 +17,7 @@ import { ObjectRegistry } from '../registry.js';
 import { generateDDLForEngine, getDDLStrategy } from '../schema/ddl/index.js';
 import type { DatabaseEngine } from '../schema/ddl/types.js';
 import { planForeignKeyCreation } from '../schema/foreign-key-planner.js';
+import { postgresAppTableExists } from '../schema/inspection.js';
 import type { MigrationResult, SchemaChange } from '../schema/types.js';
 import { resolveBuildSchema, resolveRetiredTables } from './build-schema.js';
 import { decideSchemaChange, isCommentOnlySql } from './change-kinds.js';
@@ -806,7 +807,12 @@ export async function createRegisteredTables(
   const statements: string[] = [];
   for (const table of tables) {
     const schema = schemas[table];
-    if (!schema || (await db.getTableSchema?.(table))) continue;
+    if (!schema) continue;
+    const exists =
+      strategy.engine === 'postgres'
+        ? await postgresAppTableExists(db, table)
+        : await db.getTableSchema?.(table);
+    if (exists) continue;
     statements.push(
       strategy.generateCreateTable(schema),
       ...strategy.generateIndexes(schema),

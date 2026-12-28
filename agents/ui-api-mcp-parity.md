@@ -87,6 +87,17 @@ a model-driven caller must never make for the owner.
   database readback, the canary and an allowlist scan of every file that may
   name a resolving call.
 
+- **Invoice lines, sent and payments** (`smrt-commerce`, #6497): the record
+  page of an invoice sets its lines, marks it as sent and records a payment.
+  Estimates and wholesale orders set their lines the same way. The page calls
+  generated REST actions (`documentLines`, `setDocumentLines`, `recordSent`,
+  `recordPayment`), each with its own `<collection>.<action>` permission. They
+  are not on MCP: the person saying "this money arrived" or "this went to the
+  customer" is stating a fact only they know, and `Invoice` keeps every money
+  write off generated MCP (#1390). `document-actions.test.ts` pins this. The
+  build still emits in-page WebMCP descriptors for them; the cookbook app
+  registers none, and a host that registers them must hold these for a person.
+
 - **Cookbook dictation** (`template-sveltekit` `/api/dictation`, #6404):
   writing down speech and downloading macOS's speech files are UI-only. The
   route serves the owner's own desktop session on the same origin; a bearer

@@ -40,6 +40,18 @@ export interface PortableColumn {
 export type LogicalValue = null | number | string | Uint8Array;
 export type LogicalRow = Record<string, LogicalValue>;
 
+/**
+ * Does `table` keep its `tenant_id` as data? Core's own `_smrt_*` tables do,
+ * and so does the engine's official-document ledger (`_app_document_*`): its
+ * keys start with the tenant and every issued document stores the tenant it
+ * was issued in, so a row stamped with another tenant no longer matches its
+ * own document and the series starts again. Every other table of an app
+ * carries the engine's stamp: a bundle leaves it out and an import puts the
+ * target's on.
+ */
+export const keepsTenantAsData = (table: string): boolean =>
+  table.startsWith('_smrt_') || table.startsWith('_app_document_');
+
 /** One database, in one transaction, as the portable export sees it. */
 export interface PortableDb {
   readonly dialect: 'sqlite' | 'postgres';
@@ -61,6 +73,13 @@ export interface PortableDb {
   recordMeta(key: string, value: string): Promise<void>;
   /** The engine's `_archive` (undo data) with its own DDL and index, when the engine did not make it. */
   createArchive(): Promise<void>;
+  /**
+   * The engine's record of package operations with its own statements, when
+   * the engine did not make it (the app had no package on at the backup): a
+   * table built from column descriptors would lack the unique index that
+   * keeps one row per request.
+   */
+  createPackageOperations(): Promise<void>;
   /** A table the definition does not describe (an archived one kept for undo). */
   create(table: string, columns: PortableColumn[]): Promise<void>;
   /**

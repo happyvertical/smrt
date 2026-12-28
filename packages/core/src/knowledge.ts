@@ -215,7 +215,11 @@ export function buildDomainKnowledgeManifest(
     exports: exportKeys(packageJson.exports),
     dependencies: allDependencies,
     smrtDependencies: Object.keys(allDependencies)
-      .filter((dep) => dep.startsWith('@happyvertical/smrt-'))
+      .filter(
+        (dep) =>
+          dep.startsWith('@happyvertical/smrt-') ||
+          dep === '@happyvertical/smrter',
+      )
       .sort(),
     sdkDependencies: Object.keys(allDependencies)
       .filter((dep) => SDK_PACKAGE_NAMES.has(dep))
@@ -1153,8 +1157,10 @@ function deriveDefaultTags(
     }
   }
   if (
-    Object.keys(allDependencies).some((dep) =>
-      dep.startsWith('@happyvertical/smrt-'),
+    Object.keys(allDependencies).some(
+      (dep) =>
+        dep.startsWith('@happyvertical/smrt-') ||
+        dep === '@happyvertical/smrter',
     )
   ) {
     tags.add('cross-package');

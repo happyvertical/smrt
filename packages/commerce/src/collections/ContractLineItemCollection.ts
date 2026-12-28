@@ -25,6 +25,11 @@ import { assertCommerceMoneySchemaCurrent } from '../upgrade/detect.js';
 export class ContractLineItemCollection extends SmrtCollection<ContractLineItem> {
   static readonly _itemClass = ContractLineItem;
 
+  /** @internal A new line that is not saved yet; see `setDocumentLines`. */
+  prepareLine(options: Record<string, unknown>): Promise<ContractLineItem> {
+    return this.createUnsaved(options as never);
+  }
+
   private async withMoneyRead<T>(operation: () => Promise<T>): Promise<T> {
     const rootDb = this.db;
     const tenantId = getTenantId();

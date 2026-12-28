@@ -1452,6 +1452,111 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Estado',
   },
   {
+    key: 'projects.fields.ProjectTaskOutcome.closedAt.label',
+    locale: 'es',
+    template: 'Cerrado el',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.compactedByteCount.label',
+    locale: 'es',
+    template: 'Bytes compactados',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.decisionIds.label',
+    locale: 'es',
+    template: 'IDs de decisiones',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.deliveryRefsJson.label',
+    locale: 'es',
+    template: 'Referencias de entrega (JSON)',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.dependsOnTaskIds.label',
+    locale: 'es',
+    template: 'Depende de IDs de tareas',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.executionLinksJson.label',
+    locale: 'es',
+    template: 'Enlaces de ejecución (JSON)',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.factIds.label',
+    locale: 'es',
+    template: 'IDs de hechos',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.governingOutcome.label',
+    locale: 'es',
+    template: 'Resultado rector',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.lastAttemptId.label',
+    locale: 'es',
+    template: 'Último ID de intento',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.lastRunId.label',
+    locale: 'es',
+    template: 'Último ID de ejecución',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.projectId.label',
+    locale: 'es',
+    template: 'ID del proyecto',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.questionIds.label',
+    locale: 'es',
+    template: 'IDs de preguntas',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.rawByteCount.label',
+    locale: 'es',
+    template: 'Bytes sin procesar',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.reopenedAt.label',
+    locale: 'es',
+    template: 'Reabierto el',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.revision.label',
+    locale: 'es',
+    template: 'Revisión',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.sourceRefsJson.label',
+    locale: 'es',
+    template: 'Referencias de origen (JSON)',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.summary.label',
+    locale: 'es',
+    template: 'Resumen',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskId.label',
+    locale: 'es',
+    template: 'ID de la tarea',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskState.label',
+    locale: 'es',
+    template: 'Estado de la tarea',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskType.label',
+    locale: 'es',
+    template: 'Tipo de tarea',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.title.label',
+    locale: 'es',
+    template: 'Título',
+  },
+  {
     key: 'projects.fields.ProjectWaitingItem.brief.label',
     locale: 'es',
     template: 'Resumen',

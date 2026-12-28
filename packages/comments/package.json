@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-comments",
-  "version": "0.80.13",
+  "version": "0.80.14",
   "description": "Record comments and mention hooks for smrt applications",
   "type": "module",
   "main": "./dist/index.js",

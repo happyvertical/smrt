@@ -58,6 +58,8 @@ const text = $derived({
 });
 let snapshots = $state<ControlSnapshot[]>([]);
 let drafts = $state<Record<string, string>>({});
+/** Choices picked in the review, kept as the option's own value: 42 is not "42". */
+let picked = $state<Record<string, string | number>>({});
 type FeedbackKind = 'stale' | 'invalid';
 let feedback = $state<Record<string, FeedbackKind>>({});
 let status = $state<{
@@ -103,6 +105,33 @@ function formatValue(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+/** The options to choose from, or none where the control may accept other text. */
+function choicesOf(snapshot: ControlSnapshot) {
+  return snapshot.metadata.kind === 'combobox'
+    ? []
+    : (snapshot.metadata.options ?? []);
+}
+
+function choiceIndex(snapshot: ControlSnapshot, value: unknown): number {
+  return choicesOf(snapshot).findIndex((option) => option.value === value);
+}
+
+/** The option the menu shows, which is also what Apply sends. */
+function menuChoice(snapshot: ControlSnapshot): number {
+  const choice = choiceIndex(snapshot, picked[draftKeyOf(snapshot)]);
+  // A pick whose option is gone falls back to the proposal.
+  return choice >= 0
+    ? choice
+    : choiceIndex(snapshot, snapshot.state.staged?.value);
+}
+
+/** A choice reads as its label: its value is often an id nobody can judge. */
+function currentText(snapshot: ControlSnapshot): string {
+  const { value } = snapshot.state;
+  const choice = choicesOf(snapshot)[choiceIndex(snapshot, value)];
+  return choice?.label ?? formatValue(value);
 }
 
 /** Text longer than this wraps, so nobody applies words they cannot see. */
@@ -199,12 +228,17 @@ function refresh(): void {
   for (const key of Object.keys(next)) {
     if (!live.has(key)) delete next[key];
   }
+  const nextPicked = { ...untrack(() => picked) };
+  for (const key of Object.keys(nextPicked)) {
+    if (!live.has(key)) delete nextPicked[key];
+  }
   const nextFeedback = { ...untrack(() => feedback) };
   for (const key of Object.keys(nextFeedback)) {
     if (!live.has(key)) delete nextFeedback[key];
   }
   snapshots = nextSnapshots;
   drafts = next;
+  picked = nextPicked;
   feedback = nextFeedback;
 }
 
@@ -326,7 +360,11 @@ $effect(() => {
 function editedValue(snapshot: ControlSnapshot): unknown {
   const staged = snapshot.state.staged;
   if (!staged || staged.valueRedacted) return staged?.value;
-  const draft = drafts[draftKeyOf(snapshot)] ?? '';
+  const key = draftKeyOf(snapshot);
+  // While the menu shows, its choice applies; a text box applies its own text.
+  if (choiceIndex(snapshot, staged.value) >= 0)
+    return choicesOf(snapshot)[menuChoice(snapshot)].value;
+  const draft = drafts[key] ?? '';
   const original = staged.value;
   if (typeof original === 'number') {
     if (draft.trim().length === 0) throw new Error('invalid_number');
@@ -624,7 +662,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
           </div>
           <dl>
             {#if hasCurrentValue(snapshot)}
-            <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : formatValue(snapshot.state.value)}</dd></div>
+            <div><dt>{text.before}</dt><dd>{snapshot.state.valueRedacted ? text.redacted : currentText(snapshot)}</dd></div>
             {/if}
             <div class="smrt-staged-control-review__proposed">
               <dt>{text.after}</dt>
@@ -646,6 +684,19 @@ async function discardAll(event: MouseEvent): Promise<void> {
                       if (event.key === 'Enter') event.preventDefault();
                     }}
                   />
+                {:else if choiceIndex(snapshot, staged?.value) >= 0}
+                  <select
+                    aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
+                    value={String(menuChoice(snapshot))}
+                    onchange={(event) => {
+                      const choice = choicesOf(snapshot)[Number(event.currentTarget.value)];
+                      if (choice) picked = { ...picked, [draftKeyOf(snapshot)]: choice.value };
+                    }}
+                  >
+                    {#each choicesOf(snapshot) as option, index (index)}
+                      <option value={String(index)} disabled={option.disabled}>{option.label}</option>
+                    {/each}
+                  </select>
                 {:else if typeof staged?.value === 'string' && (staged.value.includes('\n') || staged.value.length > WRAP_LENGTH)}
                   {@const singleLine = !staged.value.includes('\n')}
                   <textarea
@@ -740,7 +791,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
     margin: .25rem 0 0;
     overflow-wrap: anywhere;
   }
-  input, textarea {
+  input, select, textarea {
     width: 100%;
     box-sizing: border-box;
     padding: .4rem .5rem;
@@ -859,7 +910,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
   dt {
     font-weight: 600;
   }
-  input, textarea {
+  input, select, textarea {
     color: inherit;
     background: var(--smrt-color-surface);
     border: var(--smrt-hairline-strong);
@@ -876,7 +927,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
     background: transparent;
     border-color: var(--smrt-hairline-strong-color);
   }
-  button:focus-visible, input:focus-visible, textarea:focus-visible {
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
   }

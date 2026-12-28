@@ -34,6 +34,7 @@
 
 import type {
   RecipeDemoSeed,
+  RecipeExportRef,
   RecipeExposure,
   RecipeExposureNarrowing,
   RecipeFieldOptions,
@@ -175,4 +176,12 @@ export abstract class SmrtRecipe {
   static runtime?: RecipeRuntime;
   /** Demo fixture data: a fixture export or small inline JSON (#3708). */
   static demoSeed?: RecipeDemoSeed;
+  /**
+   * The recipe's hand-written operations, as
+   * `'<module specifier>#<ExportName>'` naming a server export of type
+   * `RecipeSurfaceFactory` (`@happyvertical/smrt-core/operation-surface`). A
+   * host imports it by this name and calls it with what it supplies, so it
+   * mounts the operations with no code written for the package.
+   */
+  static operationSurface?: RecipeExportRef;
 }

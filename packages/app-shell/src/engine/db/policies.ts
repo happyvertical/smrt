@@ -43,17 +43,26 @@ const lit = (s: string) => `'${s.replace(/'/g, "''")}'`;
  * like after `applyRuntimeModelPolicies`. Read from the catalog, not from a
  * note the schema carries about itself, so a table made by a restore, an
  * import or a copy that lost its policies is found and brought up to date.
+ *
+ * A `kept` table's policies name `kept.slug` and an app model's never do, and
+ * a table changes sides with no change to its columns (a second recipe of a
+ * package gives a list to a table the first one only kept), so which side
+ * each table's policies are written for is read too.
  */
 async function isCurrent(
   h: Runner,
   schema: string,
-  models: PolicyModel[],
+  models: Array<Pick<PolicyModel, 'table'>>,
+  kept?: { tables: string[]; slug: string },
 ): Promise<boolean> {
   if (!models.length) return true;
+  const slug = kept?.slug ?? '';
   const found = (
     await h.query(
       `SELECT c.relname AS name, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
-              (SELECT count(DISTINCT p.polcmd) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd IN ('r', 'a', 'w', 'd')) AS commands
+              (SELECT count(DISTINCT p.polcmd) FROM pg_policy p WHERE p.polrelid = c.oid AND p.polcmd IN ('r', 'a', 'w', 'd')) AS commands,
+              (SELECT count(*) FROM pg_policy p WHERE p.polrelid = c.oid
+                  AND strpos(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''), ${lit(slug)}) > 0) AS kept
          FROM pg_class c
         WHERE c.relnamespace = to_regnamespace(${lit(schema)}) AND c.relkind IN ('r', 'p')
           AND c.relname IN (${models.map((m) => lit(m.table)).join(', ')})`,
@@ -63,10 +72,18 @@ async function isCurrent(
     rls: boolean;
     forced: boolean;
     commands: number | string;
+    kept: number | string;
   }>;
+  const keptTables = new Set(kept?.tables ?? []);
   const ok = new Set(
     found
-      .filter((r) => r.rls && r.forced && Number(r.commands) === 4)
+      .filter(
+        (r) =>
+          r.rls &&
+          r.forced &&
+          Number(r.commands) === 4 &&
+          (!kept || Number(r.kept) > 0 === keptTables.has(r.name)),
+      )
       .map((r) => r.name),
   );
   if (!models.every((m) => ok.has(m.table))) return false;
@@ -90,10 +107,28 @@ export async function applyRuntimeModelPolicies(
     packageName: string;
     models: PolicyModel[];
     force: boolean;
+    /**
+     * Tables a shipped package keeps for itself, which no app model stands
+     * for (its receipts, the parts of a catalog the app did not turn on).
+     * Each must have a `tenant_id` column. Their rows are the app's tenant's
+     * and, until a package's operation permission can carry row rights of its
+     * own (#6517), only a caller holding `slug` (the owner) reaches them.
+     */
+    kept?: { tables: string[]; slug: string };
   },
 ): Promise<boolean> {
   const { schema, packageName, models, force } = options;
-  if (!force && (await isCurrent(h, schema, models))) return false;
+  const keptTables = options.kept?.tables ?? [];
+  if (
+    !force &&
+    (await isCurrent(
+      h,
+      schema,
+      [...models, ...keptTables.map((table) => ({ table }))],
+      options.kept,
+    ))
+  )
+    return false;
   const byClass = new Map(models.map((m) => [m.className, m]));
   const { generatePostgresPermissionSql } = await import(
     '@happyvertical/smrt-users/postgres-policies'
@@ -114,6 +149,19 @@ export async function applyRuntimeModelPolicies(
           }
         : undefined;
     },
+    ...(options.kept && keptTables.length
+      ? {
+          bindings: keptTables.flatMap((tableName) =>
+            (['SELECT', 'INSERT', 'UPDATE', 'DELETE'] as const).map(
+              (action) => ({
+                action,
+                tableName,
+                permission: options.kept?.slug,
+              }),
+            ),
+          ),
+        }
+      : {}),
   };
   const generated = generatePostgresPermissionSql({}, scope);
   // Every table of the app must be covered: a model the generator skipped
@@ -129,6 +177,11 @@ export async function applyRuntimeModelPolicies(
             .map((s) => s.reason)
             .join('; ') || 'its class is not registered tenant-scoped'
         })`,
+      );
+  for (const table of keptTables)
+    if (!covered.has(table))
+      throw new Error(
+        `no row-level security policy was generated for the package table ${table}`,
       );
   for (const statement of generated.statements) {
     try {

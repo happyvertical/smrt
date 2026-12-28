@@ -15,6 +15,7 @@ import {
   resetCollectionCache,
   resolveDbCacheKey,
 } from '../collection-cache.js';
+import { classifyDatabaseError } from '../db-errors.js';
 import { SmrtObject } from '../object.js';
 import { ObjectRegistry, smrt } from '../registry.js';
 import { getDDLStrategy } from '../schema/ddl/index.js';
@@ -205,10 +206,26 @@ describe.skipIf(!pgUrl)(
       expect(await read(pooled)).toEqual([{ name: 'committed' }]);
     });
 
+    it('preserves the driver failure on the first read of an aborted handle', async () => {
+      await withReaders(async (leader) => {
+        const rows = await Issue2819TxRows.create({ db: leader });
+        await expect(leader.query('SELECT 1 / 0')).rejects.toThrow();
+        const error = await read(rows).then(
+          () => null,
+          (failure: unknown) => failure,
+        );
+        // The SDK remembers the statement that aborted this transaction.
+        expect(classifyDatabaseError(error).driverCodes).toContain('22012');
+      });
+    });
+
     it('does not share an aborted transaction error with healthy executors', async () => {
       await withReaders(async (leader, peer) => {
         const leaderRows = await Issue2819TxRows.create({ db: leader });
         const peerRows = await Issue2819TxRows.create({ db: peer });
+        // Finish the handle's schema checks before testing a failed data read.
+        await leaderRows.ensureStorageReady();
+        await peerRows.ensureStorageReady();
         await expect(leader.query('SELECT 1 / 0')).rejects.toThrow();
         const held = holdFirstRead(leader);
         const poolSpy = vi.spyOn(db, 'query');

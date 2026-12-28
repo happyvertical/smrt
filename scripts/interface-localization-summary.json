@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 95,
-  "catalogCount": 64,
-  "aggregateCount": 68,
-  "english": 20932,
-  "spanish": 20932,
+  "packageCount": 96,
+  "catalogCount": 65,
+  "aggregateCount": 69,
+  "english": 21166,
+  "spanish": 21166,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -98,8 +98,8 @@
     },
     "commerce": {
       "kind": "interface",
-      "english": 2031,
-      "spanish": 2031
+      "english": 2070,
+      "spanish": 2070
     },
     "config": {
       "kind": "framework",
@@ -258,8 +258,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 894,
-      "spanish": 894
+      "english": 920,
+      "spanish": 920
     },
     "prompts": {
       "kind": "interface",
@@ -395,6 +395,11 @@
       "kind": "interface",
       "english": 117,
       "spanish": 117
+    },
+    "smrter": {
+      "kind": "interface",
+      "english": 169,
+      "spanish": 169
     },
     "social": {
       "kind": "interface",

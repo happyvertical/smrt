@@ -1286,18 +1286,21 @@ ${statics}
     { kind: 'shell-widget', slot: 'header.end', export: '@acme/chat/svelte#DockToggle', label: 'Assistant', icon: 'sparkles' },
     { kind: 'route', path: '/orders/board', export: '@acme/shop/svelte#Board', label: 'Board' },
     { kind: 'settings-panel', export: '@acme/shop/svelte#Settings', label: 'Shop settings' },
+    { kind: 'record-panel', model: 'Order', export: '@acme/shop/svelte#Lines', label: 'Lines' },
     { kind: 'playground', export: '@acme/shop/svelte#Play' },
   ];
   static providers = [
     { id: 'mail', kind: 'email', options: ['imap', 'smtp'], required: false, secrets: ['SMTP_PASSWORD'] },
   ];
   static demoSeed = { export: '@acme/shop/fixtures#demoOrders' };
+  static operationSurface = '@acme/shop/server#shopOperations';
 `),
       );
       const { results } = await scan();
       expect(results.errors).toEqual([]);
       const recipe = results.recipes[0];
       expect(recipe.runtime).toBe('both');
+      expect(recipe.operationSurface).toBe('@acme/shop/server#shopOperations');
       expect(recipe.surfaces).toEqual([
         {
           kind: 'shell-widget',
@@ -1317,6 +1320,12 @@ ${statics}
           export: '@acme/shop/svelte#Settings',
           label: 'Shop settings',
         },
+        {
+          kind: 'record-panel',
+          model: 'Order',
+          export: '@acme/shop/svelte#Lines',
+          label: 'Lines',
+        },
         { kind: 'playground', export: '@acme/shop/svelte#Play' },
       ]);
       expect(recipe.providers).toEqual([
@@ -1334,7 +1343,13 @@ ${statics}
 
       write('src/recipes.ts', RECIPE(''));
       const bare = (await scan()).results.recipes[0];
-      for (const key of ['surfaces', 'providers', 'runtime', 'demoSeed']) {
+      for (const key of [
+        'surfaces',
+        'providers',
+        'runtime',
+        'demoSeed',
+        'operationSurface',
+      ]) {
         expect(key in bare).toBe(false);
       }
     });
@@ -1375,6 +1390,11 @@ ${statics}
         'relative export',
         `static surfaces = [{ kind: 'settings-panel', export: './X.svelte#C', label: 'X' }];`,
         'not a relative path',
+      ],
+      [
+        'panel without a model',
+        `static surfaces = [{ kind: 'record-panel', export: 'a/b#C', label: 'X' }];`,
+        'model must be a non-empty string',
       ],
       [
         'export without name',
@@ -1462,6 +1482,16 @@ ${statics}
         'non-finite demoSeed number',
         `static demoSeed = { data: { n: 1e999 } };`,
         'non-finite numbers',
+      ],
+      [
+        'a relative operationSurface',
+        `static operationSurface = './server#shopOperations';`,
+        'static.operationSurface `./server#shopOperations` must be',
+      ],
+      [
+        'an operationSurface that is not a string',
+        `static operationSurface = { export: 'a/b#c' };`,
+        'static.operationSurface must be a string',
       ],
       [
         'oversized inline demoSeed',

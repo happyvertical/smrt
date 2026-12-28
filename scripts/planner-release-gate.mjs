@@ -215,7 +215,11 @@ function appSmrtDependencies(dir) {
   try {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     return Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
-      .filter((name) => name.startsWith('@happyvertical/smrt-'))
+      .filter(
+        (name) =>
+          name.startsWith('@happyvertical/smrt-') ||
+          name === '@happyvertical/smrter',
+      )
       .sort();
   } catch {
     return [];

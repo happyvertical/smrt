@@ -35,9 +35,9 @@ and calls without `tier` send byte-identical `ai.message()` options.
 one process-wide `InferenceResolver` on `globalThis` (HMR and duplicate core
 copies). An instance `inference` option that has `resolve()` replaces it for
 that instance. `resolve(request, { config, resolveFromConfig })` receives
-`{ tier, latency?, tenantId?, userId?, className?, promptKey? }` and returns
+`{ tier, latency?, tenantId?, userId?, projectId?, personaId?, operation?, className?, promptKey? }` and returns
 `{ tierResolved, target, via }`, or `undefined` to defer to the built-in
-config resolution. `resolveInference()` validates the result and rejects a
+config resolution. `AiOperationOptions`, `EvaluateOptions`, `TrackedPromptCall`, and `ResolveInferenceTargetOptions` accept optional `projectId`, `personaId`, and `operation` track selectors (#6565) and strip them before provider calls (`prepareAiOperation()`) so unconfigured parity stays byte-identical. For typed-decision probes (`evaluate()` / `is()`), `setDecisionTrackResolver(resolver | undefined)` / `getDecisionTrackResolver()` (`src/decisions.ts`, browser-safe on `globalThis`) resolve an optional `DecisionTrackBinding`, cache built decision clients by binding identity and credential, preserve unbound behavior when unset or returning `undefined`, and propagate configured decision errors without silent generative fallback. `resolveInference()` validates the result and rejects a
 concrete tier answered by another tier: resolvers bind, only the executor
 degrades, and #4749 requires every degradation to be recorded.
 

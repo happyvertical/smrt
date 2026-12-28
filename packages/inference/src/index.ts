@@ -81,6 +81,17 @@ export {
   registerInference,
 } from './register.js';
 export { AUTO_TIER } from './tier-request.js';
+export type {
+  TrackBindingCandidate,
+  TrackBindingLookup,
+  TrackBindingLookupRequest,
+  TrackBindingRoute,
+  TrackBindingSelector,
+  TrackInferenceResolverOptions,
+  TrackResolverPrincipal,
+  TrackSelectorDimension,
+} from './track-types.js';
+export { TRACK_SELECTOR_DIMENSIONS } from './track-types.js';
 export {
   INFERENCE_FAILURE_CLASSES,
   type InferenceConfigIssue,

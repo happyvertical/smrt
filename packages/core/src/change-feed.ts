@@ -181,6 +181,8 @@ import {
   POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_NAME,
   POSTGRES_CHANGE_FEED_HELPER_MARKER,
   POSTGRES_CHANGE_FEED_PENDING_TABLE,
+  postgresChangeFeedRelation,
+  postgresChangeFeedRoutine,
   REPLACE_POSTGRES_CHANGE_FEED_APPEND_FUNCTION,
   RETIRED_SYSTEM_TABLES,
 } from './system/schema.js';
@@ -717,7 +719,7 @@ function currentHelperProbe(identity: string): string {
   return `(
     SELECT p.oid
     FROM pg_proc AS p
-    WHERE p.oid = to_regprocedure('${identity}')
+    WHERE p.oid = ${postgresChangeFeedRoutine(identity)}
       AND p.prosrc LIKE '%${POSTGRES_CHANGE_FEED_HELPER_MARKER}%'
   )`;
 }
@@ -732,7 +734,7 @@ async function postgresChangeFeedHelpersCurrent(
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY)} AS batch_function_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)} AS drain_function_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY)} AS compat_drain_function_name,
-         to_regclass('${POSTGRES_CHANGE_FEED_PENDING_TABLE}') AS pending_table_name`,
+         ${postgresChangeFeedRelation(POSTGRES_CHANGE_FEED_PENDING_TABLE)} AS pending_table_name`,
     ),
   );
   return Boolean(
@@ -757,10 +759,10 @@ async function getPostgresChangeFeedSchemaState(
   const rows = getQueryRows(
     await db.query(
       `SELECT
-         to_regclass('${CHANGE_FEED_TABLE}') AS table_name,
+         ${postgresChangeFeedRelation(CHANGE_FEED_TABLE)} AS table_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)} AS function_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_APPEND_BATCH_FUNCTION_IDENTITY)} AS batch_function_name,
-         to_regclass('${POSTGRES_CHANGE_FEED_PENDING_TABLE}') AS pending_table_name,
+         ${postgresChangeFeedRelation(POSTGRES_CHANGE_FEED_PENDING_TABLE)} AS pending_table_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_DRAIN_FUNCTION_IDENTITY)} AS drain_function_name,
          ${currentHelperProbe(POSTGRES_CHANGE_FEED_COMPAT_DRAIN_FUNCTION_IDENTITY)} AS compat_drain_function_name,
          (

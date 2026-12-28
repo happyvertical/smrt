@@ -1842,6 +1842,21 @@
       ],
       "@happyvertical/smrt-workflows/i18n/catalogs": [
         "./packages/workflows/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrter": [
+        "./packages/smrter/src/index.ts"
+      ],
+      "@happyvertical/smrter/i18n/catalog": [
+        "./packages/smrter/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrter/i18n/catalogs": [
+        "./packages/smrter/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrter/server": [
+        "./packages/smrter/src/server.ts"
+      ],
+      "@happyvertical/smrter/svelte": [
+        "./packages/smrter/src/svelte/index.ts"
       ]
     }
   }

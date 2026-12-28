@@ -186,6 +186,15 @@ export type RecipeSurface =
       labelKey?: string;
     }
   | {
+      /** Shown on one model's record page, under its fields (#6497). */
+      kind: 'record-panel';
+      /** Class name of one of the recipe's `models`. */
+      model: string;
+      export: RecipeExportRef;
+      label: string;
+      labelKey?: string;
+    }
+  | {
       kind: 'playground';
       export: RecipeExportRef;
       label?: string;
@@ -350,6 +359,14 @@ export interface RecipeDefinition {
   exposure?: RecipeExposure;
   /** Demo fixture reference or inline data; omitted when none. */
   demoSeed?: RecipeDemoSeed;
+  /**
+   * The recipe's operations factory as `'<module specifier>#<ExportName>'`: a
+   * server export of type `RecipeSurfaceFactory`
+   * (`@happyvertical/smrt-core/operation-surface`). A host imports it to run
+   * the recipe's operations without knowing the package. Omitted when the
+   * recipe publishes none.
+   */
+  operationSurface?: RecipeExportRef;
   /**
    * Derived browser-demo classification (#3709), from the package's
    * bundle-gate capability and the recipe's own `runtime`, `providers` and

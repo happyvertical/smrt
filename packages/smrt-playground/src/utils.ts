@@ -7,7 +7,7 @@ export function titleCase(value: string): string {
 }
 
 export function displayNameForSmrtPackage(packageName: string): string {
-  return titleCase(packageName.replace(/^@happyvertical\/smrt-/, ''));
+  return titleCase(packageName.replace(/^@happyvertical\/(?:smrt-)?/, ''));
 }
 
 export function displayNameForScopedPackage(packageName: string): string {

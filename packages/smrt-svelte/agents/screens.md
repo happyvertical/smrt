@@ -206,8 +206,8 @@ below, and the edit form as a **mode** of the same screen. Props are
   `record: { model: definition.objectRef, id }`, and honours `filter:
   'parent'` + `field` as overview-surfaces.md describes. A widget without a
   loader is not registered, so a default needing it is dropped (reported,
-  never an error); without `loaders` the grid is empty. A record change
-  reloads every panel; the registry and overview are fixed at mount, so
+  never an error); without `loaders` the grid is empty. Another record, or the
+  same one read again (a new object), reloads every panel; the registry and overview are fixed at mount, so
   remount (`{#key}`) to change the model kind — `RecipeScreens` keys on
   `definition.objectRef`.
 - **One heading per related panel.** A `records` widget whose `model` +

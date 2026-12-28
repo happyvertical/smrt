@@ -1252,7 +1252,7 @@ async function listLiveTables(
 ): Promise<Set<string>> {
   const sql =
     engine === 'postgres'
-      ? `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`
+      ? `SELECT table_name FROM information_schema.tables WHERE table_schema = pg_catalog.current_schema()`
       : `SELECT name FROM sqlite_master WHERE type='table' AND ${sqliteUserObjectName()}`;
 
   try {
@@ -1385,7 +1385,7 @@ async function readPostgresIndexCatalog(
       JOIN pg_class c ON c.oid = i.indexrelid
       JOIN pg_class t ON t.oid = i.indrelid
       JOIN pg_namespace n ON n.oid = t.relnamespace
-     WHERE n.nspname = 'public'`;
+     WHERE n.nspname = pg_catalog.current_schema()`;
 
   let rows: Record<string, unknown>[];
   try {

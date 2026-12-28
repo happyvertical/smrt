@@ -8,6 +8,10 @@
 import { constants } from 'node:fs';
 import { chmod, copyFile, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  leaveOutIssuedAccess,
+  PHONE_ACCESS_STATE_PATHS,
+} from '@happyvertical/smrt-app-runtime';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   prepareSqliteDirectory,
@@ -85,7 +89,8 @@ export async function copyRunningApp(
     // is, because its backup may be what repairs it.
     const live = await getHost().catch(() => null);
     const draft = live ? ((await getDraftSlot())?.host ?? null) : null;
-    const skip = new Set<string>();
+    // Which phones may connect is this computer's own, not its data.
+    const skip = new Set<string>(PHONE_ACCESS_STATE_PATHS);
     const open = (path: string) => {
       for (const suffix of SIDECARS) skip.add(`${path}${suffix}`);
       return join(destination, path);
@@ -95,7 +100,10 @@ export async function copyRunningApp(
         await privateDirectory(join(destination, DRAFT_DIRNAME));
         await draft.copyDatabase(open(`${DRAFT_DIRNAME}/${APP_DATABASE}`));
       }
-      await copyShellDatabase(db, open(SHELL_DATABASE));
+      const shell = open(SHELL_DATABASE);
+      await copyShellDatabase(db, shell);
+      // Nor are its app tokens and its signed-in sessions.
+      await leaveOutIssuedAccess(shell);
       await copyTree(root, destination, skip);
     };
     if (!live) return await rest();

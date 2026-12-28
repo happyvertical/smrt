@@ -1,5 +1,6 @@
 // The published bundle: what is in it, and the real child under its real flags.
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import {
   cpSync,
   mkdtempSync,
@@ -9,9 +10,9 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   AUDIENCE,
@@ -31,7 +32,8 @@ import {
 import { checkSyntax, runMethod } from '../engine/sandbox.ts';
 import conformance from './conformance.json' with { type: 'json' };
 import { developmentRunner } from './development.ts';
-import { childFlags, SUPERVISOR_FLAGS } from './limits.ts';
+import { READY } from './frame.ts';
+import { BOOT_MS, childFlags, SUPERVISOR_FLAGS } from './limits.ts';
 import { FLAG_CHECKS, parseProbe } from './self-test.ts';
 import type { Supervisor } from './supervisor.ts';
 import { CHECK_PATH, checkBody, MAX_REQUEST_BYTES, runBody } from './wire.ts';
@@ -203,34 +205,63 @@ describe('the runner bundle', () => {
       expect([check, result.get(check)]).toEqual([check, 'ok']);
   });
 
-  it('has a child that opens no inspector on SIGUSR1', async () => {
+  it.each([
+    ['has a child that opens no inspector on SIGUSR1', false],
+    [
+      'detects the child inspector when SIGUSR1 and inspection are allowed',
+      true,
+    ],
+  ] as const)('%s', async (_name, allowInspector) => {
+    const flags = childFlags(dir);
     const proc = spawn(
       process.execPath,
-      [...childFlags(dir), join(dir, 'child.mjs')],
-      {
-        env: {},
-        cwd: '/',
-        stdio: ['pipe', 'pipe', 'pipe'],
-      },
+      [
+        ...(allowInspector
+          ? [
+              ...flags.filter((flag) => flag !== '--disable-sigusr1'),
+              '--allow-inspector',
+            ]
+          : flags),
+        // Let Node choose a free inspector port if SIGUSR1 opens one.
+        '--inspect-port=127.0.0.1:0',
+        join(dir, 'child.mjs'),
+      ],
+      { env: {}, cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] },
     );
-    let err = '';
-    proc.stderr.on('data', (b) => {
-      err += b.toString();
+    const closed = new Promise<void>((resolve) =>
+      proc.once('close', () => resolve()),
+    );
+    let stderr = '';
+    proc.stderr.on('data', (chunk) => {
+      stderr += chunk.toString();
     });
-    await new Promise((r) => proc.stdout.once('data', r));
-    proc.kill('SIGUSR1');
-    await new Promise((r) => setTimeout(r, 300));
-    expect(err).not.toMatch(/Debugger/);
-    const inspector = await new Promise<boolean>((resolve) => {
-      const s = connect(9229, '127.0.0.1');
-      s.once('connect', () => {
-        s.destroy();
-        resolve(true);
-      });
-      s.once('error', () => resolve(false));
-    });
-    expect(inspector).toBe(false);
-    proc.kill('SIGKILL');
+    try {
+      await once(proc, 'spawn');
+      const [ready] = await Promise.race([
+        once(proc.stdout, 'data', { signal: AbortSignal.timeout(BOOT_MS) }),
+        closed.then(() => {
+          throw new Error(`child closed before becoming ready: ${stderr}`);
+        }),
+      ]);
+      expect(ready).toEqual(Buffer.from([READY]));
+      expect(proc.kill('SIGUSR1')).toBe(true);
+      if (allowInspector) {
+        const listening = /Debugger listening on ws:\/\/127\.0\.0\.1:\d+\//;
+        await until(
+          'the child inspector to listen',
+          () => listening.test(stderr),
+          BOOT_MS,
+        );
+      } else {
+        await delay(500);
+        expect(stderr).not.toMatch(/Debugger/);
+      }
+      expect(proc.exitCode).toBeNull();
+      expect(proc.signalCode).toBeNull();
+    } finally {
+      proc.kill('SIGKILL');
+      await closed;
+    }
   });
 });
 

@@ -53,6 +53,11 @@ import {
 } from './cycles.js';
 import { processBillingEvents } from './events.js';
 import {
+  type FindUnbilledFlatPlanPeriodsInput,
+  findUnbilledFlatPlanPeriods,
+  type UnbilledFlatPlanPeriodsResult,
+} from './flat-plan-discovery.js';
+import {
   type CreateInvoicePaymentInput,
   createInvoicePayment,
 } from './invoice-payments.js';
@@ -628,6 +633,16 @@ export class BillingRuntime {
    */
   closePeriod(input: ClosePeriodInput = {}): Promise<PeriodCloseResult> {
     return closeBillingPeriod(this, input);
+  }
+
+  /**
+   * Find ended periods with uncovered, billable flat-plan time on a payer's
+   * current schedule. Run in system context. This is an advisory read.
+   */
+  findUnbilledFlatPlanPeriods(
+    input: FindUnbilledFlatPlanPeriodsInput,
+  ): Promise<UnbilledFlatPlanPeriodsResult> {
+    return findUnbilledFlatPlanPeriods(this, input);
   }
 
   /**

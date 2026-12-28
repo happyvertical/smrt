@@ -67,6 +67,7 @@ export { default as InvoiceLineItems } from './components/InvoiceLineItems.svelt
 export type InvoiceRecordScreenProps = ComponentProps<
   typeof InvoiceRecordScreen
 >;
+export { default as DocumentLinesPanel } from './components/DocumentLinesPanel.svelte';
 export { default as InvoiceRecordScreen } from './components/InvoiceRecordScreen.svelte';
 export type InvoiceTotalsProps = ComponentProps<typeof InvoiceTotals>;
 export { default as InvoiceTotals } from './components/InvoiceTotals.svelte';

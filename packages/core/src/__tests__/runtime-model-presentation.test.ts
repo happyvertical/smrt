@@ -256,6 +256,85 @@ describe('runtime model presentation and references (A4 prerequisites)', () => {
     });
   });
 
+  it('preserves a linked display label kept as plain text during same-name runtime replacement', async () => {
+    // A shipped model may keep a link as a text field and name its target in
+    // `display.references` (a stock level's `skuId`): the collection accepts
+    // that form, so a replacement of the model must too.
+    const customer = registerRuntimeModel({
+      name: 'Customer',
+      packageName: '@fixture/a4-provider',
+      fields: { name: { type: 'text' } },
+    });
+    const projection = { via: 'customerRef', field: 'name', fallback: 'Mat' };
+    const parent = registerRuntimeModel({
+      name: 'TextLinkedMat',
+      packageName: '@fixture/a4-app',
+      tableName: 'a4_text_linked_mats',
+      display: { label: projection, references: { customerRef: customer } },
+      fields: { size: { type: 'text' }, customerRef: { type: 'text' } },
+    });
+    const replacement = {
+      name: 'TextLinkedMat',
+      packageName: '@fixture/a4-custom',
+      extends: parent,
+      replaces: true,
+      fields: { inspector: { type: 'text' as const } },
+    };
+    expect(runtimeModelEntry(replacement)).toMatchObject({
+      displayLabelField: 'displayLabel',
+      displayLabelProjection: projection,
+    });
+    const effective = registerRuntimeModel(replacement, { refresh: true });
+    await migrateSmrtSchemas({
+      db,
+      packageName: '@fixture/a4-custom',
+      name: 'a4_text_projected_override',
+      engineHint: 'sqlite',
+    });
+    const person = await (
+      await ObjectRegistry.getCollection(customer, { db })
+    ).create({ name: 'Maya' });
+    const mats = await ObjectRegistry.getCollection(effective, { db });
+    const mat = await mats.create({
+      size: 'large',
+      customerRef: person.id,
+      inspector: 'Ada',
+    });
+    const api = new APIGenerator(
+      { basePath: '/api', authMiddleware: () => async (r) => r },
+      { db },
+    );
+    api.registerCollection('mats', mats);
+    const response = await api.generateHandler()(
+      new Request(`http://x/api/mats/${mat.id}`),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      inspector: 'Ada',
+      displayLabel: 'Maya',
+    });
+  });
+
+  it('still refuses a display projection through a field that names no target', () => {
+    const parent = registerRuntimeModel({
+      name: 'UnlinkedMat',
+      packageName: '@fixture/a4-app',
+      tableName: 'a4_unlinked_mats',
+      fields: { size: { type: 'text' }, customerRef: { type: 'text' } },
+    });
+    expect(() =>
+      runtimeModelEntry({
+        name: 'UnlinkedMat',
+        packageName: '@fixture/a4-custom',
+        extends: parent,
+        replaces: true,
+        display: {
+          label: { via: 'customerRef', field: 'name', fallback: 'Mat' },
+        },
+      }),
+    ).toThrow('Runtime display projection requires an own reference');
+  });
+
   it('refuses a physical FK before its target is registered', () => {
     expect(() =>
       registerRuntimeModel({

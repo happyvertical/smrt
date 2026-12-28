@@ -272,11 +272,13 @@ export function fieldLabelMessageKey(
   fieldName: string,
 ): string | undefined {
   const match =
-    /^@happyvertical\/smrt-([a-z0-9-]+):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
+    /^@happyvertical\/(?:smrt-([a-z0-9-]+)|(smrter)):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
       objectRef,
     );
-  if (!match || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fieldName)) return undefined;
-  return `${match[1].replaceAll('-', '_')}.fields.${match[2]}.${fieldName}.label`;
+  const pkg = match?.[1] ?? match?.[2];
+  if (!match || !pkg || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(fieldName))
+    return undefined;
+  return `${pkg.replaceAll('-', '_')}.fields.${match[3]}.${fieldName}.label`;
 }
 
 /** Conventional key for shipped code-owned field descriptions. Explicit
@@ -297,11 +299,12 @@ export function fieldDescriptionMessageKey(
  */
 export function modelLabelMessageKey(objectRef: string): string | undefined {
   const match =
-    /^@happyvertical\/smrt-([a-z0-9-]+):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
+    /^@happyvertical\/(?:smrt-([a-z0-9-]+)|(smrter)):([A-Za-z_$][A-Za-z0-9_$]*)$/.exec(
       objectRef,
     );
-  return match
-    ? `${match[1].replaceAll('-', '_')}.models.${match[2]}.label`
+  const pkg = match?.[1] ?? match?.[2];
+  return match && pkg
+    ? `${pkg.replaceAll('-', '_')}.models.${match[3]}.label`
     : undefined;
 }
 

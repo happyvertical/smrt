@@ -372,7 +372,15 @@ and unknown ids.
 
 `pnpm build` also builds the prerendered static app into the package's
 `app/` directory. `appDir` from `@happyvertical/smrt-planner/app` remains its
-absolute root-build path (Node only; `appFile('x')` resolves one file in it).
+absolute root-build path with a trailing separator. `appFile('x')` resolves
+a file relative to it using file URL semantics. Both are Node-only.
+
+The helper resolves `app/` from the exported Planner package manifest. When
+a server build inlines `@happyvertical/smrt-planner/app`, install the same
+Planner version and its packaged `app/` assets where the emitted server can
+resolve them at runtime. Externalizing the helper or using `materializeApp`
+at build time are also supported deployment choices.
+
 For a subpath deployment, `materializeApp` is the supported build contract:
 
 ```js

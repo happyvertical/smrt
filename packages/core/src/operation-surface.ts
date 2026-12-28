@@ -32,6 +32,13 @@ export interface HostOperationDefinition<Name extends string = string> {
   /** Permission slug a caller needs. */
   permission: string;
   effect: 'read' | 'write' | 'destructive';
+  /**
+   * The same request again changes nothing more. Where such an operation
+   * tells one request from the next by a key (a posting, a set-up), the key
+   * is a string `operationId` in its input, and a host that keeps a record
+   * of the operations it ran reads it there. One that is idempotent by
+   * nature (setting a value) has none.
+   */
   idempotent: boolean;
   /** The operation talks to a service outside the application. */
   openWorld: boolean;
@@ -477,6 +484,48 @@ export interface RecipeSurfaceDefinition {
   /** Server start, for packages that register something process-wide. */
   init?: (host: RecipeSurfaceHost) => Promise<void>;
 }
+
+/**
+ * What a host supplies when it asks a package for its recipe surface: the
+ * facts only the host knows. Every factory takes this one argument, so a host
+ * mounts any package's operations the same way.
+ */
+export interface RecipeSurfaceFactoryHost {
+  /**
+   * The Profile id the trusted caller's writes are attributed to, or null
+   * when the host has no Profile for that caller: never another kind of id.
+   * Read from the host's own records, never from the request. On null a
+   * package refuses the caller, unless the host set `allowUnattributed`.
+   */
+  resolveActorProfileId(
+    context: OperationContext,
+    database: unknown,
+  ): string | null | Promise<string | null>;
+  /**
+   * True when the host has no Profile for some of its callers and keeps its
+   * own record of who ran each operation. Then, on a null answer from
+   * `resolveActorProfileId`, a package whose records allow it writes one
+   * with no Profile (Inventory's stock movements do) instead of refusing.
+   * Left out, every write is attributed or refused. The host can still
+   * refuse one caller by throwing an `OperationError` from the resolver.
+   */
+  allowUnattributed?: boolean;
+  /**
+   * True when the host hands every operation its own open transaction, so a
+   * package refuses a handle that is not one instead of writing outside it.
+   */
+  requireTransaction?: boolean;
+}
+
+/**
+ * The one shape of a package's recipe-surface export. A recipe names it in
+ * `static operationSurface` as `'<module specifier>#<ExportName>'`, the
+ * manifest carries that name, and a host imports it and calls it with its
+ * {@link RecipeSurfaceFactoryHost}.
+ */
+export type RecipeSurfaceFactory = (
+  host: RecipeSurfaceFactoryHost,
+) => RecipeSurfaceDefinition;
 
 const flagName = (property: string) =>
   property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
