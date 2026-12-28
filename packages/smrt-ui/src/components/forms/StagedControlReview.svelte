@@ -118,6 +118,15 @@ function choiceIndex(snapshot: ControlSnapshot, value: unknown): number {
   return choicesOf(snapshot).findIndex((option) => option.value === value);
 }
 
+/** The option the menu shows, which is also what Apply sends. */
+function menuChoice(snapshot: ControlSnapshot): number {
+  const choice = choiceIndex(snapshot, picked[draftKeyOf(snapshot)]);
+  // A pick whose option is gone falls back to the proposal.
+  return choice >= 0
+    ? choice
+    : choiceIndex(snapshot, snapshot.state.staged?.value);
+}
+
 /** A choice reads as its label: its value is often an id nobody can judge. */
 function currentText(snapshot: ControlSnapshot): string {
   const { value } = snapshot.state;
@@ -352,9 +361,9 @@ function editedValue(snapshot: ControlSnapshot): unknown {
   const staged = snapshot.state.staged;
   if (!staged || staged.valueRedacted) return staged?.value;
   const key = draftKeyOf(snapshot);
-  // Only while the menu is what shows; a text box must apply its own text.
-  if (key in picked && choiceIndex(snapshot, staged.value) >= 0)
-    return picked[key];
+  // While the menu shows, its choice applies; a text box applies its own text.
+  if (choiceIndex(snapshot, staged.value) >= 0)
+    return choicesOf(snapshot)[menuChoice(snapshot)].value;
   const draft = drafts[key] ?? '';
   const original = staged.value;
   if (typeof original === 'number') {
@@ -678,7 +687,7 @@ async function discardAll(event: MouseEvent): Promise<void> {
                 {:else if choiceIndex(snapshot, staged?.value) >= 0}
                   <select
                     aria-label={typeof labels?.edit === 'string' ? t('ui.staged_control_review.custom_action', {action:text.edit, field:actionName}) : t('ui.staged_control_review.edit_field', {field:actionName})}
-                    value={String(choiceIndex(snapshot, picked[draftKeyOf(snapshot)] ?? staged?.value))}
+                    value={String(menuChoice(snapshot))}
                     onchange={(event) => {
                       const choice = choicesOf(snapshot)[Number(event.currentTarget.value)];
                       if (choice) picked = { ...picked, [draftKeyOf(snapshot)]: choice.value };

@@ -138,6 +138,55 @@ describe('StagedControlReview', () => {
     await waitFor(() => expect(value).toBe('c'));
   });
 
+  it('applies the choice the menu shows after options change under it', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    const options = ['a', 'b', 'c'].map((id) => ({ value: id, label: id }));
+    const metadata = { kind: 'radio-group' as const, label: 'Pick', options };
+    registry.register({
+      identity,
+      get metadata() {
+        return { ...metadata };
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    const offer = (next: typeof options) => {
+      metadata.options = next;
+      registry.refresh?.('profile');
+    };
+    const stage = () =>
+      registry.execute(
+        { action: 'stage', identity, value: 'a' },
+        { source: 'agent' },
+      );
+    await stage();
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+
+    // Text typed while the proposed option was gone is hidden once it returns.
+    offer(options.slice(1));
+    const text = await screen.findByRole('textbox', { name: /Pick/ });
+    await userEvent.clear(text);
+    await userEvent.type(text, 'c');
+    offer(options);
+    expect(await screen.findByRole('combobox')).toHaveDisplayValue('a');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('a'));
+
+    // A picked option that is withdrawn falls back to the proposal.
+    value = undefined;
+    await stage();
+    await userEvent.selectOptions(await screen.findByRole('combobox'), 'b');
+    offer([options[0], options[2]]);
+    await waitFor(() =>
+      expect(screen.getByRole('combobox')).toHaveDisplayValue('a'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('a'));
+  });
+
   it('keeps free text for a combobox, which may accept a custom value', async () => {
     const registry = createReviewRegistry();
     registry.register({
