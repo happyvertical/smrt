@@ -1,5 +1,35 @@
 # @happyvertical/smrt-core
 
+## 0.80.14
+
+### Patch Changes
+
+- ### Features
+  
+  - add lines and record payments on the record page (#6511) (cookbook)
+  - bespoke compaction, daily logs, and local tuning (#6570) (smrter)
+  - sell lines whose stock is not counted (#6523) (products,commerce,inventory)
+  
+  ### Bug Fixes
+  
+  - a restore keeps this computer's own access (#6574) (app-shell)
+  - scope PostgreSQL migrations to the app schema (#6572) (core)
+  - offer every radio option to agents and review choices by label (#6573) (smrt-ui)
+  - import workbooks without losing rows, copying products or blocking later sales (#6522)
+  - save new records and keep refused fields off their forms (#6507) (cookbook)
+  - require Tricia LibSQL bindings on macOS and Linux (#6560) (desktop)
+  - support Windows ARM64 SQLite and check native addons (#6556) (app-shell)
+  - accept create metadata and activate two coverage floors (#6555) (content)
+  - align Content, Facts, and Prompts write types (#6554)
+  
+  ### Other Changes
+  
+  - test: run existing localization suites in package CI (#6568)
+  - docs: align homepage and overview with agentic software narrative (#6561) (site)
+- @happyvertical/smrt-config@0.80.14
+  - @happyvertical/smrt-scanner@0.80.14
+  - @happyvertical/smrt-types@0.80.14
+
 ## 0.80.13
 
 ### Patch Changes
