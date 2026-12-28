@@ -466,8 +466,8 @@ async function putBack(
     // Gone: an earlier start already put it back.
     if (existsSync(previous)) {
       // A phone, a token or a session may have been revoked since.
-      if (served && existsSync(liveRoot))
-        await keepOwnAccess(previous, liveRoot);
+      // No live root any more: nothing of now to keep, so none goes back.
+      if (served) await keepOwnAccess(previous, liveRoot);
       await swapDataRoot({
         stateRoot,
         liveRoot,

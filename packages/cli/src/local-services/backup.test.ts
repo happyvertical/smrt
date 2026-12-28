@@ -1923,6 +1923,13 @@ describe('the vault', () => {
       expect(await app.accepts(lost.token)).toBe(false);
       expect(await app.accepts(kept.token)).toBe(true);
     });
+    // What was written on the restored data is set aside, not deleted.
+    const beside = dirname(one.dataRoot);
+    const setAside = readdirSync(beside)
+      .filter((name) => name.includes('.previous-'))
+      .filter((name) => statSync(join(beside, name)).isDirectory())
+      .map((name) => note({ ...one, dataRoot: join(beside, name) }));
+    expect(setAside).toContain('written since');
   });
 
   it('a restore from the vault leaves a computer that backs up to a folder writable', async () => {
