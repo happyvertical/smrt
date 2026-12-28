@@ -82,7 +82,10 @@ import {
   type DecisionResult,
   executeDecision,
 } from './decisions.js';
-import { isPerConnectionMemoryUrl } from './embedded-write-queue.js';
+import {
+  isDatabaseTransactionActive,
+  isPerConnectionMemoryUrl,
+} from './embedded-write-queue.js';
 import { createFilesystemAdapter } from './filesystem-loader.js';
 import { getDatabase, importAI } from './host.js';
 import {
@@ -145,7 +148,10 @@ import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
 import { isAiRunContext } from './system/ai-run-context.js';
 import type { AiRunStore } from './system/ai-run-lifecycle.js';
-import { ensureSystemTables as ensureFrameworkSystemTables } from './system/bootstrap.js';
+import {
+  ensureSystemTables as ensureFrameworkSystemTables,
+  runSerializedAgainstSystemTableBootstrap,
+} from './system/bootstrap.js';
 import {
   ensureDeferredSystemTableCompatibility,
   getDatabaseEngine,
@@ -2510,9 +2516,11 @@ export class SmrtClass {
     const initialization = (async () => {
       try {
         await ensureFrameworkSystemTables(db, this._dbEngineHint);
-        await this.settleDeferredSystemTableCompatibility(db);
+        const compatible =
+          await this.settleDeferredSystemTableCompatibility(db);
         await this.ensureNativeVectorStorage();
 
+        if (!compatible) return;
         if (useInstanceTracking) {
           SmrtClass._systemTablesInitialized.add(db);
         } else {
@@ -2538,8 +2546,7 @@ export class SmrtClass {
    * Run the compatibility pass for the system tables `db:migrate` creates, then
    * stamp its own marker in `_smrt_migrations` (issue #2376).
    *
-   * Deliberately runs OUTSIDE the bootstrap lock/transaction, and deliberately
-   * cannot fail startup:
+   * Runs separately from framework table creation and cannot fail startup:
    *
    * - `_smrt_jobs` / `_smrt_job_events` are created by `db:migrate` from the
    *   jobs manifest, which on a fresh install runs AFTER the framework's first
@@ -2547,47 +2554,69 @@ export class SmrtClass {
    *   version gets stamped while the tables are still absent and the pass never
    *   runs on that database again. It therefore carries its own marker, which
    *   is written only once every deferred table exists and has been upgraded.
-   * - Its statements are ALTER TABLE / CREATE INDEX against tables the
-   *   framework does not own. Inside the PostgreSQL bootstrap transaction one
-   *   failure (a permissions problem, say) would abort the transaction and roll
-   *   back system-table creation with it. Outside, a failure is a logged
-   *   warning and the next process start retries — the pass is idempotent and
-   *   already tolerates concurrent creators.
-   *
-   * Until the tables exist this costs two catalog probes per process per
-   * database; afterwards the marker short-circuits it.
+   * - PostgreSQL DDL can fail even with IF NOT EXISTS when separate handles
+   *   create the same index at once. This best-effort pass owns its transaction
+   *   and shares the bootstrap lock. A failed pass can roll back and retry
+   *   without discarding framework tables or aborting a caller's transaction.
    */
   private async settleDeferredSystemTableCompatibility(
     db: DatabaseInterface,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const postgres = getDatabaseEngine(db, this._dbEngineHint) === 'postgres';
+    if (postgres && isDatabaseTransactionActive(db)) return true;
+
     const marker = `${SMRT_SCHEMA_VERSION}${DEFERRED_COMPATIBILITY_VERSION_SUFFIX}`;
 
     try {
       if (await this.isSystemSchemaVersionApplied(db, marker)) {
-        return;
+        return true;
       }
 
-      const { settled } = await ensureDeferredSystemTableCompatibility(
+      const applyCompatibility = async (scope: DatabaseInterface) => {
+        const { settled } = await ensureDeferredSystemTableCompatibility(
+          scope,
+          this._dbEngineHint,
+        );
+        if (!settled) return;
+
+        const id = crypto.randomUUID();
+        const description = 'Deferred SMRT system table compatibility';
+        await scope.execute`
+          INSERT INTO _smrt_migrations (id, version, description)
+          VALUES (${id}, ${marker}, ${description})
+          ON CONFLICT(version) DO NOTHING
+        `;
+      };
+
+      if (!postgres) {
+        await applyCompatibility(db);
+        return true;
+      }
+
+      if (
+        !(await tableExists(db, '_smrt_jobs', this._dbEngineHint)) &&
+        !(await tableExists(db, '_smrt_job_events', this._dbEngineHint))
+      ) {
+        return true;
+      }
+
+      await runSerializedAgainstSystemTableBootstrap(
         db,
         this._dbEngineHint,
+        async (scope) => {
+          if (!(await this.isSystemSchemaVersionApplied(scope, marker))) {
+            await applyCompatibility(scope);
+          }
+        },
       );
-      if (!settled) {
-        return;
-      }
-
-      const id = crypto.randomUUID();
-      const description = 'Deferred SMRT system table compatibility';
-      await db.execute`
-        INSERT INTO _smrt_migrations (id, version, description)
-        VALUES (${id}, ${marker}, ${description})
-        ON CONFLICT(version) DO NOTHING
-      `;
+      return true;
     } catch (error) {
       logger.warn(
-        `[smrt] Deferred system table compatibility did not complete; retrying on the next start: ${
+        `[smrt] Deferred system table compatibility did not complete: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
+      return !postgres;
     }
   }
 

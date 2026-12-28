@@ -23,6 +23,7 @@ import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import { registerRuntimeModel } from '../runtime-model.js';
 import { checkLiveSchemaParity } from '../schema/live-parity.js';
 import { verifyPersistenceTable } from '../schema/table-verifier.js';
+import { ensureSystemTables } from '../system/bootstrap.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
 import { getTestDatabase } from '../testing/database.js';
 import { dropScratchDatabase } from './fixtures/postgres-scratch-database.js';
@@ -44,6 +45,14 @@ const TENANT = '44444444-4444-4444-8444-444444444444';
 const TABLE = 'customers';
 const PASSWORD = 'app-schema-fixture-password';
 
+const connect = (url: string, dbid: string = randomUUID()) =>
+  getDatabase({
+    type: 'postgres',
+    url,
+    dbid,
+    __smrtSkipVitestSchemaPreparation: true,
+  } as Parameters<typeof getDatabase>[0]);
+
 /** A disposable database with app roles that do not own the database or public schema. */
 async function withDatabase(
   test: (
@@ -58,13 +67,6 @@ async function withDatabase(
     : undefined;
   const target = pglite ? undefined : new URL(pgUrl!);
   if (target) target.pathname = `/${database}`;
-  const connect = (url: string, dbid: string) =>
-    getDatabase({
-      type: 'postgres',
-      url,
-      dbid,
-      __smrtSkipVitestSchemaPreparation: true,
-    } as Parameters<typeof getDatabase>[0]);
   const admin = pglite ? undefined : await connect(pgUrl!, database);
   let active: DatabaseInterface | undefined;
   const openPglite = () =>
@@ -89,7 +91,7 @@ async function withDatabase(
         url.username = roles[scope];
         url.password = PASSWORD;
       }
-      active = await connect(url.toString(), randomUUID());
+      active = await connect(url.toString());
     }
     expect(
       (await active.query('SELECT current_schema() AS schema')).rows[0].schema,
@@ -214,6 +216,85 @@ describe.runIf(pglite || Boolean(pgUrl))(
         }
       });
     });
+
+    it.runIf(!pglite)(
+      'runs deferred compatibility outside caller transactions and retries a rolled-back pass',
+      async () => {
+        await withDatabase(async (open) => {
+          const app = await open('app_a');
+          await ensureSystemTables(app, 'postgres');
+          await app.query('CREATE TABLE _smrt_jobs (status TEXT)');
+          await app.query(`CREATE TABLE _smrt_job_events (
+            job_id UUID, tenant_id UUID, type TEXT, created_at TIMESTAMP
+          )`);
+
+          const db = await open('public');
+          assert(db.url);
+          assert(db.transaction);
+          const peer = await connect(db.url);
+          try {
+            assert(peer.transaction);
+            await ensureSystemTables(db, 'postgres');
+            await db.query('CREATE TABLE public._smrt_jobs (status TEXT)');
+            // The absent type column makes the legacy pass fail after its first
+            // index creation. The failed transaction must roll that index back.
+            await db.query(`CREATE TABLE public._smrt_job_events (
+            job_id UUID, tenant_id UUID, created_at TIMESTAMP
+          )`);
+
+            const indexExists = async (scope: string) =>
+              (
+                await db.query(
+                  "SELECT to_regclass(format('%I.idx_smrt_job_events_tenant_id', $1::text)) IS NOT NULL AS present",
+                  [scope],
+                )
+              ).rows[0].present;
+
+            await Promise.all([
+              db.transaction(async (tx) => {
+                await new BootstrapProbe({ db: tx }).ready();
+                await tx.query('SELECT 1');
+              }),
+              peer.transaction(async (tx) => {
+                await new BootstrapProbe({ db: tx }).ready();
+                await tx.query('SELECT 1');
+              }),
+              db.transaction(async (tx) => {
+                await tx.query('SET LOCAL search_path TO app_a, public');
+                await new BootstrapProbe({ db: tx }).ready();
+                await tx.query('SELECT 1');
+              }),
+            ]);
+            expect(await indexExists('public')).toBe(false);
+            expect(await indexExists('app_a')).toBe(false);
+
+            await new BootstrapProbe({ db }).ready();
+            expect(await indexExists('public')).toBe(false);
+            await db.query(
+              'ALTER TABLE public._smrt_job_events ADD COLUMN type TEXT',
+            );
+            await Promise.all([
+              new BootstrapProbe({ db }).ready(),
+              new BootstrapProbe({ db: peer }).ready(),
+            ]);
+            expect(await indexExists('public')).toBe(true);
+            expect(await indexExists('app_a')).toBe(false);
+
+            const reopened = await open('app_a');
+            await new BootstrapProbe({ db: reopened }).ready();
+            expect(
+              (
+                await reopened.query(
+                  "SELECT to_regclass('app_a.idx_smrt_job_events_tenant_id') IS NOT NULL AS present",
+                )
+              ).rows[0].present,
+            ).toBe(true);
+          } finally {
+            await peer.close?.();
+          }
+        });
+      },
+    );
 
     it('adds a live field and reuses the stored schema and edit on restart', async () => {
       const restore = snapshotObjectRegistryState();

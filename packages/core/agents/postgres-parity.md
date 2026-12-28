@@ -59,6 +59,11 @@ later on the path does not satisfy migration, parity, or runtime table checks.
 Automatic retirement and the one-off framework base-table and NULL-equal index
 maintenance modes retain their public-schema contracts.
 
+The startup pass for legacy jobs columns and indexes runs in a separate,
+serialized transaction on a standalone runtime connection. A model bound to a
+caller-owned transaction leaves that best-effort repair for standalone startup
+or `db:migrate`, so a repair failure cannot abort the caller's work.
+
 `schema/inspection.ts` exports `inspectTableSchema(db, table, engine)` through
 `./schema`. It reuses a supplied public adapter inspector. PostgreSQL transaction
 handles without that method read their current schema through their own
