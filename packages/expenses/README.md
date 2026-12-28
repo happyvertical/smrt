@@ -118,6 +118,10 @@ await expenses.totalsByCurrency({ where: { costObjectId: job.id } });
 An expense matched to a commitment must be in the commitment's currency; a
 mismatch is refused on save.
 
+`commitmentPosition()` requires safe integer balances for both whole commitments
+and individual lines. A reviewed refund that puts the open balance outside
+that range causes an `ExpenseError` with code `EXPENSE_INVALID`.
+
 ### Reimbursement
 
 An expense `paidBy: 'person'` with `paidByProfileId` may be `reimbursable`
