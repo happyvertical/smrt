@@ -126,6 +126,8 @@ const DEPENDENCY_SECTIONS = [
   'optionalDependencies',
 ];
 const SMRT_PACKAGE_PREFIX = '@happyvertical/smrt-';
+const isSmrtPackageName = (name: string): boolean =>
+  name.startsWith(SMRT_PACKAGE_PREFIX) || name === '@happyvertical/smrter';
 const HAPPYVERTICAL_PACKAGE_PREFIX = '@happyvertical/';
 
 export async function reviewSmrtProject(
@@ -323,9 +325,7 @@ function findMissingHappyVerticalDependencies(
     );
     if (missing.length === 0) return [];
 
-    const hasSmrtMissing = missing.some((name) =>
-      name.startsWith(SMRT_PACKAGE_PREFIX),
-    );
+    const hasSmrtMissing = missing.some((name) => isSmrtPackageName(name));
     return [
       {
         severity: hasSmrtMissing ? 'high' : 'medium',
@@ -815,12 +815,8 @@ async function runDuplicateDetection(
   // dependency or import has no installed home package to prefer.
   const isSmrtConsumer = packageContexts.some(
     (pkg) =>
-      Array.from(pkg.dependencies).some((name) =>
-        name.startsWith(SMRT_PACKAGE_PREFIX),
-      ) ||
-      Array.from(pkg.imports.keys()).some((name) =>
-        name.startsWith(SMRT_PACKAGE_PREFIX),
-      ),
+      Array.from(pkg.dependencies).some((name) => isSmrtPackageName(name)) ||
+      Array.from(pkg.imports.keys()).some((name) => isSmrtPackageName(name)),
   );
   if (!isSmrtConsumer) {
     status.notes.push(

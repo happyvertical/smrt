@@ -42,7 +42,7 @@ export class TableSpellingMismatchError extends Error {
 }
 
 /**
- * A SQLite `temp` table has the name of a declared table. Unqualified DDL
+ * A temporary table has the name of a declared table. Unqualified DDL
  * resolves to the temporary table first, so a migrate would change it and
  * record success while the permanent table stays as it was.
  */
@@ -53,6 +53,30 @@ export class TemporaryTableShadowError extends Error {
     );
     this.name = 'TemporaryTableShadowError';
   }
+}
+
+/**
+ * Check an app relation without following search_path into another schema.
+ * The caller receives catalog errors so a failed check cannot become a create
+ * or a misleading missing-table report.
+ */
+export async function postgresAppTableExists(
+  db: DatabaseInterface,
+  table: string,
+): Promise<boolean> {
+  const result = await db.query(
+    `SELECT pg_catalog.to_regclass(pg_catalog.quote_ident(table_name))
+            = pg_catalog.to_regclass(pg_catalog.format('%I.%I', table_schema, table_name)) AS visible
+       FROM information_schema.tables
+      WHERE table_schema = pg_catalog.current_schema() AND table_name = $1
+      LIMIT 1`,
+    [table],
+  );
+  const row = result.rows[0];
+  if (!row) return false;
+  if (row.visible !== true)
+    throw new TableSchemaUnreadableError(table, 'postgres');
+  return true;
 }
 
 /** Whether {@link inspectTableSchema} has any way to describe a table here. */
@@ -72,8 +96,8 @@ export function canInspectTableSchema(
  * getTableSchema() still exposes query(); its catalog reads must stay on that
  * handle (it sees the transaction's own uncommitted DDL) rather than checking
  * out another connection. PostgreSQL and SQLite are read from their catalogs
- * through the handle; the public schema matches the existing
- * SDK/SchemaComparer migration scope.
+ * through the handle. PostgreSQL's transaction catalog lookup uses the
+ * active app schema, the same namespace as unqualified CREATE TABLE.
  */
 export async function inspectTableSchema(
   db: DatabaseInterface,
@@ -89,7 +113,7 @@ export async function inspectTableSchema(
   const table = await db.query(
     `SELECT c.oid FROM pg_catalog.pg_class c
      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-     WHERE n.nspname = 'public' AND c.relname = $1
+     WHERE n.nspname = pg_catalog.current_schema() AND c.relname = $1
        AND c.relkind IN ('r', 'p')`,
     [tableName],
   );
@@ -119,10 +143,15 @@ export async function inspectTableSchema(
     [oid],
   );
   const foreignKeys = await db.query(
-    `SELECT ca.attname AS column, p.relname AS parent_table, pa.attname AS parent_column,
+    `SELECT ca.attname AS column,
+       CASE WHEN p.relnamespace = child.relnamespace THEN p.relname
+         ELSE pg_catalog.format('%I.%I', pn.nspname, p.relname) END AS parent_table,
+       pa.attname AS parent_column,
        c.confdeltype AS on_delete, c.confupdtype AS on_update
      FROM pg_catalog.pg_constraint c
+     JOIN pg_catalog.pg_class child ON child.oid = c.conrelid
      JOIN pg_catalog.pg_class p ON p.oid = c.confrelid
+     JOIN pg_catalog.pg_namespace pn ON pn.oid = p.relnamespace
      CROSS JOIN LATERAL unnest(c.conkey, c.confkey) AS k(child, parent)
      JOIN pg_catalog.pg_attribute ca ON ca.attrelid = c.conrelid AND ca.attnum = k.child
      JOIN pg_catalog.pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = k.parent

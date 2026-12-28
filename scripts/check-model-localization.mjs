@@ -33,7 +33,7 @@ for (const directory of readdirSync(path.join(root, 'packages')).sort()) {
   }
 }
 const catalog = catalogFromManifests(manifests);
-const models = [...new Map(catalog.models.filter((model) => model.exposed && model.id.startsWith('@happyvertical/smrt-')).map((model) => [model.id, model])).values()];
+const models = [...new Map(catalog.models.filter((model) => model.exposed && (model.id.startsWith('@happyvertical/smrt-') || model.id.startsWith('@happyvertical/smrter:'))).map((model) => [model.id, model])).values()];
 const cookbook = { $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json', version: 1, recipes: [], features: models.map((model) => model.id), policies: [] };
 const spanish = new Map([...dictionaries.values()].flatMap((dictionary) => [...dictionary]));
 const t = (key) => spanish.get(key) ?? key; const hasMessage = (key) => spanish.has(key);

@@ -80,9 +80,15 @@ import {
   type DecisionOptions,
   type DecisionRequest,
   type DecisionResult,
+  type DecisionTrackBinding,
+  type DecisionTrackRequest,
   executeDecision,
+  getDecisionTrackResolver,
 } from './decisions.js';
-import { isPerConnectionMemoryUrl } from './embedded-write-queue.js';
+import {
+  isDatabaseTransactionActive,
+  isPerConnectionMemoryUrl,
+} from './embedded-write-queue.js';
 import { createFilesystemAdapter } from './filesystem-loader.js';
 import { getDatabase, importAI } from './host.js';
 import {
@@ -145,9 +151,13 @@ import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
 import { isAiRunContext } from './system/ai-run-context.js';
 import type { AiRunStore } from './system/ai-run-lifecycle.js';
-import { ensureSystemTables as ensureFrameworkSystemTables } from './system/bootstrap.js';
+import {
+  ensureSystemTables as ensureFrameworkSystemTables,
+  runSerializedAgainstSystemTableBootstrap,
+} from './system/bootstrap.js';
 import {
   ensureDeferredSystemTableCompatibility,
+  getDatabaseEngine,
   tableExists,
 } from './system/compatibility.js';
 import { SMRT_SCHEMA_VERSION } from './system/schema.js';
@@ -474,6 +484,17 @@ export interface SmrtClassOptions {
    */
   _deferRuntimeInitialization?: boolean;
 }
+
+/**
+ * Decision-track clients per SmrtClass instance, keyed by
+ * `[type, baseUrl, defaultModel]`, then credential key (#6565).
+ * Kept in a module-level WeakMap so constructed SmrtClass/SmrtObject instances
+ * gain zero new own properties.
+ */
+const trackDecisionClientsByInstance = new WeakMap<
+  object,
+  Map<string, Map<string, Promise<DecisionClient>>>
+>();
 
 /**
  * Foundation class providing core functionality for the SMRT framework
@@ -1020,7 +1041,11 @@ export class SmrtClass {
     options: {
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1037,7 +1062,11 @@ export class SmrtClass {
     options: {
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       resolution?: InferenceResolution;
+      modeState?: Awaited<ReturnType<typeof resolveInferenceMode>> | null;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
       runTracking?: boolean;
@@ -1050,6 +1079,13 @@ export class SmrtClass {
         tier,
         ...(options.latency ? { latency: options.latency } : {}),
         ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+        ...(options.projectId !== undefined
+          ? { projectId: options.projectId }
+          : {}),
+        ...(options.personaId !== undefined
+          ? { personaId: options.personaId }
+          : {}),
+        ...(options.operation ? { operation: options.operation } : {}),
       };
       const resolution =
         options.resolution ?? (await this.resolveInferenceTier(request));
@@ -1119,7 +1155,19 @@ export class SmrtClass {
       );
     }
 
-    const modeState = await this.resolveInferenceModeState();
+    const modeState =
+      options.modeState !== undefined
+        ? options.modeState
+        : await this.resolveInferenceModeState({
+            ...(options.projectId !== undefined
+              ? { projectId: options.projectId }
+              : {}),
+            ...(options.personaId !== undefined
+              ? { personaId: options.personaId }
+              : {}),
+            ...(options.operation ? { operation: options.operation } : {}),
+            ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+          });
     if (modeState?.unavailable) {
       throw new InferenceUnavailableError({
         reason: modeState.unavailable,
@@ -1430,13 +1478,28 @@ export class SmrtClass {
    * The stored mode for an untiered call (registered resolver's `mode()`).
    * A non-`off` result means untiered calls route through `auto`.
    */
-  protected async resolveInferenceModeState() {
+  protected async resolveInferenceModeState(
+    selectors: {
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
+      promptKey?: string;
+    } = {},
+  ) {
     const { resolver, tenantId, userId } = this.inferenceRequestScope();
     return resolveInferenceMode(
       {
         className: this._className,
         ...(tenantId !== undefined ? { tenantId } : {}),
         ...(userId === null ? { userId: null } : {}),
+        ...(selectors.projectId !== undefined
+          ? { projectId: selectors.projectId }
+          : {}),
+        ...(selectors.personaId !== undefined
+          ? { personaId: selectors.personaId }
+          : {}),
+        ...(selectors.operation ? { operation: selectors.operation } : {}),
+        ...(selectors.promptKey ? { promptKey: selectors.promptKey } : {}),
       },
       resolver ? { resolver } : {},
     );
@@ -1537,6 +1600,9 @@ export class SmrtClass {
       tier?: InferenceTierRequest;
       latency?: InferenceLatency;
       promptKey?: string;
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
       usageTags?: Record<string, string>;
       minimumTier?: InferenceTier;
       allowPartial?: boolean;
@@ -1553,6 +1619,9 @@ export class SmrtClass {
       | 'tier'
       | 'latency'
       | 'promptKey'
+      | 'projectId'
+      | 'personaId'
+      | 'operation'
       | 'minimumTier'
       | 'allowPartial'
       | 'toolUse'
@@ -1573,6 +1642,9 @@ export class SmrtClass {
       tier: requestedTier,
       latency,
       promptKey,
+      projectId,
+      personaId,
+      operation,
       minimumTier,
       allowPartial,
       toolUse,
@@ -1581,6 +1653,11 @@ export class SmrtClass {
       transcript,
       ...rest
     } = options;
+    const selectorFields = {
+      ...(projectId !== undefined ? { projectId } : {}),
+      ...(personaId !== undefined ? { personaId } : {}),
+      ...(operation ? { operation } : {}),
+    };
     // A `runContext` (#5005) is the run this call belongs to, passed
     // explicitly: it stays in the call's options, the tracked client reserves
     // and settles under it, and strips it before the provider sees the call.
@@ -1590,14 +1667,19 @@ export class SmrtClass {
       // An explicit stored mode (#4757) routes untiered calls through `auto`
       // so the chosen binding answers with its model, params and tags; an
       // unavailable mode throws from getAiClient().
-      const modeState = await this.resolveInferenceModeState();
+      const modeState = await this.resolveInferenceModeState({
+        ...selectorFields,
+        ...(promptKey ? { promptKey } : {}),
+      });
       if (!modeState || modeState.unavailable) {
         return {
           ai: this.transcriptClient(
-            await this.getAiClient(
-              undefined,
-              runTracking ? { runTracking } : {},
-            ),
+            await this.getAiClient(undefined, {
+              ...selectorFields,
+              ...(promptKey ? { promptKey } : {}),
+              ...(runTracking ? { runTracking } : {}),
+              modeState: modeState ?? null,
+            }),
             transcript,
           ),
           aiOptions: rest,
@@ -1610,6 +1692,7 @@ export class SmrtClass {
       tier,
       latency,
       ...(promptKey ? { promptKey } : {}),
+      ...selectorFields,
     });
     // `getAiClient()` stays the seam subclasses override; the per-call
     // directive re-wraps its (already wrapped) client.
@@ -1617,6 +1700,7 @@ export class SmrtClass {
       await this.getAiClient(tier, {
         latency,
         promptKey,
+        ...selectorFields,
         resolution,
         ...(minimumTier ? { minimumTier } : {}),
         ...(allowPartial ? { allowPartial } : {}),
@@ -1672,6 +1756,9 @@ export class SmrtClass {
         | 'tier'
         | 'latency'
         | 'promptKey'
+        | 'projectId'
+        | 'personaId'
+        | 'operation'
         | 'minimumTier'
         | 'allowPartial'
         | 'toolUse'
@@ -2280,6 +2367,148 @@ export class SmrtClass {
   }
 
   /**
+   * Resolve a cached `DecisionClient` for an explicit track `DecisionConfig`,
+   * enforcing endpoint/key pairing when overriding a base decision config and
+   * separating cached clients by credential (#6565).
+   */
+  private async getDecisionClientForConfig(
+    trackConfig: DecisionConfig,
+  ): Promise<DecisionClient> {
+    if (trackConfig.type !== 'typesafe') {
+      throw new Error("Decision configuration requires type: 'typesafe'.");
+    }
+    const base = this.getDecisionConfig();
+    const trim = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+    const trackBaseUrl = trim(trackConfig.baseUrl);
+    const trackApiKey = trim(trackConfig.apiKey);
+    const baseBaseUrl = trim(base?.baseUrl);
+    const keepsBaseEndpoint =
+      Boolean(baseBaseUrl) && trackBaseUrl === baseBaseUrl;
+
+    if (trackBaseUrl && !trackApiKey && !keepsBaseEndpoint) {
+      throw new InferenceBindingError(
+        `${this._className}: a decision track target that names its own baseUrl must carry its own apiKey.`,
+      );
+    }
+    if (trackApiKey && !trackBaseUrl && !baseBaseUrl) {
+      throw new InferenceBindingError(
+        `${this._className}: a decision track target that brings its own apiKey must name its baseUrl.`,
+      );
+    }
+
+    const merged: DecisionConfig = {
+      ...(base ?? {}),
+      ...trackConfig,
+      type: 'typesafe',
+    };
+    const resolvedKey = trim(merged.apiKey);
+    if (resolvedKey) {
+      this._aiTranscriptKeys.add(resolvedKey);
+    }
+    const cacheKey = JSON.stringify([
+      merged.type,
+      trim(merged.baseUrl),
+      trim(merged.defaultModel),
+    ]);
+    let instanceClients = trackDecisionClientsByInstance.get(this);
+    if (!instanceClients) {
+      instanceClients = new Map();
+      trackDecisionClientsByInstance.set(this, instanceClients);
+    }
+    let byCredential = instanceClients.get(cacheKey);
+    if (!byCredential) {
+      byCredential = new Map();
+      instanceClients.set(cacheKey, byCredential);
+    }
+    const cached = byCredential.get(resolvedKey);
+    if (cached) return cached;
+
+    const pending = (async () => {
+      const { getAI } = await importAI();
+      return (await getAI(
+        merged as Parameters<typeof getAI>[0],
+      )) as unknown as DecisionClient;
+    })();
+    byCredential.set(resolvedKey, pending);
+    pending.catch(() => {
+      if (byCredential.get(resolvedKey) === pending) {
+        byCredential.delete(resolvedKey);
+      }
+    });
+    return pending;
+  }
+
+  /**
+   * Resolve the active typed-decision route for a call (#6565): consults the
+   * registered {@link DecisionTrackResolver} when present, falling back to
+   * {@link getDecisionClient} when unbound. Configured or track-resolved
+   * decision errors propagate directly and never fall back to generation.
+   */
+  protected async resolveDecisionRoute(
+    selectors: {
+      projectId?: string | null;
+      personaId?: string | null;
+      operation?: string;
+      promptKey?: string;
+    } = {},
+  ): Promise<
+    { client: DecisionClient; binding?: DecisionTrackBinding } | undefined
+  > {
+    const trackResolver = getDecisionTrackResolver();
+    if (!trackResolver) {
+      const client = await this.getDecisionClient();
+      return client ? { client } : undefined;
+    }
+
+    await this.ensureRuntimeServicesInitialized();
+    const { tenantId, userId } = this.inferenceRequestScope();
+    const request: DecisionTrackRequest = {
+      className: this._className,
+      ...(tenantId !== undefined ? { tenantId } : {}),
+      ...(userId === null ? { userId: null } : {}),
+      ...(selectors.projectId !== undefined
+        ? { projectId: selectors.projectId }
+        : {}),
+      ...(selectors.personaId !== undefined
+        ? { personaId: selectors.personaId }
+        : {}),
+      ...(selectors.operation ? { operation: selectors.operation } : {}),
+      ...(selectors.promptKey ? { promptKey: selectors.promptKey } : {}),
+    };
+    const binding = await trackResolver.resolve(request);
+    if (binding === undefined) {
+      const client = await this.getDecisionClient();
+      return client ? { client } : undefined;
+    }
+    if (binding.unavailable) {
+      throw new InferenceUnavailableError({
+        reason: binding.unavailable,
+        ...(binding.mode ? { mode: binding.mode } : {}),
+        owner: this._className,
+      });
+    }
+    if (binding.client) {
+      if (typeof binding.client.decide !== 'function') {
+        throw new Error(
+          `${this._className}: decision track resolver returned a client without decide().`,
+        );
+      }
+      return { client: binding.client, binding };
+    }
+    if (binding.config) {
+      const client = await this.getDecisionClientForConfig(binding.config);
+      return { client, binding };
+    }
+    const fallbackClient = await this.getDecisionClient();
+    if (!fallbackClient) {
+      throw new Error(
+        `${this._className}: decision track "${binding.trackKey ?? 'unnamed'}" matched without a configured decision client or provider config.`,
+      );
+    }
+    return { client: fallbackClient, binding };
+  }
+
+  /**
    * Attempt one typed decision batch against caller-curated state.
    *
    * `undefined` is the explicit legacy-route signal: no decision client was
@@ -2290,13 +2519,27 @@ export class SmrtClass {
   protected async attemptDecision(
     request: DecisionRequest,
     options?: DecisionOptions,
+    resolvedRoute?: { client: DecisionClient; binding?: DecisionTrackBinding },
   ): Promise<DecisionResult | undefined> {
-    const decision = await this.getDecisionClient();
+    const decision = resolvedRoute?.client ?? (await this.getDecisionClient());
     if (!decision) return undefined;
 
     const { transcript, ...decisionOptions } = (options ?? {}) as
-      | (DecisionOptions & { transcript?: boolean })
+      | (DecisionOptions & {
+          transcript?: boolean;
+          usageTags?: Record<string, string>;
+        })
       | Record<string, never>;
+    const binding = resolvedRoute?.binding;
+    const trackTags: Record<string, string> | undefined = binding
+      ? {
+          ...(binding.usageTags ?? {}),
+          ...(binding.trackKey ? { learningTrackKey: binding.trackKey } : {}),
+          ...(binding.bindingRevision !== undefined
+            ? { learningBindingRevision: String(binding.bindingRevision) }
+            : {}),
+        }
+      : undefined;
     // One captured call (#4780): the decision request and its answers, with
     // the call's id on the usage row while transcripts are enabled.
     return captureAiTranscriptCall(
@@ -2320,7 +2563,17 @@ export class SmrtClass {
             model: result.provenance.model,
             operation: 'decision',
             usage: result.usage,
-            tags: { operation: 'decision', ...(callId ? { callId } : {}) },
+            tags: {
+              ...(trackTags ?? {}),
+              ...(trackTags &&
+              'usageTags' in decisionOptions &&
+              decisionOptions.usageTags &&
+              typeof decisionOptions.usageTags === 'object'
+                ? decisionOptions.usageTags
+                : {}),
+              operation: 'decision',
+              ...(callId ? { callId } : {}),
+            },
           },
           result.provenance,
         );
@@ -2475,16 +2728,17 @@ export class SmrtClass {
 
     const dbUrl = getDatabaseUrl(this._db);
 
-    // Some databases share URLs but are different instances:
-    // - :memory: databases (SQLite/DuckDB in-memory)
-    // - JSON databases (may have undefined or shared URLs)
-    // - Any database with undefined URL
-    // Use WeakSet for instance tracking, Set<string> for URL tracking
+    // A PostgreSQL URL does not identify the app schema: distinct handles
+    // can have distinct role defaults or transaction search paths. In-memory
+    // and JSON databases can likewise share a URL across separate instances.
     const dbConstructorName = this._db.constructor?.name || '';
     const isMemoryDb = isPerConnectionMemoryUrl(dbUrl);
     const isJsonDb = dbConstructorName.toLowerCase().includes('json');
-    const hasUndefinedUrl = !dbUrl;
-    const useInstanceTracking = isMemoryDb || isJsonDb || hasUndefinedUrl;
+    const useInstanceTracking =
+      getDatabaseEngine(this._db, this._dbEngineHint) === 'postgres' ||
+      isMemoryDb ||
+      isJsonDb ||
+      !dbUrl;
 
     if (useInstanceTracking) {
       // Check WeakSet for databases that may share URLs (track by instance)
@@ -2508,9 +2762,11 @@ export class SmrtClass {
     const initialization = (async () => {
       try {
         await ensureFrameworkSystemTables(db, this._dbEngineHint);
-        await this.settleDeferredSystemTableCompatibility(db);
+        const compatible =
+          await this.settleDeferredSystemTableCompatibility(db);
         await this.ensureNativeVectorStorage();
 
+        if (!compatible) return;
         if (useInstanceTracking) {
           SmrtClass._systemTablesInitialized.add(db);
         } else {
@@ -2536,8 +2792,7 @@ export class SmrtClass {
    * Run the compatibility pass for the system tables `db:migrate` creates, then
    * stamp its own marker in `_smrt_migrations` (issue #2376).
    *
-   * Deliberately runs OUTSIDE the bootstrap lock/transaction, and deliberately
-   * cannot fail startup:
+   * Runs separately from framework table creation and cannot fail startup:
    *
    * - `_smrt_jobs` / `_smrt_job_events` are created by `db:migrate` from the
    *   jobs manifest, which on a fresh install runs AFTER the framework's first
@@ -2545,47 +2800,69 @@ export class SmrtClass {
    *   version gets stamped while the tables are still absent and the pass never
    *   runs on that database again. It therefore carries its own marker, which
    *   is written only once every deferred table exists and has been upgraded.
-   * - Its statements are ALTER TABLE / CREATE INDEX against tables the
-   *   framework does not own. Inside the PostgreSQL bootstrap transaction one
-   *   failure (a permissions problem, say) would abort the transaction and roll
-   *   back system-table creation with it. Outside, a failure is a logged
-   *   warning and the next process start retries — the pass is idempotent and
-   *   already tolerates concurrent creators.
-   *
-   * Until the tables exist this costs two catalog probes per process per
-   * database; afterwards the marker short-circuits it.
+   * - PostgreSQL DDL can fail even with IF NOT EXISTS when separate handles
+   *   create the same index at once. This best-effort pass owns its transaction
+   *   and shares the bootstrap lock. A failed pass can roll back and retry
+   *   without discarding framework tables or aborting a caller's transaction.
    */
   private async settleDeferredSystemTableCompatibility(
     db: DatabaseInterface,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const postgres = getDatabaseEngine(db, this._dbEngineHint) === 'postgres';
+    if (postgres && isDatabaseTransactionActive(db)) return true;
+
     const marker = `${SMRT_SCHEMA_VERSION}${DEFERRED_COMPATIBILITY_VERSION_SUFFIX}`;
 
     try {
       if (await this.isSystemSchemaVersionApplied(db, marker)) {
-        return;
+        return true;
       }
 
-      const { settled } = await ensureDeferredSystemTableCompatibility(
+      const applyCompatibility = async (scope: DatabaseInterface) => {
+        const { settled } = await ensureDeferredSystemTableCompatibility(
+          scope,
+          this._dbEngineHint,
+        );
+        if (!settled) return;
+
+        const id = crypto.randomUUID();
+        const description = 'Deferred SMRT system table compatibility';
+        await scope.execute`
+          INSERT INTO _smrt_migrations (id, version, description)
+          VALUES (${id}, ${marker}, ${description})
+          ON CONFLICT(version) DO NOTHING
+        `;
+      };
+
+      if (!postgres) {
+        await applyCompatibility(db);
+        return true;
+      }
+
+      if (
+        !(await tableExists(db, '_smrt_jobs', this._dbEngineHint)) &&
+        !(await tableExists(db, '_smrt_job_events', this._dbEngineHint))
+      ) {
+        return true;
+      }
+
+      await runSerializedAgainstSystemTableBootstrap(
         db,
         this._dbEngineHint,
+        async (scope) => {
+          if (!(await this.isSystemSchemaVersionApplied(scope, marker))) {
+            await applyCompatibility(scope);
+          }
+        },
       );
-      if (!settled) {
-        return;
-      }
-
-      const id = crypto.randomUUID();
-      const description = 'Deferred SMRT system table compatibility';
-      await db.execute`
-        INSERT INTO _smrt_migrations (id, version, description)
-        VALUES (${id}, ${marker}, ${description})
-        ON CONFLICT(version) DO NOTHING
-      `;
+      return true;
     } catch (error) {
       logger.warn(
-        `[smrt] Deferred system table compatibility did not complete; retrying on the next start: ${
+        `[smrt] Deferred system table compatibility did not complete: ${
           error instanceof Error ? error.message : String(error)
         }`,
       );
+      return !postgres;
     }
   }
 
@@ -3025,6 +3302,7 @@ export class SmrtClass {
     // AI usage handler cleanup there alongside other connection-bound state.
     this._aiUsageCollector = undefined;
     this._aiUsageHandlers = [];
+    trackDecisionClientsByInstance.delete(this);
   }
 
   private mergeAiUsageConfig(

@@ -580,7 +580,10 @@ function getDeclaredSmrtPackages(
     };
 
     return Object.keys(allDeps).filter((pkgName) => {
-      if (!pkgName.startsWith('@happyvertical/smrt-')) {
+      if (
+        !pkgName.startsWith('@happyvertical/smrt-') &&
+        pkgName !== '@happyvertical/smrter'
+      ) {
         return false;
       }
 
@@ -691,7 +694,11 @@ function addTransitiveSmrtPackages(
       dependencies = Object.keys({
         ...packageJson.dependencies,
         ...packageJson.optionalDependencies,
-      }).filter((dependency) => dependency.startsWith('@happyvertical/smrt-'));
+      }).filter(
+        (dependency) =>
+          dependency.startsWith('@happyvertical/smrt-') ||
+          dependency === '@happyvertical/smrter',
+      );
     } catch {
       continue;
     }

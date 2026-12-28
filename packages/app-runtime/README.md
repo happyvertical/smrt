@@ -674,6 +674,17 @@ writes.
   command can open or initialize a missing or half-swapped root.
   `recoverDataRootSwap` rolls an unfinished swap back or finishes a committed
   one; journal paths must be generated siblings of the live root.
+- **Access** (`own-access.ts`): who may use the app is decided by the computer,
+  not by its data. Call `await keepOwnAccess(candidate, live)` on every
+  candidate made from a snapshot, right before `swapDataRoot`: the phones, the
+  identity key, the local MCP tokens and the sessions in the snapshot are
+  dropped, this computer's own are kept as they are now, and phone access is off
+  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). Tokens
+  and sessions are kept only when the snapshot is of the same installation, and
+  a live database that cannot be read has none to keep. People, their roles,
+  passwords and passkeys are data and come with the snapshot.
+  `leaveOutIssuedAccess(file)` empties the tokens and sessions of a database copy
+  that goes into a backup.
 - **Candidate check**: `inspectDataRootInstallation` judges a data root's own
   seed and custody record without a state root.
 - **Retired locations**: `inspectLocationCustodyRecord` reads only this

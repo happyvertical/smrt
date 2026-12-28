@@ -2,6 +2,7 @@ export function displayNameForSmrtPackage(packageName: string): string {
   const baseName = packageName
     .replace(/^@happyvertical\/smrt-/, '')
     .replace(/^@happyvertical\/smrt$/, 'SMRT')
+    .replace(/^@happyvertical\//, '')
     .replace(/^smrt-/, '');
 
   return baseName

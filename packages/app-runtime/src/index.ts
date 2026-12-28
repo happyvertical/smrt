@@ -163,6 +163,8 @@ export {
   removeOriginFile,
   writeOriginFile,
 } from './origin-file.js';
+export { keepOwnAccess, leaveOutIssuedAccess } from './own-access.js';
+export * from './phone-access-state.js';
 export * from './private-files.js';
 export * from './provider-readiness.js';
 export * from './runtime-diagnostics.js';

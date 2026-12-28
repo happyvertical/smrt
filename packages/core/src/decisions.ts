@@ -20,6 +20,10 @@ import type {
   InferenceTier,
   InferenceTierRequest,
 } from './inference.js';
+import type {
+  InferenceMode,
+  InferenceUnavailableReason,
+} from './inference-availability.js';
 
 export type {
   DecisionAnswer,
@@ -291,8 +295,14 @@ export interface EvaluateOptions {
   tier?: InferenceTierRequest;
   /** Latency hint for the generative route's tier binding. */
   latency?: InferenceLatency;
-  /** Prompt key passed to the generative route's tier resolver. */
+  /** Prompt key passed to the generative route's tier resolver (and decision track resolver). */
   promptKey?: string;
+  /** Project selector passed to inference and decision track resolvers (#6565). */
+  projectId?: string | null;
+  /** Persona selector passed to inference and decision track resolvers (#6565). */
+  personaId?: string | null;
+  /** Operation selector passed to inference and decision track resolvers (#6565). */
+  operation?: string;
   /** Ladder floor for the generative route's chain tier (#4752). */
   minimumTier?: InferenceTier;
   /** Keep a chain candidate's streamed text on a mid-stream failure (#4752). */
@@ -326,4 +336,102 @@ export function assertFiniteUnitInterval(
   ) {
     throw new Error(`${name} must be a finite number in [0, 1].`);
   }
+}
+
+/** Input passed to a registered {@link DecisionTrackResolver} (#6565). */
+export interface DecisionTrackRequest {
+  tenantId?: string | null;
+  userId?: string | null;
+  projectId?: string | null;
+  personaId?: string | null;
+  operation?: string;
+  className?: string;
+  promptKey?: string;
+}
+
+/**
+ * Resolved binding for a typed-decision (`'decision-probe'`) learning track
+ * (#6565).
+ *
+ * When a binding resolves, `SmrtObject.evaluate()` and `SmrtObject.is()` route
+ * through the bound decision client (or build and cache one from `config`) and
+ * never silently fall back to generative inference on a decision error.
+ */
+export interface DecisionTrackBinding {
+  /** Stable track identifier recorded as `learningTrackKey` in usage tags. */
+  trackKey?: string;
+  /** Monotonic binding revision recorded as `learningBindingRevision` in usage tags. */
+  bindingRevision?: number;
+  /** Pre-built `DecisionClient` answering this track directly. */
+  client?: DecisionClient;
+  /** Provider configuration used to build and cache a `DecisionClient` by identity. */
+  config?: DecisionConfig;
+  /** Per-call decision model override under caller `options.model`. */
+  model?: string;
+  /** Track-level default inclusive predicate threshold (`0..1`) under caller `options.threshold`. */
+  threshold?: number;
+  /** Track-level default uncertainty tie-break band under caller `options.uncertaintyFallback`. */
+  uncertaintyFallback?:
+    | {
+        band: number;
+      }
+    | false;
+  /** Non-secret attribution tags merged onto recorded decision usage rows. */
+  usageTags?: Record<string, string>;
+  /** Set when no call may run (e.g. principal `mode: 'off'`); raises `InferenceUnavailableError`. */
+  unavailable?: InferenceUnavailableReason;
+  /** Principal inference mode reported alongside `unavailable`. */
+  mode?: InferenceMode;
+}
+
+/**
+ * Optional process-wide decision track resolver seam (#6565).
+ *
+ * Browser-safe and stored on `globalThis` like {@link setInferenceResolver} so
+ * duplicate core copies and HMR share one registration while keeping `smrt-core`
+ * independent of `@happyvertical/smrter`.
+ */
+export interface DecisionTrackResolver {
+  resolve(
+    request: DecisionTrackRequest,
+  ):
+    | DecisionTrackBinding
+    | undefined
+    | Promise<DecisionTrackBinding | undefined>;
+}
+
+const DECISION_TRACK_RESOLVER_KEY = Symbol.for('smrt.decisions.trackResolver');
+
+type DecisionTrackResolverHolder = {
+  [DECISION_TRACK_RESOLVER_KEY]?: DecisionTrackResolver;
+};
+
+/**
+ * Register the process-wide {@link DecisionTrackResolver}, or pass `undefined`
+ * to clear it and restore default unbound decision behavior.
+ */
+export function setDecisionTrackResolver(
+  resolver: DecisionTrackResolver | undefined,
+): void {
+  if (
+    resolver !== undefined &&
+    (resolver === null ||
+      typeof (resolver as Partial<DecisionTrackResolver>).resolve !==
+        'function')
+  ) {
+    throw new Error('A decision track resolver must implement resolve().');
+  }
+  const holder = globalThis as DecisionTrackResolverHolder;
+  if (resolver === undefined) {
+    delete holder[DECISION_TRACK_RESOLVER_KEY];
+  } else {
+    holder[DECISION_TRACK_RESOLVER_KEY] = resolver;
+  }
+}
+
+/** Return the registered process-wide {@link DecisionTrackResolver}, if any. */
+export function getDecisionTrackResolver(): DecisionTrackResolver | undefined {
+  return (globalThis as DecisionTrackResolverHolder)[
+    DECISION_TRACK_RESOLVER_KEY
+  ];
 }

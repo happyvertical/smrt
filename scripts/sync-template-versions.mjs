@@ -32,7 +32,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const packagesDir = join(repoRoot, 'packages');
 
-const SMRT_DEP_RE = /^@happyvertical\/smrt-[a-z0-9-]+$/;
+const SMRT_DEP_RE = /^@happyvertical\/(?:smrt-[a-z0-9-]+|smrter)$/;
 const SQL_DEP = '@happyvertical/sql';
 
 const args = process.argv.slice(2);
@@ -121,7 +121,7 @@ function syncTemplateConfigJs(file) {
     return false;
   }
   const re =
-    /((['"])(@happyvertical\/(?:smrt-[a-z0-9-]+|sql))\2\s*:\s*)(['"])([^'"]*)\4/g;
+    /((['"])(@happyvertical\/(?:smrt-[a-z0-9-]+|smrter|sql))\2\s*:\s*)(['"])([^'"]*)\4/g;
   let changed = false;
   const next = raw.replace(re, (match, keyPart, _keyQuote, name, quote, current) => {
     if (name !== SQL_DEP && !/^\^?\d/.test(current)) return match;

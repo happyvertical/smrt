@@ -602,11 +602,24 @@ describe('display label projection', () => {
       profileId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       tenantId: null,
     });
-    const tableExists = db.tableExists.bind(db);
-    vi.spyOn(db, 'tableExists').mockImplementation(async (table) => {
-      if (table === 'display_profiles') throw new Error('schema unavailable');
-      return tableExists(table);
-    });
+    if (databaseType === 'pglite') {
+      const query = db.query.bind(db);
+      vi.spyOn(db, 'query').mockImplementation(async (sql, ...params) => {
+        if (
+          sql.includes('information_schema.tables') &&
+          params.flat().includes('display_profiles')
+        ) {
+          throw new Error('schema unavailable');
+        }
+        return query(sql, ...params);
+      });
+    } else {
+      const tableExists = db.tableExists.bind(db);
+      vi.spyOn(db, 'tableExists').mockImplementation(async (table) => {
+        if (table === 'display_profiles') throw new Error('schema unavailable');
+        return tableExists(table);
+      });
+    }
     await expect(customers.list({ displayLabel: true })).rejects.toThrow(
       'schema unavailable',
     );

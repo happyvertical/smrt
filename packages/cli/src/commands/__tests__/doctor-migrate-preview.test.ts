@@ -434,6 +434,28 @@ describe('doctor next migrate (#4934)', () => {
       expect((await preview('postgres')).report.rules).toEqual([]);
     }
   });
+  it('reports PostgreSQL CHECK rules from the active app schema', async () => {
+    await pg();
+    schemas.items.columns._meta_type = { type: 'TEXT' };
+    schemas.items.checks = [check];
+    await db.query('ALTER TABLE public.items ADD COLUMN _meta_type TEXT');
+    await db.query(
+      `ALTER TABLE public.items ADD CONSTRAINT ${check.name} CHECK (${check.expression})`,
+    );
+    await db.query('CREATE SCHEMA doctor_app');
+    await db.query('SET search_path TO doctor_app, public');
+    await db.query(
+      'CREATE TABLE items (id TEXT PRIMARY KEY, code TEXT, _meta_type TEXT)',
+    );
+    expect((await preview('postgres')).report.rules.join()).toContain(
+      'the next migrate adds it',
+    );
+    await db.query(
+      `ALTER TABLE items ADD CONSTRAINT ${check.name} CHECK (${check.expression})`,
+    );
+    await db.query(`ALTER TABLE public.items DROP CONSTRAINT ${check.name}`);
+    expect((await preview('postgres')).report.rules).toEqual([]);
+  });
   it('lists stale smrt CHECK removal as an applied change', async () => {
     await pg();
     await db.query(

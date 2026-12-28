@@ -224,7 +224,8 @@ function checkPackage(name) {
   if (
     json.private !== true &&
     typeof json.name === 'string' &&
-    json.name.startsWith('@happyvertical/smrt-')
+    (json.name.startsWith('@happyvertical/smrt-') ||
+      json.name === '@happyvertical/smrter')
   ) {
     const fixedGroup = FIXED_RELEASE_GROUPS.find((group) =>
       group.includes(json.name),

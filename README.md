@@ -210,6 +210,7 @@ Status legend:
 | [`smrt-users`](./packages/users/README.md) | Stable | Users, tenants, sessions, RBAC, permissions, and RLS. |
 | [`smrt-profiles`](./packages/profiles/README.md) | Stable | Identity profiles, authentication bindings, and relationships. |
 | [`smrt-personas`](./packages/personas/README.md) | Preview | Context-scoped agent personas and governed learning loop. |
+| [`smrter`](./packages/smrter/README.md) | Experimental | Periodic introspection, scoped daily logs, and governed model tuning. |
 | [`smrt-approvals`](./packages/approvals/README.md) | Preview | Revision-bound, single-use approvals with quorum, expiry, and an append-only decision ledger. |
 | [`smrt-attention`](./packages/attention/README.md) | Preview | Tenant- and recipient-scoped attention projection and Svelte components. |
 | [`smrt-playbooks`](./packages/playbooks/README.md) | Preview | Layered playbook registry, overrides, and plan resolution. |

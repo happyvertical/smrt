@@ -123,7 +123,11 @@ export const cookbookCommands: Record<string, CLICommand> = {
           ...pkg.dependencies,
           ...pkg.devDependencies,
         }))
-          if (name.startsWith('@happyvertical/smrt-')) packages.add(name);
+          if (
+            name.startsWith('@happyvertical/smrt-') ||
+            name === '@happyvertical/smrter'
+          )
+            packages.add(name);
       }
       createPackageManagerRunner(root)([
         'exec',

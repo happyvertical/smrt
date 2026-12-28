@@ -277,3 +277,20 @@ export {
   loadInferenceTranscriptSettings,
   storedTranscriptSettings,
 } from './settings/transcripts.js';
+export {
+  createTrackInferenceResolver,
+  INFERENCE_TRACK_AMBIGUOUS,
+  matchAndRankTrackCandidate,
+  registerTrackInferenceResolver,
+  selectWinningTrackCandidate,
+  TRACK_SELECTOR_DIMENSIONS,
+  TrackBindingAmbiguityError,
+  type TrackBindingCandidate,
+  type TrackBindingLookup,
+  type TrackBindingLookupRequest,
+  type TrackBindingRoute,
+  type TrackBindingSelector,
+  type TrackInferenceResolverOptions,
+  type TrackResolverPrincipal,
+  type TrackSelectorDimension,
+} from './track-resolver.js';

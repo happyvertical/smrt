@@ -253,8 +253,11 @@ async function findPackageManifests(
         const pkgContent = await readFile(pkgPath, 'utf-8');
         const pkg = JSON.parse(pkgContent);
 
-        // Track all versions of @happyvertical/smrt-* packages for conflict detection
-        if (pkg.name?.startsWith('@happyvertical/smrt-')) {
+        // Track all versions of @happyvertical/smrt-* and @happyvertical/smrter packages for conflict detection
+        if (
+          pkg.name?.startsWith('@happyvertical/smrt-') ||
+          pkg.name === '@happyvertical/smrter'
+        ) {
           if (!smrtPackageVersions.has(pkg.name)) {
             smrtPackageVersions.set(pkg.name, new Set());
           }

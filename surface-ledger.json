@@ -8925,5 +8925,148 @@
       "@happyvertical/smrt-app-shell#./embed"
     ],
     "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectTaskOutcome",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:ProjectDecision"
+    ],
+    "reason": "Stores compacted closed-task and task-transition outcomes with ScopedReference provenance so active dependent tasks assemble O(1) Tier 4 context without scanning or hydrating unrelated closed tasks or WorkItem discussions."
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrter",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas",
+      "@happyvertical/smrt-inference"
+    ],
+    "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#.",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#."
+    ],
+    "reason": "Node- and browser-safe package root registering @happyvertical/smrter's persisted @smrt() models, collections, and prompt definitions without loading Svelte components or server orchestration."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./server",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrter#.",
+      "@happyvertical/smrt-personas#."
+    ],
+    "reason": "Exposes DailyLogService and server-side introspection runners separately from the Node/browser model root so manifest registration stays lightweight and free of server-only service dependencies."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./svelte",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./svelte"
+    ],
+    "reason": "Publishes the Svelte 5 SmrterDailyLogView component separately from the Node-loadable model root so CLI and worker processes never evaluate .svelte modules."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./manifest",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./manifest"
+    ],
+    "reason": "Standard smrt manifest subpath used by workspace and consumer manifest discovery for @happyvertical/smrter."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./manifest.json",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./manifest.json"
+    ],
+    "reason": "Standard JSON manifest export required by smrt build, schema migration, and localization tooling for @happyvertical/smrter."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./i18n/catalog",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./i18n/catalog"
+    ],
+    "reason": "Server-safe pure English and Spanish message inventory for @happyvertical/smrter's interface and stock field labels before lazy Svelte components load."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./i18n/catalogs",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./i18n/catalogs"
+    ],
+    "reason": "Deterministic required-production catalog closure for @happyvertical/smrter host composition without importing runtime or Svelte entries."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterWatermark",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas:Feedback"
+    ],
+    "reason": "Persists monotonic per-source introspection cursors across tenant-scoped project ops and tenantId:null structural mode without hand-written DDL."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterDailyLog",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas:DirectiveProposal",
+      "@happyvertical/smrt-projects:ProjectTaskOutcome"
+    ],
+    "reason": "Persists daily window introspection metrics, ScopedReference pointers, questionIds, and retrievalGaps per (tenantId, projectId, windowKey) without storing cross-principal prose."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterTriageItem",
+    "issue": 6563,
+    "nearest": [
+      "@happyvertical/smrter:SmrterDailyLog",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "Persists canonical SHA-256 fingerprinted 4-rung introspection triage buckets, bounded ScopedReference evidence, processed signal dedup IDs, and dismiss/snooze tombstones across tenant project ops and tenantId:null structural mode."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterCuratedCase",
+    "issue": 6564,
+    "nearest": [
+      "@happyvertical/smrt-personas:Feedback",
+      "@happyvertical/smrter:SmrterTriageItem"
+    ],
+    "reason": "Persists change-feed-sensitive curated (prompt, chosenOutput, rejectedOutput) and held-out regression cases with permanent sourceGroup-to-split locking, Studio v1 redaction/review provenance, and payload-scrubbed erasure tombstones."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterDatasetRevision",
+    "issue": 6564,
+    "nearest": [
+      "@happyvertical/smrter:SmrterCuratedCase",
+      "@happyvertical/smrter:SmrterDailyLog"
+    ],
+    "reason": "Persists published Training Studio v1 dataset revision metadata, inner and outer canonical SHA-256 digests, split counts, and needsCleanRebuild invalidation state when contributing sources are tombstoned."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:LearningTrack",
+    "issue": 6565,
+    "nearest": [
+      "@happyvertical/smrt-inference:InferenceOverride",
+      "@happyvertical/smrter:SmrterDatasetRevision"
+    ],
+    "reason": "Persists 1:N per-project learning track bindings (prompt-only, sft-lora, dpo-lora, decision-probe), explicit call selectors, Studio v1 candidate and held-out evaluation evidence, prior target rollback state, and canary watch configuration."
   }
 ]

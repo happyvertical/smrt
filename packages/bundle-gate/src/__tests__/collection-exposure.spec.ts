@@ -360,10 +360,13 @@ interface CollectionSurface {
 const packageNames = Object.keys(
   JSON.parse(readFileSync(path.resolve(here, '../../package.json'), 'utf8'))
     .devDependencies as Record<string, string>,
-).filter((name) => name.startsWith('@happyvertical/smrt-'));
+).filter(
+  (name) =>
+    name.startsWith('@happyvertical/smrt-') || name === '@happyvertical/smrter',
+);
 
 function readManifest(packageName: string) {
-  const dir = packageName.replace('@happyvertical/smrt-', '');
+  const dir = packageName.replace(/^@happyvertical\/(?:smrt-)?/, '');
   // Svelte-packaged libraries publish their manifest under `dist/lib/`.
   for (const relative of ['dist/manifest.json', 'dist/lib/manifest.json']) {
     try {

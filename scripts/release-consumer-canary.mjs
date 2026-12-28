@@ -158,7 +158,7 @@ export function consumerManifests({ tarballs, rootPackageJson, workspaceYaml, te
   const inherited = yamlBlock(workspaceYaml, 'overrides').filter(
     (line) =>
       !line.trimStart().startsWith('#') &&
-      !/^ {2}'?@happyvertical\/smrt-/.test(line) &&
+      !/^ {2}'?@happyvertical\/(?:smrt-|smrter(?:'|:|\s|$))/.test(line) &&
       !/workspace:/.test(line),
   );
   const overrides = [...tarballs.keys()]

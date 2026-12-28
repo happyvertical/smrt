@@ -7,6 +7,8 @@ import {
   CREATE_SMRT_AI_RUNS_TABLE,
   getSystemTableDDLForEngine,
   LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY,
+  postgresChangeFeedRoutine,
+  postgresChangeFeedRoutineName,
 } from './schema.js';
 
 type DatabaseWithConfig = DatabaseInterface & {
@@ -144,7 +146,7 @@ export async function planPostgresSystemTimestampMigrations(
     await db.query(`
       SELECT
         current_setting('TimeZone') AS timezone,
-        to_regprocedure('${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY}')
+        ${postgresChangeFeedRoutine(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)}
           IS NOT NULL AS legacy_change_feed_function_exists
     `),
   );
@@ -276,14 +278,15 @@ export async function migratePostgresSystemTimestamps(
         ORDER BY table_name, ordinal_position
       LOOP
         EXECUTE format(
-          'ALTER TABLE %I ALTER COLUMN %I TYPE TIMESTAMPTZ USING %I AT TIME ZONE ''UTC''',
+          'ALTER TABLE %I.%I ALTER COLUMN %I TYPE TIMESTAMPTZ USING %I AT TIME ZONE ''UTC''',
+          pg_catalog.current_schema(),
           target.table_name,
           target.column_name,
           target.column_name
         );
       END LOOP;
-      IF to_regprocedure('${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY}') IS NOT NULL THEN
-        DROP FUNCTION IF EXISTS ${LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY};
+      IF ${postgresChangeFeedRoutine(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)} IS NOT NULL THEN
+        EXECUTE 'DROP FUNCTION IF EXISTS ' || ${postgresChangeFeedRoutineName(LEGACY_POSTGRES_CHANGE_FEED_APPEND_FUNCTION_IDENTITY)};
         EXECUTE $smrt_change_feed_ddl$
 ${CREATE_POSTGRES_CHANGE_FEED_APPEND_FUNCTION.trim()}
 $smrt_change_feed_ddl$;

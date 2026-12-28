@@ -111,6 +111,12 @@ export interface TrackedPromptCall {
   tier?: InferenceTierRequest;
   latency?: InferenceLatency;
   minimumTier?: InferenceTier;
+  /** Optional project selector forwarded to track-aware resolvers (#6565). */
+  projectId?: string | null;
+  /** Optional persona selector forwarded to track-aware resolvers (#6565). */
+  personaId?: string | null;
+  /** Optional operation selector forwarded to track-aware resolvers (#6565). */
+  operation?: string;
   /** Merged under the call's own tags. */
   usageTags?: Record<string, string>;
 }
@@ -242,6 +248,32 @@ function prepareBinding(options: TrackedAiClientOptions): BoundAi | undefined {
   };
 }
 
+const RESERVED_USAGE_TAG_KEYS = new Set([
+  'promptKey',
+  'templateHash',
+  'tierRequested',
+  'tierResolved',
+  'source',
+  'runId',
+]);
+
+function stripReservedUsageTags(
+  tags: Record<string, string> | undefined,
+): Record<string, string> {
+  if (!tags || typeof tags !== 'object') return {};
+  const cleaned: Record<string, string> = {};
+  for (const [key, value] of Object.entries(tags)) {
+    if (
+      key !== '' &&
+      !RESERVED_USAGE_TAG_KEYS.has(key) &&
+      typeof value === 'string'
+    ) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
 /**
  * The runtime that builds the tracked client. It is a helper, not a model: a
  * class expression, because the manifest scanner registers every class
@@ -295,25 +327,84 @@ const TrackedAiHost = class extends SmrtClass {
     return this.aiRunStore();
   }
 
-  async tracked(prompt: TrackedPromptCall): Promise<AIClient> {
+  async tracked(prompt: TrackedPromptCall): Promise<{
+    client: AIClient;
+    targetTags: Record<string, string>;
+    identityTags: Record<string, string>;
+  }> {
     if (this.binding) {
       const { client, target, secrets } = this.binding;
-      return this.boundAiRunClient(
-        client,
-        target,
-        this.transcript,
-        () => secrets,
-      );
+      return {
+        client: this.boundAiRunClient(
+          client,
+          target,
+          this.transcript,
+          () => secrets,
+        ),
+        targetTags: {},
+        identityTags: target.source ? { source: target.source } : {},
+      };
     }
-    const client = await this.getAiClient(prompt.tier, {
+    const selectorFields = {
+      ...(prompt.projectId !== undefined
+        ? { projectId: prompt.projectId }
+        : {}),
+      ...(prompt.personaId !== undefined
+        ? { personaId: prompt.personaId }
+        : {}),
+      ...(prompt.operation ? { operation: prompt.operation } : {}),
+    };
+    let tier = prompt.tier;
+    if (tier === undefined) {
+      const modeState = await this.resolveInferenceModeState({
+        ...selectorFields,
+        promptKey: prompt.promptKey,
+      });
+      if (!modeState || modeState.unavailable) {
+        const client = await this.getAiClient(undefined, {
+          runTracking: true,
+          promptKey: prompt.promptKey,
+          ...selectorFields,
+          modeState: modeState ?? null,
+        });
+        return {
+          client:
+            this.transcript === undefined
+              ? client
+              : this.transcriptClient(client, this.transcript),
+          targetTags: {},
+          identityTags: {},
+        };
+      }
+      tier = 'auto';
+    }
+    const resolution = await this.resolveInferenceTier({
+      tier,
+      promptKey: prompt.promptKey,
+      ...selectorFields,
+      ...(prompt.latency ? { latency: prompt.latency } : {}),
+    });
+    const client = await this.getAiClient(tier, {
       runTracking: true,
       promptKey: prompt.promptKey,
+      ...selectorFields,
       ...(prompt.latency ? { latency: prompt.latency } : {}),
       ...(prompt.minimumTier ? { minimumTier: prompt.minimumTier } : {}),
+      resolution,
     });
-    return this.transcript === undefined
-      ? client
-      : this.transcriptClient(client, this.transcript);
+    const source = resolution.target?.source;
+    return {
+      client:
+        this.transcript === undefined
+          ? client
+          : this.transcriptClient(client, this.transcript),
+      targetTags: stripReservedUsageTags(resolution.target?.usageTags),
+      identityTags: {
+        tierRequested: tier,
+        tierResolved: resolution.tierResolved,
+        ...(isInferenceTargetSource(source) ? { source } : {}),
+      },
+    };
   }
 };
 type TrackedAiHost = InstanceType<typeof TrackedAiHost>;
@@ -434,11 +525,20 @@ export function createTrackedAiClient(
           ? await inScope(callOptions.runContext)
           : undefined;
       await initialized();
-      const inner = await host.tracked(call);
-      const tags: Record<string, string> = {
-        ...(call.usageTags ?? {}),
-        promptKey: call.promptKey,
+      const {
+        client: inner,
+        targetTags,
+        identityTags,
+      } = await host.tracked(call);
+      const baseTags: Record<string, string> = {
+        ...targetTags,
+        ...stripReservedUsageTags(call.usageTags),
+      };
+      const protectedTags: Record<string, string> = {
         ...(call.templateHash ? { templateHash: call.templateHash } : {}),
+        ...identityTags,
+        // The prompt's key is not the call's to change.
+        promptKey: call.promptKey,
       };
       return new Proxy(inner as object, {
         get(target, property, receiver) {
@@ -502,15 +602,11 @@ export function createTrackedAiClient(
               {
                 ...forwarded,
                 usageTags: {
-                  ...tags,
-                  ...((forwarded.usageTags as
-                    | Record<string, string>
-                    | undefined) ?? {}),
-                  // The prompt's key is not the call's to change.
-                  promptKey: call.promptKey,
-                  ...(binding?.target.source
-                    ? { source: binding.target.source }
-                    : {}),
+                  ...baseTags,
+                  ...stripReservedUsageTags(
+                    forwarded.usageTags as Record<string, string> | undefined,
+                  ),
+                  ...protectedTags,
                 },
                 ...(context ? { runContext: context } : {}),
               },

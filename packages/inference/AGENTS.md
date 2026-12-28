@@ -72,6 +72,18 @@ row, `inference` config, configured client. Keys are stored once, in
 `inferenceProviderConfigFromKey(record, { model })` and writes it through
 the user resolver's `write(level, config)`; never a second secret type.
 
+Multi-track learning selectors (#6565, `src/track-resolver.ts`, exported from
+`./resolver` and `./server`; browser-safe structural contracts `src/track-types.ts`
+on `.`): `createTrackInferenceResolver({ lookup, fallback? })` consumes an
+injected `TrackBindingLookup` (zero dependency on `@happyvertical/smrter`),
+ranks matching `'generation'` track bindings deterministically by constrained
+dimension count and precedence over `(tenantId, projectId, personaId,
+operation, className, promptKey, tier)` (`TrackBindingAmbiguityError` /
+`INFERENCE_TRACK_AMBIGUOUS` on equal-specificity collisions), honors `mode:
+'off'` and user/tenant stored layers, enforces ambient cross-tenant isolation,
+and stamps `target.usageTags` with `{ learningTrackKey, learningBindingRevision,
+...(projectId ? { projectId } : {}) }`.
+
 ## Hosted inference (#4759, #4760)
 
 `./node` provisions per-user gateway keys through `ai.admin` of the

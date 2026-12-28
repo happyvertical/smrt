@@ -77,14 +77,23 @@ for (const dialect of ['sqlite', 'duckdb', 'postgres'] as const) {
           { memberId: member.id as string },
           '2026-02-01',
         );
-      const before = query.mock.calls.length;
-      await read();
-      const baseline = query.mock.calls.length - before;
-      expect(baseline).toBeGreaterThan(0);
-      for (let i = 0; i < 40; i++)
-        await register.enroll({ ...input, displayName: `Unrelated ${i}` });
       const tx = vi.spyOn(db, 'transaction');
       try {
+        const before = query.mock.calls.length;
+        await read();
+        const cold = query.mock.calls.length - before;
+        const warmed = query.mock.calls.length;
+        await read();
+        const baseline = query.mock.calls.length - warmed;
+        expect(baseline).toBeGreaterThan(0);
+        // A fresh PostgreSQL handle can verify the two tables on its first read.
+        expect(cold).toBeLessThanOrEqual(
+          baseline + (dialect === 'postgres' ? 2 : 0),
+        );
+        expect(tx).not.toHaveBeenCalled();
+        for (let i = 0; i < 40; i++)
+          await register.enroll({ ...input, displayName: `Unrelated ${i}` });
+        tx.mockClear();
         const start = query.mock.calls.length;
         expect(await read()).toMatchObject({ eligible: true });
         expect(query.mock.calls.length - start).toBe(baseline);

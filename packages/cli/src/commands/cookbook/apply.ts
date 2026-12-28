@@ -40,6 +40,8 @@ const PINNED_SECTIONS = [
 ] as const;
 
 const SMRT_PACKAGE_PREFIX = '@happyvertical/smrt-';
+const isSmrtPackageName = (name: string): boolean =>
+  name.startsWith(SMRT_PACKAGE_PREFIX) || name === '@happyvertical/smrter';
 
 /** Lockfiles a template may ship; they resolve the template's own pins. */
 const LOCKFILES = [
@@ -212,7 +214,7 @@ export function pinSmrtDependencies(
     if (!deps || typeof deps !== 'object') continue;
     const pinned: Record<string, unknown> = { ...deps };
     for (const [name, spec] of Object.entries(deps)) {
-      if (!name.startsWith(SMRT_PACKAGE_PREFIX)) continue;
+      if (!isSmrtPackageName(name)) continue;
       if (typeof spec !== 'string' || /[:/]/.test(spec)) continue;
       if (spec === version) continue;
       pinned[name] = version;

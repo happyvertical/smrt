@@ -890,9 +890,12 @@ the table is a dependent too. The table's own indexes, constraints, triggers
 and policies go with it. Retired tables that reference each other drop in one
 run, the referencing table first; a cycle among them is a stop.
 
-**Schema.** On PostgreSQL every read, the count, the lock and the `DROP` name
-the `public` schema (`RETIRE_POSTGRES_SCHEMA`), the one the differ reads live
-tables from, whatever the `search_path`. smrt supports only `public`.
+**Schema.** On PostgreSQL the differ looks for application tables in the active
+schema. Implicit retirement remains limited to an app in `public`
+(`RETIRE_POSTGRES_SCHEMA`), and its reads, locks and drops use that explicit
+schema. A live retired-name table in another active schema stops the migrate
+with `table.retire-unsupported`. An identically named table later on
+`search_path` is outside the app and is left alone.
 
 **Table-limited runs.** A run limited to named tables (`tables`: lazy
 activation, the run-time model editor, `requireComplete`) neither plans nor
@@ -910,7 +913,7 @@ time: `generateDDLFromColumns` (registry/schema-builder.ts) and
 
 **Run-time lists.** The app model editor journals every list in
 `_smrt_app_model_changes`; a whole-schema migrate in any process reads it
-(`public` on PostgreSQL, like every other read) and counts each list's table,
+(in the active schema, `public` for implicit PostgreSQL retirements) and counts each list's table,
 its snake-cased plural, as declared. `createAppModelEditor` therefore refuses a
 custom `store` that does not append through a store `createAppModelHistory`
 made (`MODEL_HISTORY_JOURNAL_REQUIRED`); a wrapper that delegates to one is
