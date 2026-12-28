@@ -22,6 +22,7 @@ import {
 import type { CustomActionMetadata, ToolEffect } from './custom-action.js';
 import type { MCPGeneratorHost, MCPGeneratorImpl } from './mcp-impl.js';
 import type { McpToolTarget } from './mcp-tool-name.js';
+import { operationPermissionOf } from './request-principal.js';
 import {
   assertMcpJsonSchemaSafety,
   resolveToolSemantics,
@@ -33,6 +34,7 @@ export {
   assertMcpJsonSchemaSafety,
   type McpGetSerializer,
   type McpGetSerializerReference,
+  operationPermissionOf,
   resolveMcpGetSerializer,
   type ToolJsonSchema,
 };

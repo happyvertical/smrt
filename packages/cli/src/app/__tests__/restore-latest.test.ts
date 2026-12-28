@@ -379,6 +379,17 @@ describe('smrt app restore-latest', () => {
       "UPDATE tenants SET status = 'suspended'",
       false,
     ],
+    [
+      'is a viewer in a group of owners',
+      `${DEMOTE};
+       INSERT INTO groups (id, slug, context, name, tenant_id)
+         SELECT 'g', 'g', '', 'g', id FROM tenants;
+       INSERT INTO group_members (id, slug, context, group_id, user_id)
+         SELECT 'gm', 'gm', '', 'g', id FROM users;
+       INSERT INTO group_roles (id, slug, context, group_id, role_id)
+         SELECT 'gr', 'gr', '', 'g', id FROM roles WHERE slug = 'owner'`,
+      true,
+    ],
     ['is a viewer who was given it', `${DEMOTE}; ${override('grant')}`, true],
   ])('a restore does not give back the app token of a person who %s here now', async (_name, change, owns) => {
     const h = await harness();

@@ -16,7 +16,6 @@ import {
   invalidateCollectionCache,
   isEmbeddedDatabase,
   ObjectRegistry,
-  operationPermissionOf,
   planRuntimeModelDDL,
   registerRuntimeModel,
   resolveDbCacheKey,
@@ -1678,15 +1677,19 @@ export class AppRuntime {
 
   /**
    * The permission slugs the running operation's caller acts with in core:
-   * its own, and what they amount to there.
+   * its own, and what they amount to there. `permissionOf` is core's
+   * `operationPermissionOf`, from the generator the caller has loaded.
    */
-  private callerSlugs(p: EnginePrincipal): string[] {
+  private callerSlugs(
+    p: EnginePrincipal,
+    permissionOf: (model: string, action: string) => string,
+  ): string[] {
     const slugs =
       p.kind === 'system' ? appPermissionSlugs(this.def) : p.permissions;
     return [
       ...slugs,
       ...coreSlugs(this.def, slugs, (model, action) =>
-        operationPermissionOf(this.qualified(model), action),
+        permissionOf(this.qualified(model), action),
       ),
     ];
   }
@@ -1695,14 +1698,14 @@ export class AppRuntime {
   private async mcp(db: Handle = this.db) {
     const p = currentOpPrincipal();
     // Loaded on first use: a worker that never serves MCP never loads it.
-    const { MCPGenerator } = await import(
+    const { MCPGenerator, operationPermissionOf } = await import(
       '@happyvertical/smrt-core/generators/mcp'
     );
     return new MCPGenerator({ name: 'app', version: String(this.version) }, {
       db,
       tenantId: p.tenantId,
       user: { id: p.userId ?? SYSTEM_USER, roles: [] },
-      permissions: this.callerSlugs(p),
+      permissions: this.callerSlugs(p, operationPermissionOf),
     } as any);
   }
 
@@ -1867,7 +1870,7 @@ export class AppRuntime {
           if (refused) return refused;
         }
         // Loaded on first use: a worker that never serves REST never loads it.
-        const { APIGenerator } = await import(
+        const { APIGenerator, operationPermissionOf } = await import(
           '@happyvertical/smrt-core/generators/rest'
         );
         const api = new APIGenerator(
@@ -1891,7 +1894,7 @@ export class AppRuntime {
               allowCrossTenant: false,
               authenticated: caller.authenticated,
               ...(caller.userId ? { userId: caller.userId } : {}),
-              permissions: this.callerSlugs(caller),
+              permissions: this.callerSlugs(caller, operationPermissionOf),
               callerKind: caller.kind,
             }),
           } as any,

@@ -201,12 +201,13 @@ describe('shell assistant permission seeding', () => {
     membership.roleId = member;
     await membership.save();
 
-    // They own the installation still, and may make a key without it.
-    const issue = (scope: string) =>
-      runAs(owner, async () =>
-        local.mcpTokens?.issue({ holder: 'test:pin', scopes: [scope] }),
-      );
-    await expect(issue(INSTALLATION_OWNER_PERMISSION)).resolves.toBeTruthy();
+    // They own the installation still.
+    expect(
+      await local.mcpTokens?.isOwnerSession?.(
+        { userId: owner.id, tenantId: owner.tenantId },
+        { ignoreRequestLimits: true },
+      ),
+    ).toBe(true);
     await expect(mint(local, owner)).rejects.toMatchObject({
       code: 'invalid_scope',
     });

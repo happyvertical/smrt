@@ -21,7 +21,6 @@ export {
   withEmbeddedWriteTransaction,
 } from './embedded-write-queue.js';
 export { ValidationError } from './errors.js';
-export { operationPermissionOf } from './generators/request-principal.js';
 export { defineGuestCreate, guestRowDefaults } from './guest-create.js';
 export { GlobalInterceptors } from './interceptors.js';
 export {

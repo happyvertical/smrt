@@ -483,11 +483,19 @@ describe('leaveOutIssuedAccess', () => {
     const id = `session-${randomBytes(16).toString('hex')}`;
     token(candidate, 'here');
     session(candidate, id);
+    const link = `link-${randomBytes(16).toString('hex')}`;
+    open(candidate, (db) =>
+      db.exec(
+        `INSERT INTO _smrt_local_owner_bootstrap VALUES (1, '${link}', '${FAR}', '${T0}', '${T0}')`,
+      ),
+    );
     expect(readFileSync(file(candidate)).includes(id)).toBe(true);
+    expect(readFileSync(file(candidate)).includes(link)).toBe(true);
     await leaveOutIssuedAccess(file(candidate));
     expect(tokens(candidate)).toEqual([]);
     expect(sessions(candidate)).toEqual([]);
     expect(note(candidate)).toBe('restored');
     expect(readFileSync(file(candidate)).includes(id)).toBe(false);
+    expect(readFileSync(file(candidate)).includes(link)).toBe(false);
   });
 });

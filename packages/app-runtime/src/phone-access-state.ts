@@ -97,13 +97,13 @@ function phonesOf(
  * stays revoked. A live file that cannot be read counts as absent, so a phone
  * is lost rather than let in. Safe to repeat.
  *
- * A phone acts for the person who paired it. With `mayKeep`, only the phones of
- * the people it answers `true` for are kept.
+ * A phone acts for the person who paired it: only the phones of the people
+ * `mayKeep` answers `true` for are kept.
  */
 export function keepOwnPhoneAccess(
   candidateRoot: string,
   liveRoot: string,
-  mayKeep?: (userId: string) => boolean,
+  mayKeep: (userId: string) => boolean,
 ): void {
   const into = join(candidateRoot, DIRECTORY);
   // Not a directory: nothing of this app's could be in it.
@@ -118,7 +118,7 @@ export function keepOwnPhoneAccess(
     const own = readRegular(join(from, name));
     let kept = own;
     if (own && name === SETTINGS) kept = turnedOff(own);
-    if (own && name === DEVICES && mayKeep) kept = phonesOf(own, mayKeep);
+    if (own && name === DEVICES) kept = phonesOf(own, mayKeep);
     if (!kept) continue;
     mkdirSync(into, { recursive: true, mode: 0o700 });
     chmodSync(into, 0o700);
