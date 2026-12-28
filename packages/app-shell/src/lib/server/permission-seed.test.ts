@@ -16,6 +16,7 @@ import {
 } from '@happyvertical/smrt-app-runtime/sveltekit';
 import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
+  INSTALLATION_OWNER_PERMISSION,
   MembershipCollection,
   PermissionCollection,
   RoleCollection,
@@ -170,5 +171,52 @@ describe('shell assistant permission seeding', () => {
       code: 'owner_unavailable',
     });
     expect(await runtime.verifyLocalMcpToken(first)).toMatchObject(owner);
+  });
+
+  it('owning the installation never brings assistant.use, whatever role carries it', async () => {
+    const { runtime, local } = await start(directories());
+    const owner = await claim(local);
+    const { db } = local;
+    const before = await mint(local, owner);
+    expect(await runtime.verifyLocalMcpToken(before)).toMatchObject({
+      ...owner,
+      scopes: [ASSISTANT_USE_PERMISSION],
+    });
+
+    // The owner now has a role with installation.owner and no assistant.use.
+    const roles = await RoleCollection.create({ db });
+    const member = (await roles.findSystemRoleBySlug('member'))?.id as string;
+    const permissions = await PermissionCollection.create({ db });
+    const rolePermissions = await RolePermissionCollection.create({ db });
+    const give = async (slug: string) =>
+      rolePermissions.addPermission(
+        member,
+        (await permissions.findBySlug(slug))?.id as string,
+      );
+    await give(INSTALLATION_OWNER_PERMISSION);
+    const memberships = await MembershipCollection.create({ db });
+    const [membership] = await memberships.list({
+      where: { userId: owner.id },
+    });
+    membership.roleId = member;
+    await membership.save();
+
+    // They own the installation still, and may make a key without it.
+    const issue = (scope: string) =>
+      runAs(owner, async () =>
+        local.mcpTokens?.issue({ holder: 'test:pin', scopes: [scope] }),
+      );
+    await expect(issue(INSTALLATION_OWNER_PERMISSION)).resolves.toBeTruthy();
+    await expect(mint(local, owner)).rejects.toMatchObject({
+      code: 'invalid_scope',
+    });
+    // The key made before loses it, and gets it back with the role's own.
+    const now = await runtime.verifyLocalMcpToken(before);
+    expect(now?.scopes ?? []).not.toContain(ASSISTANT_USE_PERMISSION);
+    await give(ASSISTANT_USE_PERMISSION);
+    expect(await runtime.verifyLocalMcpToken(before)).toMatchObject({
+      scopes: [ASSISTANT_USE_PERMISSION],
+    });
+    await expect(mint(local, owner)).resolves.toMatch(/^smrt_mcp_/);
   });
 });
