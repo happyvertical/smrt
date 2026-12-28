@@ -390,6 +390,14 @@ describe('smrt app restore-latest', () => {
          SELECT 'gr', 'gr', '', 'g', id FROM roles WHERE slug = 'owner'`,
       true,
     ],
+    [
+      'was given it over the denial of the whole tenant',
+      `INSERT INTO tenant_permission_overrides
+        (id, slug, context, tenant_id, permission_id, effect)
+        SELECT 't', 't', '', id, ${OWNS}, 'deny' FROM tenants;
+       ${override('grant')}`,
+      true,
+    ],
     ['is a viewer who was given it', `${DEMOTE}; ${override('grant')}`, true],
   ])('a restore does not give back the app token of a person who %s here now', async (_name, change, owns) => {
     const h = await harness();
@@ -409,6 +417,29 @@ describe('smrt app restore-latest', () => {
     expect(result).toMatchObject({ code: 0, stderr: '' });
     expect(marker(laptop)).toBe('then');
     expect((await works(laptop, mine))[0]).toBe(owns);
+  });
+
+  it('a restore does not make a used recovery link work again', async () => {
+    const h = await harness();
+    const { open, issue } = access(h);
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'then');
+    await issue(laptop);
+    const { token } = await open(laptop, (runtime) =>
+      runtime.rotateBootstrapInvitation({ existingOwner: true }),
+    );
+    // The backup has the link while it still works.
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const redeem = () =>
+      open(laptop, async (runtime) =>
+        runtime.signInOwner?.({ recoveryToken: token }),
+      );
+    expect((await redeem())?.sessionToken).toBeTruthy();
+    await expect(redeem()).rejects.toThrow();
+    const result = await h.run(laptop, 'device-laptop', ['--discard-local']);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(marker(laptop)).toBe('then');
+    await expect(redeem()).rejects.toThrow();
   });
 
   it('refuses while another writer holds the local lease (two SQLite writers, smrt#3379)', async () => {
