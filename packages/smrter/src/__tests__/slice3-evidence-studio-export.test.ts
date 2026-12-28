@@ -427,6 +427,7 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
           correction:
             'Extend serialization via transformJSON(), never override toJSON().',
           actorId: 'reviewer-dana',
+          created_at: new Date('2026-12-27T12:05:00.000Z'),
         });
         await fb.save();
       });
@@ -1315,6 +1316,7 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
         tenantId: TENANT_A,
         projectId: PROJECT_ID,
         windowKey: '2026-12-27',
+        now: new Date('2026-12-27T18:00:00.000Z'),
       });
       expect(pass.llmCallsMade).toBe(0);
       expect(pass.log.status).toBe('attention');
@@ -1353,6 +1355,7 @@ describe('Slice 3 (#6564): Curated EvidenceEngine & TrainingStudioExporter', () 
       await triage.runTriagePass({
         tenantId: null,
         windowKey: '2026-12-27',
+        now: new Date('2026-12-27T18:00:00.000Z'),
       });
       const globalCases = await engine.listCases(null, PROJECT_ID, {
         status: 'all',

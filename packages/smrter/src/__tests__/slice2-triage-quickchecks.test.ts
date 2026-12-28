@@ -280,6 +280,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-26',
+      now: new Date('2026-12-26T18:00:00.000Z'),
     });
     expect(w1.issuesFiledCount).toBe(1);
     expect(w1.createdCount).toBe(2); // 1 bug (JOB_TIMEOUT) + 1 model-gap (repair-loop)
@@ -297,6 +298,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-26',
+      now: new Date('2026-12-26T18:30:00.000Z'),
     });
     expect(w1Replay.issuesFiledCount).toBe(0);
     expect(w1Replay.updatedCount).toBe(0);
@@ -353,6 +355,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     expect(w2.issuesFiledCount).toBe(0);
     expect(w2.updatedCount).toBe(2);
@@ -560,6 +563,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId: 'proj-managed-1',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     expect(pass.issuesFiledCount).toBe(1);
     expect(createRequestSpy).toHaveBeenCalledTimes(1);
@@ -670,6 +674,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       mode: 'smrt-internals',
       tenantId: null,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
 
     expect(internalsPass.structuralEnvelopes.length).toBeGreaterThanOrEqual(3);
@@ -754,7 +759,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       });
       await p.save();
 
-      await feedback.create({
+      const fb1 = await feedback.create({
         tenantId: TENANT_A,
         personaId: String(p.id),
         agentClass: '@happyvertical/smrt-agents:Agent',
@@ -762,12 +767,14 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
         source: 'human',
         correlationId: 'call-neg-1',
         correction: 'Always include the exact commit SHA in handoff summaries.',
+        created_at: new Date('2026-12-27T13:15:00.000Z'),
         metadata: JSON.stringify({
           projectId: 'proj-rung23',
           promptKey: FRAMEWORK_REPAIR_PROMPT.key,
         }),
       });
-      await feedback.create({
+      await fb1.save();
+      const fb2 = await feedback.create({
         tenantId: TENANT_A,
         personaId: String(p.id),
         agentClass: '@happyvertical/smrt-agents:Agent',
@@ -775,11 +782,13 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
         source: 'human',
         correlationId: 'call-neg-2',
         comment: 'Missing commit SHA reference.',
+        created_at: new Date('2026-12-27T13:20:00.000Z'),
         metadata: JSON.stringify({
           projectId: 'proj-rung23',
           promptKey: FRAMEWORK_REPAIR_PROMPT.key,
         }),
       });
+      await fb2.save();
       return p;
     });
 
@@ -816,6 +825,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId: 'proj-rung23',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
 
     expect(pass.proposalsCreatedCount).toBe(1);
@@ -981,6 +991,7 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
 
     expect(dailyPass.quickCheckResult?.questions).toHaveLength(3);
@@ -1146,11 +1157,13 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
       tenantId: TENANT_A,
       projectId: sharedProjectSlug,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     const passB = await triage.runTriagePass({
       tenantId: TENANT_B,
       projectId: sharedProjectSlug,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
 
     expect(passA.items).toHaveLength(1);
@@ -1181,5 +1194,95 @@ describe('Slice 2 periodic triage ladder & Quick Checks (#6563)', () => {
         triage.listItems(TENANT_B, { projectId: sharedProjectSlug }),
       ),
     ).rejects.toBeInstanceOf(TenantIsolationError);
+  });
+
+  it('forwards injected service clock across DailyLogService, TriageService, and QuickCheckService across UTC midnight rollovers', async () => {
+    await ProjectQuestionCollection.create({ db });
+    await ProjectGovernanceEventCollection.create({ db });
+    await ProjectQuestionEffectCollection.create({ db });
+    await ProjectWaitingItemCollection.create({ db });
+    const personas = await AgentPersonaCollection.create({ db });
+    const feedback = await FeedbackCollection.create({ db });
+
+    const pinnedClock = () => new Date('2026-12-27T16:30:00.000Z');
+    const quickChecks = await QuickCheckService.create(
+      { db },
+      { maxQuickChecks: 2, now: pinnedClock },
+    );
+    const questionsService = await ProjectQuestionsService.create(
+      { db },
+      { authorize: () => true },
+    );
+    quickChecks.setQuestionsService(questionsService);
+    const triage = await TriageService.create({ db }, { now: pinnedClock });
+    const dailyLogs = await DailyLogService.create(
+      { db },
+      {
+        questionsService,
+        triageService: triage,
+        quickCheckService: quickChecks,
+        now: pinnedClock,
+      },
+    );
+
+    const projectId = 'proj-utc-midnight-clock';
+    await withTenant({ tenantId: TENANT_A }, async () => {
+      const persona = await personas.create({
+        tenantId: TENANT_A,
+        name: 'UTC Midnight Persona',
+        agentClass: '@happyvertical/smrt-agents:Agent',
+        runAsUserId: OWNER_A,
+        instructions: 'Follow deterministic clock bounds.',
+      });
+      await persona.save();
+
+      for (const [idx, iso] of [
+        [1, '2026-12-27T15:10:00.000Z'],
+        [2, '2026-12-27T15:20:00.000Z'],
+      ] as const) {
+        const fb = await feedback.create({
+          tenantId: TENANT_A,
+          personaId: String(persona.id),
+          agentClass: '@happyvertical/smrt-agents:Agent',
+          signalType: 'correction',
+          source: 'human',
+          correlationId: `utc-midnight-fb-${idx}`,
+          correction: `Pin clock across UTC rollover #${idx}`,
+          created_at: new Date(iso),
+          metadata: JSON.stringify({
+            projectId,
+            promptKey: FRAMEWORK_REPAIR_PROMPT.key,
+          }),
+        });
+        await fb.save();
+      }
+    });
+
+    await insertAiUsageRow(db, {
+      id: 'utc-midnight-qc-1',
+      tenantId: TENANT_A,
+      promptKey: FRAMEWORK_REPAIR_PROMPT.key,
+      attempt: 2,
+      tags: { projectId },
+      createdAt: new Date('2026-12-27T15:30:00.000Z'),
+    });
+    // Future-day row after UTC midnight (2026-12-28T00:41Z) must NOT leak into pinned 2026-12-27 pass!
+    await insertAiUsageRow(db, {
+      id: 'utc-midnight-nextday-1',
+      tenantId: TENANT_A,
+      promptKey: FRAMEWORK_REPAIR_PROMPT.key,
+      attempt: 2,
+      tags: { projectId },
+      createdAt: new Date('2026-12-28T00:41:00.000Z'),
+    });
+
+    const result = await dailyLogs.runDailyIntrospectionPass({
+      tenantId: TENANT_A,
+      projectId,
+    });
+    expect(result.log.windowKey).toBe('2026-12-27');
+    expect(result.log.callCount).toBe(1);
+    expect(result.triageResult?.proposalsCreatedCount).toBe(1);
+    expect(result.quickCheckResult?.questions).toHaveLength(1);
   });
 });

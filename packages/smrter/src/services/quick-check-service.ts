@@ -106,6 +106,8 @@ export interface SelectAndAskQuickChecksInput {
   windowKey?: string;
   since?: Date;
   until?: Date;
+  /** Optional clock override for deterministic window bounds and cursor clamping. */
+  now?: Date;
   /** Maximum diverse Quick Checks to open for the window (default `3`, range `1..5`). */
   maxQuickChecks?: number;
   /** Optional owner assigned to the opened `ProjectQuestion`s. */
@@ -127,6 +129,8 @@ export interface RecordQuickCheckAnswerInput {
   selectedOptionId: string;
   actorId?: string;
   contextReferences?: readonly ProjectContextReference[];
+  /** Optional clock override for receipt timestamp determinism. */
+  now?: Date;
 }
 
 export interface RecordQuickCheckAnswerResult {
@@ -142,6 +146,8 @@ export interface QuickCheckServiceOptions {
   maxQuickChecks?: number;
   /** Page size used when draining descending AI run and usage windows (default `1000`). */
   signalPageSize?: number;
+  /** Injectable clock for deterministic window bounds and receipt timestamps. */
+  now?: () => Date;
 }
 
 interface QuickCheckCollections {
@@ -222,6 +228,7 @@ function describeUncertaintyReason(
  */
 export class QuickCheckService {
   private questionsService?: ProjectQuestionsService;
+  private readonly now: () => Date;
 
   private constructor(
     private readonly db: DatabaseInterface,
@@ -229,6 +236,7 @@ export class QuickCheckService {
     private readonly options: QuickCheckServiceOptions,
   ) {
     this.questionsService = options.questionsService;
+    this.now = options.now ?? (() => new Date());
   }
 
   static async create(
@@ -339,9 +347,12 @@ export class QuickCheckService {
     }
     assertTenantReadAllowed(tenantId, 'QuickCheckService');
 
-    const bounds = resolveDailyWindowBounds(input.windowKey);
+    const now = input.now ?? this.now();
+    const bounds = resolveDailyWindowBounds(input.windowKey, now);
     const since = input.since ?? bounds.since;
-    const until = input.until ?? bounds.until;
+    const rawUntil = input.until ?? bounds.until;
+    const until =
+      rawUntil.getTime() <= now.getTime() ? rawUntil : new Date(now.getTime());
     const maxQuickChecks = Math.min(
       Math.max(
         1,
@@ -545,7 +556,7 @@ export class QuickCheckService {
         tenantId,
         scopeKey: QUICK_CHECK_RECEIPT_SCOPE,
         sourceName: questionId,
-        cursorTimestamp: new Date().toISOString(),
+        cursorTimestamp: (input.now ?? this.now()).toISOString(),
         cursorId: claimed.evaluationId,
         processedDelta: 1,
         metadata: {

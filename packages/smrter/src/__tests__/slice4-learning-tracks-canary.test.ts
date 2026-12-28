@@ -1152,6 +1152,7 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       projectId,
       trackKey: 'manual-guard-track',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     expect(underSampled.status).toBe('insufficient-samples');
     expect(underSampled.breached).toBe(false);
@@ -1177,6 +1178,7 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       projectId,
       trackKey: 'manual-guard-track',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:05:00.000Z'),
     });
     expect(manualBreach1.status).toBe('breached-awaiting-approval');
     expect(manualBreach1.action).toBe('question-opened');
@@ -1197,6 +1199,7 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       projectId,
       trackKey: 'manual-guard-track',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:10:00.000Z'),
     });
     expect(manualBreach2.replay).toBe(true);
     expect(manualBreach2.rollbackQuestion?.id).toBe(
@@ -1297,6 +1300,7 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       projectId,
       trackKey: 'auto-revert-track',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:15:00.000Z'),
     });
     expect(autoRolled.status).toBe('breached-auto-rolled-back');
     expect(autoRolled.action).toBe('auto-rolled-back');
@@ -1311,6 +1315,7 @@ describe('Slice 4 (#6565): multi-track LearningTrack selectors, ArtifactVerifier
       projectId,
       trackKey: 'auto-revert-track',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:20:00.000Z'),
     });
     expect(autoReplay.status).toBe('already-rolled-back');
     expect(autoReplay.replay).toBe(true);

@@ -205,6 +205,7 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: TENANT_ID,
       projectId,
       windowKey: '2026-12-26',
+      now: new Date('2026-12-26T18:00:00.000Z'),
       enableAnomalyNarrative: true,
     });
     expect(greenPass1.log.status).toBe('green');
@@ -215,6 +216,7 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: TENANT_ID,
       projectId,
       windowKey: '2026-12-26',
+      now: new Date('2026-12-26T18:30:00.000Z'),
       enableAnomalyNarrative: true,
     });
     expect(greenPass2.created).toBe(false);
@@ -346,12 +348,14 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: TENANT_ID,
       projectId,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     // Replay same window to verify zero duplicate question cards!
     await dailyLogs.runDailyIntrospectionPass({
       tenantId: TENANT_ID,
       projectId,
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:30:00.000Z'),
     });
 
     // Owner gets inline ProjectQuestionCard; observer gets read-only DurableAttentionItem link-out!
@@ -511,6 +515,7 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: null,
       projectId: 'smrt-internals',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:00:00.000Z'),
     });
     expect(pass1.created).toBe(true);
     expect(pass1.log.tenantId).toBeNull();
@@ -519,6 +524,7 @@ describe('Slice 1 joint end-to-end acceptance (#6562)', () => {
       tenantId: null,
       projectId: 'smrt-internals',
       windowKey: '2026-12-27',
+      now: new Date('2026-12-27T18:30:00.000Z'),
     });
     expect(pass2.created).toBe(false);
     expect(pass2.log.id).toBe(pass1.log.id);

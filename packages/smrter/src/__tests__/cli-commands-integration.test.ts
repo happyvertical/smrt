@@ -59,14 +59,14 @@ describe('End-to-end smrt smrter CLI command integration against live smrter ser
     // 1. `smrter logs`
     await cliModule.smrterCommands['smrter logs']?.handler?.(['proj-e2e'], {
       tenant: 'tenant-e2e',
-      window: '2026-12-27',
+      window: '2025-01-15',
       run: true,
       json: true,
       db,
     });
     expect(JSON.parse(lines[0] ?? '{}').logs[0]).toMatchObject({
       projectId: 'proj-e2e',
-      windowKey: '2026-12-27',
+      windowKey: '2025-01-15',
       status: 'green',
     });
 
@@ -78,7 +78,7 @@ describe('End-to-end smrt smrter CLI command integration against live smrter ser
        ) VALUES (
          'e2e-blocked-1', 'openai', 'gpt-4o-mini', 'blocked', 0,
          '@happyvertical/smrt-projects:WorkItem', 'tenant-e2e',
-         $1, '2026-12-27T12:00:00.000Z', 'smrt.e2e.prompt', 1
+         $1, '2025-01-15T12:00:00.000Z', 'smrt.e2e.prompt', 1
        )`,
       JSON.stringify({
         projectId: 'proj-e2e',
@@ -88,7 +88,7 @@ describe('End-to-end smrt smrter CLI command integration against live smrter ser
     lines.length = 0;
     await cliModule.smrterCommands['smrter triage']?.handler?.(['proj-e2e'], {
       tenant: 'tenant-e2e',
-      window: '2026-12-27',
+      window: '2025-01-15',
       run: true,
       json: true,
       db,

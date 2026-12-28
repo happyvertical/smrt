@@ -179,6 +179,8 @@ export interface DailyLogServiceOptions {
   trackedAi?: Omit<TrackedAiClientOptions, 'db' | 'tenantId'>;
   /** Page size used when draining descending AI run and usage signal windows (default `1000`). */
   signalPageSize?: number;
+  /** Injectable clock for deterministic window bounds, cursor clamping, and downstream triage/Quick Check passes. */
+  now?: () => Date;
   /** Hook allowing tests/hosts to simulate or override source reads (e.g., fault injection). */
   readRuns?: (input: {
     tenantId: string | null;
@@ -260,6 +262,7 @@ function hasExplicitQuestionAnswerPermission(
 
 export class DailyLogService {
   private readonly anomalyNarratives = new Map<string, string>();
+  private readonly now: () => Date;
 
   private constructor(
     private readonly db: SmrterDailyLogCollection['db'],
@@ -267,7 +270,9 @@ export class DailyLogService {
     private readonly collections: DailyLogCollections,
     private readonly workingContext: ProjectWorkingContextService,
     private readonly options: DailyLogServiceOptions,
-  ) {}
+  ) {
+    this.now = options.now ?? (() => new Date());
+  }
 
   static async create(
     classOptions: SmrtClassOptions,
@@ -322,7 +327,7 @@ export class DailyLogService {
       throw new TypeError('runDailyIntrospectionPass requires projectId.');
     }
 
-    const now = input.now ?? new Date();
+    const now = input.now ?? this.now();
     const bounds = resolveDailyWindowBounds(input.windowKey, now);
     const since = input.since ?? bounds.since;
     const rawUntil = input.until ?? bounds.until;
@@ -522,7 +527,7 @@ export class DailyLogService {
         code: 'AI_RUNS_READ_FAILED',
         message: error instanceof Error ? error.message : String(error),
         recoverable: true,
-        occurredAt: new Date().toISOString(),
+        occurredAt: now.toISOString(),
       });
     }
 
@@ -627,7 +632,7 @@ export class DailyLogService {
         code: 'AI_USAGE_READ_FAILED',
         message: error instanceof Error ? error.message : String(error),
         recoverable: true,
-        occurredAt: new Date().toISOString(),
+        occurredAt: now.toISOString(),
       });
     }
 
@@ -665,6 +670,7 @@ export class DailyLogService {
           windowKey,
           since,
           until,
+          now,
         });
       for (const qId of quickCheckResult.questionIds) {
         questionIds.add(qId);

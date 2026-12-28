@@ -233,6 +233,8 @@ export interface EvidenceEngineOptions {
   onDirtyDatasetRevisions?: DirtyDatasetRevisionSink;
   /** Page size used when exhaustively sweeping cases, revisions, and tracks on `tombstoneSource()`. */
   tombstonePageSize?: number;
+  /** Injectable clock for deterministic review, split-lock, and tombstone timestamps. */
+  now?: () => Date;
 }
 
 /** Input to {@link EvidenceEngine.nominateCase}. */
@@ -716,11 +718,15 @@ function findIndependentPassingEvaluation(
  * and source-erasure tombstone coordinator (#6564).
  */
 export class EvidenceEngine {
+  private readonly now: () => Date;
+
   private constructor(
     private readonly db: SmrterCuratedCaseCollection['db'],
     private readonly collections: EvidenceCollections,
     private readonly options: EvidenceEngineOptions,
-  ) {}
+  ) {
+    this.now = options.now ?? (() => new Date());
+  }
 
   /** Create an {@link EvidenceEngine} bound to `classOptions.db`. */
   static async create(
@@ -872,7 +878,7 @@ export class EvidenceEngine {
         scopeKey: EVIDENCE_SPLIT_LOCK_SCOPE,
         sourceName: lockKey,
         projectId,
-        cursorTimestamp: new Date().toISOString(),
+        cursorTimestamp: this.now().toISOString(),
         cursorId: lockedSplit,
         processedDelta: 1,
         metadata: {
@@ -1951,7 +1957,7 @@ export class EvidenceEngine {
     const reviewerId =
       principal.id?.trim() || viewer.principalId.trim() || 'reviewer';
     const decision = input.decision ?? 'approve';
-    const reviewedAtRaw = input.reviewedAt ?? new Date().toISOString();
+    const reviewedAtRaw = input.reviewedAt ?? this.now().toISOString();
     let reviewedAt = '';
     try {
       reviewedAt = validateStudioIsoInstant(
@@ -2122,7 +2128,7 @@ export class EvidenceEngine {
     }
 
     const pageSize = input.pageSize ?? this.options.tombstonePageSize;
-    const nowIso = new Date().toISOString();
+    const nowIso = this.now().toISOString();
     const reason =
       input.reason?.trim() || `Source tombstoned: ${sourceType}:${sourceId}`;
 

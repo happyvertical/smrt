@@ -178,6 +178,8 @@ export interface CanaryMonitorOptions {
   trackService?: LearningTrackService;
   /** Optional pre-created `ProjectQuestionsService` for urgent rollback questions. */
   questionsService?: ProjectQuestionsService;
+  /** Injectable clock for deterministic watch-window and alert timestamps. */
+  now?: () => Date;
 }
 
 interface CanaryCollections {
@@ -281,6 +283,7 @@ function detectBreaches(
  */
 export class CanaryMonitor {
   private questionsService?: ProjectQuestionsService;
+  private readonly now: () => Date;
 
   private constructor(
     private readonly db: DatabaseInterface,
@@ -290,6 +293,7 @@ export class CanaryMonitor {
     options: CanaryMonitorOptions,
   ) {
     this.questionsService = options.questionsService;
+    this.now = options.now ?? (() => new Date());
   }
 
   /** Create a {@link CanaryMonitor} bound to `classOptions.db`. */
@@ -337,7 +341,7 @@ export class CanaryMonitor {
     assertOptionalTenantScope(tenantId, 'CanaryMonitor.evaluateCanary');
     const projectId = input.projectId.trim();
     const trackKey = input.trackKey.trim();
-    const now = input.now ?? new Date();
+    const now = input.now ?? this.now();
 
     const track = await this.trackService.getTrack(
       tenantId,

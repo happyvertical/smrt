@@ -419,6 +419,8 @@ export interface InstructionProposalRequest {
   promptKey: string;
   feedback: readonly Feedback[];
   principal: DirectivePrincipal;
+  /** Optional clock override forwarded from `runTriagePass`. */
+  now?: Date;
 }
 
 export interface InstructionProposalResult {
@@ -558,6 +560,8 @@ export interface TriageServiceOptions {
   allowedFrameworkPrompts?: ReadonlySet<string>;
   /** Page size used when draining descending signal windows (default `1000`). */
   signalPageSize?: number;
+  /** Injectable clock for deterministic window bounds, snooze expiry, and cursor clamping. */
+  now?: () => Date;
   /** Source read overrides for deterministic testing / fault injection. */
   readRuns?: (input: {
     tenantId: string | null;
@@ -744,6 +748,7 @@ function hasSubstitutions(tags: Record<string, unknown>): boolean {
  */
 export class TriageService {
   private readonly baseReflectionPrincipal: DirectivePrincipal;
+  private readonly now: () => Date;
 
   private constructor(
     private readonly db: DatabaseInterface,
@@ -757,6 +762,7 @@ export class TriageService {
       createSmrterTriageReflectionPrincipal();
     assertUnprivilegedRung2Principal(principal);
     this.baseReflectionPrincipal = principal;
+    this.now = options.now ?? (() => new Date());
   }
 
   static async create(
@@ -848,7 +854,7 @@ export class TriageService {
    * Execute an incremental watermarked 4-rung triage pass.
    */
   async runTriagePass(input: RunTriagePassInput): Promise<RunTriagePassResult> {
-    const now = input.now ?? new Date();
+    const now = input.now ?? this.now();
     const { mode, tenantId, projectId, scope } = this.resolveScope(input);
     assertOptionalTenantScope(tenantId, 'TriageService.runTriagePass');
     const bounds = resolveDailyWindowBounds(input.windowKey, now);
@@ -1379,6 +1385,7 @@ export class TriageService {
           packageOrClass,
           promptKey,
           bucket: rawBucket,
+          now,
         });
         if (proposed) {
           created.setDestinationRef(proposed.destinationRef);
@@ -2220,6 +2227,7 @@ export class TriageService {
     packageOrClass: string;
     promptKey: string;
     bucket: CandidateBucket;
+    now: Date;
   }): Promise<InstructionProposalResult | null> {
     const principal = this.getReflectionPrincipal(input.tenantId);
     assertUnprivilegedRung2Principal(principal);
@@ -2238,6 +2246,7 @@ export class TriageService {
         promptKey: input.promptKey,
         feedback: feedbackRows,
         principal,
+        now: input.now,
       });
     }
 
