@@ -116,6 +116,11 @@ needs its own `minLength`.
   An application made with 0.80.13 or earlier also needs the `records` function under
   `workbook` in its own `src/lib/server/native-recipes.ts`. Copy it from the
   current stock template; the check fails without it.
+- In the stock template, whether a product is hidden is read from its stock
+  items. A person with `products.read` but not `skus.read` sees every product in
+  the product list, the hidden ones included, and an empty list of hidden
+  products. Add `skus.read` to a role that lists products if hidden ones should
+  stay out of its list.
 - An application on the cookbook template host: `/mcp` answers 403 `not_allowed`
   to a signed-in person who does not have the `owner` role in the workspace they
   use, such as a member. Give those people the application itself, or the
