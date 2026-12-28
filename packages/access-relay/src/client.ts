@@ -7,15 +7,18 @@
 import { Duplex } from 'node:stream';
 import { parseRelayEndpoint } from '@happyvertical/smrt-connection-ticket';
 import { type ClientOptions, WebSocket } from 'ws';
+import { closeWithinOnceHalfClosed, STREAM_CLOSE_MS } from './closing.js';
 import {
   type AccessRelayKey,
   assertRelayUrl,
+  CONTROL_PIECES,
   type DesktopToRelay,
   MAX_CONTROL_MESSAGE_BYTES,
   MAX_STREAM_MESSAGE_BYTES,
   parseRelayMessage,
   RELAY_CLOSE,
   relayPathUrl,
+  STREAM_PIECES,
   signControlChallenge,
 } from './protocol.js';
 
@@ -56,6 +59,13 @@ function socketOptions(
   };
 }
 
+function streamOptions(options: DialOptions): ClientOptions {
+  return {
+    ...socketOptions(options, MAX_STREAM_MESSAGE_BYTES),
+    ...STREAM_PIECES,
+  };
+}
+
 /**
  * The relay has no stream to give: the desktop is unknown, offline, not
  * entitled or busy. The relay does not say which.
@@ -93,11 +103,15 @@ function webSocketDuplex(socket: WebSocket): Duplex {
       done();
     },
     destroy(error, done) {
-      // Closing already, it ends by itself (ws gives up after 30 s).
+      // Closing already, it ends within `STREAM_CLOSE_MS`: by the timer of
+      // `ws`, or by the one of `openStream` if the relay just hung up.
       if (socket.readyState === WebSocket.OPEN) socket.terminate();
       done(error);
     },
   });
+  // The relay's first bytes can fail the stream before anyone else listens;
+  // `openStream` then rejects.
+  stream.on('error', () => {});
   socket.on('message', (data, isBinary) => {
     if (!isBinary)
       stream.destroy(new Error('the relay sent a message that is not binary'));
@@ -110,12 +124,12 @@ function webSocketDuplex(socket: WebSocket): Duplex {
   return stream;
 }
 
-function openStream(
+async function openStream(
   url: string,
   options: ClientOptions,
   signal: AbortSignal | undefined,
 ): Promise<Duplex> {
-  return new Promise((resolve, reject) => {
+  const stream = await new Promise<Duplex>((resolve, reject) => {
     signal?.throwIfAborted();
     const socket = new WebSocket(url, options);
     const abort = () => {
@@ -132,12 +146,20 @@ function openStream(
       fail(new RelayUnavailableError(response.statusCode ?? 0));
       request.destroy();
     });
+    socket.once('upgrade', (response) =>
+      closeWithinOnceHalfClosed(socket, response.socket, STREAM_CLOSE_MS),
+    );
     socket.once('open', () => {
       signal?.removeEventListener('abort', abort);
       socket.off('error', fail);
       resolve(webSocketDuplex(socket));
     });
   });
+  // Bytes that came with the relay's answer were handled before this. Its
+  // events are over, so a caller would never hear that the stream has ended.
+  if (stream.destroyed)
+    throw stream.errored ?? new Error('the stream ended as it opened');
+  return stream;
 }
 
 /**
@@ -153,10 +175,9 @@ export async function dialRelay(
   if (!parsed) throw new TypeError('not a relay endpoint');
   return openStream(
     relayPathUrl(parsed.relayUrl, parsed.desktopId, 'phone'),
-    socketOptions(
+    streamOptions(
       // The relay waits for the desktop before it answers.
       { ...options, timeoutMs: options.timeoutMs ?? 15_000 },
-      MAX_STREAM_MESSAGE_BYTES,
     ),
     options.signal,
   );
@@ -177,7 +198,7 @@ export async function openDesktopStream(
   return openStream(
     relayPathUrl(options.relayUrl, options.desktopId, 'stream'),
     {
-      ...socketOptions(options, MAX_STREAM_MESSAGE_BYTES),
+      ...streamOptions(options),
       headers: { authorization: `Bearer ${options.stream}` },
     },
     options.signal,
@@ -216,7 +237,10 @@ export function openDesktopControl(
   const { relayUrl, key } = options;
   const socket = new WebSocket(
     relayPathUrl(relayUrl, key.desktopId, 'control'),
-    socketOptions(options, MAX_CONTROL_MESSAGE_BYTES),
+    {
+      ...socketOptions(options, MAX_CONTROL_MESSAGE_BYTES),
+      ...CONTROL_PIECES,
+    },
   );
   let state: 'new' | 'challenged' | 'ready' = 'new';
   const send = (message: DesktopToRelay) => {

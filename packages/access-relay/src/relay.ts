@@ -11,6 +11,7 @@ import { randomBytes } from 'node:crypto';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
+import { closeWithinOnceHalfClosed, STREAM_CLOSE_MS } from './closing.js';
 import {
   type AccountLimits,
   ByteBudget,
@@ -22,12 +23,14 @@ import {
 import {
   ACCESS_RELAY_PROTOCOL,
   assertRelayUrl,
+  CONTROL_PIECES,
   MAX_CONTROL_MESSAGE_BYTES,
   MAX_STREAM_MESSAGE_BYTES,
   parseDesktopMessage,
   parseRelayPath,
   RELAY_CLOSE,
   type RelayToDesktop,
+  STREAM_PIECES,
   verifyControlChallenge,
 } from './protocol.js';
 
@@ -122,6 +125,28 @@ interface Stream {
   readonly end: (code: number) => void;
 }
 
+/**
+ * How long a peer has to take a refusal, and a desktop to answer when its
+ * control connection is closed.
+ */
+const FAREWELL_MS = 2_000;
+
+/** End a connection whose request was refused, also if nobody reads that. */
+function expire(socket: Duplex): void {
+  const timer = setTimeout(() => socket.destroy(), FAREWELL_MS);
+  socket.once('close', () => clearTimeout(timer));
+}
+
+/**
+ * What every WebSocket gets from the moment it exists. `ws` closes a
+ * connection after an 'error', and 'close' is what the relay acts on, so the
+ * error itself needs no more than a listener.
+ */
+function prepare(webSocket: WebSocket, socket: Duplex, closeMs: number): void {
+  webSocket.on('error', () => {});
+  closeWithinOnceHalfClosed(webSocket, socket, closeMs);
+}
+
 function refuse(socket: Duplex, status: 404 | 503): void {
   const body = '{"error":"unavailable"}';
   socket.end(
@@ -130,6 +155,7 @@ function refuse(socket: Duplex, status: 404 | 503): void {
       `Content-Length: ${body.length}\r\n\r\n${body}`,
     () => socket.destroy(),
   );
+  expire(socket);
 }
 
 export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
@@ -144,21 +170,40 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
   /** Streams a desktop has yet to pick up, by their one-time token. */
   const pending = new Map<string, Stream>();
   const sockets = new Set<Duplex>();
+  /** Control connections that are open and were never let in. */
   let pendingDesktops = 0;
   let streamCount = 0;
   let closed = false;
 
-  const controlServer = new WebSocketServer({
+  const common = {
     noServer: true,
     clientTracking: false,
     perMessageDeflate: false,
+  };
+  const controlOptions = {
+    ...common,
+    ...CONTROL_PIECES,
     maxPayload: MAX_CONTROL_MESSAGE_BYTES,
-  });
+    // A stream keeps the default of `ws`, which is `STREAM_CLOSE_MS`.
+    // (`@types/ws` does not know this option yet.)
+    closeTimeout: FAREWELL_MS,
+  };
+  const controlServer = new WebSocketServer(controlOptions);
   const streamServer = new WebSocketServer({
-    noServer: true,
-    clientTracking: false,
-    perMessageDeflate: false,
+    ...common,
+    ...STREAM_PIECES,
     maxPayload: MAX_STREAM_MESSAGE_BYTES,
+  });
+  /** Completes the upgrade of a phone whose request `ws` found valid. */
+  const validPhones = new WeakMap<IncomingMessage, () => void>();
+  const phoneServer = new WebSocketServer({
+    ...common,
+    ...STREAM_PIECES,
+    maxPayload: MAX_STREAM_MESSAGE_BYTES,
+    // Called once the request has passed every check, and not otherwise.
+    verifyClient: ({ req }, complete) => {
+      validPhones.set(req, () => complete(true));
+    },
   });
 
   function emit(event: AccessRelayEvent): void {
@@ -260,12 +305,19 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
     let authenticating = false;
     let answered = false;
     let alive = true;
+    let pendingHere = true;
 
     const settle = () => {
       if (answered) return;
       answered = true;
-      pendingDesktops -= 1;
       clearTimeout(handshake);
+    };
+    // A refused connection counts until it has closed, so the limit is one of
+    // open connections.
+    const giveBackPlace = () => {
+      if (!pendingHere) return;
+      pendingHere = false;
+      pendingDesktops -= 1;
     };
     const turnAway = (code: number) => {
       settle();
@@ -288,7 +340,6 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
     }, limits.heartbeatMs);
     let recheck: NodeJS.Timeout | undefined;
 
-    socket.on('error', () => {});
     socket.on('pong', () => {
       alive = true;
     });
@@ -297,6 +348,7 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
       clearInterval(heartbeat);
       clearInterval(recheck);
       if (desktop) removeDesktop(desktop, code);
+      giveBackPlace();
     });
 
     async function authenticate(
@@ -321,6 +373,7 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
       }
       if (!desktop) return turnAway(RELAY_CLOSE.limit);
       settle();
+      giveBackPlace();
       const admitted = desktop;
       recheck = setInterval(
         () => void recheckDesktop(admitted),
@@ -370,9 +423,11 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
   }
 
   /**
-   * A phone asks for a desktop. Its WebSocket is accepted only once the
-   * desktop has picked up, so until then the relay reads and buffers nothing
-   * from it, and every refusal is the same 404.
+   * A phone asks for a desktop. Its request is checked first, the same for
+   * every desktop id: one that is not a WebSocket request gets a 400 and the
+   * desktop never hears of it. The WebSocket is accepted only once the
+   * desktop has picked up, so until then the relay handles nothing the phone
+   * sends, and every other refusal is the same 404.
    */
   function openPhone(
     request: IncomingMessage,
@@ -380,6 +435,16 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
     head: Buffer,
     desktopId: string,
   ): void {
+    let phone: WebSocket | undefined;
+    phoneServer.handleUpgrade(request, socket, head, (upgraded) => {
+      prepare(upgraded, socket, STREAM_CLOSE_MS);
+      phone = upgraded;
+    });
+    const completeUpgrade = validPhones.get(request);
+    if (!completeUpgrade) {
+      expire(socket);
+      return;
+    }
     const desktop = desktops.get(desktopId);
     if (!desktop || !mayOpen(desktop)) {
       refuse(socket, 404);
@@ -428,19 +493,21 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
         stream.join = undefined;
         clearTimeout(dial);
         pending.delete(token);
-        let accepted = false;
-        streamServer.handleUpgrade(request, socket, head, (phone) => {
-          accepted = true;
-          pair = { phone, desktop: desktopSocket };
-          forward(phone, desktopSocket, 'phone');
-          forward(desktopSocket, phone, 'desktop');
-          touch();
-        });
-        // Not a WebSocket request after all: ws has answered it.
-        if (!accepted) {
-          desktopSocket.close(RELAY_CLOSE.normal);
+        // From here on its WebSocket says when the phone has gone.
+        socket.off('end', hungUp);
+        socket.off('close', hungUp);
+        completeUpgrade();
+        if (!phone) {
+          // It left in this very moment, and ws has destroyed its socket. The
+          // desktop has nobody to talk to, so nothing it sent is read.
+          desktopSocket.terminate();
           stream.end(RELAY_CLOSE.normal);
+          return;
         }
+        pair = { phone, desktop: desktopSocket };
+        forward(phone, desktopSocket, 'phone');
+        forward(desktopSocket, phone, 'desktop');
+        touch();
       },
     };
 
@@ -468,7 +535,6 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
         waiting -= 1;
         if (waiting === 0) from.resume();
       };
-      from.on('error', () => {});
       from.once('close', () => stream.end(RELAY_CLOSE.normal));
       from.on('message', (data: RawData, isBinary) => {
         if (ended) return;
@@ -497,7 +563,10 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
     streamCount += 1;
     desktop.streams.add(stream);
     pending.set(token, stream);
-    socket.once('close', () => stream.end(RELAY_CLOSE.normal));
+    const hungUp = () => stream.end(RELAY_CLOSE.normal);
+    socket.once('close', hungUp);
+    // Only its half of the connection is closed, which there is no use for.
+    socket.once('end', hungUp);
     desktop.socket.send(
       JSON.stringify({ type: 'open', stream: token } satisfies RelayToDesktop),
     );
@@ -518,15 +587,40 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
       refuse(socket, 404);
       return;
     }
-    streamServer.handleUpgrade(request, socket, head, (desktopSocket) => {
-      if (stream.join) stream.join(desktopSocket);
-      else desktopSocket.close(RELAY_CLOSE.normal);
-    });
+    upgrade(
+      streamServer,
+      request,
+      socket,
+      head,
+      STREAM_CLOSE_MS,
+      (desktopSocket) => {
+        if (stream.join) stream.join(desktopSocket);
+        else desktopSocket.terminate();
+      },
+    );
   }
 
   // -------------------------------------------------------------------------
   // HTTP
   // -------------------------------------------------------------------------
+
+  /** Accept a WebSocket now, or close the connection `ws` has refused. */
+  function upgrade(
+    server: WebSocketServer,
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    closeMs: number,
+    onAccepted: (webSocket: WebSocket) => void,
+  ): void {
+    let accepted = false;
+    server.handleUpgrade(request, socket, head, (webSocket) => {
+      accepted = true;
+      prepare(webSocket, socket, closeMs);
+      onAccepted(webSocket);
+    });
+    if (!accepted) expire(socket);
+  }
 
   function handleUpgrade(
     request: IncomingMessage,
@@ -551,7 +645,7 @@ export function createAccessRelay(options: AccessRelayOptions): AccessRelay {
     } else if (pendingDesktops >= limits.maxPendingDesktops) {
       refuse(socket, 503);
     } else {
-      controlServer.handleUpgrade(request, socket, head, (control) =>
+      upgrade(controlServer, request, socket, head, FAREWELL_MS, (control) =>
         acceptControl(control, route.desktopId),
       );
     }
