@@ -15,6 +15,7 @@ export interface ProductData {
   model?: string;
   price?: number;
   inStock?: boolean;
+  stockCounted?: boolean;
   specifications?: Record<string, unknown>;
   tags?: string[];
 }

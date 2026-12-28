@@ -3,6 +3,7 @@ import './__smrt-register__.js';
 
 export type { ProductCodeGuard } from './lib/product-stock-corrections.js';
 export {
+  listStockProducts,
   productStockActivationModelIds,
   productStockCorrectionOperations,
   productStockForms,
@@ -10,4 +11,5 @@ export {
   productStockRecipeSurface,
   productStockSetupOperation,
   resolveStockProduct,
+  type StockProduct,
 } from './lib/product-stock-setup.js';

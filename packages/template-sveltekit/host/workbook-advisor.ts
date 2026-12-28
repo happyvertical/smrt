@@ -36,8 +36,29 @@ export interface WorkbookAdvice {
   mapping?: NativeWorkbookMapping;
 }
 
+/** Everything a workbook needs before its rows can be imported. */
+const stockRequirements = ['commerce.market-stock', 'inventory.stock'];
+const salesRequirements = [...stockRequirements, 'commerce.historical-sales'];
+
+export function importRequirements(
+  catalog: EngineCatalog,
+  matched: { stock: boolean; sales: boolean },
+): string[] {
+  const ids = matched.sales
+    ? salesRequirements
+    : matched.stock
+      ? stockRequirements
+      : [];
+  const available = availableRecipes(catalog);
+  return ids.every((id) => available.has(id))
+    ? closure([...ids, 'products.simple'], available)
+    : [];
+}
+
 type Field = {
   aliases: string[];
+  /** Headings used only when no column has one of the aliases. */
+  otherwise?: string[];
   kind?: 'number' | 'text' | 'date';
 };
 const field = (aliases: string, kind?: Field['kind']): Field => ({
@@ -104,7 +125,27 @@ const rules: Rule[] = [
       product,
       productKey,
       sku,
-      quantity,
+      quantity: {
+        ...quantity,
+        otherwise: [
+          'stock',
+          'in stock',
+          'current stock',
+          'stock level',
+          'stock qty',
+          'stock count',
+          'qty on hand',
+          'on hand qty',
+          'qty in stock',
+          'quantity in stock',
+          'amount in stock',
+          'units in stock',
+          'opening stock',
+          'inventory',
+          'available',
+          'counted',
+        ],
+      },
       unit,
       location,
       effectiveDate: field('effective date|snapshot date|count date', 'date'),
@@ -370,12 +411,16 @@ function matchFields(region: Region, rule: Rule) {
   const matches = new Map<string, Column>();
   const ambiguous = new Map<string, Column[]>();
   for (const [name, spec] of Object.entries(rule.fields)) {
-    const columns = region.columns.filter(
-      (column) =>
-        column.header &&
-        spec.aliases.includes(normalize(column.header)) &&
-        matchesKind(column, spec.kind),
-    );
+    const headed = (aliases: string[]) =>
+      region.columns.filter(
+        (column) =>
+          column.header &&
+          aliases.includes(normalize(column.header)) &&
+          matchesKind(column, spec.kind),
+      );
+    const exact = headed(spec.aliases);
+    const columns =
+      exact.length || !spec.otherwise ? exact : headed(spec.otherwise);
     if (columns.length === 1) matches.set(name, columns[0]);
     else if (columns.length > 1) ambiguous.set(name, columns);
   }
@@ -452,6 +497,71 @@ function sharedIdentifiers(
       },
     );
   });
+}
+
+// Columns that say a table lists orders, bills or work, not things in stock.
+const activity: Field[] = [
+  date,
+  customer,
+  vendor,
+  field(
+    'order|order number|receipt|receipt number|invoice|invoice number|transaction id|transaction number|status|ingredient',
+  ),
+];
+
+/** A plain list of items with a number for each, whatever its sheet is called. */
+function looksLikeStock(region: Region, matched: Map<string, Column>) {
+  return (
+    satisfies([['product', 'productKey', 'sku'], ['quantity']], matched) &&
+    !region.columns.some(
+      ({ header }) =>
+        header &&
+        activity.some(({ aliases }) => aliases.includes(normalize(header))),
+    )
+  );
+}
+
+// Work, repairs and services sold, which the import page can read as past sales.
+const soldItem = field(
+  'product|product name|item|item name|description|job|job name|job description|work|work done|service|service name|repair|repairs|part|part name',
+);
+const charged = field(
+  'price|unit price|sale price|amount|total|total amount|line total|charge|charged|amount charged|total charged|fee|paid|amount paid',
+  'number',
+);
+const datedOn = field(
+  'date|sale date|order date|job date|repair date|service date|date done|completed|date completed|completed on',
+  'date',
+);
+const purchaseNames =
+  /\b(purchases?|procurement|suppliers?|vendors?|expenses?|bills?|budget|payroll)\b/;
+/** Sheets whose dated amounts are something other than a sale. */
+const otherAmounts = [
+  'commerce.purchases',
+  'commerce.vendors',
+  'expenses.tracking',
+  'ledgers.bookkeeping',
+  'timesheets.time-entries',
+];
+
+function looksLikePastSales(region: Region) {
+  const columns = [datedOn, soldItem, charged].map(({ aliases, kind }) =>
+    region.columns.find(
+      (column) =>
+        column.header &&
+        aliases.includes(normalize(column.header)) &&
+        matchesKind(column, kind),
+    ),
+  );
+  const listed = columns.flatMap((column) => column?.header ?? []);
+  // An import also needs a quantity, so one more column has to hold numbers.
+  const counted = region.columns.some(
+    (column) => !columns.includes(column) && matchesKind(column, 'number'),
+  );
+  const bought = region.columns.some(
+    ({ header }) => header && vendor.aliases.includes(normalize(header)),
+  );
+  return listed.length === columns.length && counted && !bought ? listed : null;
 }
 
 /** Remove recipes without all their installed model/dependency requirements. */
@@ -587,6 +697,7 @@ export function adviseWorkbook(
           satisfies(rule.groups, matched);
         if (
           !qualifiedByLink &&
+          !(rule.id === 'inventory.stock' && looksLikeStock(region, matched)) &&
           !(title && satisfies(rule.groups, matched)) &&
           !(rule.strong && strongHeading && satisfies(rule.strong, matched))
         ) {
@@ -619,13 +730,9 @@ export function adviseWorkbook(
         selected.add(rule.id);
         const nativeRequirements =
           rule.role === 'sales'
-            ? [
-                'commerce.market-stock',
-                'inventory.stock',
-                'commerce.historical-sales',
-              ]
+            ? salesRequirements
             : rule.role === 'stock'
-              ? ['commerce.market-stock', 'inventory.stock']
+              ? stockRequirements
               : [];
         const nativeAvailable = nativeRequirements.every((id) =>
           available.has(id),
@@ -685,6 +792,30 @@ export function adviseWorkbook(
           ),
           role: nativeAvailable ? (rule.role ?? 'advisory') : 'advisory',
           recipeId: rule.id,
+        });
+      }
+      // Dated work with a price can be matched as past sales by hand, so the
+      // app needs those features even when no column is matched for the owner.
+      const listed = looksLikePastSales(region);
+      if (
+        listed &&
+        !purchaseNames.test(normalize(sheet.name)) &&
+        salesRequirements.every((id) => available.has(id)) &&
+        !evidence.some(
+          (item) =>
+            item.sheet === sheet.name &&
+            item.headerRow === headerRow &&
+            ['commerce.sales', ...otherAmounts].includes(item.recipeId),
+        )
+      ) {
+        for (const id of salesRequirements) selected.add(id);
+        evidence.push({
+          recipeId: 'commerce.historical-sales',
+          sheet: sheet.name,
+          headerRow,
+          headers: listed,
+          reason:
+            'Your workbook lists dated work or items with a price. You can match them as past sales.',
         });
       }
     }

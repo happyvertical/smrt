@@ -12,12 +12,13 @@ import { onMount, tick } from 'svelte';
 import WorkbookDesignerProgress from '../../lib/components/WorkbookDesignerProgress.svelte';
 import { M } from '../../lib/i18n/cookbook.js';
 import WorkbookFields from './workbook-fields.svelte';
+import WorkbookQuestions from './workbook-questions.svelte';
 import type { PageProps } from './$types';
 
 let { data, form }: PageProps = $props();
 const i18n = useI18n();
 const { t } = i18n;
-type Work = 'inspect' | 'preview' | 'buyers' | 'import';
+type Work = 'inspect' | 'preview' | 'buyers' | 'features' | 'import';
 let working = $state<Work | null>(null);
 let mappingForm = $state<HTMLFormElement>();
 let applyForm = $state<HTMLFormElement>();
@@ -30,6 +31,7 @@ const values = $derived(form?.values ?? data.values);
 const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
 const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
 const reviewingSaved = $derived(!data.upload && !data.refreshing && !!data.saved);
+const questions = $derived(form?.review ? form.questions : null);
 const canSave = $derived(!!form?.review && !!form.canSave && !!form.digest);
 const fileName = $derived(data.upload?.filename ?? data.saved?.filename);
 const receipt = $derived(reviewingSaved ? data.saved?.receipt : null);
@@ -187,6 +189,22 @@ const applySaved: SubmitFunction = ({ cancel, formData }) => {
   };
 };
 
+/** Add what the import needs, then check the same rows again. */
+const addFeatures: SubmitFunction = ({ cancel }) => {
+  if (working) return cancel();
+  working = 'features';
+  stopped = false;
+  return async ({ result }) => {
+    if (result.type === 'redirect') await goto(result.location, { invalidateAll: true });
+    else if (result.type === 'error') stopped = true;
+    else await applyAction(result);
+    working = null;
+    await tick();
+    if (result.type === 'redirect' && mappingForm?.matches(':valid')) mappingForm.requestSubmit();
+    else (failure ? problem : reviewCard)?.focus();
+  };
+};
+
 const submitMapping: SubmitFunction = (input) =>
   submit(input.action.search.includes('/buyers') ? 'buyers' : 'preview')(input);
 
@@ -199,7 +217,7 @@ onMount(async () => {
   if (mappingForm?.matches(':valid')) mappingForm.requestSubmit();
 });
 
-function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
+function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers' | 'features') {
   const query = new URLSearchParams(page.url.search);
   for (const key of query.keys()) if (key.startsWith('/')) query.delete(key);
   return '/workbook?' + (query.size ? query + '&' : '') + '/' + name;
@@ -267,6 +285,9 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     {:else if reviewingSaved && data.refreshHref}
       <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
       <Button href={data.refreshHref}>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.reupload_original' : 'cookbook.workbook.refresh'])}</Button>
+    {:else if form?.replayedHref}
+      <p>{t(M['cookbook.workbook.replayed'])}</p>
+      <Button href={form.replayedHref}>{t(M['cookbook.workbook.open_saved_import'])}</Button>
     {:else if canSave}
       <p>{t(M[data.setupComplete ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.finish_saved_setup'])}</p>
       <form method="POST" action={post('save')} use:enhance={data.setupComplete ? importReviewed : submit('import')}>
@@ -276,6 +297,16 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
         <input type="hidden" name="digest" value={form?.digest} />
         <Button type="submit" loading={applying}>{data.setupComplete ? t(M['cookbook.workbook.approve'], { count: importRows }) : t(M['cookbook.workbook.save_review'])}</Button>
       </form>
+    {:else if data.setupComplete && form?.missing?.length}
+      <p>{t(M['cookbook.workbook.missing_features'], { features: form.missing.map(({ label }) => label).join(', ') })}</p>
+      <form method="POST" action={post('features')} use:enhance={addFeatures}>
+        <Button type="submit" loading={working === 'features'}>{t(M['cookbook.workbook.add_features'])}</Button>
+      </form>
+    {:else if data.setupComplete && form?.allowed === false}
+      <p>{t(M['cookbook.workbook.settings_changed'])}</p>
+      <Button href="/operations/review">{t(M['cookbook.workbook.review_settings'])}</Button>
+    {:else if form?.review && form.allowed}
+      <p>{t(M[questions && !form.ready && importRows ? 'cookbook.workbook.answer_first' : 'cookbook.workbook.nothing_left'])}</p>
     {:else}
       <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
       <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
@@ -299,11 +330,46 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   {#if review}
     <div bind:this={reviewCard} tabindex="-1" class="review-card">
     <Card padding="md"><section class="review">
-      <h2>{t(M[data.saved?.applied && reviewingSaved ? 'cookbook.workbook.imported' : 'cookbook.workbook.review'])}</h2>
+      <h2>{t(M[data.saved?.applied && reviewingSaved ? 'cookbook.workbook.imported' : canSave || reviewingSaved ? 'cookbook.workbook.review' : 'cookbook.workbook.review_open'])}</h2>
       <div class="next">
         {#if reviewingSaved && data.saved?.applied}{@render afterImport()}{:else}{@render nextStep()}{/if}
       </div>
       {#if applying}<p role="status" class="working">{importPercent === null ? t(M['cookbook.workbook.importing']) : t(M['cookbook.workbook.still_importing'], { percent: importPercent })}</p>{/if}
+      {#if questions}
+        <form method="POST" action={post('preview')} class="questions" aria-label={t(M['cookbook.workbook.questions'])} use:enhance={submit('preview')}>
+          {#each Object.entries(values) as [name, value] (name)}
+            <input type="hidden" {name} {value} />
+          {/each}
+          {#key form?.digest}<WorkbookQuestions {questions} {day} />{/key}
+          <Button type="submit" variant={canSave ? 'secondary' : 'primary'} loading={working === 'preview'}>{t(M['cookbook.workbook.save_answers'])}</Button>
+        </form>
+      {/if}
+      <ul>
+        <li>{t(M['cookbook.workbook.products_new'], { count: review.newProducts })}{review.newProducts ? ` · ${review.newProductNames.join(', ')}${review.newProducts > review.newProductNames.length ? ' …' : ''}` : ''}</li>
+        {#if review.linkedProducts}<li>{t(M['cookbook.workbook.products_linked'], { count: review.linkedProducts })}</li>{/if}
+      </ul>
+      {#if review.leftOutRows}
+        <details open={!receipt}>
+          <summary>{t(M['cookbook.workbook.left_out'], { count: review.leftOutRows })}</summary>
+          <ul>{#each review.leftOut as rows (JSON.stringify([rows.sheet, rows.reason, rows.from]))}
+            <li>{t(M[rows.from === rows.to ? 'cookbook.workbook.left_out_row' : 'cookbook.workbook.left_out_range'], { sheet: rows.sheet, from: rows.from, to: rows.to })}: {t(M[`cookbook.workbook.left_${rows.reason}`])}{rows.text ? ` (${rows.text})` : ''}</li>
+          {/each}</ul>
+        </details>
+      {/if}
+      {#if review.recountsChanged || review.recountsSame}
+        <h3>{t(M['cookbook.workbook.recounts'], { count: review.recountsChanged })}</h3>
+        <p>{t(M['cookbook.workbook.recounts_help'])}</p>
+        {#if review.recounts.length}<div class="tablewrap"><table aria-label={t(M['cookbook.workbook.recounts'], { count: review.recountsChanged })}>
+          <thead><tr>
+            <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.location'])}</th><th scope="col">{t(M['cookbook.workbook.count_now'])}</th><th scope="col">{t(M['cookbook.workbook.count_new'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th>
+          </tr></thead>
+          <tbody>{#each review.recounts as row (row.row)}
+            <tr><td>{row.row}</td><td>{row.product}</td><td>{row.location}</td><td>{number.format(row.before)}</td><td>{number.format(row.after)}</td><td>{row.unit}</td></tr>
+          {/each}</tbody>
+        </table></div>{/if}
+        {#if review.recountsChanged > review.recounts.length}<p>{t(M['cookbook.workbook.and_more'], { count: review.recountsChanged - review.recounts.length })}</p>{/if}
+        {#if review.recountsSame}<p>{t(M['cookbook.workbook.recounts_same'], { count: review.recountsSame })}</p>{/if}
+      {/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
         {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
@@ -359,6 +425,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             <ul>
               <li>{t(M['cookbook.designer.receipt_products'], {count: receipt.products})}</li>
               <li>{t(M['cookbook.designer.receipt_openings'], {count: receipt.openings})}</li>
+              {#if receipt.corrections}<li>{t(M['cookbook.workbook.receipt_corrections'], {count: receipt.corrections})}</li>{/if}
               <li>{t(M['cookbook.designer.receipt_sales'], {count: receipt.sales, rows: receipt.salesRows})}</li>
             </ul>
             {#if receipt.salesTotals.length}
@@ -417,6 +484,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   .mapping, .review, .upload { display: grid; gap: var(--smrt-spacing-3); justify-items: start; }
   .mapping { justify-items: stretch; }
   .review { min-inline-size: 0; }
+  .questions { display: grid; gap: var(--smrt-spacing-3); justify-items: start; inline-size: 100%; min-inline-size: 0; }
   .review details { max-inline-size: 100%; }
   .receipt { display: grid; gap: var(--smrt-spacing-2); }
   .receipt h4, .receipt ul { margin: 0; }

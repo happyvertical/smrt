@@ -157,3 +157,29 @@ it('stays on designing until the app exists, and never claims an import', async 
     await unmount(component);
   }
 });
+
+it('opens the task list for an empty app and says what one is', async () => {
+  const target = document.createElement('div');
+  const recipes = [
+    { id: 'customers', label: 'Customers', reason: '', selected: false },
+    { id: 'stock', label: 'Stock', reason: '', selected: false, inUse: true, holdsRecords: true },
+    { id: 'tasks', label: 'Tasks', reason: '', selected: false, inUse: true },
+  ];
+  const component = mount(WorkbookDesigner, {
+    target,
+    props: {
+      proposal: { ...proposal, uploadId: null, recipes, evidence: [], mappingHints: [], uncertainties: [] },
+      recipeIds: [], hints: [], pending: false, busy: false, onToggle: vi.fn(), onMapField: vi.fn(),
+    },
+  });
+  try {
+    await tick();
+    expect(target.textContent).toContain('An app with no tasks has no lists');
+    expect(target.querySelector('[data-smrt-part="additional-tasks"]')?.textContent).toContain('Customers');
+    const inUse = [...target.querySelectorAll('[data-smrt-part="proposed-tasks"] li')].map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+    expect(inUse).toEqual([
+      expect.stringMatching(/^Stock.*it has records.*cannot open them/),
+      expect.stringMatching(/^Tasks.*It will leave your menu\.$/),
+    ]);
+  } finally { await unmount(component); }
+});

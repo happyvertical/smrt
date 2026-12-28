@@ -21,6 +21,7 @@ import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
+  type AppInUse,
   type CompositionSource,
   compositionSourceCurrent,
   createCompositionProposal,
@@ -68,6 +69,8 @@ export async function createCookbookOnboarding(options: {
   catalog: EngineCatalog;
   compositionIdentity?: string;
   workbookSource?(actor: Actor, uploadId: string): CompositionSource | null;
+  /** The app as it is, for a review of a setup that was finished before. */
+  appInUse?(actor: Actor): Promise<AppInUse | null>;
   authorize(event: { locals: unknown }): Promise<Actor | null>;
   aiConfigured?(event: RequestEvent): Promise<boolean>;
   workbookRevisionAvailable?(
@@ -400,6 +403,7 @@ export async function createCookbookOnboarding(options: {
             options.compositionIdentity,
             uploadId,
             source,
+            saved.rerunning ? await options.appInUse?.(actor) : null,
           );
           if (!composition) return json({ code: 'invalid_proposal' }, 409);
           Object.assign(next, {
