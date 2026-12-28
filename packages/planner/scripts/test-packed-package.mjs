@@ -15,6 +15,10 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { moduleImports } from '../../../scripts/verify-packed-planner.mjs';
 import { chromeExecutable } from './chrome.mjs';
+import {
+  checkAdapterNode,
+  copyAdapterNodeFixture,
+} from './test-packed-adapter-node.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageJson = JSON.parse(
@@ -388,6 +392,7 @@ async function browserContract(rootSite, site) {
 }
 
 try {
+  copyAdapterNodeFixture(consumer);
   writeFileSync(
     resolve(consumer, 'package.json'),
     `${JSON.stringify(
@@ -397,6 +402,13 @@ try {
         type: 'module',
         dependencies: {
           '@happyvertical/smrt-planner': `file:${tarball}`,
+          '@sveltejs/kit': '3.4.1',
+          svelte: '5.57.1',
+        },
+        devDependencies: {
+          '@sveltejs/adapter-node': '6.0.6',
+          '@sveltejs/vite-plugin-svelte': '7.3.0',
+          vite: '8.3.7',
         },
       },
       null,
@@ -432,6 +444,7 @@ try {
     resolve(consumer, 'verify.mjs'),
     `
       import { existsSync, readFileSync } from 'node:fs';
+      import { appOptions } from './app-options.js';
       import { resolve } from 'node:path';
       import { createHeadlessPlanner } from '@happyvertical/smrt-planner/core';
       import { appFile, materializeApp } from '@happyvertical/smrt-planner/app';
@@ -444,18 +457,7 @@ try {
       if (!result.ok || result.snapshot.recipes.length === 0) throw new Error('headless planner failed');
       if (!existsSync(appFile('index.html'))) throw new Error('packaged app is missing');
       const site = resolve('site');
-      materializeApp({
-        outDir: site,
-        basePath: '/plan',
-        config: {
-          inference: {
-            mode: 'byo',
-            alternatives: ['browser'],
-            credentialPersistence: 'memory',
-            byo: { presets: ['ollama', 'openrouter', 'openai', 'custom'] },
-          },
-        },
-      });
+      materializeApp({ ...appOptions, outDir: site });
       const fallback = readFileSync(resolve(site, '404.html'), 'utf8');
       if (fallback.includes('"/_app/')) throw new Error('fallback has root asset references');
       if (!fallback.includes('"/plan/_app/')) throw new Error('fallback lacks prefixed assets');
@@ -486,6 +488,7 @@ try {
   });
   const rootSite = resolve(consumer, 'node_modules/@happyvertical/smrt-planner/app');
   const site = resolve(consumer, 'site');
+  await checkAdapterNode(consumer, pnpmCli, env, rootSite);
   checkHostedRuntime(rootSite);
   checkHostedRuntime(site);
   await browserContract(rootSite, site);

@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import {
+  copyFileSync,
   existsSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
@@ -20,10 +22,13 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
  * before anything is imported.
  */
 const root = resolve(import.meta.dirname, '..');
+let unpacked = '';
 let out = '';
 
 beforeAll(() => {
-  out = mkdtempSync(join(tmpdir(), 'planner-core-'));
+  unpacked = mkdtempSync(join(tmpdir(), 'planner-core-'));
+  out = join(unpacked, 'dist');
+  copyFileSync(join(root, 'package.json'), join(unpacked, 'package.json'));
   execFileSync(
     'pnpm',
     [
@@ -48,7 +53,7 @@ beforeAll(() => {
   rmSync(linked);
 }, 180_000);
 
-afterAll(() => rmSync(out, { recursive: true, force: true }));
+afterAll(() => rmSync(unpacked, { recursive: true, force: true }));
 
 it('maps ./core and ./app in the package exports', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
@@ -153,8 +158,13 @@ it('runs the headless planner under plain Node', () => {
 
 it('locates the packaged app directory', async () => {
   const mod = await import(pathToFileURL(join(out, 'core', 'app.js')).href);
-  expect(mod.appDir.endsWith('/app/')).toBe(true);
-  expect(mod.appFile('index.html').endsWith('/app/index.html')).toBe(true);
+  const app = join(realpathSync(unpacked), 'app');
+  expect(existsSync(app)).toBe(false);
+  expect(mod.appDir).toBe(app + sep);
+  expect(mod.appFile('index.html')).toBe(join(app, 'index.html'));
+  expect(mod.appFile('asset%20name.js?version=1')).toBe(
+    join(app, 'asset name.js'),
+  );
 });
 
 it('runs the canonical cookbook coding-agent prompt under plain Node', () => {
