@@ -7,7 +7,11 @@
  */
 
 import { TenantUsageMetricCollection } from '@happyvertical/smrt-subscriptions';
-import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
+import {
+  TenantIsolationError,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addBillingMonths,
@@ -28,6 +32,7 @@ import {
   at,
   claimedWindows,
   DAY,
+  flatClaims,
   holdFlatClaim,
   invoicesOf,
   overlappingClaims,
@@ -41,6 +46,7 @@ import {
   NETWORK,
   PROVIDER,
   SITE,
+  SITE2,
   SOLO,
   STRANGER,
 } from './helpers/billing-fixture.js';
@@ -166,6 +172,324 @@ describe('smrt#3116 anchored period close', () => {
         prorateFlatPlans: prorate,
       }),
     );
+
+  const findUnbilled = (
+    input: commerceRoot.FindUnbilledFlatPlanPeriodsInput,
+    runtime = world.provider,
+  ) => runtime.system(() => runtime.findUnbilledFlatPlanPeriods(input));
+
+  it('discovers missed periods oldest first and recovers them by explicit close (#3123)', async () => {
+    const networkStart = at('2030-03-23T09:30:00Z');
+    const soloStart = at('2030-03-05T00:00:00Z');
+    await anchor(NETWORK, networkStart);
+    await anchor(SOLO, soloStart);
+    const site = await updateSubscription(world, SITE, {
+      startedAt: networkStart,
+    });
+    const solo = await updateSubscription(world, SOLO, {
+      startedAt: soloStart,
+    });
+    await updateSubscription(world, SITE2, { startedAt: soloStart });
+    const now = at('2030-05-25T00:00:00Z');
+    const networkInput = {
+      payerTenantId: NETWORK,
+      from: networkStart,
+      now,
+      periodLimit: 1,
+    };
+    const first = await findUnbilled(networkInput);
+    expect(first).toMatchObject({
+      sellerTenantId: PROVIDER,
+      payerTenantId: NETWORK,
+      currency: 'USD',
+      hasBillingAccount: true,
+      periods: [
+        {
+          periodStart: networkStart,
+          periodEnd: at('2030-04-23T09:30:00Z'),
+          state: 'recoverable',
+        },
+      ],
+      nextCursor: { periodStart: at('2030-04-23T09:30:00Z') },
+    });
+    const second = await findUnbilled({
+      ...networkInput,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(second.periods).toEqual([
+      {
+        periodStart: at('2030-04-23T09:30:00Z'),
+        periodEnd: at('2030-05-23T09:30:00Z'),
+        state: 'recoverable',
+      },
+    ]);
+    expect(second.nextCursor).toBeNull();
+    const soloPeriods = await findUnbilled({
+      payerTenantId: SOLO,
+      from: soloStart,
+      now,
+    });
+    expect(
+      soloPeriods.periods.map((period) => [
+        iso(period.periodStart),
+        iso(period.periodEnd),
+      ]),
+    ).toEqual([
+      ['2030-03-05T00:00:00.000Z', '2030-04-05T00:00:00.000Z'],
+      ['2030-04-05T00:00:00.000Z', '2030-05-05T00:00:00.000Z'],
+    ]);
+    expect(
+      await findUnbilled({
+        payerTenantId: SOLO,
+        from: soloStart,
+        now,
+        currency: 'cad',
+      }),
+    ).toMatchObject({
+      currency: 'CAD',
+      periods: [],
+      nextCursor: null,
+    });
+    expect(
+      await findUnbilled(
+        { payerTenantId: NETWORK, from: networkStart, now },
+        world.reseller,
+      ),
+    ).toMatchObject({
+      periods: [],
+    });
+    expect(
+      await findUnbilled({ payerTenantId: SITE2, from: soloStart, now }),
+    ).toMatchObject({
+      periods: [],
+    });
+    expect(
+      await findUnbilled(
+        { payerTenantId: SITE2, from: soloStart, now },
+        world.reseller,
+      ),
+    ).toMatchObject({
+      periods: [{ state: 'recoverable' }, { state: 'recoverable' }],
+    });
+    await expect(
+      world.provider.findUnbilledFlatPlanPeriods(networkInput),
+    ).rejects.toBeInstanceOf(TenantIsolationError);
+    await expect(
+      withTenant({ tenantId: STRANGER }, () =>
+        world.provider.findUnbilledFlatPlanPeriods(networkInput),
+      ),
+    ).rejects.toBeInstanceOf(TenantIsolationError);
+    expect(await world.provider.closes.list()).toEqual([]);
+    expect(await flatClaims(world)).toEqual([]);
+    expect(await invoicesOf(world, NETWORK)).toEqual([]);
+    expect(await invoicesOf(world, SOLO)).toEqual([]);
+    expect(world.stripe.requests).toEqual([]);
+
+    const recovery = [
+      ...first.periods,
+      ...second.periods,
+      ...soloPeriods.periods,
+    ].sort((a, b) => a.periodStart.getTime() - b.periodStart.getTime());
+    for (const { periodStart, periodEnd } of recovery) {
+      const input = { periodStart, periodEnd, now };
+      const close = await world.provider.closePeriod(input);
+      expect(close.groups.map((group) => group.outcome)).toEqual(['completed']);
+      await world.provider.closePeriod(input);
+    }
+    for (const [payerTenantId, subscription] of [
+      [NETWORK, site],
+      [SOLO, solo],
+    ] as const) {
+      const claims = await claimedWindows(world, String(subscription.id));
+      expect(claims.map((claim) => claim[2])).toEqual([2500, 2500]);
+      expect(
+        (await invoicesOf(world, payerTenantId)).map(
+          (invoice) => invoice.subtotal,
+        ),
+      ).toEqual([2500, 2500]);
+      expect(
+        (await findUnbilled({ payerTenantId, from: soloStart, now })).periods,
+      ).toEqual([]);
+    }
+    expect(await overlappingClaims(world)).toEqual([]);
+    expect(world.stripe.invoices.size).toBe(4);
+  });
+
+  it('continues an empty candidate page within the same period (#3123)', async () => {
+    const from = at('2030-03-01');
+    const now = at('2030-04-01');
+    const site = await updateSubscription(world, SITE, { startedAt: from });
+    const solo = await updateSubscription(world, SOLO, { startedAt: from });
+    // Choose the payer whose matching subscription comes later in the scan.
+    const payerTenantId = String(site.id) > String(solo.id) ? NETWORK : SOLO;
+    const input = { payerTenantId, from, now, candidateLimit: 1 };
+    const first = await findUnbilled(input);
+    expect(first.periods).toEqual([]);
+    expect(first.nextCursor).toMatchObject({
+      periodStart: from,
+      periodEnd: now,
+      afterSubscriptionId: expect.any(String),
+    });
+    const periods = [...first.periods];
+    let cursor = first.nextCursor;
+    for (let n = 0; cursor && n < 3; n++) {
+      const page = await findUnbilled({ ...input, cursor });
+      periods.push(...page.periods);
+      cursor = page.nextCursor;
+    }
+    expect(cursor).toBeNull();
+    expect(periods).toEqual([
+      { periodStart: from, periodEnd: now, state: 'recoverable' },
+    ]);
+
+    await expect(
+      findUnbilled({ ...input, candidateLimit: 501 }),
+    ).rejects.toThrow('candidateLimit');
+    await expect(findUnbilled({ ...input, periodLimit: 0 })).rejects.toThrow(
+      'periodLimit',
+    );
+    await anchor(payerTenantId, at('2030-03-20'));
+    await expect(
+      findUnbilled({ ...input, cursor: first.nextCursor ?? undefined }),
+    ).rejects.toThrow('Restart the scan');
+  });
+
+  it('reports a terminal close with uncovered time and ignores nearby close identities (#3123)', async () => {
+    const from = at('2030-01-01');
+    const february = at('2030-02-01');
+    const now = at('2030-03-02');
+    await updateSubscription(world, SITE, { startedAt: from });
+    const firstPeriod = { periodStart: from, periodEnd: february, now };
+    const closed = await world.provider.closePeriod(firstPeriod);
+    const closeId = closed.groups.find(
+      (group) => group.payerTenantId === NETWORK,
+    )?.closeId;
+    expect(closeId).toBeTruthy();
+    const late = await addNetworkSite(world, STRANGER, at('2030-01-20'));
+    const secondPeriod = { periodStart: february, periodEnd: at('2030-03-01') };
+    const otherSellerAccount = await world.reseller.getAccount(SITE);
+    const billingAccountId = String(
+      (await world.provider.getAccount(NETWORK))?.id,
+    );
+    for (const override of [
+      { kind: 'reseller' },
+      { currency: 'CAD' },
+      { periodEnd: at('2030-02-20') },
+      { periodStart: at('2030-02-02') },
+      {
+        payerTenantId: SOLO,
+        billingAccountId: String((await world.provider.getAccount(SOLO))?.id),
+      },
+      {
+        sellerTenantId: SITE,
+        billingAccountId: String(otherSellerAccount?.id),
+      },
+    ]) {
+      await world.provider.closes.create({
+        ...secondPeriod,
+        sellerTenantId: PROVIDER,
+        kind: 'provider',
+        payerTenantId: NETWORK,
+        currency: 'USD',
+        status: 'completed',
+        billingAccountId,
+        ...override,
+      });
+    }
+    expect(
+      (await findUnbilled({ payerTenantId: NETWORK, from, now })).periods,
+    ).toEqual([
+      {
+        periodStart: from,
+        periodEnd: february,
+        state: 'terminal',
+        closeStatus: 'completed',
+        closeId,
+      },
+      { ...secondPeriod, state: 'recoverable' },
+    ]);
+    await world.provider.closePeriod(firstPeriod);
+    expect(await claimedWindows(world, String(late.id))).toEqual([]);
+  });
+
+  it('reports an unfinished close with unclaimed time as retryable (#3123)', async () => {
+    await parkNetwork(world);
+    const from = at('2030-03-01');
+    const now = at('2030-04-02');
+    const period = { periodStart: from, periodEnd: at('2030-04-01') };
+    await updateSubscription(world, SOLO, { startedAt: from });
+    const failure = vi
+      .spyOn(world.provider.sources, 'create')
+      .mockRejectedValueOnce(new Error('claim write failed'));
+    try {
+      await expect(
+        world.provider.closePeriod({ ...period, now }),
+      ).rejects.toThrow('claim write failed');
+    } finally {
+      failure.mockRestore();
+    }
+    const input = { payerTenantId: SOLO, from, now };
+    expect((await findUnbilled(input)).periods).toEqual([
+      {
+        ...period,
+        state: 'retryable',
+        closeStatus: 'collecting',
+        closeId: expect.any(String),
+      },
+    ]);
+    await world.provider.closePeriod({ ...period, now });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    expect(world.stripe.invoices.size).toBe(1);
+  });
+
+  it('skips ineligible subscriptions and flat windows that round to zero (#3123)', async () => {
+    await parkNetwork(world);
+    const from = at('2030-03-01');
+    const now = at('2030-03-02');
+    await anchor(SOLO, now, true);
+    const solo = await updateSubscription(world, SOLO, { startedAt: from });
+    const input = { payerTenantId: SOLO, from, now };
+    expect((await findUnbilled(input)).periods).toEqual([
+      { periodStart: from, periodEnd: now, state: 'recoverable' },
+    ]);
+    await updateSubscription(world, SOLO, { trialEndsAt: now });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    await updateSubscription(world, SOLO, {
+      trialEndsAt: null,
+      status: 'incomplete',
+    });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    await updateSubscription(world, SOLO, {
+      status: 'canceled',
+      canceledAt: from,
+    });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    await updateSubscription(world, SOLO, {
+      status: 'active',
+      canceledAt: null,
+    });
+    await withSystemContext(async () => {
+      const current = await subscriptionOf(world, SOLO);
+      current.stripeSubscriptionId = 'sub_managed';
+      await current.save();
+    });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    await withSystemContext(async () => {
+      const current = await subscriptionOf(world, SOLO);
+      current.stripeSubscriptionId = '';
+      await current.save();
+      await world.plans.update(solo.planId, { billingInterval: 'year' });
+    });
+    expect((await findUnbilled(input)).periods).toEqual([]);
+    await withSystemContext(() =>
+      world.plans.update(solo.planId, {
+        billingInterval: 'month',
+        priceAmount: 1,
+      }),
+    );
+    // A one-day stub uses the full March cycle as its denominator.
+    expect((await findUnbilled(input)).periods).toEqual([]);
+  });
 
   it('closes two payers with different anchors on the same tick, once each', async () => {
     const networkAnchor = at('2030-03-23T09:30:00Z');
@@ -382,6 +706,18 @@ describe('smrt#3116 anchored period close', () => {
     await world.provider.closePeriod({ now: at('2030-03-02T00:00:00Z') });
     // An anchor inside already-billed February.
     await anchor(SOLO, at('2030-02-15T00:00:00Z'));
+    const missed = await findUnbilled({
+      payerTenantId: SOLO,
+      from: at('2030-02-01'),
+      now: at('2030-03-16'),
+    });
+    expect(missed.periods).toEqual([
+      {
+        periodStart: at('2030-02-15'),
+        periodEnd: at('2030-03-15'),
+        state: 'recoverable',
+      },
+    ]);
     await world.provider.closePeriod({ now: at('2030-03-16T00:00:00Z') });
     // Feb 15 → Mar 15 overlaps the billed Feb 15 → Mar 1: only Mar 1 → Mar
     // 15 is billed, 14 of the cycle's 28 days.
