@@ -109,7 +109,7 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
       expect(await count(PaymentCollection)).toBe(1);
       expect(await count(JournalCollection)).toBe(journals);
       expect(await refused(pay(id, 'same', 4000))).toBe(
-        '409 This payment was already recorded with other details.',
+        '409 This payment was already recorded with other details. Reload the page to see it.',
       );
     });
 

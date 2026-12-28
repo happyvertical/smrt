@@ -237,43 +237,26 @@ function isCurrentRecord(
 }
 
 /**
- * Read a record again after a change that was made. When the answer is lost the
- * page keeps showing `known`; when the record is gone, or may no longer be
- * read, it does not.
+ * Read a record. When the answer is lost the page keeps the row it already has
+ * (`known`), if any; when the record is gone, or may no longer be read, it does
+ * not. This never throws, so a change made before it never looks failed.
  */
-async function readAgain(
+async function readRecord(
   from: RecipeScreensSource,
   objectRef: string,
   id: string,
   token: number,
   known: ScreenRecord | undefined,
 ): Promise<void> {
-  try {
-    await readRecord(from, objectRef, id, token, known);
-  } catch {
-    // The change was made, so this is not its failure.
-  }
-}
-
-async function readRecord(
-  from: RecipeScreensSource,
-  objectRef: string,
-  id: string,
-  token: number,
-  known?: ScreenRecord,
-): Promise<void> {
-  let row: ScreenRecord | undefined;
+  let row = known;
   try {
     row = await from.get?.(id);
   } catch (error) {
     const { status } = (error ?? {}) as { status?: number };
-    if (status !== 403 && status !== 404 && status !== 410) row = known;
-    throw error;
-  } finally {
-    if (isCurrentRecord(from, objectRef, id, token)) {
-      detail = { source: from, objectRef, id, row };
-    }
+    if (status === 403 || status === 404 || status === 410) row = undefined;
   }
+  if (isCurrentRecord(from, objectRef, id, token))
+    detail = { source: from, objectRef, id, row };
 }
 
 $effect(() => {
@@ -282,12 +265,11 @@ $effect(() => {
   const from = source;
   const objectRef = definition.objectRef;
   const token = ++fetchToken;
+  // Between the form and the page of one record, a lost answer keeps the row.
+  const known = untrack(() => scopedDetail?.row);
   detail = undefined;
-  if (wanted && id !== null && from.get) {
-    void readRecord(from, objectRef, id, token).catch(() => {
-      // A rejected authoritative read settles without a record.
-    });
-  }
+  if (wanted && id !== null && from.get)
+    void readRecord(from, objectRef, id, token, known);
   return () => {
     ++fetchToken;
   };
@@ -345,7 +327,7 @@ async function update(values: Record<string, unknown>): Promise<void> {
     const token = ++fetchToken;
     // A same-id edit must refresh its own snapshot without affecting a later view.
     if (from.get)
-      await readAgain(from, objectRef, id, token, updated ?? current);
+      await readRecord(from, objectRef, id, token, updated ?? current);
     else detail = { source: from, objectRef, id, row: updated };
     if (!isCurrentRecord(from, objectRef, id, token)) return;
     await refresh();
@@ -362,7 +344,7 @@ async function update(values: Record<string, unknown>): Promise<void> {
 async function reread(): Promise<void> {
   const id = recordId;
   if (id !== null)
-    await readAgain(source, definition.objectRef, id, ++fetchToken, current);
+    await readRecord(source, definition.objectRef, id, ++fetchToken, current);
   await refresh();
 }
 

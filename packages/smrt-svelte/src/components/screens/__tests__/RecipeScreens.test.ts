@@ -1224,13 +1224,15 @@ it('shows a saved edit when the record cannot be read again', async () => {
   const title = await screen.findByLabelText(/Task name/);
   await userEvent.clear(title);
   await userEvent.type(title, 'Edited');
-  vi.mocked(source.get).mockRejectedValueOnce(new Error('offline'));
+  const read = vi.mocked(source.get).mockRejectedValue(new Error('offline'));
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await vi.waitFor(() =>
     expect(navigate).toHaveBeenCalledExactlyOnceWith('view', 't-1'),
   );
+  // Leaving the form reads the record once more, which fails too.
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3));
   expect(
-    screen.getByRole('heading', { level: 1, name: 'Edited' }),
+    await screen.findByRole('heading', { level: 1, name: 'Edited' }),
   ).toBeInTheDocument();
   expect(source.update).toHaveBeenCalledOnce();
 });
