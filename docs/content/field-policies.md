@@ -71,6 +71,10 @@ The seed has a few useful rules:
 - <code>description</code> seeds help text. <code>ui.group</code> and <code>ui.order</code> organize the form.
 - <code>ui.locked: true</code> seeds an organization lock. App or tenant policy can
   subsequently set its effective lock state.
+- <code>ui.hidden: true</code> marks internal bookkeeping. The field starts hidden, and app
+  or tenant policy can show it.
+- In a cookbook app, field hints from an enabled recipe apply under the app's own
+  policy. If two recipes set the same hint, the first enabled one wins.
 - A required field cannot resolve to <code>advanced</code> or <code>hidden</code> unless it has a
   usable default. The resolver forces a required, default-less field back to
   basic as a final safety net.

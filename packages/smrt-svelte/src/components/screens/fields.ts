@@ -18,7 +18,11 @@ import {
 } from '@happyvertical/smrt-core/ui-metadata';
 import { M } from '../../i18n/strings.screens.js';
 import { screenReferenceTarget } from './references.js';
-import { deriveFieldRoles, type FieldRole } from './roles.js';
+import {
+  deriveFieldRoles,
+  type FieldRole,
+  isCalculatedTotal,
+} from './roles.js';
 import type {
   ScreenCollectionDefinition,
   ScreenField,
@@ -37,6 +41,9 @@ const SYSTEM_FIELDS: ReadonlySet<string> = new Set([
   'updatedAt',
   'createdBy',
   'updatedBy',
+  // Shared-table models list the timestamp columns by their stored names.
+  'created_at',
+  'updated_at',
 ]);
 
 /** System timestamps that are informative (read-only) on a record view. */
@@ -176,7 +183,7 @@ export function screenEnumLabel(
   if (!field.enum && !field.enumLabels && !field.enumLabelKeys)
     return fallback(value);
   const member = field.enum
-    ? field.enum.includes(value)
+    ? field.enum.some((choice) => String(choice) === value)
     : (field.enumLabels && Object.hasOwn(field.enumLabels, value)) ||
       (field.enumLabelKeys && Object.hasOwn(field.enumLabelKeys, value));
   if (!member) return value;
@@ -199,8 +206,8 @@ export function screenEnumLabel(
 
 /**
  * Which control renders a field, from its wire type, its `enum`, its widget
- * hint and its roles (`deriveFieldRoles`): a text field with an `enum` is a
- * `select`; an INTEGER field with the `money` role (an explicit role, a
+ * hint and its roles (`deriveFieldRoles`): a text or number field with an
+ * `enum` is a `select`; an INTEGER field with the `money` role (an explicit role, a
  * `format: 'money'` hint, the legacy `ui.widget: 'currency'`, or a money
  * name like `totalAmount`) is `money`. Without `roles`, only the
  * definition's own hints count.
@@ -210,9 +217,12 @@ export function inputKindFor(
   roles?: readonly FieldRole[],
 ): ScreenInputKind {
   const widget = definition.ui?.widget;
+  if (
+    ['text', 'integer', 'decimal'].includes(definition.type) &&
+    definition.enum?.length
+  )
+    return 'select';
   if (definition.type === 'text') {
-    if (Array.isArray(definition.enum) && definition.enum.length > 0)
-      return 'select';
     if (widget === 'textarea') return 'textarea';
     if (widget === 'email') return 'email';
     if (widget === 'url') return 'url';
@@ -292,6 +302,7 @@ function seedBasicSet(candidates: readonly Candidate[]): ReadonlySet<string> {
   const hasMarkers = candidates.some((c) => c.definition.ui?.basic === true);
   const basic = new Set<string>();
   for (const c of candidates) {
+    if (c.definition.ui?.hidden === true) continue;
     if (c.definition.ui?.basic === true) basic.add(c.name);
     else if (c.definition.ui?.basic !== false && !hasMarkers) basic.add(c.name);
   }
@@ -361,11 +372,12 @@ export function deriveScreenFields(
     if (policy && !policyField) return null;
     const tier = policyField
       ? policyField.visibility
-      : seedBasic?.has(c.name)
-        ? 'basic'
-        : 'advanced';
+      : c.definition.ui?.hidden === true
+        ? 'hidden'
+        : seedBasic?.has(c.name)
+          ? 'basic'
+          : 'advanced';
     if (tier === 'hidden') return null;
-    if (mode === 'edit' && c.definition.readonly === true) return null;
     const label =
       typeof policyField?.label === 'string'
         ? policyField.label.trim()
@@ -401,6 +413,14 @@ export function deriveScreenFields(
         : fallback;
     const fieldRoles = roles[c.name] ?? [];
     const kind = inputKindFor(c.definition, fieldRoles);
+    // The server refuses a read-only field, so a form leaves it out. A total
+    // it calculates stays, so nobody looks for where to type it.
+    if (
+      mode === 'edit' &&
+      c.definition.readonly === true &&
+      !isCalculatedTotal({ kind, definition: c.definition, roles: fieldRoles })
+    )
+      return null;
     return {
       name: c.name,
       readOnly:
@@ -423,7 +443,9 @@ export function deriveScreenFields(
       order: policyField?.order ?? c.definition.ui?.order ?? null,
       definition: c.definition,
       roles: fieldRoles,
-      ...(kind === 'select' ? { options: [...(c.definition.enum ?? [])] } : {}),
+      ...(kind === 'select'
+        ? { options: (c.definition.enum ?? []).map(String) }
+        : {}),
     };
   };
 
