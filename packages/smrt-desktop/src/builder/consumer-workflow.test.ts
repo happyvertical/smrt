@@ -164,6 +164,28 @@ describe('consumer app build selection', () => {
 });
 
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
+  it.each([
+    'desktop-consumer-build',
+    'desktop-release',
+  ])('restores verified macOS helpers before importing the certificate in %s', (name) => {
+    const workflow = readFileSync(
+      join(repoRoot, '.github/workflows', name + '.yml'),
+      'utf8',
+    );
+    const start = workflow.indexOf(
+      '- name: Re-verify the bundle and read the product identity',
+    );
+    const end = workflow.indexOf(
+      '- name: Import the signing certificate (macOS)',
+      start,
+    );
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const step = workflow.slice(start, end);
+    expect(step).toContain('--restore-macos-helpers "$UNSIGNED_DIR"');
+    expect(step).toContain('--write-overlay "$OVERLAY_FILE" "$@"');
+  });
+
   it('rejects a legacy feed tool before handing off any signing tools', () => {
     const tools = job('tools');
     const guard = tools.steps.find(

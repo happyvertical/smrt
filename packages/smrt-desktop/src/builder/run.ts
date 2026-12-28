@@ -39,6 +39,7 @@ import {
   BUNDLE_FILES_FILENAME,
   BUNDLE_REPORT_FILENAME,
   type BundleReportV1,
+  PACKAGE_EXECUTABLES,
   parseBundleReport,
 } from '../bundler/report.js';
 import {
@@ -621,6 +622,30 @@ export async function runBuild(
       }
       bundleBytes.set(path, bytes);
     }
+    // This list was hashed with the other resources. A helper must also
+    // match its own verified entry, never a path supplied only by the list.
+    const executables = new Set<string>();
+    const helperList = bundleBytes.get(`resources/${PACKAGE_EXECUTABLES}`);
+    if (helperList) {
+      if (helperList.length > MAX_SMALL || plan.target.includes('windows')) {
+        throw new BuildError('bundle_invalid', { stage: current });
+      }
+      for (const line of decode(helperList).split('\n')) {
+        if (!line) continue;
+        const match = SHA256_LINE.exec(line);
+        const path = match?.[2];
+        if (
+          !match ||
+          !path?.startsWith('resources/app/node_modules/') ||
+          path.includes('\\') ||
+          listed.get(path) !== match[1] ||
+          executables.has(path)
+        ) {
+          throw new BuildError('bundle_invalid', { stage: current });
+        }
+        executables.add(path);
+      }
+    }
     if (
       !listed.has(
         `${sidecarName}-${plan.target}${plan.target.includes('windows') ? '.exe' : ''}`,
@@ -778,7 +803,7 @@ export async function runBuild(
         await fs.writeFile(
           to,
           bytes,
-          path.startsWith('binaries/') ? 0o755 : 0o644,
+          path.startsWith('binaries/') || executables.has(path) ? 0o755 : 0o644,
         );
       } catch {
         throw new BuildError('io_failed', { stage: current });

@@ -19,6 +19,7 @@ export class FakeFs implements BuildFs {
   readonly dirs = new Set<string>(['/']);
   readonly others = new Set<string>();
   readonly writes: string[] = [];
+  readonly modes = new Map<string, number>();
   private counter = 0;
 
   put(path: string, content: string | Uint8Array): void {
@@ -61,9 +62,10 @@ export class FakeFs implements BuildFs {
       dir = join(dir, '..');
     }
   }
-  async writeFile(path: string, data: Uint8Array): Promise<void> {
+  async writeFile(path: string, data: Uint8Array, mode: number): Promise<void> {
     if (this.files.has(path)) throw new Error('exists');
     this.writes.push(path);
+    this.modes.set(path, mode);
     this.put(path, data);
   }
   async mkdtemp(parent: string, prefix: string): Promise<string> {

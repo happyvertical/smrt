@@ -26,6 +26,7 @@ import { BundleError } from './errors.js';
 
 export const BUNDLE_REPORT_FILENAME = 'bundle-report.json';
 export const BUNDLE_FILES_FILENAME = 'bundle-files.sha256';
+export const PACKAGE_EXECUTABLES = 'package-executables.sha256';
 
 export interface SeriesStats {
   readonly runs: number;

@@ -23,6 +23,8 @@
 //                             (built from an allowlist, never copied)
 //   --stage <dir>             with --bundle: copy exactly the verified files
 //                             into <dir>/binaries and <dir>/resources
+//   --restore-macos-helpers <unsigned-dir>  with --bundle: restore verified
+//                             package helper modes before signing the .app
 //   --macos-app <app>         an unsigned macOS .app says why it asks for the
 //                             microphone, and asks for no other device
 //   --write-entitlements <f>  with --macos-app: write the entitlements the app
@@ -37,6 +39,9 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
   lstatSync,
   mkdirSync,
   openSync,
@@ -492,7 +497,8 @@ function checkBundleRoot(bundleDir) {
  * with the committed record rather than with the report's own claim.
  *
  * Returns `{ problems, overlay, verified }`; the last two are set only
- * without problems. `verified` lists the `{ path, sha256 }` of every file.
+ * without problems. `verified` lists each file’s path and SHA-256. Only a
+ * verified package helper additionally carries `executable: true`.
  */
 export function checkBundle(bundleDir, target, files = {}, trust = {}) {
   const loadJson = files.readJson ?? readJson;
@@ -681,9 +687,44 @@ export function checkBundle(bundleDir, target, files = {}, trust = {}) {
   }
 
   if (problems.length > 0) return { problems };
+  // The helper list is itself a verified resource. Never trust the mode
+  // bits of a downloaded artifact or a path supplied only by this list.
+  const helpers = new Set();
+  const manifest = 'resources/package-executables.sha256';
+  if (listed.has(manifest)) {
+    try {
+      const file = join(bundleDir, manifest);
+      if (target.includes('windows') || lstatSync(file).size > MAX_JSON_BYTES)
+        throw new Error();
+      const bytes = readFileSync(file);
+      if (
+        createHash('sha256').update(bytes).digest('hex') !==
+        listed.get(manifest)
+      )
+        throw new Error();
+      for (const line of bytes.toString('utf8').split('\n')) {
+        if (!line) continue;
+        const match = /^([0-9a-f]{64}) {2}(.+)$/.exec(line);
+        if (
+          !match ||
+          !match[2].startsWith('resources/app/node_modules/') ||
+          listed.get(match[2]) !== match[1] ||
+          helpers.has(match[2])
+        )
+          throw new Error();
+        helpers.add(match[2]);
+      }
+    } catch {
+      return { problems: ['the package executable list is invalid'] };
+    }
+  }
   return {
     problems,
-    verified: [...listed].map(([path, sha256]) => ({ path, sha256 })),
+    verified: [...listed].map(([path, sha256]) => ({
+      path,
+      sha256,
+      ...(helpers.has(path) ? { executable: true } : {}),
+    })),
     overlay: {
       productName: displayName,
       identifier: bundleId,
@@ -708,10 +749,11 @@ export function checkBundle(bundleDir, target, files = {}, trust = {}) {
  * not verified, and nothing that changed since, reaches the build.
  *
  * A workflow artifact does not carry the executable bit, so every file under
- * `binaries/` (the Node sidecar) is staged 0755 and every other file 0644.
+ * `binaries/` (the Node sidecar) and every verified package helper is staged
+ * 0755. Other files are staged 0644.
  */
 export function stageBundle(bundleDir, verified, destDir) {
-  for (const { path, sha256 } of verified) {
+  for (const { path, sha256, executable } of verified) {
     const from = join(bundleDir, ...path.split('/'));
     const stat = lstatSync(from);
     if (!stat.isFile()) throw new Error('not a regular file');
@@ -723,8 +765,37 @@ export function stageBundle(bundleDir, verified, destDir) {
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, bytes, {
       flag: 'wx',
-      mode: path.startsWith('binaries/') ? 0o755 : 0o644,
+      mode: path.startsWith('binaries/') || executable ? 0o755 : 0o644,
     });
+  }
+}
+
+// The second artifact hop also loses modes. Check the copy that will be
+// signed, not just its counterpart in the bundle. Never execute a helper.
+function restoreMacosHelpers(unsignedDir, productName, verified) {
+  const root = realpathSync(unsignedDir);
+  const resources = join(root, productName + '.app', 'Contents', 'Resources');
+  for (const { path, sha256, executable } of verified) {
+    if (!executable) continue;
+    const file = join(resources, path.slice('resources/'.length));
+    if (realpathSync(file) !== file) throw new Error();
+    const fd = openSync(
+      file,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    );
+    try {
+      const stat = fstatSync(fd);
+      if (
+        !stat.isFile() ||
+        stat.nlink !== 1 ||
+        createHash('sha256').update(readFileSync(fd)).digest('hex') !== sha256
+      ) {
+        throw new Error();
+      }
+      fchmodSync(fd, 0o755);
+    } finally {
+      closeSync(fd);
+    }
   }
 }
 
@@ -762,6 +833,9 @@ function parseArgs(argv) {
         break;
       case '--stage':
         options.stage = value();
+        break;
+      case '--restore-macos-helpers':
+        options.restoreMacosHelpers = value();
         break;
       case '--macos-app':
         options.macosApp = value();
@@ -811,6 +885,17 @@ export function main(argv, env, io = {}) {
   if ((options.writeOverlay || options.stage) && !options.bundle) {
     out(
       'release preflight: usage error: --write-overlay and --stage need --bundle\n',
+    );
+    return 2;
+  }
+  if (
+    options.restoreMacosHelpers !== undefined &&
+    (!options.bundle ||
+      !options.target.endsWith('-apple-darwin') ||
+      !options.restoreMacosHelpers)
+  ) {
+    out(
+      'release preflight: usage error: --restore-macos-helpers needs a macOS bundle and unsigned directory\n',
     );
     return 2;
   }
@@ -878,6 +963,20 @@ export function main(argv, env, io = {}) {
       'See "Release pipeline" in packages/smrt-desktop/wrapper/README.md for the owner inputs this needs.\n',
     );
     return 1;
+  }
+  if (options.restoreMacosHelpers) {
+    try {
+      restoreMacosHelpers(
+        options.restoreMacosHelpers,
+        overlay.productName,
+        verified,
+      );
+    } catch {
+      out(
+        'release preflight FAILED: an unsigned macOS package executable could not be verified.\n',
+      );
+      return 1;
+    }
   }
   if (options.writeOverlay) {
     writeFileSync(

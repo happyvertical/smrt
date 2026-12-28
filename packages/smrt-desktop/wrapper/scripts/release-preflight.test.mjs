@@ -9,6 +9,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -92,6 +93,7 @@ function writeBundle(overrides = {}) {
   const files = {
     'binaries/acme-node-aarch64-apple-darwin': NODE_BINARY,
     'resources/sidecar-manifest.json': '{}',
+    ...overrides.extraResources,
   };
   for (const [path, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -763,7 +765,47 @@ describe('parseNodePins', () => {
   });
 });
 
+const helper = 'app/node_modules/tool/bin/runner';
+const helperBytes = '#!/usr/bin/perl\n';
+const helperLine = `${sha(helperBytes)}  resources/${helper}\n`;
+const helperBundle = (line = helperLine) =>
+  writeBundle({
+    extraResources: {
+      ['resources/' + helper]: helperBytes,
+      ['resources/' + helper + '-data']: helperBytes,
+      'resources/package-executables.sha256': line,
+    },
+  });
+
 describe('stageBundle', () => {
+  it('preserves only listed helpers after a mode-stripping artifact transfer', () => {
+    const dir = helperBundle();
+    const { verified } = check(dir);
+    const dest = mkdtempSync(join(tmpdir(), 'stage-'));
+    dirs.push(dest);
+    stageBundle(dir, verified, dest);
+    assert.equal(
+      lstatSync(join(dest, 'resources', helper)).mode & 0o111,
+      0o111,
+    );
+    assert.equal(
+      lstatSync(join(dest, 'resources', helper + '-data')).mode & 0o111,
+      0,
+    );
+  });
+
+  it('refuses helper paths or digests outside the verified package copy', () => {
+    for (const line of [
+      'malformed',
+      helperLine + helperLine,
+      `${sha('other')}  resources/${helper}\n`,
+      `${sha('{}')}  resources/sidecar-manifest.json\n`,
+      `${sha(helperBytes)}  resources/app/node_modules/../bin/helper\n`,
+    ]) {
+      assert.ok(check(helperBundle(line)).problems.length > 0);
+    }
+  });
+
   it('copies exactly the verified files and marks binaries/ executable', () => {
     const dir = writeBundle();
     const { verified } = check(dir);
@@ -866,6 +908,42 @@ const NODE_PIN_PROVENANCE_DATA: NodePinProvenanceTable = {
     );
     return path;
   };
+
+  it('checks the actual unsigned helper by descriptor before restoring its mode', () => {
+    const dir = helperBundle();
+    const unsigned = mkdtempSync(join(tmpdir(), 'unsigned-'));
+    dirs.push(unsigned);
+    const args = [
+      '--bundle',
+      dir,
+      '--target',
+      TARGET,
+      '--node-pins',
+      pinsFile(),
+      '--restore-macos-helpers',
+      unsigned,
+    ];
+    const to = join(unsigned, 'Acme Notes.app', 'Contents/Resources', helper);
+    const untouched = to + '-data';
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(untouched, helperBytes, { mode: 0o644 });
+    assert.equal(run(args).code, 1);
+    writeFileSync(to, 'wrong', { mode: 0o644 });
+    assert.equal(run(args).code, 1);
+    assert.equal(lstatSync(to).mode & 0o111, 0);
+    rmSync(to);
+    symlinkSync(untouched, to);
+    assert.equal(run(args).code, 1);
+    rmSync(to);
+    linkSync(untouched, to);
+    assert.equal(run(args).code, 1);
+    rmSync(to);
+    writeFileSync(to, helperBytes, { mode: 0o644 });
+    assert.equal(run(args).code, 0);
+    assert.equal(lstatSync(to).mode & 0o111, 0o111);
+    assert.equal(lstatSync(untouched).mode & 0o111, 0);
+    assert.equal(run(args).code, 0);
+  });
 
   const macosApp = (infoPlist) => {
     const dir = mkdtempSync(join(tmpdir(), 'macos-app-'));
