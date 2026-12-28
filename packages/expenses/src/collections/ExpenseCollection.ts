@@ -428,6 +428,8 @@ export class ExpenseCollection extends SmrtCollection<Expense> {
    * @param options.lineId - Restrict to one line of the commitment.
    * @throws {ExpenseError} `EXPENSE_COMMITMENT_MISMATCH` when the commitment
    *   (or line) is not visible in the current tenant.
+   * @throws {ExpenseError} `EXPENSE_INVALID` when an amount exceeds the safe
+   *   integer range.
    */
   async commitmentPosition(
     commitmentId: string,
@@ -499,9 +501,18 @@ export class ExpenseCollection extends SmrtCollection<Expense> {
         position.countedExpenseIds.push(row.id);
       }
     }
+    const exactBalance = BigInt(committed) - BigInt(position.drawn);
+    const safeLimit = BigInt(Number.MAX_SAFE_INTEGER);
+    if (exactBalance < -safeLimit || exactBalance > safeLimit) {
+      throw new ExpenseError(
+        'EXPENSE_INVALID',
+        `Balance on commitment ${commitmentId} exceeds the safe range.`,
+      );
+    }
+    const balance = Number(exactBalance);
     position.countedExpenseIds.sort();
-    position.open = Math.max(committed - position.drawn, 0);
-    position.overrun = Math.max(position.drawn - committed, 0);
+    position.open = Math.max(balance, 0);
+    position.overrun = Math.max(-balance, 0);
     return position;
   }
 }

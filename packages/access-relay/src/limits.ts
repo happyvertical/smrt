@@ -26,7 +26,10 @@ export const DEFAULT_ACCOUNT_LIMITS: Readonly<AccountLimits> = Object.freeze({
 export interface RelayLimits {
   /** Open sockets, whoever they belong to. */
   maxSockets: number;
-  /** Desktops that have connected but not finished authenticating. */
+  /**
+   * Desktops that have connected but not finished authenticating, or were
+   * refused and have not closed yet.
+   */
   maxPendingDesktops: number;
   /** Time a desktop has to authenticate, the host's answer included. */
   handshakeTimeoutMs: number;

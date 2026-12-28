@@ -73,8 +73,9 @@ closeBudget -> final
 `committed` uses each commitment's **open** amount so spend that already drew a
 commitment down is not counted twice. Unreviewed expenses are counted as spent
 (conservative for a gate), which can briefly double count one that also draws a
-commitment; review it and the double count disappears. A linked commitment in
-another currency is skipped and listed in `skippedCommitmentIds`.
+commitment; review it and the double count disappears. Commitments in another
+currency or whose position cannot be calculated, such as an open balance outside
+the safe integer range, are skipped and listed in `skippedCommitmentIds`.
 
 Periods: `one_off` (optional `startsOn`/`endsOn`) or `recurring` with an
 `interval` of `day`, `week`, `month`, `quarter` or `year` counted from

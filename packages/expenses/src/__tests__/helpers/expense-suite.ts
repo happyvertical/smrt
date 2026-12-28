@@ -29,7 +29,7 @@ import { Expense } from '../../models/Expense.js';
 import { ExpenseReceipt } from '../../models/ExpenseReceipt.js';
 import {
   DuplicateReceiptError,
-  type ExpenseError,
+  ExpenseError,
   type ExpenseOptions,
 } from '../../types.js';
 import { computeContentSha256 } from '../../validation.js';
@@ -791,6 +791,57 @@ export function defineExpenseSuite(getDb: () => DatabaseInterface): void {
           world.expense({ commitmentId: other.id, commitmentLineId: lineId }),
           'EXPENSE_COMMITMENT_MISMATCH',
         );
+      });
+    });
+
+    describe.each(['contract', 'line'] as const)('%s open balance', (scope) => {
+      it.each([
+        {
+          name: 'preserves the largest safe integer',
+          committed: Number.MAX_SAFE_INTEGER - 1,
+          amount: 1,
+          open: Number.MAX_SAFE_INTEGER,
+        },
+        {
+          name: 'rejects an unsafe derived balance',
+          committed: Number.MAX_SAFE_INTEGER,
+          amount: 2,
+          open: null,
+        },
+      ])('$name after a refund', async ({ committed, amount, open }) => {
+        await world.inTenant(async () => {
+          const commitment = await world.commitment(committed);
+          const [lineId] = commitment.lineIds;
+          const match = {
+            commitmentId: commitment.id,
+            commitmentLineId: lineId,
+          };
+          const source = await world.expense({ ...match, amount });
+          const refund = await world.expense({
+            ...match,
+            amount: -amount,
+            refundOfId: source.id,
+          });
+          await refund.review({ reviewerProfileId: randomUUID() });
+
+          const position = world.expenses.commitmentPosition(
+            commitment.id,
+            scope === 'line' ? { lineId } : {},
+          );
+          if (open === null) {
+            await expect(position).rejects.toBeInstanceOf(ExpenseError);
+            await expectExpenseError(position, 'EXPENSE_INVALID');
+          } else {
+            await expect(position).resolves.toMatchObject({
+              committed,
+              drawn: -amount,
+              open,
+              overrun: 0,
+              countedExpenseIds: [refund.id],
+              excluded: { unreviewed: 1, rejected: 0, duplicate: 0 },
+            });
+          }
+        });
       });
     });
 
