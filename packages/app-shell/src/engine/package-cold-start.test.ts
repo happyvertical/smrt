@@ -103,6 +103,19 @@ describe.skipIf(packed || onPglite)(
         bare.exportUserApp({ dataDir: dir, versions }),
       ).rejects.toThrow(/inventory\.stock|products\.clothing/);
 
+      // A restore checks the database it is about to put in place with
+      // `inspectUserApp`. Told the packages, it finds a definition it can
+      // read. Told none, it does not, and the restore refuses the backup
+      // rather than install a database nothing has checked.
+      const checker = await freshEngine();
+      await expect(
+        checker.inspectUserApp({ dataDir: dir, packages: PACKAGES }),
+      ).resolves.toMatchObject({ integrity: true, recorded: true });
+      const unaware = await freshEngine();
+      await expect(
+        unaware.inspectUserApp({ dataDir: dir }),
+      ).resolves.toMatchObject({ integrity: true, recorded: false });
+
       // And a third restores it without having opened an app first.
       const restorer = await freshEngine();
       const target = tmp('engine-cold-back-');
