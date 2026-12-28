@@ -778,7 +778,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.package.description',
       locale: 'en',
       template:
-        'Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for SMRT',
+        'Cross-channel campaign coordination, immutable performance evidence, budget pacing, and reusable Svelte marketing surfaces for smrt',
       packageName: '@happyvertical/smrt-marketing',
     },
     {
@@ -1836,7 +1836,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'marketing.package.description',
       locale: 'es',
       template:
-        'Coordinación de campañas entre canales, evidencias de rendimiento inmutables, control del ritmo del presupuesto e interfaces Svelte de marketing reutilizables para SMRT',
+        'Coordinación de campañas entre canales, evidencias de rendimiento inmutables, control del ritmo del presupuesto e interfaces Svelte de marketing reutilizables para smrt',
       packageName: '@happyvertical/smrt-marketing',
     },
     {

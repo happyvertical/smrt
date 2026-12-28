@@ -139,9 +139,10 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
         expect(result.action).toBe('merged');
         expect(result.fact.id).toBe(eligible.id);
         expect(disambiguate).toHaveBeenCalledTimes(1);
-        expect(disambiguate.mock.calls[0][1].textRefined).toBe(
-          'eligible public statement',
-        );
+        const [, candidate] = disambiguate.mock.calls[0] as Parameters<
+          FactCollection['_disambiguateWithAI']
+        >;
+        expect(candidate.textRefined).toBe('eligible public statement');
       });
 
       it('keeps legacy NULL separate in both directions, without classifying old metadata', async () => {

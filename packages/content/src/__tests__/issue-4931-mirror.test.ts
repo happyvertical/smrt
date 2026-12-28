@@ -30,7 +30,7 @@ for (const replaced of [false, true]) {
     it('creates the effective class and keeps initialize/slug/save ordering', async () => {
       const lifecycle: string[] = [];
       vi.spyOn(Content.prototype, 'initialize').mockImplementation(
-        async function () {
+        async function (this: Content) {
           lifecycle.push('initialize');
           return this;
         },
@@ -39,7 +39,9 @@ for (const replaced of [false, true]) {
         lifecycle.push('slug');
         return 'bridge-update';
       });
-      vi.spyOn(Content.prototype, 'save').mockImplementation(async function () {
+      vi.spyOn(Content.prototype, 'save').mockImplementation(async function (
+        this: Content,
+      ) {
         lifecycle.push('save');
         return this;
       });

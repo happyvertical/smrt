@@ -2466,7 +2466,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme',
       locale: 'en',
       template:
-        'Provider-free controls and data primitives rendered in the active s-m-r-t theme.',
+        'Provider-free controls and data primitives rendered in the active smrt theme.',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -3784,6 +3784,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.staged_control_review.agent_actor',
+      locale: 'en',
+      template: 'an AI assistant',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.staged_control_review.applied_status',
       locale: 'en',
       template: 'Applied proposed change.',
@@ -3894,7 +3900,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.staged_control_review.provenance',
       locale: 'en',
-      template: 'Proposed by {actor} · staged {date}',
+      template: 'Proposed by {actor} · {date}',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.staged_control_review.provenance_compact',
+      locale: 'en',
+      template: 'Proposed by {actor}',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -6554,7 +6566,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme',
       locale: 'es',
       template:
-        'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de s-m-r-t.',
+        'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de smrt.',
       packageName: '@happyvertical/smrt-ui',
     },
     {
@@ -7875,6 +7887,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.staged_control_review.agent_actor',
+      locale: 'es',
+      template: 'un asistente de IA',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.staged_control_review.applied_status',
       locale: 'es',
       template: 'Cambio propuesto aplicado.',
@@ -7985,7 +8003,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.staged_control_review.provenance',
       locale: 'es',
-      template: 'Propuesto por {actor} · preparado el {date}',
+      template: 'Propuesto por {actor} · {date}',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.staged_control_review.provenance_compact',
+      locale: 'es',
+      template: 'Propuesto por {actor}',
       packageName: '@happyvertical/smrt-ui',
     },
     {

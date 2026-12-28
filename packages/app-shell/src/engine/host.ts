@@ -8,8 +8,8 @@
 // inside app.db. Plain files, no symlinks.
 import { createHash, randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseRuntimeReportSpec,
@@ -75,6 +75,10 @@ import {
   writeMeta,
 } from './db/postgres-copy.ts';
 import { assertSchemaName, isSideSchema } from './db/schema-name.ts';
+import {
+  prepareSqliteDirectory,
+  useWindowsBuiltinSqlite,
+} from './db/sqlite-storage.ts';
 import {
   type AppDefinition,
   builtInFields,
@@ -812,6 +816,10 @@ export class AppHost extends EventEmitter {
         'swapLockTimeoutMs must be a whole number of ms, 1 or more',
         'refused',
       );
+    const windows =
+      (!opts.database || opts.database.kind === 'sqlite') &&
+      useWindowsBuiltinSqlite();
+    if (windows) prepareSqliteDirectory(dataDir, { windows });
     if (opts.autoApprove) {
       const marker = readDraftMarker(dataDir);
       if (!marker || sameDir(marker.liveDir, dataDir))
@@ -820,7 +828,7 @@ export class AppHost extends EventEmitter {
           'refused',
         );
     }
-    mkdirSync(join(dataDir, 'snapshots'), { recursive: true });
+    prepareSqliteDirectory(join(dataDir, 'snapshots'), { windows });
     if (opts.database) assertDatabaseConfig(opts.database);
     let config: DatabaseConfig = opts.database ?? SQLITE;
     // A draft on PostgreSQL lives in a schema of its own, named in its marker:
@@ -3853,8 +3861,10 @@ export class AppHost extends EventEmitter {
           'not_found',
         );
       await this.drainInflight();
-      mkdirSync(dirname(dir), { recursive: true });
-      mkdirSync(dir); // EEXIST: someone else made it first; not ours to remove
+      prepareSqliteDirectory(dir, {
+        exclusive: true, // EEXIST: someone else made it first; not ours to remove
+        windows: this.database.kind === 'sqlite' && useWindowsBuiltinSqlite(),
+      });
       // PostgreSQL: the draft is a schema beside the live one, in the same database.
       const schema = this.onServer
         ? sideSchemaName(schemaOf(this.database), 'd')
@@ -4236,7 +4246,10 @@ export class AppHost extends EventEmitter {
       const key = `${this.dataGeneration}:${numbers.join(',')}:${digest}`;
       if (!this.onServer && this.previewMemo?.key === key)
         return { hit: structuredClone(this.previewMemo.result) };
-      const dir = makeRehearsalDir(this.dataDir);
+      const dir = makeRehearsalDir(
+        this.dataDir,
+        this.database.kind === 'sqlite' && useWindowsBuiltinSqlite(),
+      );
       let place: CopyPlace = { dir };
       try {
         if (this.onServer) {
@@ -4412,7 +4425,10 @@ export class AppHost extends EventEmitter {
       : '';
     const oldVersion = this.version;
     const atomic = this.atomic;
-    const dir = makeRehearsalDir(this.dataDir);
+    const dir = makeRehearsalDir(
+      this.dataDir,
+      this.database.kind === 'sqlite' && useWindowsBuiltinSqlite(),
+    );
     const t0 = performance.now();
     let retired = false;
     let journaled = false;

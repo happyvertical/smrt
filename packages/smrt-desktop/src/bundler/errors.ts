@@ -115,6 +115,8 @@ const OWN_CODES = {
     'A worker bundle file could not be scanned for imports',
   build_step_required:
     'An installed package needs a build step and ships no prebuilt binary',
+  required_native_package_missing:
+    'A required native package has no verified Node addon for this target',
   manifest_round_trip:
     'The written manifests do not round-trip through the contract parsers',
   bundle_changed_while_measuring:
@@ -151,6 +153,7 @@ const OWN_CATEGORY: Record<OwnCodeName, BundleErrorCategory> = {
   worker_bundle_invalid_output: 'verification',
   worker_bundle_unscanned: 'verification',
   build_step_required: 'verification',
+  required_native_package_missing: 'verification',
   manifest_round_trip: 'verification',
   bundle_changed_while_measuring: 'verification',
   measured_process_survived: 'verification',
@@ -190,7 +193,7 @@ export interface BundleErrorDetail {
   readonly stage?: BundleStage;
   /** Static option or schema name, never a value. */
   readonly field?: string;
-  /** Bundle-relative paths or package names; never absolute, never content. */
+  /** Bundle-relative paths, package names or target triples; never absolute or content. */
   readonly subjects?: readonly string[];
   readonly failures?: readonly NativeFailure[];
   /** The report of a bundle that was built but not published (budget). */

@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-projects",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework",
+  "description": "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for smrt framework",
   "type": "module",
   "smrtRawPrimitives": "strict",
   "main": "./dist/index.js",

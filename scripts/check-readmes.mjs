@@ -186,6 +186,7 @@ export async function checkReadmes(root = ROOT) {
       directory: workspace.path,
       relativeDirectory: relative(root, workspace.path).replaceAll('\\', '/'),
       name: manifest.name,
+      description: manifest.description ?? '',
     };
   });
   const readmePath = join(root, 'README.md');
@@ -209,6 +210,11 @@ export async function checkReadmes(root = ROOT) {
     if (!row) fail(`root package catalog is missing ${catalogTarget}`);
     else if (!ALLOWED_STATUSES.has(row[1].trim())) {
       fail(`root package catalog has an invalid status for ${catalogTarget}`);
+    }
+    if (hasObsoleteBrandName(pkg.description)) {
+      fail(
+        `${pkg.relativeDirectory}/package.json description uses obsolete SMRT or s-m-r-t prose; write smrt (brand/README.md)`,
+      );
     }
   }
 

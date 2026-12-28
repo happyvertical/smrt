@@ -320,8 +320,9 @@ export function desktopPageEvidence(html) {
   const rendered = text.join('');
   return {
     ownerControls,
-    // The command is lower case; a product may be called "Generic SMRT App".
-    terminalCommand: /\b(?:pnpm|npm|npx)\s/i.test(rendered) || /\bsmrt\s+app\s/.test(rendered),
+    // The command is lower case with a subcommand; a product may be called
+    // "Generic SMRT App" or "smrt app".
+    terminalCommand: /\b(?:pnpm|npm|npx)\s/i.test(rendered) || /\bsmrt\s+app\s+[a-z]/.test(rendered),
     desktopGuidance: desktopBranch && /reopen\s+(?:the\s+)?(?:desktop\s+)?app\b/i.test(desktopText.join('')),
     desktopBranch,
   };

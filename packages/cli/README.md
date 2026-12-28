@@ -328,8 +328,10 @@ runtime, replace that object with `createSmrtSvelteKitRuntime()` from
 
 | Command | Description |
 |---------|------------|
-| `smrt gnode create <name>` | Create new gnode from template |
-| `smrt gnode list-templates` | Show available templates |
+| `smrt app:create <name>` | Create a new smrt application from a template (requires an installed template package such as `@happyvertical/smrt-template-sveltekit`, a `github:` repo, or a local path when outside the monorepo) |
+| `smrt app:list-templates` | Show available application templates |
+| `smrt gnode create <name>` | *(Deprecated alias for `smrt app:create`)* |
+| `smrt gnode list-templates` | *(Deprecated alias for `smrt app:list-templates`)* |
 | `smrt playground init` | Scaffold package or app playground modules |
 | `smrt playground dev` | Run the shared or local playground host |
 | `smrt playground list` | List discovered playground entries and modes |

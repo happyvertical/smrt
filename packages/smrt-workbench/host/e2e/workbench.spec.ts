@@ -8,7 +8,7 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
     'true',
   );
   await expect(page.locator('[data-smrt-component="Tabs"]')).toHaveCount(0);
-  await expect(page.locator('.smrt-workbench-host__brand')).toContainText('s-m-r-t');
+  await expect(page.locator('.smrt-workbench-host__brand')).toContainText('smrt');
   await expect(page.getByRole('heading', { name: 'Workbench' })).toBeVisible();
   await expect(page.locator('.smrt-workbench-host__brand')).not.toContainText(
     'workspace scope',
@@ -21,7 +21,7 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
   );
   await expect(page.locator('.smrt-workbench-host__root-nav')).toContainText('Workspace Packages');
   await expect(page.getByTestId('workbench-tab-packages')).toContainText(
-    'Content processing module for SMRT framework',
+    'Content processing module for smrt framework',
   );
   await expect(page.getByTestId('workbench-package-index')).toContainText(
     '@happyvertical/smrt-content',
@@ -30,7 +30,20 @@ test('root aggregate workbench shows package metadata', async ({ page }) => {
     '@happyvertical/smrt-content',
   );
 
-  await page.getByRole('button', { name: 'Close navigation' }).click();
+  const navigation = page.getByRole('navigation', { name: 'Workbench navigation' });
+  const closeNavigation = page.getByRole('button', { name: 'Close navigation' });
+  await expect(closeNavigation).toHaveAttribute('aria-expanded', 'true');
+  await closeNavigation.focus();
+  await page.keyboard.press('Tab');
+  await expect(
+    navigation.getByRole('button', { name: /^Workspace Packages/ }),
+  ).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(navigation.getByRole('textbox', { name: 'Filter packages' })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(closeNavigation).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.locator('#smrt-admin-shell-left-panel')).toHaveAttribute(
     'data-state',
     'collapsed',

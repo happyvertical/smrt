@@ -632,7 +632,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'events.package.description',
       locale: 'en',
       template:
-        'Hierarchical event management with participant tracking and SMRT framework support',
+        'Hierarchical event management with participant tracking and smrt framework support',
       packageName: '@happyvertical/smrt-events',
     },
     {
@@ -1357,7 +1357,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'events.package.description',
       locale: 'es',
       template:
-        'Gestión jerárquica de eventos con seguimiento de participantes y compatibilidad con el framework SMRT',
+        'Gestión jerárquica de eventos con seguimiento de participantes y compatibilidad con el framework smrt',
       packageName: '@happyvertical/smrt-events',
     },
     {

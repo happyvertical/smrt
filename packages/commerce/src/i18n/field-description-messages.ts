@@ -161,12 +161,16 @@ export const fieldMessages = defineMessages({
   'commerce.fields.payment.method.description':
     'How it was paid: cash, check, card, bank transfer or other.',
   'commerce.fields.payment.status.description':
-    'Whether the payment is pending, completed, failed or refunded.',
+    'Whether the payment is pending, completed, failed, refunded or reversed.',
   'commerce.fields.payment.reference.description':
     'A reference note, such as a check number.',
   'commerce.fields.payment.paidat.description': 'When the money was received.',
   'commerce.fields.payment.notes.description':
     'Anything worth remembering about this payment.',
+  'commerce.fields.payment.reversedat.description':
+    'When this payment was reversed, if it was.',
+  'commerce.fields.payment.reversalreason.description':
+    'Why this payment was reversed.',
   'commerce.fields.paymentallocation.paymentid.description':
     'The payment being applied.',
   'commerce.fields.paymentallocation.invoiceid.description':
@@ -177,6 +181,8 @@ export const fieldMessages = defineMessages({
     'When it was applied.',
   'commerce.fields.paymentallocation.notes.description':
     'Anything worth remembering about this allocation.',
+  'commerce.fields.paymentallocation.reversedat.description':
+    'When the payment was reversed. A reversed row counts for nothing.',
   'commerce.fields.taxcode.code.description':
     'A stable short code, for example gst-pst-bc.',
   'commerce.fields.taxcode.name.description':

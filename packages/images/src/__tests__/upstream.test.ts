@@ -178,7 +178,9 @@ describe('UpstreamManager', () => {
         })),
       });
 
-      const storeFile = vi.fn(async () => 'file:///stored/path.jpg');
+      const storeFile = vi.fn<AssetStore['storeFile']>(
+        async () => 'file:///stored/path.jpg',
+      );
       const store = { storeFile } as unknown as AssetStore;
 
       const manager = new UpstreamManager([adapter], store, collection);

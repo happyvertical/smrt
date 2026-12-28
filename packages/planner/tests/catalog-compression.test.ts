@@ -112,8 +112,31 @@ it('reproduces the complete generated stream from either source order', () => {
   expect(
     decodeCatalogBase85(compressed.data, compressed.compressedBytes)[9],
   ).toBe(255);
-  expect(compressed).toEqual(compressedCatalogData);
-  expect(compressCatalogs(reversed)).toEqual(compressedCatalogData);
+  expect(
+    decodeCatalogBase85(
+      compressedCatalogData.data,
+      compressedCatalogData.compressedBytes,
+    )[9],
+  ).toBe(255);
+  // Gzip stream bytes vary slightly across OS zlib builds (macOS vs Linux);
+  // verify host determinism across source orders and semantic payload identity.
+  expect(compressCatalogs(reversed)).toEqual(compressed);
+  const semantic = ({
+    format,
+    decodedBytes,
+    sha256,
+    canonicalSha256,
+    catalogCount,
+    messageCount,
+  }: typeof compressed) => ({
+    format,
+    decodedBytes,
+    sha256,
+    canonicalSha256,
+    catalogCount,
+    messageCount,
+  });
+  expect(semantic(compressed)).toEqual(semantic(compressedCatalogData));
 });
 
 it('decodes a fixed legacy gzip/Base85 stream with absolute row IDs', async () => {

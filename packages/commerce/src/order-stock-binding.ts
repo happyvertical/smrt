@@ -78,14 +78,12 @@ type StockCatalogTarget = {
   tenantId?: string | null;
 };
 
-export function isCurrentCommerceStockSku<
-  T extends StockCatalogTarget & { active: boolean; productId: string },
+/** This tenant's stock item, hidden or not. New lines also need it active. */
+export function isTenantCommerceStockSku<
+  T extends StockCatalogTarget & { productId: string },
 >(sku: T | null | undefined, tenantId: string, skuId: string): sku is T {
   return (
-    sku?.id === skuId &&
-    sku.tenantId === tenantId &&
-    sku.active === true &&
-    nonempty(sku.productId)
+    sku?.id === skuId && sku.tenantId === tenantId && nonempty(sku.productId)
   );
 }
 
@@ -140,7 +138,9 @@ export async function validateCommerceStockBindingTargets({
   const productIds = new Set<string>();
   for (const skuId of skuIds) {
     const sku = found.get(skuId);
-    if (!isCurrentCommerceStockSku(sku, tenantId, skuId)) return false;
+    // A hidden product keeps its approved unit: its open and posted orders may
+    // still need it, and hiding one product must not turn recording off.
+    if (!isTenantCommerceStockSku(sku, tenantId, skuId)) return false;
     productIds.add(sku.productId);
   }
 
@@ -165,4 +165,44 @@ export async function validateCommerceStockBindingSettings({
     binding !== null &&
     validateCommerceStockBindingTargets({ ...target, binding })
   );
+}
+
+/**
+ * Why a stock item's code cannot change now, or nothing when it can. Posting
+ * and issuing check the code copied onto the order against the catalog.
+ */
+export async function openOrderCodeReason({
+  database,
+  tenantId,
+  skuId,
+}: {
+  database: DatabaseInterface;
+  tenantId: string;
+  skuId: string;
+}): Promise<string | undefined> {
+  const { ContractCollection } = await import(
+    './collections/ContractCollection.js'
+  );
+  const { ContractLineItemCollection } = await import(
+    './collections/ContractLineItemCollection.js'
+  );
+  const lines = await (
+    await ContractLineItemCollection.create({ db: database })
+  ).list({ where: { skuId, tenantId } });
+  const ids = [...new Set(lines.map(({ contractId }) => contractId))];
+  const contracts = await ContractCollection.create({ db: database });
+  for (let at = 0; at < ids.length; at += 500) {
+    const [open] = await contracts.list({
+      where: {
+        tenantId,
+        'id in': ids.slice(at, at + 500),
+        status: 'draft',
+        'contractType in': ['order', 'purchase_order'],
+      },
+      limit: 1,
+    });
+    if (open)
+      return 'This product is on an order that is still a draft. Finish or cancel that draft first, then change the code. You can change the name now.';
+  }
+  return undefined;
 }

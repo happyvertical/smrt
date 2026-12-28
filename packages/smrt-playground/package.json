@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-playground",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Shared playground discovery, runtime, and host components for SMRT UI packages",
+  "description": "Shared playground discovery, runtime, and host components for smrt UI packages",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

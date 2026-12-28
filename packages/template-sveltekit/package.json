@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-template-sveltekit",
-  "version": "0.80.9",
-  "description": "Minimal SvelteKit project template with s-m-r-t framework integration",
+  "version": "0.80.13",
+  "description": "Minimal SvelteKit project template with smrt framework integration",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -124,7 +124,7 @@
     "@happyvertical/smrt-users": "workspace:*",
     "@sveltejs/kit": "^3.4.1",
     "svelte": "^5.57.1",
-    "@happyvertical/sql": ">=0.89.12",
+    "@happyvertical/sql": "catalog:",
     "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*"
@@ -171,7 +171,7 @@
     "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/smrt-web": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*",
-    "@happyvertical/sql": "^0.89.12",
+    "@happyvertical/sql": "catalog:",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
     "@playwright/test": "^1.63.0",

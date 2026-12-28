@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-assets-ergot",
-  "version": "0.80.9",
-  "description": "Ergot-backed processing, search, and workflow adapter for SMRT assets",
+  "version": "0.80.13",
+  "description": "Ergot-backed processing, search, and workflow adapter for smrt assets",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

@@ -45,6 +45,7 @@ import {
   readOfficialBusinessIdentity,
 } from './db/document-issuance.ts';
 import { projectIssuedStatus } from './db/document-status.ts';
+import { useWindowsBuiltinSqlite } from './db/sqlite-storage.ts';
 import type {
   DocumentCounterparty,
   DocumentIdentity,
@@ -392,7 +393,9 @@ export class AppRuntime {
         await compileReport(this.def, report.spec, this.reportTenant());
       return { statements: [], snapshot: null };
     }
-    mkdirSync(join(this.dataDir, 'snapshots'), { recursive: true });
+    // The host already prepared the private Windows SQLite tree before boot.
+    if (this.database.kind !== 'sqlite' || !useWindowsBuiltinSqlite())
+      mkdirSync(join(this.dataDir, 'snapshots'), { recursive: true });
     if (this.database.kind === 'sqlite') {
       this.sqliteDb = await openAppDatabase(this.dataDir);
       return this.bootOn(migration, readOnly);

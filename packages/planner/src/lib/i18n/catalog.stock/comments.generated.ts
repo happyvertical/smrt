@@ -379,7 +379,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'comments.package.description',
       locale: 'en',
-      template: 'Record comments and mention hooks for SMRT applications',
+      template: 'Record comments and mention hooks for smrt applications',
       packageName: '@happyvertical/smrt-comments',
     },
     {
@@ -876,7 +876,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'comments.package.description',
       locale: 'es',
       template:
-        'Comentarios en registros y puntos de integración para menciones para aplicaciones SMRT',
+        'Comentarios en registros y puntos de integración para menciones para aplicaciones smrt',
       packageName: '@happyvertical/smrt-comments',
     },
     {

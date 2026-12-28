@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-content",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Content processing module for SMRT framework - handles documents, web content, and media",
+  "description": "Content processing module for smrt framework - handles documents, web content, and media",
   "type": "module",
   "smrtRawPrimitives": "strict",
   "main": "./dist/index.js",
@@ -65,12 +65,13 @@
     "prepack": "node ../../scripts/prepack-package.js",
     "generate:test": "svelte-kit sync",
     "test": "svelte-kit sync && vitest run",
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/fact-audit-replacement.postgres.test.ts",
     "test:watch": "svelte-kit sync && vitest",
     "test:e2e": "pnpm --filter @happyvertical/smrt-content... --filter @happyvertical/smrt-cli... run build && pnpm exec playwright test -c playwright.config.ts",
     "test:e2e:headed": "pnpm run test:e2e --headed",
     "check": "svelte-kit sync && node ../../scripts/write-source-typecheck-config.mjs tsconfig.kit.json .svelte-kit/tsconfig.typecheck.json && node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./.svelte-kit/tsconfig.typecheck.json",
-    "typecheck": "svelte-kit sync && node ../../scripts/write-source-typecheck-config.mjs tsconfig.kit.json .svelte-kit/tsconfig.typecheck.json && tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ./svelte.config.typecheck.js --tsconfig ./.svelte-kit/tsconfig.typecheck.json",
-    "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+    "typecheck": "svelte-kit sync && node ../../scripts/write-source-typecheck-config.mjs tsconfig.kit.json .svelte-kit/tsconfig.typecheck.json && tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ./svelte.config.typecheck.js --tsconfig ./.svelte-kit/tsconfig.typecheck.json && tsc -p tsconfig.test.json && node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.svelte-test.json",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js . && tsc -p test-types/tsconfig.json"
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",

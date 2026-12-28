@@ -17,9 +17,9 @@ export const spanishMessages: Record<string, string> = {
   'planner.route.export_link': 'la pestaña Exportar',
   'planner.route.recipe_options': 'Opciones de {section}',
   'planner.route.recipe_options_title':
-    'Opciones de {section} · Planificador SMRT',
+    'Opciones de {section} · Planificador smrt',
   'planner.route.recipe_help': 'Ayuda de {section}',
-  'planner.route.recipe_help_title': 'Ayuda de {section} · Planificador SMRT',
+  'planner.route.recipe_help_title': 'Ayuda de {section} · Planificador smrt',
   'planner.shell.static_demo': 'demostración estática',
   'planner.shell.ai_status': 'Estado de la IA',
   'planner.report.invalid_value':
@@ -155,7 +155,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.download_writes_7e974c': 'La descarga escribe',
   'planner.copy.edit_464c4f': 'Editar',
   'planner.copy.everything_s_m_r_t_can_add_to_your_app_switch_a_feature_fdb623':
-    'Todo lo que s-m-r-t puede añadir a tu aplicación. Activa una función para añadirla, junto con sus requisitos, a tu recetario. Cada etiqueta indica hasta dónde funciona en esta demostración del navegador; las entradas del menú aparecen en la barra lateral, mientras que los widgets, páginas y paneles se enumeran para la aplicación real y no se montan aquí.',
+    'Todo lo que smrt puede añadir a tu aplicación. Activa una función para añadirla, junto con sus requisitos, a tu recetario. Cada etiqueta indica hasta dónde funciona en esta demostración del navegador; las entradas del menú aparecen en la barra lateral, mientras que los widgets, páginas y paneles se enumeran para la aplicación real y no se montan aquí.',
   'planner.copy.export_366489': 'Exportar',
   'planner.copy.export_action_failed_64ad65': 'Error al exportar',
   'planner.copy.export_tab_101292': 'Pestaña Exportar',
@@ -167,7 +167,7 @@ export const spanishMessages: Record<string, string> = {
   'planner.copy.filter_by_package_07316a': 'Filtrar por paquete',
   'planner.copy.font_64d0b3': 'Fuente',
   'planner.copy.for_connecting_other_software_or_an_ai_assistant_to_thi_408c42':
-    'Para conectar otros programas o un asistente de IA a esta aplicación. s-m-r-t lo genera todo a partir del modelo; nada se ha escrito a mano.',
+    'Para conectar otros programas o un asistente de IA a esta aplicación. smrt lo genera todo a partir del modelo; nada se ha escrito a mano.',
   'planner.copy.forget_the_key_6a0aa1': 'Olvidar la clave',
   'planner.copy.generated_from_the_parameters_9393b5':
     'Generado a partir de los parámetros',

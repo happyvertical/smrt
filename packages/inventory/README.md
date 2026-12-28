@@ -319,7 +319,11 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts`.
+Quantity displays retain the complete finite JavaScript Number precision with
+locale grouping. Threshold predicates use the original quantities.
 
 
 ## Posting dated receipts and corrections
@@ -362,6 +366,12 @@ sibling writes their own retry protection when needed. A failed posting during
 the write phase causes the enclosing transaction to roll back even if the
 callback catches the error.
 
+A product with stock counting turned off in Products
+(`Product.stockCounted = false`: labour, a service, a fee) is refused by a
+receipt, correction, issue or reservation with `StockNotCountedError`, and
+nothing is written. A fulfillment of a reservation accepted earlier still goes
+through. Turn counting on for the product to keep stock for it.
+
 Before enabling these commands, apply the normal smrt package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The
 movement and receipt are written in the same transaction as the stock level.
@@ -378,6 +388,8 @@ location name is ambiguous, or `not_found`. The lookup requires
 `stocklevels.read`, `skus.read` and `inventorylocations.read`. It is separate
 from `INVENTORY_STOCK_OPERATIONS`, so it does not change an approved recipe's
 authority. The package stores no unit; the host supplies the approved unit.
+When the reader supplies `isStockCounted` (use `stockCountedReader`), a product
+whose stock is not counted answers `not_counted` and no quantity.
 
 ## Composing the stock recipe
 

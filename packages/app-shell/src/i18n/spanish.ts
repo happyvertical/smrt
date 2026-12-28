@@ -540,6 +540,7 @@ export const spanishMessages = {
   'app_shell.appearance.palette_green': 'Verde',
   'app_shell.appearance.palette_orange': 'Naranja',
   'app_shell.appearance.palette_rose': 'Rosa',
+  'app_shell.appearance.palette_charcoal_gold': 'Carbón y oro',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',
@@ -630,7 +631,7 @@ export const spanishMessages = {
     'Ya existe un espacio de trabajo con el identificador de propietario configurado. Configura ownerTenant con otro identificador o adoptExisting.',
 
   'app_shell.access.origin_example': 'https://example.com',
-  'app_shell.brand.application_title': 'Aplicación s-m-r-t',
+  'app_shell.brand.application_title': 'Aplicación smrt',
   'app_shell.assistant_panel.send': 'Enviar',
   'app_shell.assistant_panel.stop': 'Detener',
   'app_shell.assistant_panel.ask_me_to_build_or_change_something':

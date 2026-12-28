@@ -28,6 +28,7 @@ export const enumSpanishMessages = {
   'commerce.fields.Payment.status.values.failed.label': 'Fallido',
   'commerce.fields.Payment.status.values.refunded.label': 'Reembolsado',
   'commerce.fields.Payment.status.values.cancelled.label': 'Cancelado',
+  'commerce.fields.Payment.status.values.reversed.label': 'Anulado',
   'commerce.fields.Payment.connectedRefundState.values.requested.label':
     'Solicitado',
   'commerce.fields.Payment.connectedRefundState.values.pending.label':

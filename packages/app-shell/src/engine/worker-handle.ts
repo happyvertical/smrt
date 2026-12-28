@@ -1,6 +1,7 @@
 // The host's handle on one app runtime thread.
 
 import { MessageChannel, type MessagePort, Worker } from 'node:worker_threads';
+import { windowsCustodyEnvironment } from '@happyvertical/smrt-app-runtime/windows-storage';
 import type { AppLimits } from './app-limits.ts';
 import {
   type Broker,
@@ -9,6 +10,7 @@ import {
   forWorker,
   type WorkerDatabaseConfig,
 } from './db/index.ts';
+import { useWindowsBuiltinSqlite } from './db/sqlite-storage.ts';
 import type { AppDefinition, Migration } from './definition.ts';
 import {
   CapacityError,
@@ -114,10 +116,14 @@ export const WORKER_ENV_ALLOW: readonly string[] = [
 /** `source` reduced to what an app worker thread may see (see {@link WORKER_ENV_ALLOW}). */
 export function workerEnv(
   source: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+  arch: string = process.arch,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(source))
     if (v !== undefined && WORKER_ENV_ALLOW.includes(k)) out[k] = v;
+  if (useWindowsBuiltinSqlite(platform, arch))
+    Object.assign(out, windowsCustodyEnvironment(source));
   return out;
 }
 

@@ -133,6 +133,9 @@ async function fixture(
       readiness: { state: 'ready' as const },
     })),
     complete: vi.fn(async () => ({ text: 'synthetic answer' })),
+    chat: vi.fn(async () => {
+      throw new Error('The fixture does not serve chat requests.');
+    }),
     stop: vi.fn(async () => {}),
   };
   const control = managedLocalModelControl({

@@ -13,7 +13,7 @@ import {
   normalizeDataQueryRequest,
 } from '@happyvertical/smrt-core';
 import type { DataQueryRequest } from '@happyvertical/smrt-types';
-import { describe, expect, it, vi } from 'vitest';
+import { assert, describe, expect, it, vi } from 'vitest';
 import type { Content } from '../content.js';
 import {
   buildContentQuerySchema,
@@ -37,7 +37,8 @@ type Row = {
   title: string;
   status: Content['status'];
   updated_at: string;
-  tenantId: string;
+  tenantId?: string;
+  category?: string | null;
   metaType?: string;
 };
 
@@ -91,6 +92,24 @@ class MemoryContentCollection implements ContentListActionCollection {
 
   constructor(readonly rows: Row[]) {
     for (const row of rows) {
+      const db = {
+        transaction: async <T>(
+          operation: (transaction: unknown) => Promise<T>,
+        ) => {
+          const snapshot = { ...row };
+          try {
+            return await operation(db);
+          } catch (error) {
+            for (const key of Object.keys(row)) {
+              if (!(key in snapshot)) {
+                delete (row as unknown as Record<string, unknown>)[key];
+              }
+            }
+            Object.assign(row, snapshot);
+            throw error;
+          }
+        },
+      };
       const content = {
         id: row.id,
         title: row.title,
@@ -115,31 +134,14 @@ class MemoryContentCollection implements ContentListActionCollection {
           id: row.id,
           _meta_type: row.metaType ?? '@happyvertical/smrt-content:Content',
         }),
-        db: {
-          transaction: async <T>(
-            operation: (transaction: unknown) => Promise<T>,
-          ) => {
-            const snapshot = { ...row };
-            try {
-              return await operation(content.db);
-            } catch (error) {
-              for (const key of Object.keys(row)) {
-                if (!(key in snapshot)) {
-                  delete (row as unknown as Record<string, unknown>)[key];
-                }
-              }
-              Object.assign(row, snapshot);
-              throw error;
-            }
-          },
-        },
+        db,
         withDatabase: async <T>(
           _db: unknown,
           operation: (bound: typeof content) => Promise<T>,
         ) => operation(content),
         withTransaction: async <T>(
           operation: (bound: typeof content) => Promise<T>,
-        ) => content.db.transaction(() => operation(content)),
+        ) => db.transaction(() => operation(content)),
         save: async (options?: { expectedUpdatedAt?: Date | string }) => {
           this.saveCalls.push(row.id);
           if (this.failOnSave.has(row.id))
@@ -279,6 +281,10 @@ async function fingerprint(request: DataQueryRequest): Promise<string> {
   );
 }
 
+function allMatching(queryFingerprint: string, expectedCount: number) {
+  return { scope: 'all-matching' as const, queryFingerprint, expectedCount };
+}
+
 function actionRequest(
   phase: 'preview' | 'apply',
   actionId: ContentListServerActionId,
@@ -340,6 +346,7 @@ function harness(
     'content.lifecycle.permanent-delete',
   ];
   const run: PrincipalRun = {
+    sessionId: null,
     context: { tenantId: 'tenant-a' } as PrincipalRun['context'],
     permissions: options.permissions ?? ['contents:update'],
     allowedTools,
@@ -406,7 +413,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
     expect(() =>
       createContentListActionAdapter({
         workflowStorage,
-        get state() {
+        get state(): never {
           stateRead = true;
           throw new Error('state must not be read');
         },
@@ -446,6 +453,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
       });
       const allowedTools = ['content.workflow.archive'];
       const run: PrincipalRun = {
+        sessionId: null,
         context: {
           tenantId: '11111111-1111-4111-8111-111111111111',
         } as PrincipalRun['context'],
@@ -562,7 +570,8 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
       const loaded = await contents.get(String(mirror.id));
 
       expect(loaded).toBeInstanceOf(Mirror);
-      expect((loaded as Mirror).feedSourceId).toBe(feedSourceId);
+      assert(loaded instanceof Mirror);
+      expect(loaded.feedSourceId).toBe(feedSourceId);
       loaded.status = 'archived';
       await loaded.save();
       expect((await contents.get(String(mirror.id)))?.status).toBe('archived');
@@ -968,11 +977,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
         actionRequest(
           'preview',
           'categorize',
-          {
-            scope: 'all-matching',
-            queryFingerprint: await fingerprint(request),
-            expectedCount: expected.length,
-          },
+          allMatching(await fingerprint(request), expected.length),
           { query: request, expectedCount: expected.length },
           { payload: { category: 'news' } },
         ),
@@ -997,7 +1002,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
     const base = actionRequest(
       'preview',
       'categorize',
-      { scope: 'all-matching', queryFingerprint: 'forged', expectedCount: 3 },
+      allMatching('forged', 3),
       { query: targetQuery, expectedCount: 3 },
       { payload: { category: 'news' } },
     );
@@ -1015,11 +1020,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
         {
           ...base,
           requestId: 'preview-count-drift',
-          selection: {
-            scope: 'all-matching',
-            queryFingerprint: canonical,
-            expectedCount: 2,
-          },
+          selection: allMatching(canonical, 2),
           target: { query: targetQuery, expectedCount: 2 },
         },
         setup.context,
@@ -1459,9 +1460,12 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
     ).resolves.toMatchObject({ ok: false, reason: 'denied' });
   });
 
-  it.each([
+  it.each<{
+    actionId: ContentListServerActionId;
+    payload: ContentListActionRequest['payload'];
+  }>([
     {
-      actionId: 'format-body' as const,
+      actionId: 'format-body',
       payload: { format: 'markdown' },
     },
     {
@@ -1708,7 +1712,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
     const setup = harness({ collection });
     const selection = { scope: 'explicit-ids' as const, rowIds: ['a'] };
     const target = { expectedCount: 1 };
-    const payload =
+    const payload: ContentListActionRequest['payload'] =
       actionId === 'restore'
         ? { status: 'published' }
         : actionId === 'categorize'
@@ -1772,11 +1776,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
         actionRequest(
           'preview',
           'categorize',
-          {
-            scope: 'all-matching',
-            queryFingerprint: canonical,
-            expectedCount: 200,
-          },
+          allMatching(canonical, 200),
           { query: targetQuery, expectedCount: 200 },
           { payload: { category: 'news' } },
         ),
@@ -1809,11 +1809,7 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
       actionRequest(
         'preview',
         'categorize',
-        {
-          scope: 'all-matching',
-          queryFingerprint: canonical,
-          expectedCount: 201,
-        },
+        allMatching(canonical, 201),
         { query: targetQuery, expectedCount: 201 },
         { payload: { category: 'news' } },
       ),

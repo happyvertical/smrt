@@ -7,7 +7,11 @@ import {
   setConfig,
 } from '@happyvertical/smrt-config';
 import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
-import { SmrtJobCollection, TaskRunner } from '@happyvertical/smrt-jobs';
+import {
+  type SmrtJob,
+  SmrtJobCollection,
+  TaskRunner,
+} from '@happyvertical/smrt-jobs';
 import {
   resetTenancy,
   setupTestTenancy,
@@ -689,7 +693,7 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
     }
 
     it('executes real baseline APP/null and tenantA/B rows without rewriting their old identity', async () => {
-      const jobs = [];
+      const jobs: SmrtJob[] = [];
       for (const [index, owner] of [null, A, B].entries())
         jobs.push(await persistedBaseline(`legacy.execute.${index}`, owner));
       await runLegacyWorker();
@@ -906,7 +910,7 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
         { owner: null, patch: (a) => ({ ...a, sourceHash: 'invalid' }) },
         { owner: null, patch: (a) => a, queue: 'custom-only' },
       ];
-      const jobs = [];
+      const jobs: SmrtJob[] = [];
       for (const [index, entry] of patches.entries()) {
         const job = await persistedBaseline(
           `legacy.reject.${index}`,
@@ -1000,7 +1004,7 @@ for (const type of ['sqlite', 'duckdb', 'pglite'] as const)
         ).toHaveLength(0);
     });
     it('keeps existing exact human wording without consulting AI', async () => {
-      const jobs = [];
+      const jobs: SmrtJob[] = [];
       const overrides = await LanguageOverrideCollection.create({ db });
       for (const [index, tenantId] of [null, A].entries()) {
         const key = `legacy.exact.${index}`;

@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-commerce",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Commerce models for the SMRT framework - contracts, fulfillments, payments",
+  "description": "Commerce models for the smrt framework - contracts, fulfillments, payments",
   "type": "module",
   "smrtRawPrimitives": "strict",
   "main": "./dist/index.js",
@@ -57,7 +57,7 @@
     "clean": "rm -rf dist",
     "dev": "npm run build:watch",
     "prepack": "node ../../scripts/prepack-package.js",
-    "test": "vitest run && pnpm run test:ui",
+    "test": "vitest run --config vitest.localization.config.ts && vitest run && pnpm run test:ui",
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run optional.test.ts && pnpm run test:pglite",
     "typecheck": "tsc -p tsconfig.typecheck.json && node ../../scripts/svelte-check-a11y.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.svelte-typecheck.json",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./tsconfig.svelte-typecheck.json",
@@ -69,7 +69,7 @@
     "test:e2e:invoices": "playwright test -c e2e/invoices/playwright.config.ts",
     "test:e2e:pricing": "cd ../.. && QUOTE_BROWSER_EXTENSION=packages/commerce/test-support/pricing-browser.mjs node packages/commerce/test-support/quote-browser.mjs",
     "test:e2e:purchasing": "cd ../.. && QUOTE_BROWSER_EXTENSION=packages/commerce/test-support/purchasing-browser-extension.mjs node packages/commerce/test-support/quote-browser.mjs && QUOTE_BROWSER_EXTENSION=packages/commerce/test-support/purchasing-header-browser.mjs node packages/commerce/test-support/quote-browser.mjs",
-    "test:pglite": "node ../core/scripts/test-pglite.mjs src/__tests__/customer-display-projection.test.ts src/__tests__/customer-write-through.test.ts src/__tests__/accounting-connection.test.ts src/__tests__/accounting-mapping-records.test.ts src/__tests__/order-actions.test.ts src/__tests__/seller-identity.test.ts"
+    "test:pglite": "node ../core/scripts/test-pglite.mjs src/__tests__/customer-display-projection.test.ts src/__tests__/customer-write-through.test.ts src/__tests__/accounting-connection.test.ts src/__tests__/accounting-mapping-records.test.ts src/__tests__/order-actions.test.ts src/__tests__/seller-identity.test.ts src/__tests__/commerce-money-host-scan-pglite.test.ts src/__tests__/payment-reversal.test.ts src/__tests__/order-corrections.test.ts src/__tests__/order-uncounted-lines.test.ts"
   },
   "keywords": [
     "smrt",

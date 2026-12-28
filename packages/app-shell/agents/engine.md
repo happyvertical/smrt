@@ -14,6 +14,14 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   command without `approved: true`; `callAppTool` does the same for
   `<model>_delete`, and `rest` for `DELETE`. Approval carries reviewed mutation counts: the plan is recomputed inside the
   execute queue and growing load/extract/merge, calculation, field-removal or type-conversion counts require a fresh decision before writes.
+- **SQLite on Windows ARM64.** The engine opens the same `app.db` through
+  the SQL SDK's secure built-in SQLite driver. App Runtime prepares private
+  NTFS directories and checks their ACLs, database files and SQLite sidecars.
+  The rule applies to live, draft, rehearsal, report and portable-restore
+  connections, and to snapshot and backup copies. Windows x64 uses LibSQL.
+  Android uses built-in SQLite with its existing app-private root. The worker
+  inherits only the Runtime custody allowlist for Windows OS inputs, matched
+  case-insensitively.
 - **Queue.** Work inside the change queue must call `callApp`, never `onApp`
   (which awaits the queue): the old `clean_up` deadlock.
 - **Migrations** (`app-runtime.ts`) run in one transaction in the new worker,
@@ -1037,7 +1045,8 @@ the PostgreSQL half is "The broker" below.
 ## The broker: one transaction per operation (#5188, slice 2)
 
 Trust model: the worker and host are trusted engine code; author code runs only
-in QuickJS. The broker is not a SQL sandbox and inspects no statements. Its job
+in QuickJS. The broker is not a SQL sandbox and inspects no statements (`scan`
+only gives trusted packages a proper door to a raised read). Its job
 is that trusted main-thread code alone writes who is asking into the database.
 
 - **Host thread, `db/broker.ts`.** One `Broker` per worker (`forWorker`),
@@ -1068,6 +1077,12 @@ is that trusted main-thread code alone writes who is asking into the database.
   one-op-at-a-time. The handle's `url` is a per-worker `postgres:` marker so core
   treats it as a server (not embedded) and creates system tables once, which boot
   does as the owner (`warmCollections`).
+- **Raised reads.** `countTable` and `scan` run one read with
+  `smrt.system_context` raised, then restore the principal's value (a failed
+  restore aborts the op). An op's statements take turns, so none of its others
+  runs while it is raised. `openBrokered` offers `scan` to packages as core's
+  `declarePermissionIndependentScan` (#6515); it refuses writes and sees the
+  op's own uncommitted rows.
 - **Death and deadline.** The worker thread exiting or its port closing rolls back
   every open op; `workerLimits.opDeadlineMs` rolls an op back and revokes it
   (`broker.end` then rejects).
@@ -1084,7 +1099,7 @@ is that trusted main-thread code alone writes who is asking into the database.
 - **Restore replay.** `restoreDump` checks each dumped column type
   (`assertColumnType`) against the `format_type` shape before it is interpolated
   into `CAST(? AS <type>)`.
-- **Tests (in-process).** `broker.test.ts` (roles and settings in the op, threat 3
+- **Tests (in-process).** `broker-scan.test.ts` (raised reads), `broker.test.ts` (roles and settings in the op, threat 3
   kept handle and late message, threat 4 no settings/temp/advisory-lock leak,
   rollback on death and deadline, savepoints, tenant before BEGIN),
   `broker-host.test.ts` (no principal means zero statements, role/settings

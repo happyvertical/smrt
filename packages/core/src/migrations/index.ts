@@ -216,6 +216,11 @@ export {
   unusedRetireConfirmations,
 } from './orchestrate.js';
 export {
+  declarePermissionIndependentScan,
+  type PermissionIndependentScanRunner,
+  permissionIndependentScanFor,
+} from './permission-independent-scan.js';
+export {
   buildPostgresOAuthAuthorityEpochMigration,
   bumpPostgresOAuthAuthorityEpoch,
   type PostgresOAuthAuthorityDimension,

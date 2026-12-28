@@ -61,6 +61,11 @@ import {
   windowsPathComponents,
 } from './windows-paths.js';
 import { assertWindowsSecurityPolicy, parseSddl } from './windows-sddl.js';
+import {
+  prepareWindowsStorageDirectory,
+  windowsSqliteOptions,
+  writeWindowsSqliteCopy,
+} from './windows-storage.js';
 
 const sqlMock = vi.hoisted(() => ({
   getDatabase: undefined as unknown as ReturnType<typeof vi.fn>,
@@ -1842,5 +1847,71 @@ describe('application secret and filesystem preparation on Windows', () => {
     expect(machine.locks.map((lock) => lock.path)).toEqual(
       expect.arrayContaining([paths.assets, paths.secrets]),
     );
+  });
+});
+
+describe('additional SQLite storage', () => {
+  const app = win32.join(ROOT, 'user-app');
+  const database = win32.join(app, 'app.db');
+
+  it('prepares existing and new directories without repairing a refused ACL', () => {
+    const machine = FakeWindowsMachine.standard();
+    onWindows(machine, () => {
+      prepareWindowsStorageDirectory(app, true);
+      expect(machine.locks.map(({ path }) => path)).toContain(app);
+      expect(() => prepareWindowsStorageDirectory(app, true)).toThrow(
+        /already exists/,
+      );
+      const priorLocks = machine.locks.length;
+      machine.at(app).sddl = SDDL.readable;
+      expect(() => prepareWindowsStorageDirectory(app)).toThrow(
+        /lacks Windows custody/,
+      );
+      expect(machine.locks).toHaveLength(priorLocks);
+    });
+  });
+
+  it('refuses a sidecar with untrusted access or a second hard link', () => {
+    const machine = FakeWindowsMachine.standard();
+    onWindows(machine, () => {
+      prepareWindowsStorageDirectory(app);
+      const { windowsCustody } = windowsSqliteOptions(database);
+      const chain = windowsPathComponents(app);
+      machine.runtime().openFile(database, 'create').close();
+      const wal = `${database}-wal`;
+      machine.runtime().openFile(wal, 'create').close();
+      expect(() => windowsCustody.verify([...chain, database])).not.toThrow();
+      machine.at(wal).nlink = 2n;
+      expect(() => windowsCustody.verify([...chain, database])).toThrow(
+        /exactly one link/,
+      );
+      machine.at(wal).nlink = 1n;
+      machine.at(wal).sddl = SDDL.readable;
+      expect(() => windowsCustody.verify([...chain, database])).toThrow(
+        /lacks Windows custody/,
+      );
+    });
+  });
+
+  it('checks copy custody before writing and refuses an occupied target', async () => {
+    const machine = FakeWindowsMachine.standard();
+    await onWindows(machine, async () => {
+      prepareWindowsStorageDirectory(app);
+      const write = vi.fn(async () =>
+        machine.runtime().openFile(database, 'create').close(),
+      );
+      machine.at(app).sddl = SDDL.readable;
+      await expect(writeWindowsSqliteCopy(database, write)).rejects.toThrow(
+        /lacks Windows custody/,
+      );
+      expect(write).not.toHaveBeenCalled();
+      machine.at(app).sddl = SDDL.userPrivate();
+      await writeWindowsSqliteCopy(database, write);
+      expect(machine.exists(database)).toBe(true);
+      await expect(writeWindowsSqliteCopy(database, write)).rejects.toThrow(
+        /already exists/,
+      );
+      expect(write).toHaveBeenCalledTimes(1);
+    });
   });
 });

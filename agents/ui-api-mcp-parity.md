@@ -97,3 +97,8 @@ a model-driven caller must never make for the owner.
   tax numbers or payment instructions is on the UI and REST surfaces only. MCP
   can read them. Every later invoice prints them, so a changed payment
   instruction could send customers' money elsewhere.
+
+- **Reversing a recorded payment** (commerce `reverseRecordedPayment`, #6512):
+  a backend command the host calls after its own permission check, like recording
+  a payment. No generated REST, MCP or CLI surface can run it or write its
+  fields; they can read them. It changes the books and needs a person's reason.

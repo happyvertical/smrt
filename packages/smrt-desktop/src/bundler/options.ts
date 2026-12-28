@@ -179,6 +179,8 @@ export interface BundlePlan {
   };
   readonly acknowledgedDynamicImports: readonly AcknowledgedImport[];
   readonly nativeExceptions: readonly NativeException[];
+  /** Exact installed package names requiring a native Node addon on this target. */
+  readonly requiredNativePackages?: readonly string[];
   readonly maxSizeBytes?: number;
   /**
    * Present when the product turned `workerBundle` on: build the app shell's
@@ -515,6 +517,8 @@ export async function createBundlePlan(
     },
     features: { enabled: features.enabled, disabled: features.disabled },
     acknowledgedDynamicImports: config?.acknowledgedDynamicImports ?? [],
+    requiredNativePackages:
+      config?.requiredNativePackages?.[target.triple] ?? [],
     nativeExceptions: config?.nativeExceptions ?? [],
     ...(maxSizeMB === undefined
       ? {}

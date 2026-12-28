@@ -1,8 +1,8 @@
 {
   "name": "@happyvertical/smrt-chat",
-  "version": "0.80.9",
+  "version": "0.80.13",
   "smrtJsdoc": "strict",
-  "description": "Chat rooms, DMs, threads, and agent conversations for the SMRT framework",
+  "description": "Chat rooms, DMs, threads, and agent conversations for the smrt framework",
   "type": "module",
   "smrtRawPrimitives": "strict",
   "main": "./dist/index.js",

@@ -108,6 +108,11 @@ needs its own `minLength`.
   of `src/lib/server/native-recipes.ts`: under `references`, change
   `inventory_locations.read`, `contract_line_items.read`, `stock_levels.read` and
   `stock_movements.read` to the names without underscores.
+- Checking a workbook on the import page of the stock template compares its rows
+  with the products and stock in the application. The owner's role needs
+  `products.read`, `skus.read`, `inventorylocations.read` and `stocklevels.read`
+  for that. Without one of them the page asks to review the stock settings, and
+  the import cannot be saved.
 - An application on the cookbook template host: `/mcp` answers 403 `not_allowed`
   to a signed-in person who does not have the `owner` role in the workspace they
   use, such as a member. Give those people the application itself, or the

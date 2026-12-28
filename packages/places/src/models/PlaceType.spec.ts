@@ -7,12 +7,11 @@ describe('PlaceType Schema Generation', () => {
   it('should include name field in extracted fields', async () => {
     const fields = await fieldsFromClass(PlaceType);
 
-    // Verify name field is extracted
-    expect(fields).toHaveProperty('name');
-    expect(fields.name.name).toBe('name');
-    expect(fields.name.type).toBe('text');
-    expect(fields.name._meta).toBeDefined();
-    expect(fields.name._meta.required).toBe(true);
+    expect(fields.name).toMatchObject({
+      name: 'name',
+      type: 'text',
+      _meta: { default: '', required: false },
+    });
   });
 
   it('should include name column in generated schema', async () => {

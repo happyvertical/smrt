@@ -2468,6 +2468,13 @@ exported from `@happyvertical/smrt-core/migrations` only (not the root or
 browser entry), and each handle's first declaration is logged once at `info`
 with the owner, reason and database (credentials and query string removed).
 
+A handle can also carry how its host runs a scan that must not depend on the
+caller's row permissions: `declarePermissionIndependentScan(db, run)`
+(`src/migrations/permission-independent-scan.ts`, #6515; the contract is in its
+doc comment). Both declarations share `handle-registry.ts`. A package asks with
+`permissionIndependentScanFor(db)` instead of opening a second connection from
+`db.url`, which an app-shell worker cannot do.
+
 A lazily activated local app has no whole-schema step at all: its user cannot
 run `smrt db:migrate`, and activation's runs are limited to tables (#5732).
 `createActivationCoordinator({ provisionsDatabase: true })` says so; the template

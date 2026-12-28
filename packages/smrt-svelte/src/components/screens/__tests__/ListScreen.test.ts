@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import ListScreen from '../ListScreen.svelte';
 import { taskDefinition, taskPolicy, taskRows } from './fixtures.js';
+import { orderRecord, orders } from './shop-fixtures.js';
 
 describe('ListScreen', () => {
   it('renders policy-derived columns and formatted cells, and nothing the policy omits', () => {
@@ -35,6 +36,25 @@ describe('ListScreen', () => {
     expect(
       screen.getByRole('row', { name: /Ship release/ }),
     ).toBeInTheDocument();
+  });
+
+  it('shows each row in its own currency, and the screen currency without one (#6497)', () => {
+    render(ListScreen, {
+      props: {
+        definition: orders,
+        columns: ['number', 'totalAmount'],
+        currency: 'USD',
+        locale: 'en-US',
+        rows: [
+          { ...orderRecord, id: '1', number: 'A', currency: 'AUD' },
+          { ...orderRecord, id: '2', number: 'B', currency: '' },
+        ],
+      },
+    });
+    expect(
+      within(screen.getByRole('row', { name: /A\b/ })).getByText('A$5,134.50'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('$5,134.50')).toBeInTheDocument();
   });
 
   it('activates a row with the raw record', async () => {

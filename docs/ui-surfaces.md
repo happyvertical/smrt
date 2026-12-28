@@ -51,8 +51,16 @@ Many packages should stop at `./svelte` and `./playground`.
 
 - UI packages may expose `./svelte`.
 - UI packages with previews should expose `./playground`.
+- Packages that ship only Svelte components or previews may omit `./manifest`.
+  Packages that publish `@smrt()` models must export their manifest. To make
+  package recipes discoverable by Cookbook, point `./manifest` at the packaged
+  JSON manifest containing `recipes`. For installed packages outside
+  `@happyvertical/smrt-*`, give Cookbook the package directory or JSON file
+  with `--manifests`.
 - Packages may keep package-local page shells under `src/svelte/routes` and package-local SvelteKit files under `src/routes`.
 - SMRT is not standardizing a public `./routes` package export for this release.
+
+See the [Svelte packaging examples](content/standards.md#8-ui-packaging-svelte).
 
 If downstream apps later need reusable page-surface contracts, we can standardize `./routes` intentionally from that real usage instead of carrying it speculatively.
 

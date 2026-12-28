@@ -135,3 +135,9 @@ Scope is always the caller's tenant. A person's choice is stored in
 disabled reads as the tenant default. The panel is `LanguageSwitchSettings`
 from `@happyvertical/smrt-svelte/recipe-settings`. Wording management stays on
 the existing settings service.
+
+## Test checks
+
+Run `pnpm typecheck` from this package to check production sources, server
+suites, and Svelte suites and harnesses. Run `pnpm test` to execute the server
+and component Vitest projects.

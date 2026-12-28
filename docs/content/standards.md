@@ -80,7 +80,7 @@ versions ride the release train). Their always-on structural gates are
 `validate:shell` / `validate:android` / `validate:ios`, wired as each package's
 `build` script.
 
-`packages/smrt-android-host` is also in that set but does publish to npm: it
+`packages/smrt-android-host` is also in that set (`private: true`, internal test builds only): it
 ships a Gradle project and the plain ESM tool that packages an app with it. Its
 Node tests run through its `test` script and its Kotlin tests in `mobile.yml`.
 
@@ -154,6 +154,11 @@ See [§11](#11-forbidden-artifacts) for the full list.
   the same version as that group. `scripts/check-standards.mjs` enforces both
   invariants before publish validation.
 - **Scripts**: every package has `build`, `build:watch`, `dev`, `clean`, `test`, `test:watch`, `typecheck`, `prepack`, `verify:pack`. **No `lint` or `format` scripts** — those are root-level Biome tasks only (`pnpm lint` / `biome ci` / `pnpm format-check`), which already gate every package on PRs; `scripts/check-standards.mjs` **forbids** per-package `lint`/`lint:fix`/`format`/`format-check` scripts so drift back to them is caught (S2, #1374). The presence of `typecheck` is likewise enforced by `scripts/check-standards.mjs`; the only carve-outs are the plain-JS template wrappers (`template-sveltekit`, `template-site-static-json`), whose typecheck obligation lives in their scaffolded `template/package.json` (see §10).
+- **PostgreSQL integration tests**: when a workspace package contains a
+  `*-postgres.test.ts` or `*.postgres.test.ts` file, define a nonblank
+  `test:postgres` script that runs the suite through
+  `scripts/run-with-ci-postgres.mjs`. The standards check in CI and pre-push
+  enforces registration so the PostgreSQL shard runner includes the package.
 - **`peerDependencies`**:
   - Svelte peer is one uniform floor (currently `svelte: ^5.57.0`) for packages shipping UI. It is a consumer compatibility floor, not the dev version: Renovate widens it on a new major only (`renovate.json`), and it is raised by hand only when smrt needs a newer Svelte feature or fix
   - Optional peers explicitly marked in `peerDependenciesMeta`
@@ -506,7 +511,7 @@ never disable the scan.
 
 ## 8. UI packaging (Svelte)
 
-### Required exports for UI packages
+### Exports for packages with module UI
 
 ```json
 {
@@ -523,6 +528,41 @@ never disable the scan.
   }
 }
 ```
+
+### Svelte-only packages
+
+Packages that ship only Svelte components or Playground previews may omit
+`./manifest`. This `package.json` excerpt uses `svelte-package -i src/svelte
+-o dist/svelte` for both entrypoints. Include `./playground` when the package
+ships a preview module.
+
+```json
+{
+  "type": "module",
+  "files": ["dist"],
+  "exports": {
+    "./svelte": {
+      "types": "./dist/svelte/index.d.ts",
+      "svelte": "./dist/svelte/index.js",
+      "import": "./dist/svelte/index.js"
+    },
+    "./playground": {
+      "types": "./dist/svelte/playground.d.ts",
+      "svelte": "./dist/svelte/playground.js",
+      "import": "./dist/svelte/playground.js"
+    }
+  }
+}
+```
+
+A package that publishes `@smrt()` models must export its generated manifest
+under `./manifest`. To make recipes discoverable by Cookbook, export a packaged
+JSON manifest containing `recipes` under `./manifest`, even if the package
+owns no models. For example, `@happyvertical/smrt-inventory` exports
+`./dist/manifest.json`, which contains the `inventory.stock` recipe.
+Cookbook's installed-package scan covers `@happyvertical/smrt-*`. For an
+installed package outside that naming convention, pass the package directory
+or its JSON manifest to Cookbook with `--manifests`.
 
 ### Rules
 

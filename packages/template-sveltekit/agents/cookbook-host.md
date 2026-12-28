@@ -1009,13 +1009,47 @@ use the tenant's durably approved bindings. An existing approval that included
 a newly reserved operation needs fresh review.
 
 
-### Workbook sales in the native stock profile
+### Workbook import in the native stock profile
 
-Map the SKU code and product name when importing historical sales for items
-already in the catalog. Apply reuses the active SKU in the current tenant and
-checks units against prior workbook evidence for that SKU and any approved
-stock binding, including when the SKU code has changed.
-History-only imports retain the original catalog and opening movements.
+`host/workbook.ts` reads the rows, `workbook-tables.ts` finds which rows belong
+to the chosen table, `workbook-match.ts` compares them with the app, and
+`workbook-apply.ts` saves and applies the reviewed plan.
+
+- **Rows:** a blank row does not end a table. Rows with the same columns below
+  the gap belong to it; a table with other headings does not. Every row left out
+  is in `preview.leftOut` with its sheet, row numbers and reason. A row that
+  cannot be read stops the review and is named by its number.
+- **Products:** a code links first, then a name when exactly one product has it
+  in the same unit. Several matches, another unit, or a code and name that
+  disagree become a question; nothing is linked or created by guess. The answers
+  are part of the reviewed plan and its digest. A hidden product is never linked;
+  its code stays taken, so a new product for that row gets a made-up code.
+- **Answers:** `decide` in `workbook-match.ts` is the only place that puts product
+  rows on a product. An answer is used, or its question is shown again; matching
+  only suggests. "New" joins another new product only for the same code, name and
+  unit, and only when there is one such product. A place has one answer, however
+  its name is written. `workbookAnswers.test.ts` checks this for small workbooks.
+- **Repeated sales:** a line ID counts together with its receipt. A sale equal to
+  one already imported is listed as a possible repeat. The owner leaves the rows
+  out or says they are different sales before the import can be saved. An answer
+  counts only for the repeats it was given to (`repeatsFor`).
+- **New stock counts:** stock for a product that already has some is a recount.
+  The review shows the old and new count, and Apply posts the difference as a
+  stock correction with the reason `stock-count`. Products that are not in the
+  workbook keep their stock.
+- **Reads:** comparing needs the owner's `products.read`, `skus.read`,
+  `inventorylocations.read` and `stocklevels.read`. Without one, the review gets
+  nothing from the app and cannot be saved.
+- **Changed app:** the plan records what it was compared with. If products, stock
+  or imported sales changed since the review, Apply refuses and asks for a new
+  check. Applying the same file and mapping again returns the first receipt.
+- **Missing features:** the review returns `missing` (recipe id and label).
+  `workbookImport.addFeatures` turns them on through `recipes.enable`, as the
+  owner, and keeps the upload and its mapping.
+
+Units are checked against prior workbook evidence for a SKU and any approved
+stock binding, including when the SKU code has changed. History-only imports
+retain the original catalog and opening movements.
 A grouped sale can have blank counterparty cells. Populated cells must contain
 a readable name, and the names must agree before Apply can record the sale.
 Refresh a pending review if it predates validation of blank counterparty cells.
@@ -1286,3 +1320,16 @@ names, one chapter each, in file-name order. With any, the host serves `/help`, 
 Help to the account menu and offers every AI the read-only `manual_search` tool under
 `app.help`. Without, none of these exist. Help is public product text: never put
 records or credentials in it.
+
+## Corrections by hand (#6496)
+
+- The product page (`/m/products/Product?record=`) and the sale page link to the
+  package's own approved operations. Pages add no write path of their own, so a
+  correction by hand and one by the assistant leave the same history.
+- `references[model].hidden` says which rows the owner has hidden. `modelPage`
+  leaves them out unless asked (`'only'`, `'include'`); reads by id still answer,
+  so past sales and stock keep their names.
+- A package form may set `record` (the field naming what it changes), `list` (the
+  list a person fills in row by row), and per field `among` (offer only records
+  with these values) and `from`. A form with both `record` and `list` opens only
+  from its record and is left off `/operations`.

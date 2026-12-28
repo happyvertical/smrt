@@ -355,7 +355,7 @@ narrower tool set.
 </script>
 
 <!-- AppShell passes `webmcp` to its Provider unchanged. -->
-<AppShell title="s-m-r-t app" {webmcp} {nav}>
+<AppShell title="smrt app" {webmcp} {nav}>
   {@render children()}
 </AppShell>
 ```

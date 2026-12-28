@@ -9,15 +9,15 @@ export const M = defineMessages({
   'ui.list_surface.find_description':
     'Look rows up by {labels}. Payload: {payload} — rows containing it (any case) are published in state.rows; empty text clears.',
   'ui.webmcp_ui.list_form_controls':
-    'List the controls currently mounted in SMRT forms.',
+    'List the controls currently mounted in smrt forms.',
   'ui.webmcp_ui.inspect_form_control':
-    'Inspect one currently mounted SMRT form control.',
+    'Inspect one currently mounted smrt form control.',
   'ui.webmcp_ui.execute_form_control':
-    'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+    'Execute an allowed command on a mounted smrt form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
   'ui.webmcp_ui.list_data_surfaces':
-    'List the data surfaces currently mounted in this SMRT Provider.',
+    'List the data surfaces currently mounted in this smrt Provider.',
   'ui.webmcp_ui.inspect_data_surface':
-    'Inspect one currently mounted SMRT data surface.',
+    'Inspect one currently mounted smrt data surface.',
   'ui.webmcp_ui.execute_data_surface_control':
-    'Execute a bounded visible-state command on a mounted SMRT data surface.',
+    'Execute a bounded visible-state command on a mounted smrt data surface.',
 });

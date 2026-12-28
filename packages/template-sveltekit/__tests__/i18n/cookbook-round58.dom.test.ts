@@ -173,10 +173,10 @@ it.each([
 
 it('changes the actual starter settings head through its stock brand key', async () => {
   const { store } = await render('starter');
-  expect(document.title).toBe('Settings · s-m-r-t app');
+  expect(document.title).toBe('Settings · smrt app');
   store.snapshot = snapshot('es');
   await tick();
-  expect(document.title).toBe('Configuración · Aplicación s-m-r-t');
+  expect(document.title).toBe('Configuración · Aplicación smrt');
   const edited = snapshot('es');
   edited.messages['template_sveltekit.brand.application_title'] = 'Host{application} <literal>';
   store.snapshot = edited;

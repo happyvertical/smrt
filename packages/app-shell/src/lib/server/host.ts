@@ -30,6 +30,7 @@ import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
 import { TenantCollection } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { AppClaim, DatabaseConfig } from '../../engine/db/index.ts';
+import { useWindowsBuiltinSqlite } from '../../engine/db/sqlite-storage.ts';
 import { CapacityError } from '../../engine/errors.ts';
 import {
   AppHost,
@@ -1132,8 +1133,11 @@ async function openLive(holder: Holder): Promise<AppHost> {
   holder.pin ??= await soleTenantId(db);
   const store = new ShellVersionStore(db, holder.pin);
   const dirs = await directoriesFor(holder, store);
-  mkdirSync(dirs.live, { recursive: true, mode: 0o700 });
   const database = await liveDatabase(holder, store, dirs.live);
+  // SQLite on Windows ARM64 creates and verifies the private directory in
+  // AppHost.open before touching anything inside it.
+  if (database || !useWindowsBuiltinSqlite())
+    mkdirSync(dirs.live, { recursive: true, mode: 0o700 });
   const appLimits = await appLimitsOf(holder);
   const host = await withConnections(database, 'live', () =>
     AppHost.open(dirs.live, {
