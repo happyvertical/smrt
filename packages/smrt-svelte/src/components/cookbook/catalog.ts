@@ -82,6 +82,7 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
     group,
     section,
     surfaces,
+    options,
     requires,
     requiresAny,
   } = recipe;
@@ -94,6 +95,8 @@ function trimRecipe(recipe: RecipeDefinition | CookbookRecipe): CookbookRecipe {
     ...(group ? { group } : {}),
     ...(section ? { section } : {}),
     ...(surfaces && surfaces.length > 0 ? { surfaces } : {}),
+    // `CookbookApp` applies the enabled recipes' field hints (#6497).
+    ...(options ? { options } : {}),
     ...(requires ? { requires } : {}),
     ...(requiresAny ? { requiresAny } : {}),
   };
