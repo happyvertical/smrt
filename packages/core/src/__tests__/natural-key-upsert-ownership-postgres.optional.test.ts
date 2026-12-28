@@ -483,7 +483,7 @@ describe.skipIf(!pgUrl)('natural-key upsert ownership on PostgreSQL', () => {
     expect(changes).toHaveLength(1);
     expect(changes[0].type).toBe('add_index');
     expect(changes[0].sql).toBe(
-      `ALTER INDEX IF EXISTS "${LEAGUES}_slug_context_idx" RENAME TO "${LEAGUES}_tenant_id_slug_idx"`,
+      `ALTER INDEX IF EXISTS "public"."${LEAGUES}_slug_context_idx" RENAME TO "${LEAGUES}_tenant_id_slug_idx"`,
     );
     for (const sql of getSQLFromDiff(diff)) await db.query(sql);
     const after = await uniques();

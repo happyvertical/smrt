@@ -250,27 +250,11 @@ function resolveDatabaseUrl(db: DatabaseInterface): string {
  * Qualify a table or index identifier so execution resolves to exactly the
  * object inspection looked at.
  *
- * `getExistingTableNames()` and `getTableSchema()` both scope PostgreSQL
- * discovery to the `public` schema, but a plain `quoteIdentifier(name)` in a
- * `SELECT`/`DROP` statement resolves through the session's `search_path`
- * instead — which can list another schema before `public`. An empty,
- * unrelated same-named table or index earlier on that path would otherwise
- * satisfy every safety check yet let the DROP hit a different object than
- * the one just verified. SQLite and DuckDB have no equivalent search-path
- * ambiguity for this module's purposes, so only PostgreSQL is schema-qualified.
- *
- * Known limitation, documented rather than fixed: this module (like
- * `differ.ts` and `live-parity.ts` elsewhere in this package) only ever
- * discovers PostgreSQL objects in the `public` schema — multi-schema
- * PostgreSQL deployments are not a supported SMRT configuration anywhere in
- * this package. A table in a *different* schema with a foreign key onto one
- * of these five names is therefore invisible to the `referenced-by-foreign-key`
- * check. It is not, however, an actual data-loss risk: PostgreSQL's own
- * foreign-key enforcement refuses the `DROP TABLE` at execution time
- * ("cannot drop table ... because other objects depend on it") inside this
- * module's bounded transaction, so nothing is still dropped — exactly the
- * same fail-safe shape as the documented DuckDB foreign-key gap below, just
- * surfaced as a generic execution error instead of a curated refusal.
+ * This explicit legacy remediation only acts on `public` in PostgreSQL.
+ * Use qualified identifiers so discovery, row counts and execution agree
+ * regardless of the session's search_path. PostgreSQL itself refuses a
+ * DROP of a table with a foreign key from another schema, even when the
+ * public-only preflight cannot report that dependency by name.
  */
 function qualifyIdentifier(engine: DatabaseEngine, name: string): string {
   return engine === 'postgres'
@@ -284,14 +268,25 @@ async function getExistingTableNames(
 ): Promise<Set<string>> {
   const query =
     engine === 'postgres'
-      ? `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`
+      ? `SELECT table_name,
+          pg_catalog.to_regclass(pg_catalog.quote_ident('public.' || table_name)) IS NOT NULL AS qualified_name_shadow
+        FROM information_schema.tables WHERE table_schema = 'public'`
       : // SQLite and DuckDB both expose the SQLite-compatible `sqlite_master`
         // catalog (differ.ts's `getExistingTables()` verified this against a
         // live DuckDB build; see that comment for detail).
         `SELECT name FROM sqlite_master WHERE type='table' AND ${sqliteUserObjectName()}`;
 
   const result = await db.query(query);
-  const rows = result.rows as { name?: string; table_name?: string }[];
+  const rows = result.rows as {
+    name?: string;
+    table_name?: string;
+    qualified_name_shadow?: boolean;
+  }[];
+  if (rows.some((row) => row.qualified_name_shadow)) {
+    throw new Error(
+      'Cannot inspect public framework tables while a literal dotted name shadows a qualified public relation. Run the remediation with search_path set to public.',
+    );
+  }
   return new Set(
     rows.map((row) => row.name || row.table_name || '').filter(Boolean),
   );
@@ -485,12 +480,14 @@ async function assessTargets(
   // so nothing unsafe is actually dropped — the refusal just surfaces at
   // execution instead of at planning, with DuckDB's own error text instead
   // of `referenced-by-foreign-key`.
+  const inspect = (name: string) =>
+    db.getTableSchema?.(engine === 'postgres' ? `public.${name}` : name);
   const inboundForeignKeys = new Map<
     string,
     Array<{ table: string; column: string }>
   >();
   for (const liveTable of existingTableNames) {
-    const liveSchema = await db.getTableSchema(liveTable);
+    const liveSchema = await inspect(liveTable);
     for (const foreignKey of liveSchema?.foreignKeys ?? []) {
       const references =
         inboundForeignKeys.get(foreignKey.referencesTable) ?? [];
@@ -514,7 +511,7 @@ async function assessTargets(
       continue;
     }
 
-    const schema = await db.getTableSchema(name);
+    const schema = await inspect(name);
     const refusals: FrameworkBaseTableRefusal[] = [];
 
     if (!schema) {

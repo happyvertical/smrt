@@ -97,6 +97,7 @@ describe('schema orchestration', () => {
         if (sql.includes('information_schema.tables')) {
           return { rows: [] };
         }
+        if (sql.includes('AS shadowed_name')) return { rows: [] };
         throw new Error(`Unexpected query: ${sql}`);
       },
       getTableSchema: async () => null,
@@ -126,6 +127,7 @@ describe('schema orchestration', () => {
         if (sql.includes('information_schema.tables')) {
           return { rows: [{ table_name: 'documents' }] };
         }
+        if (sql.includes('AS shadowed_name')) return { rows: [] };
         throw new Error(`Unexpected query: ${sql}`);
       },
       getTableSchema: async () => ({
