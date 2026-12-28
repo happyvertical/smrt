@@ -81,6 +81,8 @@ export class StockRecipe extends SmrtRecipe {
     ],
   } as const;
   static requiresAny = [['products.simple', 'products.clothing']];
+  static operationSurface =
+    '@happyvertical/smrt-inventory#inventoryStockRecipeSurface' as const;
   static options = {
     StockLevel: {
       fields: {

@@ -45,6 +45,7 @@ import {
   readAppMetaValue,
   verifyUserApp,
 } from './portable-export.ts';
+import { installRecipePackages, RECIPES } from './recipe-catalog.ts';
 import type { VersionRecord } from './store.ts';
 
 /** The marker file, in the app's live directory. */
@@ -71,6 +72,13 @@ export interface MigrateToPostgresOptions {
   versions: VersionRecord[];
   /** The app's tenant (PostgreSQL rows carry it); default the engine's local tenant. */
   tenantId?: string;
+  /**
+   * The SMRT packages the receiving host offers (`HostOptions.packages`,
+   * resolved from `packagesFrom`): an app with a recipe of a package not named
+   * here is refused before anything is written.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
   /** Creates the schema if needed; the engine never does. */
   provision?: () => Promise<void>;
   /** Test seam: observe phases (`exported`, `imported`, `verified`). */
@@ -167,6 +175,9 @@ export async function migrateUserAppToPostgres(
   assertDatabaseConfig(database);
   if (!hasUserAppDatabase(dataDir))
     throw new EngineError('there is no SQLite user app to migrate', 'refused');
+  // The offered packages' recipes first: the file is read through them.
+  if (options.packages?.length)
+    installRecipePackages(options.packages, options.packagesFrom);
   const marked = readPostgresMigrationMarker(dataDir);
   if (marked && marked.schema !== database.schema)
     throw new EngineError(
@@ -211,6 +222,14 @@ export async function migrateUserAppToPostgres(
 
   const bundle = await exportUserApp({ dataDir, versions: options.versions });
   await options.onPhase?.('exported');
+  // What the app has on must be something the receiving host offers: say so
+  // before a schema is provisioned for it.
+  const offered = new Set(options.packages ?? []);
+  for (const id of bundle.definition.recipes ?? []) {
+    const recipe = Object.hasOwn(RECIPES, id) ? RECIPES[id] : undefined;
+    if (!recipe || (recipe.package && !offered.has(recipe.package.name)))
+      throw new EngineError(`unknown recipe '${id}'`, 'refused');
+  }
   await options.provision?.();
   const rows = bundle.tables.reduce((n, t) => n + t.rows.length, 0);
   const fact: PostgresMigrationMarker = {
@@ -234,6 +253,8 @@ export async function migrateUserAppToPostgres(
     },
     onTransaction: options.onTransaction,
     tenantId: options.tenantId,
+    ...(options.packages ? { packages: options.packages } : {}),
+    ...(options.packagesFrom ? { packagesFrom: options.packagesFrom } : {}),
   });
   if (imported.status !== 'imported')
     throw new EngineError(
@@ -270,6 +291,12 @@ export interface DowngradeToSqliteOptions {
   database: DatabaseConfig;
   /** The app's version history from the caller's own store, oldest first. */
   versions: VersionRecord[];
+  /**
+   * The SMRT packages the host offers (`HostOptions.packages`, resolved from
+   * `packagesFrom`): both sides are read through their manifests.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
 }
 
 export interface DowngradeToSqliteResult {
@@ -303,6 +330,9 @@ export async function downgradeUserAppToSqlite(
   const { dataDir, database } = options;
   if (database.kind === 'sqlite')
     throw new EngineError('the source is not a PostgreSQL database', 'refused');
+  // The offered packages' recipes first: both sides are read through them.
+  if (options.packages?.length)
+    installRecipePackages(options.packages, options.packagesFrom);
   assertDatabaseConfig(database);
   if (!hasUserAppDatabase(dataDir))
     throw new EngineError(

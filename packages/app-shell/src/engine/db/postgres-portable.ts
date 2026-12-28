@@ -7,10 +7,12 @@
 // may contain PostgreSQL SQL.
 
 import { EngineError } from '../errors.ts';
+import { PACKAGE_OPERATIONS_TABLE } from './package-operations.ts';
 import {
   assertIdentifier,
   type ColumnFamily,
   integerValue,
+  keepsTenantAsData,
   type LogicalRow,
   type LogicalValue,
   type PortableColumn,
@@ -87,10 +89,18 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
   /** The engine's own column: bundles never carry it, an import stamps it. */
   const TENANT_COLUMN = 'tenant_id';
   /**
-   * The tables whose `tenant_id` is the engine's: the app's own, which carry
-   * forced row-level-security policies (#5189) and a NOT NULL tenant column.
-   * A nullable column of that name (the shipped profiles table inherits one)
-   * or one on a core system table is data, which a bundle keeps.
+   * The app's own tables (`u_*`, `tableFor`), which carry forced
+   * row-level-security policies (#5189) and a NOT NULL tenant column that a
+   * SQLite app's tables do not have at all: a bundle leaves the column out
+   * and an import stamps it. A shipped table (the people recipe's, a
+   * package's) has the column on SQLite too, so there it stays a column of
+   * the bundle, but it always reads as none and every row written gets the
+   * app's tenant: a bundle never names the app it came from (#6516), and
+   * nobody else's rows live in the app's schema. Not a table whose tenant is
+   * data (`keepsTenantAsData`: the official-document ledger): a bundle carries
+   * that value and an import puts it back. SQLite's side treats the same
+   * tables the same way, so a bundle is the same whichever tenant its app ran
+   * in.
    */
   let stamped: Set<string> | undefined;
   const stampedTables = async (): Promise<Set<string>> => {
@@ -99,7 +109,7 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
         await tx.query(
           `SELECT c.relname AS name FROM pg_class c
             WHERE c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
-              AND c.relkind = 'r' AND c.relforcerowsecurity
+              AND c.relkind = 'r' AND c.relforcerowsecurity AND left(c.relname, 2) = 'u_'
               AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = ${lit(TENANT_COLUMN)} AND a.attnotnull AND NOT a.attisdropped)`,
         )
       ).rows.map((r) => String(r.name)),
@@ -188,11 +198,14 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       const raw = (
         await tx.query(`SELECT ${items.join(', ')} FROM ${q(table)}`)
       ).rows as Array<Record<string, unknown>>;
+      const engineOwned = (await stampedTables()).has(table);
       return raw.map((r) => {
         const out: LogicalRow = {};
         columns.forEach((c, i) => {
           out[c.name] = decodeText(r[`c${i}`], c.family, `${table}.${c.name}`);
         });
+        if (!engineOwned && !keepsTenantAsData(table) && TENANT_COLUMN in out)
+          out[TENANT_COLUMN] = null;
         return out;
       });
     },
@@ -248,6 +261,11 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       await tx.query(ARCHIVE_INDEX);
       attributes.delete('_archive');
     },
+    async createPackageOperations() {
+      for (const statement of postgresDialect.packageOperationsDDL)
+        await tx.query(statement);
+      attributes.delete(PACKAGE_OPERATIONS_TABLE);
+    },
     async create(table, columns) {
       assertIdentifier(table, 'table');
       const cols = columns.map(
@@ -269,13 +287,14 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       assertIdentifier(table, 'table');
       const attrs = await attributesOf(table);
       const by = new Map(attrs.map((a) => [a.name, a]));
-      // The tenant of the app goes on every row of a table that has the column.
-      if (
-        (await stampedTables()).has(table) &&
-        !columns.some((c) => c.name === TENANT_COLUMN)
-      ) {
-        columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
-        rows = rows.map((r) => ({ ...r, [TENANT_COLUMN]: tenantId }));
+      // The tenant of the app goes on every row of a table that has the
+      // column, whatever an older bundle carried in a shipped one.
+      if (by.has(TENANT_COLUMN) && !keepsTenantAsData(table)) {
+        const carried = columns.some((c) => c.name === TENANT_COLUMN);
+        if (!carried)
+          columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];
+        if (!carried || !(await stampedTables()).has(table))
+          rows = rows.map((r) => ({ ...r, [TENANT_COLUMN]: tenantId }));
       }
       const types = columns.map((c) => {
         const a = by.get(assertIdentifier(c.name, 'column'));

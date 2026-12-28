@@ -1293,12 +1293,14 @@ ${statics}
     { id: 'mail', kind: 'email', options: ['imap', 'smtp'], required: false, secrets: ['SMTP_PASSWORD'] },
   ];
   static demoSeed = { export: '@acme/shop/fixtures#demoOrders' };
+  static operationSurface = '@acme/shop/server#shopOperations';
 `),
       );
       const { results } = await scan();
       expect(results.errors).toEqual([]);
       const recipe = results.recipes[0];
       expect(recipe.runtime).toBe('both');
+      expect(recipe.operationSurface).toBe('@acme/shop/server#shopOperations');
       expect(recipe.surfaces).toEqual([
         {
           kind: 'shell-widget',
@@ -1341,7 +1343,13 @@ ${statics}
 
       write('src/recipes.ts', RECIPE(''));
       const bare = (await scan()).results.recipes[0];
-      for (const key of ['surfaces', 'providers', 'runtime', 'demoSeed']) {
+      for (const key of [
+        'surfaces',
+        'providers',
+        'runtime',
+        'demoSeed',
+        'operationSurface',
+      ]) {
         expect(key in bare).toBe(false);
       }
     });
@@ -1474,6 +1482,16 @@ ${statics}
         'non-finite demoSeed number',
         `static demoSeed = { data: { n: 1e999 } };`,
         'non-finite numbers',
+      ],
+      [
+        'a relative operationSurface',
+        `static operationSurface = './server#shopOperations';`,
+        'static.operationSurface `./server#shopOperations` must be',
+      ],
+      [
+        'an operationSurface that is not a string',
+        `static operationSurface = { export: 'a/b#c' };`,
+        'static.operationSurface must be a string',
       ],
       [
         'oversized inline demoSeed',

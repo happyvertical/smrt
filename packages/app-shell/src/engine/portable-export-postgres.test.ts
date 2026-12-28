@@ -14,6 +14,7 @@ import { importPGlite } from '@happyvertical/sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
 import { createClaim } from './db/claim.ts';
+import { prepareDocumentIssuance } from './db/document-issuance.ts';
 import type { AppClaim, DatabaseConfig, PGliteClient } from './db/index.ts';
 import {
   AppHost,
@@ -24,6 +25,7 @@ import {
   importUserApp,
   inspectUserApp,
   MemoryVersionStore,
+  migrateUserAppToPostgres,
   type PortableUserApp,
   verifyUserApp,
 } from './index.ts';
@@ -401,6 +403,234 @@ describe.each(
     ).toEqual(['note 1', 'note 2']);
     await h2.close();
   });
+
+  it("moves the people and the stock of an app with it: a backup never names the app's tenant (#6516)", async () => {
+    const packages = [
+      '@happyvertical/smrt-products',
+      '@happyvertical/smrt-inventory',
+    ];
+    // A desktop app runs in its installation's own tenant, and the hosted
+    // copy in the account's: neither is the default of its kind.
+    const INSTALLED = 'c0000000-0000-4000-8000-0000000000d1';
+    const HOSTED = 'c0000000-0000-4000-8000-0000000000b2';
+    const store = new MemoryVersionStore();
+    const dataDir = dir();
+    const desktop = await AppHost.open(dataDir, {
+      allowUnfencedStore: true,
+      store,
+      packages,
+      tenantId: INSTALLED,
+    });
+    // The package records who posted, in a UUID column on PostgreSQL.
+    const owner = (host: AppHost) =>
+      hostOwner(host, 'a0000000-0000-4000-8000-00000000000a');
+    const act = (host: AppHost, command: Parameters<AppHost['execute']>[1]) =>
+      host.execute(owner(host), command, OK);
+    await act(desktop, { type: 'enableRecipe', recipe: 'profiles' });
+    const people = 'Profile';
+    await desktop.create(owner(desktop), people, { name: 'Ada' });
+    await act(desktop, { type: 'enableRecipe', recipe: 'products.clothing' });
+    await act(desktop, { type: 'enableRecipe', recipe: 'inventory.stock' });
+    const product = await desktop.create(owner(desktop), 'Product', {
+      name: 'Mug',
+    });
+    const sku = await desktop.create(owner(desktop), 'Sku', {
+      productId: product.id,
+      code: 'MUG-1',
+    });
+    const location = (await desktop.packageOperation(
+      owner(desktop),
+      'inventory.stock',
+      'setupLocation',
+      { operationId: 'a0000000-0000-4000-8000-000000000001', name: 'Shop' },
+    )) as { id: string };
+    const receipt = {
+      operationId: 'a0000000-0000-4000-8000-000000000002',
+      skuId: sku.id,
+      locationId: location.id,
+      qty: 5,
+    };
+    await desktop.packageOperation(
+      owner(desktop),
+      'inventory.stock',
+      'postReceipt',
+      receipt,
+    );
+    await desktop.close();
+    // The official-document ledger is the one place where the tenant is data:
+    // its keys start with it and an issued document stores it. A series the
+    // desktop reached, written the way the engine keys it.
+    const file = await getDatabase({
+      type: 'sqlite',
+      url: join(dataDir, 'app.db'),
+      cache: false,
+    });
+    await (file.transaction as NonNullable<typeof file.transaction>)(
+      async (tx) => {
+        await prepareDocumentIssuance(tx);
+        await tx.query(
+          `INSERT INTO _app_document_series (tenant_id, app_id, business_id, kind, high_water)
+           VALUES (?, 'generated-app', 'confirmed-business', 'invoice', 7)`,
+          [INSTALLED],
+        );
+      },
+    );
+    await file.close?.();
+
+    const local = viaJson(
+      await exportUserApp({ dataDir, versions: await store.list() }),
+    ) as PortableUserApp;
+    expect(checkUserAppBundle(local)).toEqual([]);
+    // No table of the app says whose it is: its own tenant reads as none.
+    const tenants = (bundle: PortableUserApp) =>
+      bundle.tables
+        .filter(
+          (t) =>
+            !t.name.startsWith('_smrt_') &&
+            !t.name.startsWith('_app_document_'),
+        )
+        .flatMap((t) => t.rows.map((r) => r.tenant_id ?? null))
+        .filter((t) => t !== null);
+    expect(tenants(local)).toEqual([]);
+    // The ledger travels as it is, on either database: stamping it with the
+    // target's tenant would part a document from its own stored tenant and
+    // start its series again.
+    const series = (bundle: PortableUserApp) =>
+      bundle.tables
+        .find((t) => t.name === '_app_document_series')
+        ?.rows.map((r) => [r.tenant_id, Number(r.high_water)]);
+    expect(series(local)).toEqual([[INSTALLED, 7]]);
+    // Who ran each package operation travels too, and names the user.
+    const ran = (bundle: PortableUserApp) =>
+      bundle.tables.find((t) => t.name === '_app_package_operations')?.rows;
+    expect(ran(local)).toMatchObject([
+      {
+        operation: 'setupLocation',
+        user_id: 'a0000000-0000-4000-8000-00000000000a',
+      },
+      {
+        operation: 'postReceipt',
+        operation_id: receipt.operationId,
+        user_id: 'a0000000-0000-4000-8000-00000000000a',
+        profile_id: null,
+      },
+    ]);
+
+    const reopen = async (
+      bundle: PortableUserApp,
+      at: string,
+      tenantId: string,
+      database?: DatabaseConfig,
+    ) => {
+      const versions = new MemoryVersionStore();
+      for (const v of bundle.versions) await versions.append(v);
+      await versions.setCurrent(bundle.version);
+      return AppHost.open(at, {
+        allowUnfencedStore: true,
+        store: versions,
+        packages,
+        tenantId,
+        ...(database ? { database } : {}),
+      });
+    };
+    const holds = async (host: AppHost) => {
+      expect(
+        (await host.list(owner(host), people)).map((r: any) => r.name),
+      ).toEqual(['Ada']);
+      expect(await host.list(owner(host), 'StockLevel')).toMatchObject([
+        { qty: 5 },
+      ]);
+      expect(await host.list(owner(host), 'StockMovement')).toHaveLength(1);
+    };
+
+    // To the hosted schema, whose tenant is not the desktop's.
+    const schema = await newSchema('pk');
+    const database = config(schema);
+    const hostedDir = dir();
+    expect(
+      (
+        await importUserApp({
+          dataDir: hostedDir,
+          database,
+          bundle: local,
+          packages,
+          tenantId: HOSTED,
+        })
+      ).status,
+    ).toBe('imported');
+    const hosted = await reopen(local, hostedDir, HOSTED, database);
+    await holds(hosted);
+    await hosted.close();
+
+    // And back to a desktop file.
+    const out = viaJson(
+      await exportUserApp({
+        dataDir: hostedDir,
+        database,
+        versions: local.versions,
+      }),
+    ) as PortableUserApp;
+    expect(tenants(out)).toEqual([]);
+    expect(series(out)).toEqual([[INSTALLED, 7]]);
+    const byId = (rows: Array<Record<string, unknown>> | undefined) =>
+      [...(rows ?? [])].sort((a, b) =>
+        String(a.id).localeCompare(String(b.id)),
+      );
+    expect(byId(ran(out))).toEqual(byId(ran(local)));
+    // The hosted app found the kind of person it brought along: a row it
+    // could not see would have been made a second time.
+    const kinds = (bundle: PortableUserApp) =>
+      bundle.tables.find((t) => t.name === 'profile_types')?.rows.length;
+    expect(kinds(local)).toBeGreaterThan(0);
+    expect(kinds(out)).toBe(kinds(local));
+    const back = dir();
+    expect(
+      (await importUserApp({ dataDir: back, bundle: out, packages })).status,
+    ).toBe('imported');
+    const again = await reopen(out, back, INSTALLED);
+    await holds(again);
+    // Home again, the package knows its own receipt: the same posting a
+    // second time changes nothing. (Inventory keys a receipt by the tenant,
+    // so in another tenant an operation id from before the move is new.)
+    await again.packageOperation(
+      owner(again),
+      'inventory.stock',
+      'postReceipt',
+      receipt,
+    );
+    await holds(again);
+    await again.close();
+    const home = await exportUserApp({
+      dataDir: back,
+      versions: out.versions,
+    });
+    expect(kinds(home)).toBe(kinds(local));
+    expect(series(home)).toEqual([[INSTALLED, 7]]);
+    // The replay named nobody a second time.
+    expect(byId(ran(home))).toEqual(byId(ran(local)));
+
+    // The one-step move says the same: a host that does not offer the
+    // packages refuses before a schema is made for the app.
+    let provisioned = 0;
+    const moved = config(await newSchema('mv'));
+    const move = (offer: readonly string[] | undefined) =>
+      migrateUserAppToPostgres({
+        dataDir,
+        database: moved,
+        versions: local.versions,
+        tenantId: HOSTED,
+        ...(offer ? { packages: offer } : {}),
+        provision: async () => {
+          provisioned++;
+        },
+      });
+    await expect(move(undefined)).rejects.toThrow(/unknown recipe/);
+    expect(provisioned).toBe(0);
+    expect((await move(packages)).status).toBe('migrated');
+    const there = await reopen(local, dataDir, HOSTED, moved);
+    await holds(there);
+    await there.close();
+  }, 240_000);
 
   it('is idempotent, and refuses a schema that holds other data', async () => {
     const { store, dataDir } = await desktopApp();

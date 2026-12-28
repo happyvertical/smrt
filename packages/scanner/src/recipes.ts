@@ -201,6 +201,8 @@ export interface RawRecipe {
   /** `static exposure`, as authored (shape checked at resolve). */
   exposure: { value: unknown; line?: number } | null;
   demoSeed: { value: unknown; line?: number } | null;
+  /** `static operationSurface`: the export of the recipe's operations factory. */
+  operationSurface: { value: unknown; line?: number } | null;
 }
 
 /** Cheap pre-filter: a file that never names the base cannot declare one. */
@@ -596,6 +598,7 @@ export function extractRecipes(input: {
       runtime: null,
       exposure: null,
       demoSeed: null,
+      operationSurface: null,
     };
     const seen = new Set<string>();
 
@@ -726,6 +729,7 @@ export function extractRecipes(input: {
           case 'runtime':
           case 'exposure':
           case 'demoSeed':
+          case 'operationSurface':
             recipe[name] = {
               value: literalValue(value, `static ${name}`),
               line: lineOf(input.sourceText, member),
@@ -1920,6 +1924,16 @@ export function resolveRecipes(
     const runtime = readRuntime(raw.runtime, report);
     const exposure = readExposure(raw.exposure, models, report);
     const demoSeed = readDemoSeed(raw.demoSeed, report);
+    // The export is named, never imported: a host loads it on the server.
+    const operationSurface = raw.operationSurface
+      ? readExportRef(
+          raw.operationSurface.value,
+          'static',
+          report,
+          raw.operationSurface.line,
+          'operationSurface',
+        )
+      : undefined;
 
     const help = raw.help
       ? attempt(
@@ -1950,6 +1964,9 @@ export function resolveRecipes(
       ...(runtime ? { runtime } : {}),
       ...(exposure ? { exposure } : {}),
       ...(demoSeed ? { demoSeed } : {}),
+      ...(operationSurface
+        ? { operationSurface: operationSurface as RecipeExportRef }
+        : {}),
     });
   }
 
