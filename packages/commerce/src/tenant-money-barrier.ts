@@ -1,6 +1,7 @@
 /** Tenant serialization point for commerce money runtime work. */
 
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import { getTenantId, withTenant } from '@happyvertical/smrt-tenancy';
 import { TaxSettingsCollection } from './collections/TaxSettingsCollection.js';
 import { withDocumentMoneyTransaction } from './document-money-internal.js';
 import type { TaxSettings } from './models/TaxSettings.js';
@@ -31,6 +32,27 @@ const activeRuntimeScopes = new WeakMap<
   object,
   Map<string, TenantMoneyRuntimeScope>
 >();
+
+/**
+ * Run work on one document as the tenant that owns it. A document of no
+ * tenant, or of another tenant than the one now acting, is refused.
+ */
+export async function withDocumentTenant<T>(
+  tenantId: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (!tenantId)
+    throw new MoneyValidationError(
+      'INVALID_MONEY_INPUT',
+      'Commerce money documents require a tenant',
+    );
+  if ((getTenantId() ?? tenantId) !== tenantId)
+    throw new MoneyValidationError(
+      'INVALID_MONEY_INPUT',
+      'This record belongs to another tenant.',
+    );
+  return withTenant({ tenantId }, work);
+}
 
 /**
  * Lock and re-read the tenant's tax settings row before runtime money work,

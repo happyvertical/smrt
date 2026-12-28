@@ -207,6 +207,7 @@ export const M = defineMessages({
   'commerce.document_lines.total': 'Total',
   'commerce.document_lines.paid': 'Paid',
   'commerce.document_lines.owed': 'Still owed',
+  'commerce.document_lines.held': 'Held back',
   'commerce.document_lines.bad_quantity':
     'Line {number}: enter a quantity more than zero.',
   'commerce.document_lines.bad_price':

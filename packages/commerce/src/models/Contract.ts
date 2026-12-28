@@ -679,6 +679,7 @@ export class Estimate extends SalesContract {
     });
   }
 
+  // A request can reach these with no body at all, so `options` may be absent.
   /** Replace this draft estimate's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
@@ -695,8 +696,8 @@ export class Estimate extends SalesContract {
     const tenant = this.tenantId ?? '';
     await setDocumentLines(this.db, tenant, {
       ...target,
-      lines: options.lines,
-      revision: options.revision,
+      lines: options?.lines,
+      revision: options?.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }
@@ -884,6 +885,7 @@ export class WholesaleOrder extends SalesContract {
     });
   }
 
+  // A request can reach these with no body at all, so `options` may be absent.
   /** Replace this draft wholesale order's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
@@ -900,8 +902,8 @@ export class WholesaleOrder extends SalesContract {
     const tenant = this.tenantId ?? '';
     await setDocumentLines(this.db, tenant, {
       ...target,
-      lines: options.lines,
-      revision: options.revision,
+      lines: options?.lines,
+      revision: options?.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }

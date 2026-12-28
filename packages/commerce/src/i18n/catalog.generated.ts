@@ -159,6 +159,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'That did not work. Reference: {requestId}.',
     },
     {
+      key: 'commerce.document_lines.held',
+      locale: 'en',
+      template: 'Held back',
+    },
+    {
       key: 'commerce.document_lines.item',
       locale: 'en',
       template: 'Description',

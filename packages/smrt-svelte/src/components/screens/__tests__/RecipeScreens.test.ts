@@ -16,8 +16,13 @@ import surfaceManifest from '../../cookbook/__tests__/surface-package/manifest.j
 import type { CookbookCatalog, CookbookRecipe } from '../../cookbook/types.js';
 import RecipeScreens from '../RecipeScreens.svelte';
 import { createRecipeScreensSource } from '../source.js';
-import type { RecipeScreensSource, ScreenRecord } from '../types.js';
+import type {
+  RecipeScreensProps,
+  RecipeScreensSource,
+  ScreenRecord,
+} from '../types.js';
 import { taskDefinition, taskPolicy, taskRows } from './fixtures.js';
+import RecordPanel from './record-panel-fixture.svelte';
 
 function memorySource(
   initial: ScreenRecord[] = taskRows,
@@ -1039,4 +1044,193 @@ it('does not redirect or publish a pending post-save read after the source and r
   ).toBeInTheDocument();
   expect(newer.get).toHaveBeenCalledExactlyOnceWith('t-2');
   expect(navigate).not.toHaveBeenCalled();
+});
+
+/** A source that also reads one record, as the generated routes do. */
+function readableSource() {
+  const source = memorySource();
+  const get = vi.fn(async (id: string) =>
+    source.rows.find((row) => row.id === id),
+  );
+  return Object.assign(source, { get });
+}
+
+describe('a recipe panel on the record page', () => {
+  beforeEach(() =>
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener() {},
+      removeEventListener() {},
+    })),
+  );
+  afterEach(() => vi.unstubAllGlobals());
+  const panel = (model: string) => ({
+    kind: 'record-panel' as const,
+    model,
+    export: '@fixture/panels#Panel' as const,
+    label: 'Lines',
+  });
+  const mountPanel = (
+    source: RecipeScreensProps['source'],
+    extra: Partial<RecipeScreensProps> = {},
+    recipe: Partial<CookbookRecipe> = {},
+  ) => {
+    localStorage.clear();
+    const props = {
+      cookbook: {
+        $schema: '',
+        version: 1,
+        recipes: ['fixture.panel'],
+        features: [],
+        policies: [],
+      } as Cookbook,
+      catalog: {
+        models: fixtureCatalog.models,
+        recipes: [
+          {
+            id: 'fixture.panel',
+            label: 'Tasks',
+            packageName: '@fixture/panels',
+            models: [taskDefinition.objectRef],
+            nav: [{ model: taskDefinition.objectRef, label: 'Tasks' }],
+            surfaces: [panel('Task')],
+            ...recipe,
+          } as unknown as CookbookRecipe,
+        ],
+      } as CookbookCatalog,
+      sectionId: 'section:fixture.panel',
+      resolveExport: () => RecordPanel,
+      screenProps: {
+        definition: taskDefinition,
+        policy: taskPolicy,
+        source,
+        view: 'view' as const,
+        recordId: 't-1',
+        ...extra,
+      },
+    };
+    render(CookbookHarness, props);
+  };
+  const change = async () =>
+    userEvent.click(await screen.findByRole('button', { name: 'Change it' }));
+
+  it('reloads the overview once the panel has changed the record', async () => {
+    let comments = 1;
+    const source = readableSource();
+    mountPanel(source, {
+      record: {
+        relations: [
+          {
+            model: '@acme/tasks:Comment',
+            field: 'taskId',
+            label: 'Comments',
+            kind: 'children',
+          },
+        ],
+        loaders: {
+          records: () => ({
+            rows: [{ id: 'c', title: `Comment ${comments}` }],
+            total: 1,
+          }),
+        },
+      },
+    });
+    expect(await screen.findByText('Comment 1')).toBeInTheDocument();
+    comments = 2;
+    source.rows[0] = { ...source.rows[0], title: 'Changed' };
+    await change();
+    expect(await screen.findByText('Comment 2')).toBeInTheDocument();
+    expect(screen.queryByText('Comment 1')).not.toBeInTheDocument();
+  });
+
+  it('keeps the record when it cannot be read again after a change', async () => {
+    const source = readableSource();
+    mountPanel(source);
+    await screen.findByRole('button', { name: 'Change it' });
+    const listed = vi.mocked(source.list).mock.calls.length;
+    vi.mocked(source.get).mockRejectedValueOnce(new Error('offline'));
+    await change();
+    expect(await screen.findByText('page refreshed')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Write docs' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('This record no longer exists.'),
+    ).not.toBeInTheDocument();
+    expect(vi.mocked(source.list).mock.calls.length).toBe(listed + 1);
+  });
+
+  it('reads the list again when a change ends after the record was left', async () => {
+    const saved = delayedScreenValue<void>();
+    const source = Object.assign(readableSource(), {
+      action: () => saved.promise,
+    });
+    mountPanel(source);
+    await change();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Back to Tasks' }),
+    );
+    await screen.findByText('Write docs');
+    source.rows[0] = { ...source.rows[0], title: 'Changed late' };
+    saved.resolve();
+    expect(await screen.findByText('Changed late')).toBeInTheDocument();
+  });
+
+  it('closes the record when it may no longer be read after a change', async () => {
+    const source = readableSource();
+    mountPanel(source);
+    await screen.findByRole('button', { name: 'Change it' });
+    vi.mocked(source.get).mockRejectedValueOnce(
+      Object.assign(new Error('forbidden'), { status: 403 }),
+    );
+    await change();
+    expect(
+      await screen.findByText('This record no longer exists.'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws one panel for an app model that replaces two that offer it', async () => {
+    const definition = {
+      ...taskDefinition,
+      objectRef: '@fixture/app:Task',
+      replacedQualifiedNames: [taskDefinition.objectRef, '@acme/tasks:Chore'],
+    };
+    mountPanel(
+      readableSource(),
+      {
+        definition,
+        policy: { ...taskPolicy, objectRef: definition.objectRef },
+      },
+      {
+        models: [taskDefinition.objectRef, '@acme/tasks:Chore'],
+        surfaces: [panel('Task'), panel('Chore')],
+      },
+    );
+    expect(await screen.findAllByTestId('panel')).toHaveLength(1);
+  });
+});
+
+it('shows a saved edit when the record cannot be read again', async () => {
+  const source = readableSource();
+  const navigate = vi.fn();
+  render(RecipeScreens, {
+    definition: taskDefinition,
+    policy: taskPolicy,
+    source,
+    view: 'edit',
+    recordId: 't-1',
+    onnavigate: navigate,
+  });
+  const title = await screen.findByLabelText(/Task name/);
+  await userEvent.clear(title);
+  await userEvent.type(title, 'Edited');
+  vi.mocked(source.get).mockRejectedValueOnce(new Error('offline'));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await vi.waitFor(() =>
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('view', 't-1'),
+  );
+  expect(
+    screen.getByRole('heading', { level: 1, name: 'Edited' }),
+  ).toBeInTheDocument();
+  expect(source.update).toHaveBeenCalledOnce();
 });

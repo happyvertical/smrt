@@ -1043,6 +1043,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'commerce.document_lines.total': 'Total',
   'commerce.document_lines.paid': 'Pagado',
   'commerce.document_lines.owed': 'Pendiente de pago',
+  'commerce.document_lines.held': 'Retenido',
   'commerce.document_lines.bad_quantity':
     'Línea {number}: escriba una cantidad mayor que cero.',
   'commerce.document_lines.bad_price':

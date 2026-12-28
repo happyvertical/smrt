@@ -16,7 +16,7 @@ import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Form, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { untrack } from 'svelte';
+import { onDestroy, untrack } from 'svelte';
 import type { DocumentLines } from '../../document-lines.js';
 import { M } from '../i18n.js';
 
@@ -25,7 +25,8 @@ export interface Props {
   record: Readonly<Record<string, unknown>>;
   /** The record page's source; its `action` runs the model's actions. */
   source: Pick<RecipeScreensSource, 'action'>;
-  /** Called after a change, so the page can show the new status and total. */
+  /** Called after a change, so the page can show the new status and total. A
+   * page that fails to do so never makes the change itself look failed. */
   onchanged?: () => void | Promise<void>;
 }
 
@@ -88,15 +89,45 @@ const textOf = (list: readonly Row[]) =>
   );
 const changed = $derived(!!saved && textOf(rows) !== textOf(toRows(saved)));
 const owed = $derived(saved?.owedMinor ?? 0);
-const takesPayment = $derived(
+// An invoice says what is owed. A draft is sent first, even one whose lines are
+// already fixed; only then does it take a payment.
+const canSend = $derived(
   saved?.owedMinor !== undefined &&
-    !saved.editable &&
-    owed > 0 &&
-    saved.status !== 'cancelled' &&
-    saved.status !== 'written_off',
+    saved.status === 'draft' &&
+    saved.lines.length > 0,
+);
+const takesPayment = $derived(
+  owed > 0 &&
+    saved?.status !== 'draft' &&
+    saved?.status !== 'cancelled' &&
+    saved?.status !== 'written_off',
 );
 
+// Whose lines these are. An answer for a record the page has left, or an older
+// answer to a question asked again since, changes nothing here.
+let shownId: string | null = null;
+let visit = 0;
+let asked = 0;
+
+function reset(): void {
+  visit++;
+  asked++;
+  saved = null;
+  rows = [];
+  loadFailed = busy = recorded = false;
+  linesError = sentError = paymentError = null;
+  amount = reference = '';
+  method = 'bank_transfer';
+  operationId = crypto.randomUUID();
+}
+
+onDestroy(() => {
+  visit++;
+  asked++;
+});
+
 function show(lines: DocumentLines): void {
+  asked++;
   saved = lines;
   rows = toRows(lines);
   amount =
@@ -108,15 +139,50 @@ function show(lines: DocumentLines): void {
       : '';
 }
 
-async function load(id = recordId): Promise<void> {
+async function load(): Promise<void> {
+  const question = ++asked;
   loadFailed = false;
   try {
-    const lines = (await source.action?.(id, 'documentLines')) as DocumentLines;
+    const lines = (await source.action?.(
+      recordId,
+      'documentLines',
+    )) as DocumentLines;
     // Keep what was typed while this was loading.
-    if (id === recordId && !changed) show(lines);
+    if (question === asked && !changed) show(lines);
   } catch {
-    if (id === recordId) loadFailed = true;
+    if (question === asked) loadFailed = true;
   }
+}
+
+/**
+ * Run one action on the record shown now. `done` runs only while the page still
+ * shows it; the page is told either way, because the change was made.
+ */
+async function act(
+  name: string,
+  options: Record<string, unknown> | undefined,
+  done: (result: unknown) => void | Promise<void>,
+  failed: (why: string) => void,
+): Promise<void> {
+  const at = visit;
+  const tell = onchanged;
+  busy = true;
+  try {
+    const result = await source.action?.(recordId, name, options);
+    if (at === visit) await done(result);
+  } catch (cause) {
+    if (at === visit) {
+      failed(reason(cause));
+      busy = false;
+    }
+    return;
+  }
+  try {
+    await tell?.();
+  } catch {
+    // The page shows its own state; the change itself was made.
+  }
+  if (at === visit) busy = false;
 }
 
 $effect(() => {
@@ -125,7 +191,9 @@ $effect(() => {
   void record.status;
   void record.currency;
   untrack(() => {
-    if (id && source.action && !changed) void load(id);
+    if (id !== shownId) reset();
+    shownId = id;
+    if (id && source.action && !changed) void load();
   });
 });
 
@@ -173,35 +241,22 @@ async function saveLines(event: SubmitEvent): Promise<void> {
   const read = readRows();
   linesError = 'error' in read ? read.error : null;
   if ('error' in read) return;
-  busy = true;
-  try {
-    show(
-      (await source.action?.(recordId, 'setDocumentLines', {
-        lines: read.lines,
-        revision: saved?.revision,
-      })) as DocumentLines,
-    );
-    await onchanged?.();
-  } catch (cause) {
-    linesError = reason(cause);
-  } finally {
-    busy = false;
-  }
+  await act(
+    'setDocumentLines',
+    { lines: read.lines, revision: saved?.revision },
+    (lines) => show(lines as DocumentLines),
+    (why) => {
+      linesError = why;
+    },
+  );
 }
 
 async function markSent(): Promise<void> {
   if (busy) return;
-  busy = true;
   sentError = null;
-  try {
-    await source.action?.(recordId, 'recordSent');
-    await load();
-    await onchanged?.();
-  } catch (cause) {
-    sentError = reason(cause);
-  } finally {
-    busy = false;
-  }
+  await act('recordSent', undefined, load, (why) => {
+    sentError = why;
+  });
 }
 
 async function recordPayment(event: SubmitEvent): Promise<void> {
@@ -214,24 +269,19 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
     paymentError = t(M['commerce.document_lines.payment_bad_amount']);
     return;
   }
-  busy = true;
-  try {
-    await source.action?.(recordId, 'recordPayment', {
-      operationId,
-      amountMinor,
-      method,
-      reference,
-    });
-    operationId = crypto.randomUUID();
-    reference = '';
-    recorded = true;
-    await load();
-    await onchanged?.();
-  } catch (cause) {
-    paymentError = reason(cause);
-  } finally {
-    busy = false;
-  }
+  await act(
+    'recordPayment',
+    { operationId, amountMinor, method, reference },
+    () => {
+      operationId = crypto.randomUUID();
+      reference = '';
+      recorded = true;
+      return load();
+    },
+    (why) => {
+      paymentError = why;
+    },
+  );
 }
 </script>
 
@@ -242,6 +292,7 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
 {#if source.action}
   <div class="smrt-document-lines-panel__root" data-smrt-component="DocumentLinesPanel">
     <h2>{t(M['commerce.document_lines.title'])}</h2>
+    {#if recorded}<p role="status">{t(M['commerce.document_lines.recorded'])}</p>{/if}
     {#if loadFailed}
       <Alert variant="error">{t(M['commerce.document_lines.load_failed'])}</Alert>
       <Button variant="secondary" onclick={() => void load()}>{t(M['commerce.document_lines.retry'])}</Button>
@@ -311,11 +362,12 @@ async function recordPayment(event: SubmitEvent): Promise<void> {
         {#if saved.owedMinor !== undefined && !saved.editable}
           <div><dt>{t(M['commerce.document_lines.paid'])}</dt><dd>{@render money(saved.paidMinor ?? 0)}</dd></div>
           <div><dt>{t(M['commerce.document_lines.owed'])}</dt><dd><strong>{@render money(owed)}</strong></dd></div>
+          {#if saved.heldMinor}
+            <div><dt>{t(M['commerce.document_lines.held'])}</dt><dd>{@render money(saved.heldMinor)}</dd></div>
+          {/if}
         {/if}
       </dl>
-      {#if recorded}<p role="status">{t(M['commerce.document_lines.recorded'])}</p>{/if}
-
-      {#if saved.owedMinor !== undefined && saved.editable && saved.lines.length > 0}
+      {#if canSend}
         <div class="smrt-document-lines-panel__actions">
           <Button disabled={busy || changed} onclick={() => void markSent()}>{t(M['commerce.document_lines.mark_sent'])}</Button>
           <span>{t(M[changed ? 'commerce.document_lines.save_first' : 'commerce.document_lines.mark_sent_hint'])}</span>

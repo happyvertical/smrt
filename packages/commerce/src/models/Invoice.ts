@@ -1183,6 +1183,7 @@ export class Invoice extends SmrtObject {
     });
   }
 
+  // A request can reach these with no body at all, so `options` may be absent.
   /** Replace this draft invoice's lines, all or none, and return them. */
   async setDocumentLines(options: {
     lines: DocumentLineInput[];
@@ -1199,8 +1200,8 @@ export class Invoice extends SmrtObject {
     const tenant = this.tenantId ?? '';
     await setDocumentLines(this.db, tenant, {
       ...target,
-      lines: options.lines,
-      revision: options.revision,
+      lines: options?.lines,
+      revision: options?.revision,
     });
     return readDocumentLines(this.db, tenant, target);
   }
@@ -1224,10 +1225,10 @@ export class Invoice extends SmrtObject {
   }): Promise<InvoiceBalance & { readonly paymentId: string }> {
     const { recordInvoicePayment } = await import('../invoice-payments.js');
     return recordInvoicePayment(this.db, this.tenantId ?? '', {
-      operationId: options.operationId,
-      amountMinor: options.amountMinor,
-      method: options.method,
-      reference: options.reference,
+      operationId: options?.operationId,
+      amountMinor: options?.amountMinor,
+      method: options?.method,
+      reference: options?.reference,
       invoiceId: String(this.id),
     });
   }

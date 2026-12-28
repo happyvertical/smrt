@@ -110,12 +110,21 @@ $effect(() => {
   };
 });
 
-/** Panels the app's recipes add to this model's record page (#6497). */
+/**
+ * Panels the app's recipes add to this model's record page (#6497). An app
+ * model can replace two models that offer the same panel: it is shown once.
+ */
 const recordPanels = $derived(
   (cookbookContext?.shell.recordPanels ?? []).filter(
-    ({ model }) =>
-      model === definition.objectRef ||
-      definition.replacedQualifiedNames?.includes(model),
+    ({ model, export: panel }, index, all) => {
+      const applies = (id: string) =>
+        id === definition.objectRef ||
+        definition.replacedQualifiedNames?.includes(id);
+      return (
+        applies(model) &&
+        all.findIndex((o) => o.export === panel && applies(o.model)) === index
+      );
+    },
   ),
 );
 
@@ -227,15 +236,39 @@ function isCurrentRecord(
   );
 }
 
+/**
+ * Read a record again after a change that was made. When the answer is lost the
+ * page keeps showing `known`; when the record is gone, or may no longer be
+ * read, it does not.
+ */
+async function readAgain(
+  from: RecipeScreensSource,
+  objectRef: string,
+  id: string,
+  token: number,
+  known: ScreenRecord | undefined,
+): Promise<void> {
+  try {
+    await readRecord(from, objectRef, id, token, known);
+  } catch {
+    // The change was made, so this is not its failure.
+  }
+}
+
 async function readRecord(
   from: RecipeScreensSource,
   objectRef: string,
   id: string,
   token: number,
+  known?: ScreenRecord,
 ): Promise<void> {
   let row: ScreenRecord | undefined;
   try {
     row = await from.get?.(id);
+  } catch (error) {
+    const { status } = (error ?? {}) as { status?: number };
+    if (status !== 403 && status !== 404 && status !== 410) row = known;
+    throw error;
   } finally {
     if (isCurrentRecord(from, objectRef, id, token)) {
       detail = { source: from, objectRef, id, row };
@@ -311,7 +344,8 @@ async function update(values: Record<string, unknown>): Promise<void> {
     if (!isCurrentRecord(from, objectRef, id, previousRead)) return;
     const token = ++fetchToken;
     // A same-id edit must refresh its own snapshot without affecting a later view.
-    if (from.get) await readRecord(from, objectRef, id, token);
+    if (from.get)
+      await readAgain(from, objectRef, id, token, updated ?? current);
     else detail = { source: from, objectRef, id, row: updated };
     if (!isCurrentRecord(from, objectRef, id, token)) return;
     await refresh();
@@ -321,11 +355,14 @@ async function update(values: Record<string, unknown>): Promise<void> {
   }
 }
 
-/** A panel changed the record: show its new status and amounts. */
+/**
+ * A panel changed the record: show its new status and amounts, in the list too
+ * when the record was left meanwhile.
+ */
 async function reread(): Promise<void> {
   const id = recordId;
-  if (id === null) return;
-  await readRecord(source, definition.objectRef, id, ++fetchToken);
+  if (id !== null)
+    await readAgain(source, definition.objectRef, id, ++fetchToken, current);
   await refresh();
 }
 

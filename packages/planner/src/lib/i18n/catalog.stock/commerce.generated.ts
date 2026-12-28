@@ -159,6 +159,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'That did not work. Reference: {requestId}.',
     },
     {
+      key: 'commerce.document_lines.held',
+      locale: 'en',
+      template: 'Held back',
+    },
+    {
       key: 'commerce.document_lines.item',
       locale: 'en',
       template: 'Description',
@@ -10613,6 +10618,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.document_lines.failed_reference',
       locale: 'es',
       template: 'No se pudo completar. Referencia: {requestId}.',
+    },
+    {
+      key: 'commerce.document_lines.held',
+      locale: 'es',
+      template: 'Retenido',
     },
     {
       key: 'commerce.document_lines.item',

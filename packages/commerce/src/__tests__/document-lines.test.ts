@@ -145,6 +145,69 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')('document lines', () => {
     expect(await stored('Invoice')).toHaveLength(1);
   });
 
+  it.each([
+    'Estimate',
+    'WholesaleOrder',
+  ])('leaves a draft %s alone when its money is already fixed', async (model) => {
+    const documentId = await make(model);
+    await set(model, documentId, [loaves]);
+    await db.query("UPDATE contracts SET money_snapshot_id = 'fixed'");
+    const before = await stored(model);
+    expect(await refused(set(model, documentId, [rolls]))).toMatch(/^409 /);
+    expect(await stored(model)).toEqual(before);
+    expect(
+      await readDocumentLines(db, TENANT, { document: 'contract', documentId }),
+    ).toMatchObject({ editable: false, totalMinor: 8875 });
+  });
+
+  it.each([
+    [
+      'prices now include tax',
+      "UPDATE invoices SET line_amount_type = 'inclusive'",
+    ],
+    [
+      'the lines were put in another order',
+      'UPDATE invoice_line_items SET sort_order = 1 - sort_order',
+    ],
+    [
+      'a line has a discount',
+      "UPDATE invoice_line_items SET discount_type = 'percent', discount_rate = '10' WHERE sort_order = 0",
+    ],
+    [
+      'a line has its own tax',
+      "UPDATE invoice_line_items SET tax_mode = 'override' WHERE sort_order = 0",
+    ],
+  ])('refuses an old list when %s', async (_what, change) => {
+    const documentId = await make('Invoice');
+    const target = { document: 'invoice' as const, documentId };
+    await set('Invoice', documentId, [loaves, rolls]);
+    const { lines, revision } = await readDocumentLines(db, TENANT, target);
+    await db.query(change);
+    expect(
+      await refused(
+        setDocumentLines(db, TENANT, { ...target, lines, revision }),
+      ),
+    ).toMatch(/^409 /);
+  });
+
+  it('refuses a list that was read from another document', async () => {
+    const [one, two] = [await make('Invoice'), await make('Invoice')];
+    const { revision } = await readDocumentLines(db, TENANT, {
+      document: 'invoice',
+      documentId: one,
+    });
+    expect(
+      await refused(
+        setDocumentLines(db, TENANT, {
+          document: 'invoice',
+          documentId: two,
+          lines: [loaves],
+          revision,
+        }),
+      ),
+    ).toMatch(/^409 /);
+  });
+
   it('refuses a line that is not a line', async () => {
     const id = await make('Invoice');
     expect(await refused(set('Invoice', id, [null as never]))).toBe(

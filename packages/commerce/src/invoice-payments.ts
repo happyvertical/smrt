@@ -8,7 +8,6 @@
  */
 
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
-import { withTenant } from '@happyvertical/smrt-tenancy';
 import { InvoiceCollection } from './collections/InvoiceCollection.js';
 import { PaymentAllocationCollection } from './collections/PaymentAllocationCollection.js';
 import { PaymentCollection } from './collections/PaymentCollection.js';
@@ -17,16 +16,20 @@ import type { Invoice } from './models/Invoice.js';
 import { MoneyValidationError } from './money.js';
 import { ensureTenantSettlementAccounts } from './settlement-accounts.js';
 import { deterministicSeedId } from './tax/identity.js';
-import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
+import {
+  withDocumentTenant,
+  withTenantMoneyRuntime,
+} from './tenant-money-barrier.js';
 import { InvoiceStatus, PaymentMethod, PaymentStatus } from './types/index.js';
 
-/** What is still owed on an invoice, in minor units of its currency. */
+/** What was paid and is owed on an invoice, in minor units of its currency. */
 export interface InvoiceBalance {
   readonly invoiceId: string;
   readonly status: InvoiceStatus;
   readonly currency: string;
   readonly totalMinor: number;
   readonly paidMinor: number;
+  /** What a payment can still cover now, without money kept back. */
   readonly owedMinor: number;
 }
 
@@ -70,7 +73,7 @@ function balanceOf(invoice: Invoice): InvoiceBalance {
     currency: invoice.currency,
     totalMinor: invoice.totalAmount,
     paidMinor: invoice.amountPaid,
-    owedMinor: invoice.getBalance(),
+    owedMinor: invoice.getAmountDue(),
   };
 }
 
@@ -82,8 +85,7 @@ function assertCanPay(invoice: Invoice, amountMinor: number): void {
     invoice.status === InvoiceStatus.WRITTEN_OFF
   )
     throw conflict('This invoice is closed, so it cannot take a payment.');
-  const owed =
-    invoice.getPayableFacts().allocationCapMinor - invoice.amountPaid;
+  const owed = invoice.getAmountDue();
   if (owed <= 0) throw conflict('Nothing is owed on this invoice.');
   if (amountMinor > owed)
     throw refuse('This is more than is still owed on the invoice.');
@@ -95,7 +97,7 @@ export async function recordInvoiceSent(
   tenantId: string,
   invoiceId: string,
 ): Promise<InvoiceBalance> {
-  return withTenant({ tenantId }, async () => {
+  return withDocumentTenant(tenantId, async () => {
     await withTenantMoneyRuntime(db, tenantId, async ({ db: tx }) => {
       const invoice = await loadInvoice(tx, tenantId, invoiceId);
       if (invoice.status === InvoiceStatus.DRAFT) {
@@ -120,7 +122,7 @@ export async function recordInvoiceSent(
  * Creates the payment, settles it in the tenant's books and applies it to the
  * invoice, all or none. The payment's id follows from the invoice and
  * `operationId`, so a repeat returns the same result; the same id with another
- * amount is refused.
+ * amount, method or reference is refused.
  */
 export async function recordInvoicePayment(
   db: DatabaseInterface,
@@ -137,8 +139,9 @@ export async function recordInvoicePayment(
   const method = input.method ?? PaymentMethod.BANK_TRANSFER;
   if (!Object.values(PaymentMethod).includes(method))
     throw refuse('Choose how it was paid.');
+  const reference = input.reference?.trim() ?? '';
 
-  return withTenant({ tenantId }, async () => {
+  return withDocumentTenant(tenantId, async () => {
     const paymentId = await deterministicSeedId(
       'commerce-invoice-payment',
       tenantId,
@@ -153,9 +156,13 @@ export async function recordInvoicePayment(
       if (
         payment != null &&
         (payment.amount !== amountMinor ||
-          payment.currency !== invoice.currency)
+          payment.currency !== invoice.currency ||
+          payment.method !== method ||
+          (payment.reference ?? '') !== reference)
       )
-        throw conflict('This payment was already recorded with other details.');
+        throw conflict(
+          'This payment was already recorded with other details. Reload the page to see it.',
+        );
       // It counts for nothing now, so a repeat must not say it was recorded.
       if (payment?.status === PaymentStatus.REVERSED)
         throw conflict(
@@ -189,7 +196,7 @@ export async function recordInvoicePayment(
           amount: amountMinor,
           currency: invoice.currency,
           method,
-          reference: input.reference?.trim() ?? '',
+          reference,
           _insertOnly: true,
         });
         await payment.recordPayment(accounts);

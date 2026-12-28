@@ -12,6 +12,7 @@ import { InvoiceCollection } from '../collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
 import { PaymentAllocationCollection } from '../collections/PaymentAllocationCollection.js';
 import { PaymentCollection } from '../collections/PaymentCollection.js';
+import { readDocumentLines } from '../document-lines.js';
 import { ensureCommerceTenant } from '../index.js';
 import {
   recordInvoicePayment,
@@ -20,6 +21,7 @@ import {
 import type { MoneyValidationError } from '../money.js';
 import { reverseRecordedPayment } from '../payment-reversal.js';
 import * as settlement from '../settlement-accounts.js';
+import { PaymentMethod } from '../types/index.js';
 
 vi.mock('../settlement-accounts.js', { spy: true });
 
@@ -132,6 +134,111 @@ describe.skipIf(process.env.SMRT_TEST_PGLITE === '1')(
         status: 'partial',
         paidMinor: 3000,
         owedMinor: 5875,
+      });
+    });
+
+    it.each([
+      { method: PaymentMethod.CHECK, reference: 'RCPT-1' },
+      { method: PaymentMethod.CASH, reference: 'CHK-99' },
+    ])('refuses to repeat a request with other details %o', async (changed) => {
+      const id = await draft();
+      await recordInvoiceSent(db, TENANT, id);
+      const first = {
+        invoiceId: id,
+        operationId: 'one',
+        amountMinor: 3000,
+        method: PaymentMethod.CASH,
+        reference: 'RCPT-1',
+      };
+      const { paymentId } = await recordInvoicePayment(db, TENANT, first);
+      // The same details, typed with a space, are the same request.
+      expect(
+        await recordInvoicePayment(db, TENANT, {
+          ...first,
+          reference: ' RCPT-1 ',
+        }),
+      ).toMatchObject({ paymentId });
+      expect(
+        await refused(
+          recordInvoicePayment(db, TENANT, { ...first, ...changed }),
+        ),
+      ).toMatch(/^409 This payment was already recorded with other details/);
+    });
+
+    it('says only what can be paid now while part is held back', async () => {
+      const id = await draft();
+      await recordInvoiceSent(db, TENANT, id);
+      await db.query(
+        'UPDATE invoices SET retention_state_json = ? WHERE id = ?',
+        JSON.stringify({
+          version: 1,
+          currency: 'AUD',
+          creditPolicy: 'retained-first',
+          retainedMinor: 875,
+          requestId: 'hold',
+          policyVersion: '1',
+          evidenceRef: 'contract',
+          actorId: 'owner',
+          reason: 'Held until done',
+          recordedAt: '2026-12-01T00:00:00.000Z',
+          releases: [],
+        }),
+        id,
+      );
+      const shown = () =>
+        readDocumentLines(db, TENANT, { document: 'invoice', documentId: id });
+      expect(await shown()).toMatchObject({ owedMinor: 8000, heldMinor: 875 });
+      expect(await pay(id, 'all', 8000)).toMatchObject({
+        owedMinor: 0,
+        status: 'partial',
+      });
+      expect(await shown()).toMatchObject({ owedMinor: 0, paidMinor: 8000 });
+    });
+
+    it('can still send a draft whose early payment was taken back', async () => {
+      const id = await draft();
+      const accounts = await settlement.ensureTenantSettlementAccounts(
+        db,
+        TENANT,
+        { currency: 'AUD' },
+      );
+      await inTenant(async () => {
+        const invoice = await (await InvoiceCollection.create({ db })).get({
+          id,
+        });
+        const payment = await (await PaymentCollection.create({ db })).create({
+          customerId: invoice?.customerId,
+          amount: 100,
+          currency: 'AUD',
+          method: PaymentMethod.CASH,
+        });
+        await payment.recordPayment(accounts);
+        await (
+          await PaymentAllocationCollection.create({ db })
+        ).allocatePayment({
+          paymentId: String(payment.id),
+          allocations: [
+            { id: crypto.randomUUID(), invoiceId: id, amount: 100 },
+          ],
+        });
+        await reverseRecordedPayment({
+          db,
+          tenantId: TENANT,
+          paymentId: String(payment.id),
+          actorId: 'owner',
+          reason: 'Too early',
+          requestId: 'undo',
+        });
+      });
+      expect(
+        await readDocumentLines(db, TENANT, {
+          document: 'invoice',
+          documentId: id,
+        }),
+      ).toMatchObject({ status: 'draft', editable: false });
+      expect(await recordInvoiceSent(db, TENANT, id)).toMatchObject({
+        status: 'sent',
+        owedMinor: 8875,
       });
     });
 
