@@ -13,6 +13,8 @@ is the protocol specification other implementations follow: change it with
   same 404. Do not add a reason, a header or a host call on the phone path.
 - **Bound what a phone costs** before it is matched: no buffering, one pending
   stream inside the account's limits, a deadline.
+- **Every WebSocket gets its `error` listener in the callback that hands it
+  over** (`prepare` in `src/relay.ts`).
 - A close code received from a peer may be unsendable (1005, 1006): never pass
   it to `close()` unchecked, it throws and would stop the process.
 - `src/client.ts` (`./client`) must not import the server modules: desktop apps
