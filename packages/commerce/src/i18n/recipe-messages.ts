@@ -87,4 +87,6 @@ export const recipeMessages = defineMessages({
     'Sell licences to software, content or other rights.',
   'commerce.recipes.licences_you_have_sold_and_who_holds_them':
     'Licences you have sold and who holds them.',
+  'commerce.recipes.lines_and_payments': 'Lines and payments',
+  'commerce.recipes.lines': 'Lines',
 });

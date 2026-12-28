@@ -1439,6 +1439,111 @@ export const fieldEnglishMessages: readonly ApplicationMessage[] = [
     template: 'Status',
   },
   {
+    key: 'projects.fields.ProjectTaskOutcome.closedAt.label',
+    locale: 'en',
+    template: 'Closed At',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.compactedByteCount.label',
+    locale: 'en',
+    template: 'Compacted Byte Count',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.decisionIds.label',
+    locale: 'en',
+    template: 'Decision Ids',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.deliveryRefsJson.label',
+    locale: 'en',
+    template: 'Delivery Refs Json',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.dependsOnTaskIds.label',
+    locale: 'en',
+    template: 'Depends On Task Ids',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.executionLinksJson.label',
+    locale: 'en',
+    template: 'Execution Links Json',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.factIds.label',
+    locale: 'en',
+    template: 'Fact Ids',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.governingOutcome.label',
+    locale: 'en',
+    template: 'Governing Outcome',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.lastAttemptId.label',
+    locale: 'en',
+    template: 'Last Attempt Id',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.lastRunId.label',
+    locale: 'en',
+    template: 'Last Run Id',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.projectId.label',
+    locale: 'en',
+    template: 'Project Id',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.questionIds.label',
+    locale: 'en',
+    template: 'Question Ids',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.rawByteCount.label',
+    locale: 'en',
+    template: 'Raw Byte Count',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.reopenedAt.label',
+    locale: 'en',
+    template: 'Reopened At',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.revision.label',
+    locale: 'en',
+    template: 'Revision',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.sourceRefsJson.label',
+    locale: 'en',
+    template: 'Source Refs Json',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.summary.label',
+    locale: 'en',
+    template: 'Summary',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskId.label',
+    locale: 'en',
+    template: 'Task Id',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskState.label',
+    locale: 'en',
+    template: 'Task State',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.taskType.label',
+    locale: 'en',
+    template: 'Task Type',
+  },
+  {
+    key: 'projects.fields.ProjectTaskOutcome.title.label',
+    locale: 'en',
+    template: 'Title',
+  },
+  {
     key: 'projects.fields.ProjectWaitingItem.brief.label',
     locale: 'en',
     template: 'Brief',

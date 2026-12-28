@@ -211,6 +211,7 @@ export {
   refundCustomerFunds,
   reverseCustomerFundsAllocation,
 } from './customer-funds.js';
+export * from './document-lines.js';
 export {
   type GetInvoiceMoneyFactsInput,
   getInvoiceMoneyFacts,
@@ -297,6 +298,7 @@ export {
   type InvoiceMcpGetResult,
   serializeInvoiceMcpGet,
 } from './invoice-mcp.js';
+export * from './invoice-payments.js';
 export {
   type InvoiceRecordCreditNote,
   type InvoiceRecordScreenData,
@@ -475,6 +477,7 @@ export * from './order-actions.js';
 export {
   type CommerceStockLocationValidator,
   normalizeCommerceStockBindingSettings,
+  openOrderCodeReason,
   validateCommerceStockBindingSettings,
 } from './order-stock-binding.js';
 export { commerceStockForms } from './order-stock-forms.js';
@@ -519,6 +522,14 @@ export {
   savePartyContacts,
   validatePartyContactRows,
 } from './party-contacts.js';
+export {
+  type PaymentReversalRefusalCode,
+  PaymentReversalRefusedError,
+  type ReversedPayment,
+  type ReversedPaymentInvoice,
+  type ReverseRecordedPaymentInput,
+  reverseRecordedPayment,
+} from './payment-reversal.js';
 export * from './procurement-rfq.js';
 export * from './procurement-rfq-types.js';
 export {

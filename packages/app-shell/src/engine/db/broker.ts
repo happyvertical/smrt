@@ -97,6 +97,8 @@ interface OpState {
   dead?: Error;
   /** The pool had no room: the call fails with this instead of the worker's own error. */
   busy?: CapacityError;
+  /** The last statement (or raise-run-restore) in line; it never rejects. */
+  turn?: Promise<unknown>;
 }
 
 /** Wait for `p`, but not past `ms`: true when it settled in time. */
@@ -317,58 +319,63 @@ export class Broker {
       );
   }
 
+  /**
+   * One operation's statements take turns: `serve` starts every message at
+   * once, and a statement that ran between an elevated one's raise and restore
+   * would run with raised rights. An operation revoked while a statement
+   * waited refuses it (`open` re-reads the state).
+   */
+  private inTurn<T>(opId: number, run: () => Promise<T>): Promise<T> {
+    const st = this.ops.get(opId);
+    if (!st) return run();
+    const mine = (st.turn ?? Promise.resolve()).then(run);
+    st.turn = mine.catch(() => {});
+    return mine;
+  }
+
   async query(opId: number, sql: string, params?: unknown[]) {
-    return plain(await (await this.open(opId)).query(sql, params));
+    return this.inTurn(opId, async () =>
+      plain(await (await this.open(opId)).query(sql, params)),
+    );
   }
 
   async exec(opId: number, sql: string) {
-    return (await (await this.open(opId)).exec(sql)).map(plain);
+    return this.inTurn(opId, async () =>
+      (await (await this.open(opId)).exec(sql)).map(plain),
+    );
   }
 
   /**
-   * Authoritative tenant row count of `table` inside `this.binding.schema` on
-   * the operation's open transaction (`AppCaps` `maxRows` / `maxRowsPerModel`).
-   * Temporarily sets `smrt.system_context=true` solely for the `SELECT COUNT(*)`
-   * and restores the caller's setting before returning, aborting the operation
-   * if restoration fails (#5197).
+   * Run `run` on the operation's transaction with `smrt.system_context` raised,
+   * then restore what its principal had; an operation whose setting cannot be
+   * restored is aborted. Call it inside `inTurn` only.
    */
-  async countTable(opId: number, table: string): Promise<number> {
-    if (!/^[a-z_][a-z0-9_]{0,62}$/i.test(table))
-      throw new EngineError(`invalid table name: ${table}`, 'invalid');
+  private async elevated<T>(
+    opId: number,
+    run: (query: BrokerTx['query']) => Promise<T>,
+  ): Promise<T> {
     const tx = await this.open(opId);
     const st = this.state(opId);
-    const { schema, tenantId } = this.binding;
-    const fq = `${quoteIdent(schema)}.${quoteIdent(table)}`;
-    const meta = (
-      await tx.query(
-        'SELECT to_regclass($1) IS NOT NULL AS has_table, EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $2 AND table_name = $3 AND column_name = $4) AS has_tenant',
-        [fq, schema, table, 'tenant_id'],
-      )
-    ).rows[0] as { has_table?: boolean; has_tenant?: boolean } | undefined;
-    if (!meta?.has_table) return 0;
-    const restoreSystem = st.reg.principal.kind === 'system' ? 'true' : 'false';
+    const restore = () =>
+      tx.query('SELECT set_config($1, $2, true)', [
+        'smrt.system_context',
+        st.reg.principal.kind === 'system' ? 'true' : 'false',
+      ]);
     await tx.query("SELECT set_config('smrt.system_context', 'true', true)");
     let restored = false;
     try {
-      const res = meta.has_tenant
-        ? await tx.query(
-            `SELECT COUNT(*) AS n FROM ${fq} WHERE tenant_id = CAST($1 AS UUID)`,
-            [tenantId],
-          )
-        : await tx.query(`SELECT COUNT(*) AS n FROM ${fq}`);
-      await tx.query('SELECT set_config($1, $2, true)', [
-        'smrt.system_context',
-        restoreSystem,
-      ]);
+      const value = await run((sql, params) => {
+        // Rolled back by the broker meanwhile: `tx` is no longer a transaction.
+        if (st.dead) throw st.dead;
+        return tx.query(sql, params);
+      });
+      await restore();
       restored = true;
-      return Number(res.rows[0]?.n ?? 0);
+      return value;
     } finally {
-      if (!restored) {
+      if (!restored && !st.dead) {
         try {
-          await tx.query('SELECT set_config($1, $2, true)', [
-            'smrt.system_context',
-            restoreSystem,
-          ]);
+          await restore();
         } catch (err) {
           await this.abort(
             opId,
@@ -379,6 +386,58 @@ export class Broker {
         }
       }
     }
+  }
+
+  /**
+   * Authoritative tenant row count of `table` inside `this.binding.schema` on
+   * the operation's open transaction (`AppCaps` `maxRows` / `maxRowsPerModel`).
+   * Runs `elevated` solely for the `SELECT COUNT(*)` (#5197).
+   */
+  async countTable(opId: number, table: string): Promise<number> {
+    if (!/^[a-z_][a-z0-9_]{0,62}$/i.test(table))
+      throw new EngineError(`invalid table name: ${table}`, 'invalid');
+    return this.inTurn(opId, async () => {
+      const tx = await this.open(opId);
+      const { schema, tenantId } = this.binding;
+      const fq = `${quoteIdent(schema)}.${quoteIdent(table)}`;
+      const meta = (
+        await tx.query(
+          'SELECT to_regclass($1) IS NOT NULL AS has_table, EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = $2 AND table_name = $3 AND column_name = $4) AS has_tenant',
+          [fq, schema, table, 'tenant_id'],
+        )
+      ).rows[0] as { has_table?: boolean; has_tenant?: boolean } | undefined;
+      if (!meta?.has_table) return 0;
+      return this.elevated(opId, async (query) => {
+        const res = meta.has_tenant
+          ? await query(
+              `SELECT COUNT(*) AS n FROM ${fq} WHERE tenant_id = CAST($1 AS UUID)`,
+              [tenantId],
+            )
+          : await query(`SELECT COUNT(*) AS n FROM ${fq}`);
+        return Number(res.rows[0]?.n ?? 0);
+      });
+    });
+  }
+
+  /**
+   * One statement of a package's permission-independent scan (#6515; the
+   * worker's end is `declarePermissionIndependentScan` in `postgres.ts`), run
+   * `elevated`. It runs in the operation's own transaction (a PGlite has one
+   * connection, so there is no second one to use), so it also sees the
+   * operation's own uncommitted rows. PostgreSQL itself refuses a write: the
+   * statement runs in a read-only subtransaction, whose end gives the
+   * operation its writes back.
+   */
+  async scan(opId: number, sql: string, params?: unknown[]) {
+    return this.inTurn(opId, () =>
+      this.elevated(opId, async (query) => {
+        await query('SAVEPOINT smrt_scan');
+        await query("SELECT set_config('transaction_read_only', 'on', true)");
+        const result = plain(await query(sql, params));
+        await query('RELEASE SAVEPOINT smrt_scan');
+        return result;
+      }),
+    );
   }
 
   /**
@@ -400,6 +459,9 @@ export class Broker {
     // The worker saw the pool refuse and replied with its own failure; the
     // caller must see the capacity error itself.
     if (st.busy) throw st.busy;
+    // A statement still running finishes first (an elevated one restores its
+    // setting); those behind it are refused, the operation is gone.
+    await st.turn;
     const tx = st.tx;
     if (!tx) return;
     let failure: unknown;
@@ -466,6 +528,13 @@ export class Broker {
           params?: unknown[];
         }
       | { id: number; kind: 'x'; opId: number; sql: string }
+      | {
+          id: number;
+          kind: 's';
+          opId: number;
+          sql: string;
+          params?: unknown[];
+        }
       | { id: number; kind: 'c'; opId: number; table: string };
     port.on('message', (m: Msg) => {
       const run = async (): Promise<unknown> => {
@@ -476,6 +545,8 @@ export class Broker {
           return this.query(m.opId, m.sql, m.params);
         if (m.kind === 'x' && typeof m.sql === 'string')
           return this.exec(m.opId, m.sql);
+        if (m.kind === 's' && typeof m.sql === 'string')
+          return this.scan(m.opId, m.sql, m.params);
         if (m.kind === 'c' && typeof m.table === 'string')
           return this.countTable(m.opId, m.table);
         throw new EngineError('unknown database message', 'refused');

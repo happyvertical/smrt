@@ -1666,6 +1666,28 @@ export async function runBundle(
         failures,
         removed: [],
       });
+      const missingPackages = (plan.requiredNativePackages ?? []).filter(
+        (name) => {
+          const prefix = `resources/app/node_modules/${name}/`;
+          return !resources.natives.some(({ path }) => {
+            if (
+              !path.startsWith(prefix) ||
+              !path.toLowerCase().endsWith('.node')
+            ) {
+              return false;
+            }
+            return !path
+              .slice(prefix.length)
+              .split('/')
+              .includes('node_modules');
+          });
+        },
+      );
+      if (missingPackages.length > 0) {
+        throw new BundleError('required_native_package_missing', {
+          subjects: [spec.triple, ...missingPackages],
+        });
+      }
       const natives: NativeRecord[] = [
         ...binaries.natives,
         ...resources.natives,

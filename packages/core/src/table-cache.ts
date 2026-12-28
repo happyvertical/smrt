@@ -9,8 +9,9 @@ import { isPerConnectionMemoryUrl } from './utils/database-url.js';
  * each check adds ~100ms — this eliminates all but the first check per table per DB.
  *
  * Scoped per database URL to prevent cross-database contamination in multi-DB
- * scenarios. For :memory: and JSON databases (which share URLs), the cache can
- * be cleared via `resetVerifiedTables()` in test setup.
+ * scenarios. PostgreSQL callers scope to the handle because credentials and
+ * search_path defaults can differ between handles for the same database.
+ * Tests can clear both caches with `resetVerifiedTables()`.
  *
  * @see https://github.com/happyvertical/smrt/issues/970
  * @packageDocumentation
@@ -21,22 +22,38 @@ import { isPerConnectionMemoryUrl } from './utils/database-url.js';
  * Keyed by table name (not class name) so STI classes sharing a table only check once.
  */
 const verifiedTablesByUrl = new Map<string, Set<string>>();
+let verifiedTablesByHandle = new WeakMap<DatabaseInterface, Set<string>>();
+
+type VerificationKey = string | DatabaseInterface;
+
+function tablesFor(key: VerificationKey): Set<string> | undefined {
+  return typeof key === 'string'
+    ? verifiedTablesByUrl.get(key)
+    : verifiedTablesByHandle.get(key);
+}
 
 /**
  * Check if a table has been verified for a given database.
  */
-export function isTableVerified(dbUrl: string, tableName: string): boolean {
-  return verifiedTablesByUrl.get(dbUrl)?.has(tableName) ?? false;
+export function isTableVerified(
+  key: VerificationKey,
+  tableName: string,
+): boolean {
+  return tablesFor(key)?.has(tableName) ?? false;
 }
 
 /**
  * Mark a table as verified for a given database.
  */
-export function markTableVerified(dbUrl: string, tableName: string): void {
-  let tables = verifiedTablesByUrl.get(dbUrl);
+export function markTableVerified(
+  key: VerificationKey,
+  tableName: string,
+): void {
+  let tables = tablesFor(key);
   if (!tables) {
     tables = new Set();
-    verifiedTablesByUrl.set(dbUrl, tables);
+    if (typeof key === 'string') verifiedTablesByUrl.set(key, tables);
+    else verifiedTablesByHandle.set(key, tables);
   }
   tables.add(tableName);
 }
@@ -47,6 +64,7 @@ export function markTableVerified(dbUrl: string, tableName: string): void {
  */
 export function resetVerifiedTables(): void {
   verifiedTablesByUrl.clear();
+  verifiedTablesByHandle = new WeakMap();
 }
 
 const memoryVerificationKeys = new WeakMap<DatabaseInterface, string>();

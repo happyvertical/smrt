@@ -906,9 +906,9 @@ describe.each(engines)('retire step on %s (#5005)', (engine) => {
   );
 
   it.runIf(engine === 'pglite')(
-    'reads, counts and drops the public table whatever the search_path (R5)',
+    'refuses public-only retirements with a same-named table in the active non-public schema (R5)',
     async () => {
-      await make('retire_sp', 0);
+      await make('retire_sp', 1);
       await db.query('CREATE SCHEMA IF NOT EXISTS "retire_other"');
       await db.query(
         `CREATE TABLE "retire_other"."retire_sp" (id TEXT PRIMARY KEY, v TEXT)`,
@@ -916,16 +916,24 @@ describe.each(engines)('retire step on %s (#5005)', (engine) => {
       await db.query(
         `INSERT INTO "retire_other"."retire_sp" VALUES ('keep', 'x')`,
       );
-      declare(retired('retire_sp', { rows: undefined }));
+      declare(retired('retire_sp'));
       await db.query('SET search_path TO "retire_other", public');
       try {
         const result = await migrate();
-        expect(result).toMatchObject({ refused: false, applied: true });
-        expect(result.statements).toContain(drop('retire_sp'));
+        expect(result).toMatchObject({
+          refused: true,
+          applied: false,
+          statements: [],
+        });
+        expect(kinds(result)).toEqual(['table.retire-unsupported']);
       } finally {
         await db.query('SET search_path TO public');
       }
-      expect(await exists('retire_sp')).toBe(false);
+      expect(await exists('retire_sp')).toBe(true);
+      expect(
+        (await db.query('SELECT COUNT(*) AS n FROM public.retire_sp')).rows[0]
+          .n,
+      ).toBe(1);
       const other = await db.query(
         `SELECT COUNT(*) AS n FROM "retire_other"."retire_sp"`,
       );

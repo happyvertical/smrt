@@ -56,6 +56,10 @@ const workspaceAliasEntries = [
     '../smrt-ui/src/themes/styles/all.css',
   ],
   [
+    '@happyvertical/smrt-ui/themes/styles/base.css',
+    '../smrt-ui/src/themes/styles/base.css',
+  ],
+  [
     '@happyvertical/smrt-ui/themes/styles/fonts.css',
     '../smrt-ui/src/themes/styles/fonts.css',
   ],

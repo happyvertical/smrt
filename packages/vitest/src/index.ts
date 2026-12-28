@@ -1044,10 +1044,11 @@ function discoverSmrtPackages(
       ...packageJson.devDependencies,
     };
 
-    // Find all @happyvertical/smrt-* packages (except smrt-vitest itself)
+    // Find all @happyvertical/smrt-* and @happyvertical/smrter packages (except smrt-vitest itself)
     const smrtPackages = Object.keys(allDeps).filter(
       (pkg) =>
-        pkg.startsWith('@happyvertical/smrt-') &&
+        (pkg.startsWith('@happyvertical/smrt-') ||
+          pkg === '@happyvertical/smrter') &&
         pkg !== '@happyvertical/smrt-vitest',
     );
 

@@ -263,7 +263,7 @@ export function loadLocalManifests(
     const scope = join(current, 'node_modules', SMRT_SCOPE);
     if (existsSync(scope)) {
       for (const entry of readdirSync(scope).sort()) {
-        if (!entry.startsWith(PACKAGE_PREFIX)) continue;
+        if (!entry.startsWith(PACKAGE_PREFIX) && entry !== 'smrter') continue;
         const manifest = manifestPathForPackageDir(join(scope, entry));
         if (manifest) readManifestFile(index, manifest, warn);
       }
@@ -282,6 +282,7 @@ const PREFIX_PACKAGE_ALIASES: Record<string, string> = {
 /** The package that conventionally owns a recipe id (`commerce.sales` -> smrt-commerce). */
 export function candidatePackageForRecipe(id: string): string {
   const prefix = id.split('.')[0] ?? id;
+  if (prefix === 'smrter') return `${SMRT_SCOPE}/smrter`;
   return `${SMRT_SCOPE}/${PACKAGE_PREFIX}${PREFIX_PACKAGE_ALIASES[prefix] ?? prefix}`;
 }
 

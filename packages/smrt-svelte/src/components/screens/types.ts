@@ -47,6 +47,8 @@ export interface ScreenFieldUIHints {
   group?: string;
   order?: number;
   locked?: boolean;
+  /** Internal field: shown only when a policy says so. */
+  hidden?: boolean;
   /**
    * `currency` on a TEXT field is the currency-code picker (the manifest
    * meaning); on an INTEGER field it is read as the legacy money hint.
@@ -67,7 +69,7 @@ export interface ScreenFieldDefinition {
   type: ScreenFieldType;
   required?: boolean;
   nullable?: boolean;
-  /** Server-computed value: viewable, never an editable input or submit value. */
+  /** The server refuses writes to it: viewable, never an input or submitted. */
   readonly?: boolean;
   default?: unknown;
   /** Developer-authored `@field({ description })`; the code-seed help text. */
@@ -78,8 +80,8 @@ export interface ScreenFieldDefinition {
    * roles are authoritative: name heuristics never add to them.
    */
   role?: FieldRole | readonly FieldRole[];
-  /** Allowed values; a text field with an enum edits as a select. */
-  enum?: readonly string[];
+  /** Allowed values; a text or number field with an enum edits as a select. */
+  enum?: readonly (string | number)[];
   enumLabels?: Readonly<Record<string, string>>;
   enumLabelKeys?: Readonly<Record<string, string | null>>;
   /** Presentation format; wins over `ui.format`. */
@@ -249,6 +251,12 @@ export interface RecipeScreensSource {
     values: Record<string, unknown>,
   ): Promise<ScreenRecord | undefined>;
   delete?(id: string): Promise<void>;
+  /** Run one of the model's own exposed actions on a record; resolves with its result. */
+  action?(
+    id: string,
+    action: string,
+    options?: Record<string, unknown>,
+  ): Promise<unknown>;
 }
 
 /** Bounded display-name search of a target collection. */

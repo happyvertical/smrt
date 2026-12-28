@@ -72,6 +72,7 @@ import {
   StockOperationReceipt,
 } from '../models/StockOperationReceipt.js';
 import { sha256Hex } from '../sha256.js';
+import { isStockCountedProduct } from '../stock/counted.js';
 import type { StockMovementReason, StockState } from '../types.js';
 import { LotMismatchError, LotNotFoundError } from './lot-errors.js';
 
@@ -194,6 +195,16 @@ export class StockPostingValidationError extends Error {
 
 export class StockPostingTargetError extends Error {
   override name = 'StockPostingTargetError';
+}
+
+/** The SKU's product says its stock is not counted, so nothing is posted for it. */
+export class StockNotCountedError extends StockPostingValidationError {
+  override name = 'StockNotCountedError';
+  constructor() {
+    super(
+      'Stock is not counted for this product, so it cannot be received, counted or issued. To keep stock for it, turn on stock counting on the product.',
+    );
+  }
 }
 
 export class StockTransactionRequiredError extends Error {
@@ -663,6 +674,15 @@ export class StockService {
           throw new StockPostingTargetError(
             'Stock posting SKU or location is unavailable in this tenant',
           );
+        // A replay above still answers. A fulfillment finishes a reservation
+        // accepted while the product was counted (checked below), so stock an
+        // order already holds is not stranded. Nothing else is posted for a
+        // product whose stock is not counted.
+        if (
+          reservationOperationId === undefined &&
+          !(await isStockCountedProduct(tx.db, tenant, sku.productId))
+        )
+          throw new StockNotCountedError();
 
         let fulfillmentKey: string | undefined;
         if (reservationOperationId !== undefined) {

@@ -83,6 +83,7 @@ export { ProjectQuestionCollection } from './collections/ProjectQuestions';
 export { ProjectRepositoryCollection } from './collections/ProjectRepositories';
 export { ProjectSpecificationCollection } from './collections/ProjectSpecifications.js';
 export { ProjectCollection } from './collections/Projects';
+export { ProjectTaskOutcomeCollection } from './collections/ProjectTaskOutcomes.js';
 export { ProjectWaitingItemCollection } from './collections/ProjectWaitingItems.js';
 export { PullRequestCollection } from './collections/PullRequests';
 export { RepositoryCollection } from './collections/Repositories';
@@ -163,6 +164,15 @@ export {
   type ProjectSpecificationOptions,
 } from './models/ProjectSpecification.js';
 export {
+  PROJECT_TASK_OUTCOME_STATES,
+  type ProjectAttemptLifecycleState,
+  type ProjectExecutionEffectiveState,
+  type ProjectExecutionLink,
+  ProjectTaskOutcome,
+  type ProjectTaskOutcomeOptions,
+  type ProjectTaskOutcomeState,
+} from './models/ProjectTaskOutcome.js';
+export {
   ProjectWaitingItem,
   type ProjectWaitingItemOptions,
 } from './models/ProjectWaitingItem.js';
@@ -225,6 +235,14 @@ export {
   type ResolvedProjectType,
 } from './project-types.js';
 export { issueIncorporateFeedbackPrompt } from './prompts';
+export {
+  createProjectQuestionsAttentionSource,
+  type ProjectQuestionsAttentionProject,
+  type ProjectQuestionsAttentionRow,
+  type ProjectQuestionsAttentionScope,
+  type ProjectQuestionsAttentionSource,
+  type ProjectQuestionsAttentionSourceOptions,
+} from './questions/attention.js';
 export {
   inferProjectQuestionMediaKind,
   type ProjectQuestionAsset,

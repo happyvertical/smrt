@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-product-kit",
-  "version": "0.80.9",
-  "description": "Reusable s-m-r-t product features: durable attention, in-app support, error reporting, analytics, and desktop integration",
+  "version": "0.80.14",
+  "description": "Reusable smrt product features: durable attention, in-app support, error reporting, analytics, and desktop integration",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",

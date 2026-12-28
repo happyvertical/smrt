@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 import templateConfig from '../template.config.js';
 
@@ -16,7 +17,11 @@ const packageJson = JSON.parse(
 };
 const publishedPackageJson = JSON.parse(
   readFileSync(join(__dirname, '..', 'package.json'), 'utf8'),
-) as { files: string[] };
+) as {
+  devDependencies: Record<string, string>;
+  files: string[];
+  peerDependencies: Record<string, string>;
+};
 const itemSource = readFileSync(
   join(__dirname, '..', 'examples', 'notes', 'src', 'lib', 'objects', 'Note.ts'),
   'utf8',
@@ -54,8 +59,15 @@ describe('generated project metadata', () => {
     expect(templateConfig.devDependencies).toEqual(packageJson.devDependencies);
   });
 
-  it('pins generated apps to the SQL cohort used by native operation transactions', () => {
-    expect(packageJson.dependencies['@happyvertical/sql']).toBe('0.124.3');
+  it('declares SQL as a published range in the app and uses the catalog in the wrapper', () => {
+    const sql = '@happyvertical/sql';
+    const workspace = parse(
+      readFileSync(new URL('../../../pnpm-workspace.yaml', import.meta.url), 'utf8'),
+    );
+    expect(workspace.catalog[sql]).toEqual(expect.any(String));
+    expect(packageJson.dependencies[sql]).toBe(workspace.catalog[sql]);
+    expect(publishedPackageJson.peerDependencies[sql]).toBe('catalog:');
+    expect(publishedPackageJson.devDependencies[sql]).toBe('catalog:');
   });
 
   it('publishes the gnode configuration needed by installed consumers', () => {

@@ -100,6 +100,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Blue',
     },
     {
+      key: 'app_shell.appearance.palette_charcoal_gold',
+      locale: 'en',
+      template: 'Charcoal Gold',
+    },
+    {
       key: 'app_shell.appearance.palette_green',
       locale: 'en',
       template: 'Green',
@@ -918,7 +923,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.brand.application_title',
       locale: 'en',
-      template: 's-m-r-t app',
+      template: 'smrt app',
     },
     {
       key: 'app_shell.business_settings.confirmed',

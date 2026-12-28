@@ -62,12 +62,17 @@ is shown, let the first account keep it, and never move it on request of another
 | Per relay process (`limits`) | Default |
 | --- | --- |
 | `maxSockets` upgraded (`startAccessRelay` accepts 256 more connections in all) | 10 000 |
-| `maxPendingDesktops` not yet authenticated | 500 |
+| `maxPendingDesktops`: control connections not yet authenticated, or refused and not yet closed | 500 |
 | `handshakeTimeoutMs` to authenticate, the host's answer included | 10 s |
 | `dialTimeoutMs` for the desktop to pick up a phone | 10 s |
 | `heartbeatMs` between pings of a desktop | 30 s |
 | `entitlementRecheckMs` | 60 s |
 | `entitlementGraceMs` while the host cannot answer | 10 minutes |
+
+A control connection has 2 seconds to close after the relay's close frame, or after
+the desktop closed its side without one, and so has a refused upgrade request to
+take its answer. A stream has 30, because its last bytes may still be on their
+way. Then the relay ends it.
 
 Over the rate, traffic slows down; nothing is dropped. The relay has no limit
 per client address, because behind a load balancer it sees only that one: set it
@@ -126,7 +131,7 @@ second secret to store.
 
 | URL | Opened by | Carries |
 | --- | --- | --- |
-| `<relay>v1/desktops/<desktop id>/control` | desktop | JSON text messages, at most 4 096 bytes |
+| `<relay>v1/desktops/<desktop id>/control` | desktop | JSON text messages, at most 4 096 bytes in at most 4 fragments |
 | `<relay>v1/desktops/<desktop id>/stream` | desktop | one phone's bytes |
 | `<relay>v1/desktops/<desktop id>/phone` | phone | its bytes |
 
@@ -171,19 +176,24 @@ sleep, a dead connection looks open.
 
 ### Streams
 
-1. A phone opens `/phone`. The relay does not answer the upgrade yet, and reads
-   nothing more from the phone.
+1. A phone opens `/phone`. The relay checks the upgrade request; one that is
+   not valid for a WebSocket is refused with a 400 and the desktop never hears of it.
+   Otherwise it does not answer the upgrade yet, and reads nothing more from the
+   phone. A phone that closes its side now, even only one half, has given up.
 2. The relay sends `open` with a new token to the desktop.
 3. The desktop opens `/stream` with `Authorization: Bearer <token>`. A token
    works once, for that desktop id, until `dialTimeoutMs`.
-4. The relay accepts both upgrades and forwards. A phone should therefore wait
-   at least 15 seconds for the answer to its upgrade.
+4. The relay accepts both upgrades and forwards. If the phone left in that moment,
+   the desktop's connection ends too, without a close frame. A phone should
+   therefore wait at least 15 seconds for the answer to its upgrade.
 
 Each side's bytes travel in binary messages. Message boundaries mean nothing. A
-message is at most 1 MiB; send 64 KiB or less. A text message closes the stream.
-The relay reads the next message from a side once it has written out the last
-one. When one side closes, the other is closed after the bytes already received
-from it. There is no half-close.
+message is at most 1 MiB in at most 64 fragments; send 64 KiB or less,
+unfragmented. The relay closes a stream when an unfinished frame has arrived in
+more than 4 096 network reads, and a control connection above 64. A text message
+closes the stream. The relay reads the next message from a side once it has
+written out the last one. When one side closes, the other is closed after the
+bytes already received from it. There is no half-close.
 
 Inside the stream the phone is the TLS client and the desktop the TLS server
 (1.2 or later) with its LAN identity. The phone checks the ticket's `pin`
@@ -195,10 +205,12 @@ name and authority. The two have nothing to do with each other.
 
 ### Refusals
 
-Before the upgrade: `404 {"error":"unavailable"}` for a phone whose desktop is
-unknown, offline, not entitled, at a limit or not answering, and for a wrong
-token or path; `503` with the same body when the relay itself is full or
-stopping. Afterwards, a WebSocket close code:
+Before the upgrade: `400` (`405` for a method other than `GET`) for an upgrade
+request of a phone that is not valid for a WebSocket, whatever its desktop id;
+`404 {"error":"unavailable"}` for a phone whose desktop is unknown, offline, not
+entitled, at a limit or not answering, and for a wrong token or path; `503` with
+the same body when the relay itself is full or stopping. Afterwards,
+a WebSocket close code:
 
 | Code | Meaning | A desktop should |
 | --- | --- | --- |
@@ -227,7 +239,9 @@ wait.
 | A phone takes a stream meant for a desktop | One-time 256-bit token, sent only on the control connection | `relay.test.ts` cannot pick up |
 | Finding desktops by asking | Ids are 256-bit hashes; every refusal is the same 404; the host is not asked | `relay.test.ts` same answer |
 | Making a desktop or the relay work for nothing | Stream, rate, socket and time limits; nothing buffered before the match | `relay.test.ts` what a phone can cost |
+| The end of one connection reaches others | Every WebSocket has an error listener from the start; a stream that cannot be joined ends on both sides; a WebSocket that is closing and a refused upgrade have a deadline, and a refused control connection counts until it has closed | `sockets.test.ts` |
 | A slow reader fills memory | Each side is read only as fast as the other is written | `relay.test.ts` backpressure |
+| Unfinished messages are kept | Limits on the size and the fragments of a message, and on the network reads kept for one | `sockets.test.ts` many fragments, many small reads |
 
 `acceptance.test.ts` is in `packages/smrt-desktop/src/remote`.
 

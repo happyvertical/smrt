@@ -10,4 +10,6 @@ export default defineConfig({
    });
   }
  }], server: {fs:{allow:['../..']}} , ssr:{noExternal:['@happyvertical/smrt-ui']},
+ // Found late on a cold cache, a second optimize pass loads two Svelte runtimes.
+ optimizeDeps:{exclude:['svelte','@happyvertical/smrt-ui']},
 });

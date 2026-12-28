@@ -407,6 +407,7 @@ and out-of-grammar values are errors, and no error echoes a value):
   "maxSizeMB": 350,
   "workerBundle": false,
   "nativeExceptions": [],
+  "requiredNativePackages": {},
   "acknowledgedDynamicImports": [
     { "from": "@happyvertical/ai", "specifier": "openai" },
     { "from": "@happyvertical/ai", "specifier": "@google/genai" },
@@ -432,7 +433,7 @@ backgrounds, surfaces, text and borders and ignores a colour that cannot meet
 text contrast in its mode. `theme` configures the product defaults, for example
 `"theme": { "preset": "native", "palette": "blue", "scheme": "system", "density": "comfortable", "windowMaterial": "auto" }`.
 Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
-palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
+palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`, `charcoal-gold`; schemes:
 `system`, `light`, `dark`. Owner appearance preferences take precedence.
 The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
 `SMRT_APP_SHELL_THEME_SCHEME`, `SMRT_APP_SHELL_THEME_DENSITY`, and
@@ -500,6 +501,25 @@ owner enters a code. Backup also needs `vault`, and phone access away from home
 `app/node_modules/x/lib/x*.node`; a matching foreign native is **deleted**, never
 shipped, and recorded in the report), `maxSizeMB` (MiB)
 and `workerBundle` (boolean, default `false`; see Worker bundle) are optional.
+
+Use `requiredNativePackages` to declare the prebuilt Node addons the product
+loads on a particular desktop target. Each key is a supported target triple.
+Each value lists up to 19 exact npm install names, including scoped names.
+
+```json
+"requiredNativePackages": {
+  "aarch64-pc-windows-gnullvm": ["@example/win32-arm64"]
+}
+```
+
+Install the required binding as a top-level production dependency or platform
+optional dependency. The bundle must retain at least one verified `.node`
+addon within that package's top-level directory. An addon in another package
+or a differently targeted addon deleted by `nativeExceptions` does not satisfy
+this check. If the bundle lacks the binding, it fails at `natives`
+(`required_native_package_missing`, exit 5) and lists the target and missing
+package names. Use this setting for packages the product actually needs on the
+target. Other unresolved optional imports remain in the import scan report.
 
 `sidecar.args` is what the wrapper passes to the bundled Node binary, so it ships
 to every end user. Node flags are an **allowlist**, not a denylist (Node has too
@@ -847,7 +867,7 @@ reason, when the bundle does not validate.
 | B4 | Code running on the build host during the install: lifecycle scripts, pnpm hooks, a different pnpm | scripts never run (host or cross), staged manifest has no scripts, `packageManager` or `devEngines`, `--ignore-pnpmfile` and `pm-on-fail=ignore`, `pnpmfile`/`globalPnpmfile`/`configDependencies` and every other `pnpm-workspace.yaml` key outside the allowlist fail the bundle, a workspace file in the install and probe directories stops pnpm reading an ancestor's, only registry lines of `.npmrc` are staged (none with `${...}`), side-effects cache off, install-script, `gypfile` and root `binding.gyp` packages without a prebuilt addon for the target fail (the addon is looked for in what survives pruning, so one for another platform does not count); the `worker_bundle` stage runs esbuild from the build tooling (never from the staged tree) and loads only the staged app shell's recipe module, whose imports are limited to Node built-ins (a static import check; it does not confine what that code does, it is trusted as the locked app shell package's own code) | `never passes a flag that enables scripts for any target`; `never runs scripts: the staged package.json has none and argv is the frozen form`; `always ignores pnpmfile hooks and never lets pnpm switch versions`; `removes packageManager and devEngines so pnpm cannot switch to another version`; `probes the version from a bare directory outside the install directory`; `gives the install and the version probe their own workspace file when the app has none`; `ignores pnpm configuration in an ancestor of --out` (opt-in end to end); `refuses the path, TLS or network key %s and reports only its name`; `fails closed on %s`; `refuses the non-registry specifier %s under overrides and catalogs`; `drops a registry URL that expands an environment variable`; `fails on pnpmfile, global-pnpmfile and config-dependencies keys without echoing values`; `stages only registry and boolean lines of .npmrc and records their hash`; `fails on a registry that is plain http to a remote host, without echoing the URL`; `accepts https registries and plain http only for a loopback host`; `fails a package with an install script and no prebuilt binary`; `fails a package whose only addon is for another platform (checked after pruning)`; `accepts a package whose prebuilds include the target next to foreign ones`; `fails a package that builds only from a root binding.gyp`; `accepts a binding.gyp package that ships a prebuilt addon for the target, and ignores one in a removed package`; `allows the closed list of harmless postinstall packages`; `refuses a worker bundle recipe that imports anything but Node built-ins`; `needs esbuild from the build tooling`; `never ships esbuild: smrt-desktop does not depend on it and the staged --prod tree holds none` |
 | B5 | Path traversal and symlink escape while copying | lstat walk, `O_NOFOLLOW` open with identity check, validated segments, `O_EXCL` writes, real containment | `rejects a build directory outside the application`; `rejects a symlink anywhere in the tree without following it`; `rejects FIFOs and, under policy, skips them`; `refuses a file replaced by a different inode between lstat and open`; `refuses a file swapped for a symlink after the walk (O_NOFOLLOW)`; `refuses an ancestor swapped for a symlink during the walk`; `refuses a file opened through a symlinked ancestor even if its identity matches`; `refuses to write through anything already at the destination` |
 | B6 | TOCTOU on the output directory, and `--force` deleting something that is not a bundle | private staging next to the output, single `rename`; an existing output must be empty, or with `--force` empty or the output of an earlier bundle run (checked when planning and again on the directory after it is moved aside), and only then is it deleted | `replaces an empty output directory but refuses a non-empty one`; `refuses an output that is a symlink or a file`; `publishes by rename and leaves no staging behind`; `moves a previous bundle aside before deleting it when replacing`; `refuses a directory holding unrelated files and leaves it untouched`; `refuses a bundle layout whose report does not parse, or with extra names`; `refuses a bundle-shaped directory with no report and one whose parts are links`; `refuses a symlink at the output`; `accepts an empty directory and a real earlier bundle`; `checks again after moving the directory aside and puts it back`; `refuses --force on a directory that holds unrelated files`; `refuses a non-empty output directory that appears before publishing`; `removes staging and leaves the output untouched when the build fails` |
-| B7 | Wrong-architecture or wrong-libc binaries | header parsers over every file by magic bytes, extension rule, libc from the ELF interpreter and `DT_NEEDED` (musl includes the unversioned `libc.so`; an addon naming no recognised libc and a library outside the glibc-companion list is `unknown` and refused), exceptions delete; the worker bundle may hold only `.js` files and its manifest, so it adds no native file | `accepts thin arm64 and x86_64 addons (MH_BUNDLE and MH_DYLIB)`; `rejects a fat header whose slice header disagrees`; `rejects a Java class file mistaken for fat Mach-O`; `rejects a musl addon on a gnu target (DT_NEEDED)`; `rejects a musl addon that needs the unversioned libc.so on a gnu target`; `fails closed on an addon whose needed libraries name no recognised libc`; `keeps accepting addons that need only glibc companions or the GCC runtime`; `rejects PE32 (even with an x64 machine) and ARM64EC DLLs`; `rejects a .node file that is not a native binary`; `returns a fixed reason for every prefix of every sample`; `rejects a native binary for another architecture`; `refuses a worker bundle holding anything but JavaScript and its manifest` |
+| B7 | Missing required addons and wrong-architecture or wrong-libc binaries | header parsers over every file by magic bytes, extension rule, libc from the ELF interpreter and `DT_NEEDED` (musl includes the unversioned `libc.so`; an addon naming no recognised libc and a library outside the glibc-companion list is `unknown` and refused), exceptions delete; each declared required package retains a verified addon for the target; the worker bundle may hold only `.js` files and its manifest, so it adds no native file | `accepts thin arm64 and x86_64 addons (MH_BUNDLE and MH_DYLIB)`; `rejects a fat header whose slice header disagrees`; `rejects a Java class file mistaken for fat Mach-O`; `rejects a musl addon on a gnu target (DT_NEEDED)`; `rejects a musl addon that needs the unversioned libc.so on a gnu target`; `fails closed on an addon whose needed libraries name no recognised libc`; `keeps accepting addons that need only glibc companions or the GCC runtime`; `rejects PE32 (even with an x64 machine) and ARM64EC DLLs`; `rejects a .node file that is not a native binary`; `returns a fixed reason for every prefix of every sample`; `rejects a native binary for another architecture`; `refuses a worker bundle holding anything but JavaScript and its manifest` |
 | B8 | A `.node` that is a symlink or shares an inode with the store | links refused in source and output, outputs are fresh copies, natives need `nlink` 1 | `fails symlinks, special files and hardlinked natives`; `refuses hard-linked files by default and copies them as independent files when allowed` |
 | B9 | Secrets in the bundle | deny-list fails the bundle, content scan of the build, maps dropped, only registry lines of `.npmrc` reach staging (no credentials) | `fails when the build output contains a .env file`; `fails on a private key in the build output`; `fails on a .smrt data directory inside the build`; `finds the OpenAI, Google, npm and Stripe token shapes and reports only ids`; `does not flag ordinary code or look-alikes`; `never copies the app .npmrc into the output`; `drops source maps unless asked`; `keeps a canary token out of the output, the report and the child environment` |
 | B10 | Build-host environment leaking into children | child environment allowlist, forced `npm_config_ignore_scripts`, `NODE_OPTIONS`/`npm_config_*`/`LD_*` dropped | `passes only allowlisted environment names to pnpm`; `drops NODE_OPTIONS and npm_config_* from the child environment`; `forces ignore-scripts in the child environment`; `never leaks a canary token, whatever the variable name` |
@@ -1053,10 +1073,12 @@ the build then stops and says so. The feed key is `windows-aarch64-nsis`.
 
 An app with a native addon needs that addon built for Windows ARM64. When a
 package ships only another CPU's addon, `smrt desktop bundle` stops at `natives`
-(exit 5, `wrong_machine`) and names the file. When the ARM64 build is a separate
-optional package that does not exist, nothing wrong is on disk: the bundle
-succeeds and only counts the import as unresolved. `libsql` 0.5.29 is such a
-package; `@duckdb/node-bindings` has an ARM64 build.
+(exit 5, `wrong_machine`) and names the file. If the product needs a separate
+ARM64 binding package, declare it in `requiredNativePackages` to also catch
+its absence. App Shell uses Node's built-in SQLite for its app database on
+Windows ARM64, so that database has no LibSQL binding requirement there.
+The Tricia product declares `@libsql/win32-x64-msvc` for its Windows x64
+`x86_64-pc-windows-gnu` bundle, where App Shell opens its database with LibSQL.
 
 The app is a standalone pnpm project: its own `package.json` and
 `pnpm-lock.yaml`, not a member of a workspace (the bundler installs production

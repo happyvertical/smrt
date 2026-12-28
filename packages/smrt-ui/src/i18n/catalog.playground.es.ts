@@ -284,7 +284,7 @@ export const playgroundSpanishMessages: readonly ApplicationMessage[] =
     'ui.playground.sort_sorting': 'Orden: {sorting}',
     'ui.playground.ui_foundation': 'Base de la interfaz',
     'ui.playground.provider_free_controls_and_data_primitives_rendered_in_the_active_s_m_r_t_theme':
-      'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de s-m-r-t.',
+      'Controles y componentes básicos de datos sin proveedor, representados con el tema activo de smrt.',
     'ui.playground.permission_picker': 'Selector de permisos',
     'ui.playground.grouped_searchable_native_form_permission_grants_with_retained_server_retry_selections':
       'Asignaciones de permisos agrupadas y con búsqueda en un formulario nativo, que conserva las selecciones al reintentar en el servidor.',

@@ -1,5 +1,7 @@
 # @happyvertical/smrt-budgets
 
+> **Package status (`Experimental` — 90-day triage)**: Kept standalone while active Work consumers (`happyvertical.com#834`) adopt it directly; under 90-day review (`#6534`) for either graduation to `Preview` or consolidation into `@happyvertical/smrt-expenses/budgets`.
+
 Planned money for a subject (a project, a roadmap item, a campaign), made
 spendable only by a person's approval of an exact revision, plus one
 deny-by-default check, `maySpend`, that agents call before any paid action.
@@ -71,8 +73,9 @@ closeBudget -> final
 `committed` uses each commitment's **open** amount so spend that already drew a
 commitment down is not counted twice. Unreviewed expenses are counted as spent
 (conservative for a gate), which can briefly double count one that also draws a
-commitment; review it and the double count disappears. A linked commitment in
-another currency is skipped and listed in `skippedCommitmentIds`.
+commitment; review it and the double count disappears. Commitments in another
+currency or whose position cannot be calculated, such as an open balance outside
+the safe integer range, are skipped and listed in `skippedCommitmentIds`.
 
 Periods: `one_off` (optional `startsOn`/`endsOn`) or `recurring` with an
 `interval` of `day`, `week`, `month`, `quarter` or `year` counted from

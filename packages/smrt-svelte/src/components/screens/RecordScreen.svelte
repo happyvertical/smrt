@@ -21,7 +21,8 @@
  * (`ctx.record = { model, id }`); the host owns the data access. `related`
  * and `line-items` load through `loaders.records`. The registry and
  * overview are fixed at mount: remount (`{#key}`) to change the model kind.
- * A record change reloads every widget.
+ * Another `record`, or the same one read again (a new object), reloads every
+ * widget.
  */
 import { PhoneSheet } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -54,7 +55,11 @@ import {
 } from './record-header.js';
 import { screenPresentationValue } from './record-presentation.js';
 import { relationKey, type ScreenRelation } from './relations.js';
-import { currencyCodeField, deriveFieldRoles } from './roles.js';
+import {
+  currencyCodeField,
+  deriveFieldRoles,
+  recordCurrencyCode,
+} from './roles.js';
 import type { RecordScreenProps } from './types.js';
 
 let {
@@ -165,14 +170,20 @@ const header = $derived(
 );
 const hasItems = $derived(relations.some((r) => r.kind === 'items'));
 const currencyField = $derived(currencyCodeField(definition));
-/** The record's currency: the prop, else its own currency-code field. */
-const recordCurrency = $derived.by(() => {
-  if (currency) return currency;
-  const value = currencyField ? record[currencyField] : undefined;
-  return typeof value === 'string' && /^[A-Za-z]{3}$/.test(value.trim())
-    ? value.trim().toUpperCase()
-    : undefined;
-});
+/** The record's own currency code, else the prop. */
+const recordCurrency = $derived(
+  recordCurrencyCode(definition, record) ?? currency,
+);
+/**
+ * The fields the totals may be read from. `lineAmountType` says whether lines
+ * include tax. A model that marks it internal still needs it read, or
+ * tax-inclusive lines look wrong beside a net subtotal.
+ */
+const totalsVisible = $derived(
+  definition.fields.lineAmountType?.ui?.hidden === true
+    ? [...viewFields, { name: 'lineAmountType' }]
+    : viewFields,
+);
 /** Derived fields of the edit form: the host's, else the totals under line items. */
 const formDerived = $derived(
   derivedFields ?? (hasItems ? totalsFields(roles) : []),
@@ -199,7 +210,7 @@ const widgetRegistry = untrack(() => {
       records: (options, ctx) =>
         loaders?.records?.(options, ctx) ?? { rows: [] },
       viewAllHref: (relation) => viewAllHref?.(relation),
-      totals: () => recordTotals(record, roles, viewFields),
+      totals: () => recordTotals(record, roles, totalsVisible),
       storedTotals: () => lineItemStoredTotals?.(),
       currency: () => recordCurrency,
     });
@@ -293,8 +304,9 @@ const detailExclude = $derived([
   ...(totalsBlockShown ? totalsFields(roles) : []),
 ]);
 
-// A record change reloads its widgets. Only real relation projections or
-// record sources reload related widgets; changing captions keeps the active tab.
+// Another record, or this one read again after a change, reloads every widget.
+// Otherwise only real relation projections or record sources reload the related
+// ones; changing captions keeps the active tab.
 const relationProjection = $derived(
   JSON.stringify(
     relations
@@ -308,20 +320,20 @@ const relationProjection = $derived(
   ),
 );
 let loadedFor = untrack(() => ({
-  id: recordId,
+  record,
   objectRef: definition.objectRef,
   projection: relationProjection,
   records: loaders?.records,
 }));
 $effect(() => {
   const next = {
-    id: recordId,
+    record,
     objectRef: definition.objectRef,
     projection: relationProjection,
     records: loaders?.records,
   };
   const parentChanged =
-    next.id !== loadedFor.id || next.objectRef !== loadedFor.objectRef;
+    next.record !== loadedFor.record || next.objectRef !== loadedFor.objectRef;
   const relationsChanged =
     next.projection !== loadedFor.projection ||
     next.records !== loadedFor.records;

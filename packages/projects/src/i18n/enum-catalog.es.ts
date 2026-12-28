@@ -208,4 +208,12 @@ export const enumSpanishMessages = {
   'projects.fields.WorkItemClaim.state.values.active.label': 'Activa',
   'projects.fields.WorkItemClaim.state.values.expired.label': 'Vencida',
   'projects.fields.WorkItemClaim.state.values.released.label': 'Liberada',
+  'projects.fields.ProjectTaskOutcome.taskState.values.open.label': 'Abierta',
+  'projects.fields.ProjectTaskOutcome.taskState.values.in_progress.label':
+    'En curso',
+  'projects.fields.ProjectTaskOutcome.taskState.values.blocked.label':
+    'Bloqueada',
+  'projects.fields.ProjectTaskOutcome.taskState.values.closed.label': 'Cerrada',
+  'projects.fields.ProjectTaskOutcome.taskState.values.reopened.label':
+    'Reabierta',
 } as const;

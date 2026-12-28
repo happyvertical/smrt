@@ -23,6 +23,23 @@ export const MAX_CONTROL_MESSAGE_BYTES = 4_096;
 /** Largest WebSocket message on a stream; a sender should stay under 64 KiB. */
 export const MAX_STREAM_MESSAGE_BYTES = 1_048_576;
 
+/**
+ * How many pieces of an unfinished message are kept, because a size limit does
+ * not bound what they cost. A fragment (RFC 6455 section 5.4) keeps the whole
+ * network read it came in (up to 64 KiB) in memory. An unfinished frame keeps
+ * every read as an object of its own; 1 MiB in the smallest usual segments
+ * (536 bytes) is 2 000 of them. `@types/ws` knows neither option, so these are
+ * spread into the options of `ws`.
+ */
+export const CONTROL_PIECES = Object.freeze({
+  maxFragments: 4,
+  maxBufferedChunks: 64,
+});
+export const STREAM_PIECES = Object.freeze({
+  maxFragments: 64,
+  maxBufferedChunks: 4_096,
+});
+
 /** WebSocket close codes. Stable: clients decide what to do by them. */
 export const RELAY_CLOSE = Object.freeze({
   /** Normal end of a stream. */

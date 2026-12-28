@@ -9,6 +9,10 @@ import { customerFundsState } from '../customer-funds-internal.js';
 import { historicalInvoiceAllocationTotal } from '../historical-funds-internal.js';
 import { PaymentAllocation } from '../models/PaymentAllocation.js';
 
+/** Rows of a reversed payment stay as history but count for nothing (#6512). */
+const counted = (rows: PaymentAllocation[]) =>
+  rows.filter((row) => !row.reversedAt);
+
 export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocation> {
   static readonly _itemClass = PaymentAllocation;
 
@@ -33,13 +37,17 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
     }
     const { PaymentCollection } = await import('./PaymentCollection.js');
     const { InvoiceCollection } = await import('./InvoiceCollection.js');
-    const { InvoiceStatus } = await import('../types/index.js');
+    const { InvoiceStatus, PaymentStatus } = await import('../types/index.js');
     const payments = await PaymentCollection.create({ db: this.db });
     const payment = await payments.get(
       { id: input.paymentId },
       { cache: false },
     );
     if (!payment) throw new Error('Payment does not exist');
+    // Refused even for an exact replay: the reversed rows no longer apply it.
+    // The revision claimed below fails if a reversal commits after this read.
+    if (payment.status === PaymentStatus.REVERSED)
+      throw new Error('A reversed payment cannot be applied to an invoice');
     const committed = await payment.withTransaction(async () => {
       if (!payment.updated_at)
         throw new Error('Allocation parent has no persisted revision');
@@ -136,12 +144,6 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
     });
   }
 
-  /**
-   * Find allocations by payment
-   *
-   * @param paymentId - Payment ID
-   * @returns Array of allocations
-   */
   private async allFor(
     field: 'paymentId' | 'invoiceId',
     id: string,
@@ -158,12 +160,22 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
       if (page.length < 1000) return rows;
     }
   }
+  /** A payment's allocations that still count; see {@link findReversedByPayment}. */
   async findByPayment(paymentId: string): Promise<PaymentAllocation[]> {
-    return this.allFor('paymentId', paymentId);
+    return counted(await this.allFor('paymentId', paymentId));
   }
-  /** Every committed row participates in payment and historical combined capacity. */
+  /**
+   * An invoice's allocations that still count. Each one participates in payment
+   * and historical combined capacity; a reversed payment's rows do not.
+   */
   async findByInvoice(invoiceId: string): Promise<PaymentAllocation[]> {
-    return this.allFor('invoiceId', invoiceId);
+    return counted(await this.allFor('invoiceId', invoiceId));
+  }
+  /** Where a reversed payment had been applied, kept as history (#6512). */
+  async findReversedByPayment(paymentId: string): Promise<PaymentAllocation[]> {
+    return (await this.allFor('paymentId', paymentId)).filter(
+      (row) => row.reversedAt,
+    );
   }
 
   /**
@@ -239,7 +251,7 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
   }
 
   /**
-   * Find allocation by payment and invoice
+   * Find the counted allocation of a payment to an invoice
    *
    * @param paymentId - Payment ID
    * @param invoiceId - Invoice ID
@@ -251,26 +263,27 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
   ): Promise<PaymentAllocation | null> {
     const results = await this.list({
       where: { paymentId, invoiceId },
-      limit: 1,
     });
-    return results[0] || null;
+    return counted(results)[0] ?? null;
   }
 
   /**
-   * Find allocations by allocator
+   * Find allocations that still count by allocator
    *
    * @param allocatedBy - User/agent ID who made the allocation
    * @returns Array of allocations
    */
   async findByAllocator(allocatedBy: string): Promise<PaymentAllocation[]> {
-    return await this.list({
-      where: { allocatedBy },
-      orderBy: 'allocatedAt DESC',
-    });
+    return counted(
+      await this.list({
+        where: { allocatedBy },
+        orderBy: 'allocatedAt DESC',
+      }),
+    );
   }
 
   /**
-   * Find allocations in date range
+   * Find allocations that still count in a date range
    *
    * @param startDate - Start date
    * @param endDate - End date
@@ -280,13 +293,15 @@ export class PaymentAllocationCollection extends SmrtCollection<PaymentAllocatio
     startDate: Date,
     endDate: Date,
   ): Promise<PaymentAllocation[]> {
-    return await this.list({
-      where: {
-        'allocatedAt >=': startDate.toISOString(),
-        'allocatedAt <=': endDate.toISOString(),
-      },
-      orderBy: 'allocatedAt DESC',
-    });
+    return counted(
+      await this.list({
+        where: {
+          'allocatedAt >=': startDate.toISOString(),
+          'allocatedAt <=': endDate.toISOString(),
+        },
+        orderBy: 'allocatedAt DESC',
+      }),
+    );
   }
 
   // ============================================================================

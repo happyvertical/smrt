@@ -156,6 +156,11 @@ export interface EngineDialect {
   columnType(t: FieldType): string;
   /** Comparable family of a column type the database reports. */
   storageFamily(declared: string): string;
+  /**
+   * `CREATE TABLE IF NOT EXISTS _app_package_operations …` and its unique
+   * index: who ran which package operation (`package-operations.ts`).
+   */
+  readonly packageOperationsDDL: readonly string[];
   /** `CREATE TABLE IF NOT EXISTS _archive …` */
   readonly archiveTableDDL: string;
   /** Predicate: the column holds a value other than NULL or the empty string. */

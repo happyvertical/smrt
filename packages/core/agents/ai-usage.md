@@ -664,7 +664,11 @@ rows of one prompt key; no model judges anything (labels come from
 - `compareAiPromptRuns(db, { promptKey, a, b, since?, until?, tenantId |
   allowCrossTenant, transcriptLimit? = 50 (max 500) })`. A side is exactly
   one of `{ templateHash }` (the tag), `{ model }` (`provider:model` or the
-  bare model id) or `{ tier }` (`tier_resolved`, else `tier_requested`).
+  bare model id), `{ tier }` (`tier_resolved`, else `tier_requested`),
+  `{ tag: { key, value } }`, or `{ tags: Record<string, string> }` (exact tag
+  cohort match over `_smrt_ai_usage.tags`, e.g. `(learningTrackKey,
+  learningBindingRevision, projectId)` for multi-track canary vs. baseline
+  comparison, #6565).
   Per side: `calls`, `blocked` (beside calls), tokens, `estimatedCost` /
   `costedCalls` / `uncostedCalls` / `meanCost`, `latencyMs` p50/p90/p95/p99
   (nearest rank), `fallbackCalls`/`fallbackRate` (non-empty `substitutions`),

@@ -130,3 +130,14 @@ it('sends /settings/assistant to the Connect AI section of Settings instead of a
     });
   }
 });
+
+it('opens a finished setup again from the empty app, and otherwise goes home', async () => {
+  fixture.host.workbookImport = {};
+  const finished = { completed: true, rerunning: false };
+  await expect(
+    onboarding(event('/onboarding', finished)),
+  ).rejects.toMatchObject({ status: 303, location: '/' });
+  expect(
+    await onboarding(event('/onboarding?restart=1', finished)),
+  ).toMatchObject({ onboarding: finished });
+});

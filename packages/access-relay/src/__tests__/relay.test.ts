@@ -558,12 +558,20 @@ describe('what an unauthenticated phone can cost', () => {
       limits: { maxSockets: 1 },
     });
     cleanups.push(() => running.close());
-    const idle = Array.from({ length: 260 }, () =>
-      connect(running.port, '127.0.0.1').on('error', () => {}),
-    );
+    let taken = 0;
+    const take = () => taken++;
+    running.server.on('connection', take).on('drop', take);
+    const idle: ReturnType<typeof connect>[] = [];
     cleanups.push(() => {
       for (const socket of idle) socket.destroy();
     });
+    // In batches the listener's accept queue holds (128 on macOS): one burst
+    // of them all overflows it, and the kernel resets more than the limit does.
+    while (idle.length < 260) {
+      for (let left = Math.min(64, 260 - idle.length); left > 0; left--)
+        idle.push(connect(running.port, '127.0.0.1').on('error', () => {}));
+      await until('the listener to take them', () => taken === idle.length);
+    }
     await until(
       'the ones above the limit to be dropped',
       () => idle.filter((socket) => socket.closed).length === 3,

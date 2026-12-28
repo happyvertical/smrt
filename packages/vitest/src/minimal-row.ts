@@ -238,7 +238,12 @@ function declaredPackages(root: string): Set<string> {
       ...json.peerDependencies,
       ...json.devDependencies,
     })) {
-      if (!name.startsWith('@happyvertical/smrt-') || found.has(name)) continue;
+      if (
+        (!name.startsWith('@happyvertical/smrt-') &&
+          name !== '@happyvertical/smrter') ||
+        found.has(name)
+      )
+        continue;
       const installed = findInstalledPackageJson(directory, name);
       if (installed) visit(dirname(installed), installed);
       else found.add(name);
@@ -433,7 +438,7 @@ async function loadConstructor(model: string): Promise<void> {
     const workspace = join(
       root,
       '..',
-      found.packageName.replace('@happyvertical/smrt-', ''),
+      found.packageName.replace(/^@happyvertical\/(?:smrt-)?/, ''),
     );
     if (existsSync(join(workspace, 'package.json'))) root = workspace;
   }

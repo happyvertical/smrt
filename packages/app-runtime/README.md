@@ -680,6 +680,17 @@ writes.
   desktop shell, without changing anything, whether this location's state root
   records a cut-off restore of exactly this data root. A damaged record, one
   others can read or write, and one for another root count as none.
+- **Access** (`own-access.ts`): who may use the app is decided by the computer,
+  not by its data. Call `await keepOwnAccess(candidate, live)` on every
+  candidate made from a snapshot, right before `swapDataRoot`: the phones, the
+  identity key, the local MCP tokens and the sessions in the snapshot are
+  dropped, this computer's own are kept as they are now, and phone access is off
+  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). Tokens
+  and sessions are kept only when the snapshot is of the same installation, and
+  a live database that cannot be read has none to keep. People, their roles,
+  passwords and passkeys are data and come with the snapshot.
+  `leaveOutIssuedAccess(file)` empties the tokens and sessions of a database copy
+  that goes into a backup.
 - **Candidate check**: `inspectDataRootInstallation` judges a data root's own
   seed and custody record without a state root.
 - **Retired locations**: `inspectLocationCustodyRecord` reads only this

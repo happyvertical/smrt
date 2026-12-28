@@ -406,10 +406,16 @@ interface ContextSelectorOptions {
 // This scope is shared by SMRT and the SDK. The release catalog supplies
 // capability claims; namespace classification also keeps installed packages
 // visible when the catalog is missing or covers an older SDK release.
+function isSmrtFrameworkPackageName(name: string): boolean {
+  return (
+    name.startsWith('@happyvertical/smrt-') || name === '@happyvertical/smrter'
+  );
+}
+
 function isSdkPackageName(name: string): boolean {
   return (
     name.startsWith('@happyvertical/') &&
-    !name.startsWith('@happyvertical/smrt-') &&
+    !isSmrtFrameworkPackageName(name) &&
     name !== '@happyvertical/smrt'
   );
 }
@@ -2267,8 +2273,7 @@ function discoverInstalledPackages(
     const packageJson = objectRecord(readJson(join(directory, 'package.json')));
     const name = packageJson.name;
     if (typeof name !== 'string') continue;
-    if (!isSdkPackageName(name) && !name.startsWith('@happyvertical/smrt-'))
-      continue;
+    if (!isSdkPackageName(name) && !isSmrtFrameworkPackageName(name)) continue;
     packages.push(
       readKnowledgePackage(rootDir, directory, includeDocs, {
         installed: true,
@@ -2355,7 +2360,7 @@ function readKnowledgePackage(
     ? readDomainKnowledgePrompts(domainKnowledge.content, directory, rootDir)
     : readPrompts(directory, rootDir);
   const smrtDependencies = Object.keys(allDeps)
-    .filter((dep) => dep.startsWith('@happyvertical/smrt-'))
+    .filter((dep) => isSmrtFrameworkPackageName(dep))
     .sort();
   const sdkDependencies = Object.keys(allDeps)
     .filter((dep) => isSdkPackageName(dep))
@@ -3152,7 +3157,7 @@ function walkFiles(dir: string): string[] {
 }
 
 function packageKind(name: string): KnowledgePackageKind {
-  if (name.startsWith('@happyvertical/smrt-')) return 'smrt';
+  if (isSmrtFrameworkPackageName(name)) return 'smrt';
   if (isSdkPackageName(name)) return 'sdk';
   return 'workspace';
 }

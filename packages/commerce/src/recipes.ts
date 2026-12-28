@@ -160,6 +160,10 @@ export class SalesRecipe extends SmrtRecipe {
         event: '@happyvertical/smrt-commerce:sale-posted',
         phase: 'transaction',
       },
+      {
+        event: '@happyvertical/smrt-commerce:sale-reversed',
+        phase: 'transaction',
+      },
     ],
   } as const;
   static help = './sales.recipe.md';
@@ -302,6 +306,15 @@ export class EstimatesRecipe extends SmrtRecipe {
       'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [Estimate, ContractLineItem];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'Estimate',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines',
+      labelKey: 'commerce.recipes.lines',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Estimates',
@@ -363,6 +376,15 @@ export class WholesaleRecipe extends SmrtRecipe {
       'commerce.recipes.customers_orders_and_quotes_everything_you_sell',
   };
   static models = [WholesaleOrder, ContractLineItem];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'WholesaleOrder',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines',
+      labelKey: 'commerce.recipes.lines',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Wholesale orders',
@@ -434,6 +456,15 @@ export class InvoicingRecipe extends SmrtRecipe {
     descriptionKey: 'commerce.recipes.invoices_and_the_payments_against_them',
   };
   static models = [Invoice, InvoiceLineItem, Payment, PaymentAllocation];
+  static surfaces = [
+    {
+      kind: 'record-panel',
+      model: 'Invoice',
+      export: '@happyvertical/smrt-commerce/svelte#DocumentLinesPanel',
+      label: 'Lines and payments',
+      labelKey: 'commerce.recipes.lines_and_payments',
+    },
+  ] as const;
   static nav = [
     {
       label: 'Invoices',
@@ -509,6 +540,9 @@ export class InvoicingRecipe extends SmrtRecipe {
         refundOfPaymentId: { visibility: 'hidden' },
         connectedRefundState: { visibility: 'hidden' },
         applicationFeeRefunded: { visibility: 'hidden' },
+        reversedBy: { visibility: 'hidden' },
+        reversalJournalId: { visibility: 'hidden' },
+        reversalRequestId: { visibility: 'hidden' },
       },
     },
     PaymentAllocation: { fields: { allocatedBy: { visibility: 'hidden' } } },
@@ -819,7 +853,10 @@ export class MarketStockRecipe extends SmrtRecipe {
         version: 1,
         operations: {
           createDraftOrder: 'createDraftOrder',
+          changeDraftOrder: 'changeDraftOrder',
+          cancelDraftOrder: 'cancelDraftOrder',
           postMarketSale: 'postMarketSale',
+          reverseMarketSale: 'reverseMarketSale',
         },
       },
     ],
@@ -829,7 +866,7 @@ export class MarketStockRecipe extends SmrtRecipe {
         interface: '@happyvertical/smrt-inventory:stock',
         versions: [1],
         required: true,
-        operations: ['issue'],
+        operations: ['issue', 'receive'],
       },
     ],
     triggers: [
@@ -840,6 +877,14 @@ export class MarketStockRecipe extends SmrtRecipe {
         binding: 'stock',
         operation: 'issue',
         implementation: 'postMarketSale',
+      },
+      {
+        event: '@happyvertical/smrt-commerce:sale-reversed',
+        effect: '@happyvertical/smrt-commerce:reversal-stock',
+        phase: 'transaction',
+        binding: 'stock',
+        operation: 'receive',
+        implementation: 'reverseMarketSale',
       },
     ],
   } as const;

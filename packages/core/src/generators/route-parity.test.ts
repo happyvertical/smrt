@@ -636,6 +636,33 @@ describe('route parity: an STI subtype through its base (#5195)', () => {
   ];
   it.each(PRINCIPAL_NAMES)('%s', (principal) => expectParity(cases(principal)));
 
+  it('serves an anonymous read of the public base no private subtype row', async () => {
+    // A visitor on tenant A's own site: nobody signed in, the tenant known.
+    const visitor: ParityPrincipal = {
+      rest: {
+        tenantId: TENANT_A,
+        allowCrossTenant: false,
+        authenticated: false,
+      },
+      locals: { tenantId: TENANT_A },
+    };
+    const read = (path: string, p: ParityPrincipal, via: 'rest' | 'kit') =>
+      fx.run(via, p, { method: 'GET', path });
+    const truck = `${v()}/${SEED.vehicle.truck}`;
+    for (const via of ['rest', 'kit'] as const) {
+      const list = await read(v(), visitor, via);
+      expect(list.status, via).toBe(200);
+      const listed = JSON.stringify(list.body);
+      expect(listed, via).toContain(SEED.vehicle.own);
+      expect(listed, via).not.toContain(SEED.vehicle.truck);
+      expect((await read(truck, visitor, via)).status, via).toBe(404);
+      // The row is there: a signed-in caller of the tenant reads it.
+      expect((await read(truck, principals().writer, via)).status, via).toBe(
+        200,
+      );
+    }
+  });
+
   // Both paths could agree on a wrong answer, so the subtype's own policy is
   // pinned: the base is public, the subtype is not, and a permission for the
   // base is not a permission for the subtype.

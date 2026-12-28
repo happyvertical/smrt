@@ -617,6 +617,12 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.5.16
         version: 0.5.16
+      '@happyvertical/smrt-inventory':
+        specifier: workspace:*
+        version: link:../inventory
+      '@happyvertical/smrt-products':
+        specifier: workspace:*
+        version: link:../products
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
@@ -1095,6 +1101,9 @@ importers:
       '@happyvertical/smrt-webhooks':
         specifier: workspace:*
         version: link:../webhooks
+      '@happyvertical/smrter':
+        specifier: workspace:*
+        version: link:../smrter
       '@libsql/client':
         specifier: 0.18.0
         version: 0.18.0
@@ -3100,9 +3109,6 @@ importers:
       '@happyvertical/smrt-fields':
         specifier: workspace:*
         version: link:../fields
-      '@happyvertical/smrt-gnode':
-        specifier: workspace:*
-        version: link:../gnode
       '@happyvertical/smrt-human-resources':
         specifier: workspace:*
         version: link:../human-resources
@@ -4116,6 +4122,8 @@ importers:
 
   packages/smrt-ios: {}
 
+  packages/smrt-ios-cloud-session: {}
+
   packages/smrt-manual:
     dependencies:
       markdown-it:
@@ -4584,6 +4592,70 @@ importers:
         specifier: 8.1.7
         version: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
 
+  packages/smrter:
+    dependencies:
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
+      '@happyvertical/smrt-facts':
+        specifier: workspace:*
+        version: link:../facts
+      '@happyvertical/smrt-personas':
+        specifier: workspace:*
+        version: link:../personas
+      '@happyvertical/smrt-projects':
+        specifier: workspace:*
+        version: link:../projects
+      '@happyvertical/smrt-prompts':
+        specifier: workspace:*
+        version: link:../prompts
+      '@happyvertical/smrt-tenancy':
+        specifier: workspace:*
+        version: link:../tenancy
+      '@happyvertical/smrt-ui':
+        specifier: workspace:*
+        version: link:../smrt-ui
+      '@happyvertical/smrt-users':
+        specifier: workspace:*
+        version: link:../users
+      '@happyvertical/sql':
+        specifier: ^0.126.5
+        version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+    devDependencies:
+      '@happyvertical/smrt-jobs':
+        specifier: workspace:*
+        version: link:../jobs
+      '@happyvertical/smrt-vitest':
+        specifier: workspace:*
+        version: link:../vitest
+      '@sveltejs/package':
+        specifier: ^2.5.8
+        version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
+      '@sveltejs/vite-plugin-svelte':
+        specifier: ^7.3.0
+        version: 7.3.0(svelte@5.57.1)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+      '@types/node':
+        specifier: 24.13.2
+        version: 24.13.2
+      svelte:
+        specifier: ^5.57.1
+        version: 5.57.1
+      svelte-check:
+        specifier: ^4.7.6
+        version: 4.7.6(picomatch@4.0.5)(svelte@5.57.1)(typescript@6.0.3)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.1.7
+        version: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/social:
     dependencies:
       '@happyvertical/smrt-config':
@@ -4831,6 +4903,19 @@ importers:
       '@happyvertical/smrt-ui':
         specifier: workspace:*
         version: link:../smrt-ui
+    devDependencies:
+      '@happyvertical/smrt-content':
+        specifier: workspace:*
+        version: link:../content
+      '@happyvertical/smrt-events':
+        specifier: workspace:*
+        version: link:../events
+      '@happyvertical/smrt-places':
+        specifier: workspace:*
+        version: link:../places
+      '@happyvertical/smrt-profiles':
+        specifier: workspace:*
+        version: link:../profiles
 
   packages/template-sveltekit:
     dependencies:

@@ -15,8 +15,17 @@ test('reader composes release-aligned SMRT packages with the supported SvelteKit
     '@happyvertical/smrt-places': 'places',
     '@happyvertical/smrt-profiles': 'profiles',
   };
+  const templatePackage = JSON.parse(
+    await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  const workspaceDependencies = {
+    ...templatePackage.dependencies,
+    ...templatePackage.devDependencies,
+    ...templatePackage.peerDependencies,
+  };
   assert.deepEqual(Object.keys(config.dependencies).sort(), Object.keys(packages).sort());
   for (const [name, directory] of Object.entries(packages)) {
+    assert.match(workspaceDependencies[name] ?? '', /^workspace:/, name);
     const manifest = JSON.parse(await readFile(new URL(`../../${directory}/package.json`, import.meta.url), 'utf8'));
     assert.equal(config.dependencies[name], `^${manifest.version}`, name);
   }

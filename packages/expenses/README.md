@@ -118,6 +118,10 @@ await expenses.totalsByCurrency({ where: { costObjectId: job.id } });
 An expense matched to a commitment must be in the commitment's currency; a
 mismatch is refused on save.
 
+`commitmentPosition()` requires safe integer balances for both whole commitments
+and individual lines. A reviewed refund that puts the open balance outside
+that range causes an `ExpenseError` with code `EXPENSE_INVALID`.
+
 ### Reimbursement
 
 An expense `paidBy: 'person'` with `paidByProfileId` may be `reimbursable`
@@ -183,7 +187,7 @@ Imported rows start `unreviewed`; replay each donor review through
 ## Testing
 
 ```bash
-pnpm --filter @happyvertical/smrt-expenses test           # SQLite + UI SSR
+pnpm --filter @happyvertical/smrt-expenses test           # SQLite + UI SSR + localization
 pnpm --filter @happyvertical/smrt-expenses test:postgres  # PostgreSQL lane
 pnpm --filter @happyvertical/smrt-expenses test:e2e       # Native browser forms
 ```
@@ -422,4 +426,8 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-expenses exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Stock preview rejection feedback reacts to locale changes while caller-returned errors and draft/request values remain literal.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-expenses exec vitest run --config vitest.localization.config.ts`.
+Stock preview rejection feedback reacts to locale changes while caller-returned
+errors and draft/request values remain literal.

@@ -18,8 +18,8 @@ import { ContentVersion } from './content-version.js';
 /**
  * Articles: Write pieces, publish them, and keep the record straight.
  *
- * The `Article` subclass is closed to the generated surfaces, so the nav
- * entry is the exposed base `Content` narrowed to `type = 'article'`, the
+ * The `Article` subclass offers no create, so the nav entry is the exposed
+ * base `Content` narrowed to `type = 'article'`, the
  * value the package's own screens and assistant use for an article.
  */
 export class ArticlesRecipe extends SmrtRecipe {

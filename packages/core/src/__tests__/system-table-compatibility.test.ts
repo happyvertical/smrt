@@ -941,13 +941,13 @@ describe('system table compatibility', () => {
     expect(migration).toContain("current_setting('TimeZone')");
     expect(migration).toContain("table_name LIKE '\\_smrt\\_%'");
     expect(migration).toContain(
-      'ALTER TABLE %I ALTER COLUMN %I TYPE TIMESTAMPTZ',
+      'ALTER TABLE %I.%I ALTER COLUMN %I TYPE TIMESTAMPTZ',
     );
     expect(migration).toContain(
-      'DROP FUNCTION IF EXISTS _smrt_append_change(text,text,text,text,timestamp without time zone)',
+      "DROP FUNCTION IF EXISTS ' || pg_catalog.format",
     );
     expect(migration).toContain(
-      "IF to_regprocedure('_smrt_append_change(text,text,text,text,timestamp without time zone)') IS NOT NULL THEN",
+      "IF pg_catalog.to_regprocedure(pg_catalog.format('%I.%s', pg_catalog.current_schema(), '_smrt_append_change(text,text,text,text,timestamp without time zone)')) IS NOT NULL THEN",
     );
     expect(migration).toContain('p_created_at TIMESTAMPTZ');
   });

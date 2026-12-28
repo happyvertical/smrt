@@ -19,6 +19,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Component, untrack } from 'svelte';
 import { M } from '../../i18n/strings.screens.js';
+import CookbookSurface from '../cookbook/CookbookSurface.svelte';
 import { tryGetCookbookContext } from '../cookbook/context.js';
 import { parseRecipeExportRef } from '../overview/recipe-widgets.js';
 import EditForm from './EditForm.svelte';
@@ -108,6 +109,24 @@ $effect(() => {
     cancelled = true;
   };
 });
+
+/**
+ * Panels the app's recipes add to this model's record page (#6497). An app
+ * model can replace two models that offer the same panel: it is shown once.
+ */
+const recordPanels = $derived(
+  (cookbookContext?.shell.recordPanels ?? []).filter(
+    ({ model, export: panel }, index, all) => {
+      const applies = (id: string) =>
+        id === definition.objectRef ||
+        definition.replacedQualifiedNames?.includes(id);
+      return (
+        applies(model) &&
+        all.findIndex((o) => o.export === panel && applies(o.model)) === index
+      );
+    },
+  ),
+);
 
 const screenI18n = useI18n();
 const { t } = screenI18n;
@@ -217,20 +236,27 @@ function isCurrentRecord(
   );
 }
 
+/**
+ * Read a record. When the answer is lost the page keeps the row it already has
+ * (`known`), if any; when the record is gone, or may no longer be read, it does
+ * not. This never throws, so a change made before it never looks failed.
+ */
 async function readRecord(
   from: RecipeScreensSource,
   objectRef: string,
   id: string,
   token: number,
+  known: ScreenRecord | undefined,
 ): Promise<void> {
-  let row: ScreenRecord | undefined;
+  let row = known;
   try {
     row = await from.get?.(id);
-  } finally {
-    if (isCurrentRecord(from, objectRef, id, token)) {
-      detail = { source: from, objectRef, id, row };
-    }
+  } catch (error) {
+    const { status } = (error ?? {}) as { status?: number };
+    if (status === 403 || status === 404 || status === 410) row = undefined;
   }
+  if (isCurrentRecord(from, objectRef, id, token))
+    detail = { source: from, objectRef, id, row };
 }
 
 $effect(() => {
@@ -239,12 +265,11 @@ $effect(() => {
   const from = source;
   const objectRef = definition.objectRef;
   const token = ++fetchToken;
+  // Between the form and the page of one record, a lost answer keeps the row.
+  const known = untrack(() => scopedDetail?.row);
   detail = undefined;
-  if (wanted && id !== null && from.get) {
-    void readRecord(from, objectRef, id, token).catch(() => {
-      // A rejected authoritative read settles without a record.
-    });
-  }
+  if (wanted && id !== null && from.get)
+    void readRecord(from, objectRef, id, token, known);
   return () => {
     ++fetchToken;
   };
@@ -301,7 +326,8 @@ async function update(values: Record<string, unknown>): Promise<void> {
     if (!isCurrentRecord(from, objectRef, id, previousRead)) return;
     const token = ++fetchToken;
     // A same-id edit must refresh its own snapshot without affecting a later view.
-    if (from.get) await readRecord(from, objectRef, id, token);
+    if (from.get)
+      await readRecord(from, objectRef, id, token, updated ?? current);
     else detail = { source: from, objectRef, id, row: updated };
     if (!isCurrentRecord(from, objectRef, id, token)) return;
     await refresh();
@@ -309,6 +335,17 @@ async function update(values: Record<string, unknown>): Promise<void> {
   } finally {
     saving = false;
   }
+}
+
+/**
+ * A panel changed the record: show its new status and amounts, in the list too
+ * when the record was left meanwhile.
+ */
+async function reread(): Promise<void> {
+  const id = recordId;
+  if (id !== null)
+    await readRecord(source, definition.objectRef, id, ++fetchToken, current);
+  await refresh();
 }
 
 async function remove(): Promise<void> {
@@ -323,6 +360,17 @@ async function remove(): Promise<void> {
   }
 }
 </script>
+
+{#snippet panels()}
+  {#each recordPanels as panel (panel.export)}
+    <section aria-label={panel.label} data-recipe={panel.recipeId}>
+      <CookbookSurface
+        reference={panel.export}
+        props={{ record: current, source, locale, onchanged: reread }}
+      />
+    </section>
+  {/each}
+{/snippet}
 
 <div class="smrt-recipe-screens" data-smrt-component="RecipeScreens">
   {#if surfaceComponent && routeSurface}
@@ -359,6 +407,7 @@ async function remove(): Promise<void> {
           oncancel={() => navigate('view', recordId)}
           onsave={allowUpdate ? update : undefined}
           ondelete={allowDelete ? remove : undefined}
+          children={recordPanels.length > 0 ? panels : undefined}
           {...recordProps}
         />
       {/key}

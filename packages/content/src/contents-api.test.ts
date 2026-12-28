@@ -1,7 +1,16 @@
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { syncSchema } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RequestEvent } from '@sveltejs/kit';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Contents } from './contents';
 import {
   POST as createContent,
@@ -14,6 +23,11 @@ import {
 } from './routes/api/v1/contents/[id]/+server';
 
 let currentContents: Contents | undefined;
+
+function getFixtureContents(): Contents {
+  if (!currentContents) throw new Error('Test collection not initialized');
+  return currentContents;
+}
 
 const CONTENT_REFERENCES_SCHEMA = `
 CREATE TABLE IF NOT EXISTS content_references (
@@ -103,14 +117,11 @@ vi.mock('@sveltejs/kit', () => {
 
 describe('Content API Endpoints', () => {
   let db: DatabaseInterface;
-  let mockLocals: any;
+  let mockLocals: App.Locals;
 
   beforeEach(async () => {
     db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
-    currentContents = await Contents.create({
-      tenantId: 'test-tenant',
-      db,
-    });
+    currentContents = await Contents.create({ db });
     await syncSchema({ db, schema: CONTENT_REFERENCES_SCHEMA });
     await syncSchema({ db, schema: CONTENT_VERSIONS_SCHEMA });
 
@@ -137,22 +148,58 @@ describe('Content API Endpoints', () => {
     currentContents = undefined;
   });
 
-  // Helper to create mock Request for endpoints
-  function currentRequest(
-    body?: any,
-    searchParams: Record<string, string> = {},
-    headers: Record<string, string> = {},
-  ) {
-    const url = new URL('http://localhost');
-    for (const [k, v] of Object.entries(searchParams)) {
-      url.searchParams.set(k, v);
-    }
+  function routeEvent<
+    Params extends Record<string, string>,
+    RouteId extends '/api/v1/contents' | '/api/v1/contents/[id]',
+  >(
+    routeId: RouteId,
+    params: Params,
+    request: Request,
+  ): RequestEvent<Params, RouteId> {
     return {
-      url,
-      // Generated GET handlers read If-None-Match for conditional GET (#1757).
-      headers: new Headers(headers),
-      json: async () => body,
+      get cookies(): never {
+        throw new Error('The test route did not expect cookies');
+      },
+      fetch: () => Promise.reject(new Error('Unexpected route fetch')),
+      getClientAddress: () => '127.0.0.1',
+      locals: mockLocals,
+      params,
+      platform: undefined,
+      request,
+      route: { id: routeId },
+      setHeaders: () => {},
+      url: new URL(request.url),
+      isDataRequest: false,
+      isSubRequest: false,
+      isRemoteRequest: false,
+      get tracing(): never {
+        throw new Error('The test route did not expect tracing');
+      },
     };
+  }
+
+  function contentsEvent(request = new Request('http://localhost')) {
+    return routeEvent('/api/v1/contents', {}, request);
+  }
+
+  function rowEvent(
+    id: string | null | undefined,
+    request = new Request('http://localhost'),
+  ) {
+    assert(typeof id === 'string');
+    return routeEvent('/api/v1/contents/[id]', { id }, request);
+  }
+
+  function writeRequest(
+    method: 'POST' | 'PUT',
+    payload: unknown,
+    url = 'http://localhost',
+  ): Request {
+    return new Request(url, {
+      method,
+      body: JSON.stringify(payload),
+      headers: { 'content-type': 'application/json' },
+    });
   }
 
   // Helper to unwrap standard SvelteKit json() response
@@ -170,11 +217,9 @@ describe('Content API Endpoints', () => {
         status: 'draft',
       };
 
-      const req = currentRequest(payload);
-      const res = await createContent({
-        request: req as any,
-        locals: mockLocals,
-      });
+      const res = await createContent(
+        contentsEvent(writeRequest('POST', payload)),
+      );
       const data = await unwrapJson(res);
 
       expect(res.status).toBe(201);
@@ -184,7 +229,7 @@ describe('Content API Endpoints', () => {
 
     it('creates content and links references', async () => {
       // Create a reference raw
-      const ref1 = await currentContents?.create({
+      const ref1 = await getFixtureContents().create({
         name: 'Ref 1',
         title: 'Ref 1',
         tenantId: 'test-tenant',
@@ -197,21 +242,15 @@ describe('Content API Endpoints', () => {
         referenceIds: [ref1.id],
       };
 
-      const req = currentRequest(payload);
-      const res = await createContent({
-        request: req as any,
-        locals: mockLocals,
-      });
+      const res = await createContent(
+        contentsEvent(writeRequest('POST', payload)),
+      );
       const data = await unwrapJson(res);
 
       expect(res.status).toBe(201);
 
       // Verify via GET
-      const getRes = await getSingle({
-        params: { id: data.id },
-        request: currentRequest() as any,
-        locals: mockLocals,
-      });
+      const getRes = await getSingle(rowEvent(data.id));
       const getData = await unwrapJson(getRes);
 
       expect(getData.referenceIds).toContain(ref1.id);
@@ -220,25 +259,20 @@ describe('Content API Endpoints', () => {
 
   describe('GET /api/v1/contents', () => {
     it('lists contents', async () => {
-      await currentContents?.create({
+      await getFixtureContents().create({
         name: 'Post A',
         title: 'Post A',
         status: 'published',
         tenantId: 'test-tenant',
       });
-      await currentContents?.create({
+      await getFixtureContents().create({
         name: 'Post B',
         title: 'Post B',
         status: 'draft',
         tenantId: 'test-tenant',
       });
 
-      const req = currentRequest();
-      const res = await getList({
-        request: req as any,
-        locals: mockLocals,
-        url: req.url as any,
-      });
+      const res = await getList(contentsEvent());
       const data = await unwrapJson(res);
 
       expect(data.items).toHaveLength(2);
@@ -249,34 +283,26 @@ describe('Content API Endpoints', () => {
     });
 
     it('serves conditional GET: private ETag + 304 on If-None-Match (#1757)', async () => {
-      await currentContents?.create({
+      await getFixtureContents().create({
         name: 'Post A',
         title: 'Post A',
         tenantId: 'test-tenant',
       });
 
-      const req = currentRequest();
-      const first = await getList({
-        request: req as any,
-        locals: mockLocals,
-        url: req.url as any,
-      });
+      const first = await getList(contentsEvent());
       expect(first.status).toBe(200);
       // Content declares no api.public → private revalidatable policy.
       expect(first.headers.get('cache-control')).toBe('private, no-cache');
       const etag = first.headers.get('etag') as string;
       expect(etag).toMatch(/^"/);
 
-      const revalidateReq = currentRequest(
-        undefined,
-        {},
-        { 'if-none-match': etag },
+      const revalidated = await getList(
+        contentsEvent(
+          new Request('http://localhost', {
+            headers: { 'if-none-match': etag },
+          }),
+        ),
       );
-      const revalidated = await getList({
-        request: revalidateReq as any,
-        locals: mockLocals,
-        url: revalidateReq.url as any,
-      });
       expect(revalidated.status).toBe(304);
       expect(await revalidated.text()).toBe('');
       expect(revalidated.headers.get('etag')).toBe(etag);
@@ -285,23 +311,19 @@ describe('Content API Endpoints', () => {
 
   describe('GET /api/v1/contents/[id]', () => {
     it('retrieves single content with references', async () => {
-      const ref = await currentContents?.create({
+      const ref = await getFixtureContents().create({
         name: 'A ref',
         title: 'A ref',
       });
 
-      const main = await currentContents?.create({
+      const main = await getFixtureContents().create({
         name: 'Main',
         title: 'Main',
         tenantId: 'test-tenant',
       });
       await main.addReference(ref);
 
-      const res = await getSingle({
-        params: { id: main.id },
-        request: currentRequest() as any,
-        locals: mockLocals,
-      });
+      const res = await getSingle(rowEvent(main.id));
       const data = await unwrapJson(res);
 
       expect(data.title).toBe('Main');
@@ -314,13 +336,7 @@ describe('Content API Endpoints', () => {
     });
 
     it('returns 404 for missing content', async () => {
-      await expect(
-        getSingle({
-          params: { id: 'missing' },
-          request: currentRequest() as any,
-          locals: mockLocals,
-        }),
-      ).rejects.toMatchObject({
+      await expect(getSingle(rowEvent('missing'))).rejects.toMatchObject({
         status: 404,
       });
     });
@@ -328,16 +344,16 @@ describe('Content API Endpoints', () => {
 
   describe('PUT /api/v1/contents/[id]', () => {
     it('updates content properties and syncs references', async () => {
-      const ref1 = await currentContents?.create({
+      const ref1 = await getFixtureContents().create({
         name: 'Ref 1',
         title: 'Ref 1',
       });
-      const ref2 = await currentContents?.create({
+      const ref2 = await getFixtureContents().create({
         name: 'Ref 2',
         title: 'Ref 2',
       });
 
-      const main = await currentContents?.create({
+      const main = await getFixtureContents().create({
         name: 'Old Title',
         title: 'Old Title',
         tenantId: 'test-tenant',
@@ -349,12 +365,9 @@ describe('Content API Endpoints', () => {
         referenceIds: [ref2.id], // Drop ref1, add ref2
       };
 
-      const req = currentRequest(payload);
-      const res = await updateContent({
-        params: { id: main.id },
-        request: req as any,
-        locals: mockLocals,
-      });
+      const res = await updateContent(
+        rowEvent(main.id, writeRequest('PUT', payload)),
+      );
       const data = await unwrapJson(res);
 
       expect(data.title).toBe('New Title');
@@ -365,30 +378,49 @@ describe('Content API Endpoints', () => {
 
   describe('DELETE /api/v1/contents/[id]', () => {
     it('deletes content', async () => {
-      const main = await currentContents?.create({
+      const main = await getFixtureContents().create({
         name: 'To Delete',
         title: 'To Delete',
         tenantId: 'test-tenant',
       });
 
-      const res = await deleteContent({
-        params: { id: main.id },
-        locals: mockLocals,
-      });
+      const res = await deleteContent(rowEvent(main.id));
       const data = await unwrapJson(res);
 
       expect(data.success).toBe(true);
 
       // confirm 404
-      await expect(
-        getSingle({
-          params: { id: main.id },
-          request: currentRequest() as any,
-          locals: mockLocals,
-        }),
-      ).rejects.toMatchObject({
+      await expect(getSingle(rowEvent(main.id))).rejects.toMatchObject({
         status: 404,
       });
+    });
+  });
+
+  // Promotion and feed sync write subtype rows, so the base routes serve them.
+  describe.each([
+    'Article',
+    'ContentDocument',
+    'Mirror',
+  ])('a %s row through the Content routes', (subtype) => {
+    it('is listed, read, updated and deleted', async () => {
+      const row = await getFixtureContents().create({
+        _meta_type: `@happyvertical/smrt-content:${subtype}`,
+        title: `A ${subtype}`,
+        tenantId: 'test-tenant',
+      });
+      await row.save();
+      const url = 'http://localhost/api/v1/contents';
+      const at = rowEvent(row.id, new Request(url));
+      const list = await (
+        await getList(contentsEvent(new Request(url)))
+      ).json();
+      expect(list.items.map((item: any) => item.id)).toContain(row.id);
+      expect((await getSingle(at)).status).toBe(200);
+      const updated = await updateContent(
+        rowEvent(row.id, writeRequest('PUT', { title: 'Renamed' }, url)),
+      );
+      expect(updated.status).toBe(200);
+      expect((await deleteContent(at)).status).toBe(200);
     });
   });
 });

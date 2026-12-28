@@ -28,9 +28,12 @@ embedded PGlite use the PostgreSQL catalog for old columns and tables.
 `assertTenantMoneyCurrent(db, tenantId)` checks the schema, then the tenant.
 On a PostgreSQL server each cross-tenant scan runs on a separate connection
 opened from the database URL, in a transaction that raises `smrt.system_context`,
-so the caller's connection and row policies are never touched; concurrent
-checks for one database and tenant share a single scan. Both cache a passing
-result per database (keyed by its connection URL, so
+so the caller's connection and row policies are never touched. A host whose
+handle has no usable URL (an app-shell worker) declares its own runner with
+core's `declarePermissionIndependentScan` and the scan runs there instead
+(#6515); with neither it refuses, and it never scans with the caller's own row
+permissions. Concurrent checks for one database and tenant share a single
+scan. Both cache a passing result per database (keyed by its connection URL, so
 request executors share it) and tenant, so the check runs once per process.
 Invoice, Contract and line models also run the check from `initialize()` on
 every row hydrated from the database, which covers unscoped reads and every

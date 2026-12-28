@@ -225,6 +225,169 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
     expect(bare).toEqual([]);
   });
 
+  it("runs a package's operation under forced row-level security: the owner posts, rows refuse the rest", async () => {
+    const packages = [
+      '@happyvertical/smrt-products',
+      '@happyvertical/smrt-inventory',
+    ];
+    const schema = await newSchema('pkg');
+    const dir = mkdtempSync(join(tmpdir(), 'engine-rls-'));
+    dirs.push(dir);
+    const store = new MemoryVersionStore();
+    const openApp = async (roleBound: boolean) => {
+      const host = await AppHost.open(dir, {
+        allowUnfencedStore: true,
+        store,
+        packages,
+        database: roleBound
+          ? ({ ...config(schema), roles: appRoles(schema) } as DatabaseConfig)
+          : config(schema),
+        tenantId: TENANT_A,
+      });
+      hosts.push(host);
+      return host;
+    };
+    const setup = await openApp(false);
+    await run(setup, { type: 'enableRecipe', recipe: 'products.clothing' });
+    await run(setup, { type: 'enableRecipe', recipe: 'inventory.stock' });
+    await setup.close();
+    hosts.splice(hosts.indexOf(setup), 1);
+    await provision(schema);
+    const app = await openApp(true);
+
+    // The package's receipts table has no app model: forced like the rest.
+    expect(await flags(schema, 'inventory_stock_operation_receipts')).toEqual({
+      rls: true,
+      forced: true,
+    });
+    const ownerId = randomUUID();
+    const owner = () => hostOwner(app, ownerId);
+    const product = await app.create(owner(), 'Product', { name: 'Mug' });
+    const sku = await app.create(owner(), 'Sku', {
+      productId: product.id,
+      code: 'MUG-1',
+    });
+    const location = (await app.packageOperation(
+      owner(),
+      'inventory.stock',
+      'setupLocation',
+      { operationId: randomUUID(), name: 'Shop' },
+    )) as { id: string };
+    const receive = () => ({
+      operationId: randomUUID(),
+      skuId: sku.id,
+      locationId: location.id,
+      qty: 5,
+    });
+    // The owner, as the runtime role: every table the package writes lets it.
+    await expect(
+      app.packageOperation(
+        owner(),
+        'inventory.stock',
+        'postReceipt',
+        receive(),
+      ),
+    ).resolves.toMatchObject({ movementId: expect.any(String) });
+    const levels = () => app.list(owner(), 'StockLevel');
+    expect(await levels()).toMatchObject([{ skuId: sku.id, qty: 5 }]);
+
+    const actor = (permissions: string[], tenantId = TENANT_A) =>
+      enginePrincipal({
+        kind: 'user',
+        tenantId,
+        userId: randomUUID(),
+        permissions,
+      });
+    // The operation's permission is not yet a right to the rows (#6517):
+    // staff holding only it pass the engine's check and are refused by the
+    // rows, and nothing of the attempt stays.
+    await expect(
+      app.packageOperation(
+        actor(['inventory.stock.receive']),
+        'inventory.stock',
+        'postReceipt',
+        receive(),
+      ),
+    ).rejects.toThrow(/unavailable in this tenant/);
+    // Nor do the model's own slugs reach what the package keeps to itself.
+    await expect(
+      app.packageOperation(
+        actor([
+          'inventory.stock.receive',
+          ...['list', 'get', 'create', 'update'].flatMap((action) => [
+            slugFor(app.def, 'StockLevel', action),
+            slugFor(app.def, 'StockMovement', action),
+            slugFor(app.def, 'Sku', action),
+            slugFor(app.def, 'InventoryLocation', action),
+          ]),
+        ]),
+        'inventory.stock',
+        'postReceipt',
+        receive(),
+      ),
+    ).rejects.toThrow(/row-level security|permission denied/i);
+    expect(await levels()).toMatchObject([{ qty: 5 }]);
+    expect(await app.list(owner(), 'StockMovement')).toHaveLength(1);
+    // Another tenant's owner never reaches this app's rows.
+    expect(
+      await asRuntime(
+        schema,
+        { tenantId: TENANT_B, permissions: ['_engine.owner'] },
+        'SELECT id FROM inventory_stock_operation_receipts',
+      ),
+    ).toEqual([]);
+    // One receipt: the owner's posting. The refused attempts left none.
+    expect(
+      await asRuntime(
+        schema,
+        { tenantId: TENANT_A, permissions: ['_engine.owner'] },
+        'SELECT id FROM inventory_stock_operation_receipts',
+      ),
+    ).toHaveLength(1);
+  }, 180_000);
+
+  it('rewrites the policies of a package table when a second recipe gives it a list', async () => {
+    const schema = await newSchema('side');
+    const dir = mkdtempSync(join(tmpdir(), 'engine-rls-'));
+    dirs.push(dir);
+    const host = await AppHost.open(dir, {
+      allowUnfencedStore: true,
+      store: new MemoryVersionStore(),
+      packages: ['@happyvertical/smrt-products'],
+      database: config(schema),
+      tenantId: TENANT_A,
+    });
+    hosts.push(host);
+    /** How many policies of `table` are written for the owner alone. */
+    const ownersAlone = async (table: string) =>
+      Number(
+        (
+          await rows(
+            `SELECT count(*) AS n FROM pg_policy p JOIN pg_class c ON c.oid = p.polrelid
+              WHERE c.relnamespace = to_regnamespace('${schema}') AND c.relname = '${table}'
+                AND strpos(coalesce(pg_get_expr(p.polqual, p.polrelid), '') || coalesce(pg_get_expr(p.polwithcheck, p.polrelid), ''), '_engine.owner') > 0`,
+          )
+        )[0].n,
+      );
+    // The simple catalogue makes a list of products only: the package keeps
+    // its stock units to itself, and those rows are the owner's alone.
+    await run(host, { type: 'enableRecipe', recipe: 'products.simple' });
+    expect(await ownersAlone('products')).toBe(0);
+    expect(await ownersAlone('product_skus')).toBeGreaterThan(0);
+    // The clothing catalogue gives them a list, with no change to a column:
+    // the policies must follow, or the list's own permissions reach no row.
+    await run(host, { type: 'enableRecipe', recipe: 'products.clothing' });
+    expect(await ownersAlone('product_skus')).toBe(0);
+    expect(await flags(schema, 'product_skus')).toEqual({
+      rls: true,
+      forced: true,
+    });
+    // And back, when the list goes.
+    await run(host, { type: 'undo' });
+    expect(host.def.recipes).toEqual(['products.simple']);
+    expect(await ownersAlone('product_skus')).toBeGreaterThan(0);
+  }, 180_000);
+
   it("a second tenant cannot read, change or add to the first tenant's rows", async () => {
     const schema = await newSchema('x');
     const { host } = await open(schema, TENANT_A);

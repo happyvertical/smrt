@@ -85,9 +85,7 @@ describe('Listbox native form value', () => {
       { source: 'agent' },
     );
     expect(data().getAll('vendor')).toEqual(['']);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Apply valid changes' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Apply / }));
     expect(data().getAll('vendor')).toEqual(['42']);
     expect(registry.get(identity)?.state.value).toBe(42);
   });

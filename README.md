@@ -210,8 +210,9 @@ Status legend:
 | [`smrt-users`](./packages/users/README.md) | Stable | Users, tenants, sessions, RBAC, permissions, and RLS. |
 | [`smrt-profiles`](./packages/profiles/README.md) | Stable | Identity profiles, authentication bindings, and relationships. |
 | [`smrt-personas`](./packages/personas/README.md) | Preview | Context-scoped agent personas and governed learning loop. |
-| [`smrt-approvals`](./packages/approvals/README.md) | Experimental | Revision-bound, single-use approvals with quorum, expiry, and an append-only decision ledger. |
-| [`smrt-attention`](./packages/attention/README.md) | Experimental | Tenant- and recipient-scoped attention projection and Svelte components. |
+| [`smrter`](./packages/smrter/README.md) | Experimental | Periodic introspection, scoped daily logs, and governed model tuning. |
+| [`smrt-approvals`](./packages/approvals/README.md) | Preview | Revision-bound, single-use approvals with quorum, expiry, and an append-only decision ledger. |
+| [`smrt-attention`](./packages/attention/README.md) | Preview | Tenant- and recipient-scoped attention projection and Svelte components. |
 | [`smrt-playbooks`](./packages/playbooks/README.md) | Preview | Layered playbook registry, overrides, and plan resolution. |
 | [`smrt-prompts`](./packages/prompts/README.md) | Stable | Typed prompt registry and tenant-aware overrides. |
 | [`smrt-workflows`](./packages/workflows/README.md) | Preview | Durable workflow runs: ordered prompt steps with checkpoints, repair, approval, budgets and background-job running. |
@@ -230,7 +231,7 @@ Status legend:
 | [`smrt-assets-local`](./packages/assets-local/README.md) | Preview | Local image metadata and deterministic variant processing. |
 | [`smrt-assets-ergot`](./packages/assets-ergot/README.md) | Preview | Ergot processing, search, workflow, and synchronization adapter. |
 | [`smrt-images`](./packages/images/README.md) | Stable | Image categorization, editing, search, and asset extensions. |
-| [`smrt-ingestion`](./packages/ingestion/README.md) | Experimental | Durable intake, evidence revisions, stage recovery, and action journal foundations. |
+| [`smrt-ingestion`](./packages/ingestion/README.md) | Preview | Durable intake, evidence revisions, stage recovery, and action journal foundations. |
 | [`smrt-video`](./packages/video/README.md) | Stable | Video production models, scenes, performers, and workflows. |
 | [`smrt-voice`](./packages/voice/README.md) | Stable | Voice profiles, synthesis, cloning, and word timing. |
 | [`smrt-messages`](./packages/messages/README.md) | Stable | Provider-neutral multi-channel messages and credentials. |
@@ -269,7 +270,7 @@ Status legend:
 | [`smrt-spreadsheets`](./packages/spreadsheets/README.md) | Preview | Spreadsheet capabilities for smrt, starting with validated import plans, workbook checks and batch loading through a target adapter. |
 | [`smrt-tags`](./packages/tags/README.md) | Stable | Context-scoped hierarchical tags and aliases. |
 | [`smrt-secrets`](./packages/secrets/README.md) | Stable | Tenant envelope encryption, rotation, and audit. |
-| [`smrt-vault-relay`](./packages/vault-relay/README.md) | Experimental | Blind encrypted-snapshot relay with device-signed requests, gated by `backup.vault`. |
+| [`smrt-vault-relay`](./packages/vault-relay/README.md) | Internal | Blind encrypted-snapshot relay with device-signed requests, gated by `backup.vault` (`private: true`). |
 | [`smrt-features`](./packages/features/README.md) | Preview | Code-first feature flags and tenant overrides. |
 | [`smrt-languages`](./packages/languages/README.md) | Preview | Language strings, overrides, and translation jobs. |
 | [`smrt-fields`](./packages/fields/README.md) | Preview | Layered field policy store, resolution engine, and form surfaces. |
@@ -297,9 +298,10 @@ Status legend:
 | [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
+| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
-| [`smrt-gnode`](./packages/gnode/README.md) | Experimental | Federation library; currently incomplete. |
+| [`smrt-gnode`](./packages/gnode/README.md) | Internal | Federation stub library (`private: true`, not implemented and not published). |
 
 ## SDK dependencies
 

@@ -23,6 +23,10 @@ export {
 export { ValidationError } from './errors.js';
 export { defineGuestCreate, guestRowDefaults } from './guest-create.js';
 export { GlobalInterceptors } from './interceptors.js';
+export {
+  declarePermissionIndependentScan,
+  permissionIndependentScanFor,
+} from './migrations/permission-independent-scan.js';
 export { declareRuntimeManagedDatabase } from './migrations/runtime-managed-database.js';
 export { SmrtObject } from './object.js';
 export { ObjectRegistry } from './registry.js';

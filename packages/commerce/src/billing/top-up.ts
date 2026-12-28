@@ -17,6 +17,7 @@
  * - The credit grant is keyed by the charge key, so the synchronous result and
  *   the provider's later `payment` webhook credit the balance once.
  */
+
 import { isUniqueViolationError } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { JournalCollection } from '@happyvertical/smrt-ledgers';
@@ -30,6 +31,7 @@ import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import { PaymentCollection } from '../collections/PaymentCollection.js';
 import type { Payment } from '../models/Payment.js';
 import { PaymentMethod, PaymentStatus } from '../types/index.js';
+import { writeTransaction } from '../write-transaction.js';
 import { defaultCardFor } from './cards.js';
 import type { BillingChargeStatus } from './provider.js';
 import type { BillingRuntime } from './runtime.js';
@@ -447,12 +449,7 @@ function inTransaction<T>(
       'Auto top-up requires a database adapter with transaction().',
     );
   }
-  let result: T | undefined;
-  return db
-    .transaction(async (tx) => {
-      result = await operation(tx);
-    })
-    .then(() => result as T);
+  return writeTransaction(db, operation);
 }
 
 function isTaxedAttempt(payment: Payment): boolean {

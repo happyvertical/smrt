@@ -146,7 +146,7 @@ export default defineConfig({
           if (!existsSync(metadata)) continue;
           const provider = JSON.parse(readFileSync(metadata, 'utf8'));
           dependencies.set(provider.name, Object.keys({ ...provider.dependencies, ...provider.optionalDependencies })
-            .filter((name) => name.startsWith('@happyvertical/smrt-')));
+            .filter((name) => name.startsWith('@happyvertical/smrt-') || name === '@happyvertical/smrter'));
         }
         const providers = new Set<string>(Object.keys(pkg.dependencies));
         for (const name of providers) {

@@ -36,6 +36,179 @@ function dispatchLocalGesture<T>(
 }
 
 describe('StagedControlReview', () => {
+  it('shows a choice by its label and applies the option picked in the review', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown = 'option-1';
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'radio-group',
+        label: 'Queue',
+        options: [
+          { value: 'option-1', label: 'Postgres' },
+          { value: 'option-2', label: 'Redis' },
+          { value: 'option-3', label: 'None' },
+        ],
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'option-2' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+
+    const choice = screen.getByRole('combobox', { name: /Queue/ });
+    expect(choice).toHaveDisplayValue('Redis');
+    expect(screen.getByText('Postgres', { selector: 'dd' })).toBeVisible();
+    expect(screen.queryByText(/option-\d/)).toBeNull();
+
+    await userEvent.selectOptions(choice, 'None');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('option-3'));
+  });
+
+  it('applies the picked option with its own type, even among repeated values', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'select',
+        label: 'Vendor',
+        options: [
+          { value: 42, label: 'Plate supplier' },
+          { value: '42', label: 'Text supplier' },
+          { value: 'steel', label: 'Steel supplier' },
+          { value: 'steel', label: 'Steel supplier (again)' },
+        ],
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    for (const [label, expected] of [
+      ['Text supplier', '42'],
+      ['Steel supplier', 'steel'],
+    ]) {
+      await registry.execute(
+        { action: 'stage', identity, value: 42 },
+        { source: 'agent' },
+      );
+      const choice = await screen.findByRole('combobox', { name: /Vendor/ });
+      expect(choice).toHaveDisplayValue('Plate supplier');
+      await userEvent.selectOptions(choice, label);
+      await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+      await waitFor(() => expect(value).toBe(expected));
+    }
+  });
+
+  it('applies the text on screen when the proposed option disappears', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    const options = ['a', 'b', 'c'].map((id) => ({ value: id, label: id }));
+    const metadata = { kind: 'radio-group' as const, label: 'Pick', options };
+    registry.register({
+      identity,
+      get metadata() {
+        return { ...metadata };
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'a' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    await userEvent.selectOptions(screen.getByRole('combobox'), 'b');
+    metadata.options = options.slice(1);
+    registry.refresh?.('profile');
+    const text = await screen.findByRole('textbox', { name: /Pick/ });
+    await userEvent.clear(text);
+    await userEvent.type(text, 'c');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('c'));
+  });
+
+  it('applies the choice the menu shows after options change under it', async () => {
+    const registry = createReviewRegistry();
+    let value: unknown;
+    const options = ['a', 'b', 'c'].map((id) => ({ value: id, label: id }));
+    const metadata = { kind: 'radio-group' as const, label: 'Pick', options };
+    registry.register({
+      identity,
+      get metadata() {
+        return { ...metadata };
+      },
+      getValue: () => value,
+      setValue: (next) => {
+        value = next;
+      },
+    });
+    const offer = (next: typeof options) => {
+      metadata.options = next;
+      registry.refresh?.('profile');
+    };
+    const stage = () =>
+      registry.execute(
+        { action: 'stage', identity, value: 'a' },
+        { source: 'agent' },
+      );
+    await stage();
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+
+    // Text typed while the proposed option was gone is hidden once it returns.
+    offer(options.slice(1));
+    const text = await screen.findByRole('textbox', { name: /Pick/ });
+    await userEvent.clear(text);
+    await userEvent.type(text, 'c');
+    offer(options);
+    expect(await screen.findByRole('combobox')).toHaveDisplayValue('a');
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('a'));
+
+    // A picked option that is withdrawn falls back to the proposal.
+    value = undefined;
+    await stage();
+    await userEvent.selectOptions(await screen.findByRole('combobox'), 'b');
+    offer([options[0], options[2]]);
+    await waitFor(() =>
+      expect(screen.getByRole('combobox')).toHaveDisplayValue('a'),
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Apply/ }));
+    await waitFor(() => expect(value).toBe('a'));
+  });
+
+  it('keeps free text for a combobox, which may accept a custom value', async () => {
+    const registry = createReviewRegistry();
+    registry.register({
+      identity,
+      metadata: {
+        kind: 'combobox',
+        label: 'City',
+        options: [{ value: 'calgary', label: 'Calgary' }],
+      },
+      getValue: () => '',
+      setValue: () => {},
+    });
+    await registry.execute(
+      { action: 'stage', identity, value: 'calgary' },
+      { source: 'agent' },
+    );
+    render(StagedControlReview, { props: { registry, formId: 'profile' } });
+    expect(screen.getByRole('textbox', { name: /City/ })).toHaveValue(
+      'calgary',
+    );
+  });
+
   it('keeps a click-driven composite edit made during a failed async apply', async () => {
     const registry = createReviewRegistry();
     const onchange = vi.fn();
@@ -110,7 +283,7 @@ describe('StagedControlReview', () => {
     expect(
       screen.getByRole('region', { name: 'Review proposed changes' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Proposed by assistant/)).toBeInTheDocument();
+    expect(screen.getByText('Proposed by an AI assistant')).toBeInTheDocument();
     // Plain field labels only: registry addressing never shows (#forms-qa).
     expect(screen.queryByText(/profile\/display-name/)).not.toBeInTheDocument();
 
@@ -434,6 +607,14 @@ describe('StagedControlReview', () => {
       { action: 'stage', identity, value: 'Grace' },
       { source: 'agent' },
     );
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
 
     await userEvent.click(
       await screen.findByRole('button', { name: 'Apply valid changes' }),
@@ -459,7 +640,7 @@ describe('StagedControlReview', () => {
     );
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Apply valid changes' }),
+      await screen.findByRole('button', { name: /^Apply / }),
     );
 
     await waitFor(() =>
@@ -936,10 +1117,104 @@ describe('StagedControlReview', () => {
       { action: 'stage', identity, value: '' },
       { source: 'agent' },
     );
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'Discard valid changes' }),
     );
     expect(registry.get(identity)?.state.staged).toBeDefined();
+    expect(
+      registry.get({ formId: 'profile', controlId: 'volume' })?.state.staged,
+    ).toBeUndefined();
+  });
+
+  it('reviews a single proposal as one compact row', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent', actorId: 'webmcp' },
+    );
+    const review = await screen.findByRole('region', {
+      name: 'Review proposed changes',
+    });
+    expect(
+      within(review)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Apply Display name', 'Discard Display name']);
+    expect(within(review).queryByRole('heading')).not.toBeInTheDocument();
+    expect(review).toHaveTextContent('Proposed by an AI assistant');
+    expect(review).not.toHaveTextContent(/webmcp|staged/);
+    // The field already holds a value, so the person still sees what changes.
+    expect(within(review).getByText('Current')).toBeInTheDocument();
+    expect(within(review).getByText('Ada')).toBeInTheDocument();
+    await expectNoA11yViolations(review);
+  });
+
+  it('wraps a long one-line proposal without letting Enter break the line', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    const value = 'Use the retry queue, with a dead letter after five tries.';
+    await registry.execute(
+      { action: 'stage', identity, value },
+      { source: 'agent' },
+    );
+    const editor = await screen.findByRole('textbox', {
+      name: 'Edit proposed value for Display name',
+    });
+    expect(editor.tagName).toBe('TEXTAREA');
+    await userEvent.type(editor, '{Enter}Then stop.');
+    expect(editor).toHaveValue(`${value}Then stop.`);
+  });
+
+  it('hides the current value when the field is empty', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await userEvent.clear(
+      screen.getByRole('textbox', { name: 'Display name' }),
+    );
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent' },
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Apply Display name' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Current')).not.toBeInTheDocument();
+  });
+
+  it('keeps an edited draft when a second proposal brings back the batch controls', async () => {
+    const registry = createReviewRegistry();
+    render(Fixture, { props: { registry } });
+    await registry.execute(
+      { action: 'stage', identity, value: 'Grace' },
+      { source: 'agent' },
+    );
+    const editor = await screen.findByRole('textbox', {
+      name: 'Edit proposed value for Display name',
+    });
+    await userEvent.type(editor, ' Hopper');
+    await registry.execute(
+      {
+        action: 'stage',
+        identity: { formId: 'profile', controlId: 'volume' },
+        value: 50,
+      },
+      { source: 'agent' },
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Apply valid changes' }),
+    ).toBeInTheDocument();
+    expect(editor).toBeInTheDocument();
+    expect(editor).toHaveValue('Grace Hopper');
+    expect(editor).toHaveFocus();
   });
 
   it('does not coerce an unedited null proposal into a string', async () => {

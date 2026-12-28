@@ -38,15 +38,38 @@ alternatives until sdk#1513; the SDK is not patched here.
 
 ## PostgreSQL migration scope
 
+SMRT treats `current_schema()`, the first effective schema on a connection's
+`search_path`, as the application's PostgreSQL schema. Provision the schema
+before running migrations, grant the migration role `USAGE` and `CREATE` there,
+and configure the same leading schema for every migration and runtime
+connection. For example, set the role's default in the app's database:
+
+```sql
+ALTER ROLE app_migrator IN DATABASE app_db SET search_path = app_schema, public;
+```
+
+The runtime role also needs `USAGE` and its normal table/routine grants.
+Verify `SELECT current_schema()` with each role before migrating. Open a separate
+handle for another app. A pooled handle and its runtime transactions must stay
+in the same app schema, since table verification and the startup stamp are
+cached per PostgreSQL handle. Keep every SMRT-owned application
+table, its physical foreign key targets, and the `_smrt_*` state in the app
+schema. `public` can follow it for shared extensions. A table of the same name
+later on the path does not satisfy migration, parity, or runtime table checks.
+Automatic retirement and the one-off framework base-table and NULL-equal index
+maintenance modes retain their public-schema contracts.
+
+The startup pass for legacy jobs columns and indexes runs in a separate,
+serialized transaction on a standalone runtime connection. A model bound to a
+caller-owned transaction leaves that best-effort repair for standalone startup
+or `db:migrate`, so a repair failure cannot abort the caller's work.
+
 `schema/inspection.ts` exports `inspectTableSchema(db, table, engine)` through
 `./schema`. It reuses a supplied public adapter inspector. PostgreSQL transaction
-handles without that method read pg_catalog through their own `query()`:
-columns/defaults/primary keys, ordered indexes/predicates and FK actions. Names
-are parameters in the transaction fallback, including quoted identifiers, within
-the existing public-schema migration contract. Adapter inspectors retain their
-own identifier validation.
-No pooled/root handle is borrowed to inspect uncommitted DDL. SchemaComparer
-uses this fallback; table/predicate catalogs retain their public-schema scope.
+handles without that method read their current schema through their own
+`query()`. Columns, indexes and foreign keys are identified by catalog OID.
+The comparer, index and constraint catalogs, and live parity and orphan
+diagnostics use the active schema. No pooled handle inspects uncommitted DDL.
 
 Activation imports and validates its declared closure in the existing process
 queue. PostgreSQL then uses `runSerializedAgainstSystemTableBootstrap` for a
@@ -124,6 +147,7 @@ real PostgreSQL server coverage; none is claimed by this matrix.
 
 | Invariant / reachable trigger | Positive / failure control | Actor/context; executor | Runtime / contract edge; level | Validation |
 | --- | --- | --- | --- | --- |
+| Separate app schemas | Runtime-added field persists across restart, default public plan is empty; same-named tables, indexes and migration state stay local | App roles without public CREATE, app schema first; transaction and pool | PostgreSQL and PGlite / migration and editor integration | core test:postgres |
 | Transaction inspection | Uncommitted CREATE/ALTER visible; rollback removes schema; quoted table, FK/index and bound hostile name | Migration caller; supplied transaction only, pooled query/inspector spies throw | PGlite / SchemaComparer; integration | core test:pglite |
 | First recipe use | Same-name closure ready once, overlapping/equal calls coalesce, independent coordinator rechecks | Two tenant gates; shared process queue and locked tracker transaction | SQLite/PGlite / REST, MCP and recipe tools; integration | core test:pglite and default tests |
 | Activation failure/retry | Later CREATE fails after earlier tables; entire subset rolls back, gate stays shut; retry succeeds | Enabled owner; real transaction and retained loaders | SQLite/PGlite / readiness; integration | activation + tools suites |

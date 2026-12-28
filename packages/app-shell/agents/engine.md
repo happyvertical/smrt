@@ -14,6 +14,14 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   command without `approved: true`; `callAppTool` does the same for
   `<model>_delete`, and `rest` for `DELETE`. Approval carries reviewed mutation counts: the plan is recomputed inside the
   execute queue and growing load/extract/merge, calculation, field-removal or type-conversion counts require a fresh decision before writes.
+- **SQLite on Windows ARM64.** The engine opens the same `app.db` through
+  the SQL SDK's secure built-in SQLite driver. App Runtime prepares private
+  NTFS directories and checks their ACLs, database files and SQLite sidecars.
+  The rule applies to live, draft, rehearsal, report and portable-restore
+  connections, and to snapshot and backup copies. Windows x64 uses LibSQL.
+  Android uses built-in SQLite with its existing app-private root. The worker
+  inherits only the Runtime custody allowlist for Windows OS inputs, matched
+  case-insensitively.
 - **Queue.** Work inside the change queue must call `callApp`, never `onApp`
   (which awaits the queue): the old `clean_up` deadlock.
 - **Migrations** (`app-runtime.ts`) run in one transaction in the new worker,
@@ -44,6 +52,10 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   the shipped `profiles` table (STI). Never subclass `ProfileType` (its
   subclass would get its own table). Creating a Profile find-or-creates the real
   `person` `ProfileType`.
+- **Package recipes (#6516).** Besides `profiles` (written into
+  `recipe-catalog.ts`), an app may turn on the recipes of the SMRT packages its
+  host offers: `HostOptions.packages` (package names, resolved from
+  `packagesFrom`). See "Package recipes" below. The engine names no package.
 - **Sandbox** (`sandbox.ts`): QuickJS, pure function over a copy of the data.
   Everything crossing the boundary is JSON text. Limits: time, memory, a small
   stack (128 KB), 1000 writes, 1 MB output, 8 MB input. QuickJS's own `Function`
@@ -79,6 +91,197 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   interrupt handler is polled only every ~10,000 operations, so the WebAssembly
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
+
+## Package recipes (#6516)
+
+An app turns on a recipe a SMRT package declares and runs the package's own
+operations. The package declares; the engine mounts it with no code written
+for that package.
+
+- **Catalog** (`recipe-catalog.ts`). `installRecipePackages(names, from)` runs
+  on the host thread (from `AppHost.open`, for `HostOptions.packages`). It reads
+  each package's `manifest.json` through its `./manifest` export and adds one
+  `RECIPES` entry per `recipes[]` item. It never imports the package. An entry
+  holds: `tables` (every model table of the package and of the offered packages
+  it builds on, in link order), `models` (the recipe's models whose `api` is not
+  `false`, each with `replaces: true` and `actions` = the package's
+  `api.include` less its `api.exclude`; the recipe's own narrowing in
+  `options[model].exposure.api` counts too, so a model the recipe closes is a
+  kept table and an excluded action is refused), `modules` (file URLs of the modules that register those
+  classes, worked out from the package's own `exports`), `requires`,
+  `requiresAny`, and `operationSurface` (`[module URL, export name]`, from the
+  recipe's `static operationSurface`).
+- **Only the app that uses it loads it.** The handle passes the entries of the
+  recipes a definition has on to its worker (`workerData.recipes`), and
+  `AppRuntime.register` imports those modules through `package-import.ts`, the
+  one engine file allowed a non-literal import (`entry-graph.test.ts`; it
+  refuses a URL that is not in the catalog). `worker-loads.test.ts` proves an
+  app with no package recipe loads no package, though the host offers them.
+- **What a host offers is its own.** The catalog is the process's; each
+  `AppHost` keeps the names it was opened with. Every worker it starts (the
+  app, a draft, a preview, a template being read) goes through `newWorker`,
+  which refuses a recipe of a package this host does not offer as an unknown
+  recipe, whatever a stored version, a template or a backup says is on.
+  `importUserApp` takes the same `packages` for the receiving host.
+- **Turning one on.** `enableRecipe` adds an empty app model per recipe model
+  (`extends` the shipped class). `toRuntimeModel` registers it with core's
+  `replaces`, so the app model takes the shipped model's place in the worker's
+  registry: one list, one table, written by the package's code and read by the
+  app, and the agent can still add fields and methods (the app-subclass rule).
+  What a recipe needs first (`requires`, `requiresAny`) is named in the refusal,
+  never picked. An app that already has a list of the same name is told to
+  rename it. Undoing it removes the app models and keeps the tables and rows,
+  so turning it on again finds the same stock and receipts.
+- **Tables the package keeps to itself** (a model with `api: false`, the rest
+  of a catalogue the app did not turn on) are created but get no app model. On
+  PostgreSQL they get a tenant policy that only the owner passes
+  (`applyRuntimeModelPolicies` `kept`). A second recipe of the package can give
+  such a table a list with no change to a column, so the check that skips
+  rewriting policies also reads which side each table's policies are written
+  for.
+- **Record writes.** A package list allows the record actions its `api.include`
+  names. Any other create, update or delete is refused ("kept by its package")
+  on every way in: the record calls, method writes, generated tools and REST
+  (405), `loadRecords`, `mergeRecords`, `extractModel` and template records
+  (`packageWriteProblem`). The fields an app added are the app's: `update` and a
+  method may set those. The generated REST routes and tools are the package's
+  declared surface and do not change, the added fields included.
+- **Operations.** `host.packageOperations(principal)` lists what the caller may
+  run; `host.packageOperation(principal, recipe, operation, input, { approved })`
+  runs one. `authorize.ts` lets it through only for a recipe the definition has
+  on (never a guest); the runtime needs a signed-in user who is the owner or
+  holds the operation's `permission`; an unknown operation answers like a
+  refused one. The worker imports the recipe's `operationSurface` export, calls
+  it with the engine's `RecipeSurfaceFactoryHost` (the acting profile is
+  none: the engine keeps users, not a Profile row for each, and a user id is
+  never put in a profile field; only a signed-in user gets this far, so none
+  means a person with no Profile row; `allowUnattributed: true`, because the
+  engine names the person in its own record, "Who ran it" below: without it a
+  package refuses a caller with no Profile; `requireTransaction: true`), and
+  invokes the operation through core's
+  `createOperationSurface` with a `permit` that re-checks tenant, caller and
+  permission. Everything it writes is one transaction (`tx`), under the write
+  lock and the app's row caps (`checkGrowth`), in the app's tenant. A
+  `destructive` operation needs `approved`. It is refused while changes are
+  waiting or in a draft (`changes_waiting`), like `postSale`. The package's own
+  refusal message is passed on; an unexpected failure under it keeps the
+  engine's own error.
+- **Who ran it** (`db/package-operations.ts`, table `_app_package_operations`).
+  A package's records name a Profile and the engine has none for a user
+  (#6527), so the person is named here: one row per request that a package
+  operation with an `effect` other than `read` accepted, with recipe,
+  operation, the request's
+  replay key, the signed-in user's id, an empty `profile_id` (for #6527) and
+  the time as ISO text. It is written on the operation's own `tx` after the
+  package answered: a refused operation, or one the row caps take back,
+  leaves none. The replay key is the string `operationId` in the input of an
+  operation its package marks `idempotent`, where it has one (core's
+  `HostOperationDefinition` says so; an operation idempotent by nature, like
+  setting a value, has none); the same user sending it to the same operation again adds no row
+  (unique index on recipe, operation, key and user, `ON CONFLICT DO
+  NOTHING`), a request without one is a row each time. A row says "this
+  user's request ran", not "this request wrote": whether it was a replay is
+  the package's knowledge. A second user replaying the first user's key gets
+  a row of their own even where the package wrote nothing (Inventory keeps
+  one receipt per request; Products one per user, so there the second does
+  write). For one key the earliest row is the request that wrote first. The
+  table is made at a writable boot of an app with a package on, by the
+  statements in `Dialect.packageOperationsDDL`, only when the table or its
+  index is missing (`packageOperationsPresent`): making an index needs the
+  table's owner even when the index exists, so a boot that found both runs
+  no statement (`runtime-rls.postgres.test.ts` boots a role-bound app whose
+  tables an earlier login made). An import that finds the table missing (the
+  app had no package on at the backup, so the target's boot did not make it)
+  makes it with the same statements, never from the backup's column
+  descriptors (`PortableDb.createPackageOperations`): the unique index is
+  there from the import on, and a later boot with a package on again runs no
+  statement. It is the app's data: it travels in a backup like any table (its
+  tenant column follows "A backup never names the app's tenant", and a SQLite
+  boot puts the app's tenant on its rows with the package's own,
+  `adoptUntenantedRows`), is not counted by the row caps, has no screen and
+  no worker operation, and grants nothing. On a PostgreSQL server it carries
+  no row policy, like the engine's other `_app_*` tables (`_app_meta`, the
+  document ledger): one schema holds one app. Tests read it from a backup
+  (`package-recipes.test.ts`) and from the file (`package-backup.test.ts`).
+- **Tenant on SQLite.** Every operation runs in `tenantScope` on SQLite too:
+  package code refuses to post without a tenant and stamps what it writes. An
+  app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
+  gives the app's tenant, at every boot, to shipped-table rows that carry none
+  or another's (nobody else's rows live in the file).
+- **Core's own tables are made before the first operation.** Package code
+  uses core's framework tables (`runOnce` keeps its claims in
+  `_smrt_run_once_claims`). Core makes them the first time a model is used on
+  a database and then remembers, per worker, that it did. Made inside an
+  operation that is refused they would be rolled back while core still
+  counted them as made, and every later operation would fail on a missing
+  table. So on SQLite, in an app with a package on, `runOp` makes that first
+  use itself (`readyCoreTables`): once per worker, before its first operation
+  of any kind and outside any transaction. Not at boot: an import boots the
+  engine on an empty database and then restores those tables from the bundle.
+  A brokered database gets them at boot, as before; an app with no package on
+  is left as it was. The cause is in core (the memo outlives a rollback).
+  The path that needs it today is a package operation refused first (tested);
+  every other operation uses a model outside a transaction first, so doing it
+  before any operation is a guard against a later path changing that order,
+  and no test tells the two apart.
+- **A backup never names the app's tenant.** The stamp is the engine's, a
+  desktop app runs in its installation's tenant (or `desktop`, which is not a
+  UUID), and no export caller says which tenant is the app's. So both
+  `PortableDb` sides treat a shipped table alike: `tenant_id` stays a column of
+  the bundle, always reads as none, and every row written gets the target's
+  tenant; nobody else's rows live in an app's file or schema. (An app's own
+  `u_*` tables have the column on PostgreSQL only: there it is left out and
+  stamped, as before.) Two kinds of table keep their tenant as data
+  (`keepsTenantAsData`, `db/portable.ts`): core's own `_smrt_*`, and the
+  official-document ledger `_app_document_*`. The ledger's keys start with
+  the tenant and each issued document stores the tenant it was issued in, so
+  a bundle carries the value and an import puts it back; stamped with
+  another tenant, a restored app would not find its series and would hand
+  out a number twice (`package-backup.test.ts`). A ledger restored into a
+  different tenant is therefore not found there, as before this rule
+  existed. An app with people or a package on moves between SQLite
+  and PostgreSQL and between tenants (`portable-export-postgres.test.ts`). A
+  bundle an earlier version exported from a PostgreSQL app with people on
+  carries a tenant in that column and no longer verifies: export it again. A
+  package that keys its own records by the tenant (Inventory's receipts) keeps
+  them, but in another tenant an operation id from before the move is a new
+  one. Every function that reads, writes or checks a bundle
+  (`exportUserApp`, `importUserApp`, `verifyUserApp`, `inspectUserApp`,
+  `migrateUserAppToPostgres`, `downgradeUserAppToSqlite`) takes the host's
+  `packages` and learns their recipes first: a package's tables are read
+  through its manifest (which table a list is, which columns are JSON), and
+  the catalog is the process's, so a process that has opened no app yet
+  knows only what it is told (`package-cold-start.test.ts`). Without them an
+  app with a package recipe on is refused by name (an export: "which this
+  host does not offer"; an import or a migration: an unknown recipe, the
+  migration before a schema is made), never read as something else. No
+  caller in the shell or the CLI passes them yet: that comes with the
+  product's own list of packages.
+- **Row rights.** On a PostgreSQL server with the app's roles, an operation's
+  permission is not yet a right to the rows it writes (#6517): only the owner
+  can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the
+  role-less PGlite harness nothing enforces rows, so the permission is enough.
+- **Packed worker.** The single-file worker carries its own copy of core, so a
+  package loaded beside it would register in a second registry. `enableRecipe`
+  and `spawn` refuse a package recipe there with a plain message
+  (`assertPackageLoadable`). Products that ship the packed worker cannot offer
+  packages until the bundle can carry or share them.
+- **Backups and templates.** `exportUserApp` carries every table, the package's
+  own and the record of who ran its operations included, so a restored app
+  replays an old request as a replay and adds no second row for the same
+  user. A template
+  carries models and their records, never that record. A
+  template cannot carry or write the records of a list a package keeps: export
+  with records refuses when there are any, import refuses them.
+- **Drafts.** A draft is opened with the packages its app's host offers
+  (`forkDraft` passes `packages` and `packagesFrom` on), so a draft of an app
+  with a package on starts, and a draft can turn another offered recipe on.
+- **A write that names no field.** An update of a list a package keeps is the
+  app's own only when it names at least one field the app added; one that
+  names none would still save the row, so it is refused like any other.
+- Tests: `package-recipes.test.ts` (SQLite and brokered PGlite),
+  `package-backup.test.ts`, `package-cold-start.test.ts`,
+  `runtime-rls.postgres.test.ts`, `worker-loads.test.ts`, `entry-graph.test.ts`.
 
 ## Generated transactions
 
@@ -1037,7 +1240,8 @@ the PostgreSQL half is "The broker" below.
 ## The broker: one transaction per operation (#5188, slice 2)
 
 Trust model: the worker and host are trusted engine code; author code runs only
-in QuickJS. The broker is not a SQL sandbox and inspects no statements. Its job
+in QuickJS. The broker is not a SQL sandbox and inspects no statements (`scan`
+only gives trusted packages a proper door to a raised read). Its job
 is that trusted main-thread code alone writes who is asking into the database.
 
 - **Host thread, `db/broker.ts`.** One `Broker` per worker (`forWorker`),
@@ -1068,6 +1272,12 @@ is that trusted main-thread code alone writes who is asking into the database.
   one-op-at-a-time. The handle's `url` is a per-worker `postgres:` marker so core
   treats it as a server (not embedded) and creates system tables once, which boot
   does as the owner (`warmCollections`).
+- **Raised reads.** `countTable` and `scan` run one read with
+  `smrt.system_context` raised, then restore the principal's value (a failed
+  restore aborts the op). An op's statements take turns, so none of its others
+  runs while it is raised. `openBrokered` offers `scan` to packages as core's
+  `declarePermissionIndependentScan` (#6515); it refuses writes and sees the
+  op's own uncommitted rows.
 - **Death and deadline.** The worker thread exiting or its port closing rolls back
   every open op; `workerLimits.opDeadlineMs` rolls an op back and revokes it
   (`broker.end` then rejects).
@@ -1084,7 +1294,7 @@ is that trusted main-thread code alone writes who is asking into the database.
 - **Restore replay.** `restoreDump` checks each dumped column type
   (`assertColumnType`) against the `format_type` shape before it is interpolated
   into `CAST(? AS <type>)`.
-- **Tests (in-process).** `broker.test.ts` (roles and settings in the op, threat 3
+- **Tests (in-process).** `broker-scan.test.ts` (raised reads), `broker.test.ts` (roles and settings in the op, threat 3
   kept handle and late message, threat 4 no settings/temp/advisory-lock leak,
   rollback on death and deadline, savepoints, tenant before BEGIN),
   `broker-host.test.ts` (no principal means zero statements, role/settings
@@ -1195,11 +1405,12 @@ is that trusted main-thread code alone writes who is asking into the database.
 
 - **Tenant-scoped on PostgreSQL only.** `toRuntimeModel(model, md, { tenantScoped })`
   registers `tenantScoped: { mode: 'required' }` when the database is not SQLite
-  (`AppRuntime.register`); SQLite and the desktop are unchanged (no column, no
-  policy). The tenant column is `tenant_id UUID NOT NULL`, so a PostgreSQL app's
+  (`AppRuntime.register`); on SQLite an app's own models have no column and no
+  policy (operations still run in the app's tenant there, for the shipped
+  models of a package recipe: see "Package recipes"). The tenant column is `tenant_id UUID NOT NULL`, so a PostgreSQL app's
   tenant must be a lower-case UUID: `tenantFor(given, kind)` (`principal.ts`) gives
   the default `LOCAL_TENANT` and refuses anything else, at the host and the handle.
-- **Who stamps it.** The worker enables core's tenancy on PostgreSQL and runs every
+- **Who stamps it.** The worker enables core's tenancy and runs every
   operation (and boot) in `withTenant({ tenantId })` (`AppRuntime.tenantScope`), so
   collections, the generated REST and MCP stamp and filter by it. The engine also
   stamps explicitly where it writes through a collection (`create`, extract, record

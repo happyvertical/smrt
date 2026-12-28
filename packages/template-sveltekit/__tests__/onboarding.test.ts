@@ -126,6 +126,58 @@ describe('durable owner first run', () => {
     await change('skip'); expect(saved.step).toBe('template');
     expect((await mount.handle(event({action: 'blank', revision: before}))).status).toBe(409);
   });
+  it('reviews setup again from the features in use, and says which lists a blank start removes', async () => {
+    const sheet = createSheet('Projects');
+    [['Task', 'Status', 'Assignee'], ['Paint', 'Open', 'Person A']].forEach((row, r) => row.forEach((value, c) => sheet.cells.set(r + 1, c + 1, { type: 'text', value })));
+    const inspection = await inspectNativeWorkbook(await (await getSpreadsheets({ type: 'xlsx' })).write(createWorkbook([sheet])));
+    const recipe = (id: string, name: string, label: string) => ({ id, label, models: [`@fixture/app:${name}`], nav: [{ model: `@fixture/app:${name}`, label }], requires: [] });
+    const recipes = [recipe('classes', 'Customer', 'Customers'), recipe('invoices', 'Invoice', 'Invoices'), recipe('projects.tracker', 'Project', 'Projects')];
+    // The owner renamed a list and designed one of their own.
+    const inUse: Cookbook = {
+      ...yoga, recipes: ['classes', 'invoices'],
+      models: { version: 1, packageName: '@fixture/own', lists: { Bike: { label: 'Bikes', icon: 'fileText', displayField: 'name', fields: { name: { type: 'text' } } } }, fields: {} } as Cookbook['models'],
+      features: ['@fixture/own:Bike'],
+    };
+    mount = await createCookbookOnboarding({
+      ...options,
+      catalog: { recipes, models: recipes.flatMap(({ models, label }) => models.map((id) => ({ id, name: id.split(':')[1], label, packageId: 'fixture' }))) },
+      workbookSource: (_actor, id) => id === 'source' ? { inspection, draftDigest: 'draft' } : null,
+      appInUse: async () => ({ cookbook: inUse, withRecords: ['invoices'] }),
+      invoke: async (principal, name, args) => {
+        if (name === 'cookbook.listTemplates') return { status: 'ok', summary: '', templates: [] };
+        const proposal = await mount.resolveProposal(principal, String(args.id));
+        if (!proposal) throw new Error('proposal unavailable');
+        return args.apply ? { status: 'ok', summary: '' } : { status: 'preview', summary: '', revision: 0, previewToken: randomUUID(), diff: { before: inUse, after: proposal.document } };
+      },
+    });
+    await read();
+    await change('welcome'); await change('skip');
+    // First run: nothing is in use yet.
+    await change('propose', { uploadId: 'source' });
+    expect(saved.proposal?.recipes.some((item) => item.inUse)).toBe(false);
+    expect((await change('preview', { id: saved.proposal!.id })).status).toBe(200);
+    expect((await change('apply')).status).toBe(200);
+    expect(saved.step).toBe('done');
+
+    await change('restart');
+    await change('propose', { uploadId: 'source' });
+    expect(saved.proposal?.recipes.map(({ id, selected, inUse: used, holdsRecords }) => [id, selected, !!used, !!holdsRecords])).toEqual([
+      ['classes', true, true, false], ['invoices', true, true, true], ['projects.tracker', true, false, false],
+    ]);
+    await change('preview', { id: saved.proposal!.id });
+    expect([...saved.preview!.after].sort()).toEqual(['Bikes', 'Invoices', 'Our customers', 'Projects']);
+    // Turning one off is the owner's choice, and nothing else changes.
+    await change('edit', { recipeIds: ['classes', 'projects.tracker'] });
+    await change('preview', { id: saved.proposal!.id });
+    expect([...saved.preview!.after].sort()).toEqual(['Bikes', 'Our customers', 'Projects']);
+
+    await change('blank');
+    expect(saved.proposal?.recipes.filter((item) => item.selected)).toEqual([]);
+    expect(saved.proposal?.recipes.filter((item) => item.holdsRecords).map(({ id }) => id)).toEqual(['invoices']);
+    await change('preview', { id: saved.proposal!.id });
+    expect(saved.preview!.after).toEqual([]);
+    expect([...saved.preview!.before].sort()).toEqual(['Bikes', 'Invoices', 'Our customers']);
+  });
   it('reviews structural workbook evidence before interpretation and refuses an expired source', async () => {
     const sheet = createSheet('Projects');
     [['Task', 'Status'], ['private workbook row', 'Open']].forEach((row, r) => row.forEach((value, c) => sheet.cells.set(r + 1, c + 1, { type: 'text', value })));

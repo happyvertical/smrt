@@ -57,6 +57,7 @@ import {
   projectQuickBooksPilotEvidence,
   type QuickBooksPilotInvoiceEvidence,
 } from './quickbooks-pilot-evidence.js';
+import { withTenantMoneyRuntime } from './tenant-money-barrier.js';
 import { InvoiceStatus, PaymentStatus } from './types/index.js';
 
 /** Why a payment sync or readback command refused. */
@@ -479,6 +480,35 @@ export async function syncPaymentToAccounting(
       externalId: claimed.row.externalId,
       requestId: claimed.row.requestId,
     };
+  // A reversal holds the tenant money lock, so either it sees the claim above
+  // and refuses, or it has committed by now and nothing may be sent (#6512).
+  let reversed: boolean;
+  try {
+    reversed = await withTenantMoneyRuntime(
+      input.db,
+      input.tenantId,
+      async ({ db }) =>
+        (
+          await (
+            await PaymentCollection.create({ db })
+          ).get({ id: input.paymentId }, { cache: false })
+        )?.status === PaymentStatus.REVERSED,
+    );
+  } catch (error) {
+    // Nothing was sent, so the claim must stay retryable, never `in_flight`.
+    await settle(input, scope, claimed.attemptId, (row) => {
+      row.status = 'rejected';
+      row.lastError = 'NOT_SENT';
+    });
+    throw error;
+  }
+  if (reversed) {
+    await settle(input, scope, claimed.attemptId, (row) => {
+      row.status = 'rejected';
+      row.lastError = 'PAYMENT_REVERSED';
+    });
+    refuse('PAYMENT_NOT_SYNCABLE', 'Only a completed payment can be synced');
+  }
   if (notSent) {
     // Nothing was sent: a known, retryable rejection, with its cause kept.
     const failure = notSent;

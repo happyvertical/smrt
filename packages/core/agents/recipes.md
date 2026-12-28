@@ -92,7 +92,7 @@ at scan time; a host resolves them. Relative or absolute specifiers are rejected
 
 | Static | Shape | Meaning |
 | --- | --- | --- |
-| `surfaces` | `RecipeSurface[]` | `{ kind: 'shell-widget', slot, export, label, icon? }`, `{ kind: 'route', path, export, label }`, `{ kind: 'settings-panel', export, label }`, `{ kind: 'playground', export, label? }`, `{ kind: 'widget', type, export, label, ... }` (see below). `slot` is a smrt-svelte `ShellSlot`; `path` starts with `/` and has no whitespace, `?`, `#` or `..`. |
+| `surfaces` | `RecipeSurface[]` | `{ kind: 'shell-widget', slot, export, label, icon? }`, `{ kind: 'route', path, export, label }`, `{ kind: 'settings-panel', export, label }`, `{ kind: 'record-panel', model, export, label }` (`model` is the class name of one of the recipe's `models`; `RecipeScreens` draws the component on that model's record page with `record`, `source`, `locale` and `onchanged`), `{ kind: 'playground', export, label? }`, `{ kind: 'widget', type, export, label, ... }` (see below). `slot` is a smrt-svelte `ShellSlot`; `path` starts with `/` and has no whitespace, `?`, `#` or `..`. |
 | `providers` | `RecipeProvider[]` | `{ id, kind, options, required, secrets?, browserOptions? }`: lowercase slugs, `options` non-empty and distinct, `required` always written, `secrets` distinct `UPPER_SNAKE` names (never values), `browserOptions` a non-empty subset of `options` that run in a browser with none of the secrets (#3709). Ids are unique per recipe. |
 | `runtime` | `'browser' \| 'server' \| 'both'` | Where the recipe's runtime pieces can run. Omitted means `both`; the value is emitted as authored. The build refines it into `demo` (below). |
 | `exposure` | `'ui-only'` | The recipe's models are closed to the generated API, MCP and CLI on purpose (employment records). A host still offers the recipe and builds its screens, and the planner's Features card says agents cannot read it. The scanner rejects it unless every model sets `api`, `mcp` and `cli` to `false` or `{ include: [] }`, so the flag cannot drift (#4440). Omit it for every other recipe. |
@@ -420,6 +420,30 @@ through one `invoke`. The host supplies identity and `permit`; without a
 write-only: redacted for audit and confirmation, read from env or stdin by the
 CLI. `validate` runs before the audit hook. Used by `languages.settings` and
 `inference.settings`.
+
+### A recipe's operations export (`static operationSurface`)
+
+A recipe whose package ships hand-written operations names the export that
+mounts them: `static operationSurface = '<module specifier>#<ExportName>'`, the
+same form as `surfaces[].export`. The scanner checks the form and writes it to
+the manifest's `recipes[]` entry; it never imports it. It is not a `surfaces`
+item: those are browser components a client loads, this is server code.
+
+The export is a `RecipeSurfaceFactory`: `(host: RecipeSurfaceFactoryHost) =>
+RecipeSurfaceDefinition`. Every package's factory takes that one argument, so a
+host mounts any package the same way, with no code written for it. The host
+supplies what only it knows: `resolveActorProfileId(context, database)` (the
+trusted caller's Profile id, from the host's own records, never the request;
+`null` when the host has no Profile for that caller, never another kind of id),
+`allowUnattributed` (true when the host keeps its own record of who ran each
+operation: only then does a package write with no Profile on a `null` answer;
+left out, the caller is refused) and `requireTransaction` (true when the host
+hands each operation its own open transaction). The definition carries the rest: `recipeId`, `operations`, and
+`create(host, hooks)`. A host reads the name from the manifest, imports the
+module on the server, calls the factory, and invokes operations through the
+surface with its own `permit`. App Shell's engine does this for any package a
+host offers (`packages/app-shell/agents/engine.md`, "Package recipes");
+`@happyvertical/smrt-inventory` is the first package to declare one.
 
 ## Executable recipe relationships
 

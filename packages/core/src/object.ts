@@ -41,6 +41,7 @@ import {
   type DecisionOptions,
   type EvaluateOptions,
   type EvaluationResult,
+  getDecisionTrackResolver,
 } from './decisions';
 import {
   isEmbeddedDatabase,
@@ -608,6 +609,24 @@ export interface AiOperationOptions extends AITextCompletionOptions {
    * prompt-scoped bindings apply. Not forwarded to `ai.message()`.
    */
   promptKey?: string;
+
+  /**
+   * Project selector forwarded to inference and decision track resolvers (#6565).
+   * Stripped before provider calls so unconfigured parity stays byte-identical.
+   */
+  projectId?: string | null;
+
+  /**
+   * Persona selector forwarded to inference and decision track resolvers (#6565).
+   * Stripped before provider calls so unconfigured parity stays byte-identical.
+   */
+  personaId?: string | null;
+
+  /**
+   * Operation selector forwarded to inference and decision track resolvers (#6565).
+   * Stripped before provider calls so unconfigured parity stays byte-identical.
+   */
+  operation?: string;
 
   /**
    * Per-call usage tags, forwarded to `ai.message()`; the SDK merges them
@@ -6378,18 +6397,25 @@ export class SmrtObject extends SmrtClass {
     const tools = this.getAvailableTools();
     const hasConfiguredDecisions =
       this.options.decisions !== undefined ||
-      this.getDecisionConfig() !== undefined;
+      this.getDecisionConfig() !== undefined ||
+      getDecisionTrackResolver() !== undefined;
     // Keep the no-decision path byte-for-byte compatible, including its
     // historical `undefined` result for valid JSON without a boolean `result`.
     // The new evaluate() contract is deliberately stricter.
-    if (tools.length === 0 && (await this.getDecisionClient())) {
+    const decisionRoute =
+      tools.length === 0 ? await this.resolveDecisionRoute(options) : undefined;
+    if (decisionRoute) {
       return (
-        await this.evaluate(criteria, {
-          ...options,
-          // `is()` historically treats `model` as the generative override.
-          // Keep that meaning if an explicit uncertainty fallback runs.
-          generativeModel: options.model,
-        })
+        await this.evaluateWithDecisionRoute(
+          criteria,
+          {
+            ...options,
+            // `is()` historically treats `model` as the generative override.
+            // Keep that meaning if an explicit uncertainty fallback runs.
+            generativeModel: options.model,
+          },
+          decisionRoute,
+        )
       ).result;
     }
 
@@ -6459,14 +6485,29 @@ export class SmrtObject extends SmrtClass {
     if (this.getAvailableTools().length > 0) {
       return this.evaluateWithGenerativeClient(criteria, options);
     }
-    const decision = await this.getDecisionClient();
-    const config = this.getDecisionConfig();
-    const threshold = options.threshold ?? config?.threshold ?? 0.5;
+    const decisionRoute = await this.resolveDecisionRoute(options);
+    return this.evaluateWithDecisionRoute(criteria, options, decisionRoute);
+  }
+
+  private async evaluateWithDecisionRoute(
+    criteria: string,
+    options: EvaluateOptions,
+    decisionRoute:
+      | Awaited<ReturnType<SmrtObject['resolveDecisionRoute']>>
+      | undefined,
+  ): Promise<EvaluationResult> {
+    const binding = decisionRoute?.binding;
+    const config = binding?.config ?? this.getDecisionConfig();
+    const threshold =
+      options.threshold ?? binding?.threshold ?? config?.threshold ?? 0.5;
     assertFiniteUnitInterval(threshold, 'Decision threshold');
     const configuredFallback =
       options.uncertaintyFallback === false
         ? undefined
-        : (options.uncertaintyFallback ?? config?.uncertaintyFallback);
+        : (options.uncertaintyFallback ??
+          (binding?.uncertaintyFallback === false
+            ? undefined
+            : (binding?.uncertaintyFallback ?? config?.uncertaintyFallback)));
     if (configuredFallback) {
       assertFiniteUnitInterval(
         configuredFallback.band,
@@ -6474,10 +6515,11 @@ export class SmrtObject extends SmrtClass {
       );
     }
 
-    if (!decision) {
+    if (!decisionRoute) {
       return this.evaluateWithGenerativeClient(criteria, options);
     }
 
+    const decisionModel = options.model ?? binding?.model;
     const result = await this.attemptDecision(
       {
         state:
@@ -6492,14 +6534,20 @@ export class SmrtObject extends SmrtClass {
         },
       },
       {
-        model: options.model,
+        model: decisionModel,
         signal: options.signal,
         timeout: options.timeout,
-        usageTags: { operation: 'decision', className: this._className },
+        usageTags: {
+          operation: 'decision',
+          className: this._className,
+          ...(options.promptKey ? { promptKey: options.promptKey } : {}),
+          ...(options.projectId ? { projectId: options.projectId } : {}),
+        },
         ...(options.transcript !== undefined
           ? { transcript: options.transcript }
           : {}),
       } as DecisionOptions,
+      decisionRoute,
     );
     // `decision` was already resolved above, so a missing result would be an
     // internal contract violation rather than a legacy-route fallback.

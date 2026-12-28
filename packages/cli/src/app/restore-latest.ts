@@ -43,6 +43,7 @@ import {
   extendVaultLineage,
   inspectDataRootInstallation,
   inspectLocationCustodyRecord,
+  keepOwnAccess,
   matchesVaultHeadFingerprint,
   missingNewerSnapshot,
   pinVaultPosition,
@@ -847,6 +848,7 @@ export async function restoreLatest(
       await renewal.check();
       await renewal.stop();
       await vault.lease.renew(renewal.fencingToken);
+      await keepOwnAccess(candidate, liveRoot);
       const result = await swapDataRoot({
         stateRoot,
         liveRoot,

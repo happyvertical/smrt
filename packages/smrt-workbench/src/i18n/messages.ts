@@ -1,7 +1,7 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 export const M = defineMessages({
-  'workbench.brand.wordmark': 's-m-r-t',
-  'workbench.brand.accessible_name': 'SMRT',
+  'workbench.brand.wordmark': 'smrt',
+  'workbench.brand.accessible_name': 'smrt',
   'workbench.api.typedoc_path': 'TypeDoc: {path}',
   'workbench.workbench_host.unversioned': 'unversioned',
   'workbench.workbench_host.unknown_field_type': 'unknown',
@@ -22,7 +22,7 @@ export const M = defineMessages({
   'workbench.workbench_host.filter_packages': 'Filter packages',
   'workbench.workbench_host.focused': 'focused',
   'workbench.workbench_host.installed_smrt_packages_and_local_project_surfaces_discovered_for_this_proj':
-    'Installed SMRT packages and local project surfaces discovered for this project.',
+    'Installed smrt packages and local project surfaces discovered for this project.',
   'workbench.workbench_host.knowledge': 'Knowledge',
   'workbench.workbench_host.knowledge_summary': 'Knowledge Summary',
   'workbench.workbench_host.loading_route': 'Loading route',
@@ -68,8 +68,8 @@ export const M = defineMessages({
   'workbench.workbench_host.routes': 'Routes',
   'workbench.workbench_host.scope': 'Scope',
   'workbench.workbench_host.sdk_dependencies': 'SDK Dependencies',
-  'workbench.workbench_host.smrt_dependencies': 'SMRT Dependencies',
-  'workbench.workbench_host.smrt_playground': 'SMRT Playground',
+  'workbench.workbench_host.smrt_dependencies': 'smrt Dependencies',
+  'workbench.workbench_host.smrt_playground': 'smrt Playground',
   'workbench.workbench_host.smrtknowledgejson_missing':
     'smrt-knowledge.json missing',
   'workbench.workbench_host.source_list': 'Source List',

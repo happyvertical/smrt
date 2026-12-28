@@ -1,12 +1,21 @@
 // Who may use backup, and how (#6445): the routes, the MCP tools and the hosted
 // app, over a recorder in place of the service (`backup.test.ts` has the real
 // one). Also the copy of a running app.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { McpAppPrincipal } from '@happyvertical/smrt-app-mcp';
+import { PHONE_ACCESS_STATE_PATHS } from '@happyvertical/smrt-app-runtime';
 import { withTenant } from '@happyvertical/smrt-tenancy';
+import { SessionService } from '@happyvertical/smrt-users';
 import {
   afterAll,
   afterEach,
@@ -49,7 +58,7 @@ import {
 } from './backup.ts';
 import { copyRunningApp } from './backup-copy.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
-import { dataRoot, getHost } from './host.ts';
+import { dataRoot, getHost, getShellDb } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import type { Principal } from './owner.ts';
 import { openShell, runAs, type ShellHarness } from './test-support.ts';
@@ -297,8 +306,27 @@ describe('on the desktop', () => {
     const host = await getHost();
     const parent = mkdtempSync(join(tmpdir(), 'shell-copy-'));
     const copy = join(parent, 'copy');
+    const lan = join(await dataRoot(), 'lan');
     try {
+      mkdirSync(lan, { recursive: true, mode: 0o700 });
+      for (const path of PHONE_ACCESS_STATE_PATHS)
+        writeFileSync(join(await dataRoot(), path), '{}', { mode: 0o600 });
+      const sessions = await SessionService.create({ db: await getShellDb() });
+      const here = await sessions.createSession(h.owner.id, h.owner.tenantId);
       await copyRunningApp(await dataRoot(), copy);
+      // Who is signed in here is not in the copy, and stays signed in here.
+      const copied = new DatabaseSync(join(copy, 'application.sqlite'));
+      expect(
+        copied.prepare('SELECT count(*) AS n FROM sessions').get()?.n,
+      ).toBe(0);
+      copied.close();
+      expect(
+        readFileSync(join(copy, 'application.sqlite')).includes(here),
+      ).toBe(false);
+      expect(await sessions.loadSessionContext(here)).not.toBeNull();
+      // This computer's phones and its private key are not its data.
+      for (const path of PHONE_ACCESS_STATE_PATHS)
+        expect(existsSync(join(copy, path))).toBe(false);
       for (const [file, table] of [
         ['application.sqlite', 'tenants'],
         ['user-app/app.db', undefined],
@@ -317,6 +345,7 @@ describe('on the desktop', () => {
       // The app goes on: the change queue was only held for the copy.
       expect(await getHost()).toBe(host);
     } finally {
+      rmSync(lan, { recursive: true, force: true });
       rmSync(parent, { recursive: true, force: true });
     }
   });

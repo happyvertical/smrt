@@ -24,6 +24,8 @@ Run package checks first, then the root gates:
   advisory range; an ignored GHSA also needs an `audit-policy.json` record.
 - `pnpm check:new-surface`: every new package, exports key, `_smrt_` table or
   `@smrt()` model needs a full `surface-ledger.json` entry.
+- `pnpm check:coverage-policy --base origin/main`: coverage disposition for every
+  pnpm workspace member and no new pending activations.
 - `pnpm check:node-roots`: built model roots load under plain Node (#4219);
   the allow-list is in root `package.json`.
 - `pnpm check:redaction-ledgers`: the redaction rules ledgers of core and

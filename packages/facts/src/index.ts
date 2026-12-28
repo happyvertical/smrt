@@ -30,6 +30,21 @@ export { FactTagCollection } from './fact-tags';
 // Export collections
 export { FactCollection } from './facts';
 export {
+  CONTEXT_SUPERSEDED_EVENT_TYPE,
+  clearFactNominationSinks,
+  FACT_SCOPED_SOURCE_TYPE,
+  type FactNominationSink,
+  FactSupersessionConflictError,
+  type FactSupersessionEvent,
+  type FactSupersessionInput,
+  type FactSupersessionReceipt,
+  getFactRevision,
+  notifyFactNominationSinks,
+  registerFactNominationSink,
+  supersedeFactWithProvenance,
+  toFactScopedReference,
+} from './nomination';
+export {
   smrtFactsAssessClaimSupportPrompt,
   smrtFactsExtractArticleClaimsPrompt,
   smrtFactsExtractCandidatesPrompt,
@@ -46,6 +61,7 @@ export type {
   FactClaimSupportStatus,
   FactContentOptions,
   FactContentRelationship,
+  FactCreateInput,
   FactEvidenceOptions,
   FactEvidenceStatus,
   FactExtractionCandidate,

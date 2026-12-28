@@ -101,9 +101,7 @@ describe('composite controls', () => {
       registry.get({ formId: 'profile', controlId: 'collision' })?.state.staged
         ?.valid,
     ).toBe(true);
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Apply valid changes' }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^Apply / }));
     expect(onValuesChange).toHaveBeenLastCalledWith([1]);
 
     await userEvent.click(

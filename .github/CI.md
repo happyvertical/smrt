@@ -509,7 +509,14 @@ without waiting for package tests: it builds its own consumer fixture and
 does not consume their outputs. The #4306 baseline measured only 2–3 seconds
 of hosted runner queueing. Full mode still waits for the shared build cache.
 This removes a serial dependency, not a validation requirement; both lanes
-must still succeed when selected.
+must still succeed when selected. The Workbench checks cover the packed consumer,
+tarball exports, the Kit host dev server, and the private host browser suite.
+
+`package-browser` (`Package Browser Tests` in `test-suite.yml`) runs the other
+package `test:e2e` suites one at a time, on any change under `packages/` or to
+the workspace manifests, and fails `Required CI` through the reusable suite.
+`scripts/browser-suite-ci.test.mjs` fails when a package declares `test:e2e` and
+no job runs it.
 
 `CI Control Plane Regression` runs the root script tests and packed export
 verifier tests on every trusted PR and merge group. It builds core's dependency
@@ -632,7 +639,10 @@ and documentation deployment remain on main.
 
 ## PostgreSQL isolation
 
-Packages opt in with a `test:postgres` script. The wrapper
+The shard runner registers packages by their `test:postgres` script. A
+workspace with `*-postgres.test.ts` or `*.postgres.test.ts` files must
+define that script. `scripts/check-standards.mjs` enforces registration in
+Check Monorepo Standards and in the pre-push standards command. The wrapper
 (`scripts/run-with-ci-postgres.mjs`) obtains the server URL from
 `CI_POSTGRES_BASE_URL` or the read-only file named by
 `CI_POSTGRES_BASE_URL_FILE`, creates a uniquely named database, exports all

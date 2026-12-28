@@ -193,6 +193,7 @@ it('a product accent leads the colour row as Default and is selected until anoth
     'green',
     'orange',
     'rose',
+    'charcoal-gold',
   ]);
   const first = radios()[0].closest('label');
   expect(first?.textContent?.trim()).toBe('Default');
@@ -234,6 +235,7 @@ it('shows localized palette labels and describes Default separately from Blue', 
     'Green',
     'Orange',
     'Rose',
+    'Charcoal Gold',
   ]);
   const [defaultRadio, blueRadio] = radios();
   expect(defaultRadio.value).toBe('');
@@ -260,6 +262,7 @@ it('shows localized palette labels and describes Default separately from Blue', 
     'Verde',
     'Naranja',
     'Rosa',
+    'Carbón y oro',
   ]);
   expect(help?.textContent?.trim()).toBe(
     'La opción predeterminada usa el color del producto.',
@@ -284,6 +287,7 @@ it('shows localized palette labels and describes Default separately from Blue', 
     'green',
     'orange',
     'rose',
+    'charcoal-gold',
   ]);
   expect(radios().every((radio) => radio.matches(':disabled'))).toBe(true);
   expect(help?.isConnected).toBe(false);

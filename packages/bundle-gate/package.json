@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-bundle-gate",
   "version": "0.0.0",
-  "description": "Consumer bundle reachability and size regression gate for SMRT packages",
+  "description": "Consumer bundle reachability and size regression gate for smrt packages",
   "type": "module",
   "private": true,
   "author": "HappyVertical",
@@ -78,6 +78,7 @@
     "@happyvertical/smrt-video": "workspace:*",
     "@happyvertical/smrt-voice": "workspace:*",
     "@happyvertical/smrt-webhooks": "workspace:*",
+    "@happyvertical/smrter": "workspace:*",
     "@libsql/client": "0.18.0",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
     "@types/node": "24.13.6",

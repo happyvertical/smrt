@@ -8,8 +8,9 @@
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
 import { FactSubject } from './fact-subject';
-import type { SubjectRole } from './types';
+import type { FactCreateArguments, SubjectRole } from './types';
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactSubjectCollection extends SmrtCollection<FactSubject> {
   static readonly _itemClass = FactSubject;
 
@@ -113,4 +114,8 @@ export class FactSubjectCollection extends SmrtCollection<FactSubject> {
       'FactSubject.findWithGlobals',
     );
   }
+}
+
+export interface FactSubjectCollection {
+  create(...args: FactCreateArguments<FactSubject>): Promise<FactSubject>;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Sync starter-template @happyvertical/smrt-* version pins to the monorepo's
- * current release.
+ * Sync starter-template pins to the current SMRT release and the workspace
+ * catalog's @happyvertical/sql range.
  *
  * The starter templates under `packages/<pkg>/template/` ship as static files
  * inside their published package, so a downstream project scaffolded from them
@@ -26,12 +26,14 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from 'yaml';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const packagesDir = join(repoRoot, 'packages');
 
-const SMRT_DEP_RE = /^@happyvertical\/smrt-[a-z0-9-]+$/;
+const SMRT_DEP_RE = /^@happyvertical\/(?:smrt-[a-z0-9-]+|smrter)$/;
+const SQL_DEP = '@happyvertical/sql';
 
 const args = process.argv.slice(2);
 const checkOnly = args.includes('--check');
@@ -54,6 +56,18 @@ if (!/^\d+\.\d+\.\d+/.test(version)) {
   process.exit(1);
 }
 
+const workspace = parse(readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8'));
+const sqlRange = workspace?.catalog?.[SQL_DEP];
+if (typeof sqlRange !== 'string' || !sqlRange.trim()) {
+  console.error(`[sync-template-versions] Missing ${SQL_DEP} range in the workspace catalog.`);
+  process.exit(1);
+}
+
+function dependencyRange(name) {
+  if (SMRT_DEP_RE.test(name)) return targetRange;
+  if (name === SQL_DEP) return sqlRange;
+}
+
 /** Find every `packages/<pkg>/template/` scaffold directory. */
 function findTemplateDirs() {
   const dirs = [];
@@ -72,7 +86,7 @@ function findTemplateDirs() {
 
 const drift = [];
 
-/** Rewrite smrt-* pins inside a template's package.json (deps + devDeps). */
+/** Rewrite managed pins inside a template's package.json. */
 function syncTemplatePackageJson(file, dependencyMap = false) {
   const raw = readFileSync(file, 'utf8');
   const pkg = JSON.parse(raw);
@@ -81,9 +95,10 @@ function syncTemplatePackageJson(file, dependencyMap = false) {
     const deps = dependencyMap ? pkg : pkg[field];
     if (!deps) continue;
     for (const name of Object.keys(deps)) {
-      if (SMRT_DEP_RE.test(name) && deps[name] !== targetRange) {
-        drift.push(`${file}: ${name} ${deps[name]} -> ${targetRange}`);
-        deps[name] = targetRange;
+      const range = dependencyRange(name);
+      if (range && deps[name] !== range) {
+        drift.push(`${file}: ${name} ${deps[name]} -> ${range}`);
+        deps[name] = range;
         changed = true;
       }
     }
@@ -95,9 +110,8 @@ function syncTemplatePackageJson(file, dependencyMap = false) {
 }
 
 /**
- * Rewrite smrt-* pins inside a template.config.js. It is a JS module rather
- * than JSON, so we string-replace the quoted version that follows each smrt-*
- * key instead of parsing it.
+ * Rewrite the quoted values of managed dependencies in template.config.js
+ * without running the module or altering its formatting.
  */
 function syncTemplateConfigJs(file) {
   let raw;
@@ -107,15 +121,15 @@ function syncTemplateConfigJs(file) {
     return false;
   }
   const re =
-    /(['"]@happyvertical\/smrt-[a-z0-9-]+['"]\s*:\s*)(['"])\^?\d[^'"]*(['"])/g;
+    /((['"])(@happyvertical\/(?:smrt-[a-z0-9-]+|smrter|sql))\2\s*:\s*)(['"])([^'"]*)\4/g;
   let changed = false;
-  const next = raw.replace(re, (match, keyPart, openQuote, closeQuote) => {
-    const replacement = `${keyPart}${openQuote}${targetRange}${closeQuote}`;
-    if (replacement !== match) {
-      drift.push(`${file}: ${match.trim()} -> ...${targetRange}`);
-      changed = true;
-    }
-    return replacement;
+  const next = raw.replace(re, (match, keyPart, _keyQuote, name, quote, current) => {
+    if (name !== SQL_DEP && !/^\^?\d/.test(current)) return match;
+    const range = dependencyRange(name);
+    if (current === range) return match;
+    drift.push(`${file}: ${name} ${current} -> ${range}`);
+    changed = true;
+    return `${keyPart}${quote}${range}${quote}`;
   });
   if (changed && !checkOnly) {
     writeFileSync(file, next);
@@ -137,26 +151,27 @@ for (const { pkg, templateDir } of templates) {
   }
 }
 
+const target = `SMRT ${targetRange} and ${SQL_DEP} ${sqlRange}`;
 if (checkOnly) {
   if (anyChanged) {
     console.error(
-      `[sync-template-versions] Template smrt-* pins are out of sync with ${targetRange}:`,
+      `[sync-template-versions] Template pins are out of sync with ${target}:`,
     );
     for (const line of drift) console.error(`  ${line}`);
     console.error('Run: node scripts/sync-template-versions.mjs');
     process.exit(1);
   }
   console.log(
-    `[sync-template-versions] Template smrt-* pins are in sync with ${targetRange}.`,
+    `[sync-template-versions] Template pins are in sync with ${target}.`,
   );
   process.exit(0);
 }
 
 if (anyChanged) {
-  console.log(`[sync-template-versions] Synced template smrt-* pins to ${targetRange}:`);
+  console.log(`[sync-template-versions] Synced template pins to ${target}:`);
   for (const line of drift) console.log(`  ${line}`);
 } else {
   console.log(
-    `[sync-template-versions] Template smrt-* pins already at ${targetRange}; nothing to do.`,
+    `[sync-template-versions] Template pins already at ${target}; nothing to do.`,
   );
 }

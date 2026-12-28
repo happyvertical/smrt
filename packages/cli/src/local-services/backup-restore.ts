@@ -26,6 +26,7 @@ import {
   inspectDataRootInstallation,
   inspectInstallationCustody,
   isLocationsOwnInstallation,
+  keepOwnAccess,
   MAX_RESTORE_REQUEST_BYTES,
   RESTORE_REQUEST_FILENAME,
   readPrivateFileBounded,
@@ -491,6 +492,9 @@ async function installFolder(work: Carrying, candidate: string): Promise<void> {
   const { place, request, rules } = work;
   const { stateRoot, dataRoot: liveRoot } = place;
   await assertUsableCandidate(candidate, place, request.originRetired, rules);
+  // Now and not when it was prepared: a phone, a token or a session may be
+  // revoked in between.
+  await keepOwnAccess(candidate, liveRoot);
   await swapDataRoot({
     stateRoot,
     liveRoot,

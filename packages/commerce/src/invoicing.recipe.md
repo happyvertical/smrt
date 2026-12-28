@@ -1,24 +1,23 @@
 ## Overview
 
-Invoicing bills your customers and records what they pay. An invoice lists its
-line items; a payment can be spread across one or more invoices.
+Invoicing bills your customers and records what they pay. An invoice has lines,
+and its page shows what is paid and what is still owed.
 
 ## Tasks
 
-### Prepare an invoice and record when it was sent
+### Write an invoice
 
-1. Create a new invoice.
-2. Pick the **{field:customerId}** and add the line items.
-3. Check the **{field:totalAmount}** and set the **{field:dueDate}**.
-4. Deliver the invoice to the customer through your chosen delivery channel.
-5. Once delivery succeeds, record the invoice as sent in your app.
-
-Recording an invoice as sent updates the invoice record only.
+1. Create a new invoice. Pick the **{field:customerId}**, check the
+   **{field:currency}** and set the **{field:dueDate}**, then save.
+2. On the invoice's page, add its lines and save them. The
+   **{field:totalAmount}** is worked out from the lines.
+3. Send the invoice to your customer yourself, for example by email.
+4. Choose **Mark as sent**. The lines cannot be changed after that.
 
 ### Record a payment
 
-1. Create a new payment.
-2. Pick the **{field:customerId}**, then enter the **{field:Payment.amount}** and the
-   **{field:method}** used.
-3. Set **{field:Payment.status}** to completed once the money has arrived.
-4. Apply it to the invoices it settles; each one shows what is still owed.
+1. Open the invoice the money is for.
+2. Enter the amount you received. It can be all or part of what is owed.
+3. Choose how it was paid, then choose **Record payment**.
+
+The page then shows what is still owed. Record each later payment the same way.

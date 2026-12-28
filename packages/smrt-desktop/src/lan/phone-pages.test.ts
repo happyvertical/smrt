@@ -130,7 +130,8 @@ describe('phone pages', () => {
 
   it('keeps the gate on pages: no pairing, no page; no cookie and no loopback peer reaches the app', async () => {
     const access = await open();
-    for (const headers of [{}, { cookie: 'sid=owner' }]) {
+    const cases: Record<string, string>[] = [{}, { cookie: 'sid=owner' }];
+    for (const headers of cases) {
       const reply = await send(access, '/m/Chore', headers);
       expect(reply.statusCode).toBe(401);
       expect(reply.headers).not.toHaveProperty('x-smrt-phone-pairing');

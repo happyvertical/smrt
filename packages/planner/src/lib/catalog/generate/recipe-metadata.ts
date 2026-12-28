@@ -81,6 +81,16 @@ function surface(raw: unknown): RecipeSurface | undefined {
       return isString(raw.label)
         ? { kind, export: raw.export, label: raw.label, ...presentation }
         : undefined;
+    case 'record-panel':
+      return isString(raw.model) && isString(raw.label)
+        ? {
+            kind,
+            model: raw.model,
+            export: raw.export,
+            label: raw.label,
+            ...presentation,
+          }
+        : undefined;
     case 'playground':
       return {
         kind,

@@ -76,6 +76,7 @@ const RECIPE_SURFACE_KINDS = [
   'shell-widget',
   'route',
   'settings-panel',
+  'record-panel',
   'playground',
   'widget',
 ] as const satisfies readonly RecipeSurface['kind'][];
@@ -200,6 +201,8 @@ export interface RawRecipe {
   /** `static exposure`, as authored (shape checked at resolve). */
   exposure: { value: unknown; line?: number } | null;
   demoSeed: { value: unknown; line?: number } | null;
+  /** `static operationSurface`: the export of the recipe's operations factory. */
+  operationSurface: { value: unknown; line?: number } | null;
 }
 
 /** Cheap pre-filter: a file that never names the base cannot declare one. */
@@ -595,6 +598,7 @@ export function extractRecipes(input: {
       runtime: null,
       exposure: null,
       demoSeed: null,
+      operationSurface: null,
     };
     const seen = new Set<string>();
 
@@ -725,6 +729,7 @@ export function extractRecipes(input: {
           case 'runtime':
           case 'exposure':
           case 'demoSeed':
+          case 'operationSurface':
             recipe[name] = {
               value: literalValue(value, `static ${name}`),
               line: lineOf(input.sourceText, member),
@@ -1323,6 +1328,7 @@ function readSurfaces(
       'shell-widget': ['kind', 'slot', 'export', 'label', 'icon'],
       route: ['kind', 'path', 'export', 'label'],
       'settings-panel': ['kind', 'export', 'label'],
+      'record-panel': ['kind', 'model', 'export', 'label'],
       playground: ['kind', 'export', 'label'],
       widget: [...RECIPE_WIDGET_KEYS],
     };
@@ -1405,6 +1411,10 @@ function readSurfaces(
         surface.path = path;
         identity = `route-path:${path}`;
       }
+    } else if (kind === 'record-panel') {
+      const model = readNonEmpty(entry.model, `${at}.model`, fail, line);
+      surface.model = model;
+      identity = `${identity}@${model}`;
     } else if (kind === 'widget') {
       // Widget-specific fields live in recipe-widgets.ts (#3727).
       const extras = readWidgetSurface(entry, at, fail, (value, where, field) =>
@@ -1443,7 +1453,7 @@ function readSurfaces(
       const keyOrder: readonly string[] =
         kind === 'widget'
           ? RECIPE_WIDGET_KEYS
-          : ['slot', 'path', 'export', 'label', 'labelKey', 'icon'];
+          : ['slot', 'path', 'model', 'export', 'label', 'labelKey', 'icon'];
       for (const key of keyOrder) {
         if (surface[key] !== undefined) ordered[key] = surface[key];
       }
@@ -1914,6 +1924,16 @@ export function resolveRecipes(
     const runtime = readRuntime(raw.runtime, report);
     const exposure = readExposure(raw.exposure, models, report);
     const demoSeed = readDemoSeed(raw.demoSeed, report);
+    // The export is named, never imported: a host loads it on the server.
+    const operationSurface = raw.operationSurface
+      ? readExportRef(
+          raw.operationSurface.value,
+          'static',
+          report,
+          raw.operationSurface.line,
+          'operationSurface',
+        )
+      : undefined;
 
     const help = raw.help
       ? attempt(
@@ -1944,6 +1964,9 @@ export function resolveRecipes(
       ...(runtime ? { runtime } : {}),
       ...(exposure ? { exposure } : {}),
       ...(demoSeed ? { demoSeed } : {}),
+      ...(operationSurface
+        ? { operationSurface: operationSurface as RecipeExportRef }
+        : {}),
     });
   }
 

@@ -130,7 +130,13 @@ test('workspace route supports governed editing and published article viewing', 
     .fill('Browser-created governed content for QA coverage.');
   await page.getByLabel('Status').selectOption('published');
 
+  const created = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'POST' &&
+      response.url().endsWith('/api/v1/contents'),
+  );
   await page.getByRole('button', { name: 'Update Content' }).click();
+  expect((await created).status()).toBe(201);
 
   await page.getByPlaceholder('Search contents...').fill(articleTitle);
   await expect(page.getByText(articleTitle)).toBeVisible();
@@ -269,7 +275,7 @@ test('contribution QA route supports submission, moderation, promotion, and work
   await expect(
     contributorsSection
       .locator('article', { hasText: contributorName })
-      .getByText(/^trusted$/),
+      .getByText(/^Trusted$/),
   ).toBeVisible();
 
   const submissionSection = page.locator('section', {
@@ -358,7 +364,7 @@ test('contribution QA route supports submission, moderation, promotion, and work
   await expect(
     portalSection
       .locator('article', { hasText: promotedTitle })
-      .getByText(/^promoted$/),
+      .getByText(/^Promoted$/),
   ).toBeVisible();
 
   await page.goto('/workspace');

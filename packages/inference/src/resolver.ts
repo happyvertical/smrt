@@ -696,3 +696,22 @@ export function registerUserInferenceResolver(
   setInferenceResolver(createInferenceResolver(resolver));
   return resolver;
 }
+
+export {
+  createTrackInferenceResolver,
+  INFERENCE_TRACK_AMBIGUOUS,
+  matchAndRankTrackCandidate,
+  registerTrackInferenceResolver,
+  selectWinningTrackCandidate,
+  TRACK_SELECTOR_DIMENSIONS,
+  type TrackBindingAmbiguityError as TrackBindingAmbiguityErrorType,
+  TrackBindingAmbiguityError,
+  type TrackBindingCandidate,
+  type TrackBindingLookup,
+  type TrackBindingLookupRequest,
+  type TrackBindingRoute,
+  type TrackBindingSelector,
+  type TrackInferenceResolverOptions,
+  type TrackResolverPrincipal,
+  type TrackSelectorDimension,
+} from './track-resolver.js';

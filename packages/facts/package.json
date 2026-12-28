@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-facts",
-  "version": "0.80.9",
-  "description": "Distributed memory and knowledge management with provenance tracking for SMRT framework",
+  "version": "0.80.14",
+  "description": "Distributed memory and knowledge management with provenance tracking for smrt framework",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -38,7 +38,7 @@
     "test": "vitest run",
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/confidence-fields.postgres.test.ts src/__tests__/reconcile-exact.postgres.test.ts src/__tests__/reconcile-scope.test.ts",
     "test:watch": "vitest",
-    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.test.json",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
   },
   "dependencies": {

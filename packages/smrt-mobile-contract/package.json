@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-mobile-contract",
-  "version": "0.80.9",
-  "description": "SMRT mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for @happyvertical/smrt-mobile",
+  "version": "0.80.14",
+  "description": "smrt mobile contract codegen: manifest + allowlist → mobile-contract.json → Kotlin/Swift DTOs, plus the generated framework contract for @happyvertical/smrt-mobile",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",

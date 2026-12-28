@@ -50,6 +50,15 @@ export {
   type ProjectSpecificationOptions,
 } from './ProjectSpecification.js';
 export {
+  PROJECT_TASK_OUTCOME_STATES,
+  type ProjectAttemptLifecycleState,
+  type ProjectExecutionEffectiveState,
+  type ProjectExecutionLink,
+  ProjectTaskOutcome,
+  type ProjectTaskOutcomeOptions,
+  type ProjectTaskOutcomeState,
+} from './ProjectTaskOutcome.js';
+export {
   ProjectWaitingItem,
   type ProjectWaitingItemOptions,
 } from './ProjectWaitingItem.js';

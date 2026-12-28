@@ -108,12 +108,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.dashboard_error',
       locale: 'en',
-      template: 'Error loading SMRT UI',
+      template: 'Error loading smrt UI',
     },
     {
       key: 'core.vite.default_ui.dashboard_subtitle',
       locale: 'en',
-      template: 'Auto-generated dashboard for your SMRT objects',
+      template: 'Auto-generated dashboard for your smrt objects',
     },
     {
       key: 'core.vite.default_ui.empty_instruction',
@@ -124,7 +124,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.empty_title',
       locale: 'en',
-      template: 'No SMRT Objects Found',
+      template: 'No smrt Objects Found',
     },
     {
       key: 'core.vite.default_ui.error',
@@ -179,7 +179,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.shell_loading',
       locale: 'en',
-      template: 'Loading SMRT UI...',
+      template: 'Loading smrt UI...',
     },
     {
       key: 'core.vite.default_ui.template_failure',
@@ -189,7 +189,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.title',
       locale: 'en',
-      template: 'SMRT Development UI',
+      template: 'smrt Development UI',
     },
     {
       key: 'core.fields.SmrtHierarchical.parentId.label',
@@ -219,23 +219,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.models.SmrtHierarchical.label',
       locale: 'es',
-      template: 'Jerarquía SMRT',
+      template: 'Jerarquía smrt',
     },
     {
       key: 'core.models.SmrtObject.description',
       locale: 'es',
       template:
-        'Clase base de todos los objetos persistentes del dominio SMRT.',
+        'Clase base de todos los objetos persistentes del dominio smrt.',
     },
     {
       key: 'core.models.SmrtObject.label',
       locale: 'es',
-      template: 'Objeto SMRT',
+      template: 'Objeto smrt',
     },
     {
       key: 'core.models.SmrtPolymorphicAssociation.label',
       locale: 'es',
-      template: 'Asociación polimórfica SMRT',
+      template: 'Asociación polimórfica smrt',
     },
     {
       key: 'core.vite.default_ui.action_confirm',
@@ -297,12 +297,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.dashboard_error',
       locale: 'es',
-      template: 'Error al cargar la interfaz de SMRT',
+      template: 'Error al cargar la interfaz de smrt',
     },
     {
       key: 'core.vite.default_ui.dashboard_subtitle',
       locale: 'es',
-      template: 'Panel generado automáticamente para tus objetos de SMRT',
+      template: 'Panel generado automáticamente para tus objetos de smrt',
     },
     {
       key: 'core.vite.default_ui.empty_instruction',
@@ -312,7 +312,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.empty_title',
       locale: 'es',
-      template: 'No se encontraron objetos de SMRT',
+      template: 'No se encontraron objetos de smrt',
     },
     {
       key: 'core.vite.default_ui.error',
@@ -367,7 +367,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.shell_loading',
       locale: 'es',
-      template: 'Cargando la interfaz de SMRT...',
+      template: 'Cargando la interfaz de smrt...',
     },
     {
       key: 'core.vite.default_ui.template_failure',
@@ -378,7 +378,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'core.vite.default_ui.title',
       locale: 'es',
-      template: 'Interfaz de desarrollo de SMRT',
+      template: 'Interfaz de desarrollo de smrt',
     },
   ],
 };

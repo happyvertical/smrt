@@ -37,7 +37,10 @@ function configureLocalSmrt(config, projectRoot, smrtRoot) {
     const file = join(root, 'packages', entry, 'package.json');
     if (!existsSync(file)) continue;
     const pkg = JSON.parse(readFileSync(file, 'utf8'));
-    if (pkg.name?.startsWith('@happyvertical/smrt-')) {
+    if (
+      pkg.name?.startsWith('@happyvertical/smrt-') ||
+      pkg.name === '@happyvertical/smrter'
+    ) {
       overrides[pkg.name] = `link:.smrt-local/packages/${entry}`;
     }
   }

@@ -294,6 +294,8 @@ export function runtimeModelEntry(
       : undefined;
   const fields: Record<string, FieldDefinition> = {};
   let declaresGenerated = Boolean(parent?.generatedFields);
+  // The parent's effective fields, by the one inheritance rule.
+  const parentFields = parent ? getResolvedFieldsSync(parent) : undefined;
   // Independent tables carry concrete ancestors' fields through the shared
   // inheritance rule (#4922). A replacement keeps its provider's storage and
   // requiredness. An ordinary subclass of a one-table-per-class parent lists
@@ -321,6 +323,13 @@ export function runtimeModelEntry(
         : getOwnTableFieldsSync(parent);
     const hierarchical =
       !def.replaces && !sharedTable && inheritsHierarchicalBase(parent);
+    // A replacement keeps the requiredness its provider resolves to, not the
+    // one its registry record happens to hold. The record of a shared-table
+    // child can carry a top-level `required: false` (tenant scoping in
+    // `optional` mode adds it) beside the `required: true` its manifest
+    // recorded under `_meta`; the inheritance rule resolves that field as
+    // required, and so must the copy (#6514).
+    const providerFields = def.replaces ? parentFields : undefined;
     for (const [name, inherited] of inheritedFields) {
       if (
         sharedTable &&
@@ -336,12 +345,13 @@ export function runtimeModelEntry(
       const requiredFor = inherited._meta?.requiredFor;
       const keep =
         inherited.required === true && typeof requiredFor === 'string';
+      const provider = providerFields?.get(name) ?? inherited;
       fields[name] = {
         ...inherited,
         type: inherited.type,
         required:
           def.replaces || sharedTable
-            ? (inherited.required ?? inherited._meta?.required ?? false)
+            ? (provider.required ?? provider._meta?.required ?? false)
             : keep,
         ...(related ? { related } : {}),
         ...(inherited._meta
@@ -361,7 +371,6 @@ export function runtimeModelEntry(
   // fields by the one inheritance rule (`schema/field-inheritance.ts`): it
   // inherits the options it does not state, and refuses loosening a field smrt
   // needs (#4932, #4942). A replacement redeclares the same way.
-  const parentFields = parent ? getResolvedFieldsSync(parent) : undefined;
   const declared = Object.entries(def.fields ?? {});
   for (const [name, fd] of declared) {
     if (generatedExpression(fd) !== undefined) declaresGenerated = true;
@@ -509,11 +518,22 @@ export function runtimeModelEntry(
       label: { ...displayLabelProjection },
     };
     const via = fields[displayLabelProjection.via];
-    if (!via?.related || !['foreignKey', 'crossPackageRef'].includes(via.type))
+    // The two forms a collection accepts: a declared reference, or a text
+    // field whose target `display.references` names (a link kept as plain
+    // text, as a shipped model a replacement takes over may have).
+    const named = (decoratorConfig.display as SmartObjectConfig['display'])
+      ?.references?.[displayLabelProjection.via];
+    const target =
+      via?.related && ['foreignKey', 'crossPackageRef'].includes(via.type)
+        ? via.related
+        : via?.type === 'text' &&
+            typeof named === 'string' &&
+            named.includes(':')
+          ? named
+          : undefined;
+    if (!target)
       throw new Error('Runtime display projection requires an own reference');
-    const targetFields = Object.fromEntries(
-      ObjectRegistry.getFields(via.related),
-    );
+    const targetFields = Object.fromEntries(ObjectRegistry.getFields(target));
     const problem = displayLabelFieldProblem(
       targetFields,
       displayLabelProjection.field,

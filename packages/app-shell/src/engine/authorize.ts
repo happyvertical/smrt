@@ -194,6 +194,15 @@ export function authorizeOp(
     case 'postSale':
       if (!holds(p, OWNER_SLUG)) deny('only the app owner can post a sale');
       break;
+    case 'packageOperations':
+      break; // filtered to the permissions held, in the runtime
+    case 'packageOperation':
+      // The recipe must be on in this app. The operation's own permission is
+      // checked in the runtime, which alone has loaded the package's list; an
+      // operation with no permission check there does not run (`permit`).
+      if (typeof args[0] !== 'string' || !def.recipes.includes(args[0]))
+        deny('that package is not on in this app');
+      break;
     case 'describeInvoiceDraft':
     case 'createInvoiceDraft':
     case 'prepareDocumentIssue':

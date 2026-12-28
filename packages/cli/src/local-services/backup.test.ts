@@ -14,6 +14,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import type { Socket } from 'node:net';
 import { platform, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -32,7 +33,10 @@ import {
 } from '@happyvertical/smrt-app-runtime';
 import { signDeviceEntitlementSnapshot } from '@happyvertical/smrt-app-runtime/device-entitlements';
 import { createServiceAccountClient } from '@happyvertical/smrt-app-runtime/service-account';
+import { SessionService } from '@happyvertical/smrt-users';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readTicketUnverified } from '../../../smrt-connection-ticket/src/index.js';
+import { connectPinned } from '../../../smrt-connection-ticket/src/node.js';
 import {
   createHarness,
   type Harness,
@@ -76,6 +80,10 @@ import {
 } from './backup-vault.js';
 import { copyTree } from './copy-tree.js';
 import { BACKUP_VAULT_FEATURE, GRANT_SOURCE_SLOT } from './feature-grants.js';
+import {
+  createPhoneAccessService,
+  type PhoneAccessService,
+} from './phone-access.js';
 import { onServiceAccountChange } from './service-account.js';
 import {
   installVaultBackupHost,
@@ -105,6 +113,7 @@ const DAY = 24 * 60 * 60_000;
 let root = '';
 let app = '';
 let services: BackupService[] = [];
+let listeners: PhoneAccessService[] = [];
 let locks: string[] = [];
 const saved: Record<string, string | undefined> = {};
 /** The services' clock. */
@@ -124,6 +133,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  for (const listener of listeners) await listener.close();
+  listeners = [];
   for (const service of services) await service.close();
   services = [];
   setFeatureGrantSource(undefined);
@@ -177,8 +188,111 @@ async function boot(place: BackupPlace, service?: VaultService): Promise<void> {
   await runtime.db.close?.();
 }
 
+/** What the app does with its access while it runs here, then it stops. */
+async function whileOpen<T>(
+  place: BackupPlace,
+  run: (app: {
+    issue(options?: { fixed?: number; holder?: string }): Promise<{
+      id: string;
+      token: string;
+    }>;
+    revoke(id: string): Promise<unknown>;
+    /** Whether the running app accepts the bearer. */
+    accepts(token: string): Promise<boolean>;
+    signIn(): Promise<string>;
+    signOut(session: string): Promise<unknown>;
+    signedIn(session: string): Promise<boolean>;
+    /** What the bearer and the session may do now; null when refused. */
+    rights(issued: { token: string; session: string }): Promise<{
+      token: readonly string[] | null;
+      session: readonly string[] | null;
+    }>;
+  }) => Promise<T>,
+  now?: () => Date,
+): Promise<T> {
+  process.env.SMRT_DATA_DIR = place.dataRoot;
+  const { runtime } = await initializeLocalApplicationRuntime({
+    ...place,
+    dataDirectory: place.dataRoot,
+    bindHost: '127.0.0.1',
+    createSchema: false,
+    now,
+  } as never);
+  try {
+    const tokens = runtime.mcpTokens as NonNullable<typeof runtime.mcpTokens>;
+    const signIn = async () =>
+      (await runtime.signInOwner?.({ name: 'Owner' }))?.sessionId as string;
+    const scope = async () => {
+      if (!(await tokens.list()).length) await signIn();
+      const { rows } = await runtime.db.query(
+        `SELECT slug FROM permissions WHERE id IN (
+           SELECT permission_id FROM role_permissions
+           WHERE role_id = (SELECT id FROM roles WHERE slug = 'owner'))
+         AND id NOT IN (
+           SELECT permission_id FROM role_permissions WHERE role_id = ${VIEWER})
+         LIMIT 1`,
+      );
+      return (rows[0] as { slug: string }).slug;
+    };
+    return await run({
+      issue: async ({ fixed, holder } = {}) =>
+        tokens.issue({
+          scopes: [await scope()],
+          ...(fixed ? { expiresInSeconds: fixed } : {}),
+          ...(holder ? { holder } : {}),
+        }),
+      revoke: (id) => tokens.revoke(id),
+      accepts: async (token) => (await tokens.verify(token)) !== null,
+      signIn,
+      signOut: async (id) => {
+        const sessions = await SessionService.create({ db: runtime.db });
+        return sessions.destroySession(id);
+      },
+      signedIn: async (id) => (await runtime.restoreSession(id)) !== null,
+      rights: async ({ token, session }) => ({
+        token: (await tokens.verify(token))?.scopes ?? null,
+        session: (await runtime.restoreSession(session))?.permissions ?? null,
+      }),
+    });
+  } finally {
+    await runtime.db.close?.();
+  }
+}
+
 const database = (place: BackupPlace) =>
   new DatabaseSync(join(place.dataRoot, 'application.sqlite'));
+
+const VIEWER = "(SELECT id FROM roles WHERE slug = 'viewer')";
+
+/** Change the data of a stopped app. */
+function change(place: BackupPlace, sql: string): void {
+  const db = database(place);
+  db.exec(`PRAGMA foreign_keys = OFF; ${sql}`);
+  db.close();
+}
+
+/** Put `from`'s user, tenant and membership in `to` too, as a viewer there. */
+function sharePerson(from: BackupPlace, to: BackupPlace): void {
+  const [source, target] = [database(from), database(to)];
+  const other = { email: 'other@example.com', slug: 'other' };
+  for (const table of ['users', 'tenants', 'memberships'])
+    for (const row of source.prepare(`SELECT * FROM ${table}`).all()) {
+      for (const [name, value] of Object.entries(other))
+        if (name in row) row[name] = value;
+      const names = Object.keys(row);
+      target
+        .prepare(
+          `INSERT INTO ${table} (${names.map((name) => `"${name}"`)})
+           VALUES (${names.map(() => '?')})`,
+        )
+        .run(...Object.values(row));
+    }
+  const { id } = source.prepare('SELECT id FROM users').get() as { id: string };
+  target.exec(`UPDATE memberships SET role_id = ${VIEWER}
+    WHERE user_id = '${id}'`);
+  source.close();
+  target.close();
+}
 
 function write(place: BackupPlace, value: string): void {
   const db = database(place);
@@ -244,6 +358,77 @@ const setIn = (folder: string) =>
   );
 const snapshots = (folder: string) =>
   readdirSync(setIn(folder)).filter((name) => name.endsWith('.hvsnap'));
+
+/** Phone access as this computer's app starts it: a real HTTPS listener. */
+async function phonesOf(place: BackupPlace) {
+  const service = createPhoneAccessService({
+    directory: join(place.dataRoot, 'lan'),
+    handler: ((_request: unknown, response: { end(text: string): void }) =>
+      response.end('from the app')) as never,
+    port: 0 as never,
+    // The address a ticket names; the tests dial loopback.
+    interfaces: () => ({
+      home: [{ address: '192.168.7.7', internal: false }] as never,
+    }),
+  });
+  listeners.push(service);
+  await service.restore();
+  const send = async (
+    method: string,
+    target: string,
+    headers: string,
+    body = '',
+  ) => {
+    const { port } = await service.state(TENANT);
+    const { pin } = readTicketUnverified((await service.createTicket()).ticket);
+    const socket = (await connectPinned({
+      host: '127.0.0.1',
+      port: port as number,
+      pin,
+    } as never)) as unknown as Socket;
+    socket.write(
+      `${method} ${target} HTTP/1.1\r\nHost: desktop.lan\r\nConnection: close\r\n${headers}Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`,
+    );
+    const chunks: Buffer[] = [];
+    for await (const chunk of socket) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks).toString('utf8');
+  };
+  return {
+    state: () => service.state(TENANT),
+    turnOn: () => service.update(TENANT, { enabled: true }),
+    revoke: (id: string) => service.revoke(TENANT, id),
+    /** The computer's public key, which every paired phone pins. */
+    identity: async () =>
+      readTicketUnverified((await service.createTicket()).ticket).pin,
+    async pair(deviceName: string) {
+      const { ticket } = await service.createTicket();
+      const raw = await send(
+        'POST',
+        '/api/mobile/pair',
+        'Content-Type: application/json\r\n',
+        JSON.stringify({ ticket, deviceName }),
+      );
+      const credential = /"accessToken":"([^"]+)"/.exec(raw)?.[1] as string;
+      const { phones } = await service.state(TENANT);
+      const id = phones.find(({ name }) => name === deviceName)?.id as string;
+      expect(credential).toBeTruthy();
+      return { id, credential };
+    },
+    /** The status a phone gets for its credential. */
+    async asks(credential: string) {
+      const raw = await send(
+        'GET',
+        '/api/mobile/hello',
+        `Authorization: Bearer ${credential}\r\n`,
+      );
+      return Number(/^HTTP\/1\.1 (\d{3})/.exec(raw)?.[1]);
+    },
+    async close() {
+      await service.close();
+      listeners = listeners.filter((listener) => listener !== service);
+    },
+  };
+}
 
 describe('back up to a folder', () => {
   it('starts with nothing chosen, and says nothing about a vault', async () => {
@@ -767,6 +952,288 @@ describe('restore from a folder', () => {
     });
   });
 
+  it('restores the data and no phone: revoked ones stay revoked and phone access is off', async () => {
+    const place = computer('one');
+    await boot(place);
+    write(place, 'first');
+    const before = await phonesOf(place);
+    await before.turnOn();
+    const lost = await before.pair('Lost');
+    expect(await before.asks(lost.credential)).toBe(200);
+    const identity = await before.identity();
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+
+    // Prepared first, revoked after: the start must judge it as it is then.
+    await service.prepareRestore(TENANT, { source: 'folder', folder });
+    const request = await readRestoreRequest(place.stateRoot);
+    const candidate =
+      request?.source.kind === 'folder' ? request.source.candidate : '';
+    // A backup of a stopped app, as this one, holds the phones.
+    expect(
+      readFileSync(join(candidate, 'lan', 'lan-devices.json'), 'utf8'),
+    ).toContain(lost.id);
+    await before.revoke(lost.id);
+    const kept = await before.pair('Kept');
+    write(place, 'second');
+    await service.close();
+    await before.close();
+
+    await boot(place);
+    expect(note(place)).toBe('first');
+    // Cut off after the swap, before it was recorded: the next start repeats it.
+    writeRestoreRequest(place.stateRoot, {
+      ...(request as NonNullable<typeof request>),
+      attempts: 1,
+    });
+    await boot(place);
+    expect(note(place)).toBe('first');
+
+    const after = await phonesOf(place);
+    expect(await after.state()).toMatchObject({
+      enabled: false,
+      running: false,
+      port: null,
+      problem: null,
+      phones: [{ id: kept.id }],
+    });
+    await after.turnOn();
+    expect(await after.identity()).toEqual(identity);
+    expect((await after.state()).phones).toHaveLength(1);
+    expect(await after.asks(lost.credential)).toBe(401);
+    expect(await after.asks(kept.credential)).toBe(200);
+  });
+
+  it('restores no app token and no session: only what is in use here now works', async () => {
+    const place = computer('one');
+    await boot(place);
+    write(place, 'first');
+    const [lost, kept, brief] = await whileOpen(place, async (app) => {
+      const issued = [
+        await app.issue(),
+        await app.issue(),
+        await app.issue({ fixed: 60 }),
+      ];
+      for (const { token } of issued)
+        expect(await app.accepts(token)).toBe(true);
+      return issued;
+    });
+    const [signedOut, signedIn] = await whileOpen(place, async (app) => [
+      await app.signIn(),
+      await app.signIn(),
+    ]);
+    const old = await whileOpen(place, (app) => app.issue({ holder: 'x' }));
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+
+    // Prepared first, revoked after: the start must judge it as it is then.
+    await service.prepareRestore(TENANT, { source: 'folder', folder });
+    const request = await readRestoreRequest(place.stateRoot);
+    await service.close();
+    const [rotated, later] = await whileOpen(place, async (app) => {
+      await app.revoke(lost.id);
+      await app.signOut(signedOut);
+      return [await app.issue({ holder: 'x' }), await app.issue()];
+    });
+    write(place, 'second');
+
+    const check = () =>
+      whileOpen(
+        place,
+        async (app) => {
+          expect({
+            revoked: await app.accepts(lost.token),
+            replaced: await app.accepts(old.token),
+            expired: await app.accepts(brief.token),
+            signedOut: await app.signedIn(signedOut),
+            kept: await app.accepts(kept.token),
+            rotated: await app.accepts(rotated.token),
+            later: await app.accepts(later.token),
+            signedIn: await app.signedIn(signedIn),
+          }).toEqual({
+            revoked: false,
+            replaced: false,
+            expired: false,
+            signedOut: false,
+            kept: true,
+            rotated: true,
+            later: true,
+            signedIn: true,
+          });
+        },
+        () => new Date(Date.now() + 61_000),
+      );
+    await boot(place);
+    expect(note(place)).toBe('first');
+    await check();
+    // Cut off after the swap, before it was recorded: the next start repeats it.
+    writeRestoreRequest(place.stateRoot, {
+      ...(request as NonNullable<typeof request>),
+      attempts: 1,
+    });
+    await boot(place);
+    expect(note(place)).toBe('first');
+    await check();
+  });
+
+  it.each([
+    ['does not know its person', false],
+    ['has the same ids for its person', true],
+  ])('keeps no access when the backup is of another app and %s', async (_name, shared) => {
+    const [one, two] = [computer('one'), computer('two')];
+    const mine: { token: string; session: string }[] = [];
+    for (const place of [one, two]) {
+      await boot(place);
+      mine.push(
+        await whileOpen(place, async (app) => {
+          const issued = {
+            session: await app.signIn(),
+            token: (await app.issue()).token,
+          };
+          const rights = await app.rights(issued);
+          expect(rights.token).toHaveLength(1);
+          expect(rights.session?.length).toBeGreaterThan(1);
+          return issued;
+        }),
+      );
+    }
+    write(one, 'theirs');
+    if (shared) sharePerson(two, one);
+    const folder = join(root, 'drive');
+    const { code } = await enrolFolder(serve(one), folder);
+    const service = serve(two);
+    await service.prepareRestore(TENANT, {
+      source: 'folder',
+      folder,
+      code,
+      originRetired: true,
+    });
+    await service.close();
+    await boot(two);
+    expect(note(two)).toBe('theirs');
+    await whileOpen(two, async (app) => {
+      for (const issued of mine)
+        expect(await app.rights(issued)).toEqual({
+          token: null,
+          session: null,
+        });
+      // The owner of the restored data signs in and issues their own.
+      expect(await app.signedIn(await app.signIn())).toBe(true);
+      expect(await app.accepts((await app.issue()).token)).toBe(true);
+    });
+  });
+
+  it.each([
+    ['a viewer', `UPDATE memberships SET role_id = ${VIEWER}`, 'viewer'],
+    [
+      'no active member',
+      "UPDATE memberships SET status = 'suspended'",
+      'refused',
+    ],
+    ['suspended', "UPDATE users SET status = 'suspended'", 'refused'],
+    ['unknown', 'DELETE FROM memberships; DELETE FROM users', 'refused'],
+  ])('what is kept may do no more than the backup lets its person: %s', async (_name, then, expected) => {
+    const place = computer('one');
+    await boot(place);
+    const mine = await whileOpen(place, async (app) => ({
+      session: await app.signIn(),
+      token: (await app.issue()).token,
+    }));
+    const file = join(place.dataRoot, 'application.sqlite');
+    const now = readFileSync(file);
+    const db = database(place);
+    const viewer = db
+      .prepare(
+        `SELECT p.slug FROM permissions p
+         JOIN role_permissions r ON r.permission_id = p.id
+         WHERE r.role_id = ${VIEWER}`,
+      )
+      .all()
+      .map(({ slug }) => String(slug));
+    db.close();
+    // The token's one scope is the owner's only.
+    const before = await whileOpen(place, (app) => app.rights(mine));
+    expect(before.token).toHaveLength(1);
+    expect(viewer).not.toContain(before.token?.[0]);
+    expect(before.session?.length).toBeGreaterThan(viewer.length);
+
+    change(place, then);
+    write(place, 'restored');
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+    writeFileSync(file, now);
+    await service.prepareRestore(TENANT, { source: 'folder', folder });
+    await service.close();
+    await boot(place);
+    expect(note(place)).toBe('restored');
+    const after = await whileOpen(place, (app) => app.rights(mine));
+    expect({
+      token: after.token,
+      session: after.session && [...after.session].sort(),
+    }).toEqual(
+      expected === 'viewer'
+        ? { token: [], session: viewer.sort() }
+        : { token: null, session: null },
+    );
+  });
+
+  it('a restore that is refused leaves app tokens and sessions as they were', async () => {
+    const place = computer('one');
+    await boot(place);
+    const mine = await whileOpen(place, async (app) => {
+      const session = await app.signIn();
+      const revoked = await app.issue();
+      await app.revoke(revoked.id);
+      return { session, revoked, token: (await app.issue()).token };
+    });
+    const service = serve(place);
+    await enrolFolder(service, join(root, 'drive'));
+    await service.prepareRestore(TENANT, {
+      source: 'folder',
+      folder: join(root, 'drive'),
+    });
+    await service.close();
+    const request = await readRestoreRequest(place.stateRoot);
+    const candidate =
+      request?.source.kind === 'folder' ? request.source.candidate : '';
+    writeFileSync(join(candidate, 'application.sqlite'), 'damaged');
+    await boot(place);
+    const { saved } = await readBackupSettings(place.stateRoot);
+    expect(saved.restored).toMatchObject({ problem: 'backup_damaged' });
+    await whileOpen(place, async (app) => {
+      expect(await app.accepts(mine.token)).toBe(true);
+      expect(await app.accepts(mine.revoked.token)).toBe(false);
+      expect(await app.signedIn(mine.session)).toBe(true);
+    });
+  });
+
+  it('a restore that cannot be done leaves phone access as it was', async () => {
+    const place = computer('one');
+    await boot(place);
+    const before = await phonesOf(place);
+    await before.turnOn();
+    const phone = await before.pair('Mine');
+    await before.close();
+    writeRestoreRequest(place.stateRoot, {
+      v: 1,
+      dataRoot: place.dataRoot,
+      attempts: 0,
+      snapshotAt: null,
+      originRetired: false,
+      source: {
+        kind: 'folder',
+        candidate: dataRootSiblingPath(place.dataRoot, 'restore'),
+      },
+    });
+    await boot(place);
+    const after = await phonesOf(place);
+    expect(await after.state()).toMatchObject({ enabled: true, running: true });
+    expect(await after.asks(phone.credential)).toBe(200);
+  });
+
   it('settles a swap that was cut off before anything opens the data', async () => {
     const place = computer('one');
     await boot(place);
@@ -1232,6 +1699,145 @@ describe('the vault', () => {
       target: null,
       vault: { writable: false, action: 'restore-first' },
       restore: { vault: { needsCode: true } },
+    });
+  });
+
+  it('restores no phone, on this computer or another, and leaves phone access off', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const phones = await phonesOf(one);
+    await phones.turnOn();
+    const lost = await phones.pair('Lost');
+    const kept = await phones.pair('Kept');
+    const identity = await phones.identity();
+    const first = await product.device('dev-1');
+    const service = vaultOf(one, first);
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect((await settled(service)).problem).toBeNull();
+    await phones.revoke(lost.id);
+    await phones.close();
+    await service.close();
+
+    // Another computer: no phone was ever paired with it.
+    const two = computer('two');
+    await boot(two);
+    const second = await product.device('dev-2');
+    const other = vaultOf(two, second);
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.close();
+    await boot(two, second);
+    expect(note(two)).toBe('mine');
+    const there = await phonesOf(two);
+    expect(await there.state()).toMatchObject({
+      enabled: false,
+      running: false,
+      phones: [],
+    });
+    await there.turnOn();
+    expect(await there.identity()).not.toEqual(identity);
+    expect(await there.asks(lost.credential)).toBe(401);
+    expect(await there.asks(kept.credential)).toBe(401);
+    await there.close();
+
+    // The first computer again, after the other one published something newer.
+    write(two, 'later');
+    const newer = vaultOf(two, second);
+    await newer.run(TENANT);
+    expect((await settled(newer)).problem).toBeNull();
+    await newer.close();
+    const again = vaultOf(one, first);
+    await again.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await again.close();
+    await boot(one, first);
+    expect(note(one)).toBe('later');
+    const here = await phonesOf(one);
+    expect(await here.state()).toMatchObject({
+      enabled: false,
+      running: false,
+      phones: [{ id: kept.id }],
+    });
+    await here.turnOn();
+    expect(await here.asks(lost.credential)).toBe(401);
+    expect(await here.asks(kept.credential)).toBe(200);
+  });
+
+  it('restores no app token and no session, on this computer or another', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const { lost, kept, session, signedOut } = await whileOpen(
+      one,
+      async (app) => ({
+        signedOut: await app.signIn(),
+        session: await app.signIn(),
+        lost: await app.issue(),
+        kept: await app.issue(),
+      }),
+    );
+    const first = await product.device('dev-1');
+    const service = vaultOf(one, first);
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect((await settled(service)).problem).toBeNull();
+    await service.close();
+    await whileOpen(one, async (app) => {
+      await app.revoke(lost.id);
+      await app.signOut(signedOut);
+    });
+
+    // Another computer: nothing issued on the first one opens it.
+    const two = computer('two');
+    await boot(two);
+    const second = await product.device('dev-2');
+    const other = vaultOf(two, second);
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.close();
+    await boot(two, second);
+    expect(note(two)).toBe('mine');
+    await whileOpen(two, async (app) => {
+      for (const { token } of [lost, kept])
+        expect(await app.accepts(token)).toBe(false);
+      for (const id of [signedOut, session])
+        expect(await app.signedIn(id)).toBe(false);
+      // The owner is not locked out: they sign in and issue their own.
+      expect(await app.signedIn(await app.signIn())).toBe(true);
+      expect(await app.accepts((await app.issue()).token)).toBe(true);
+    });
+
+    // The first computer again, after the other one published something newer.
+    write(two, 'later');
+    const newer = vaultOf(two, second);
+    await newer.run(TENANT);
+    expect((await settled(newer)).problem).toBeNull();
+    await newer.close();
+    const again = vaultOf(one, first);
+    await again.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await again.close();
+    await boot(one, first);
+    expect(note(one)).toBe('later');
+    await whileOpen(one, async (app) => {
+      expect(await app.accepts(lost.token)).toBe(false);
+      expect(await app.accepts(kept.token)).toBe(true);
+      expect(await app.signedIn(signedOut)).toBe(false);
+      expect(await app.signedIn(session)).toBe(true);
     });
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.80.9",
+  "version": "0.80.14",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -140,6 +140,8 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
+    "@happyvertical/smrt-inventory": "workspace:*",
+    "@happyvertical/smrt-products": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",
     "@jitl/quickjs-wasmfile-release-sync": "0.31.0",
     "@sentry/node": "catalog:",

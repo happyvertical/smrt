@@ -33,7 +33,10 @@ import {
   isPostgresDatabase,
   usesPostgresDialect,
 } from '@happyvertical/smrt-core';
-import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
+import {
+  type DatabaseInterface,
+  permissionIndependentScanFor,
+} from '@happyvertical/smrt-core/migrations';
 import { rootMoneyDatabase } from '../document-money-internal.js';
 
 /** The stable code on {@link CommerceDataNeedsUpgradeError}. */
@@ -141,10 +144,15 @@ export async function findOldMoneySchema(
  *
  * Under the PostgreSQL permission policies a principal sees only the rows it
  * may read, so a caller without invoice access would find no documents. On
- * PostgreSQL the scan therefore runs on a connection of its own, in a
- * transaction of its own that raises `smrt.system_context`: the caller's
- * connection and settings are never touched, so concurrent statements on the
- * caller's transaction keep their row policies. It sees committed rows only.
+ * PostgreSQL a host that declared how to run such a scan on this handle
+ * (`declarePermissionIndependentScan`; an app-shell worker holds no connection
+ * or address of its own, #6515) runs it, and may show it the caller's own
+ * uncommitted rows. Otherwise the scan runs on a connection of its own, in a
+ * transaction of its own that raises `smrt.system_context`, and sees committed
+ * rows only. Either way no other statement of the caller runs with raised
+ * rights, so concurrent statements on the caller's transaction keep their row
+ * policies. With neither it throws: it never scans with the caller's own row
+ * permissions, whose passing answer would be wrong and cached.
  * Callers return booleans or ids from the scan, never row data. SQLite and
  * other engines have no row policies and scan on `db` directly.
  */
@@ -153,7 +161,11 @@ async function withPermissionIndependentScan<T>(
   scan: (db: DatabaseInterface) => Promise<T>,
 ): Promise<T> {
   if (!isPostgresDatabase(db)) return scan(db);
-  const url = (rootMoneyDatabase(db) as { url?: unknown }).url;
+  const root = rootMoneyDatabase(db);
+  const hostScan =
+    permissionIndependentScanFor(db) ?? permissionIndependentScanFor(root);
+  if (hostScan) return hostScan(scan);
+  const url = (root as { url?: unknown }).url;
   if (typeof url !== 'string' || !url)
     throw new Error(
       'Commerce money detection on PostgreSQL needs a database with a connection URL, to scan on a connection of its own.',

@@ -141,6 +141,10 @@ Persisted governance definitions are modeled as first-class smrt objects:
 - `ContentGovernanceProfile`
 - `ContentGovernanceAssignment`
 
+`ContentGovernanceProfileCollection.create()` accepts an array of
+`ContentReviewRequirement` objects for `requirements` and a record for
+`metadata`. Both fields also accept JSON strings.
+
 ### Reviews & Corrections
 
 Content reviews are AI-driven quality checks tied to governance policies.
@@ -176,6 +180,9 @@ const corrections = await article.listCorrections();
 
 Content versions track snapshots of content state. Publication versions
 are created automatically when governed content is published.
+
+`ContentVersionCollection.create()` accepts records or JSON strings for
+`snapshot` and `metadata`. The model serializes records before saving them.
 
 ```typescript
 // Manual version snapshot
@@ -309,6 +316,10 @@ const factCatalog = await contents.browseFacts();
 ```
 
 ## Content Contributions
+
+`ContentContributionTypeCollection.create()` accepts a channel array for
+`allowedChannels`, a configuration object for `promotion`, and a record for
+`metadata`. All three fields also accept JSON strings.
 
 ```typescript
 import {

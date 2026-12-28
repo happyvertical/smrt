@@ -108,7 +108,7 @@ describePostgres('exact fact reconciliation on PostgreSQL (#3400)', () => {
     });
     const originalCreate = FactSourceCollection.prototype.create;
     vi.spyOn(FactSourceCollection.prototype, 'create').mockImplementation(
-      async function (input) {
+      async function (this: FactSourceCollection, input) {
         if (input.sourceTitle === 'rollback') {
           throw new Error('force reconciliation rollback');
         }

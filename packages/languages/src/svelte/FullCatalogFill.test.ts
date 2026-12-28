@@ -101,7 +101,7 @@ function publicCatalogModule(specifier: string) {
       specifier,
       (async () => {
         const match =
-          /^(@happyvertical\/smrt-[^/]+)(\/i18n\/(?:catalogs?|catalog-tools|registry))$/.exec(
+          /^(@happyvertical\/(?:smrt-[^/]+|smrter))(\/i18n\/(?:catalogs?|catalog-tools|registry))$/.exec(
             specifier,
           );
         if (!match || !Object.hasOwn(scaffoldDependencies, match[1])) {

@@ -80,7 +80,8 @@ function detectInitTarget(projectRoot: string): PlaygroundTarget {
   const packageJson = readJson(packageJsonPath);
   const isSmrtPackage =
     typeof packageJson.name === 'string' &&
-    packageJson.name.startsWith('@happyvertical/smrt-') &&
+    (packageJson.name.startsWith('@happyvertical/smrt-') ||
+      packageJson.name === '@happyvertical/smrter') &&
     existsSync(resolve(projectRoot, 'src/svelte'));
 
   return isSmrtPackage ? 'package' : 'app';
@@ -206,7 +207,7 @@ async function listDiscoveredPlaygrounds(projectRoot: string) {
 
       for (const candidateTarget of candidateTargets) {
         try {
-          modules = await importPlaygroundModule(candidateTarget);
+          modules = await importPlaygroundModule(candidateTarget, projectRoot);
           if (modules.length > 0) {
             break;
           }

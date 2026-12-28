@@ -32,6 +32,11 @@ import { Fact } from './fact';
 import { FactSourceCollection } from './fact-sources';
 import { FactSubjectCollection } from './fact-subjects';
 import {
+  type FactSupersessionInput,
+  type FactSupersessionReceipt,
+  supersedeFactWithProvenance,
+} from './nomination';
+import {
   smrtFactsAssessClaimSupportPrompt,
   smrtFactsExtractArticleClaimsPrompt,
   smrtFactsExtractCandidatesPrompt,
@@ -45,6 +50,7 @@ import type {
   FactClaimSupportOptions,
   FactClaimSupportStatus,
   FactContentRelationship,
+  FactCreateArguments,
   FactExtractionCandidate,
   FactExtractionOptions,
   FactOptions,
@@ -208,6 +214,7 @@ function asMessageCapableAi(ai: unknown): MessageCapableAi | null {
     : null;
 }
 
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: Refines the inherited create method without changing dispatch.
 export class FactCollection extends SmrtCollection<Fact> {
   static readonly _itemClass = Fact;
 
@@ -1377,6 +1384,17 @@ export class FactCollection extends SmrtCollection<Fact> {
   }
 
   /**
+   * Supersede an existing fact with revision/idempotency guards and provenance
+   * references, creating a `correction` successor and notifying optional
+   * post-commit nomination sinks (#6562).
+   */
+  async supersedeFactWithProvenance(
+    input: FactSupersessionInput,
+  ): Promise<FactSupersessionReceipt> {
+    return supersedeFactWithProvenance(this, input);
+  }
+
+  /**
    * Walk up the evolution chain via previousFactId, returning the
    * predecessors followed by the current fact in order.
    *
@@ -1569,4 +1587,8 @@ export class FactCollection extends SmrtCollection<Fact> {
       byStatus,
     };
   }
+}
+
+export interface FactCollection {
+  create(...args: FactCreateArguments<Fact>): Promise<Fact>;
 }

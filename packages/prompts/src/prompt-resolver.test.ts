@@ -12,6 +12,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearPromptCache, getPromptCacheTtlMs } from './cache.js';
 import { PromptOverrideCollection } from './collections/PromptOverrideCollection.js';
+import { PromptOverride } from './models/PromptOverride.js';
 import { definePrompt, PromptRegistry } from './prompt-registry.js';
 import { resolvePrompt } from './prompt-resolver.js';
 
@@ -98,19 +99,25 @@ describe('@happyvertical/smrt-prompts', () => {
       },
     });
 
-    await overrides.create({
+    const appOverride = new PromptOverride({
+      db,
       key: 'test.precedence',
       tenantId: null,
       model: 'claude-3-7-sonnet',
       params: { maxTokens: 500 },
     });
+    await appOverride.initialize();
+    await appOverride.save();
 
-    await overrides.create({
+    const tenantOverride = new PromptOverride({
+      db,
       key: 'test.precedence',
       tenantId: 'tenant-a',
       template: 'Tenant {name}',
       params: { temperature: 0.7 },
     });
+    await tenantOverride.initialize();
+    await tenantOverride.save();
 
     const resolved = await resolvePrompt('test.precedence', {
       db,
@@ -152,7 +159,8 @@ describe('@happyvertical/smrt-prompts', () => {
       },
     });
 
-    await overrides.create({
+    const override = new PromptOverride({
+      db,
       key: 'test.routing.params',
       tenantId: null,
       params: {
@@ -164,6 +172,8 @@ describe('@happyvertical/smrt-prompts', () => {
         maxTokens: 400,
       },
     });
+    await override.initialize();
+    await override.save();
 
     const resolved = await resolvePrompt('test.routing.params', {
       db,

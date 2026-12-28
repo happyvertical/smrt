@@ -1,5 +1,100 @@
 # @happyvertical/smrt-core
 
+## 0.80.14
+
+### Patch Changes
+
+- ### Features
+  
+  - add lines and record payments on the record page (#6511) (cookbook)
+  - bespoke compaction, daily logs, and local tuning (#6570) (smrter)
+  - sell lines whose stock is not counted (#6523) (products,commerce,inventory)
+  
+  ### Bug Fixes
+  
+  - a restore keeps this computer's own access (#6574) (app-shell)
+  - scope PostgreSQL migrations to the app schema (#6572) (core)
+  - offer every radio option to agents and review choices by label (#6573) (smrt-ui)
+  - import workbooks without losing rows, copying products or blocking later sales (#6522)
+  - save new records and keep refused fields off their forms (#6507) (cookbook)
+  - require Tricia LibSQL bindings on macOS and Linux (#6560) (desktop)
+  - support Windows ARM64 SQLite and check native addons (#6556) (app-shell)
+  - accept create metadata and activate two coverage floors (#6555) (content)
+  - align Content, Facts, and Prompts write types (#6554)
+  
+  ### Other Changes
+  
+  - test: run existing localization suites in package CI (#6568)
+  - docs: align homepage and overview with agentic software narrative (#6561) (site)
+- @happyvertical/smrt-config@0.80.14
+  - @happyvertical/smrt-scanner@0.80.14
+  - @happyvertical/smrt-types@0.80.14
+
+## 0.80.13
+
+### Patch Changes
+
+- ### Features
+  
+  - overhaul docs site, optional charcoal-gold preset, and P0/P1 truth (#6538) (docs,smrt-ui)
+  
+  ### Bug Fixes
+  
+  - discover installed preview packages (#6544) (playground)
+  - reconcile workspace coverage dispositions (#6540) (ci)
+  - sync SQL with the workspace catalog (#6537) (template-sveltekit)
+  - require registration of PostgreSQL suites (#6535) (tests)
+  
+  ### Other Changes
+  
+  - test: typecheck Images, Prompts, Languages, and Assets suites (#6550)
+  - test: restore package test reach and typecheck Tags, Voice, and Video (#6546)
+  - chore: graduate Preview packages, private gnode, and update agentic docs (#6543) (packages,docs)
+- @happyvertical/smrt-config@0.80.13
+  - @happyvertical/smrt-scanner@0.80.13
+  - @happyvertical/smrt-types@0.80.13
+
+## 0.80.12
+
+### Patch Changes
+
+- ### Features
+  
+  - correct products and sales by hand (#6506) (cookbook)
+- @happyvertical/smrt-config@0.80.12
+  - @happyvertical/smrt-scanner@0.80.12
+  - @happyvertical/smrt-types@0.80.12
+
+## 0.80.11
+
+### Patch Changes
+
+- ### Features
+  
+  - reverse a payment recorded by hand (#6513) (commerce)
+- @happyvertical/smrt-config@0.80.11
+  - @happyvertical/smrt-scanner@0.80.11
+  - @happyvertical/smrt-types@0.80.11
+
+## 0.80.10
+
+### Patch Changes
+
+- ### Features
+  
+  - stamp seller identity, print invoices, add e-Transfer (#6508) (commerce)
+  
+  ### Bug Fixes
+  
+  - compact staged review when one field is proposed (#6521) (ui)
+  - run the money check through the host in a brokered app (#6520) (commerce)
+  - a replacement keeps the required fields a shared-table model inherits (#6518) (core)
+  - content editor saves, db:migrate-uuid on current PostgreSQL, and unrun browser suites (#6510)
+  - open a signed-in page in the launch smoke, and fix Windows databases (#6485) (desktop)
+- @happyvertical/smrt-config@0.80.10
+  - @happyvertical/smrt-scanner@0.80.10
+  - @happyvertical/smrt-types@0.80.10
+
 ## 0.80.9
 
 ### Patch Changes

@@ -14,6 +14,12 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     include: ['src/**/*.test.ts'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts', 'src/**/*.svelte'],
+      exclude: ['**/__tests__/**', '**/*.test.ts', '**/*.d.ts'],
+      excludeAfterRemap: true,
+    },
     testTimeout: 60000,
     hookTimeout: 60000,
     fileParallelism: false,

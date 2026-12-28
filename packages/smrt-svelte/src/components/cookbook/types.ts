@@ -32,7 +32,13 @@ export type CookbookRecipe = Pick<
   Partial<
     Pick<
       RecipeDefinition,
-      'group' | 'section' | 'surfaces' | 'requires' | 'requiresAny' | 'labelKey'
+      | 'group'
+      | 'section'
+      | 'surfaces'
+      | 'options'
+      | 'requires'
+      | 'requiresAny'
+      | 'labelKey'
     >
   >;
 
@@ -124,6 +130,15 @@ export interface CookbookSettingsPanel {
   label: string;
 }
 
+/** A recipe's own panel on one model's record page. */
+export interface CookbookRecordPanel {
+  recipeId: string;
+  /** Qualified name of the model whose record page shows it. */
+  model: string;
+  export: `${string}#${string}`;
+  label: string;
+}
+
 /** The theme as the shell applies it; a brand colour is registered by the component. */
 export interface ResolvedCookbookTheme {
   /** Preset id: a built-in smrt-ui preset, or the brand theme's id. */
@@ -207,6 +222,8 @@ export interface CookbookShell {
   shellWidgets: CookbookShellWidget[];
   routes: CookbookRouteSurface[];
   settingsPanels: CookbookSettingsPanel[];
+  /** Recipe `record-panel` surfaces, drawn by `RecipeScreens`. */
+  recordPanels: CookbookRecordPanel[];
   /** Recipe `widget` surfaces, for `registerRecipeWidgets`. */
   widgets: Array<
     Pick<RecipeDefinition, 'id'> & { surfaces: RecipeWidgetSurface[] }

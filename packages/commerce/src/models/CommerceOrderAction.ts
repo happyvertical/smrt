@@ -14,8 +14,11 @@ export const COMMERCE_ORDER_ACTION_WRITE = Symbol(
 
 type ActionKind =
   | 'market-order-draft'
+  | 'market-order-change'
+  | 'market-order-cancel'
   | 'purchase-order-draft'
   | 'sale-post'
+  | 'sale-reverse'
   | 'purchase-issue'
   | 'purchase-receive'
   | 'fulfillment-ship';

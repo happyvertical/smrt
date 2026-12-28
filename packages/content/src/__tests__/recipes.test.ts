@@ -82,7 +82,7 @@ describe('content recipes (#4409)', () => {
       exposed = new Set(
         Object.values(manifest.objects ?? {})
           .filter((object) => {
-            const api = object.decoratorConfig?.api;
+            const api: unknown = object.decoratorConfig?.api;
             if (api === false) return false;
             if (api === true || api === undefined) return true;
             const include = (api as { include?: string[] }).include;

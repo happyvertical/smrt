@@ -3,7 +3,7 @@
   "description": "smrt: agentic application framework for TypeScript",
   "author": "Will Griffin <willgriffin@gmail.com>",
   "type": "module",
-  "version": "0.80.9",
+  "version": "0.80.14",
   "files": [
     "AGENTS.md",
     "CLAUDE.md"
@@ -45,6 +45,7 @@
     "check:raw-primitives": "node scripts/check-raw-primitives.mjs",
     "check:hardcoded-strings": "node scripts/check-hardcoded-strings.mjs",
     "check:coverage": "node scripts/check-coverage.mjs",
+    "check:coverage-policy": "node scripts/check-coverage-policy.mjs",
     "check:no-smrt-peers": "node scripts/check-no-smrt-peers.mjs",
     "check:direct-model-construction": "node scripts/check-direct-model-construction.mjs",
     "check:package-dag": "node scripts/check-package-dag.mjs",

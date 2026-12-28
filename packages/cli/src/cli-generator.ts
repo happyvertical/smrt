@@ -75,6 +75,7 @@ let _workbenchCommands: Record<string, Command> | null = null;
 let _cookbookCommands: Record<string, Command> | null = null;
 let _kitchenCommands: Record<string, Command> | null = null;
 let _desktopCommands: Record<string, Command> | null = null;
+let _smrterCommands: Record<string, Command> | null = null;
 
 async function getGnodeCommands(): Promise<Record<string, Command>> {
   if (!_gnodeCommands) {
@@ -162,6 +163,14 @@ async function getDesktopCommands(): Promise<Record<string, Command>> {
     _desktopCommands = desktopCommands;
   }
   return _desktopCommands;
+}
+
+async function getSmrterCommands(): Promise<Record<string, Command>> {
+  if (!_smrterCommands) {
+    const { smrterCommands } = await import('./commands/index.js');
+    _smrterCommands = smrterCommands;
+  }
+  return _smrterCommands;
 }
 
 async function getWorkbenchCommands(): Promise<Record<string, Command>> {
@@ -1549,8 +1558,22 @@ export class CLIGenerator {
         (parsed.command && cmd.aliases?.includes(parsed.command)),
     );
 
-    // If not found in utility commands, try lazy-loading object commands
-    if (!command && parsed.command) {
+    // If not found in utility commands, try lazy-loading object commands unless
+    // the command matches a built-in scaffolding command (e.g. an App model
+    // must not intercept `smrt app:create` or `smrt app:ls`).
+    const builtInScaffoldCommands = new Set([
+      'app:create',
+      'app:list-templates',
+      'app:ls',
+      'gnode create',
+      'gnode list-templates',
+      'gnode ls',
+    ]);
+    if (
+      !command &&
+      parsed.command &&
+      !builtInScaffoldCommands.has(parsed.command)
+    ) {
       command = await this.findObjectCommand(parsed.command);
       if (
         command &&
@@ -1639,6 +1662,7 @@ export class CLIGenerator {
       cookbookCommands,
       kitchenCommands,
       desktopCommands,
+      smrterCommands,
     ] = await Promise.all([
       getGnodeCommands(),
       getGenerateCommands(),
@@ -1652,6 +1676,7 @@ export class CLIGenerator {
       getCookbookCommands(),
       getKitchenCommands(),
       getDesktopCommands(),
+      getSmrterCommands(),
     ]);
     const builtInCommands = {
       ...gnodeCommands,
@@ -1666,6 +1691,7 @@ export class CLIGenerator {
       ...cookbookCommands,
       ...kitchenCommands,
       ...desktopCommands,
+      ...smrterCommands,
     };
 
     const builtInMatch = matchLeadingCommand(
@@ -2045,6 +2071,7 @@ export class CLIGenerator {
       cookbookCommands,
       kitchenCommands,
       desktopCommands,
+      smrterCommands,
     ] = await Promise.all([
       getGnodeCommands(),
       getGenerateCommands(),
@@ -2058,6 +2085,7 @@ export class CLIGenerator {
       getCookbookCommands(),
       getKitchenCommands(),
       getDesktopCommands(),
+      getSmrterCommands(),
     ]);
 
     console.log('Project Setup:');
@@ -2090,6 +2118,12 @@ export class CLIGenerator {
     }
     console.log();
 
+    console.log('Introspection (smrter):');
+    for (const command of Object.values(smrterCommands)) {
+      this.showCommandHelp(command);
+    }
+    console.log();
+
     console.log('Workbench:');
     for (const command of Object.values(workbenchCommands)) {
       this.showCommandHelp(command);
@@ -2114,7 +2148,7 @@ export class CLIGenerator {
     }
     console.log();
 
-    console.log('Gnode Commands:');
+    console.log('App Scaffolding:');
     for (const command of Object.values(gnodeCommands)) {
       this.showCommandHelp(command);
     }

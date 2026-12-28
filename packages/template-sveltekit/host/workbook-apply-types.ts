@@ -1,6 +1,7 @@
 import type { OperationContext } from '@happyvertical/smrt-core/operation-surface';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { RequestEvent } from '@sveltejs/kit';
+import type { WorkbookAppRecords } from './workbook-match.js';
 
 type OperationPermission = {
   slug: string;
@@ -10,7 +11,11 @@ type OperationPermission = {
 };
 
 type OperationTarget = { recipeId: string; operation: string };
-export type WorkbookOperation = 'product' | 'location' | 'opening';
+export type WorkbookOperation =
+  | 'product'
+  | 'location'
+  | 'opening'
+  | 'correction';
 
 export interface WorkbookHistoricalSale {
   sourceId: string;
@@ -94,6 +99,11 @@ export interface NativeWorkbookOperations {
   ) => Promise<
     (item: WorkbookCatalogItem) => Promise<WorkbookCatalogIdentity | null>
   >;
+  /** Products, stock locations and balances already in the app. Reads only. */
+  records: (
+    database: DatabaseInterface,
+    tenantId: string,
+  ) => Promise<WorkbookAppRecords>;
   history?: {
     recipeId: string;
     permission: OperationPermission;
@@ -133,6 +143,8 @@ export interface NativeWorkbookOperations {
 export interface WorkbookOperationNeeds {
   opening: boolean;
   history: boolean;
+  /** A new count of stock the app already holds. */
+  correction?: boolean;
 }
 
 export interface WorkbookWriteScope {
@@ -146,6 +158,7 @@ export interface WorkbookWriteScope {
   resolveProduct: (
     item: WorkbookCatalogItem,
   ) => Promise<WorkbookCatalogIdentity | null>;
+  records: () => Promise<WorkbookAppRecords>;
   recordHistory: (input: WorkbookHistoricalSale) => Promise<{
     id: string;
     groupKey: string;
@@ -171,6 +184,10 @@ export interface WorkbookOwner {
     transaction: DatabaseInterface,
     needs: WorkbookOperationNeeds,
   ) => Promise<WorkbookWriteScope>;
+  /** Features an import needs that this app does not have. */
+  missing: (
+    needs: WorkbookOperationNeeds,
+  ) => Promise<{ id: string; label: string }[]>;
 }
 
 export type WorkbookOwnerAccess = (

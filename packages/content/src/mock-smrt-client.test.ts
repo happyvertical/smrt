@@ -421,3 +421,31 @@ describe('mock-smrt-client', () => {
     );
   });
 });
+
+describe('mock client writes of a tenantless record', () => {
+  it('does not echo an unset tenant back to the server', async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return new Response('{}', { status: 200 });
+      }),
+    );
+    const client = createClient('/api/v1');
+    const record = { name: 'Global record', tenantId: null };
+
+    await client.contents.create(record);
+    await client.contents.update('c-1', record);
+    await client.contentContributors.update('p-1', record);
+    await client.contents.update('c-2', { tenantId: 'tenant-1' });
+
+    expect(bodies).toEqual([
+      { name: 'Global record' },
+      { name: 'Global record' },
+      { name: 'Global record' },
+      { tenantId: 'tenant-1' },
+    ]);
+    vi.unstubAllGlobals();
+  });
+});

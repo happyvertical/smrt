@@ -319,7 +319,11 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts`.
+Quantity displays retain the complete finite JavaScript Number precision with
+locale grouping. Threshold predicates use the original quantities.
 
 
 ## Posting dated receipts and corrections
@@ -362,6 +366,12 @@ sibling writes their own retry protection when needed. A failed posting during
 the write phase causes the enclosing transaction to roll back even if the
 callback catches the error.
 
+A product with stock counting turned off in Products
+(`Product.stockCounted = false`: labour, a service, a fee) is refused by a
+receipt, correction, issue or reservation with `StockNotCountedError`, and
+nothing is written. A fulfillment of a reservation accepted earlier still goes
+through. Turn counting on for the product to keep stock for it.
+
 Before enabling these commands, apply the normal smrt package migration to
 install `inventory_stock_operation_receipts` and verify schema parity. The
 movement and receipt are written in the same transaction as the stock level.
@@ -378,16 +388,25 @@ location name is ambiguous, or `not_found`. The lookup requires
 `stock_levels.read`, `skus.read` and `inventory_locations.read`. It is separate
 from `INVENTORY_STOCK_OPERATIONS`, so it does not change an approved recipe's
 authority. The package stores no unit; the host supplies the approved unit.
+When the reader supplies `isStockCounted` (use `stockCountedReader`), a product
+whose stock is not counted answers `not_counted` and no quantity.
 
 ## Composing the stock recipe
 
 The `inventory.stock` recipe offers `@happyvertical/smrt-inventory:stock` v1.
 It maps `receive`, `correct`, `issue`, `reserve`, and `fulfill` to the shipped
 `postReceipt`, `postCorrection`, `postIssue`, `postReservation`, and
-`postFulfillment` operations. `inventoryStockRecipeSurface({ resolveActorProfileId })`
-mounts them with individual `inventory.stock.*` permissions. The host resolves
-a trusted Profile ID for the authenticated principal and active tenant. The
-command schemas take canonical package IDs and accept business source
+`postFulfillment` operations. `inventoryStockRecipeSurface(host)` mounts them
+with individual `inventory.stock.*` permissions. It is a core
+`RecipeSurfaceFactory`: `StockRecipe` names it in `static operationSurface`, so
+a host finds it in the manifest and calls it with its own
+`RecipeSurfaceFactoryHost`. The host's
+`resolveActorProfileId(context, database)` resolves a trusted Profile ID for
+the authenticated principal and active tenant. A caller the host has no
+Profile for (a `null` or blank answer) is refused and nothing is written. A
+host that keeps its own record of who ran each operation sets
+`allowUnattributed: true`; then such a movement is written with no
+`actorProfileId`. The command schemas take canonical package IDs and accept business source
 attribution, effective time, reason, and note.
 
 `postIssue` deducts available stock immediately. `postReservation` holds
@@ -400,8 +419,8 @@ the committed movement. Use dedicated locations for legacy pooled allocations
 if both workflows are installed. A mounted correction can target available,
 work-in-progress, quality hold, and damaged stock.
 
-When composing with another recipe, pass `requireTransaction: true` and return
-the SDK transaction handle from the host's `database()`. The Inventory
+When composing with another recipe, set `requireTransaction: true` on the host
+and return the SDK transaction handle from the host's `database()`. The Inventory
 operation joins that connection through a savepoint. Let a failing participant
 abort the outer business transaction. Standalone mounts can use the root
 database and each command starts its own transaction. The existing operation

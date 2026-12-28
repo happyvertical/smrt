@@ -2483,7 +2483,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.form.smrt_wordmark',
       locale: 'en',
-      template: 's-m-r-t',
+      template: 'smrt',
     },
     {
       key: 'ui.form.speak_all_fields',
@@ -6821,34 +6821,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.webmcp_ui.execute_data_surface_control',
       locale: 'en',
       template:
-        'Execute a bounded visible-state command on a mounted SMRT data surface.',
+        'Execute a bounded visible-state command on a mounted smrt data surface.',
     },
     {
       key: 'ui.webmcp_ui.execute_form_control',
       locale: 'en',
       template:
-        'Execute an allowed command on a mounted SMRT form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
+        'Execute an allowed command on a mounted smrt form control. Agent mutations are consent-gated. An agent never moves keyboard focus: `focus` scrolls the control into view and highlights it.',
     },
     {
       key: 'ui.webmcp_ui.inspect_data_surface',
       locale: 'en',
-      template: 'Inspect one currently mounted SMRT data surface.',
+      template: 'Inspect one currently mounted smrt data surface.',
     },
     {
       key: 'ui.webmcp_ui.inspect_form_control',
       locale: 'en',
-      template: 'Inspect one currently mounted SMRT form control.',
+      template: 'Inspect one currently mounted smrt form control.',
     },
     {
       key: 'ui.webmcp_ui.list_data_surfaces',
       locale: 'en',
       template:
-        'List the data surfaces currently mounted in this SMRT Provider.',
+        'List the data surfaces currently mounted in this smrt Provider.',
     },
     {
       key: 'ui.webmcp_ui.list_form_controls',
       locale: 'en',
-      template: 'List the controls currently mounted in SMRT forms.',
+      template: 'List the controls currently mounted in smrt forms.',
     },
     {
       key: 'ui.workspace_account_menu.current_tenant',
@@ -9411,7 +9411,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.form.smrt_wordmark',
       locale: 'es',
-      template: 's-m-r-t',
+      template: 'smrt',
     },
     {
       key: 'ui.form.speak_all_fields',
@@ -13781,36 +13781,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.webmcp_ui.execute_data_surface_control',
       locale: 'es',
       template:
-        'Ejecuta un comando acotado sobre el estado visible de una superficie de datos de SMRT montada.',
+        'Ejecuta un comando acotado sobre el estado visible de una superficie de datos de smrt montada.',
     },
     {
       key: 'ui.webmcp_ui.execute_form_control',
       locale: 'es',
       template:
-        'Ejecuta un comando permitido en un control de formulario de SMRT montado. Los cambios del agente requieren consentimiento. El agente nunca mueve el foco del teclado: `focus` desplaza la vista hasta el control y lo resalta.',
+        'Ejecuta un comando permitido en un control de formulario de smrt montado. Los cambios del agente requieren consentimiento. El agente nunca mueve el foco del teclado: `focus` desplaza la vista hasta el control y lo resalta.',
     },
     {
       key: 'ui.webmcp_ui.inspect_data_surface',
       locale: 'es',
-      template: 'Inspecciona una superficie de datos de SMRT que esté montada.',
+      template: 'Inspecciona una superficie de datos de smrt que esté montada.',
     },
     {
       key: 'ui.webmcp_ui.inspect_form_control',
       locale: 'es',
       template:
-        'Inspecciona un control de formulario de SMRT que esté montado.',
+        'Inspecciona un control de formulario de smrt que esté montado.',
     },
     {
       key: 'ui.webmcp_ui.list_data_surfaces',
       locale: 'es',
       template:
-        'Lista las superficies de datos montadas actualmente en este Provider de SMRT.',
+        'Lista las superficies de datos montadas actualmente en este Provider de smrt.',
     },
     {
       key: 'ui.webmcp_ui.list_form_controls',
       locale: 'es',
       template:
-        'Lista los controles montados actualmente en los formularios de SMRT.',
+        'Lista los controles montados actualmente en los formularios de smrt.',
     },
     {
       key: 'ui.workspace_account_menu.current_tenant',

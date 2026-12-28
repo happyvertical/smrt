@@ -85,6 +85,7 @@ describe('relayRegistrationKey', () => {
   it('comes from phone access while it is off, without the private key', async () => {
     const options = {
       directory: await folder(),
+      port: 0,
       handler: () => {},
       relay: { url: 'wss://relay.example/' },
     };

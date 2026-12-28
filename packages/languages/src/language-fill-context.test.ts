@@ -1,6 +1,6 @@
 import { clearCache, setConfig } from '@happyvertical/smrt-config';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import { type SmrtJob, SmrtJobCollection } from '@happyvertical/smrt-jobs';
 import {
   resetTenancy,
   setupTestTenancy,
@@ -154,7 +154,7 @@ for (const dialect of ['sqlite', 'duckdb', 'pglite'] as const) {
           const persisted: ReturnType<typeof current>[] = [];
           const spy = vi
             .spyOn(SmrtJobCollection.prototype, 'enqueueJob')
-            .mockImplementation(function (...args) {
+            .mockImplementation(function (this: SmrtJobCollection, ...args) {
               persisted.push(current());
               return enqueue.apply(this, args);
             });
@@ -321,7 +321,7 @@ for (const dialect of ['sqlite', 'duckdb', 'pglite'] as const) {
               method: 'execute',
               args: { scope: app },
             };
-            const rows = [];
+            const rows: SmrtJob[] = [];
             for (const change of [
               { queue: 'other' },
               { objectType: 'LanguageOverride' },

@@ -24,7 +24,12 @@ For the full convention, see [docs/ui-surfaces.md](../../docs/ui-surfaces.md).
 
 ## Package-Owned Playground Modules
 
-Packages opt in by defining `src/svelte/playground.ts`.
+In the smrt workspace, packages opt in by defining `src/svelte/playground.ts`.
+Consumer apps discover installed direct dependencies with an explicit
+`./playground` runtime export, including packages under other scopes and
+unscoped packages. Vite and `smrt playground list` resolve that export from
+the consumer using their respective runtime conditions. Apps can also supply
+their own entries in `src/playground.ts`.
 
 That module should:
 

@@ -314,7 +314,7 @@ replay, parent revision refresh and compatibility requirements.
 | `VendorStatus` | `active`, `inactive`, `suspended` |
 | `InvoiceStatus` | `draft`, `sent`, `viewed`, `partial`, `paid`, `overdue`, `cancelled`, `written_off` |
 | `PaymentMethod` | `cash`, `check`, `credit_card`, `bank_transfer`, `e_transfer`, `crypto`, `other` |
-| `PaymentStatus` | `pending`, `completed`, `failed`, `refunded`, `cancelled` |
+| `PaymentStatus` | `pending`, `completed`, `failed`, `refunded`, `cancelled`, `reversed` |
 | `FulfillmentStatus` | `pending`, `processing`, `shipped`, `delivered`, `cancelled` |
 | `FulfillmentType` | `shipment`, `delivery`, `pickup`, `digital`, `service` |
 
@@ -486,6 +486,31 @@ const evaluator = await SpendingPolicyEvaluator.create({
   whose schedule has exactly that period. `billingPeriodFor(payer, at)` returns
   a payer's current period; `billingPeriodContaining()`,
   `lastEndedBillingPeriod()`, and `prorateMinorUnits()` are exported.
+- **Finding missed flat-plan periods (#3123).** A daily close can miss older
+  periods during downtime. A trusted host can scan one payer and currency
+  with `billing.system(() => billing.findUnbilledFlatPlanPeriods({
+  payerTenantId, from, now }))`. Use the earliest instant you want to
+  check as `from`. The scan starts with the period containing it and only
+  includes periods that have ended by `now`. It uses current billing
+  relationships, plan terms and cycle settings, including transition stubs.
+  Results are oldest first and include periods where an uncovered flat-plan
+  window rounds to a positive amount. Currency defaults to the seller's
+  book currency.
+- **Paging and recovery.** Follow `nextCursor` with the same inputs
+  (including a fixed `now`) until it is `null`, even when a page has no
+  findings. The defaults are 12 periods and 200 subscription candidates per
+  call. The caps for `periodLimit` and `candidateLimit` are 60 and 500.
+  Discovery reads live data and creates no claims, invoices or provider
+  requests. A `recoverable` period has no close yet. `busy` indicates an
+  active lease, `retryable` an unfinished close with no active lease, and
+  `terminal` an already completed or carried-forward close with uncovered
+  time. Only the collecting stage can claim new time.
+  After reviewing the findings and confirming the payer has a billing
+  account, use `closePeriod({ periodStart, periodEnd })` explicitly in
+  oldest-first order for recovery. A terminal finding needs operator review.
+  An explicit close covers the period across the seller's eligible payers
+  and can process late approved usage or carry-forward credits as well as
+  flat plans.
 - **Proration.** A flat plan is priced `price × billed time / cycle length`,
   in integer minor units rounded half up (exact integer arithmetic; the
   cycle is the period's own month, so February prorates over 28 or 29 days).
@@ -1068,4 +1093,9 @@ description as its fallback.
 
 ### Localization regression checks
 
-Run `pnpm --filter @happyvertical/smrt-commerce exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Inherited tax-source hints and stock preview feedback react to locale changes; caller codes, intent/reason/request values and returned errors stay literal. Offer expiry and payment due dates have distinct Spanish captions.
+The package test command includes the mounted en/es/en regression checks. To
+run them on their own, use
+`pnpm --filter @happyvertical/smrt-commerce exec vitest run --config vitest.localization.config.ts`.
+Inherited tax-source hints and stock preview feedback react to locale changes.
+Caller codes, intent/reason/request values and returned errors stay literal.
+Offer expiry and payment due dates have distinct Spanish captions.

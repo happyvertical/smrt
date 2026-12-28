@@ -2557,10 +2557,12 @@ export class ObjectRegistry {
 
         const packages = builtins.fs
           .readdirSync(scopeDir)
-          .filter((name) =>
-            packagePrefixes.some((prefix) =>
-              `@happyvertical/${name}`.startsWith(prefix),
-            ),
+          .filter(
+            (name) =>
+              name === 'smrter' ||
+              packagePrefixes.some((prefix) =>
+                `@happyvertical/${name}`.startsWith(prefix),
+              ),
           );
 
         const seenPackages = new Set<string>();

@@ -1,6 +1,7 @@
 // The host's handle on one app runtime thread.
 
 import { MessageChannel, type MessagePort, Worker } from 'node:worker_threads';
+import { windowsCustodyEnvironment } from '@happyvertical/smrt-app-runtime/windows-storage';
 import type { AppLimits } from './app-limits.ts';
 import {
   type Broker,
@@ -9,6 +10,7 @@ import {
   forWorker,
   type WorkerDatabaseConfig,
 } from './db/index.ts';
+import { useWindowsBuiltinSqlite } from './db/sqlite-storage.ts';
 import type { AppDefinition, Migration } from './definition.ts';
 import {
   CapacityError,
@@ -32,6 +34,7 @@ import {
   requirePrincipal,
   tenantFor,
 } from './principal.ts';
+import { recipeCatalogFor } from './recipe-catalog.ts';
 import {
   BOOT_OP,
   type BootInfo,
@@ -114,10 +117,14 @@ export const WORKER_ENV_ALLOW: readonly string[] = [
 /** `source` reduced to what an app worker thread may see (see {@link WORKER_ENV_ALLOW}). */
 export function workerEnv(
   source: NodeJS.ProcessEnv = process.env,
+  platform: string = process.platform,
+  arch: string = process.arch,
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(source))
     if (v !== undefined && WORKER_ENV_ALLOW.includes(k)) out[k] = v;
+  if (useWindowsBuiltinSqlite(platform, arch))
+    Object.assign(out, windowsCustodyEnvironment(source));
   return out;
 }
 
@@ -387,6 +394,9 @@ export class AppWorker {
         workerData: {
           appWorker: true,
           ...data,
+          // The package recipes this definition has on, read on this thread
+          // from their manifests: the worker imports those packages alone.
+          recipes: recipeCatalogFor(init.def.recipes),
           tenantId: this.tenantId,
           // Boot runs as the engine itself, handed in at thread start.
           bootPrincipal,

@@ -136,6 +136,9 @@
       "@happyvertical/smrt-app-runtime/vault-recovery": [
         "./packages/app-runtime/src/vault-recovery.ts"
       ],
+      "@happyvertical/smrt-app-runtime/windows-storage": [
+        "./packages/app-runtime/src/windows-storage.ts"
+      ],
       "@happyvertical/smrt-app-shell": [
         "./packages/app-shell/src/lib/objects/index.ts"
       ],
@@ -1845,6 +1848,21 @@
       ],
       "@happyvertical/smrt-workflows/i18n/catalogs": [
         "./packages/workflows/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrter": [
+        "./packages/smrter/src/index.ts"
+      ],
+      "@happyvertical/smrter/i18n/catalog": [
+        "./packages/smrter/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrter/i18n/catalogs": [
+        "./packages/smrter/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrter/server": [
+        "./packages/smrter/src/server.ts"
+      ],
+      "@happyvertical/smrter/svelte": [
+        "./packages/smrter/src/svelte/index.ts"
       ]
     }
   }

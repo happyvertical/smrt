@@ -25,7 +25,8 @@ external effect (filesystem, pnpm, Node download, measurement, environment) is
 a seam so tests run offline with a fake installer (`testing/run-fixtures.ts`).
 Errors are `BundleError` with the one closed exit-code table in `errors.ts`
 (`bundleExitCode`); messages are fixed text and never carry a path, package
-name or child output. The report (`report.ts`) is closed and canonical with no
+name or child output. A missing declared native addon reports the supported
+target triple and validated install names in structured subjects. The report (`report.ts`) is closed and canonical with no
 timestamps; keep `smrt desktop bundle`, the README bundler section and the
 `B1`-`B14` threat table in step: a test checks that every closing-test title
 exists. The feature catalog is in `product-config.ts`; a package a compiled
@@ -118,7 +119,8 @@ phone access itself (the bundler hands it `smrt-desktop.json` `relay`); the
 library is for it and for other hosts. See README "Phone access".
 
 From this directory, run `npm run build`, `npm run typecheck`, and
-`smrt test src`.
+`smrt test src`. Typecheck includes a strict no-emit project for the TypeScript
+suites. Its ES2024 library describes the Node 26 APIs used by test fixtures.
 
 The host channel (`src/host`, Node-only `./host` entry; `wrapper/src/host.rs`,
 `idle_sleep.rs`, `folder_picker.rs`) runs over the sidecar's stdin and stdout
