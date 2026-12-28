@@ -11,27 +11,34 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { InferenceConfig } from '../inference/config.ts';
 import { validateInferenceConfig } from '../inference/config.ts';
 import type { KitchenEndpoint } from '../kitchen/client.ts';
 import { parseKitchenConfig } from '../kitchen/client.ts';
+
+// The calling server may inline this module into a chunk outside the package.
+const appRootUrl = new URL(
+  './app/',
+  pathToFileURL(
+    createRequire(import.meta.url).resolve(
+      '@happyvertical/smrt-planner/package.json',
+    ),
+  ),
+);
 
 /**
  * Absolute path of the root-built prerendered planner app inside this package.
  * Node only; kept out of `./core` so that entry stays free of Node built-ins.
  * Serve it at `/`, or use `materializeApp` for a supported subpath artifact.
  */
-export const appDir: string = fileURLToPath(
-  new URL('../../app/', import.meta.url),
-);
+export const appDir: string = fileURLToPath(appRootUrl);
 
 /** Absolute path of one packaged app file, e.g. `appFile('index.html')`. */
 export function appFile(relativePath: string): string {
-  return fileURLToPath(
-    new URL(relativePath, new URL('../../app/', import.meta.url)),
-  );
+  return fileURLToPath(new URL(relativePath, appRootUrl));
 }
 
 export interface PlannerAppConfig {

@@ -800,18 +800,57 @@ async function collectFlatPlans(
   schedules: PayerSchedules,
 ): Promise<Candidate[]> {
   const subscriptions = await listAll(runtime.pageSize, (limit, offset) =>
-    runtime.subscriptions.list({
-      where: {
-        // A subscription canceled during the period still owes that period.
-        status: ['active', 'past_due', 'unpaid', 'canceled'],
-        subscriberKind: 'tenant',
-        'startedAt <': bound.toISOString(),
-      },
-      orderBy: 'id ASC',
-      limit,
-      offset,
-    }),
+    listFlatSubscriptions(runtime, bound, limit, { offset }),
   );
+  const plans = await loadFlatPlans(runtime, subscriptions);
+  const candidates: Candidate[] = [];
+  for (const subscription of subscriptions) {
+    const eligible = await resolveFlatPlan(
+      runtime,
+      subscription,
+      plans.get(String(subscription.planId)),
+    );
+    if (!eligible) continue;
+    const schedule = await schedules.get(eligible.payerTenantId);
+    if (!schedule.period || !schedule.billsFlatPlans) continue;
+    const candidate = flatPlanCandidate(
+      eligible,
+      schedule.period,
+      schedule.prorate,
+    );
+    if (candidate) candidates.push(candidate);
+  }
+  return candidates;
+}
+
+/** One ordered page of possible flat subscriptions for close or discovery. */
+export function listFlatSubscriptions(
+  runtime: BillingRuntime,
+  bound: Date,
+  limit: number,
+  position: { offset?: number; afterId?: string; payerTenantId?: string },
+): Promise<TenantSubscription[]> {
+  return runtime.subscriptions.list({
+    where: {
+      // A subscription canceled during the period still owes that period.
+      status: ['active', 'past_due', 'unpaid', 'canceled'],
+      subscriberKind: 'tenant',
+      'startedAt <': bound.toISOString(),
+      ...(position.afterId ? { 'id >': position.afterId } : {}),
+      ...(position.payerTenantId && runtime.kind === 'reseller'
+        ? { tenantId: position.payerTenantId }
+        : {}),
+    },
+    orderBy: 'id ASC',
+    limit,
+    offset: position.offset,
+  });
+}
+
+export async function loadFlatPlans(
+  runtime: BillingRuntime,
+  subscriptions: TenantSubscription[],
+): Promise<Map<string, SubscriptionPlan>> {
   const planIds = [
     ...new Set(subscriptions.map((row) => String(row.planId))),
   ].filter(Boolean);
@@ -822,68 +861,91 @@ async function collectFlatPlans(
     });
     for (const row of rows) plans.set(String(row.id), row);
   }
+  return plans;
+}
 
-  const candidates: Candidate[] = [];
-  for (const subscription of subscriptions) {
-    const plan = plans.get(String(subscription.planId));
-    if (!subscription.id || !plan || !isFlatPlan(subscription, plan)) continue;
-    const planSeller = tenantKey(plan.tenantId);
-    const subscriber = tenantKey(subscription.tenantId);
-    let payer: string;
-    if (runtime.kind === 'provider') {
-      if (planSeller && planSeller !== runtime.sellerTenantId) continue;
-      const relationship =
-        await runtime.billingRelationships.getRelationship(subscriber);
-      payer = relationship ? relationship.billingOwnerTenantId : subscriber;
-    } else {
-      if (planSeller !== runtime.sellerTenantId) continue;
-      const relationship =
-        await runtime.billingRelationships.getRelationship(subscriber);
-      if (relationship?.resellerTenantId !== runtime.sellerTenantId) continue;
-      payer = subscriber;
-    }
-    payer = tenantKey(payer);
-    if (!payer || payer === runtime.sellerTenantId) continue;
-    const schedule = await schedules.get(payer);
-    if (!schedule.period || !schedule.billsFlatPlans) continue;
-    const window = flatWindow(subscription, schedule.period, schedule.prorate);
-    if (!window) continue;
-    let planAmount = 0;
-    let validationError: string | undefined;
-    try {
-      planAmount = subscriptionAmount(subscription, plan);
-    } catch (error) {
-      validationError = `Subscription ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`;
-    }
-    if (!validationError && planAmount <= 0) continue;
-    const forTenant = payer !== subscriber ? ` for tenant ${subscriber}` : '';
-    candidates.push({
-      validationError,
-      sourceType: 'subscription_period',
-      // Assigned when claimed: the claim's number for its subscription.
-      sourceId: '',
-      payerTenantId: payer,
-      currency: normalizeCurrency(plan.currency),
-      lineKey: flatLineKey(String(subscription.id)),
-      lineDescription: '',
-      amount: 0,
-      quantity: 1,
-      discountable: true,
-      periodStart: window.start,
-      periodEnd: window.end,
-      flat: {
-        subscriptionId: String(subscription.id),
-        planAmount,
-        label: `${plan.name || plan.planKey}${forTenant}`,
-        windowStart: window.start,
-        windowEnd: window.end,
-        cycleMs:
-          schedule.period.cycleEnd.getTime() -
-          schedule.period.cycleStart.getTime(),
-      },
-    });
+interface FlatPlan {
+  subscription: TenantSubscription;
+  plan: SubscriptionPlan;
+  subscriberTenantId: string;
+  payerTenantId: string;
+}
+
+/** Apply the seller and current billing relationship before choosing a window. */
+export async function resolveFlatPlan(
+  runtime: BillingRuntime,
+  subscription: TenantSubscription,
+  plan: SubscriptionPlan | undefined,
+): Promise<FlatPlan | null> {
+  if (!subscription.id || !plan || !isFlatPlan(subscription, plan)) return null;
+  const planSeller = tenantKey(plan.tenantId);
+  const subscriber = tenantKey(subscription.tenantId);
+  const sellerCanBill =
+    planSeller === runtime.sellerTenantId ||
+    (runtime.kind === 'provider' && !planSeller);
+  if (!sellerCanBill) return null;
+  const relationship =
+    await runtime.billingRelationships.getRelationship(subscriber);
+  let payer: string;
+  if (runtime.kind === 'provider') {
+    payer = relationship ? relationship.billingOwnerTenantId : subscriber;
+  } else {
+    if (relationship?.resellerTenantId !== runtime.sellerTenantId) return null;
+    payer = subscriber;
   }
-  return candidates;
+  payer = tenantKey(payer);
+  if (!payer || payer === runtime.sellerTenantId) return null;
+  return {
+    subscription,
+    plan,
+    subscriberTenantId: subscriber,
+    payerTenantId: payer,
+  };
+}
+
+export function flatPlanCandidate(
+  eligible: FlatPlan,
+  period: ScheduledBillingPeriod,
+  prorate: boolean,
+): (Candidate & { flat: FlatWindow }) | null {
+  const { subscription, plan, subscriberTenantId, payerTenantId } = eligible;
+  const window = flatWindow(subscription, period, prorate);
+  if (!window) return null;
+  let planAmount = 0;
+  let validationError: string | undefined;
+  try {
+    planAmount = subscriptionAmount(subscription, plan);
+  } catch (error) {
+    validationError = `Subscription ${subscription.id}: ${error instanceof Error ? error.message : String(error)}`;
+  }
+  if (!validationError && planAmount <= 0) return null;
+  const forTenant =
+    payerTenantId !== subscriberTenantId
+      ? ` for tenant ${subscriberTenantId}`
+      : '';
+  return {
+    validationError,
+    sourceType: 'subscription_period',
+    // Assigned when claimed: the claim's number for its subscription.
+    sourceId: '',
+    payerTenantId,
+    currency: normalizeCurrency(plan.currency),
+    lineKey: flatLineKey(String(subscription.id)),
+    lineDescription: '',
+    amount: 0,
+    quantity: 1,
+    discountable: true,
+    periodStart: window.start,
+    periodEnd: window.end,
+    flat: {
+      subscriptionId: String(subscription.id),
+      planAmount,
+      label: `${plan.name || plan.planKey}${forTenant}`,
+      windowStart: window.start,
+      windowEnd: window.end,
+      cycleMs: period.cycleEnd.getTime() - period.cycleStart.getTime(),
+    },
+  };
 }
 
 /** Resolve the subscriber's charge without treating a suggested amount as consent. */
@@ -963,7 +1025,7 @@ function flatLineKey(subscriptionId: string): string {
  * end), by subscription id. The read is bounded by those windows, not by
  * billing history.
  */
-async function loadFlatClaims(
+export async function loadFlatClaims(
   runtime: BillingRuntime,
   flats: FlatWindow[],
 ): Promise<Map<string, BillingLineSource[]>> {
@@ -1032,6 +1094,17 @@ function uncovered(
   return gaps.filter(([from, to]) => to > from);
 }
 
+/** The first uncovered gap that rounds to a positive charge. */
+export function firstBillableFlatGap(
+  flat: FlatWindow,
+  claims: BillingLineSource[],
+): { from: number; to: number; amount: number } | undefined {
+  for (const [from, to] of uncovered(flat, claims)) {
+    const amount = prorateMinorUnits(flat.planAmount, to - from, flat.cycleMs);
+    if (amount > 0) return { from, to, amount };
+  }
+}
+
 /** The subscription's highest claim sequence number (0 before its first). */
 async function lastFlatSequence(
   runtime: BillingRuntime,
@@ -1078,13 +1151,7 @@ async function claimFlatWindow(
     const sequence = (await lastFlatSequence(runtime, flat.subscriptionId)) + 1;
     const claims =
       (await loadFlatClaims(runtime, [flat])).get(flat.subscriptionId) ?? [];
-    const gap = uncovered(flat, claims)
-      .map(([from, to]) => ({
-        from,
-        to,
-        amount: prorateMinorUnits(flat.planAmount, to - from, flat.cycleMs),
-      }))
-      .find((part) => part.amount > 0);
+    const gap = firstBillableFlatGap(flat, claims);
     if (!gap) return;
     const billedStart = new Date(gap.from);
     const billedEnd = new Date(gap.to);

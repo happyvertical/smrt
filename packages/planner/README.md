@@ -211,7 +211,11 @@ The commands are
 so consume them through Vite or another Svelte-compiling bundler. A plain Node
 server uses `@happyvertical/smrt-planner/core` instead (command schemas, the assistant prompt,
 reply validation, the library catalog) and can serve the prebuilt app from
-`@happyvertical/smrt-planner/app`; see `docs/inference-host.md`.
+`@happyvertical/smrt-planner/app`; see `docs/inference-host.md`. The Node helper
+resolves its app assets from the package manifest, including when an SSR build
+inlines the helper. Deploy the matching Planner package with its `app/` assets
+alongside the server, or use `materializeApp` at build time for a static subpath
+deployment.
 
 ## How the catalog is generated
 

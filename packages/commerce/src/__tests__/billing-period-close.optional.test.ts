@@ -498,6 +498,94 @@ describePostgres('smrt#3060 billing-period close on PostgreSQL', () => {
     expect(world.stripe.invoices.size).toBe(4);
   });
 
+  it('finds missed flat-plan periods and observes a concurrent close lease (#3123)', async () => {
+    const { world, peer } = await twoWorkers();
+    const from = at('2030-03-05');
+    const now = at('2030-05-06');
+    const site = await updateSubscription(world, SITE, { startedAt: from });
+    const solo = await updateSubscription(world, SOLO, { startedAt: from });
+    const scanPayer = String(site.id) > String(solo.id) ? NETWORK : SOLO;
+    const find = (payerTenantId = SOLO) =>
+      peer.system(() =>
+        peer.findUnbilledFlatPlanPeriods({ payerTenantId, from, now }),
+      );
+    const pagedInput = {
+      payerTenantId: scanPayer,
+      from,
+      now,
+      candidateLimit: 1,
+    };
+    const firstPage = await peer.system(() =>
+      peer.findUnbilledFlatPlanPeriods(pagedInput),
+    );
+    expect(firstPage.periods).toEqual([]);
+    expect(firstPage.nextCursor?.afterSubscriptionId).toEqual(
+      expect.any(String),
+    );
+    // The next candidate page uses a keyset comparison on native UUID ids.
+    const nextPage = await peer.system(() =>
+      peer.findUnbilledFlatPlanPeriods({
+        ...pagedInput,
+        cursor: firstPage.nextCursor ?? undefined,
+      }),
+    );
+    expect(nextPage.nextCursor).toBeTruthy();
+
+    await parkNetwork(world);
+    await withSystemContext(() =>
+      world.provider.upsertAccount({
+        payerTenantId: SOLO,
+        name: 'Solo LLC',
+        billingAnchorAt: from,
+      }),
+    );
+    const before = await find();
+    const periods = [
+      { periodStart: from, periodEnd: at('2030-04-05') },
+      { periodStart: at('2030-04-05'), periodEnd: at('2030-05-05') },
+    ];
+    expect(before.periods).toEqual(
+      periods.map((period) => ({ ...period, state: 'recoverable' })),
+    );
+    const hold = holdFlatClaim(world.provider, `subscription|${solo.id}`);
+    const active = world.provider.closePeriod({ ...periods[0], now });
+    try {
+      await hold.reached;
+      const requests = world.stripe.requests.length;
+      expect((await find()).periods).toEqual([
+        {
+          ...periods[0],
+          state: 'busy',
+          closeId: expect.any(String),
+          closeStatus: 'collecting',
+        },
+        { ...periods[1], state: 'recoverable' },
+      ]);
+      expect(await claimedWindows(world, String(solo.id))).toEqual([]);
+      expect(world.stripe.requests).toHaveLength(requests);
+    } finally {
+      hold.release();
+      hold.restore();
+      await active;
+    }
+    expect((await find()).periods).toEqual([
+      { ...periods[1], state: 'recoverable' },
+    ]);
+    for (const period of periods) {
+      await peer.closePeriod({ ...period, now });
+      await world.provider.closePeriod({ ...period, now });
+    }
+    expect((await find()).periods).toEqual([]);
+    expect(await claimedWindows(world, String(solo.id))).toEqual([
+      ['2030-03-05T00:00:00.000Z', '2030-04-05T00:00:00.000Z', 2500],
+      ['2030-04-05T00:00:00.000Z', '2030-05-05T00:00:00.000Z', 2500],
+    ]);
+    expect(
+      (await invoicesOf(world, SOLO, peer)).map((invoice) => invoice.subtotal),
+    ).toEqual([2500, 2500]);
+    expect(world.stripe.invoices.size).toBe(2);
+  });
+
   it('serializes flat-plan claims across connections when a schedule changes mid-close (#3116)', async () => {
     const { world, peer } = await twoWorkers();
     await parkNetwork(world);

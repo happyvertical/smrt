@@ -24,6 +24,12 @@ export {
   prorateMinorUnits,
   type ScheduledBillingPeriod,
 } from './cycles.js';
+export type {
+  FindUnbilledFlatPlanPeriodsInput,
+  UnbilledFlatPlanCursor,
+  UnbilledFlatPlanPeriod,
+  UnbilledFlatPlanPeriodsResult,
+} from './flat-plan-discovery.js';
 export {
   type CreateInvoicePaymentInput,
   INVOICE_PAYMENT_PURPOSE,
