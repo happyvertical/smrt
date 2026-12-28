@@ -113,6 +113,9 @@ needs its own `minLength`.
   `products.read`, `skus.read`, `inventorylocations.read` and `stocklevels.read`
   for that. Without one of them the page asks to review the stock settings, and
   the import cannot be saved.
+  An application made with 0.80.13 or earlier also needs the `records` function under
+  `workbook` in its own `src/lib/server/native-recipes.ts`. Copy it from the
+  current stock template; the check fails without it.
 - An application on the cookbook template host: `/mcp` answers 403 `not_allowed`
   to a signed-in person who does not have the `owner` role in the workspace they
   use, such as a member. Give those people the application itself, or the
