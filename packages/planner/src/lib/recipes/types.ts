@@ -269,6 +269,12 @@ export type RecipeSurface =
     }
   | { kind: 'route'; path: string; export: RecipeExportRef; label: string }
   | { kind: 'settings-panel'; export: RecipeExportRef; label: string }
+  | {
+      kind: 'record-panel';
+      model: string;
+      export: RecipeExportRef;
+      label: string;
+    }
   | { kind: 'playground'; export: RecipeExportRef; label?: string }
   | RecipeWidgetSurface;
 

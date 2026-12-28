@@ -13,6 +13,11 @@ import { InvoiceCollection } from '../collections/InvoiceCollection.js';
 import { InvoiceLineItemCollection } from '../collections/InvoiceLineItemCollection.js';
 import { PaymentAllocationCollection } from '../collections/PaymentAllocationCollection.js';
 import { PaymentCollection } from '../collections/PaymentCollection.js';
+import { setDocumentLines } from '../document-lines.js';
+import {
+  recordInvoicePayment,
+  recordInvoiceSent,
+} from '../invoice-payments.js';
 import { CommerceOrderActionCollection } from '../models/CommerceOrderAction.js';
 import { openOrderCodeReason } from '../order-stock-binding.js';
 import type {
@@ -552,6 +557,43 @@ describe('Correcting market sales', () => {
       expect(effects).toHaveLength(moved);
     }
     expect(effects.map(({ action }) => action)).toEqual(['issue', 'receive']);
+  });
+
+  it('holds a sale for a payment taken on its invoice, even once that invoice is cancelled', async () => {
+    const buyer = await customer();
+    const contractId = await draft(await product('Bread'), buyer);
+    const invoices = await InvoiceCollection.create({ db });
+    const { id } = await invoices.create({
+      contractId,
+      customerId: buyer,
+      invoiceNumber: 'INV-1',
+      currency: 'CAD',
+    });
+    const invoiceId = String(id);
+    await setDocumentLines(db, V2_TENANT, {
+      document: 'invoice',
+      documentId: invoiceId,
+      lines: [{ description: 'Bread', quantity: 2, unitPrice: 300 }],
+    });
+    await recordInvoiceSent(db, V2_TENANT, invoiceId);
+    const { paymentId } = await recordInvoicePayment(db, V2_TENANT, {
+      invoiceId,
+      operationId: 'deposit',
+      amountMinor: 100,
+    });
+    const cancel = () => invoke('cancelDraftOrder', { contractId });
+    await expect(cancel()).rejects.toMatchObject({
+      message: expect.stringContaining('has an invoice'),
+    });
+    const invoice = await invoices.get({ id: invoiceId }, { cache: false });
+    if (!invoice) throw new Error('Missing invoice');
+    await invoice.cancelWithRevenueReversal({ bookCurrency: 'CAD' });
+    await expect(cancel()).rejects.toMatchObject({
+      message: expect.stringContaining('has a payment'),
+    });
+    await reversePayment(paymentId);
+    await cancel();
+    expect((await order(contractId))?.status).toBe(ContractStatus.CANCELLED);
   });
 
   it('leaves an undone sale alone when a payment on its cancelled invoice is reversed', async () => {

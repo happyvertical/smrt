@@ -46,6 +46,7 @@ export type MoneyValidationCode =
   | 'TAX_CODE_SCOPE'
   | 'UNSAFE_MONEY'
   | 'FROZEN_DOCUMENT'
+  | 'DOCUMENT_CHANGED'
   | 'ILLEGAL_STATUS_CHANGE'
   | 'CURRENCY_MISMATCH'
   | 'ACCOUNTING_SYNC_IN_PROGRESS'
@@ -76,6 +77,7 @@ export class MoneyValidationError extends Error {
 /** The input is fine, but not for the state the document is in. */
 const STATE_CONFLICTS: ReadonlySet<MoneyValidationCode> = new Set([
   'FROZEN_DOCUMENT',
+  'DOCUMENT_CHANGED',
   'ILLEGAL_STATUS_CHANGE',
   'ACCOUNTING_SYNC_IN_PROGRESS',
   'ACCOUNTING_SYNC_RECONCILIATION_REQUIRED',

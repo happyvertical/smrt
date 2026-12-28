@@ -76,6 +76,7 @@ const RECIPE_SURFACE_KINDS = [
   'shell-widget',
   'route',
   'settings-panel',
+  'record-panel',
   'playground',
   'widget',
 ] as const satisfies readonly RecipeSurface['kind'][];
@@ -1323,6 +1324,7 @@ function readSurfaces(
       'shell-widget': ['kind', 'slot', 'export', 'label', 'icon'],
       route: ['kind', 'path', 'export', 'label'],
       'settings-panel': ['kind', 'export', 'label'],
+      'record-panel': ['kind', 'model', 'export', 'label'],
       playground: ['kind', 'export', 'label'],
       widget: [...RECIPE_WIDGET_KEYS],
     };
@@ -1405,6 +1407,10 @@ function readSurfaces(
         surface.path = path;
         identity = `route-path:${path}`;
       }
+    } else if (kind === 'record-panel') {
+      const model = readNonEmpty(entry.model, `${at}.model`, fail, line);
+      surface.model = model;
+      identity = `${identity}@${model}`;
     } else if (kind === 'widget') {
       // Widget-specific fields live in recipe-widgets.ts (#3727).
       const extras = readWidgetSurface(entry, at, fail, (value, where, field) =>
@@ -1443,7 +1449,7 @@ function readSurfaces(
       const keyOrder: readonly string[] =
         kind === 'widget'
           ? RECIPE_WIDGET_KEYS
-          : ['slot', 'path', 'export', 'label', 'labelKey', 'icon'];
+          : ['slot', 'path', 'model', 'export', 'label', 'labelKey', 'icon'];
       for (const key of keyOrder) {
         if (surface[key] !== undefined) ordered[key] = surface[key];
       }

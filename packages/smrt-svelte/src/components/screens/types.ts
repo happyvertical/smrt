@@ -251,6 +251,12 @@ export interface RecipeScreensSource {
     values: Record<string, unknown>,
   ): Promise<ScreenRecord | undefined>;
   delete?(id: string): Promise<void>;
+  /** Run one of the model's own exposed actions on a record; resolves with its result. */
+  action?(
+    id: string,
+    action: string,
+    options?: Record<string, unknown>,
+  ): Promise<unknown>;
 }
 
 /** Bounded display-name search of a target collection. */

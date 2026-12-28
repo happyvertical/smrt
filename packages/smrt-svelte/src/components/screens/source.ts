@@ -20,6 +20,7 @@ import type {
 type RestDefinition = ScreenCollectionDefinition & {
   endpoint?: SmrtWebCollectionDefinition['endpoint'];
   actions?: Readonly<SmrtWebCollectionDefinition['actions']>;
+  toolDescriptors?: SmrtWebCollectionDefinition['toolDescriptors'];
 };
 
 export function createRecipeScreensSource(
@@ -151,6 +152,25 @@ export function createRecipeScreensSource(
         await fetchers.delete?.(encodeURIComponent(id)),
         `delete(${name})`,
       );
+    };
+  if (fetchers.custom)
+    source.action = async (id, action, args = {}) => {
+      if (!allowed(action))
+        throw new Error(`${name} does not offer the action '${action}'`);
+      const route = definition.toolDescriptors?.find(
+        (tool) => tool.action === action,
+      )?.route;
+      const payload = throwIfSmrtWebError(
+        await fetchers.custom?.(
+          action,
+          route?.optionsBag ? { id, options: args } : { ...args, id },
+          route,
+        ),
+        `${action}(${name})`,
+      );
+      return payload && typeof payload === 'object' && 'result' in payload
+        ? payload.result
+        : payload;
     };
   return source;
 }

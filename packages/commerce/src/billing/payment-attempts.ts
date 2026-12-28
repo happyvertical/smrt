@@ -8,6 +8,7 @@
  * rail reports on a `BillingPaymentAttempt` and settles at most once, keyed by
  * the checkout id.
  */
+
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { JournalCollection } from '@happyvertical/smrt-ledgers';
 import { SpendingPolicyEvaluator } from '@happyvertical/smrt-subscriptions';
@@ -23,6 +24,7 @@ import {
 } from '../models/billing.js';
 import type { Invoice } from '../models/Invoice.js';
 import { InvoiceStatus, PaymentMethod, PaymentStatus } from '../types/index.js';
+import { writeTransaction } from '../write-transaction.js';
 import { CREDIT_PURCHASE_PURPOSE, creditMetadata } from './credits.js';
 import {
   INVOICE_PAYMENT_PURPOSE,
@@ -656,7 +658,9 @@ export async function recordManualRefund(
     );
   }
   const inTransaction = <T>(work: (db: DatabaseInterface) => Promise<T>) =>
-    runtime.db.transaction ? runtime.db.transaction(work) : work(runtime.db);
+    runtime.db.transaction
+      ? writeTransaction(runtime.db, work)
+      : work(runtime.db);
   return withSystemContext(() =>
     inTransaction(async (db) => {
       const attempts = await BillingPaymentAttemptCollection.create({ db });
@@ -810,7 +814,9 @@ export async function recordCryptoConversion(
     entries.push({ accountId: ledger.fxGainLossAccountId, debit: -gain });
   }
   const inTransaction = <T>(work: (db: DatabaseInterface) => Promise<T>) =>
-    runtime.db.transaction ? runtime.db.transaction(work) : work(runtime.db);
+    runtime.db.transaction
+      ? writeTransaction(runtime.db, work)
+      : work(runtime.db);
   const journalId = await inTransaction((db) =>
     postOnce(runtime, db, `conversion:${input.reference.trim()}`, {
       description: `Convert ${input.nativeAmount} ${normalizeCurrency(

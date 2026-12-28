@@ -209,7 +209,8 @@ const NEEDS_LINES: ReadonlySet<ContractType> = new Set([
   ContractType.WHOLESALE_ORDER,
   ContractType.PURCHASE_ORDER,
 ]);
-function isFrozen(contract: Contract): boolean {
+/** A sent Contract, or a draft whose money is already fixed. */
+export function isFrozen(contract: Contract): boolean {
   return contract.status !== ContractStatus.DRAFT || !!contract.moneySnapshotId;
 }
 

@@ -21,7 +21,8 @@
  * (`ctx.record = { model, id }`); the host owns the data access. `related`
  * and `line-items` load through `loaders.records`. The registry and
  * overview are fixed at mount: remount (`{#key}`) to change the model kind.
- * A record change reloads every widget.
+ * Another `record`, or the same one read again (a new object), reloads every
+ * widget.
  */
 import { PhoneSheet } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -303,8 +304,9 @@ const detailExclude = $derived([
   ...(totalsBlockShown ? totalsFields(roles) : []),
 ]);
 
-// A record change reloads its widgets. Only real relation projections or
-// record sources reload related widgets; changing captions keeps the active tab.
+// Another record, or this one read again after a change, reloads every widget.
+// Otherwise only real relation projections or record sources reload the related
+// ones; changing captions keeps the active tab.
 const relationProjection = $derived(
   JSON.stringify(
     relations
@@ -318,20 +320,20 @@ const relationProjection = $derived(
   ),
 );
 let loadedFor = untrack(() => ({
-  id: recordId,
+  record,
   objectRef: definition.objectRef,
   projection: relationProjection,
   records: loaders?.records,
 }));
 $effect(() => {
   const next = {
-    id: recordId,
+    record,
     objectRef: definition.objectRef,
     projection: relationProjection,
     records: loaders?.records,
   };
   const parentChanged =
-    next.id !== loadedFor.id || next.objectRef !== loadedFor.objectRef;
+    next.record !== loadedFor.record || next.objectRef !== loadedFor.objectRef;
   const relationsChanged =
     next.projection !== loadedFor.projection ||
     next.records !== loadedFor.records;
