@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -19,7 +20,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   INSTALLATION_CUSTODY_FILE,
+  initializeLocalApplicationRuntime,
   inspectInstallationCustody,
+  PHONE_ACCESS_STATE_PATHS,
   readVaultSyncRecord,
   restoreInstallation,
   retireInstallation,
@@ -41,6 +44,63 @@ import {
 import { loadTestEngine } from './user-app-test-support.js';
 
 installRestoreHooks();
+
+const VIEWER = "(SELECT id FROM roles WHERE slug = 'viewer')";
+
+/** What the app does with its tokens and sessions while it runs. */
+function access(h: Awaited<ReturnType<typeof harness>>) {
+  const open = async <T>(
+    data: string,
+    run: (
+      runtime: Awaited<
+        ReturnType<typeof initializeLocalApplicationRuntime>
+      >['runtime'],
+    ) => Promise<T>,
+  ) => {
+    h.use(data);
+    const { runtime } = await initializeLocalApplicationRuntime({
+      appId: APP_ID,
+      dataDirectory: data,
+      sourceRoot: h.app,
+      bindHost: '127.0.0.1',
+    });
+    try {
+      return await run(runtime);
+    } finally {
+      await runtime.db.close?.();
+    }
+  };
+  const issue = (data: string) =>
+    open(data, async (runtime) => {
+      const signed = await runtime.signInOwner?.({ name: 'Owner' });
+      // A permission of the owner that a viewer does not have.
+      const { rows } = await runtime.db.query(
+        `SELECT slug FROM permissions WHERE id IN (
+           SELECT permission_id FROM role_permissions
+           WHERE role_id = (SELECT id FROM roles WHERE slug = 'owner'))
+         AND id NOT IN (
+           SELECT permission_id FROM role_permissions WHERE role_id = ${VIEWER})
+         LIMIT 1`,
+      );
+      const { slug } = rows[0] as { slug: string };
+      const token = await runtime.mcpTokens?.issue({ scopes: [slug] });
+      return { session: signed?.sessionId as string, ...token } as {
+        session: string;
+        id: string;
+        token: string;
+      };
+    });
+  type Issued = { session: string; token: string };
+  /** What the token and the session may do now; null when refused. */
+  const rights = (data: string, issued: Issued) =>
+    open(data, async (runtime) => [
+      (await runtime.mcpTokens?.verify(issued.token))?.scopes ?? null,
+      (await runtime.restoreSession(issued.session))?.permissions ?? null,
+    ]);
+  const works = async (data: string, issued: Issued) =>
+    (await rights(data, issued)).map((held) => held !== null);
+  return { open, issue, rights, works };
+}
 
 describe('smrt app restore-latest', () => {
   it('restores the latest snapshot onto a new machine and moves custody there', async () => {
@@ -106,6 +166,171 @@ describe('smrt app restore-latest', () => {
 
     const current = await h.run(desktop, 'device-desktop');
     expect(JSON.parse(current.stdout).status).toBe('up-to-date');
+  });
+
+  it('keeps this computer’s own phones, turned off, whatever the snapshot has', async () => {
+    const h = await harness();
+    const phones = (root: string, who: string) => {
+      mkdirSync(join(root, 'lan'), { recursive: true, mode: 0o700 });
+      for (const path of PHONE_ACCESS_STATE_PATHS)
+        writeFileSync(
+          join(root, path),
+          JSON.stringify({ v: 1, who, enabled: true }),
+          { mode: 0o600 },
+        );
+    };
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'v1');
+    phones(laptop, 'laptop');
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const desktop = join(h.root, 'desktop');
+    expect((await h.run(desktop, 'device-desktop')).code).toBe(0);
+    expect(marker(desktop)).toBe('v1');
+    for (const path of PHONE_ACCESS_STATE_PATHS)
+      expect(existsSync(join(desktop, path))).toBe(false);
+
+    phones(desktop, 'desktop');
+    setMarker(laptop, 'v2');
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    expect((await h.run(desktop, 'device-desktop')).code).toBe(0);
+    expect(marker(desktop)).toBe('v2');
+    for (const path of PHONE_ACCESS_STATE_PATHS)
+      expect(JSON.parse(readFileSync(join(desktop, path), 'utf8'))).toEqual({
+        v: 1,
+        who: 'desktop',
+        enabled: path !== 'lan/phone-access.json',
+      });
+  });
+
+  it('keeps this computer’s own app tokens and sessions, whatever the snapshot has', async () => {
+    const h = await harness();
+    const { open, issue, works } = access(h);
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'v1');
+    const theirs = await issue(laptop);
+    expect(await works(laptop, theirs)).toEqual([true, true]);
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const desktop = join(h.root, 'desktop');
+    const declared = ['--origin-retired'];
+    expect((await h.run(desktop, 'device-desktop', declared)).code).toBe(0);
+    expect(marker(desktop)).toBe('v1');
+    expect(await works(desktop, theirs)).toEqual([false, false]);
+
+    const lost = await issue(desktop);
+    const mine = await issue(desktop);
+    await h.relay.publish(desktop, 'device-desktop', h.keys);
+    await open(desktop, async (runtime) => {
+      await runtime.mcpTokens?.revoke(lost.id);
+      await runtime.db.query('DELETE FROM sessions WHERE id = ?', lost.session);
+    });
+    // A refused restore changes nothing here.
+    h.relay.state.latestOverride = 1;
+    expect((await h.run(desktop, 'device-desktop')).code).not.toBe(0);
+    h.relay.state.latestOverride = null;
+    expect(await works(desktop, lost)).toEqual([false, false]);
+    expect(await works(desktop, mine)).toEqual([true, true]);
+
+    const again = [...declared, '--discard-local'];
+    expect((await h.run(desktop, 'device-desktop', again)).code).toBe(0);
+    expect(await works(desktop, lost)).toEqual([false, false]);
+    expect(await works(desktop, theirs)).toEqual([false, false]);
+    expect(await works(desktop, mine)).toEqual([true, true]);
+  });
+
+  it.each([
+    ['does not know its person', false],
+    ['has the same ids for its person', true],
+  ])('keeps no access when the snapshot is of another app and %s', async (_name, shared) => {
+    const h = await harness();
+    const { issue, works } = access(h);
+    const [laptop, desktop] = ['laptop', 'desktop'].map((name) =>
+      join(h.root, name),
+    );
+    await h.boot(laptop, 'theirs');
+    await h.boot(desktop, 'mine');
+    const theirs = await issue(laptop);
+    const mine = await issue(desktop);
+    expect(await works(desktop, mine)).toEqual([true, true]);
+    if (shared) {
+      // The desktop's person, a viewer in a tenant of their own there.
+      const [from, to] = [desktop, laptop].map(
+        (data) => new DatabaseSync(join(data, 'application.sqlite')),
+      );
+      const other = { email: 'other@example.com', slug: 'other' };
+      for (const table of ['users', 'tenants', 'memberships'])
+        for (const row of from.prepare(`SELECT * FROM ${table}`).all()) {
+          for (const [name, value] of Object.entries(other))
+            if (name in row) row[name] = value;
+          const names = Object.keys(row);
+          to.prepare(
+            `INSERT INTO ${table} (${names.map((name) => `"${name}"`)})
+             VALUES (${names.map(() => '?')})`,
+          ).run(...Object.values(row));
+        }
+      const { id } = from.prepare('SELECT id FROM users').get() as {
+        id: string;
+      };
+      to.prepare(
+        `UPDATE memberships SET role_id = ${VIEWER} WHERE user_id = ?`,
+      ).run(id);
+      from.close();
+      to.close();
+    }
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const flags = ['--replace-installation', '--origin-retired'];
+    // The desktop's own data is not in the vault.
+    const result = await h.run(desktop, 'device-desktop', [
+      ...flags,
+      '--discard-local',
+    ]);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(marker(desktop)).toBe('theirs');
+    for (const issued of [mine, theirs])
+      expect(await works(desktop, issued)).toEqual([false, false]);
+    expect(await works(desktop, await issue(desktop))).toEqual([true, true]);
+  });
+
+  it.each([
+    ['a viewer', `UPDATE memberships SET role_id = ${VIEWER}`, 'viewer'],
+    [
+      'no active member',
+      "UPDATE memberships SET status = 'suspended'",
+      'refused',
+    ],
+    ['suspended', "UPDATE users SET status = 'suspended'", 'refused'],
+    ['unknown', 'DELETE FROM memberships; DELETE FROM users', 'refused'],
+  ])('what is kept may do no more than the snapshot lets its person: %s', async (_name, then, expected) => {
+    const h = await harness();
+    const { issue, rights } = access(h);
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'now');
+    const mine = await issue(laptop);
+    const [scopes, held] = await rights(laptop, mine);
+    expect(scopes).toHaveLength(1);
+    const file = join(laptop, 'application.sqlite');
+    const now = readFileSync(file);
+    const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+    const viewer = db
+      .prepare(
+        `SELECT p.slug FROM permissions p
+         JOIN role_permissions r ON r.permission_id = p.id
+         WHERE r.role_id = ${VIEWER}`,
+      )
+      .all()
+      .map(({ slug }) => String(slug));
+    db.exec(then);
+    db.close();
+    expect(held?.length).toBeGreaterThan(viewer.length);
+    setMarker(laptop, 'then');
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    writeFileSync(file, now);
+    const result = await h.run(laptop, 'device-laptop', ['--discard-local']);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(marker(laptop)).toBe('then');
+    const [token, session] = await rights(laptop, mine);
+    expect([token, session && [...session].sort()]).toEqual(
+      expected === 'viewer' ? [[], viewer.sort()] : [null, null],
+    );
   });
 
   it('refuses while another writer holds the local lease (two SQLite writers, smrt#3379)', async () => {
