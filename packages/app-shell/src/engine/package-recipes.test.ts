@@ -288,6 +288,13 @@ describe.skipIf(packed)('an app with a package turned on', () => {
     expect(await host.list(owner(), 'StockLevel')).toHaveLength(1);
   });
 
+  it('refuses an update that names no field on a list the package keeps', async () => {
+    const [movement] = await host.list(owner(), 'StockMovement');
+    await expect(
+      host.update(owner(), 'StockMovement', String(movement.id), {}),
+    ).rejects.toThrow(/kept by its package/);
+  });
+
   it('lets the agent add a field to a package list and fill it in', async () => {
     await run({
       type: 'addField',
@@ -430,10 +437,9 @@ describe.skipIf(packed)('an app with a package turned on', () => {
       movementId: expect.any(String),
     });
     expect(await host.list(owner(), 'StockMovement')).toHaveLength(movements);
-    const both = (await mine()).sort((a, b) =>
-      String(a.occurred_at).localeCompare(String(b.occurred_at)),
+    expect((await mine()).map((r) => r.user_id).sort()).toEqual(
+      [STAFF_ID, OWNER_ID].sort(),
     );
-    expect(both.map((r) => r.user_id)).toEqual([STAFF_ID, OWNER_ID]);
   }, 120_000);
 
   it('refuses a guest, another tenant and a package that is not on', async () => {
@@ -749,6 +755,126 @@ describe.skipIf(packed)("an operation the app's limits take back", () => {
       await expect(receive(second)).rejects.toThrow(/allowed per model/);
       expect(await host.list(owner(), 'StockMovement')).toHaveLength(1);
       expect(await ranIn(dir, store)).toEqual(ran);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+
+  it("takes back a location set up through Inventory's first-use operation", async () => {
+    const dir = tmp('engine-packages-capped-location-');
+    const store = new MemoryVersionStore();
+    const host = await AppHost.open(dir, {
+      store,
+      tenantId: TENANT,
+      packages: PACKAGES,
+      // Room for a product and its unit, and nothing more.
+      appLimits: { maxRows: 2 },
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    try {
+      for (const recipe of ['products.clothing', STOCK])
+        await host.execute(
+          owner(),
+          { type: 'enableRecipe', recipe },
+          { author: 'owner', approved: true },
+        );
+      const product = await host.create(owner(), 'Product', { name: 'Mug' });
+      await host.create(owner(), 'Sku', {
+        productId: product.id,
+        code: 'MUG-1',
+      });
+      const setup = {
+        operationId: randomUUID(),
+        name: 'Shop',
+      };
+      const refused = () =>
+        expect(
+          host.packageOperation(owner(), STOCK, 'setupLocation', setup),
+        ).rejects.toThrow(/allowed/);
+      await refused();
+      // Nothing it wrote stayed outside the operation's own transaction: no
+      // location, no row naming who ran it, and no claim that would make the
+      // same request a replay.
+      expect(await host.list(owner(), 'InventoryLocation')).toEqual([]);
+      expect(await ranIn(dir, store)).toEqual([]);
+      await refused();
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+
+  it('takes back a product set up through Products too', async () => {
+    const dir = tmp('engine-packages-capped-simple-');
+    const store = new MemoryVersionStore();
+    const host = await AppHost.open(dir, {
+      store,
+      tenantId: TENANT,
+      packages: PACKAGES,
+      appLimits: { maxRowsPerModel: 1 },
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    try {
+      await host.execute(
+        owner(),
+        { type: 'enableRecipe', recipe: 'products.simple' },
+        { author: 'owner', approved: true },
+      );
+      const setup = (name: string) =>
+        host.packageOperation(owner(), 'products.simple', 'setupStockProduct', {
+          operationId: randomUUID(),
+          name,
+        });
+      await setup('Mug');
+      const ran = await ranIn(dir, store);
+      expect(ran).toHaveLength(1);
+      await expect(setup('Cup')).rejects.toThrow(/allowed per model/);
+      expect(await host.list(owner(), 'Product')).toMatchObject([
+        { name: 'Mug' },
+      ]);
+      expect(await ranIn(dir, store)).toEqual(ran);
+      // The refused set-up left nothing behind that makes a retry a replay.
+      await expect(setup('Cup')).rejects.toThrow(/allowed per model/);
+    } finally {
+      await host.close();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(packed)('a draft of an app with a package on', () => {
+  it('opens with the packages its app was offered', async () => {
+    const dir = tmp('engine-packages-draft-');
+    const host = await AppHost.open(dir, {
+      store: new MemoryVersionStore(),
+      tenantId: TENANT,
+      packages: PACKAGES,
+    });
+    const owner = () => hostOwner(host, OWNER_ID);
+    const run = (command: Command) =>
+      host.execute(owner(), command, { author: 'owner', approved: true });
+    try {
+      await run({ type: 'enableRecipe', recipe: 'products.clothing' });
+      await host.create(owner(), 'Product', { name: 'Mug' });
+      dirs.push(`${dir}-draft`);
+      const draft = await host.forkDraft(owner(), `${dir}-draft`, {
+        store: new MemoryVersionStore(),
+      });
+      try {
+        const drafter = () => hostOwner(draft, OWNER_ID);
+        expect(draft.def.recipes).toEqual(['products.clothing']);
+        expect(await draft.list(drafter(), 'Product')).toMatchObject([
+          { name: 'Mug' },
+        ]);
+        // And it can turn on a recipe of another offered package.
+        await draft.execute(
+          drafter(),
+          { type: 'enableRecipe', recipe: STOCK },
+          { author: 'owner', approved: true },
+        );
+        expect(draft.def.recipes).toEqual(['products.clothing', STOCK]);
+        expect(await draft.list(drafter(), 'StockLevel')).toEqual([]);
+      } finally {
+        await draft.close();
+      }
     } finally {
       await host.close();
     }

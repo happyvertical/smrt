@@ -773,6 +773,8 @@ export class AppHost extends EventEmitter {
   /** Record/tool/REST calls currently inside the worker (see {@link drainInflight}). */
   /** The packages whose recipes an app of this host may have on (`HostOptions.packages`). */
   private readonly offered: ReadonlySet<string>;
+  /** Where those packages are found (`HostOptions.packagesFrom`); a draft of this app looks there too. */
+  private readonly packagesFrom: URL | string | undefined;
   private inflight = 0;
   private idleWaiters: (() => void)[] = [];
   /** Changes are applied one at a time. Work inside the queue must not wait on it. */
@@ -787,6 +789,7 @@ export class AppHost extends EventEmitter {
     super();
     this.dataDir = dataDir;
     this.offered = new Set(opts.packages ?? []);
+    this.packagesFrom = opts.packagesFrom;
     this.tenantId = tenantFor(opts.tenantId, database.config.kind);
     this.#system = mintSystemPrincipal(this.tenantId);
     this.database = database.config;
@@ -4015,6 +4018,10 @@ export class AppHost extends EventEmitter {
         return await AppHost.open(dir, {
           store: opts.store,
           tenantId: this.tenantId,
+          // The draft is the same app: what its host offers, the draft is
+          // offered, or a draft of an app with a package on could not start.
+          packages: [...this.offered],
+          ...(this.packagesFrom ? { packagesFrom: this.packagesFrom } : {}),
           workerUrl: this.workerUrl,
           workerLimits: this.workerLimits,
           appLimits: this.appLimits,

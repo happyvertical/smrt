@@ -36,6 +36,7 @@ import {
   SQLITE,
   withSchemaAdmin,
 } from './db/index.ts';
+import { PACKAGE_OPERATIONS_TABLE } from './db/package-operations.ts';
 import {
   assertIdentifier,
   COLUMN_FAMILIES,
@@ -71,6 +72,7 @@ import {
 import { EngineError } from './errors.ts';
 import { AppHost } from './host.ts';
 import { tenantFor } from './principal.ts';
+import { installRecipePackages, RECIPES } from './recipe-catalog.ts';
 import { syncSaleGuards, validateRestoredSales } from './sale-posting.ts';
 import { MemoryVersionStore, type VersionRecord } from './store.ts';
 
@@ -144,6 +146,28 @@ export interface ExportUserAppOptions {
    * own config for the app (its schema comes from here, never from a bundle).
    */
   database?: DatabaseConfig;
+  /**
+   * The SMRT packages the host offers (`HostOptions.packages`, resolved from
+   * `packagesFrom`). An app with a package's recipe on is read through that
+   * package's manifest (which table a list is, which columns are JSON), so a
+   * process that has opened no app yet names them here. An app with a recipe
+   * no named package ships is refused, never read as something else.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
+}
+
+/** The packages a host offers, as every function here takes them. */
+type OfferedPackages = Pick<ExportUserAppOptions, 'packages' | 'packagesFrom'>;
+
+/**
+ * Know the offered packages' recipes before a definition that may name them
+ * is read or checked: the catalog is the process's, and a process that has
+ * opened no app yet holds only what the engine ships.
+ */
+function knowPackages(offer: OfferedPackages): void {
+  if (offer.packages?.length)
+    installRecipePackages(offer.packages, offer.packagesFrom);
 }
 
 export interface ImportUserAppOptions {
@@ -584,6 +608,7 @@ export async function exportUserApp(
   const database = options.database ?? SQLITE;
   if (database.kind === 'sqlite' && !hasUserAppDatabase(options.dataDir))
     throw new EngineError('there is no user app database to export', 'refused');
+  knowPackages(options);
   const read = await inDatabase(options.dataDir, database, 'read', (db) =>
     readAll(db),
   );
@@ -592,6 +617,14 @@ export async function exportUserApp(
       'the user app database has no recorded definition; start the app once before exporting',
       'refused',
     );
+  // Its tables were read through the catalog: a recipe the catalog does not
+  // hold means a package's tables were read as something else.
+  for (const id of read.meta.definition.recipes ?? [])
+    if (!Object.hasOwn(RECIPES, id))
+      throw new EngineError(
+        `the app has the recipe '${id}' on, which this host does not offer; nothing was exported`,
+        'refused',
+      );
   const versions = [...options.versions].sort((a, b) => a.version - b.version);
   checkHistory(versions, read.meta.version, read.meta.definition);
   const tables = read.tables.map(packTable);
@@ -650,10 +683,13 @@ export interface UserAppInspection {
 }
 
 /** Integrity and readability of the user app database. */
-export async function inspectUserApp(options: {
-  dataDir: string;
-  database?: DatabaseConfig;
-}): Promise<UserAppInspection> {
+export async function inspectUserApp(
+  options: {
+    dataDir: string;
+    database?: DatabaseConfig;
+  } & OfferedPackages,
+): Promise<UserAppInspection> {
+  knowPackages(options);
   const database = options.database ?? SQLITE;
   if (database.kind === 'sqlite') {
     if (!hasUserAppDatabase(options.dataDir))
@@ -854,12 +890,15 @@ async function compare(
  * digests, the tables on either side, and the recorded version/definition.
  * Read-only. The digests are the same whichever database the bundle came from.
  */
-export async function verifyUserApp(options: {
-  tenantId?: string;
-  dataDir: string;
-  bundle: PortableUserApp;
-  database?: DatabaseConfig;
-}): Promise<UserAppVerification> {
+export async function verifyUserApp(
+  options: {
+    tenantId?: string;
+    dataDir: string;
+    bundle: PortableUserApp;
+    database?: DatabaseConfig;
+  } & OfferedPackages,
+): Promise<UserAppVerification> {
+  knowPackages(options);
   return inDatabase(
     options.dataDir,
     options.database ?? SQLITE,
@@ -911,6 +950,8 @@ async function populate(db: PortableDb, bundle: PortableUserApp) {
     if (db.dialect === 'postgres' && isCoreSystemTable(t.name)) continue;
     if (!present.has(t.name)) {
       if (t.name === ARCHIVE_TABLE) await db.createArchive();
+      else if (t.name === PACKAGE_OPERATIONS_TABLE)
+        await db.createPackageOperations();
       else await db.create(t.name, t.columns);
     }
     const have = new Set((await db.columns(t.name)).map((c) => c.name));
@@ -951,6 +992,8 @@ export async function importUserApp(
   const { bundle } = options;
   if (options.completion && database.kind === 'sqlite')
     refuse('A completion record is for a PostgreSQL import.');
+  // Before the bundle's definition is checked: it may name their recipes.
+  knowPackages(options);
   const problems = checkUserAppBundle(bundle);
   if (problems.length)
     refuse(`The user app section is not usable: ${problems[0]}.`);

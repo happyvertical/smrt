@@ -175,6 +175,9 @@ export async function migrateUserAppToPostgres(
   assertDatabaseConfig(database);
   if (!hasUserAppDatabase(dataDir))
     throw new EngineError('there is no SQLite user app to migrate', 'refused');
+  // The offered packages' recipes first: the file is read through them.
+  if (options.packages?.length)
+    installRecipePackages(options.packages, options.packagesFrom);
   const marked = readPostgresMigrationMarker(dataDir);
   if (marked && marked.schema !== database.schema)
     throw new EngineError(
@@ -221,8 +224,6 @@ export async function migrateUserAppToPostgres(
   await options.onPhase?.('exported');
   // What the app has on must be something the receiving host offers: say so
   // before a schema is provisioned for it.
-  if (options.packages?.length)
-    installRecipePackages(options.packages, options.packagesFrom);
   const offered = new Set(options.packages ?? []);
   for (const id of bundle.definition.recipes ?? []) {
     const recipe = Object.hasOwn(RECIPES, id) ? RECIPES[id] : undefined;
@@ -290,6 +291,12 @@ export interface DowngradeToSqliteOptions {
   database: DatabaseConfig;
   /** The app's version history from the caller's own store, oldest first. */
   versions: VersionRecord[];
+  /**
+   * The SMRT packages the host offers (`HostOptions.packages`, resolved from
+   * `packagesFrom`): both sides are read through their manifests.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
 }
 
 export interface DowngradeToSqliteResult {
@@ -323,6 +330,9 @@ export async function downgradeUserAppToSqlite(
   const { dataDir, database } = options;
   if (database.kind === 'sqlite')
     throw new EngineError('the source is not a PostgreSQL database', 'refused');
+  // The offered packages' recipes first: both sides are read through them.
+  if (options.packages?.length)
+    installRecipePackages(options.packages, options.packagesFrom);
   assertDatabaseConfig(database);
   if (!hasUserAppDatabase(dataDir))
     throw new EngineError(

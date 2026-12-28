@@ -924,8 +924,9 @@ export function toRuntimeModel(
  * allows; the rest happen only through the package's own operations, which
  * keep its books straight (a stock level is the sum of its movements). The
  * fields an app added to the list are the app's: an update through the
- * engine's own record call or a method that names only those (`fields`) is
- * allowed. The generated REST routes and tools are the package's declared
+ * engine's own record call or a method that names only those (`fields`, at
+ * least one: an update that names none still saves the row) is allowed. The
+ * generated REST routes and tools are the package's declared
  * surface and take no `fields`: there its list of actions is the whole answer.
  */
 export function packageWriteProblem(
@@ -939,7 +940,8 @@ export function packageWriteProblem(
   if (!md || !actions || actions.includes(action)) return null;
   if (
     action === 'update' &&
-    fields?.every((field) => Object.hasOwn(md.fields, field))
+    fields?.length &&
+    fields.every((field) => Object.hasOwn(md.fields, field))
   )
     return null;
   return `${md.label ?? model} is kept by its package: use the package's own actions to change it.`;

@@ -546,13 +546,8 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     };
     const profile = randomUUID();
     const definition = inventoryStockRecipeSurface({
-      // This host wants every movement attributed: it refuses a caller it has
-      // no Profile for by throwing, and nothing is written.
-      resolveActorProfileId: ({ actor }) => {
-        if (actor.id !== context.actor.id)
-          throw new OperationError('forbidden', 'No profile for this caller.');
-        return profile;
-      },
+      resolveActorProfileId: ({ actor }) =>
+        actor.id === context.actor.id ? profile : null,
     });
     expect(definition.recipeId).toBe(StockRecipe.id);
     expect(definition.operations.map(({ name }) => name)).toEqual(
@@ -620,13 +615,41 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     });
   });
 
-  it('writes a movement with no Profile when the host has none for the caller', async () => {
+  it('refuses a caller the host has no Profile for, unless the host allows it', async () => {
+    const context: OperationContext = {
+      tenantId,
+      actor: { type: 'user', id: randomUUID() },
+    };
+    const { actorProfileId: _actor, ...request } = input;
+    // None, blank and nothing at all are the same answer; a host that says
+    // no more than that keeps the refusal it always had.
+    for (const none of [null, '', '  ', undefined]) {
+      const surface = await inventoryStockRecipeSurface({
+        resolveActorProfileId: () => none as string | null,
+      }).create(
+        { database: async () => db, secretMasterKey: async () => null },
+        { permit: () => true },
+      );
+      await expect(
+        surface.invoke('postReceipt', context, request),
+      ).rejects.toMatchObject({
+        code: 'forbidden',
+        message: 'The stock operation requires an attributed profile.',
+      });
+    }
+    await withTenant({ tenantId }, async () => {
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+    });
+  });
+
+  it('writes a movement with no Profile when the host allows it and has none for the caller', async () => {
     const context: OperationContext = {
       tenantId,
       actor: { type: 'user', id: randomUUID() },
     };
     const surface = await inventoryStockRecipeSurface({
       resolveActorProfileId: () => null,
+      allowUnattributed: true,
     }).create(
       { database: async () => db, secretMasterKey: async () => null },
       { permit: () => true },
@@ -682,12 +705,13 @@ describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => 
     });
   });
 
-  it('writes nothing when the host refuses a caller it has no Profile for', async () => {
+  it('writes nothing when a host that allows no Profile still refuses a caller by throwing', async () => {
     const context: OperationContext = {
       tenantId,
       actor: { type: 'user', id: randomUUID() },
     };
     const surface = await inventoryStockRecipeSurface({
+      allowUnattributed: true,
       resolveActorProfileId: () => {
         throw new OperationError(
           'forbidden',

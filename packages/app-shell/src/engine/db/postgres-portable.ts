@@ -7,10 +7,12 @@
 // may contain PostgreSQL SQL.
 
 import { EngineError } from '../errors.ts';
+import { PACKAGE_OPERATIONS_TABLE } from './package-operations.ts';
 import {
   assertIdentifier,
   type ColumnFamily,
   integerValue,
+  keepsTenantAsData,
   type LogicalRow,
   type LogicalValue,
   type PortableColumn,
@@ -94,7 +96,9 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
    * package's) has the column on SQLite too, so there it stays a column of
    * the bundle, but it always reads as none and every row written gets the
    * app's tenant: a bundle never names the app it came from (#6516), and
-   * nobody else's rows live in the app's schema. SQLite's side treats the same
+   * nobody else's rows live in the app's schema. Not a table whose tenant is
+   * data (`keepsTenantAsData`: the official-document ledger): a bundle carries
+   * that value and an import puts it back. SQLite's side treats the same
    * tables the same way, so a bundle is the same whichever tenant its app ran
    * in.
    */
@@ -200,7 +204,8 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
         columns.forEach((c, i) => {
           out[c.name] = decodeText(r[`c${i}`], c.family, `${table}.${c.name}`);
         });
-        if (!engineOwned && TENANT_COLUMN in out) out[TENANT_COLUMN] = null;
+        if (!engineOwned && !keepsTenantAsData(table) && TENANT_COLUMN in out)
+          out[TENANT_COLUMN] = null;
         return out;
       });
     },
@@ -256,6 +261,11 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       await tx.query(ARCHIVE_INDEX);
       attributes.delete('_archive');
     },
+    async createPackageOperations() {
+      for (const statement of postgresDialect.packageOperationsDDL)
+        await tx.query(statement);
+      attributes.delete(PACKAGE_OPERATIONS_TABLE);
+    },
     async create(table, columns) {
       assertIdentifier(table, 'table');
       const cols = columns.map(
@@ -279,7 +289,7 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       const by = new Map(attrs.map((a) => [a.name, a]));
       // The tenant of the app goes on every row of a table that has the
       // column, whatever an older bundle carried in a shipped one.
-      if (by.has(TENANT_COLUMN)) {
+      if (by.has(TENANT_COLUMN) && !keepsTenantAsData(table)) {
         const carried = columns.some((c) => c.name === TENANT_COLUMN);
         if (!carried)
           columns = [...columns, { name: TENANT_COLUMN, family: 'text' }];

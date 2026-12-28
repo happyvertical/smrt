@@ -2,10 +2,12 @@
 // `PortableDb`. Nothing outside `engine/db/` may contain SQLite SQL.
 
 import { EngineError } from '../errors.ts';
+import { PACKAGE_OPERATIONS_TABLE } from './package-operations.ts';
 import {
   assertIdentifier,
   type ColumnFamily,
   integerValue,
+  keepsTenantAsData,
   type LogicalRow,
   type LogicalValue,
   type PortableDb,
@@ -47,8 +49,10 @@ const TYPE_OF: Record<ColumnFamily, string> = {
  * A bundle never names the app's tenant: the stamp is the engine's, and the
  * app is whoever the target says it is. The file holds one app, whose rows a
  * shipped tenant-scoped table stamps (#6516) with whatever tenant its host
- * runs in, so in a table of the app (never core's own `_smrt_*`) the column
- * always reads as none and every row written gets `tenantId`. PostgreSQL's
+ * runs in, so in a table of the app the column always reads as none and every
+ * row written gets `tenantId`. Not in a table whose tenant is data
+ * (`keepsTenantAsData`: core's own `_smrt_*`, the official-document ledger):
+ * there a bundle carries the value and an import puts it back. PostgreSQL's
  * side treats the same tables the same way, so a bundle is the same whichever
  * tenant its app ran in.
  */
@@ -60,7 +64,7 @@ export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
     let known = tenanted.get(table);
     if (known === undefined) {
       known =
-        !table.startsWith('_smrt_') &&
+        !keepsTenantAsData(table) &&
         (
           await h.query(
             `SELECT 1 AS x FROM pragma_table_xinfo(?) WHERE name = ?`,
@@ -163,6 +167,11 @@ export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
     async createArchive() {
       await h.query(sqliteDialect.archiveTableDDL);
       await h.query(ARCHIVE_INDEX);
+    },
+    async createPackageOperations() {
+      for (const statement of sqliteDialect.packageOperationsDDL)
+        await h.query(statement);
+      tenanted.delete(PACKAGE_OPERATIONS_TABLE);
     },
     async create(table, columns) {
       assertIdentifier(table, 'table');

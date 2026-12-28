@@ -155,7 +155,10 @@ for that package.
   it with the engine's `RecipeSurfaceFactoryHost` (the acting profile is
   none: the engine keeps users, not a Profile row for each, and a user id is
   never put in a profile field; only a signed-in user gets this far, so none
-  means a person with no Profile row; `requireTransaction: true`), and invokes the operation through core's
+  means a person with no Profile row; `allowUnattributed: true`, because the
+  engine names the person in its own record, "Who ran it" below: without it a
+  package refuses a caller with no Profile; `requireTransaction: true`), and
+  invokes the operation through core's
   `createOperationSurface` with a `permit` that re-checks tenant, caller and
   permission. Everything it writes is one transaction (`tx`), under the write
   lock and the app's row caps (`checkGrowth`), in the app's tenant. A
@@ -187,15 +190,19 @@ for that package.
   index is missing (`packageOperationsPresent`): making an index needs the
   table's owner even when the index exists, so a boot that found both runs
   no statement (`runtime-rls.postgres.test.ts` boots a role-bound app whose
-  tables an earlier login made). The unique index is a statement of its own,
-  so a table an import had to build from column descriptors gets it at the
-  next boot of an app with a package on, when that boot owns the table (on
-  SQLite always; on a PostgreSQL server once the shell's provisioning has
-  given the app's tables to its owner role; not tested). It is the app's
-  data: it travels in
-  a backup like any table (its tenant column follows "A backup never names
-  the app's tenant"), is not counted by the row caps, has no screen and no
-  worker operation, and grants nothing. Tests read it from a backup.
+  tables an earlier login made). An import that finds the table missing (the
+  app had no package on at the backup, so the target's boot did not make it)
+  makes it with the same statements, never from the backup's column
+  descriptors (`PortableDb.createPackageOperations`): the unique index is
+  there from the import on, and a later boot with a package on again runs no
+  statement. It is the app's data: it travels in a backup like any table (its
+  tenant column follows "A backup never names the app's tenant", and a SQLite
+  boot puts the app's tenant on its rows with the package's own,
+  `adoptUntenantedRows`), is not counted by the row caps, has no screen and
+  no worker operation, and grants nothing. On a PostgreSQL server it carries
+  no row policy, like the engine's other `_app_*` tables (`_app_meta`, the
+  document ledger): one schema holds one app. Tests read it from a backup
+  (`package-recipes.test.ts`) and from the file (`package-backup.test.ts`).
 - **Tenant on SQLite.** Every operation runs in `tenantScope` on SQLite too:
   package code refuses to post without a tenant and stamps what it writes. An
   app's own SQLite models still carry no tenant column. `adoptUntenantedRows`
@@ -224,15 +231,32 @@ for that package.
   the bundle, always reads as none, and every row written gets the target's
   tenant; nobody else's rows live in an app's file or schema. (An app's own
   `u_*` tables have the column on PostgreSQL only: there it is left out and
-  stamped, as before.) An app with people or a package on moves between SQLite
+  stamped, as before.) Two kinds of table keep their tenant as data
+  (`keepsTenantAsData`, `db/portable.ts`): core's own `_smrt_*`, and the
+  official-document ledger `_app_document_*`. The ledger's keys start with
+  the tenant and each issued document stores the tenant it was issued in, so
+  a bundle carries the value and an import puts it back; stamped with
+  another tenant, a restored app would not find its series and would hand
+  out a number twice (`package-backup.test.ts`). A ledger restored into a
+  different tenant is therefore not found there, as before this rule
+  existed. An app with people or a package on moves between SQLite
   and PostgreSQL and between tenants (`portable-export-postgres.test.ts`). A
   bundle an earlier version exported from a PostgreSQL app with people on
   carries a tenant in that column and no longer verifies: export it again. A
   package that keys its own records by the tenant (Inventory's receipts) keeps
   them, but in another tenant an operation id from before the move is a new
-  one. `importUserApp` and `migrateUserAppToPostgres` take the receiving
-  host's `packages`; without them an app with a package recipe on is refused
-  as an unknown recipe, the migration before a schema is made.
+  one. Every function that reads, writes or checks a bundle
+  (`exportUserApp`, `importUserApp`, `verifyUserApp`, `inspectUserApp`,
+  `migrateUserAppToPostgres`, `downgradeUserAppToSqlite`) takes the host's
+  `packages` and learns their recipes first: a package's tables are read
+  through its manifest (which table a list is, which columns are JSON), and
+  the catalog is the process's, so a process that has opened no app yet
+  knows only what it is told (`package-cold-start.test.ts`). Without them an
+  app with a package recipe on is refused by name (an export: "which this
+  host does not offer"; an import or a migration: an unknown recipe, the
+  migration before a schema is made), never read as something else. No
+  caller in the shell or the CLI passes them yet: that comes with the
+  product's own list of packages.
 - **Row rights.** On a PostgreSQL server with the app's roles, an operation's
   permission is not yet a right to the rows it writes (#6517): only the owner
   can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the
@@ -249,7 +273,14 @@ for that package.
   carries models and their records, never that record. A
   template cannot carry or write the records of a list a package keeps: export
   with records refuses when there are any, import refuses them.
+- **Drafts.** A draft is opened with the packages its app's host offers
+  (`forkDraft` passes `packages` and `packagesFrom` on), so a draft of an app
+  with a package on starts, and a draft can turn another offered recipe on.
+- **A write that names no field.** An update of a list a package keeps is the
+  app's own only when it names at least one field the app added; one that
+  names none would still save the row, so it is refused like any other.
 - Tests: `package-recipes.test.ts` (SQLite and brokered PGlite),
+  `package-backup.test.ts`, `package-cold-start.test.ts`,
   `runtime-rls.postgres.test.ts`, `worker-loads.test.ts`, `entry-graph.test.ts`.
 
 ## Generated transactions

@@ -14,6 +14,7 @@ import { importPGlite } from '@happyvertical/sql/pglite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
 import { createClaim } from './db/claim.ts';
+import { prepareDocumentIssuance } from './db/document-issuance.ts';
 import type { AppClaim, DatabaseConfig, PGliteClient } from './db/index.ts';
 import {
   AppHost,
@@ -456,6 +457,25 @@ describe.each(
       receipt,
     );
     await desktop.close();
+    // The official-document ledger is the one place where the tenant is data:
+    // its keys start with it and an issued document stores it. A series the
+    // desktop reached, written the way the engine keys it.
+    const file = await getDatabase({
+      type: 'sqlite',
+      url: join(dataDir, 'app.db'),
+      cache: false,
+    });
+    await (file.transaction as NonNullable<typeof file.transaction>)(
+      async (tx) => {
+        await prepareDocumentIssuance(tx);
+        await tx.query(
+          `INSERT INTO _app_document_series (tenant_id, app_id, business_id, kind, high_water)
+           VALUES (?, 'generated-app', 'confirmed-business', 'invoice', 7)`,
+          [INSTALLED],
+        );
+      },
+    );
+    await file.close?.();
 
     const local = viaJson(
       await exportUserApp({ dataDir, versions: await store.list() }),
@@ -464,10 +484,22 @@ describe.each(
     // No table of the app says whose it is: its own tenant reads as none.
     const tenants = (bundle: PortableUserApp) =>
       bundle.tables
-        .filter((t) => !t.name.startsWith('_smrt_'))
+        .filter(
+          (t) =>
+            !t.name.startsWith('_smrt_') &&
+            !t.name.startsWith('_app_document_'),
+        )
         .flatMap((t) => t.rows.map((r) => r.tenant_id ?? null))
         .filter((t) => t !== null);
     expect(tenants(local)).toEqual([]);
+    // The ledger travels as it is, on either database: stamping it with the
+    // target's tenant would part a document from its own stored tenant and
+    // start its series again.
+    const series = (bundle: PortableUserApp) =>
+      bundle.tables
+        .find((t) => t.name === '_app_document_series')
+        ?.rows.map((r) => [r.tenant_id, Number(r.high_water)]);
+    expect(series(local)).toEqual([[INSTALLED, 7]]);
     // Who ran each package operation travels too, and names the user.
     const ran = (bundle: PortableUserApp) =>
       bundle.tables.find((t) => t.name === '_app_package_operations')?.rows;
@@ -539,6 +571,7 @@ describe.each(
       }),
     ) as PortableUserApp;
     expect(tenants(out)).toEqual([]);
+    expect(series(out)).toEqual([[INSTALLED, 7]]);
     const byId = (rows: Array<Record<string, unknown>> | undefined) =>
       [...(rows ?? [])].sort((a, b) =>
         String(a.id).localeCompare(String(b.id)),
@@ -572,6 +605,7 @@ describe.each(
       versions: out.versions,
     });
     expect(kinds(home)).toBe(kinds(local));
+    expect(series(home)).toEqual([[INSTALLED, 7]]);
     // The replay named nobody a second time.
     expect(byId(ran(home))).toEqual(byId(ran(local)));
 

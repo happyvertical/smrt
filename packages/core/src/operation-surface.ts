@@ -495,14 +495,21 @@ export interface RecipeSurfaceFactoryHost {
    * The Profile id the trusted caller's writes are attributed to, or null
    * when the host has no Profile for that caller: never another kind of id.
    * Read from the host's own records, never from the request. On null a
-   * package whose records allow it writes one with no Profile (Inventory's
-   * stock movements do); a host that wants every write attributed throws an
-   * `OperationError` instead of answering null.
+   * package refuses the caller, unless the host set `allowUnattributed`.
    */
   resolveActorProfileId(
     context: OperationContext,
     database: unknown,
   ): string | null | Promise<string | null>;
+  /**
+   * True when the host has no Profile for some of its callers and keeps its
+   * own record of who ran each operation. Then, on a null answer from
+   * `resolveActorProfileId`, a package whose records allow it writes one
+   * with no Profile (Inventory's stock movements do) instead of refusing.
+   * Left out, every write is attributed or refused. The host can still
+   * refuse one caller by throwing an `OperationError` from the resolver.
+   */
+  allowUnattributed?: boolean;
   /**
    * True when the host hands every operation its own open transaction, so a
    * package refuses a handle that is not one instead of writing outside it.

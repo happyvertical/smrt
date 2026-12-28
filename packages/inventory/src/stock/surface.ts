@@ -43,10 +43,9 @@ export type InventoryStockRecipeOptions = RecipeSurfaceFactoryHost;
 /**
  * What the stock surface needs from its host: the trusted caller's Profile id
  * (`resolveActorProfileId`; no id in the payload is used) and, for a composed
- * participant, `requireTransaction`. A host with no Profile for the caller
- * answers null and the movement is written with none; a host that wants every
- * movement attributed throws an `OperationError` from the resolver, and
- * nothing is written.
+ * participant, `requireTransaction`. A caller the host has no Profile for
+ * (a null or blank answer) is refused and nothing is written, unless the host
+ * set `allowUnattributed`: then the movement is written with no Profile.
  */
 export interface InventoryStockSurfaceOptions
   extends RecipeSurfaceFactoryHost,
@@ -104,11 +103,17 @@ export function createInventoryStockSurface(
             'The host did not supply an active stock transaction.',
           );
         }
-        // The host's answer, never the payload's. None is a movement with no
-        // Profile on it (the host has no Profile for this caller); a host
-        // that wants every movement attributed throws here instead.
+        // The host's answer, never the payload's. None refuses the caller,
+        // unless the host said it keeps its own record of who acted: then the
+        // movement carries no Profile.
         const resolved = await options.resolveActorProfileId(context, db);
         const actorProfileId = resolved?.trim() ? resolved : null;
+        if (!actorProfileId && !options.allowUnattributed) {
+          throw new OperationError(
+            'forbidden',
+            'The stock operation requires an attributed profile.',
+          );
+        }
         const stock = await createStockService({ db });
         const posting = { ...input, actorProfileId };
         try {
@@ -200,6 +205,7 @@ export const inventoryStockRecipeSurface: RecipeSurfaceFactory = (
         resolveActorProfileId: (context, database) =>
           factoryHost.resolveActorProfileId(context, database),
         requireTransaction: factoryHost.requireTransaction,
+        allowUnattributed: factoryHost.allowUnattributed,
         ...hooks,
         database: async () => (await host.database()) as DatabaseConfig,
       });

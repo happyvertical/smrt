@@ -51,6 +51,7 @@ import {
 } from './db/document-issuance.ts';
 import { projectIssuedStatus } from './db/document-status.ts';
 import {
+  PACKAGE_OPERATIONS_TABLE,
   packageOperationsPresent,
   recordPackageOperation,
 } from './db/package-operations.ts';
@@ -706,14 +707,17 @@ export class AppRuntime {
    * every boot.
    */
   private async adoptUntenantedRows(h: Handle): Promise<void> {
-    const tables = new Set(
-      this.def.recipes.flatMap((r) =>
+    const tables = new Set([
+      ...this.def.recipes.flatMap((r) =>
         (RECIPES[r]?.tables ?? []).flatMap((qn) => {
           const t = ObjectRegistry.getSchema(qn)?.tableName;
           return t ? [t] : [];
         }),
       ),
-    );
+      // The engine's own record of package operations, where the file has
+      // one: a restore stamps it like the package's tables.
+      PACKAGE_OPERATIONS_TABLE,
+    ]);
     for (const table of tables) {
       const columns = await tableColumns(h, table);
       if (!columns.some((c) => c.name === 'tenant_id')) continue;
@@ -3403,6 +3407,10 @@ export class AppRuntime {
       // lets only a signed-in user this far, so none here means a person
       // with no Profile row, never nobody.
       resolveActorProfileId: () => null,
+      // A package refuses a caller with no Profile unless its host keeps its
+      // own record of who acted. This one does: `recordPackageOperation`
+      // names the user, in the operation's own transaction.
+      allowUnattributed: true,
       // Every operation runs on its own open transaction (below).
       requireTransaction: true,
     });

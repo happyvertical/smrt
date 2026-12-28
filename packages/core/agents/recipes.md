@@ -434,10 +434,11 @@ RecipeSurfaceDefinition`. Every package's factory takes that one argument, so a
 host mounts any package the same way, with no code written for it. The host
 supplies what only it knows: `resolveActorProfileId(context, database)` (the
 trusted caller's Profile id, from the host's own records, never the request;
-`null` when the host has no Profile for that caller, never another kind of id;
-a host that wants every write attributed throws an `OperationError` instead)
-and `requireTransaction` (true when the host hands each operation its own open
-transaction). The definition carries the rest: `recipeId`, `operations`, and
+`null` when the host has no Profile for that caller, never another kind of id),
+`allowUnattributed` (true when the host keeps its own record of who ran each
+operation: only then does a package write with no Profile on a `null` answer;
+left out, the caller is refused) and `requireTransaction` (true when the host
+hands each operation its own open transaction). The definition carries the rest: `recipeId`, `operations`, and
 `create(host, hooks)`. A host reads the name from the manifest, imports the
 module on the server, calls the factory, and invokes operations through the
 surface with its own `permit`. App Shell's engine does this for any package a
