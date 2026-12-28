@@ -1204,8 +1204,17 @@ export function createNativeCookbookRecipes(options: {
           if (days.before) between[`${field} <`] = days.before;
           if (!visible.includes(field) || !admitsWhere(between)) return empty;
         }
-        const wantHidden = 'page' in read ? read.hidden : undefined;
         const { through, field: shownField } = config.hidden ?? {};
+        // Which records are hidden is read from another model, or from a field
+        // that can have a permission of its own.
+        const linked = through && own(installed.references, through.model);
+        const seesHidden = through
+          ? !!linked && bound.scopes.includes(linked.permission)
+          : !shownField || admitsWhere({ [shownField]: true });
+        const wantHidden =
+          'page' in read && seesHidden ? read.hidden : undefined;
+        if ('page' in read && read.hidden === 'only' && !seesHidden)
+          return empty;
         const shown: Record<string, unknown> = {};
         if (wantHidden && shownField && through) {
           const items = await liveCollection(through.model);
