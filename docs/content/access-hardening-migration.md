@@ -113,9 +113,13 @@ needs its own `minLength`.
   `products.read`, `skus.read`, `inventorylocations.read` and `stocklevels.read`
   for that. Without one of them the page asks to review the stock settings, and
   the import cannot be saved.
-  An application made with 0.80.13 or earlier also needs the `records` function under
-  `workbook` in its own `src/lib/server/native-recipes.ts`. Copy it from the
-  current stock template; the check fails without it.
+  An application made with 0.80.13 or earlier also needs the current
+  `src/lib/server/native-recipes.ts`; without it the check answers 500. After
+  installing the new packages, replace the file with
+  `node_modules/@happyvertical/smrt-template-sveltekit/cookbook-template/src/lib/server/native-recipes.ts`,
+  put your own changes back and rebuild. This includes the permission names
+  above. Copying only the `records` function under `workbook` is not enough: it
+  uses other new parts of the file.
 - In the stock template, whether a product is hidden is read from its stock
   items. A person with `products.read` but not `skus.read` sees every product in
   the product list, the hidden ones included, and an empty list of hidden
