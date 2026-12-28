@@ -1,6 +1,5 @@
 <script lang="ts">
 import type { Snippet } from 'svelte';
-import { untrack } from 'svelte';
 import { highlightControl, revealControl } from './control-dom.js';
 import type {
   ControlInteractionOptions,
@@ -55,7 +54,14 @@ let {
 }: Props = $props();
 const interactionContext = tryGetControlInteractionContext();
 let fieldsetEl = $state<HTMLFieldSetElement | null>(null);
-let options = $state<ControlOption[]>([]);
+// The Map is the source of truth, not `options`: an effect cleanup reads state as
+// it was before the current flush, so options that re-register together would
+// each rebuild a stale list and drop their siblings.
+const registeredOptions = new Map<ControlOption['value'], ControlOption>();
+let options = $state.raw<ControlOption[]>([]);
+function publishOptions() {
+  options = [...registeredOptions.values()];
+}
 function setValue(next: string) {
   value = next;
   onvaluechange?.(next);
@@ -75,17 +81,13 @@ setRadioGroupContext({
   },
   setValue,
   registerOption(option) {
-    return untrack(() => {
-      options = [
-        ...options.filter((item) => item.value !== option.value),
-        option,
-      ];
-      return () => {
-        untrack(() => {
-          options = options.filter((item) => item.value !== option.value);
-        });
-      };
-    });
+    registeredOptions.set(option.value, option);
+    publishOptions();
+    return () => {
+      if (registeredOptions.get(option.value) !== option) return;
+      registeredOptions.delete(option.value);
+      publishOptions();
+    };
   },
 });
 const controlId = $derived(
