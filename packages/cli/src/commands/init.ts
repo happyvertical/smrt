@@ -37,7 +37,7 @@ const RUNTIME_DEPENDENCIES = [
 ] as const;
 
 const CLI_DEPENDENCY = '@happyvertical/smrt-cli';
-const MCP_SERVER_VERSION = '2.0.0';
+export const MCP_SERVER_VERSION = '^2.3.1';
 
 /**
  * Find the SMRT monorepo root when init runs against one of its workspace
