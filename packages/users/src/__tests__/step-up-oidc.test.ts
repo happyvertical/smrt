@@ -84,11 +84,12 @@ describe('OIDC step-up', () => {
   });
 
   /** A plain OIDC sign-in session, as the sign-in callback would mint. */
-  const oidcSession = () =>
-    sessions.createSession(userId, undefined, { authMethod: 'oidc' });
+  const oidcSession = async () =>
+    (await sessions.createSession(userId, undefined, { authMethod: 'oidc' }))
+      .sessionId;
 
   const context = async (sessionId: string) => {
-    const ctx = await sessions.loadSessionContext(sessionId);
+    const ctx = await sessions.loadSessionContextById(sessionId);
     if (!ctx) throw new Error('session did not load');
     return ctx;
   };
@@ -288,17 +289,25 @@ describe('OIDC step-up', () => {
       service.beginStepUp({ sessionId: 'no-such-session' }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);
     const parent = await oidcSession();
-    const child = await sessions.createSession(userId, undefined, {
-      authMethod: 'pin',
-      parentSessionId: parent,
-    });
+    const { sessionId: child } = await sessions.createSession(
+      userId,
+      undefined,
+      {
+        authMethod: 'pin',
+        parentSessionId: parent,
+      },
+    );
     await expect(
       service.beginStepUp({ sessionId: child }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);
-    const ceilinged = await sessions.createSession(userId, undefined, {
-      authMethod: 'oidc',
-      data: { [SESSION_DATA_KEYS.permissionCeiling]: [] },
-    });
+    const { sessionId: ceilinged } = await sessions.createSession(
+      userId,
+      undefined,
+      {
+        authMethod: 'oidc',
+        data: { [SESSION_DATA_KEYS.permissionCeiling]: [] },
+      },
+    );
     await expect(
       service.beginStepUp({ sessionId: ceilinged }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);

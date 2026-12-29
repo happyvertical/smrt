@@ -63,6 +63,7 @@ const SECRET_PATTERNS = [
   /(^|[_-])auth([_-]|$)/i,
   /cookie/i,
   /salt/i,
+  /pepper/i,
   /passphrase/i,
   /\bcert\b/i, // cert/certificate, but not "uncertain"/"concert" style false hits
   /certificate/i,

@@ -161,6 +161,7 @@ import {
   apiPrincipalFromLocals,
   authorize,
   buildChangeEventStream,
+  changeFeedReadAccess,
   enforceRouteLimits,
   eventStreamCapacityExceededResponse,
   eventStreamStartFailedResponse,
@@ -177,13 +178,16 @@ const MANIFEST_HASH = ${manifestHashLiteral};
 // Fail-closed authorization (#1540, #5195): the signal stream spans every
 // table, so it is never public. The shared decision REST makes for \`_events\`
 // is asked for the principal of \`locals\`: sign-in alone, on a collection that
-// opens nothing (401 AUTHENTICATION_REQUIRED).
+// opens nothing (401 AUTHENTICATION_REQUIRED). The tables it then streams are
+// those the principal's \`<collection>.read\` permissions open
+// (\`changeFeedReadAccess\`).
 function requireRouteAuth(locals: unknown): void {
   const decision = authorize({
     principal: apiPrincipalFromLocals(locals),
     op: 'read',
     permissionCollection: '_feed',
     publicAccess: false,
+    signInOnly: true,
   });
   if (!decision.allow) {
     // A variable, not a literal: SvelteKit types the body of error() as
@@ -277,6 +281,7 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
       releaseSubscriberSlot,
       locals,
       request,
+      readAccess: changeFeedReadAccess(apiPrincipalFromLocals(locals)),
     }),
     {
       status: 200,

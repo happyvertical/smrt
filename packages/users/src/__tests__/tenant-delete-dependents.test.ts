@@ -138,7 +138,7 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
       });
     });
     const sessions = await SessionCollection.create(options);
-    const session = await sessions.createSession({ userId, tenantId });
+    const { session } = await sessions.createSession({ userId, tenantId });
     const cli = await CliAuthRequestCollection.create(options);
     await (
       await cli.create({

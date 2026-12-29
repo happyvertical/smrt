@@ -1,6 +1,9 @@
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import type { getDatabase } from '@happyvertical/sql';
-import { ProfileCollection } from '../collections/ProfileCollection';
+import {
+  CanonicalPersonProfileError,
+  ProfileCollection,
+} from '../collections/ProfileCollection';
 import { ProfileTypeCollection } from '../collections/ProfileTypeCollection';
 import { OidcIdentity } from '../models/OidcIdentity';
 import type { Profile } from '../models/Profile';
@@ -24,7 +27,11 @@ export interface OidcProvisioningIdentityInput {
   subject: string;
 }
 
-/** Create and reserve a fresh global Person inside the caller's transaction. */
+/**
+ * Create and reserve a fresh global Person inside the caller's transaction.
+ *
+ * The caller has already looked for the email and found no Person.
+ */
 export async function createOidcProvisioningPerson(
   db: DatabaseInterface,
   input: OidcProvisioningPersonInput,
@@ -52,10 +59,25 @@ export async function createOidcProvisioningPerson(
 
   if (input.email) {
     const profiles = await ProfileCollection.create({ db });
-    profile = await profiles.reserveCanonicalIdentityEmail(
-      requireProvisioningId(profile.id, 'Created Profile'),
-      input.email,
-    );
+    try {
+      profile = await profiles.reserveCanonicalIdentityEmail(
+        requireProvisioningId(profile.id, 'Created Profile'),
+        input.email,
+      );
+    } catch (error) {
+      // The caller saw no Person with this email, so the other one was
+      // committed by a concurrent login. Retry and look again.
+      if (
+        error instanceof CanonicalPersonProfileError &&
+        error.code === 'ambiguous_email'
+      ) {
+        throw new CanonicalPersonProfileError(
+          'reservation_conflict',
+          error.message,
+        );
+      }
+      throw error;
+    }
   }
   return profile;
 }

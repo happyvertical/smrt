@@ -54,8 +54,13 @@ export interface ApprovedCliAuthRequestSnapshot {
   userId: string;
 }
 
-interface ConsumedDeviceEnrollment {
+/** The one reply that carries the bearer of an approved request. */
+export interface ConsumedCliAuthSession {
   sessionId: string;
+  token: string;
+}
+
+interface ConsumedDeviceEnrollment extends ConsumedCliAuthSession {
   expiresAt: Date;
 }
 
@@ -93,12 +98,14 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
   static readonly _itemClass = UsersCliAuthRequest;
 
   /**
-   * Atomically approve one pending request and mint its bearer session.
+   * Atomically approve one pending request and create its session. The
+   * session has no bearer yet: {@link consumeApprovedSession} issues it to the
+   * device, so nothing the approver or the database holds can sign in.
    *
    * The session is created inside the same transaction as the conditional
    * pending-to-approved transition. If another approver wins, or persisting
    * the approval fails, throwing rolls the losing session back with the
-   * request write so no usable orphan credential can remain.
+   * request write so no orphan session can remain.
    */
   async approvePendingRequest(
     input: ApprovePendingCliAuthRequestInput,
@@ -153,7 +160,7 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
           };
         }
 
-        const session = await sessions.createSession({
+        const session = await sessions.createPendingSession({
           [DEVICE_ENROLLMENT_MINT]: binding ?? undefined,
           authMethod: binding ? DEVICE_ENROLLMENT_AUTH_METHOD : 'terminal',
           data: binding
@@ -198,6 +205,7 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
                 predicate: `enrollment_intent = ?
             AND EXISTS (SELECT 1 FROM sessions
               WHERE id = ? AND user_id = ? AND tenant_id = ?
+                AND token_hash IS NOT NULL
                 AND status = ? AND expires_at > ?)
             AND EXISTS (SELECT 1 FROM memberships
               WHERE id = ? AND user_id = ? AND tenant_id = ? AND status = ?)
@@ -266,18 +274,20 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
   }
 
   /**
-   * Atomically consume the bearer session attached to an approved request.
+   * Atomically consume the session attached to an approved request and issue
+   * its bearer, returned here and nowhere else.
    *
    * The conditional update is the arbiter: concurrent exchangers may observe
    * the same candidate, but only one can change `approved` to `consumed` while
-   * matching the same session id. The winning transaction returns the token
-   * from its locked candidate and clears it from durable storage. Restricted
+   * matching the same session id. The winning transaction clears the
+   * reference and stores the new bearer's hash on the session. Restricted
    * exchanges also return the session's persisted expiry from the same update.
+   * Null when the session ended before the exchange.
    */
   async consumeApprovedSession(
     deviceCodeHash: string,
     enrollmentIntent?: null,
-  ): Promise<string | null>;
+  ): Promise<ConsumedCliAuthSession | null>;
   async consumeApprovedSession(
     deviceCodeHash: string,
     enrollmentIntent: string,
@@ -285,7 +295,7 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
   async consumeApprovedSession(
     deviceCodeHash: string,
     enrollmentIntent: string | null = null,
-  ): Promise<string | ConsumedDeviceEnrollment | null> {
+  ): Promise<ConsumedCliAuthSession | ConsumedDeviceEnrollment | null> {
     const transaction = this.db.transaction?.bind(this.db);
     if (!transaction) {
       throw new Error(
@@ -349,7 +359,10 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
         ...(enrollmentIntent === null ? [] : [sessionId]),
       );
       if (consumed.rows?.length !== 1) return null;
-      if (enrollmentIntent === null) return sessionId;
+      const sessions = await SessionCollection.create({ db: tx });
+      const token = await sessions.issueToken(sessionId);
+      if (!token) return null;
+      if (enrollmentIntent === null) return { sessionId, token };
 
       const rawExpiry = consumed.rows[0]?.session_expires_at;
       const expiresAt =
@@ -362,7 +375,7 @@ export class UsersCliAuthRequestCollection extends SmrtCollection<UsersCliAuthRe
           'Device enrollment exchange did not return a valid expiry.',
         );
       }
-      return { sessionId, expiresAt };
+      return { sessionId, token, expiresAt };
     });
   }
 

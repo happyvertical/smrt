@@ -8,6 +8,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import {
+  backgroundEligible,
   type JobExecutionContext,
   McpTaskStore,
   TaskRunner,
@@ -23,6 +24,7 @@ let executions = 0;
 @smrt({ mcp: { include: ['perform'], tasks: ['perform'] } })
 class AuthenticatedTaskProbe extends SmrtObject {
   name = '';
+  @backgroundEligible()
   async perform(options: { wait?: boolean }, context?: JobExecutionContext) {
     if (options.wait) {
       await context?.task?.requestContinuation(
@@ -136,14 +138,14 @@ it('preserves verified JWT actor and active tenant through ordinary and restarta
       resource: `${origin}/mcp`,
       jwksUri: `${origin}/jwks`,
       algorithms: ['RS256'],
-      scopes: ['workflow'],
+      scopes: ['workflow', 'authenticatedtaskprobes.perform'],
       resolvePrincipal: async ({ subject }) => ({
         id: subject,
         tenantId: activeTenant,
       }),
     });
     const token = (subject: string) =>
-      new SignJWT({ scope: 'workflow' })
+      new SignJWT({ scope: 'workflow authenticatedtaskprobes.perform' })
         .setProtectedHeader({ alg: 'RS256', kid: 'task-test', typ: 'at+jwt' })
         .setIssuer(origin)
         .setAudience(`${origin}/mcp`)

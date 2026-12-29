@@ -42,6 +42,8 @@ let modelCalls = 0;
 
 @smrt({ api: false, cli: false, mcp: false })
 class Issue5005FilterProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['execute'];
+
   async execute(): Promise<string> {
     modelCalls++;
     return 'model';

@@ -8,6 +8,7 @@ export { createLanCertificate, LAN_CERTIFICATE_NAME } from './certificate.js';
 export {
   LAN_DEVICES_FILENAME,
   LanDevicesError,
+  type PairedBy,
   type PairedDevice,
 } from './devices.js';
 export {

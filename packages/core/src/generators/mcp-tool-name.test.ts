@@ -64,7 +64,10 @@ function generator() {
       });
   }
   ObjectRegistry.invalidateAllInheritanceCaches();
-  return new MCPGenerator({}, { user: { id: 'test-user' } });
+  return new MCPGenerator(
+    {},
+    { user: { id: 'test-user' }, trustedOperator: true },
+  );
 }
 
 describe('canonical MCP tool identifiers (#3219)', () => {
@@ -235,6 +238,10 @@ describe('canonical MCP tool identifiers (#3219)', () => {
 
   it('uses the original method and class identity for canonical task aliases', async () => {
     class Long_Task_Identifier_Protocol_Probe extends SmrtObject {
+      static backgroundEligibleMethods = [
+        'performLongRunningCanonicalProtocolAction',
+      ];
+
       async performLongRunningCanonicalProtocolAction(options: {
         prompt: string;
       }) {
@@ -263,6 +270,7 @@ describe('canonical MCP tool identifiers (#3219)', () => {
         {},
         {
           user: { id: 'test-user' },
+          trustedOperator: true,
           taskStore: {
             async createTask(input) {
               invocation = input;

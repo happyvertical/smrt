@@ -15,6 +15,7 @@ import {
   type TicketIssuerKey,
   verifyTicket,
 } from '@happyvertical/smrt-connection-ticket';
+import type { PairedBy } from './devices.js';
 import { capEndpoints } from './endpoints.js';
 
 /** The scope a pairing ticket carries. It grants pairing and nothing else. */
@@ -101,13 +102,18 @@ export interface PairingDesk {
   issue(options: {
     readonly endpoints: readonly string[];
     readonly lifetimeSeconds?: number;
+    /** Kept here, never in the ticket; `redeem` hands it to `pair`. */
+    readonly pairedBy?: PairedBy | null;
   }): Promise<PairingTicket>;
   /**
    * Verify a ticket, spend it, and run `pair`. A ticket is spent before
    * `pair` starts, so of two simultaneous uses one is refused; if `pair`
    * fails the ticket becomes usable again. Throws {@link PairingError}.
    */
-  redeem<T>(ticket: string, pair: () => Promise<T>): Promise<T>;
+  redeem<T>(
+    ticket: string,
+    pair: (pairedBy: PairedBy | null) => Promise<T>,
+  ): Promise<T>;
 }
 
 export async function createPairingDesk(options: {
@@ -120,13 +126,17 @@ export async function createPairingDesk(options: {
   const now = options.now ?? Date.now;
   const key = options.key ?? (await generateTicketIssuerKey());
   const id = lanDesktopId(options.pin);
-  /** Ticket id to its expiry (ms) and whether it was spent. */
-  const open = new Map<string, { until: number; used: boolean }>();
+  /** Ticket id to its expiry (ms), whether it was spent, and whose it is. */
+  const open = new Map<
+    string,
+    { until: number; used: boolean; pairedBy: PairedBy | null }
+  >();
 
   return {
     async issue({
       endpoints,
       lifetimeSeconds = DEFAULT_PAIRING_LIFETIME_SECONDS,
+      pairedBy = null,
     }) {
       if (
         !Number.isInteger(lifetimeSeconds) ||
@@ -158,7 +168,7 @@ export async function createPairingDesk(options: {
         if (open.size < MAX_OPEN_TICKETS) break;
         open.delete(known);
       }
-      open.set(ticketId, { until: expiresAt, used: false });
+      open.set(ticketId, { until: expiresAt, used: false, pairedBy });
       return Object.freeze({
         ticket,
         endpoints: Object.freeze(carried),
@@ -193,7 +203,7 @@ export async function createPairingDesk(options: {
       if (entry.used) throw new PairingError('pairing_ticket_used');
       entry.used = true;
       try {
-        return await pair();
+        return await pair(entry.pairedBy);
       } catch (error) {
         entry.used = false;
         throw error;

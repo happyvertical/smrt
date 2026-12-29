@@ -29,12 +29,15 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
+const devices = [{ id: 'phone', pairedBy: { userId: 'owner' } }];
+const owner = (userId: string) => userId === 'owner';
+
 function phones(root: string, who: string, enabled = true): void {
   mkdirSync(join(root, 'lan'), { recursive: true, mode: 0o700 });
   for (const path of PHONE_ACCESS_STATE_PATHS) {
     writeFileSync(
       join(root, path),
-      JSON.stringify({ v: 1, who, enabled, port: 47110 }),
+      JSON.stringify({ v: 1, who, enabled, port: 47110, devices }),
       { mode: 0o600 },
     );
   }
@@ -48,13 +51,14 @@ describe('keepOwnPhoneAccess', () => {
     phones(live, 'here');
     // Repeated, as a start that was cut off does.
     for (let run = 0; run < 2; run += 1) {
-      keepOwnPhoneAccess(candidate, live);
+      keepOwnPhoneAccess(candidate, live, owner);
       for (const path of PHONE_ACCESS_STATE_PATHS) {
         expect(read(path)).toEqual({
           v: 1,
           who: 'here',
           enabled: path !== 'lan/phone-access.json',
           port: 47110,
+          devices,
         });
       }
     }
@@ -72,7 +76,7 @@ describe('keepOwnPhoneAccess', () => {
   it('installs no phone where this computer has none, and keeps other files', () => {
     phones(candidate, 'snapshot');
     writeFileSync(join(candidate, 'lan', 'notes.txt'), 'mine');
-    keepOwnPhoneAccess(candidate, live);
+    keepOwnPhoneAccess(candidate, live, owner);
     for (const path of PHONE_ACCESS_STATE_PATHS)
       expect(existsSync(join(candidate, path))).toBe(false);
     expect(readFileSync(join(candidate, 'lan', 'notes.txt'), 'utf8')).toBe(
@@ -80,7 +84,7 @@ describe('keepOwnPhoneAccess', () => {
     );
     // No live root at all, as on a computer that was wiped.
     phones(candidate, 'snapshot');
-    keepOwnPhoneAccess(candidate, join(base, 'nowhere'));
+    keepOwnPhoneAccess(candidate, join(base, 'nowhere'), owner);
     expect(existsSync(join(candidate, 'lan/lan-devices.json'))).toBe(false);
   });
 
@@ -96,7 +100,7 @@ describe('keepOwnPhoneAccess', () => {
         join(live, 'lan/lan-devices.json'),
       );
     } else rmSync(join(live, 'lan/lan-devices.json'));
-    keepOwnPhoneAccess(candidate, live);
+    keepOwnPhoneAccess(candidate, live, owner);
     expect(existsSync(join(candidate, 'lan/phone-access.json'))).toBe(false);
     expect(existsSync(join(candidate, 'lan/lan-devices.json'))).toBe(false);
     expect(read('lan/lan-identity.json')).toMatchObject({ who: 'here' });
@@ -105,13 +109,13 @@ describe('keepOwnPhoneAccess', () => {
   it('replaces whatever the snapshot has in their place', () => {
     writeFileSync(join(candidate, 'lan'), 'a file');
     phones(live, 'here');
-    keepOwnPhoneAccess(candidate, live);
+    keepOwnPhoneAccess(candidate, live, owner);
     expect(read('lan/lan-devices.json')).toMatchObject({ who: 'here' });
     rmSync(join(candidate, 'lan/lan-devices.json'));
     mkdirSync(join(candidate, 'lan/lan-devices.json/deep'), {
       recursive: true,
     });
-    keepOwnPhoneAccess(candidate, live);
+    keepOwnPhoneAccess(candidate, live, owner);
     expect(read('lan/lan-devices.json')).toMatchObject({ who: 'here' });
   });
 });

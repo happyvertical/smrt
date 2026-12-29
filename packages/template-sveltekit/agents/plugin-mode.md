@@ -1,11 +1,18 @@
 # Local plugin mode
 
 Mount `GET`/`POST = host.pluginMode` at `/api/plugin-mode`. The endpoint is local
-single-owner only: direct loopback peer, exact Host, first-class owner session,
+owner only: direct loopback peer, exact Host, first-class owner session,
 no bearer, exact Origin for writes and bounded JSON. GET returns secret-free
 `PluginModeState`. POST accepts `{action:'connect'|'revoke',client:'codex'|
 'claude-code'|'claude-desktop'}` or `{action:'embed',enabled:boolean}`. The layout's
 `embed` is persistent per owner and tenant; pass it to existing CookbookApp.
+There is one connection per client for the whole installation, so only the owner's
+session in the installation's own tenant (`isInstallationTenantOwnerSession`) sees,
+connects or revokes it. In another tenant they own, `connections` is empty and
+`managedElsewhere: {code:'main_workspace_only',message}` holds the localized text
+to show; `connect` and `revoke` answer 403 with the same object and touch nothing.
+Several people can own the installation. The connection acts as the one who
+connected it last, and stops when that person is no longer an owner.
 Engine selection and embed updates preserve each other in the existing host store.
 
 Connect rotates one holder in app-runtime's existing token store. The one-time
@@ -22,7 +29,7 @@ The single `app.plugin` delegation permission is registered before owner seeding
 Only a token issued with that sole scope opts into plugin projection; broad owner
 tokens retain their existing MCP contract even after their live permissions shrink.
 The host reads original scopes from the existing token record, and verifies the
-exact sole active local owner before delegation or credential issuance.
+installation's owner (`isOwnerSession`) before delegation or credential issuance.
 It means the current app tool surface, including future owner-published lists;
 it grants no unrelated admin operation. On *each* verification the host binds the
 token owner, reloads cookbook/preferences, resolves live owner permissions, and

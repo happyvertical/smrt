@@ -338,7 +338,7 @@ export function groupSharingAdversarialContractTests(
         roleId: String(existing.role_id),
         status: MembershipStatus.ACTIVE,
       });
-      const session = await (
+      const { session } = await (
         await SessionCollection.create({ db: handle.db })
       ).createSession({ userId: String(x.stranger.user.id) });
       const selector = {

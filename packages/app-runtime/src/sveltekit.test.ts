@@ -30,8 +30,10 @@ import {
   PasswordCredentialService,
   RoleCollection,
   TenantCollection,
+  TenantService,
   TenantStatus,
   UserCollection,
+  UserStatus,
 } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { isActionFailure, isRedirect } from '@sveltejs/kit';
@@ -1118,6 +1120,25 @@ describe('local SvelteKit runtime', () => {
     expect(await ownerCount(local.db)).toBe(0);
   });
 
+  it('reports a missing password pepper as a server error, not bad input', async () => {
+    const { runtime } = await localRuntime('no-pepper');
+    await runtime.init();
+    const token = await bootstrapToken(runtime);
+    await expect(
+      runAction(
+        createOwnerSetupPage(runtime, { requirePassword: true }),
+        testEvent(SETUP_URL, {
+          form: {
+            token,
+            name: 'Owner',
+            email: 'owner@example.com',
+            password: 'correct horse battery staple',
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'password_pepper_required' });
+  });
+
   it('reports an owner tenant slug conflict as setup_conflict', async () => {
     const { runtime } = await localRuntime('conflict');
     await runtime.init();
@@ -1154,6 +1175,7 @@ describe('local SvelteKit runtime', () => {
     await runAction(page, claimEvent);
     const sid = claimEvent.setCookies[0]?.value as string;
     expect(sid).toBeTruthy();
+    const sessionId = (await local.restoreSession(sid))?.sessionId as string;
     const ownerTenantId = String(
       (
         (await local.db.query("SELECT id FROM tenants WHERE slug = 'default'"))
@@ -1232,7 +1254,7 @@ describe('local SvelteKit runtime', () => {
     await local.db.query(
       'UPDATE sessions SET tenant_id = ? WHERE id = ?',
       otherTenantId,
-      sid,
+      sessionId,
     );
     const requestDb = await applicationDb(runtime);
     // One connection per file per process (#5022): the request handle IS the
@@ -1242,7 +1264,7 @@ describe('local SvelteKit runtime', () => {
       (
         await requestDb.query(
           'SELECT tenant_id FROM sessions WHERE id = ?',
-          sid,
+          sessionId,
         )
       ).rows[0],
     ).toEqual({ tenant_id: otherTenantId });
@@ -1252,7 +1274,7 @@ describe('local SvelteKit runtime', () => {
     );
     const sessionRow = await local.db.query(
       'SELECT tenant_id FROM sessions WHERE id = ?',
-      sid,
+      sessionId,
     );
     expect(sessionRow.rows[0]).toEqual({ tenant_id: otherTenantId });
     // The request connection sees the changed session tenant. A session for a
@@ -1281,7 +1303,7 @@ describe('local SvelteKit runtime', () => {
     await local.db.query(
       'UPDATE sessions SET tenant_id = ? WHERE id = ?',
       ownerTenantId,
-      sid,
+      sessionId,
     );
     const restored = await runHandle(
       runtime.handle,
@@ -1791,24 +1813,24 @@ describe('deployed SvelteKit runtime', () => {
         { initializeDeployed: (async () => deployedStub(profile)) as never },
       );
     expect(
-      await make(false).hasApplicationPermission(owner.sid, permission),
+      await make(false).hasApplicationPermission(owner.sessionId, permission),
     ).toBe(false);
     const runtime = make(true);
-    expect(await runtime.hasApplicationPermission(owner.sid, permission)).toBe(
-      true,
-    );
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(true);
     expect(authorizer).toHaveBeenCalledOnce();
-    const capped = await sessions.createSession({
+    const { session: capped } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       data: { permissionCeiling: [] },
     });
-    const malformed = await sessions.createSession({
+    const { session: malformed } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       data: { permissionCeiling: '*' },
     });
-    const expired = await sessions.createSession({
+    const { session: expired } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       ttl: -1,
@@ -1821,12 +1843,12 @@ describe('deployed SvelteKit runtime', () => {
     expect(authorizer).toHaveBeenCalledOnce();
     expect(
       await runtime.hasApplicationPermission(
-        owner.sid,
+        owner.sessionId,
         'unknown.application_permission',
       ),
     ).toBe(false);
     expect(
-      await owner.runtime.hasApplicationPermission(owner.sid, permission),
+      await owner.runtime.hasApplicationPermission(owner.sessionId, permission),
     ).toBe(true);
   });
 
@@ -2171,6 +2193,7 @@ async function claimedOwner(label: string) {
     runtime,
     local,
     sid,
+    sessionId: (await local.restoreSession(sid))?.sessionId as string,
     userId: row.user_id,
     ownerTenantId: row.tenant_id,
     membershipId: row.membership_id,
@@ -2220,8 +2243,8 @@ describe('F1: tenant context requires verified membership authorization', () => 
     const { SessionService } = await import('@happyvertical/smrt-users');
     const service = new SessionService({ db: owner.local.db });
     await service.initialize();
-    expect(await service.loadSessionContext(owner.sid)).toBeNull();
-    expect(await service.isSessionTenantRefused(owner.sid)).toBe(true);
+    expect(await service.loadSessionContextByToken(owner.sid)).toBeNull();
+    expect(await service.isSessionTenantRefusedByToken(owner.sid)).toBe(true);
     const after = await runHandle(
       owner.runtime.handle,
       testEvent('http://127.0.0.1/', { sid: owner.sid }),
@@ -2263,7 +2286,10 @@ describe('F1: tenant context requires verified membership authorization', () => 
     const { SessionService } = await import('@happyvertical/smrt-users');
     const sessions = new SessionService({ db: owner.local.db });
     await sessions.initialize();
-    const childSid = await sessions.createSession(owner.userId, childTenantId);
+    const { token: childSid } = await sessions.createSession(
+      owner.userId,
+      childTenantId,
+    );
 
     const inherited = await runHandle(
       owner.runtime.handle,
@@ -2964,53 +2990,15 @@ describe('desktop owner link auto sign-in', () => {
     ).toThrow(/signInLocalOwner/);
   });
 
-  it('fails closed with no session when the owner is not exactly one active owner', async () => {
+  it('fails closed with no session when there is no active owner', async () => {
     const { runtime } = await localRuntime('link-auto-fail-closed');
     await runtime.init();
     const handler = createOwnerLinkHandler(runtime, OPTIONS);
     await handler(linkEvent() as never);
     const local = await runtime.localRuntime();
 
-    // Several active owners.
-    const owner = (await ownerRows(runtime)).owners[0] as {
-      user_id: string;
-      tenant_id: string;
-    };
-    const roleRow = (
-      await local.db.query(`SELECT id FROM roles WHERE slug = 'owner'`)
-    ).rows[0] as { id: string };
-    const membership = (
-      await local.db.query(
-        `SELECT * FROM memberships WHERE user_id = ?`,
-        owner.user_id,
-      )
-    ).rows[0] as Record<string, unknown>;
-    const clone = {
-      ...membership,
-      id: '00000000-0000-4000-8000-0000000000aa',
-      user_id: '00000000-0000-4000-8000-0000000000bb',
-      slug: 'second-owner',
-      role_id: roleRow.id,
-    };
-    const columns = Object.keys(clone);
-    // A second owner row for a user that does not exist is enough to make the
-    // owner ambiguous; suspend the foreign-key check for the fixture insert.
-    await local.db.query('PRAGMA foreign_keys = OFF');
-    await local.db.query(
-      `INSERT INTO memberships (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
-      ...Object.values(clone),
-    );
-    await local.db.query('PRAGMA foreign_keys = ON');
+    const owner = (await ownerRows(runtime)).owners[0] as { user_id: string };
     const sessionsBefore = (await ownerRows(runtime)).sessions.length;
-    const several = linkEvent();
-    const severalResponse = await handler(several as never);
-    expect(severalResponse.status).toBe(302);
-    expect(severalResponse.headers.get('location')).toBe('/');
-    expect(several.setCookies).toHaveLength(0);
-    await local.db.query(
-      `DELETE FROM memberships WHERE id = ?`,
-      '00000000-0000-4000-8000-0000000000aa',
-    );
 
     // No active owner but a spent invitation: nothing is created.
     await local.db.query(
@@ -3099,14 +3087,31 @@ describe('app-scoped session cookies', () => {
         runtime.handle,
         testEvent('http://127.0.0.1:4960/', { cookies: jar }),
       );
-      expect(observed.locals.sessionId).toBe(cookie.value);
+      const local = await runtime.localRuntime();
+      expect(observed.locals.sessionId).toBeTruthy();
+      expect(observed.locals.sessionId).toBe(
+        (await local.restoreSession(cookie.value))?.sessionId,
+      );
+      // A cookie from before bearers were hashed carried the row id.
+      const rowId = observed.locals.sessionId as string;
+      for (const options of [
+        { sid: rowId },
+        { cookies: { [cookie.name]: rowId } },
+      ]) {
+        const old = testEvent('http://127.0.0.1:4960/', options);
+        expect((await runHandle(runtime.handle, old)).locals).toMatchObject({
+          user: null,
+          sessionId: null,
+        });
+        expect(old.setCookies).toEqual([]);
+      }
     }
     const legacy = testEvent('http://127.0.0.1:4961/', {
       sid: apps[0].cookie.value,
     });
     expect(
       (await runHandle(apps[0].runtime.handle, legacy)).locals.sessionId,
-    ).toBe(apps[0].cookie.value);
+    ).toBeTruthy();
     expect(legacy.setCookies).toEqual([apps[0].cookie]);
     const foreign = testEvent('http://127.0.0.1:4961/', {
       sid: apps[1].cookie.value,
@@ -3123,6 +3128,334 @@ describe('app-scoped session cookies', () => {
       (await runHandle(apps[0].runtime.handle, invalidNew)).locals.user,
     ).toBeNull();
     expect(invalidNew.setCookies).toEqual([]);
+  });
+});
+
+describe('signed-out owner recovery link', () => {
+  const NOW = new Date('2026-01-01T00:00:00.000Z');
+
+  /** An installation whose owner exists and lost every session. */
+  async function signedOutOwner(label: string) {
+    let now = NOW;
+    const directories = await localDirectories(label);
+    const open = async () => {
+      const runtime = createSmrtSvelteKitRuntime({
+        ...directories,
+        runtime: LOCAL,
+        env: { NODE_ENV: 'development' },
+        now: () => now,
+      });
+      openRuntimes.push(runtime);
+      return { runtime, local: await runtime.localRuntime() };
+    };
+    const { runtime, local } = await open();
+    const claim = await local.claimOwner({
+      token: (await local.rotateBootstrapInvitation()).token,
+      name: 'Owner',
+      email: 'owner@example.com',
+    });
+    await local.db.query('DELETE FROM sessions');
+    return {
+      runtime,
+      local,
+      claim,
+      open,
+      setNow: (next: Date) => {
+        now = next;
+      },
+      recover: async () =>
+        (await local.rotateBootstrapInvitation({ existingOwner: true })).token,
+      sessions: async () =>
+        (await local.db.query('SELECT id FROM sessions')).rows.length,
+    };
+  }
+
+  async function follow(
+    runtime: Parameters<typeof createOwnerLinkHandler>[0],
+    token: string,
+    request: {
+      headers?: Record<string, string>;
+      clientAddress?: string;
+      origin?: string;
+    } = {},
+  ) {
+    const url = `${request.origin ?? 'http://127.0.0.1:5173'}${OWNER_LINK_ROUTE}?token=${encodeURIComponent(token)}`;
+    const event = testEvent(url, {
+      headers: { host: new URL(url).host, ...request.headers },
+      clientAddress: request.clientAddress ?? '127.0.0.1',
+    });
+    const response = await createOwnerLinkHandler(runtime, {
+      launchSecret: null,
+    })(event as never);
+    expect(await response.text()).toBe('');
+    return {
+      status: response.status,
+      location: response.headers.get('location'),
+      cookies: event.setCookies,
+    };
+  }
+
+  it('signs the existing owner in once and refuses a second use', async () => {
+    const app = await signedOutOwner('recover-once');
+    const token = await app.recover();
+    const first = await follow(app.runtime, token);
+    expect(first).toMatchObject({ status: 302, location: '/' });
+    expect(first.cookies).toHaveLength(1);
+    expect(first.cookies[0]?.options).toMatchObject({ httpOnly: true });
+    expect(
+      (await app.local.restoreSession(first.cookies[0]?.value as string))?.user
+        .id,
+    ).toBe(app.claim.userId);
+
+    const second = await follow(app.runtime, token);
+    expect(second).toEqual({ status: 403, location: null, cookies: [] });
+    expect(await app.sessions()).toBe(1);
+  });
+
+  it('issues one session for concurrent uses of one link', async () => {
+    const app = await signedOutOwner('recover-concurrent');
+    const token = await app.recover();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => follow(app.runtime, token)),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([
+      302, 403, 403, 403, 403,
+    ]);
+    expect(await app.sessions()).toBe(1);
+  });
+
+  it('refuses an expired link and one replaced by a later recovery', async () => {
+    const app = await signedOutOwner('recover-expiry');
+    const replaced = await app.recover();
+    const token = await app.recover();
+    expect((await follow(app.runtime, replaced)).status).toBe(403);
+    app.setNow(new Date(NOW.getTime() + 11 * 60_000));
+    expect((await follow(app.runtime, token)).status).toBe(403);
+    expect(await app.sessions()).toBe(0);
+  });
+
+  it('keeps the link unspent when the request is refused', async () => {
+    const app = await signedOutOwner('recover-refused');
+    const token = await app.recover();
+    for (const request of [
+      { headers: { host: 'evil.example' } },
+      { headers: { origin: 'https://evil.example' } },
+      { headers: { 'sec-fetch-site': 'cross-site' } },
+      { clientAddress: '10.0.0.5' },
+      { origin: 'http://203.0.113.7:5173' },
+    ]) {
+      expect((await follow(app.runtime, token, request)).status).toBe(403);
+    }
+    expect((await follow(app.runtime, 'wrong')).status).toBe(403);
+    expect((await follow(app.runtime, '')).status).toBe(403);
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  it('survives a restart and never works as a setup invitation', async () => {
+    const app = await signedOutOwner('recover-restart');
+    const token = await app.recover();
+    await expect(
+      app.local.claimOwner({
+        token,
+        name: 'Other',
+        email: 'other@example.com',
+      }),
+    ).rejects.toMatchObject({ code: 'bootstrap_claimed' });
+    await app.local.db.close?.();
+    const restarted = await app.open();
+    expect((await restarted.local.diagnostics()).bootstrap.status).toBe(
+      'claimed',
+    );
+    expect((await follow(restarted.runtime, token)).status).toBe(302);
+  });
+
+  it('does not accept the spent setup invitation', async () => {
+    const directories = await localDirectories('recover-setup-token');
+    const runtime = createSmrtSvelteKitRuntime({
+      ...directories,
+      runtime: LOCAL,
+      env: { NODE_ENV: 'development' },
+    });
+    openRuntimes.push(runtime);
+    const local = await runtime.localRuntime();
+    const { token } = await local.rotateBootstrapInvitation();
+    expect((await follow(runtime, token)).status).toBe(403);
+    await local.claimOwner({
+      token,
+      name: 'Owner',
+      email: 'owner@example.com',
+    });
+    expect((await follow(runtime, token)).status).toBe(403);
+  });
+
+  it('refuses to issue or use a link without an active owner', async () => {
+    const unclaimed = await localRuntime('recover-none');
+    await expect(
+      (await unclaimed.runtime.localRuntime()).rotateBootstrapInvitation({
+        existingOwner: true,
+      }),
+    ).rejects.toMatchObject({ code: 'owner_unavailable' });
+
+    const app = await signedOutOwner('recover-owners');
+    const { db } = app.local;
+    const token = await app.recover();
+    const refused = async () => {
+      expect((await follow(app.runtime, token)).status).toBe(403);
+      await expect(app.recover()).rejects.toMatchObject({
+        code: 'owner_unavailable',
+        message: expect.stringContaining('no active owner'),
+      });
+      expect(await app.sessions()).toBe(0);
+    };
+
+    await db.query("UPDATE users SET status = 'suspended'");
+    await refused();
+    await db.query("UPDATE users SET status = 'active'");
+
+    await db.query("UPDATE memberships SET status = 'inactive'");
+    await refused();
+    // The installation stays claimed: recovery never reopens setup.
+    await expect(app.local.rotateBootstrapInvitation()).rejects.toMatchObject({
+      code: 'bootstrap_claimed',
+    });
+    await db.query("UPDATE memberships SET status = 'active'");
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  /** Make `userId` the owner of one more tenant, as a host's own code does. */
+  async function ownAnotherTenant(
+    db: DatabaseInterface,
+    userId: string,
+    name: string,
+  ) {
+    const service = await TenantService.create({ db });
+    const { tenant } = await service.createTenantWithOwnership(userId, name);
+    return tenant.id as string;
+  }
+
+  /** One more person, who owns a tenant of their own. */
+  async function anotherOwner(db: DatabaseInterface, name: string) {
+    const users = await UserCollection.create({ db });
+    const user = await users.create({
+      email: `${name}@example.com`,
+      status: UserStatus.ACTIVE,
+    });
+    const userId = user.id as string;
+    return { userId, tenantId: await ownAnotherTenant(db, userId, name) };
+  }
+
+  const setStatus = (
+    db: DatabaseInterface,
+    table: 'users' | 'memberships',
+    id: string,
+    status: string,
+  ) => db.query(`UPDATE ${table} SET status = ? WHERE id = ?`, status, id);
+
+  it('signs in a person who owns several tenants, in the installation tenant', async () => {
+    const app = await signedOutOwner('recover-two-tenants');
+    const { db } = app.local;
+    const { userId, tenantId, membershipId } = app.claim;
+    // The installation's row must win by identity, not by being the oldest.
+    await db.query(
+      "UPDATE memberships SET created_at = '2030-01-01T00:00:00Z'",
+    );
+    await ownAnotherTenant(db, userId, 'Second');
+
+    const link = await follow(app.runtime, await app.recover());
+    expect(link.status).toBe(302);
+    const session = await app.local.restoreSession(
+      link.cookies[0]?.value as string,
+    );
+    expect(session?.user.id).toBe(userId);
+    expect(session?.tenantId).toBe(tenantId);
+    // The `autoClaim` path of the desktop owner link.
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
+      outcome: 'session_issued',
+      userId,
+      tenantId,
+    });
+    await expect(
+      app.local.signInOwner?.({ currentUserId: userId }),
+    ).resolves.toMatchObject({ outcome: 'session_present', tenantId });
+
+    // Without their place in the main tenant they own no installation,
+    // whatever other tenants they own.
+    await setStatus(db, 'memberships', membershipId, 'inactive');
+    await expect(app.local.signInOwner?.({})).rejects.toMatchObject({
+      code: 'owner_unavailable',
+    });
+  });
+
+  it('never signs in the owner of some other tenant, also when only they are left', async () => {
+    const app = await signedOutOwner('recover-other-owner');
+    const { db } = app.local;
+    const { userId, tenantId, membershipId } = app.claim;
+    const robin = await anotherOwner(db, 'robin');
+    const token = await app.recover();
+    const mine = { outcome: 'session_issued', userId, tenantId };
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(mine);
+    await expect(
+      app.local.signInOwner?.({ currentUserId: robin.userId }),
+    ).resolves.toMatchObject(mine);
+
+    const issued = await app.sessions();
+    const refused = async () => {
+      for (const attempt of [
+        () => app.recover(),
+        () => app.local.signInOwner?.({}),
+        () => app.local.signInOwner?.({ currentUserId: robin.userId }),
+      ]) {
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'owner_unavailable',
+        });
+      }
+      expect((await follow(app.runtime, token)).status).toBe(403);
+      const launch = testEvent(
+        `http://127.0.0.1:5173${OWNER_LINK_ROUTE}?launch=secret`,
+        { headers: { host: '127.0.0.1:5173' }, clientAddress: '127.0.0.1' },
+      );
+      const landed = await createOwnerLinkHandler(app.runtime, {
+        launchSecret: 'secret',
+        autoClaim: true,
+      })(launch as never);
+      expect(landed.headers.get('location')).toBe('/');
+      expect(launch.setCookies).toEqual([]);
+      expect(await app.sessions()).toBe(issued);
+    };
+    await setStatus(db, 'users', userId, 'suspended');
+    await refused();
+    await setStatus(db, 'users', userId, 'active');
+    await setStatus(db, 'memberships', membershipId, 'inactive');
+    await refused();
+    await setStatus(db, 'memberships', membershipId, 'active');
+
+    // A refused attempt leaves the link to the person it was issued for.
+    const link = await follow(app.runtime, token);
+    expect(link.status).toBe(302);
+    expect(
+      (await app.local.restoreSession(link.cookies[0]?.value as string))?.user
+        .id,
+    ).toBe(userId);
+  });
+
+  it('marks an owner without a bootstrap record as claimed', async () => {
+    const app = await signedOutOwner('recover-no-record');
+    await app.local.db.query('DELETE FROM _smrt_local_owner_bootstrap');
+    const token = await app.recover();
+    await app.local.db.query("UPDATE memberships SET status = 'inactive'");
+    await expect(app.local.rotateBootstrapInvitation()).rejects.toMatchObject({
+      code: 'bootstrap_claimed',
+    });
+    await app.local.db.query("UPDATE memberships SET status = 'active'");
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  it('refuses outside the local profile', async () => {
+    const runtime = createSmrtSvelteKitRuntime({
+      runtime: resolveApplicationRuntime({ profile: 'self-hosted' }),
+      env: { NODE_ENV: 'development' },
+    });
+    expect((await follow(runtime, 'anything')).status).toBe(403);
   });
 });
 

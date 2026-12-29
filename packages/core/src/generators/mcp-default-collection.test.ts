@@ -39,7 +39,11 @@ describe('MCP tool call for a model without a collection class (#3490)', () => {
     ).toBeUndefined();
     const response = await new MCPGenerator(
       { classNames: ['CollectionlessMcpNote'] },
-      { db, user: { id: 'test-user' } },
+      {
+        db,
+        user: { id: 'test-user' },
+        permissions: ['collectionlessmcpnotes.read'],
+      },
     ).handleToolCall({
       method: 'tools/call',
       params: { name: 'collectionlessmcpnote_list', arguments: {} },

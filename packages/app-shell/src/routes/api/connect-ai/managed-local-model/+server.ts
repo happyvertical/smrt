@@ -28,12 +28,14 @@ async function authorize(event: RequestEvent) {
     event.request.headers.has('authorization')
   )
     return null;
-  const sessionId = event.cookies.get(runtime.sessionCookie.name);
-  if (!sessionId || sessionId !== event.locals.sessionId) return null;
-
-  const live = await (await runtime.localRuntime()).restoreSession(sessionId);
+  const token = event.cookies.get(runtime.sessionCookie.name);
+  const live = token
+    ? await (await runtime.localRuntime()).restoreSession(token)
+    : null;
   if (
-    live?.user.id !== owner.id ||
+    !live ||
+    live.sessionId !== event.locals.sessionId ||
+    live.user.id !== owner.id ||
     live.tenantId !== owner.tenantId ||
     live.parent ||
     live.permissionCeiling !== null ||
@@ -41,7 +43,7 @@ async function authorize(event: RequestEvent) {
       live.authMethod ?? '',
     ) ||
     !(await runtime.hasApplicationPermission(
-      sessionId,
+      live.sessionId,
       CUSTOMIZE_INFERENCE_PERMISSION,
     ))
   )
@@ -50,7 +52,7 @@ async function authorize(event: RequestEvent) {
   if (event.request.signal.aborted) return null;
   return {
     owner,
-    sessionIdHash: createHash('sha256').update(sessionId).digest('hex'),
+    sessionIdHash: createHash('sha256').update(live.sessionId).digest('hex'),
     canManage: privilegedDesktopOrigin() === event.url.origin,
   };
 }

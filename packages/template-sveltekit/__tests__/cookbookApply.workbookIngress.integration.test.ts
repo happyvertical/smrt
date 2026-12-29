@@ -293,7 +293,7 @@ async function application(root: string, data: Fixture) {
     name: 'Workbook test owner',
     email: 'workbook-owner@example.test',
   });
-  session = owner.sessionId;
+  session = owner.sessionToken;
 
   async function request(
     path: string,
@@ -738,7 +738,11 @@ it('paginates and approves a full native stock catalog without bypassing authori
     const entries = Array.from({ length: 999 }, (_, index) => ({
       productId: randomUUID(),
       skuId: randomUUID(),
-      name: `Catalog product ${String(index).padStart(3, '0')}`,
+      // One name holds the characters a LIKE pattern treats as wildcards.
+      name:
+        index === 500
+          ? 'Catalog_product 100%'
+          : `Catalog product ${String(index).padStart(3, '0')}`,
       code: `CATALOG-${index}`,
     }));
     await app.runtime().runAsPrincipal(
@@ -781,19 +785,29 @@ it('paginates and approves a full native stock catalog without bypassing authori
       async ({ locals }) => {
         const surface = catalogApp.surface();
         assert(surface);
-        const [first, second, match, exact, last, denied] = await Promise.all([
-          surface.modelPage(skuModel, locals, 1),
-          surface.modelPage(skuModel, locals, 2),
-          surface.modelPage(skuModel, locals, 1, later.name),
-          surface.modelRowsByIds(skuModel, locals, [
-            later.skuId,
-            'missing',
-            later.skuId,
-          ]),
-          surface.modelPage(skuModel, locals, 20),
-          surface.modelPage(skuModel, {}, 1, later.name),
-        ]);
-        return Response.json({ first, second, match, exact, last, denied });
+        const [first, second, match, wildcard, exact, last, denied] =
+          await Promise.all([
+            surface.modelPage(skuModel, locals, 1),
+            surface.modelPage(skuModel, locals, 2),
+            surface.modelPage(skuModel, locals, 1, later.name),
+            surface.modelPage(skuModel, locals, 1, 'Catalog_product 100%'),
+            surface.modelRowsByIds(skuModel, locals, [
+              later.skuId,
+              'missing',
+              later.skuId,
+            ]),
+            surface.modelPage(skuModel, locals, 20),
+            surface.modelPage(skuModel, {}, 1, later.name),
+          ]);
+        return Response.json({
+          first,
+          second,
+          match,
+          wildcard,
+          exact,
+          last,
+          denied,
+        });
       },
     );
     const pages = await result.json();
@@ -815,6 +829,10 @@ it('paginates and approves a full native stock catalog without bypassing authori
     expect(pages.match.rows).toContainEqual(
       expect.objectContaining({ id: later.skuId, name: later.name }),
     );
+    // Typed text is searched for as it is: `_` and `%` match only themselves.
+    expect(pages.wildcard.rows).toEqual([
+      expect.objectContaining({ name: 'Catalog_product 100%' }),
+    ]);
     expect(pages.exact).toEqual([expect.objectContaining({ id: later.skuId })]);
     expect(pages.last).toMatchObject({
       more: false,
@@ -1797,6 +1815,24 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         questions: { products: [], locations: [], repeats: [], problems: [] },
       });
     await overrides.inheritPermission(tenantId, permission.id);
+    // The review compares rows with products, locations and stock in the app,
+    // so it needs the permission to read each of them.
+    for (const slug of [
+      'products.read',
+      'skus.read',
+      'inventorylocations.read',
+      'stocklevels.read',
+    ]) {
+      const read = await authority.findBySlug(slug);
+      assert(read?.id, slug);
+      await overrides.denyPermission(tenantId, read.id);
+      expect(await ok('preview', corrected), slug).toMatchObject({
+        canSave: false,
+        allowed: false,
+        questions: { products: [], locations: [], repeats: [], problems: [] },
+      });
+      await overrides.inheritPermission(tenantId, read.id);
+    }
     // Sales another person imported are held too, without naming their file.
     const foreign = await ok('preview', corrected);
     expect(foreign).toMatchObject({

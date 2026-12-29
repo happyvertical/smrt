@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 export interface DeviceEnrollmentScope {
   audience: string;
   deviceId: string;
-  /** Public generation handle. The underlying Session id is the secret. */
+  /** Public generation handle. Not a credential: the session bearer is. */
   enrollmentId: string;
   membershipId: string;
   tenantId: string;
@@ -89,12 +89,5 @@ export function matchesDeviceEnrollment(
     actual.membershipId === expected.membershipId &&
     actual.tenantId === expected.tenantId &&
     actual.userId === expected.userId
-  );
-}
-
-export function isSessionCredential(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(value)
   );
 }

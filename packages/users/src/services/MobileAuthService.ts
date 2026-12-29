@@ -4,8 +4,8 @@
  *
  * Implements server-brokered OIDC/PKCE for native mobile clients on top of
  * the existing building blocks: {@link OidcLoginService} for the protocol
- * work, {@link SessionService} for the opaque bearer session (the session id
- * IS the bearer token — the same convention `TerminalAuthService` ships), and
+ * work, {@link SessionService} for the opaque bearer session (issued
+ * once and stored only as a hash, as `TerminalAuthService` does), and
  * the membership/role/tenant collections for the session bootstrap.
  *
  * Wire DTOs come from `@happyvertical/smrt-mobile-contract` — the owning
@@ -925,7 +925,7 @@ export class MobileAuthService {
       tenants,
     );
 
-    const sessionId = await this.sessionService
+    const { token: accessToken } = await this.sessionService
       .createSession(resolved.id, tenantId ?? undefined, {
         ttl: this.sessionTtl,
         userAgent: meta.userAgent,
@@ -953,7 +953,7 @@ export class MobileAuthService {
 
     const email = resolved.email ?? claims.email ?? '';
     return {
-      accessToken: sessionId,
+      accessToken,
       tokenType: 'Bearer',
       expiresAt: new Date(Date.now() + this.sessionTtl * 1000).toISOString(),
       user: this.toUserSummary(resolved.id, email),
@@ -1051,7 +1051,7 @@ export class MobileAuthService {
     // an explicit context. Request-scoped tenant entry belongs to the route
     // guard (`withSessionPermissionContext`), not here.
     const context = await runWithSystemContext(() =>
-      this.sessionService.loadSessionContext(token),
+      this.sessionService.loadSessionContextByToken(token),
     );
     if (!context?.user?.id) {
       throw new MobileAuthError(
@@ -1072,7 +1072,7 @@ export class MobileAuthService {
   ): Promise<MobileLogoutResult> {
     const token = readMobileBearerToken(authorizationHeader);
     if (!token) return { ok: true, destroyed: false };
-    const destroyed = await this.sessionService.destroySession(token);
+    const destroyed = await this.sessionService.destroySessionByToken(token);
     return { ok: true, destroyed };
   }
 

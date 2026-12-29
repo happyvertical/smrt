@@ -142,8 +142,8 @@ describe('OIDC account linking and existing-only sign-in (#5760)', () => {
     await closeAllOidcServers();
   });
 
-  const session = (authMethod = 'password') =>
-    sessions.createSession(userId, undefined, { authMethod });
+  const session = async (authMethod = 'password') =>
+    (await sessions.createSession(userId, undefined, { authMethod })).sessionId;
 
   const startLink = async (sessionId: string, svc = service) => {
     const { url, state } = await svc.beginLink({ sessionId });

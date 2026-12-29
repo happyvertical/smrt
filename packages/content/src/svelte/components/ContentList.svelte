@@ -1353,6 +1353,8 @@ const canSelectAllMatching = $derived(
       settledWorkflowQuery &&
       settledWorkflowFingerprint &&
       settledWorkflowRevision &&
+      // A widened filter lists more than was asked for; never bulk-select it.
+      !queryDrops.some((drop) => drop.reason === 'filter-widened') &&
       exactMatchingCount !== undefined &&
       exactMatchingCount > 0 &&
       exactMatchingCount <= (surfaceAuthority.maxSelectionSize ?? 200),

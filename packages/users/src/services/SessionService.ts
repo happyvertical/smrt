@@ -30,7 +30,6 @@ import type { User } from '../models/User.js';
 import {
   type DeviceEnrollmentScope,
   isDeviceEnrollmentScope,
-  isSessionCredential,
 } from './device-enrollment.js';
 import { PermissionResolver } from './PermissionResolver.js';
 
@@ -54,11 +53,11 @@ export interface SessionContext {
     inheritedFromTenantId: string | null;
   } | null;
   /**
-   * Tenant ID from session (if any). `loadSessionContext` sets it only while
+   * Tenant ID from session (if any). `loadSessionContextById` sets it only while
    * the user holds an active membership there, direct or inherited.
    */
   tenantId: string | null;
-  /** Session ID */
+  /** Session row id: a reference, not the cookie or bearer. */
   sessionId: string;
   /**
    * How the session was established (#2944). Null for sessions minted
@@ -67,14 +66,14 @@ export interface SessionContext {
    * smuggling channel markers through permission lists.
    *
    * Optional so contexts built by older hosts and test doubles still type
-   * check; `loadSessionContext` always sets it.
+   * check; `loadSessionContextById` always sets it.
    */
   authMethod?: SessionAuthMethod | null;
   /**
    * The session this one is layered on (#3276): for a per-person PIN
    * session, the enrolled device's bearer session and the device account it
    * belongs to. Null for first-class sessions; always set by
-   * `loadSessionContext`.
+   * `loadSessionContextById`.
    */
   parent?: SessionParentContext | null;
   /**
@@ -92,7 +91,7 @@ export interface SessionContext {
    * Decide with `requireRecentAuthentication`, never by reading this alone.
    */
   reauthenticatedAt?: Date | null;
-  /** When the session ends unless renewed; `loadSessionContext` sets it. */
+  /** When the session ends unless renewed; `loadSessionContextById` sets it. */
   expiresAt?: Date;
   /** The stored sliding idle limit in seconds, or null when none is set. */
   idleSeconds?: number | null;
@@ -102,8 +101,8 @@ export interface SessionContext {
 
 /**
  * Identity of the session a layered session rides on. Server-side only:
- * `sessionId` is the parent's bearer credential, so never serialize this
- * object to a client — `userId` is the non-secret device identity.
+ * `sessionId` is the parent's row id (not a bearer) and `userId` the device
+ * identity.
  */
 export interface SessionParentContext {
   sessionId: string;
@@ -115,24 +114,33 @@ export interface SessionParentContext {
 /**
  * Result of {@link SessionService.switchTenant}.
  *
- * A successful switch into a non-null tenant ROTATES the session id (#1354
+ * A successful switch into a non-null tenant ROTATES the session (#1354
  * follow-up): a brand-new {@link Session} is minted and the old one is revoked,
- * so a captured pre-switch id stops validating. Callers MUST persist `sessionId`
- * (e.g. re-set the session cookie) after a rotation.
+ * so a captured pre-switch bearer stops validating. Callers MUST persist
+ * `token` (e.g. re-set the session cookie) after a rotation.
  */
 export interface SwitchTenantResult {
   /** Whether the switch succeeded (true also for a `null` clear). */
   switched: boolean;
   /**
-   * The session id to use going forward: the NEW id after a rotation, the
+   * The session row id to use going forward: the NEW id after a rotation, the
    * unchanged id after a `null` clear, or `null` when the switch failed
    * (unknown session or non-member — fail-closed).
    */
   sessionId: string | null;
+  /** The new cookie/bearer value after a rotation, else null. */
+  token: string | null;
   /** The resulting session (new on rotation; existing on clear; null on failure). */
   session: Session | null;
-  /** True only when a fresh session id was minted (non-null tenant switch). */
+  /** True only when a fresh session was minted (non-null tenant switch). */
   rotated: boolean;
+}
+
+/** A session just created: its reference, and the only copy of its bearer. */
+export interface IssuedSession {
+  sessionId: string;
+  /** The cookie/bearer value. Hand it to the client; never store or log it. */
+  token: string;
 }
 
 /** Session data without a pending OIDC step-up intent (it is per session id). */
@@ -172,17 +180,18 @@ export interface SessionServiceOptions extends SmrtClassOptions {
  * });
  *
  * // Create session after login
- * const sessionId = await sessionService.createSession(userId, tenantId);
+ * const { token } = await sessionService.createSession(userId, tenantId);
+ * // Set the cookie to `token`; it is never available again.
  *
  * // Load session context on each request
- * const context = await sessionService.loadSessionContext(sessionId);
+ * const context = await sessionService.loadSessionContextByToken(cookieValue);
  * if (context) {
  *   console.log('User:', context.user.email);
  *   console.log('Permissions:', context.permissions);
  * }
  *
  * // Destroy session on logout
- * await sessionService.destroySession(sessionId);
+ * await sessionService.destroySessionByToken(cookieValue);
  * ```
  */
 export class SessionService {
@@ -222,14 +231,14 @@ export class SessionService {
    * @param userId - The user ID
    * @param tenantId - Optional tenant context
    * @param options - Additional session options
-   * @returns The session ID
+   * @returns The row id, and the cookie/bearer token, which is not stored
    */
   async createSession(
     userId: string,
     tenantId?: string,
     options?: Partial<CreateSessionOptions>,
-  ): Promise<string> {
-    const session = await this.sessionCollection.createSession({
+  ): Promise<IssuedSession> {
+    const { session, token } = await this.sessionCollection.createSession({
       userId,
       tenantId,
       ttl: options?.ttl ?? this.defaultTTL,
@@ -240,11 +249,25 @@ export class SessionService {
       parentSessionId: options?.parentSessionId,
     });
 
-    return session.id as string;
+    return { sessionId: session.id as string, token };
   }
 
   /**
-   * Load full session context (user + permissions)
+   * Load the session a cookie or bearer value belongs to. Anything that is not
+   * a token this server issued, a session row id included, is signed out.
+   */
+  async loadSessionContextByToken(
+    token: string,
+  ): Promise<SessionContext | null> {
+    const id = await this.sessionCollection.findIdByToken(token);
+    return id === null ? null : this.loadSessionContextById(id);
+  }
+
+  /**
+   * Load full session context (user + permissions) by row id, for a caller
+   * that already authenticated the request (`locals.sessionId`). Never pass a
+   * cookie or bearer. {@link loadSessionContextByToken} resolves through this
+   * method, so an override here governs both.
    *
    * Returns null if session is invalid or user doesn't exist.
    *
@@ -256,9 +279,11 @@ export class SessionService {
    * loss, whose sessions validate again if access returns. It deliberately
    * does not load without a tenant:
    * optional tenant scoping does not filter when there is no tenant context.
-   * Use {@link isSessionTenantRefused} to tell this from an invalid session.
+   * Use {@link isSessionTenantRefusedByToken} to tell this from an invalid session.
    */
-  async loadSessionContext(sessionId: string): Promise<SessionContext | null> {
+  async loadSessionContextById(
+    sessionId: string,
+  ): Promise<SessionContext | null> {
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const session = await this.sessionCollection.findValidSession(sessionId);
       if (!session) return null;
@@ -382,12 +407,14 @@ export class SessionService {
   }
 
   /**
-   * Whether a stored, unexpired session (live, or revoked when the membership
+   * Whether the bearer of a stored, unexpired session (live, or revoked when the membership
    * ended) belongs to a tenant (or has a parent in one) that is no longer
    * covered by an active or inherited membership. For callers that must not
    * treat such a caller as anonymous. Records no activity.
    */
-  async isSessionTenantRefused(sessionId: string): Promise<boolean> {
+  async isSessionTenantRefusedByToken(token: string): Promise<boolean> {
+    const sessionId = await this.sessionCollection.findIdByToken(token);
+    if (sessionId === null) return false;
     const session = await this.unexpiredSession(sessionId);
     if (!session) return false;
     if (!(await this.holdsTenant(session))) return true;
@@ -438,11 +465,12 @@ export class SessionService {
     token: string,
     expected: DeviceEnrollmentScope,
   ): Promise<DeviceEnrollmentScope | null> {
-    if (!isSessionCredential(token) || !isDeviceEnrollmentScope(expected))
-      return null;
+    if (!isDeviceEnrollmentScope(expected)) return null;
+    const sessionId = await this.sessionCollection.findIdByToken(token);
+    if (sessionId === null) return null;
 
     const scope = { ...expected };
-    if (!(await this.sessionCollection.findDeviceEnrollment(token, scope)))
+    if (!(await this.sessionCollection.findDeviceEnrollment(sessionId, scope)))
       return null;
 
     const [membership, user, tenant] = await Promise.all([
@@ -464,7 +492,7 @@ export class SessionService {
 
     // Re-read the binding after authority checks so a completed concurrent
     // revocation cannot be hidden by the original snapshot.
-    return (await this.sessionCollection.findDeviceEnrollment(token, scope))
+    return (await this.sessionCollection.findDeviceEnrollment(sessionId, scope))
       ? scope
       : null;
   }
@@ -499,8 +527,21 @@ export class SessionService {
     return (await this.sessionCollection.findValidSession(sessionId)) !== null;
   }
 
+  /** The live session's row id for a bearer. Records no activity. */
+  async findLiveSessionIdByToken(token: string): Promise<string | null> {
+    const id = await this.sessionCollection.findIdByToken(token);
+    return id !== null && (await this.isSessionLive(id)) ? id : null;
+  }
+
+  /** Sign out the session a cookie or bearer value belongs to. */
+  async destroySessionByToken(token: string): Promise<boolean> {
+    const id = await this.sessionCollection.findIdByToken(token);
+    return id === null ? false : this.destroySession(id);
+  }
+
   /**
-   * Destroy a session (revoke it)
+   * Destroy a session (revoke it) by row id. Throws on a bearer token; use
+   * {@link destroySessionByToken} for a cookie or bearer.
    */
   async destroySession(sessionId: string): Promise<boolean> {
     const revoked = await this.sessionCollection.revokeSession(sessionId);
@@ -571,13 +612,13 @@ export class SessionService {
    * verified BEFORE any write. A non-member switch returns
    * `{ switched: false, ... }` and mutates nothing.
    *
-   * Session-id ROTATION (#1354 follow-up): a successful switch into a non-null
-   * tenant mints a BRAND-NEW session (fresh secure id, fresh TTL) for the same
-   * user with the new tenant, then REVOKES the old session — so any captured
-   * pre-switch session id immediately stops validating, shrinking the blast
-   * radius of a leaked id across a privilege/tenant boundary. The device context
+   * ROTATION (#1354 follow-up): a successful switch into a non-null tenant
+   * mints a BRAND-NEW session (fresh bearer, fresh TTL) for the same user with
+   * the new tenant, then REVOKES the old session — so any captured pre-switch
+   * bearer immediately stops validating, shrinking the blast radius of a leaked
+   * credential across a privilege/tenant boundary. The device context
    * (user agent, IP, custom data) carries over to the new session. Callers MUST
-   * persist the returned `sessionId` (e.g. re-set the cookie).
+   * persist the returned `token` (e.g. re-set the cookie).
    *
    * Passing `null` clears the tenant context, is always allowed, and stays
    * in-place (no rotation — there is no privilege boundary being crossed).
@@ -623,6 +664,7 @@ export class SessionService {
     const failClosed: SwitchTenantResult = {
       switched: false,
       sessionId: null,
+      token: null,
       session: null,
       rotated: false,
     };
@@ -639,6 +681,7 @@ export class SessionService {
       return {
         switched: true,
         sessionId,
+        token: null,
         session: updated,
         rotated: false,
       };
@@ -693,7 +736,13 @@ export class SessionService {
       }
       const current = await this.sessionCollection.findValidSession(sessionId);
       if (!current) return failClosed;
-      return { switched: true, sessionId, session: current, rotated: false };
+      return {
+        switched: true,
+        sessionId,
+        token: null,
+        session: current,
+        rotated: false,
+      };
     }
 
     // Revoke the old session before minting the fresh one. The membership
@@ -703,7 +752,7 @@ export class SessionService {
     // Anything layered on the old id is already invalid; mark it so listings
     // agree (a device switching tenant signs its people out).
     await this.sessionCollection.revokeChildren(sessionId).catch(() => 0);
-    const rotated = await this.sessionCollection.createSession({
+    const created = await this.sessionCollection.createSession({
       userId: session.userId,
       tenantId,
       ttl: this.rotationTtl(session),
@@ -727,8 +776,9 @@ export class SessionService {
 
     return {
       switched: true,
-      sessionId: rotated.id as string,
-      session: rotated,
+      sessionId: created.session.id as string,
+      token: created.token,
+      session: created.session,
       rotated: true,
     };
   }
@@ -813,7 +863,7 @@ export class SessionService {
    * Check if a permission is granted for the session
    */
   async hasPermission(sessionId: string, permission: string): Promise<boolean> {
-    const context = await this.loadSessionContext(sessionId);
+    const context = await this.loadSessionContextById(sessionId);
     if (!context) return false;
     return context.permissions.includes(permission);
   }

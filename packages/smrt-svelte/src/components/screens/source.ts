@@ -1,4 +1,5 @@
 /** Adapts the existing generated REST fetchers to the screens' transport-neutral source. */
+
 import {
   createDefinitionFetchers,
   type SmrtCrudFetchers,
@@ -8,6 +9,7 @@ import {
   unwrapItemResult,
   unwrapListResult,
 } from '@happyvertical/smrt-web';
+import { containsPattern } from '../../internal/like.js';
 import { withScreenRecordPresentation } from './record-presentation.js';
 import type {
   RecipeScreensSource,
@@ -106,7 +108,11 @@ export function createRecipeScreensSource(
           offset,
           orderBy: `${label} ASC, ${definition.idField ?? 'id'} ASC`,
           ...(query.trim()
-            ? { where: { [label]: { op: 'like', value: `%${query.trim()}%` } } }
+            ? {
+                where: {
+                  [label]: { op: 'like', value: containsPattern(query.trim()) },
+                },
+              }
             : {}),
         }),
       );

@@ -100,7 +100,7 @@ afterAll(async () => {
 const ownerLocals = {
   user: { id: 'owner-1', email: 'owner@example.test' },
   tenantId: 'tenant-a',
-  permissions: ['items.read', 'items.create'],
+  permissions: ['items.read', 'items.create', 'lanerouteitems.create'],
   sessionId: 'sid-1',
   principalKind: 'human',
 };

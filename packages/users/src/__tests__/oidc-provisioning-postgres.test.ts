@@ -919,6 +919,78 @@ describePostgres('Postgres OIDC provisioning concurrency', () => {
     expect(scenario.expectations.profiles?.createdRows.profile).toBe(1);
   });
 
+  describe.each([
+    ['its identity lookup', /from\s+["`]?oidc_identities["`]?/iu],
+    ['its email lookup', /from\s+["`]?profiles["`]?\s+where\s+email_key/iu],
+  ])('when the same login commits right after %s', (_label, lookup) => {
+    const setup = async () => {
+      const fixture = await createFixture();
+      await seedPersonType(fixture.rootDb);
+      const [winnerDb, observerDb] = await Promise.all(
+        ['winner', 'observer'].map((name) =>
+          getDatabase({
+            ...fixture.config,
+            dbid: `oidc-${name}-${crypto.randomUUID()}`,
+          }),
+        ),
+      );
+      connections.push(winnerDb, observerDb);
+      await Promise.all([
+        setSearchPath(winnerDb, fixture.schemaName),
+        setSearchPath(observerDb, fixture.schemaName),
+      ]);
+      return { winnerDb, observerDb };
+    };
+    const claims = {
+      email: 'postgres-interleaved@example.com',
+      iss: 'https://issuer.example.com',
+      name: 'Interleaved',
+      sub: 'postgres-interleaved-subject',
+    };
+
+    it('createProfileFromOidc uses the committed Profile', async () => {
+      const { winnerDb, observerDb } = await setup();
+      let winner: ReturnType<typeof createProfileFromOidc> | undefined;
+      const observer = await createProfileFromOidc(claims, 'dex', {
+        db: withQueryBarrier(
+          observerDb,
+          async () => {
+            winner ??= createProfileFromOidc(claims, 'dex', { db: winnerDb });
+            await winner;
+          },
+          lookup,
+        ),
+      });
+      expect(observer.created).toBe(false);
+      expect(observer.profile.id).toBe((await winner)?.profile.id);
+      await expect(countRows(winnerDb, 'profiles')).resolves.toBe(1);
+    });
+
+    it.each([
+      true,
+      undefined,
+    ])('getOrCreateFromOidc uses the committed User (email verified: %s)', async (email_verified) => {
+      const { winnerDb, observerDb } = await setup();
+      const login = { ...claims, email_verified };
+      const winners = await UserCollection.create({ db: winnerDb });
+      let winner: ReturnType<typeof winners.getOrCreateFromOidc> | undefined;
+      const observers = await UserCollection.create({
+        db: withQueryBarrier(
+          observerDb,
+          async () => {
+            winner ??= winners.getOrCreateFromOidc(login, 'dex');
+            await winner;
+          },
+          lookup,
+        ),
+      });
+      const observer = await observers.getOrCreateFromOidc(login, 'dex');
+      expect(observer.user.id).toBe((await winner)?.user.id);
+      await expect(countRows(winnerDb, 'profiles')).resolves.toBe(1);
+      await expect(countRows(winnerDb, 'users')).resolves.toBe(1);
+    });
+  });
+
   it('creates one stable Person type during unseeded independent logins', async () => {
     const fixture = await createFixture();
 

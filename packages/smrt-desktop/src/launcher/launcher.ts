@@ -68,6 +68,11 @@ export interface RunLauncherOptions {
   readonly appId: string;
   readonly dataDirectory: string;
   readonly sourceRoot: string;
+  /**
+   * The app's `ownerTenant`, when it sets a slug. Only an installation set up
+   * at v0.60.9 or earlier needs it to know its owner.
+   */
+  readonly ownerTenant?: { readonly slug: string };
   /** Absolute resource root: the bridge's working directory. */
   readonly resourceRoot: string;
   /** Absolute paths, inside `resourceRoot`, to the bundled Node and bridge. */
@@ -171,6 +176,7 @@ async function defaultIssueToken(
     appId: o.appId,
     dataDirectory: o.dataDirectory,
     sourceRoot: o.sourceRoot,
+    ...(o.ownerTenant ? { ownerTenant: o.ownerTenant } : {}),
   });
   try {
     if (o.credentialPath) {

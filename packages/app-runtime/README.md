@@ -679,12 +679,14 @@ writes.
   candidate made from a snapshot, right before `swapDataRoot`: the phones, the
   identity key, the local MCP tokens and the sessions in the snapshot are
   dropped, this computer's own are kept as they are now, and phone access is off
-  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). Tokens
-  and sessions are kept only when the snapshot is of the same installation, and
-  a live database that cannot be read has none to keep. People, their roles,
+  until the owner turns it on (`keepOwnPhoneAccess` is the phone part). They are
+  kept only when the snapshot is of the same installation, and tokens and phones
+  only of a person who holds `installation.owner` here now, whatever the snapshot
+  says. A live database that cannot be read has none to keep. A recovery link in
+  the snapshot no longer works; make a new one. People, their roles,
   passwords and passkeys are data and come with the snapshot.
-  `leaveOutIssuedAccess(file)` empties the tokens and sessions of a database copy
-  that goes into a backup.
+  `leaveOutIssuedAccess(file)` empties the tokens, the sessions and a recovery
+  link of a database copy that goes into a backup.
 - **Candidate check**: `inspectDataRootInstallation` judges a data root's own
   seed and custody record without a state root.
 - **Retired locations**: `inspectLocationCustodyRecord` reads only this
@@ -846,14 +848,38 @@ Not yet provided: hosted HTTP routes, a durable hosted link store, unlinking.
 
 ### Local MCP tokens
 
-`store.isOwnerSession({ userId, tenantId })` is a read-only check for the exact
-sole active local owner. It reuses the desktop credential owner's canonical
-identity, membership and permission check; it never issues a session or token.
-Use it before exposing installation-wide local credential settings. A tenant
-owner role alone does not identify the installation owner; ambiguous ownership
-fails closed. Legacy custom stores may omit this capability.
-Pass that same actor as `issue(input, ownerSession)` to recheck the binding at
-issuance and avoid minting for a different owner if ownership changes meanwhile.
+An **installation owner** is a person who holds the permission
+`installation.owner` in the main tenant now, through their own active
+membership: `isInstallationOwner()` in `@happyvertical/smrt-users`. There can be
+several, and taking the permission away ends it. Owning some other tenant is not
+enough, and nobody becomes one because others are gone. The local runtime
+registers the permission and gives it to the built-in `owner` role, so everybody
+with that role in the main tenant is one; an existing installation gets it at
+its next start, and a grant you removed stays removed. The main tenant is the
+one recorded at setup. An installation set up at v0.60.9 or earlier recorded
+none and uses the tenant with the slug `ownerTenant.slug` (default `default`).
+
+`store.isOwnerSession({ userId, tenantId })` is a read-only check that the
+session's person is an installation owner. In a tenant other than the main one
+they must also have its `owner` role: a key issued there is bound to that
+tenant. It never issues a session or token. Inside a request limited by a key's
+scopes or a session ceiling it answers `false` unless those include
+`installation.owner`; pass `{ ignoreRequestLimits: true }` to ask only who the
+person is, when your host applies those limits itself.
+
+`store.isInstallationTenantOwnerSession(...)` is narrower: it also requires the
+main tenant. Use it before exposing settings the whole installation shares, such
+as a connection whose files every tenant would otherwise overwrite. Such a
+connection acts as the owner who connected it last. Legacy custom stores may
+omit both; treat that as refused.
+
+Pass that same actor as `issue(input, ownerSession)`: the key then acts as that
+person in that tenant. Without a session, `issue(input)` is for an operator's
+command. It acts for the owner who set the installation up, else the only other
+one, in the main tenant, and fails with `owner_unavailable` when nobody or
+several others qualify. A request must always pass its session, or its key would
+act as somebody else. A key stops working as soon as its person is no longer an
+installation owner.
 
 `openLocalMcpTokenStore()` (and `smrt app token`) issue owner-bound, scoped
 bearer tokens; only a domain-separated HMAC keyed by the installation secret is
@@ -975,8 +1001,9 @@ loopback URL host, matching Host and exact Origin. When the browser
 sends `Sec-Fetch-Site`, it must be `same-origin`. Call the endpoint from the
 app's signed-in, same-origin desktop webview using its normal session cookie.
 The session must use local bootstrap, password or passkey authentication,
-have a direct active membership, and match the sole active system Owner
-membership of the installation. Device, layered and permission-capped sessions
+have a direct active membership, and belong to the installation's owner in a
+tenant where they hold the system Owner role. The key is bound to that tenant,
+and only a session there can replace or revoke it. Device, layered and permission-capped sessions
 are rejected.
 
 Send a JSON POST with an opaque lowercase UUIDv4 `id` generated by the
@@ -1160,6 +1187,55 @@ wrapper never reads or logs. The secret and the query string are never logged
 or echoed, and the runtime writes no access log. `runtime.ownerSetupLocation()`
 is the underlying method; never log or serialize its result.
 
+##### `smrt app recover`: a signed-out owner
+
+An owner without a password or a desktop wrapper can lose every session, for
+example after a sign-out. With the application stopped, `smrt app recover`
+issues a recovery token through
+`rotateBootstrapInvitation({ existingOwner: true })` and prints
+`OWNER_LINK_ROUTE?token=<token>` on the operator's terminal only. It needs an
+interactive terminal, the `local` profile, the data folder and an installation owner
+([which one](#which-owner-is-signed-in)). The route accepts the token instead of the launch secret, behind
+the same loopback and own-origin checks, and signs that owner in through
+`signInLocalOwner()`. The link works once and expires after ten minutes; a newer
+one replaces it. Only a hash is stored, in the bootstrap record, which stays
+marked as claimed, so the token cannot create an owner and setup never reopens.
+`--user-id <id>` names the owner when several qualify; the link stays with that
+person, who is checked again when it is used. `--owner-tenant <slug>` is the
+application's `ownerTenant.slug`, needed only when it was set up with one at
+v0.60.9 or earlier (`smrt app token` takes it too).
+Mount the route (the template does); `autoClaim` is not needed. While no owner
+exists the command still rotates the setup invitation.
+
+##### Which owner is signed in
+
+Recovery and `autoClaim` only sign in an [installation owner](#local-mcp-tokens),
+always in the main tenant:
+
+1. the person signed in already, if they are one;
+2. else the person who set this installation up, if they still are one;
+3. else the only other one.
+
+This picks whom to sign in and grants nothing. With several others nobody is
+picked: `owner_unavailable`, and `smrt app recover` lists their ids for
+`--user-id`. When nobody holds the permission the answer is `owner_unavailable`
+too, and setup stays closed. Make the owner's user and membership active again,
+or, with the application stopped, grant the permission to an active member of
+the main tenant (`smrt app recover` prints its id):
+
+```sh
+NODE_ENV=development DATABASE_TYPE=sqlite \
+  DATABASE_URL="<data folder>/application.sqlite" \
+  smrt users:grant-installation-owner --user-id <id> --main-tenant-id <id>
+```
+
+`NODE_ENV=development` is for this one command: in production mode the CLI refuses
+a database whose build it cannot identify.
+
+After an upgrade from a version without `installation.owner`, start the
+application once before you use that command: the first start is what gives the
+permission to the `owner` role.
+
 ##### `autoClaim`: no form, never locked out
 
 `createOwnerLinkHandler(runtime, { autoClaim: true })` (opt-in; default off, so
@@ -1173,14 +1249,13 @@ local profile), `runtime.signInLocalOwner()` runs serialized per process:
   invitation that never leaves the call, then the `smrt app` hand-off files are
   removed;
 - an owner exists and the request carries no session of that owner (the cookie
-  was lost): a new session is issued for the sole active owner;
-- the request already carries the owner's session: nothing is issued.
+  was lost): a new session is issued for that owner;
+- the request already carries an owner's session: nothing is issued.
 
 The handler sets the session cookie with the `/setup` attributes and answers
-`302` to `/`. Anything but exactly one active owner (none after a spent
-invitation, several memberships with the owner role, an inactive user) fails
-closed with `owner_unavailable`: no session is issued and the handler redirects
-to `/`, which shows the signed-out page. Outside the `local` profile it issues
+`302` to `/`. Without an owner to sign in it fails closed with
+`owner_unavailable`: no session is issued and the handler redirects to `/`,
+which shows the signed-out page. Outside the `local` profile it issues
 nothing. Concurrent first requests create one owner. The terminal flow
 (`smrt app setup`/`open`/`recover`, `/setup?token=`) is unchanged.
 
@@ -1199,13 +1274,20 @@ Use one server-only `PasswordPolicyOptions` value for bootstrap and sign-in,
 including any pepper, length constraints, or custom rejection hook:
 
 ```typescript
-const passwordPolicy = { pepper: serverSecrets.passwordPepper, minLength: 16 };
+const passwordPolicy = { pepper: env.SMRT_PASSWORD_PEPPER, minLength: 16 };
 const runtime = createSmrtSvelteKitRuntime({ passwordPolicy });
 const passwords = await PasswordCredentialService.create({
   ...runtime.classOptions('User'),
   password: passwordPolicy,
 });
 ```
+
+The pepper is required: a policy with neither `pepper` nor
+`allowUnpepperedPasswords: true` fails startup, and claiming an owner with a
+password when no policy is configured fails with `password_pepper_required`
+without spending the setup token. Applications that never take a password need
+no policy. The runtime never generates a pepper; keep yours with the
+application's persistent secrets ([Peppers](../users/README.md#peppers)).
 
 `initializeLocalApplicationRuntime` accepts the same `passwordPolicy` option.
 It is never taken from form data or included in diagnostics. Bootstrap uses the
@@ -2015,7 +2097,8 @@ variable to children, including production-mode launchers and sidecars. See
 [the test-home contract](../vitest/agents/test-home.md).
 
 Application-wide settings must call `runtime.hasApplicationPermission(sessionId,
-permission)` on the server. Local installation identity is authoritative; hosted
+permission)` on the server. Locally it is true for an installation owner who holds
+the permission in the main tenant; hosted
 profiles deny unless a trusted `applicationPermissionAuthorizer` is configured.
 Both enforce persisted session validation and permission ceilings. See
 [application permission contract](agents/application-permissions.md).

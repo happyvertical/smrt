@@ -5,12 +5,18 @@
  * keeps what this computer has now, so what was revoked here stays revoked.
  */
 
-import { lstatSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import { INSTALLATION_OWNER_PERMISSION } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { inspectDataRootInstallation } from './installation-custody.js';
-import { DATABASE_FILE_NAME } from './local-custody.js';
+import {
+  BOOTSTRAP_TABLE,
+  DATABASE_FILE_NAME,
+  SECRET_FILE_NAME,
+} from './local-custody.js';
+import { deriveLocalInstallationIdentity } from './local-installation-identity.js';
 import {
   ensureLocalMcpTokenTable,
   LOCAL_MCP_TOKEN_TABLE,
@@ -22,7 +28,10 @@ const SESSION_TABLE = 'sessions';
 const TABLES = [LOCAL_MCP_TOKEN_TABLE, SESSION_TABLE] as const;
 
 type Row = Record<string, SQLInputValue>;
-type OwnRows = Partial<Record<(typeof TABLES)[number], Row[]>>;
+interface OwnRows extends Partial<Record<(typeof TABLES)[number], Row[]>> {
+  /** The people who own the installation now. */
+  owners?: ReadonlySet<string>;
+}
 
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
@@ -35,6 +44,7 @@ const hasTable = (db: DatabaseSync, name: string) =>
  * What this computer refuses now although the row itself is in order: the
  * account is not active, or a token's membership is not. The snapshot may say
  * otherwise. Ending a membership ends its sessions, so those have no such row.
+ * A token also needs its person to own the installation: see {@link OWNERS}.
  */
 const HOLDER_ACTIVE = {
   [SESSION_TABLE]: "user_id IN (SELECT id FROM users WHERE status = 'active')",
@@ -44,6 +54,69 @@ const HOLDER_ACTIVE = {
        AND m.tenant_id = ${LOCAL_MCP_TOKEN_TABLE}.tenant_id
        AND m.status = 'active')`,
 };
+
+/**
+ * Who owns the installation, whose main tenant is the parameter: what
+ * `isInstallationOwner` answers, for a database that is only read and may not
+ * be in use. A permission that all of a tenant's members have does not count
+ * here: a key is lost then, not let in. `own-access.test.ts` and the restore
+ * tests of the CLI hold the two together.
+ */
+const OWNERS = `
+  SELECT u.id FROM users u
+  JOIN memberships m ON m.user_id = u.id
+  JOIN tenants t ON t.id = m.tenant_id
+  JOIN permissions p ON p.slug = '${INSTALLATION_OWNER_PERMISSION}'
+  WHERE t.id = ? AND t.status = 'active' AND coalesce(t.parent_tenant_id, '') = ''
+    AND u.status = 'active' AND u.principal_kind IS NULL
+    AND m.status = 'active' AND coalesce(m.role_id, '') <> ''
+    AND NOT EXISTS (
+      SELECT 1 FROM membership_overrides o
+      WHERE o.membership_id = m.id AND o.permission_id = p.id
+        AND o.effect <> 'grant')
+    AND (EXISTS (
+      SELECT 1 FROM membership_overrides o
+      WHERE o.membership_id = m.id AND o.permission_id = p.id
+        AND o.effect = 'grant')
+    OR (NOT EXISTS (
+      SELECT 1 FROM tenant_permission_overrides o
+      WHERE o.tenant_id = t.id AND o.permission_id = p.id
+        AND o.effect <> 'grant')
+    AND EXISTS (
+      SELECT 1 FROM role_permissions r
+      WHERE r.permission_id = p.id AND (r.role_id = m.role_id OR r.role_id IN (
+        SELECT gr.role_id FROM group_members gm
+        JOIN groups g ON g.id = gm.group_id
+        JOIN group_roles gr ON gr.group_id = g.id
+        WHERE gm.user_id = u.id AND g.tenant_id = t.id)))))`;
+
+/**
+ * The main tenant as `findMainTenantId` finds it, except that an installation
+ * from before ids were recorded must have the default slug.
+ */
+const MAIN_TENANT = `
+  SELECT coalesce(
+    (SELECT tenant_id FROM memberships WHERE id = ?),
+    (SELECT id FROM tenants WHERE id = ?),
+    (SELECT id FROM tenants WHERE slug = 'default')) AS id`;
+
+/** The owners in `db`, the live database under `liveRoot`; none if unsure. */
+function ownersOf(db: DatabaseSync, liveRoot: string): ReadonlySet<string> {
+  try {
+    const { membershipId, tenantId } = deriveLocalInstallationIdentity(
+      readFileSync(join(liveRoot, 'secrets', SECRET_FILE_NAME), 'utf8'),
+    );
+    const main = db.prepare(MAIN_TENANT).get(membershipId, tenantId);
+    return new Set(
+      db
+        .prepare(OWNERS)
+        .all(main?.id ?? null)
+        .map(({ id }) => String(id)),
+    );
+  } catch {
+    return new Set();
+  }
+}
 
 /**
  * This computer's tokens and sessions. Read-only, with its write-ahead log. A
@@ -62,6 +135,11 @@ function ownRows(liveRoot: string): OwnRows {
           .prepare(`SELECT * FROM ${table} WHERE ${HOLDER_ACTIVE[table]}`)
           .all() as Row[];
     }
+    const owners = ownersOf(db, liveRoot);
+    rows.owners = owners;
+    rows[LOCAL_MCP_TOKEN_TABLE] = rows[LOCAL_MCP_TOKEN_TABLE]?.filter(
+      ({ user_id }) => owners.has(String(user_id)),
+    );
     return rows;
   } catch {
     return {};
@@ -137,6 +215,12 @@ async function replaceIssuedAccess(file: string, own: OwnRows): Promise<void> {
       db.exec(`DELETE FROM ${table}`);
       insertOwn(db, table, kept(table));
     }
+    // A recovery link signs the owner in once. This one may have been used
+    // since: spend it. The app of a consumed row is claimed and stays so.
+    if (hasTable(db, BOOTSTRAP_TABLE))
+      db.exec(
+        `UPDATE ${BOOTSTRAP_TABLE} SET token_hash = '' WHERE consumed_at IS NOT NULL`,
+      );
     db.exec('COMMIT');
   } finally {
     // Closing without a commit rolls back.
@@ -153,25 +237,33 @@ async function replaceIssuedAccess(file: string, own: OwnRows): Promise<void> {
  * live root is only read, and a rejection means the candidate must not be
  * installed. Safe to repeat.
  *
- * Tokens and sessions are kept for the same installation only: in the data of
- * another one the same id need not be the same person. A row of a person or a
- * tenant the snapshot does not know is dropped. What a kept row may do is
- * decided by the roles in the restored data.
+ * All of it is kept for the same installation only: in the data of another one
+ * the same id need not be the same person. A row of a person or a tenant the
+ * snapshot does not know is dropped. A token and a phone act for an owner of
+ * the installation, so those of a person who is none here now are dropped too,
+ * whatever the snapshot says. What a kept row may do is decided by the roles in
+ * the restored data. A recovery link in the snapshot no longer works.
  */
 export async function keepOwnAccess(
   candidateRoot: string,
   liveRoot: string,
 ): Promise<void> {
-  keepOwnPhoneAccess(candidateRoot, liveRoot);
+  const own = sameInstallation(candidateRoot, liveRoot)
+    ? ownRows(liveRoot)
+    : {};
+  keepOwnPhoneAccess(
+    candidateRoot,
+    liveRoot,
+    (userId) => own.owners?.has(userId) === true,
+  );
   const file = join(candidateRoot, DATABASE_FILE_NAME);
   if (!lstatSync(file, { throwIfNoEntry: false })) return;
-  const same = sameInstallation(candidateRoot, liveRoot);
-  await replaceIssuedAccess(file, same ? ownRows(liveRoot) : {});
+  await replaceIssuedAccess(file, own);
 }
 
 /**
- * Remove the app tokens and sessions from a stopped copy of the application
- * database that goes into a backup. Never call it on a live database.
+ * Remove the app tokens, the sessions and a recovery link from a stopped copy of
+ * the application database that goes into a backup. Never call it on a live database.
  */
 export function leaveOutIssuedAccess(databaseCopy: string): Promise<void> {
   return replaceIssuedAccess(databaseCopy, {});

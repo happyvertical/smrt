@@ -72,6 +72,20 @@ be enqueued through `@happyvertical/smrt-jobs`, but they should remain distinct
 from the normal scheduled loop so it stays obvious which work is automatic and
 which work is an intentional intervention.
 
+Scheduled methods must be background-eligible: `Agent` marks `run()`; mark any
+other with `@backgroundEligible()` from `@happyvertical/smrt-jobs`.
+
+## Data query `like` is literal
+
+On generic smrt collection and content surfaces a `like` filter matches its value as a
+substring; `%`, `_` and `\` are ordinary characters.
+
+[Upgrade note](../../docs/content/access-hardening-migration.md#search-text):
+callers that sent wildcards (`%council%`) must send the text alone (`council`). Prefix and suffix patterns are no longer expressible here. The
+generated REST `[like]` operator is unchanged, as are surfaces that run their
+own query. The report surface is one: its `like` still takes SQL wildcards,
+because stored report saved views and export snapshots depend on them.
+
 ## Schema-driven settings
 
 Agent packages can declare portable, non-secret settings without shipping a

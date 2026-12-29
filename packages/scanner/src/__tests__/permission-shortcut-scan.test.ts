@@ -59,6 +59,20 @@ const FLAGGED: Array<[string, string, string]> = [
     `const pick = (activeOwners) => activeOwners.length === 1 ? activeOwners.at(0) : null;`,
   ],
   [
+    'owner-count',
+    'people gathered from the owners, and whoever is left',
+    `async function resolveLocalOwner(db) {
+       const people = new Map();
+       for (const owner of await findActiveOwners(db)) {
+         const owned = people.get(owner.userId);
+         if (owned) owned.push(owner);
+         else people.set(owner.userId, [owner]);
+       }
+       const found = people.get(recorded) ??
+         (people.size === 1 ? [...people.values()][0] : undefined);
+     }`,
+  ],
+  [
     'email-list',
     'an environment list',
     `const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? '').split(',');

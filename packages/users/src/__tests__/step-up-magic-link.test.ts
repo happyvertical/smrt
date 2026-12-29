@@ -35,11 +35,15 @@ describe('magic-link step-up', () => {
   let ownerId: string;
   let otherId: string;
 
-  const magicSession = (userId = ownerId) =>
-    sessions.createSession(userId, undefined, { authMethod: 'magic-link' });
+  const magicSession = async (userId = ownerId) =>
+    (
+      await sessions.createSession(userId, undefined, {
+        authMethod: 'magic-link',
+      })
+    ).sessionId;
 
   const context = async (sessionId: string) => {
-    const ctx = await sessions.loadSessionContext(sessionId);
+    const ctx = await sessions.loadSessionContextById(sessionId);
     if (!ctx) throw new Error('session did not load');
     return ctx;
   };
@@ -111,7 +115,7 @@ describe('magic-link step-up', () => {
     // Eligibility is any active user with a valid email, whatever method the
     // session came from: a Google-only family has no password, passkey or
     // magic-link sign-in and must still be able to step up.
-    const sessionId = await sessions.createSession(ownerId, undefined, {
+    const { sessionId } = await sessions.createSession(ownerId, undefined, {
       authMethod: 'oidc',
     });
     const before = await context(sessionId);
@@ -273,17 +277,25 @@ describe('magic-link step-up', () => {
       links.requestStepUp({ sessionId: 'no-such-session' }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);
     const parent = await magicSession();
-    const child = await sessions.createSession(ownerId, undefined, {
-      authMethod: 'pin',
-      parentSessionId: parent,
-    });
+    const { sessionId: child } = await sessions.createSession(
+      ownerId,
+      undefined,
+      {
+        authMethod: 'pin',
+        parentSessionId: parent,
+      },
+    );
     await expect(
       links.requestStepUp({ sessionId: child }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);
-    const ceilinged = await sessions.createSession(ownerId, undefined, {
-      authMethod: 'magic-link',
-      data: { permissionCeiling: [] },
-    });
+    const { sessionId: ceilinged } = await sessions.createSession(
+      ownerId,
+      undefined,
+      {
+        authMethod: 'magic-link',
+        data: { permissionCeiling: [] },
+      },
+    );
     await expect(
       links.requestStepUp({ sessionId: ceilinged }),
     ).rejects.toBeInstanceOf(StepUpRequiredError);

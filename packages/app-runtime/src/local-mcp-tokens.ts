@@ -11,21 +11,28 @@
  * refuses scopes the owner does not currently hold, and `verify()` returns
  * the token's scopes intersected with the owner's live permissions from its
  * active direct membership in the bound tenant (inherited authority never
- * substitutes for it; no such membership, an inactive user, a revoked or an
- * expired token all yield `null`). Routes should still bind the principal with
+ * substitutes for it; no such membership, an inactive user, somebody who no
+ * longer owns the installation, a revoked or an expired token all yield `null`). Routes should still bind the principal with
  * `runtime.runAsPrincipal`, which applies the same intersection inside the
  * request permission context.
  */
 
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import {
+  DEFAULT_ROLE_SLUGS,
   MembershipCollection,
   PermissionResolver,
+  RoleCollection,
   UserCollection,
   UserStatus,
 } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { resolveBoundMembershipPermissions } from './direct-membership.js';
+import {
+  type LocalInstallationOwner,
+  ownsInstallation,
+} from './local-installation-owner.js';
 import { deepFrozenPlainCopy, ownValue, PlainDataError } from './plain-data.js';
 
 /** Runtime-owned system table; ignored by schema diff, parity and portability. */
@@ -179,16 +186,38 @@ export interface LocalMcpDesktopOwnerSession {
 
 /** Owner-scoped local MCP token operations. */
 export interface LocalMcpTokenStore {
-  /** Read-only check for the exact sole active local owner, not any tenant owner. */
+  /**
+   * Read-only: does this session's person own the installation now, that is,
+   * hold `installation.owner` in the main tenant? True in the main tenant and in
+   * every other tenant where they have the owner role; false for anybody else,
+   * whatever tenant they own. Several people can be owners.
+   *
+   * Inside a request with a key or a permission ceiling, the answer is false
+   * unless that includes `installation.owner`. `ignoreRequestLimits` asks only
+   * who the person is, for a host that applies those limits itself.
+   */
   isOwnerSession?(
     session: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+    options?: { readonly ignoreRequestLimits?: boolean },
   ): Promise<boolean>;
-  /** Mint a token bound to the local owner's user and tenant. */
+  /**
+   * Narrower than {@link isOwnerSession}: also requires the main tenant. Use it for what the whole installation shares, such as one
+   * connection whose files every tenant would otherwise overwrite.
+   */
+  isInstallationTenantOwnerSession?(
+    session: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+  ): Promise<boolean>;
+  /**
+   * Mint a token bound to the local owner's user and tenant. With a session,
+   * it must pass {@link isOwnerSession} and the token gets that session's tenant;
+   * without one (an operator's command), it is for the owner who set the
+   * installation up, or the only one there is, in the main tenant.
+   */
   issue(
     input: IssueLocalMcpTokenInput,
     ownerSession?: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
   ): Promise<IssuedLocalMcpToken>;
-  /** Manage one desktop slot as the sole active local owner. */
+  /** Manage one desktop slot in the session's tenant; needs {@link isOwnerSession}. */
   manageDesktopCredential?(
     session: LocalMcpDesktopOwnerSession,
     input: LocalMcpDesktopCredentialInput,
@@ -204,8 +233,8 @@ export interface LocalMcpTokenStore {
   revokeHolder(holder: string): Promise<'revoked' | 'none'>;
   /**
    * Resolve a presented token to its principal, or `null` (fail closed) for
-   * a malformed, unknown, revoked or expired token, or an owner whose user or
-   * membership is no longer active.
+   * a malformed, unknown, revoked or expired token, or a person who is no
+   * longer an installation owner or an active member of the token's tenant.
    */
   verify(token: string): Promise<LocalMcpTokenPrincipal | null>;
 }
@@ -216,11 +245,13 @@ export interface LocalMcpTokenStoreDependencies {
   /** Read the local application secret (validated custody). */
   readonly readSecret: () => Promise<string>;
   readonly now: () => Date;
-  /** The active local owner, or `null` before owner setup. */
-  readonly findOwner: (
-    db: DatabaseInterface,
-    requireUnique?: boolean,
-  ) => Promise<{ userId: string; tenantId: string } | null>;
+  /** The main tenant, or `null` when it cannot be determined. */
+  readonly findMainTenantId: () => Promise<string | null>;
+  /**
+   * The installation owner an operator without a session acts for; throws
+   * `owner_unavailable` when none can be named.
+   */
+  readonly pickOwner: () => Promise<LocalInstallationOwner>;
   /** Build the stable, secret-free runtime error. */
   readonly fail: (
     code: 'invalid_scope' | 'owner_unavailable' | 'invalid_configuration',
@@ -376,22 +407,56 @@ export function createLocalMcpTokenStore(
     }
   };
 
-  const resolveOwnerSession = async ({
-    userId,
-    tenantId,
-  }: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>) => {
-    const owner = await deps.findOwner(db, true);
-    if (!owner || owner.userId !== userId || owner.tenantId !== tenantId)
+  /**
+   * The session's own person must own the installation. In another tenant than
+   * the main one they must also hold the owner role: a key acts there.
+   */
+  const resolveOwnerSession = async (
+    {
+      userId,
+      tenantId,
+    }: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+    ignoreRequestLimits = false,
+  ) => {
+    const mainTenantId = await deps.findMainTenantId();
+    if (
+      !(await ownsInstallation(db, mainTenantId, userId, ignoreRequestLimits))
+    )
       return null;
-    const users = await UserCollection.create({ db });
-    const user = await users.get({ id: owner.userId });
-    const held = await livePermissions(owner.userId, owner.tenantId);
-    return user?.isActive() && held ? { owner, held } : null;
+    const ownTenant = tenantId === mainTenantId;
+    if (!ownTenant && !(await hasOwnerRole(userId, tenantId))) return null;
+    const held = await livePermissions(userId, tenantId);
+    return held ? { owner: { userId, tenantId }, held, ownTenant } : null;
   };
 
+  const hasOwnerRole = async (
+    userId: string,
+    tenantId: string,
+  ): Promise<boolean> =>
+    withSystemContext(async () => {
+      const roles = await RoleCollection.create({ db });
+      const role = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
+      const memberships = await MembershipCollection.create({ db });
+      const membership = await memberships.findByUserAndTenant(
+        userId,
+        tenantId,
+      );
+      return Boolean(
+        role?.id && membership?.isActive() && membership.roleId === role.id,
+      );
+    });
+
   return Object.freeze<LocalMcpTokenStore>({
-    async isOwnerSession(session) {
-      return (await resolveOwnerSession(session)) !== null;
+    async isOwnerSession(session, options) {
+      return (
+        (await resolveOwnerSession(
+          session,
+          options?.ignoreRequestLimits === true,
+        )) !== null
+      );
+    },
+    async isInstallationTenantOwnerSession(session) {
+      return (await resolveOwnerSession(session))?.ownTenant === true;
     },
     async issue(input, ownerSession): Promise<IssuedLocalMcpToken> {
       // Own plain data only: inherited or poisoned fields never set scopes,
@@ -438,13 +503,7 @@ export function createLocalMcpTokenStore(
         : null;
       if (ownerSession && !binding)
         throw fail('owner_unavailable', 'The local owner session is required.');
-      const owner = binding?.owner ?? (await deps.findOwner(db));
-      if (!owner) {
-        throw fail(
-          'owner_unavailable',
-          'No local owner exists yet; finish owner setup before issuing MCP tokens.',
-        );
-      }
+      const owner = binding?.owner ?? (await deps.pickOwner());
       const held =
         binding?.held ?? (await livePermissions(owner.userId, owner.tenantId));
       const missing = scopes.filter((scope) => !held?.has(scope));
@@ -716,6 +775,9 @@ export function createLocalMcpTokenStore(
       const users = await UserCollection.create({ db });
       const user = await users.get({ id: userId });
       if (!user || user.status !== UserStatus.ACTIVE) return null;
+      // Issued to an installation owner, so it ends with that.
+      if (!(await ownsInstallation(db, await deps.findMainTenantId(), userId)))
+        return null;
       const held = await livePermissions(userId, tenantId);
       if (!held) return null;
       if (isRenewable(row)) await slideExpiry(String(row.id), row);

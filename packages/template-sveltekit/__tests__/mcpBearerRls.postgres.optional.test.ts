@@ -181,7 +181,7 @@ postgresDescribe('hosted bearer MCP under database-rls', () => {
       tenantB: tenantB.id,
     });
     const sessions = await SessionService.create(options);
-    ids.cookieSession = await sessions.createSession(cookieUser.id, tenantB.id);
+    ids.cookieSession = (await sessions.createSession(cookieUser.id, tenantB.id)).token;
 
     // An RLS-protected application table using the smrt-users policy
     // helpers: rows of the session tenant, given the read permission. Its

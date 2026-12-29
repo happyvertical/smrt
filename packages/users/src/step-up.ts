@@ -71,7 +71,7 @@ export interface RequireRecentAuthenticationOptions {
 
 /**
  * Throw {@link StepUpRequiredError} unless `session` (a context from
- * `SessionService.loadSessionContext`) was authenticated within
+ * `SessionService.loadSessionContextById`) was authenticated within
  * `maxAgeSeconds`. Fails closed: a missing, malformed, future-dated or stale
  * timestamp, a session or user other than the expected ones, or an invalid
  * `maxAgeSeconds` all refuse.

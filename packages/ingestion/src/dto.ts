@@ -24,6 +24,11 @@ export interface IntakeItemDTO {
   id: string;
   receiptState: string;
   processingState: string;
+  /**
+   * Why processing could not be queued, when the refusal is permanent (a
+   * dispatch method not marked for background execution). `getItem()` only.
+   */
+  dispatchFailure?: string;
   analysisRevision: number;
   cancelled: boolean;
   traceId: string;

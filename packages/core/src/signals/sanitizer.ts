@@ -44,6 +44,7 @@ const DEFAULT_REDACT_KEYS = [
   'passwd',
   'pwd',
   'secret',
+  'pepper',
   'token',
   'apiKey',
   'api_key',

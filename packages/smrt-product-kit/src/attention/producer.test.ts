@@ -107,14 +107,15 @@ async function fixture(lifetimeSeconds = 600) {
   ])
     await (await memberships.create({ ...pair, roleId: role.id })).save();
 
-  const newSession = (sub = subject, company = tenantId) =>
-    sessions.createSession(sub, company, { authMethod: 'magic-link' });
+  const newSession = async (sub = subject, company = tenantId) =>
+    (await sessions.createSession(sub, company, { authMethod: 'magic-link' }))
+      .sessionId;
   let sessionId = await newSession();
   const lookupActor = vi.fn(
     async (request: Request): Promise<DurableAttentionActor | null> => {
       const id = request.headers.get('x-test-interactive-session');
       if (!id) return null;
-      const session = await sessions.loadSessionContext(id);
+      const session = await sessions.loadSessionContextById(id);
       return session?.tenantId && session.authMethod === 'magic-link'
         ? {
             sessionId: id,

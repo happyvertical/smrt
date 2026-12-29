@@ -620,6 +620,7 @@ export function generatePostgresPermissionSql(
     const collection =
       configuredCollection ??
       manifestEntry?.collection ??
+      registered?.collection ??
       `${toSnakeCase(metadata.name)}s`;
 
     const entries = autoCandidates.get(tableKey) ?? [];

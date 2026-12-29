@@ -115,6 +115,7 @@ describe('#4871 run-time models', () => {
     const mcp = new MCPGenerator({ name: 'rt', version: '1' }, {
       db,
       user: OWNER,
+      trustedOperator: true,
     } as any);
     const tools = (await mcp.generateTools()).map((t: any) => t.name);
     expect(tools).toContain('chore_list');
@@ -247,6 +248,7 @@ describe('#4871 run-time models', () => {
       const mcp = new MCPGenerator({ name: 'rt', version: '1' }, {
         db,
         user: OWNER,
+        trustedOperator: true,
       } as any);
       expect((await mcp.generateTools()).map((x: any) => x.name)).toContain(
         'thing_paint',

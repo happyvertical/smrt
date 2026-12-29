@@ -20,7 +20,7 @@ import type { GuestCatalogPosture } from './sveltekit/guest.js';
 
 const recorded = vi.hoisted(() => ({
   principalCalls: [] as Array<Record<string, unknown>>,
-  sessionCalls: [] as Array<{ sessionId: string | null | undefined }>,
+  sessionCalls: [] as Array<{ sessionToken: string | null | undefined }>,
   verdict: 'none' as 'none' | 'valid' | 'rejected',
   principalRls: true,
   scope: undefined as unknown as AsyncLocalStorage<{ label: string }>,
@@ -32,10 +32,13 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     await importOriginal<typeof import('@happyvertical/smrt-users')>();
   class RecordingSessionService {
     async initialize(): Promise<void> {}
-    async isSessionTenantRefused(): Promise<boolean> {
+    async isSessionTenantRefusedByToken(): Promise<boolean> {
       return false;
     }
-    async loadSessionContext(): Promise<unknown> {
+    async findLiveSessionIdByToken(): Promise<string | null> {
+      return recorded.verdict === 'none' ? null : 'session-id';
+    }
+    async loadSessionContextById(): Promise<unknown> {
       if (recorded.verdict === 'none') return null;
       // `rejected`: a session in a tenant it has no membership in.
       const member = recorded.verdict === 'valid';
@@ -60,10 +63,10 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     getRequestScopedDatabase: () => undefined,
     getCurrentSessionPermissionContext: () => undefined,
     withSessionPermissionContext: async (
-      options: { sessionId?: string | null },
+      options: { sessionToken?: string | null },
       fn: (context: unknown) => Promise<unknown>,
     ) => {
-      recorded.sessionCalls.push({ sessionId: options.sessionId });
+      recorded.sessionCalls.push({ sessionToken: options.sessionToken });
       return fn({
         session: null,
         user: null,

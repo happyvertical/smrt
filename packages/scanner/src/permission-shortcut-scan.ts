@@ -213,6 +213,9 @@ const isVerdict = (node: Node): boolean => {
     (typeof target.value === 'boolean' || target.raw === 'null')
   );
 };
+/** "Nobody", as the other branch of `only ? owner : undefined`. */
+const isNobody = (node: Node): boolean =>
+  isVerdict(node) || nameOf(node) === 'undefined';
 
 /** Cheap filter: a file without these words cannot produce a finding. */
 export function sourceMayContainPermissionShortcut(source: string): boolean {
@@ -296,6 +299,8 @@ export function scanPermissionShortcuts(
 
   /** The start of each declared name's initializer, to tell owners apart. */
   const origins = new Map<string, string>();
+  /** Names of collections of people filled in a loop over a list of owners. */
+  const gathered = new Set<string>();
 
   /**
    * A list of people who own or administer a tenant. Code also has owners of
@@ -305,6 +310,7 @@ export function scanPermissionShortcuts(
   const isOwnerList = (node: Node): boolean => {
     const target = unwrap(node);
     const name = nameOf(target);
+    if (target.type === 'Identifier' && gathered.has(name)) return true;
     if (!isOwnerListName(name)) return false;
     const origin =
       target.type === 'Identifier' ? origins.get(name) : slice(target);
@@ -314,6 +320,33 @@ export function scanPermissionShortcuts(
       /role|member|admin|active_?owner/i.test(origin ?? '') ||
       (origin === undefined && peopleFile)
     );
+  };
+  /** `for (const o of owners) people.set(o.userId, o)`: people is owners too. */
+  const gather = (loop: Node) => {
+    if (!isOwnerList(loop.right)) return;
+    const each = loop.left.declarations?.[0]?.id?.name;
+    const walk = (node: Node): void => {
+      if (node.type === 'CallExpression') {
+        const callee = unwrap(node.callee);
+        const into =
+          callee?.type === 'MemberExpression' &&
+          /^(?:add|push|set)$/.test(nameOf(callee))
+            ? unwrap(callee.object)
+            : undefined;
+        const [what] = node.arguments;
+        if (
+          into?.type === 'Identifier' &&
+          what &&
+          (nameOf(what) === each || /user|person/i.test(nameOf(what)))
+        ) {
+          gathered.add(into.name);
+        }
+      }
+      for (const child of Object.values(node).flat()) {
+        if ((child as Node)?.type) walk(child as Node);
+      }
+    };
+    walk(loop.body);
   };
   const isOwnerCount = (node: Node): boolean => {
     const target = unwrap(node);
@@ -516,6 +549,9 @@ export function scanPermissionShortcuts(
         }
         break;
       }
+      case 'ForOfStatement':
+        gather(node);
+        break;
       case 'VariableDeclarator': {
         declare(node, context);
         const name = node.id.type === 'Identifier' ? node.id.name : '';
@@ -545,7 +581,7 @@ export function scanPermissionShortcuts(
       case 'ConditionalExpression':
         visit(node.test, {
           ...context,
-          guard: isVerdict(node.consequent) || isVerdict(node.alternate),
+          guard: isNobody(node.consequent) || isNobody(node.alternate),
         });
         visit(node.consequent, { ...context, guard: false });
         visit(node.alternate, { ...context, guard: false });

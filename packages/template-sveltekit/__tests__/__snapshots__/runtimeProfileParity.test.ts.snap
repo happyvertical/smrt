@@ -1222,6 +1222,13 @@ exports[`runtime-profile generated-surface and policy parity > emits one identic
     {
       "generated": false,
       "methods": [
+        "GET"
+      ],
+      "route": "_runtime/owner-link"
+    },
+    {
+      "generated": false,
+      "methods": [
         "POST"
       ],
       "route": "inference/compare"

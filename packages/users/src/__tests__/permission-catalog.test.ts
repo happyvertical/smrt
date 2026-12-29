@@ -9,6 +9,7 @@ import {
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
+import { mayReadLinkedLabel } from '@happyvertical/smrt-core/generators';
 import { Bot, Profile } from '@happyvertical/smrt-profiles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { snapshotObjectRegistryState } from '../../../core/src/test-utils.js';
@@ -481,6 +482,138 @@ describe('PermissionCatalogService', () => {
       expect(
         slugs.filter((slug) => slug.startsWith('gizmo2977_collections.')),
       ).toEqual([]);
+    } finally {
+      restoreBaseline();
+      rmSync(manifestDir, { force: true, recursive: true });
+    }
+  });
+
+  it('catalogs <collection>.read for every way generated surfaces read a collection', async () => {
+    const restoreBaseline = snapshotObjectRegistryState();
+    const packageName = '@catalog/reads';
+    const method = (name: string) => ({ [name]: { isPublic: true, name } });
+    const model = (
+      className: string,
+      collection: string,
+      decoratorConfig: Record<string, unknown>,
+      rest: Record<string, unknown> = {},
+    ) => ({
+      className,
+      collection,
+      decoratorConfig: {
+        api: false,
+        cli: false,
+        mcp: false,
+        collection,
+        ...decoratorConfig,
+      },
+      fields: {},
+      methods: {},
+      qualifiedName: `${packageName}:${className}`,
+      ...rest,
+    });
+    const report = (route: Record<string, unknown>) => ({
+      api: { include: ['report'], routes: { report: route } },
+    });
+    const objects = {
+      ListedByMcp: model('ListedByMcp', 'read_mcp', {
+        mcp: { include: ['list'] },
+      }),
+      // No list or get: a read-only action is the only read.
+      ReportOnly: model(
+        'ReportOnly',
+        'read_report',
+        report({ method: 'GET' }),
+        {
+          methods: method('report'),
+        },
+      ),
+      AliasedReport: model(
+        'AliasedReport',
+        'read_aliased',
+        {
+          ...report({ method: 'GET' }),
+          operationPermissions: { report: { action: 'update' } },
+        },
+        { methods: method('report') },
+      ),
+      WriteOnly: model('WriteOnly', 'read_write', report({ method: 'POST' }), {
+        methods: method('report'),
+      }),
+      // No surface of its own; its name labels another model's rows.
+      LabelSource: model('LabelSource', 'read_label', {}),
+      Labelled: model(
+        'Labelled',
+        'read_labelled',
+        {
+          api: { include: ['list'] },
+          display: {
+            label: { via: 'sourceId', field: 'name', fallback: 'None' },
+          },
+        },
+        {
+          fields: {
+            sourceId: {
+              type: 'foreignKey',
+              related: `${packageName}:LabelSource`,
+            },
+          },
+        },
+      ),
+      // The same through a text field that `display.references` points.
+      TextLabelSource: model('TextLabelSource', 'read_text_label', {}),
+      TextLabelled: model(
+        'TextLabelled',
+        'read_text_labelled',
+        {
+          api: { include: ['list'] },
+          display: {
+            label: { via: 'sourceKey', field: 'name', fallback: 'None' },
+            references: { sourceKey: `${packageName}:TextLabelSource` },
+          },
+        },
+        { fields: { sourceKey: { type: 'text' } } },
+      ),
+      Closed: model('Closed', 'read_closed', {}),
+    };
+    const manifestDir = mkdtempSync(join(tmpdir(), 'catalog-reads-'));
+    const manifestPath = join(manifestDir, 'manifest.json');
+    writeFileSync(manifestPath, JSON.stringify({ objects, packageName }));
+    try {
+      loadManifestFromPathSync(manifestPath);
+      for (const [name, entry] of Object.entries(objects)) {
+        ObjectRegistry.registerFromManifest(
+          `${packageName}:${name}`,
+          entry as never,
+          packageName,
+        );
+      }
+      const reads = PermissionCatalogService.create()
+        .getCatalog()
+        .permissions.map((permission) => permission.slug)
+        .filter((slug) => slug.startsWith('read_') && slug.endsWith('.read'));
+      expect(reads).toEqual([
+        'read_label.read',
+        'read_labelled.read',
+        'read_mcp.read',
+        'read_report.read',
+        'read_text_label.read',
+        'read_text_labelled.read',
+      ]);
+      // The slug the generated reads ask for before they join the label.
+      const labelled = `${packageName}:TextLabelled`;
+      const caller = (permissions: string[]) =>
+        ({
+          tenantId: null,
+          allowCrossTenant: false,
+          authenticated: true,
+          callerKind: 'user',
+          permissions,
+        }) as const;
+      expect(await mayReadLinkedLabel(labelled, caller([]))).toBe(false);
+      expect(
+        await mayReadLinkedLabel(labelled, caller(['read_text_label.read'])),
+      ).toBe(true);
     } finally {
       restoreBaseline();
       rmSync(manifestDir, { force: true, recursive: true });

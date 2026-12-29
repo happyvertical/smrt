@@ -31,6 +31,10 @@ import {
 } from '../models/Session.js';
 import { PermissionResolver } from '../services/PermissionResolver.js';
 import { SessionService } from '../services/SessionService.js';
+import {
+  generateSessionToken,
+  hashSessionToken,
+} from '../services/session-token.js';
 import { SessionStatus } from '../types/index.js';
 
 describe('Session Model', () => {
@@ -57,6 +61,14 @@ describe('Session Model', () => {
       userId: 'user-1',
       status: SessionStatus.ACTIVE,
       expiresAt: new Date(Date.now() + 60000), // 1 minute in future
+      tokenHash: hashSessionToken(generateSessionToken()),
+    });
+
+    // Nobody can hold the bearer of a session that has none.
+    const pendingSession = new Session({
+      userId: 'user-1',
+      status: SessionStatus.ACTIVE,
+      expiresAt: new Date(Date.now() + 60000),
     });
 
     const expiredSession = new Session({
@@ -69,9 +81,11 @@ describe('Session Model', () => {
       userId: 'user-3',
       status: SessionStatus.REVOKED,
       expiresAt: new Date(Date.now() + 60000),
+      tokenHash: hashSessionToken(generateSessionToken()),
     });
 
     expect(validSession.isValid()).toBe(true);
+    expect(pendingSession.isValid()).toBe(false);
     expect(expiredSession.isValid()).toBe(false);
     expect(revokedSession.isValid()).toBe(false);
   });
@@ -160,7 +174,7 @@ describe('SessionCollection', () => {
     const user = await users.create({ email: 'session@example.com' });
     await user.save();
 
-    const session = await sessions.createSession({
+    const { session } = await sessions.createSession({
       userId: user.id!,
       userAgent: 'Mozilla/5.0',
       ipAddress: '127.0.0.1',
@@ -181,7 +195,7 @@ describe('SessionCollection', () => {
     const user = await users.create({ email: 'find@example.com' });
     await user.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
 
     const found = await sessions.findValidSession(session.id!);
     expect(found).toBeDefined();
@@ -191,7 +205,9 @@ describe('SessionCollection', () => {
   it('persists concurrent activity for the same valid session', async () => {
     const user = await users.create({ email: 'parallel@example.com' });
     await user.save();
-    const created = await sessions.createSession({ userId: String(user.id) });
+    const { session: created } = await sessions.createSession({
+      userId: String(user.id),
+    });
     const first = await sessions.get(String(created.id));
     const second = await sessions.get(String(created.id));
     expect(first).not.toBeNull();
@@ -228,14 +244,15 @@ describe('SessionCollection', () => {
             data JSON DEFAULT '{}',
             auth_method TEXT,
             device_enrollment_binding TEXT,
-            parent_session_id UUID
+            parent_session_id UUID,
+            token_hash TEXT
           );
           CREATE UNIQUE INDEX sessions_slug_context_idx
             ON sessions (slug, context);
         `,
       });
       const duckSessions = await SessionCollection.create({ db: duckDb });
-      const created = await duckSessions.createSession({
+      const { session: created } = await duckSessions.createSession({
         userId: crypto.randomUUID(),
       });
       const first = await duckSessions.get(String(created.id));
@@ -260,7 +277,9 @@ describe('SessionCollection', () => {
   it('keeps valid authentication available after activity conflicts exhaust', async () => {
     const user = await users.create({ email: 'busy-session@example.com' });
     await user.save();
-    const created = await sessions.createSession({ userId: String(user.id) });
+    const { session: created } = await sessions.createSession({
+      userId: String(user.id),
+    });
     const contended = await sessions.get(String(created.id));
     expect(contended).not.toBeNull();
     if (!contended) throw new Error('Expected persisted session');
@@ -276,7 +295,9 @@ describe('SessionCollection', () => {
   it('fails closed when a conflicting activity reload finds revocation', async () => {
     const user = await users.create({ email: 'revoked-race@example.com' });
     await user.save();
-    const created = await sessions.createSession({ userId: String(user.id) });
+    const { session: created } = await sessions.createSession({
+      userId: String(user.id),
+    });
     const stale = await sessions.get(String(created.id));
     expect(stale).not.toBeNull();
     if (!stale) throw new Error('Expected persisted session');
@@ -303,7 +324,7 @@ describe('SessionCollection', () => {
     const user = await users.create({ email: 'touch@example.com' });
     await user.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
     const originalTime = session.lastAccessedAt.getTime();
 
     // Wait a bit to ensure time difference
@@ -338,7 +359,7 @@ describe('SessionCollection', () => {
     const user = await users.create({ email: 'revoke@example.com' });
     await user.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
 
     const revoked = await sessions.revokeSession(session.id!);
     expect(revoked).toBe(true);
@@ -350,7 +371,7 @@ describe('SessionCollection', () => {
   it('retries revocation when activity wins the first revision race', async () => {
     const user = await users.create({ email: 'revoke-race@example.com' });
     await user.save();
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
     const originalSave = Session.prototype.save;
     let raced = false;
     const saveSpy = vi
@@ -469,7 +490,7 @@ describe('SessionCollection', () => {
     });
     await tenant.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
     expect(session.tenantId).toBeNull();
 
     await sessions.setSessionTenant(session.id!, tenant.id!);
@@ -482,7 +503,7 @@ describe('SessionCollection', () => {
     const user = await users.create({ email: 'data@example.com' });
     await user.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session } = await sessions.createSession({ userId: user.id! });
 
     await sessions.setSessionData(session.id!, 'preference', 'dark-mode');
 
@@ -548,11 +569,11 @@ describe('SessionService', () => {
     });
 
     // Create session
-    const sessionId = await sessionService.createSession(user.id!);
+    const { sessionId } = await sessionService.createSession(user.id!);
     expect(sessionId).toBeDefined();
 
     // Load context
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeDefined();
     expect(context?.user.id).toBe(user.id);
     expect(context?.user.email).toBe('context@example.com');
@@ -591,10 +612,13 @@ describe('SessionService', () => {
     });
 
     // Create session with tenant context
-    const sessionId = await sessionService.createSession(user.id!, tenant.id!);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      tenant.id!,
+    );
 
     // Load context
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeDefined();
     expect(context?.tenantId).toBe(tenant.id);
     expect(context?.permissions).toContain('articles.create');
@@ -634,7 +658,7 @@ describe('SessionService', () => {
     const options = { db: { type: 'sqlite' as const, url: dbPath } };
     const sessionService = await SessionService.create(options);
     const sessionStore = await SessionCollection.create(options);
-    const sessionId = await sessionService.createSession(
+    const { sessionId } = await sessionService.createSession(
       String(user.id),
       String(tenantA.id),
     );
@@ -656,7 +680,7 @@ describe('SessionService', () => {
         );
       });
 
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
 
     expect(resolve).toHaveBeenCalledTimes(2);
     expect(context?.tenantId).toBe(tenantB.id);
@@ -709,8 +733,11 @@ describe('SessionService', () => {
     const sessionService = await SessionService.create({
       db: { type: 'sqlite', url: dbPath },
     });
-    const sessionId = await sessionService.createSession(user.id!, child.id!);
-    const context = await sessionService.loadSessionContext(sessionId);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      child.id!,
+    );
+    const context = await sessionService.loadSessionContextById(sessionId);
 
     expect(context?.permissions).toContain('articles.read');
     expect(context?.permissions).toContain('articles.create');
@@ -748,8 +775,11 @@ describe('SessionService', () => {
     const sessionService = await SessionService.create({
       db: { type: 'sqlite', url: dbPath },
     });
-    const sessionId = await sessionService.createSession(user.id!, child.id!);
-    const context = await sessionService.loadSessionContext(sessionId);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      child.id!,
+    );
+    const context = await sessionService.loadSessionContextById(sessionId);
 
     expect(context?.membership).toBeNull();
     expect(context?.permissions).toContain('descendants.manage');
@@ -767,10 +797,10 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!);
+    const { sessionId } = await sessionService.createSession(user.id!);
 
     // Verify session exists
-    let context = await sessionService.loadSessionContext(sessionId);
+    let context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeDefined();
 
     // Destroy session
@@ -778,7 +808,7 @@ describe('SessionService', () => {
     expect(destroyed).toBe(true);
 
     // Session should no longer be valid
-    context = await sessionService.loadSessionContext(sessionId);
+    context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeNull();
   });
 
@@ -832,10 +862,13 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, tenant1.id!);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      tenant1.id!,
+    );
 
     // Check initial tenant
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context?.tenantId).toBe(tenant1.id);
 
     // Switch tenant — a successful non-null switch ROTATES the session id.
@@ -848,10 +881,10 @@ describe('SessionService', () => {
     expect(result.session?.tenantId).toBe(tenant2.id);
 
     // ...the OLD session is no longer valid...
-    expect(await sessionService.loadSessionContext(sessionId)).toBeNull();
+    expect(await sessionService.loadSessionContextById(sessionId)).toBeNull();
 
     // ...and the NEW session carries the new tenant.
-    const newContext = await sessionService.loadSessionContext(
+    const newContext = await sessionService.loadSessionContextById(
       result.sessionId as string,
     );
     expect(newContext?.tenantId).toBe(tenant2.id);
@@ -879,10 +912,14 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, undefined, {
-      userAgent: 'Mozilla/5.0 RotationTest',
-      ipAddress: '203.0.113.7',
-    });
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      undefined,
+      {
+        userAgent: 'Mozilla/5.0 RotationTest',
+        ipAddress: '203.0.113.7',
+      },
+    );
 
     const result = await sessionService.switchTenant(sessionId, tenant.id!);
     expect(result.rotated).toBe(true);
@@ -914,7 +951,10 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, home.id!);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      home.id!,
+    );
     const sessionsBefore = await sessionService.getUserSessions(user.id!);
 
     // Switch into a tenant the user is NOT a member of.
@@ -928,7 +968,7 @@ describe('SessionService', () => {
     const sessionsAfter = await sessionService.getUserSessions(user.id!);
     expect(sessionsAfter.length).toBe(sessionsBefore.length);
 
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context?.tenantId).toBe(home.id);
   });
 
@@ -953,7 +993,10 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, tenant.id!);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      tenant.id!,
+    );
 
     const result = await sessionService.switchTenant(sessionId, null);
     expect(result.switched).toBe(true);
@@ -962,7 +1005,7 @@ describe('SessionService', () => {
     expect(result.sessionId).toBe(sessionId);
 
     // Same session still valid, now with no tenant.
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeDefined();
     expect(context?.tenantId).toBeNull();
   });
@@ -997,7 +1040,10 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, tenant.id!);
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      tenant.id!,
+    );
 
     expect(
       await sessionService.hasPermission(sessionId, 'articles.write'),
@@ -1015,7 +1061,7 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!);
+    const { sessionId } = await sessionService.createSession(user.id!);
 
     await sessionService.setSessionData(sessionId, 'theme', 'dark');
 
@@ -1037,9 +1083,13 @@ describe('SessionService', () => {
       db: { type: 'sqlite', url: dbPath },
     });
 
-    const sessionId = await sessionService.createSession(user.id!, undefined, {
-      ttl: 60,
-    });
+    const { sessionId } = await sessionService.createSession(
+      user.id!,
+      undefined,
+      {
+        ttl: 60,
+      },
+    );
     const sessions = await SessionCollection.create({
       db: { type: 'sqlite', url: dbPath },
     });
@@ -1049,7 +1099,7 @@ describe('SessionService', () => {
     const lastAccessedAt = before.lastAccessedAt.getTime();
 
     // Should return null because user is not active
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     expect(context).toBeNull();
 
     const after = await sessions.get(sessionId);

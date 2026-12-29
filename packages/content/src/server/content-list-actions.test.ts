@@ -21,6 +21,8 @@ import {
 } from '../content-query.js';
 import { Mirror } from '../content-types.js';
 import { Contents } from '../contents.js';
+import { createContentListController } from '../svelte/content-list-controller.js';
+import { contentListViewStateToDataQueryRequest } from '../svelte/content-list-query.js';
 import { CONTENT_LIST_WORKFLOW_OPTIONS } from '../svelte/content-list-workflows.js';
 import {
   CONTENT_LIST_WORKFLOWS,
@@ -941,6 +943,57 @@ describe('ContentList bulk workflow server adapter (#2453)', () => {
       },
     });
     expect(setup.collection.saveCalls).toEqual([]);
+  });
+
+  it.each([
+    ['startsWith', ['50% start']],
+    ['endsWith', ['end 50%']],
+    ['contains', ['50% start', 'end 50%', 'has 50% inside']],
+  ] as const)('selects exactly the %s-filtered rows as all matching', async (operator, expected) => {
+    const db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    try {
+      const contents = await Contents.create({ db });
+      for (const title of [
+        '50% start',
+        'has 50% inside',
+        'end 50%',
+        '500 decoy',
+      ]) {
+        const item = await contents.create({ title, tenantId: 'tenant-a' });
+        await item.save();
+      }
+      const { request } = contentListViewStateToDataQueryRequest(
+        {
+          ...createContentListController().getState(),
+          filters: [{ columnId: 'title', operator, value: '50%' }],
+        },
+        {
+          createRequestId: () => 'select-all',
+          projection: ['id', 'title', 'status', 'updated_at'],
+        },
+      );
+      const setup = harness({ collection: contents as never });
+      const preview = await setup.adapter.preview(
+        actionRequest(
+          'preview',
+          'categorize',
+          allMatching(await fingerprint(request), expected.length),
+          { query: request, expectedCount: expected.length },
+          { payload: { category: 'news' } },
+        ),
+        setup.context,
+      );
+
+      expect(preview).toMatchObject({
+        ok: true,
+        details: { count: expected.length, resolvedScope: 'all-matching' },
+      });
+      const labels = (preview.details as { representativeLabels: string[] })
+        .representativeLabels;
+      expect([...labels].sort()).toEqual([...expected]);
+    } finally {
+      await db.close?.();
+    }
   });
 
   it('rejects forged query fingerprints and client/server count drift', async () => {

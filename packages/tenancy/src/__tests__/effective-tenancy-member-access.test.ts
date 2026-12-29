@@ -30,6 +30,7 @@ import {
   type EmittedApp,
   emitApp,
   keyOf,
+  readsOf,
   segmentOf,
   TENANT_A,
   titlesOf,
@@ -74,6 +75,8 @@ describe('what a base serves depends on who calls', () => {
   let app: EmittedApp;
   const collections = new Map<string, unknown>();
   const shelf = () => segmentOf(EffAccessShelf);
+  /** The private members' reads; the open ones need none. */
+  const reads = () => readsOf(EffAccessPrivateBook, EffAccessLedgerBook);
 
   beforeAll(async () => {
     ObjectRegistry.registerCollection(
@@ -141,7 +144,7 @@ describe('what a base serves depends on who calls', () => {
       expect(anonymous.headers.get('cache-control')).toContain('s-maxage');
 
       const signedIn = await app.call('GET', shelf(), {
-        locals: { user: { id: 'reader' } },
+        locals: { user: { id: 'reader' }, permissions: reads() },
       });
       expect(titlesOf(signedIn.body)).toContain('private book');
       expect(signedIn.headers.get('cache-control')).not.toContain('s-maxage');
@@ -152,7 +155,7 @@ describe('what a base serves depends on who calls', () => {
       disableTenancy();
       try {
         const signedIn = await app.call('GET', shelf(), {
-          locals: { user: { id: 'reader' } },
+          locals: { user: { id: 'reader' }, permissions: reads() },
         });
         expect(titlesOf(signedIn.body)).toContain('private book');
         expect(signedIn.headers.get('cache-control')).not.toContain('s-maxage');
@@ -199,6 +202,7 @@ describe('what a base serves depends on who calls', () => {
           new MCPGenerator({}, {
             db,
             user: { id: 'reader' },
+            permissions: reads(),
           } as never).handleToolCall({
             method: 'tools/call',
             params: { name: tool, arguments: {} },
@@ -207,12 +211,34 @@ describe('what a base serves depends on who calls', () => {
       );
       expect(signedIn).toContain('private book');
     });
+
+    it('a signed-in caller without the member read is served the base without it', async () => {
+      const answer = await app.call('GET', shelf(), {
+        locals: { user: { id: 'reader' }, permissions: [] },
+      });
+      expect(titlesOf(answer.body)).toEqual(['open book', 'shelf']);
+      const listed = textOf(
+        await new MCPGenerator({}, {
+          db,
+          user: { id: 'reader' },
+          permissions: [],
+        } as never).handleToolCall({
+          method: 'tools/call',
+          params: {
+            name: `${EffAccessShelf.name.toLowerCase()}_list`,
+            arguments: {},
+          },
+        } as never),
+      );
+      expect(listed).toContain('open book');
+      expect(listed).not.toContain('private book');
+    });
   });
 
   describe('emitted members (R3.5)', () => {
     it('a base serves no member its routes were not generated for, and a member that needs a complete principal only to one', async () => {
       const signedIn = await app.call('GET', shelf(), {
-        locals: { user: { id: 'reader' } },
+        locals: { user: { id: 'reader' }, permissions: reads() },
       });
       expect(titlesOf(signedIn.body)).toEqual([
         'open book',
@@ -224,7 +250,7 @@ describe('what a base serves depends on who calls', () => {
         locals: {
           user: { id: 'reader' },
           tenantId: TENANT_A,
-          permissions: [],
+          permissions: reads(),
         },
       });
       expect(titlesOf(complete.body)).toEqual([

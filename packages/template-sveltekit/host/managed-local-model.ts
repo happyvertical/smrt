@@ -67,13 +67,13 @@ export async function managedDesktopSession(
       (await runtime.resolvedRuntime()).profile !== 'local'
     )
       return false;
-    const sessionId = event.cookies.get(runtime.sessionCookie.name);
-    if (sessionId !== locals.sessionId) return false;
-    const session = await (await runtime.localRuntime()).restoreSession(
-      sessionId,
-    );
+    const token = event.cookies.get(runtime.sessionCookie.name);
+    const session = token
+      ? await (await runtime.localRuntime()).restoreSession(token)
+      : null;
     return (
-      session?.user.id === principal.userId &&
+      session?.sessionId === locals.sessionId &&
+      session.user.id === principal.userId &&
       session.tenantId === principal.tenantId &&
       !session.parent &&
       session.permissionCeiling === null &&

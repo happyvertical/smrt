@@ -197,7 +197,7 @@ export async function assertMailboxSessionCompatibility(
     const sessions = await SessionCollection.create(options);
     const session = await sessions.findValidSession(input.sessionId);
     const context = session
-      ? await (await SessionService.create(options)).loadSessionContext(
+      ? await (await SessionService.create(options)).loadSessionContextById(
           input.sessionId,
         )
       : null;

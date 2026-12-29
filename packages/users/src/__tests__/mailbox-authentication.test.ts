@@ -518,7 +518,7 @@ describe('independently delivered mailbox authentication', () => {
     'unknown',
   ])('does not replace a %s session with a global mailbox session', async (authMethod) => {
     await active();
-    const session = await (
+    const { session } = await (
       await SessionCollection.create({ db })
     ).createSession({ userId: first.userId, authMethod });
     const invitationToken = await grant();
@@ -624,16 +624,16 @@ describe('independently delivered mailbox authentication', () => {
   it('preserves existing session ceilings and parent authority for both mailbox flows', async () => {
     await active();
     const sessions = await SessionCollection.create({ db });
-    const parent = await sessions.createSession({
+    const { session: parent } = await sessions.createSession({
       userId: first.userId,
       authMethod: 'oidc',
     });
-    const child = await sessions.createSession({
+    const { session: child } = await sessions.createSession({
       userId: first.userId,
       authMethod: 'oidc',
       parentSessionId: parent.id as string,
     });
-    const ceiling = await sessions.createSession({
+    const { session: ceiling } = await sessions.createSession({
       userId: first.userId,
       authMethod: 'oidc',
       data: { permissionCeiling: [] },

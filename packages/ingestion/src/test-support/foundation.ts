@@ -17,6 +17,7 @@ import {
   SchemaGenerator,
 } from '@happyvertical/smrt-core/schema';
 import {
+  BackgroundMethodNotEligibleError,
   SmrtJobCollection,
   SmrtJobEventCollection,
 } from '@happyvertical/smrt-jobs';
@@ -739,6 +740,54 @@ export function foundationSuite(
       expect((await service.getItem(id)).receiptState).toBe('ready');
       expect(await service.getEvidence(id)).toHaveLength(1);
       expect((await service.receive(receive())).kind).toBe('duplicate');
+    });
+    it('fails an unmarked dispatch method visibly instead of retrying the receipt', async () => {
+      const refusing = new IngestionService({
+        ...options,
+        jobTarget: { objectType: workerType, method: 'unmarked' },
+      });
+      const result = await refusing.receive(receive('refused'));
+      expect(result.kind).toBe('accepted');
+      if (!('itemId' in result)) throw new Error('Missing receipt');
+      const item = await refusing.getItem(result.itemId);
+      expect(item.processingState).toBe('needs_attention');
+      expect(item.dispatchFailure).toContain(
+        `Method not background-eligible: ${workerType}.unmarked`,
+      );
+      expect((await refusing.receive(receive('refused'))).kind).toBe(
+        'duplicate',
+      );
+      expect(await refusing.repairDispatches()).toBe(0);
+      expect((await db.query('SELECT id FROM _smrt_jobs')).rows).toHaveLength(
+        0,
+      );
+    });
+    it('keeps retrying a transient enqueue error, and reopens a refused dispatch on analysis', async () => {
+      const enqueue = vi.spyOn(SmrtJobCollection.prototype, 'enqueueJob');
+      try {
+        enqueue.mockRejectedValueOnce(new Error('database is locked'));
+        expect(await service.receive(receive('flaky'))).toEqual({
+          kind: 'retry',
+          category: 'unavailable',
+        });
+        expect((await service.receive(receive('flaky'))).kind).toBe(
+          'duplicate',
+        );
+        enqueue.mockRejectedValueOnce(
+          new BackgroundMethodNotEligibleError(workerType, 'process'),
+        );
+        const id = await accepted('later-fixed');
+        expect((await service.getItem(id)).processingState).toBe(
+          'needs_attention',
+        );
+        await service.analyze(id, { provider: 'fixture' }, 'after-fix');
+        expect(await service.repairDispatches()).toBe(1);
+        const item = await service.getItem(id);
+        expect(item.processingState).toBe('queued');
+        expect(item.dispatchFailure).toBeUndefined();
+      } finally {
+        enqueue.mockRestore();
+      }
     });
     it('reads immutable receipt source identity only through current scoped authority', async () => {
       const input = receive();
@@ -2474,7 +2523,9 @@ export function foundationSuite(
         ).toEqual([D.id]);
         // Sealed and plain cursors are not interchangeable, tampering is
         // refused, and a sealed cursor is bound to the actor that got it.
-        const bad = `${String(pastBC.nextCursor).slice(0, -2)}AA`;
+        const altered = Buffer.from(String(pastBC.nextCursor), 'base64url');
+        altered[altered.length - 1] ^= 1;
+        const bad = altered.toString('base64url');
         for (const [service, cursor] of [
           [sealed, plain.nextCursor],
           [paged, pastBC.nextCursor],

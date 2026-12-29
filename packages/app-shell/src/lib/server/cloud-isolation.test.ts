@@ -407,7 +407,7 @@ describe('accounts and sessions', () => {
       event: unknown,
     ) => Promise<string>;
     // A request carrying Ann's session cookie, signing Bob in.
-    const aSession = await (
+    const { token: aSession } = await (
       await SessionService.create({ db: h.db })
     ).createSession(h.a.id, h.a.tenantId, { authMethod: 'oidc' });
     const event = {
@@ -421,13 +421,17 @@ describe('accounts and sessions', () => {
 
   it('a session cannot be moved to a tenant its account does not belong to', async () => {
     const service = await SessionService.create({ db: h.db });
-    const sid = await service.createSession(h.a.id, h.a.tenantId, {
-      authMethod: 'oidc',
-    });
+    const { sessionId: sid } = await service.createSession(
+      h.a.id,
+      h.a.tenantId,
+      {
+        authMethod: 'oidc',
+      },
+    );
     const moved = await service.switchTenant(sid, h.b.tenantId);
     expect(moved.switched).toBe(false);
     expect(moved.sessionId).toBeNull();
-    const context = await service.loadSessionContext(sid);
+    const context = await service.loadSessionContextById(sid);
     expect(context?.tenantId).toBe(h.a.tenantId);
   });
 });

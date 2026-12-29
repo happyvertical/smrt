@@ -21,9 +21,13 @@ import type {
 } from '@happyvertical/smrt-desktop/lan';
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import { EngineError } from '../../engine/index.ts';
-import { dataRoot, requireLocalProfile } from './host.ts';
+import {
+  dataRoot,
+  isLocalInstallationOwner,
+  requireLocalProfile,
+} from './host.ts';
 import { HttpError, json } from './http.ts';
-import type { Principal } from './owner.ts';
+import { PolicyError, type Principal } from './owner.ts';
 import { createPhoneSessions, type PhoneSessions } from './phone-sessions.ts';
 
 /** The first port tried. It is then saved: a paired phone returns to it. */
@@ -205,8 +209,11 @@ export interface PhoneAccessService {
   ): Promise<PhoneAccessState>;
   /** Start again if it is not running, else try the relay again now. */
   retry(tenantId: string): Promise<PhoneAccessState>;
-  /** A new single-use pairing ticket. A secret: see the module comment. */
-  createTicket(): Promise<PairingTicket>;
+  /**
+   * A new single-use pairing ticket, for a phone that acts as `owner`: the
+   * installation's owner, else a 403. A secret: see the module comment.
+   */
+  createTicket(owner: Principal): Promise<PairingTicket>;
   revoke(tenantId: string, phoneId: string): Promise<PhoneAccessState>;
   /** Stop serving phones; the owner's choice stays. Final for this process. */
   close(): Promise<void>;
@@ -457,12 +464,21 @@ export function createPhoneAccessService(
         return stateNow();
       }),
 
-    createTicket: () =>
+    createTicket: ({ id: userId, tenantId }) =>
       inTurn(async () => {
+        const pairedBy = { userId, tenantId };
+        // Another person with the owner role: their phone would never be served.
+        if (!(await isLocalInstallationOwner(pairedBy)))
+          throw new PolicyError(
+            403,
+            'only the owner of this computer can pair a phone',
+            'owner_only',
+          );
         if (!access?.status()) throw new PhoneAccessRefusal('phone_access_off');
         try {
           return await access.createPairingTicket({
             lifetimeSeconds: TICKET_SECONDS,
+            pairedBy,
           });
         } catch (error) {
           if (codeOf(error) === 'no_endpoint')
@@ -474,16 +490,17 @@ export function createPhoneAccessService(
     revoke: (_tenantId, phoneId) =>
       inTurn(async () => {
         const on = await openAccess().catch(() => undefined);
+        const phone = on?.listDevices().find(({ id }) => id === phoneId);
         // Refused from now on even if it cannot be saved; the owner is told,
         // because the phone would be back after a restart.
         const revoked = await on?.revokeDevice(phoneId).catch(() => {
           throw new PhoneAccessRefusal('not_saved');
         });
-        if (!revoked) throw new PhoneAccessRefusal('phone_not_found');
+        if (!revoked || !phone) throw new PhoneAccessRefusal('phone_not_found');
         // Already unusable: only the listener could present it, and the phone
         // is refused there. So a failure here does not undo the revocation.
         await sessions
-          ?.end(phoneId)
+          ?.end(phone)
           .catch(() => warn('The session of a revoked phone was not ended'));
         return stateNow();
       }),

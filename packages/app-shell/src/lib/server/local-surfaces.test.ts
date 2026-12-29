@@ -38,6 +38,7 @@ function linkEvent() {
     url,
     request: new Request(url, { headers: { host: url.host } }),
     getClientAddress: () => '127.0.0.1',
+    locals: {},
   } as never;
 }
 

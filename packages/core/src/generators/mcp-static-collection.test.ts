@@ -87,7 +87,7 @@ describe('qualified manifest-backed MCP static collection actions (#4308)', () =
     ObjectRegistry.registerCollection(KEY, PortfolioResource);
     generator = new MCPGenerator(
       { classNames: [KEY] },
-      { user: { id: 'fixture-user' } },
+      { user: { id: 'fixture-user' }, trustedOperator: true },
     );
   });
   afterEach(() => restoreRegistry());
@@ -145,7 +145,7 @@ describe('qualified manifest-backed MCP static collection actions (#4308)', () =
     ObjectRegistry.registerCollection(key, PortfolioResource);
     const response = await new MCPGenerator(
       { classNames: [key] },
-      { user: { id: 'fixture-user' } },
+      { user: { id: 'fixture-user' }, trustedOperator: true },
     ).handleToolCall({
       method: 'tools/call',
       params: { name: 'staticmodel_createquestion', arguments: {} },

@@ -26,8 +26,11 @@ import { TaskRunner, type TaskRunnerConfig } from '@happyvertical/smrt-jobs';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import {
+  can,
   DEFAULT_ROLE_SLUGS,
   ensurePasswordPermissionsRegistered,
+  expireUnhashedSessions,
+  INSTALLATION_OWNER_PERMISSION,
   MembershipCollection,
   MembershipStatus,
   PasswordCredentialService,
@@ -35,6 +38,7 @@ import {
   PermissionResolver,
   RoleCollection,
   RolePermissionCollection,
+  registerInstallationOwnerPermission,
   SessionCollection,
   SessionService,
   type Tenant,
@@ -85,6 +89,13 @@ import {
   deriveLocalInstallationIdentity,
   type LocalInstallationIdentity,
 } from './local-installation-identity.js';
+import {
+  findMainTenantId,
+  type LocalInstallationOwner,
+  type LocalOwnerSource,
+  ownsInstallation,
+  pickOwnerToActFor,
+} from './local-installation-owner.js';
 import {
   createLocalMcpTokenStore,
   ensureLocalMcpTokenTable,
@@ -260,7 +271,12 @@ export interface LocalApplicationRuntimeOptions
    * new tenant with slug `default`; see {@link LocalOwnerTenantOptions}.
    */
   ownerTenant?: LocalOwnerTenantOptions;
-  /** Server-only policy shared with the application password sign-in service. */
+  /**
+   * Server-only policy shared with the application password sign-in service.
+   * When given it needs a `pepper` or `allowUnpepperedPasswords`, or
+   * initialization fails. Without it an owner cannot be claimed with a
+   * password.
+   */
   passwordPolicy?: PasswordPolicyOptions;
   /**
    * Custody for the secrets master key (see
@@ -365,6 +381,11 @@ export async function validateLocalDatabaseStorage(
 /** Options for {@link openLocalMcpTokenStore}. */
 export interface OpenLocalMcpTokenStoreOptions
   extends ResolveLocalRuntimePathsOptions {
+  /**
+   * The application's `ownerTenant`, when it sets a slug. Only an installation
+   * claimed at v0.60.9 or earlier needs it: later ones recorded their tenant.
+   */
+  ownerTenant?: Pick<LocalOwnerTenantOptions, 'slug'>;
   /** Testable clock. */
   now?: () => Date;
 }
@@ -385,6 +406,7 @@ export interface OpenedLocalMcpTokenStore extends LocalMcpTokenStore {
 export async function openLocalMcpTokenStore(
   options: OpenLocalMcpTokenStoreOptions,
 ): Promise<OpenedLocalMcpTokenStore> {
+  const { slug: ownerTenantSlug } = resolveOwnerTenant(options.ownerTenant);
   const paths = await validateLocalDatabaseStorage(options);
   const canonicalSourceRoot = await canonicalLocalSourceRoot(
     resolveSourceRoot(options),
@@ -413,6 +435,15 @@ export async function openLocalMcpTokenStore(
     paths,
     canonicalSourceRoot,
     options.now ?? (() => new Date()),
+    async () => ({
+      identity: deriveLocalInstallationIdentity(
+        await validateApplicationSecret(
+          paths.applicationSecret,
+          canonicalSourceRoot,
+        ),
+      ),
+      ownerTenantSlug,
+    }),
   );
   return Object.freeze({
     issue: store.issue,
@@ -572,13 +603,15 @@ function localMcpTokenStore(
   paths: LocalRuntimePaths,
   canonicalSourceRoot: string,
   now: () => Date,
+  readOwnerSource: () => Promise<LocalOwnerSource>,
 ): LocalMcpTokenStore {
   return createLocalMcpTokenStore({
     db,
     now,
     readSecret: () =>
       validateApplicationSecret(paths.applicationSecret, canonicalSourceRoot),
-    findOwner: findExistingOwner,
+    findMainTenantId: async () => findMainTenantId(db, await readOwnerSource()),
+    pickOwner: async () => pickOwnerToActFor(db, await readOwnerSource()),
     fail: (code, message) => new LocalRuntimeError(code, message),
   });
 }
@@ -611,7 +644,10 @@ export interface LocalOwnerClaimResult {
   readonly userId: string;
   readonly tenantId: string;
   readonly membershipId: string;
+  /** The session's row id: a reference, not a credential. */
   readonly sessionId: string;
+  /** The session cookie value. Never store or log it. */
+  readonly sessionToken: string;
 }
 
 /** Input of {@link LocalApplicationRuntime.signInOwner}. */
@@ -623,10 +659,15 @@ export interface SignInLocalOwnerInput {
    */
   readonly name?: string;
   /**
-   * The user id of the request's valid session, if any. When it is the sole
+   * The user id of the request's valid session, if any. When it is an
    * owner, no new session is issued.
    */
   readonly currentUserId?: string | null;
+  /**
+   * The token of a recovery link. It is spent by this call, which then signs
+   * in the existing owner and never creates one.
+   */
+  readonly recoveryToken?: string;
   readonly userAgent?: string;
   readonly ipAddress?: string;
 }
@@ -635,14 +676,16 @@ export interface SignInLocalOwnerInput {
 export interface LocalOwnerSignInResult {
   /**
    * `claimed`: the owner did not exist and was created with a session.
-   * `session_issued`: the sole owner exists and got a new session.
+   * `session_issued`: the installation's owner exists and got a new session.
    * `session_present`: the caller's session already belongs to the owner.
    */
   readonly outcome: 'claimed' | 'session_issued' | 'session_present';
   readonly userId: string;
   readonly tenantId: string;
-  /** The new session id, or null for `session_present`. Never log it. */
+  /** The new session's row id, or null for `session_present`. */
   readonly sessionId: string | null;
+  /** The session cookie value, or null for `session_present`. Never log it. */
+  readonly sessionToken: string | null;
 }
 
 export type LocalBootstrapStatus =
@@ -820,6 +863,9 @@ export async function initializeLocalApplicationRuntime(
     options.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
   );
   const ownerTenant = resolveOwnerTenant(options.ownerTenant);
+  if (options.passwordPolicy !== undefined) {
+    assertPasswordPolicyConfigured(options.passwordPolicy);
+  }
   const resolvedRuntime = resolveApplicationRuntime({
     profile: 'local',
     providers: options.providers,
@@ -870,7 +916,13 @@ export async function initializeLocalApplicationRuntime(
     }
     await ensureBootstrapTable(db);
     await ensureLocalMcpTokenTable(db);
+    // A local installation has one main tenant, whose owner role carries this.
+    // After the app's own database step, so that a catalog sync there cannot
+    // record the permission without its grant, and before seeding.
+    registerInstallationOwnerPermission();
     await grantNewPermissionsToExistingOwner(db);
+    // Sessions from before bearer tokens were hashed end here, once.
+    await expireUnhashedSessions(db);
 
     const runtime = new InitializedLocalApplicationRuntime({
       db,
@@ -969,25 +1021,44 @@ export interface LocalApplicationRuntime {
   readonly backgroundJobsEnabled: boolean;
   readonly paidCapabilitiesEnabled: boolean;
   ensureBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation | null>;
-  rotateBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation>;
+  /**
+   * Replace the unclaimed setup invitation. With `existingOwner`, issue a
+   * single-use sign-in token for an installation owner instead, chosen as
+   * {@link signInOwner} does and accepted only there (`smrt app recover`).
+   * `userId` names the owner when several qualify. The token stays with that
+   * person, who is checked again when it is used.
+   */
+  rotateBootstrapInvitation(options?: {
+    readonly existingOwner?: boolean;
+    readonly userId?: string;
+  }): Promise<LocalOwnerBootstrapInvitation>;
   claimOwner(input: ClaimLocalOwnerInput): Promise<LocalOwnerClaimResult>;
   /**
    * Desktop sign-in without a form: the caller has already proven it is the
    * local person (the wrapper's launch secret on a loopback request) and this
    * method trusts that. Creates the owner through the same claim transaction as
    * {@link claimOwner} when none exists (with no email), issues a new session
-   * for the sole active owner when one does, and does nothing when
-   * `currentUserId` is already that owner. Calls are serialized per process.
-   * Fails closed with `owner_unavailable` unless exactly one active owner
-   * exists. Optional only so structural test doubles stay valid.
+   * for an owner when one does, and does nothing when `currentUserId` is
+   * already an installation owner. Calls are serialized per process.
+   *
+   * An owner is a person who holds `installation.owner` in the main tenant
+   * now (`isInstallationOwner()` in smrt-users); the session is in that tenant.
+   * Among several it is the one signed in, else the one who set the
+   * installation up, else the only one there is. That choice grants nothing.
+   * Fails closed with `owner_unavailable` when nobody holds the permission, or
+   * several others do ({@link rotateBootstrapInvitation} takes a `userId`).
+   * Optional only so structural test doubles stay valid.
    */
   signInOwner?(input: SignInLocalOwnerInput): Promise<LocalOwnerSignInResult>;
+  /** Load the session a cookie value belongs to; null for anything else. */
   restoreSession(
-    sessionId: string,
-  ): ReturnType<SessionService['loadSessionContext']>;
+    sessionToken: string,
+  ): ReturnType<SessionService['loadSessionContextByToken']>;
   /** Installation-owner authority, independent of the session's selected tenant.
-   * Validates the stored session and exact owner membership; its stored
-   * permission ceiling can only remove application permissions.
+   * Takes the session's row id (`locals.sessionId`), not the cookie value.
+   * True when the session's person is an installation owner now and holds the
+   * permission in the main tenant. A session with a permission ceiling needs
+   * both `installation.owner` and the permission in it.
    */
   hasApplicationPermission(
     sessionId: string,
@@ -1036,6 +1107,13 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   private readonly appId: string;
   private masterKey?: Promise<string>;
 
+  private get ownerSource(): LocalOwnerSource {
+    return {
+      identity: this.identity,
+      ownerTenantSlug: this.ownerTenant.slug,
+    };
+  }
+
   constructor(state: LocalApplicationRuntimeState) {
     this.db = state.db;
     this.paths = state.paths;
@@ -1057,6 +1135,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       state.paths,
       state.canonicalSourceRoot,
       state.now,
+      async () => this.ownerSource,
     );
   }
 
@@ -1098,7 +1177,13 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   }
 
   /** Explicit recovery when an installer lost the one-time plaintext token. */
-  async rotateBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation> {
+  async rotateBootstrapInvitation(
+    options: {
+      readonly existingOwner?: boolean;
+      readonly userId?: string;
+    } = {},
+  ): Promise<LocalOwnerBootstrapInvitation> {
+    if (options.existingOwner) return this.issueOwnerRecovery(options.userId);
     if (await findExistingOwner(this.db)) {
       throw new LocalRuntimeError(
         'bootstrap_claimed',
@@ -1152,13 +1237,12 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   private async signInOwnerSerialized(
     input: SignInLocalOwnerInput,
   ): Promise<LocalOwnerSignInResult> {
-    const unavailable = () =>
-      new LocalRuntimeError(
-        'owner_unavailable',
-        'Exactly one active local owner is required.',
-      );
-    let owners = await findActiveOwners(this.db);
-    if (owners.length === 0) {
+    if (input.recoveryToken !== undefined) return this.redeemRecovery(input);
+    // A claimed installation never reopens setup, whoever is disabled.
+    if (
+      !(await findExistingOwner(this.db)) &&
+      (await readBootstrapRow(this.db))?.consumed_at == null
+    ) {
       // Reuse the claim transaction: a fresh invitation whose plaintext never
       // leaves this call, consumed immediately.
       const invitation = await this.rotateBootstrapInvitation();
@@ -1172,32 +1256,114 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         },
         true,
       );
-      owners = await findActiveOwners(this.db);
-      if (owners.length !== 1 || owners[0]?.userId !== claimed.userId) {
-        throw unavailable();
-      }
       return Object.freeze({
         outcome: 'claimed' as const,
         userId: claimed.userId,
         tenantId: claimed.tenantId,
         sessionId: claimed.sessionId,
+        sessionToken: claimed.sessionToken,
       });
     }
-    const owner = owners[0];
-    if (owners.length !== 1 || !owner) throw unavailable();
-    const users = await UserCollection.create({ db: this.db });
-    const user = await users.get(owner.userId);
-    if (!user || user.status !== UserStatus.ACTIVE) throw unavailable();
+    const owner = await pickOwnerToActFor(this.db, this.ownerSource, {
+      currentUserId: input.currentUserId,
+    });
     if (input.currentUserId && input.currentUserId === owner.userId) {
       return Object.freeze({
         outcome: 'session_present' as const,
         userId: owner.userId,
         tenantId: owner.tenantId,
         sessionId: null,
+        sessionToken: null,
       });
     }
-    const sessions = await SessionCollection.create({ db: this.db });
-    const session = await sessions.createSession({
+    return this.issueOwnerSession(this.db, owner, input);
+  }
+
+  /**
+   * Store a recovery token's hash in the bootstrap record. `consumed_at` stays
+   * set, so the installation remains claimed and the token cannot claim it.
+   * The token ends in the person's user id, which its hash covers.
+   */
+  private async issueOwnerRecovery(
+    named?: string,
+  ): Promise<LocalOwnerBootstrapInvitation> {
+    const { userId } = await pickOwnerToActFor(this.db, this.ownerSource, {
+      userId: named,
+      operator: true,
+    });
+    const token = `${randomBytes(32).toString('base64url')}.${Buffer.from(userId).toString('base64url')}`;
+    const now = this.now();
+    const expiresAt = new Date(
+      now.getTime() + this.bootstrapTtlSeconds * 1000,
+    ).toISOString();
+    await this.db.query(
+      `INSERT INTO ${BOOTSTRAP_TABLE}
+        (slot, token_hash, expires_at, consumed_at, created_at)
+       VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(slot) DO UPDATE SET
+         token_hash = excluded.token_hash,
+         expires_at = excluded.expires_at,
+         consumed_at = COALESCE(
+           ${BOOTSTRAP_TABLE}.consumed_at, excluded.consumed_at)`,
+      await this.hashRecoveryToken(token),
+      expiresAt,
+      now.toISOString(),
+      now.toISOString(),
+    );
+    return Object.freeze({ token, expiresAt });
+  }
+
+  /** Spend a recovery token and sign the owner in, in one transaction. */
+  private async redeemRecovery(
+    input: SignInLocalOwnerInput,
+  ): Promise<LocalOwnerSignInResult> {
+    const token = input.recoveryToken ?? '';
+    const tokenHash = await this.hashRecoveryToken(token);
+    if (typeof this.db.transaction !== 'function') {
+      throw new LocalRuntimeError(
+        'bootstrap_unavailable',
+        'Owner recovery requires a database adapter with transaction support.',
+      );
+    }
+    return this.db.transaction(async (tx) => {
+      const spent = await tx.query(
+        `UPDATE ${BOOTSTRAP_TABLE}
+         SET token_hash = ''
+         WHERE slot = 1
+           AND token_hash = ?
+           AND consumed_at IS NOT NULL
+           AND expires_at > ?
+         RETURNING slot`,
+        tokenHash,
+        this.now().toISOString(),
+      );
+      if (spent.rows.length === 0) {
+        throw new LocalRuntimeError(
+          'bootstrap_invalid',
+          'The owner recovery link is invalid, used or expired.',
+        );
+      }
+      return this.issueOwnerSession(
+        tx,
+        // The person it was issued for, if they are an owner now.
+        await pickOwnerToActFor(tx, this.ownerSource, {
+          userId: Buffer.from(
+            token.slice(token.indexOf('.') + 1),
+            'base64url',
+          ).toString(),
+        }),
+        input,
+      );
+    });
+  }
+
+  private async issueOwnerSession(
+    db: DatabaseInterface,
+    owner: LocalInstallationOwner,
+    input: SignInLocalOwnerInput,
+  ): Promise<LocalOwnerSignInResult> {
+    const sessions = await SessionCollection.create({ db });
+    const { session, token } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       ttl: this.sessionTtlSeconds,
@@ -1211,6 +1377,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       userId: owner.userId,
       tenantId: owner.tenantId,
       sessionId: requireId(session.id, 'Session'),
+      sessionToken: token,
     });
   }
 
@@ -1231,6 +1398,9 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         'Owner bootstrap requires a database adapter with transaction support.',
       );
     }
+
+    // Before the token is touched, so it stays usable once this is configured.
+    if (input.password) assertPasswordPolicyConfigured(this.passwordPolicy);
 
     const tokenHash = await this.hashBootstrapToken(input.token);
     const now = this.now();
@@ -1288,10 +1458,9 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   }
 
   /** Restore the normal server-side session created by owner bootstrap. */
-  async restoreSession(sessionId: string) {
-    const service = new SessionService({ db: this.db });
-    await service.initialize();
-    return service.loadSessionContext(sessionId);
+  async restoreSession(sessionToken: string) {
+    const service = await SessionService.create({ db: this.db });
+    return service.loadSessionContextByToken(sessionToken);
   }
 
   async hasApplicationPermission(
@@ -1300,37 +1469,30 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   ): Promise<boolean> {
     if (!sessionId || !permission) return false;
     // The caller's selected tenant must neither hide nor replace installation
-    // identity. Only persisted rows and the private seed-derived ids authorize.
+    // ownership: both permissions are read in the main tenant.
     return withSystemContext(async () => {
-      const session = await this.restoreSession(sessionId);
-      if (!session || session.user.id !== this.identity.ownerId) return false;
+      const service = await SessionService.create({ db: this.db });
+      const session = await service.loadSessionContextById(sessionId);
+      const userId = session?.user.id;
+      if (!session || !userId) return false;
+      const ceiling = session.permissionCeiling;
       if (
-        session.permissionCeiling &&
-        !session.permissionCeiling.includes(permission)
+        ceiling &&
+        !(
+          ceiling.includes(INSTALLATION_OWNER_PERMISSION) &&
+          ceiling.includes(permission)
+        )
       ) {
         return false;
       }
-      const memberships = await MembershipCollection.create({ db: this.db });
-      const membership = await memberships.get(this.identity.membershipId);
+      const mainTenantId = await findMainTenantId(this.db, this.ownerSource);
       if (
-        !membership?.isActive() ||
-        membership.userId !== this.identity.ownerId ||
-        !membership.tenantId
+        !mainTenantId ||
+        !(await ownsInstallation(this.db, mainTenantId, userId))
       ) {
         return false;
       }
-      const roles = await RoleCollection.create({ db: this.db });
-      const ownerRole = await roles.findSystemRoleBySlug(
-        DEFAULT_ROLE_SLUGS.OWNER,
-      );
-      if (!ownerRole?.id || membership.roleId !== ownerRole.id) return false;
-      const resolver = await PermissionResolver.create({ db: this.db });
-      const result = await resolver.resolvePermissions(
-        this.identity.ownerId,
-        membership.tenantId,
-        { membership },
-      );
-      return result.permissions.has(permission);
+      return can(userId, permission, mainTenantId, { db: this.db });
     });
   }
 
@@ -1437,12 +1599,30 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     return Object.freeze({ token, expiresAt: expiresAt.toISOString() });
   }
 
+  /** Prefixed, so a setup token and a recovery token never share a hash. */
+  private hashRecoveryToken(token: string): Promise<string> {
+    return this.hashBootstrapToken(`owner-recovery:${token}`);
+  }
+
   private async hashBootstrapToken(token: string): Promise<string> {
     const secret = await validateApplicationSecret(
       this.paths.applicationSecret,
       this.canonicalSourceRoot,
     );
     return createHmac('sha256', secret.trim()).update(token).digest('hex');
+  }
+}
+
+function assertPasswordPolicyConfigured(
+  policy: PasswordPolicyOptions | undefined,
+): void {
+  try {
+    PasswordCredentialService.assertPepperConfigured(policy);
+  } catch {
+    throw new LocalRuntimeError(
+      'password_pepper_required',
+      'Owner passwords need passwordPolicy.pepper: a persistent server-side secret. To store them without one, set passwordPolicy.allowUnpepperedPasswords to true.',
+    );
   }
 }
 
@@ -1557,7 +1737,7 @@ async function createLocalOwnerRecords(
   await person.save();
 
   const sessions = await SessionCollection.create({ db });
-  const session = await sessions.createSession({
+  const { session, token } = await sessions.createSession({
     userId,
     tenantId: requireId(tenant.id, 'Tenant'),
     ttl: sessionTtlSeconds,
@@ -1594,6 +1774,7 @@ async function createLocalOwnerRecords(
     tenantId: requireId(tenant.id, 'Tenant'),
     membershipId: requireId(membership.id, 'Membership'),
     sessionId: requireId(session.id, 'Session'),
+    sessionToken: token,
   });
 }
 
@@ -1645,25 +1826,26 @@ function resolveOwnerTenant(
   });
 }
 
-async function findActiveOwners(
+/**
+ * An active owner of some tenant: the installation has been claimed. Not a
+ * test of who owns it, and a disabled owner does not reopen setup.
+ */
+async function findExistingOwner(
   db: DatabaseInterface,
-): Promise<readonly ExistingOwner[]> {
+): Promise<ExistingOwner | null> {
   const roles = await RoleCollection.create({ db });
   const ownerRole = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
-  if (!ownerRole?.id) return [];
+  if (!ownerRole?.id) return null;
   const memberships = await MembershipCollection.create({ db });
-  const ownerMemberships = await memberships.findByRole(ownerRole.id);
-  return ownerMemberships
-    .filter(
-      (membership) =>
-        membership.status === MembershipStatus.ACTIVE &&
-        typeof membership.userId === 'string' &&
-        typeof membership.tenantId === 'string',
-    )
-    .map((membership) => ({
-      userId: membership.userId as string,
-      tenantId: membership.tenantId as string,
-    }));
+  const owner = (await memberships.findByRole(ownerRole.id)).find(
+    (membership) =>
+      membership.status === MembershipStatus.ACTIVE &&
+      typeof membership.userId === 'string' &&
+      typeof membership.tenantId === 'string',
+  );
+  return owner
+    ? { userId: owner.userId as string, tenantId: owner.tenantId as string }
+    : null;
 }
 
 /**
@@ -1672,29 +1854,23 @@ async function findActiveOwners(
  * permission an app registers in a later release (the shell's `assistant.use`,
  * a template's `prompts.customize`) had no Permission row and no owner grant,
  * and nothing granted it on later starts. Each start now adds the catalog
- * slugs that have no Permission row yet to the system `owner` role. Slugs that
- * already have a row are never re-granted (a removal stays removed) and no
- * other role is touched. Registrations must run before the runtime starts.
+ * slugs that have no Permission row yet to the system `owner` role, and each new
+ * collection's `.read` to the other default roles, which generated reads
+ * require. Slugs that already have a row are never re-granted (a removal stays
+ * removed) and no custom role is touched. Registrations must run before the runtime starts.
  */
 async function grantNewPermissionsToExistingOwner(
   db: DatabaseInterface,
 ): Promise<void> {
-  if (!(await findExistingOwner(db))) return;
+  // Also while the owner is disabled: a slug that gets its row some other way
+  // meanwhile would never be granted.
+  if (
+    !(await findExistingOwner(db)) &&
+    (await readBootstrapRow(db))?.consumed_at == null
+  )
+    return;
   const grants = await RolePermissionCollection.create({ db });
-  await grants.seedNewCatalogPermissions({
-    roleSlugs: [DEFAULT_ROLE_SLUGS.OWNER],
-  });
-}
-
-async function findExistingOwner(
-  db: DatabaseInterface,
-  requireUnique = false,
-): Promise<ExistingOwner | null> {
-  const activeOwners = await findActiveOwners(db);
-  const active = activeOwners[0];
-  return active && (!requireUnique || activeOwners.length === 1)
-    ? active
-    : null;
+  await grants.seedNewCatalogPermissions();
 }
 
 /**

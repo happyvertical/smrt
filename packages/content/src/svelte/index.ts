@@ -295,7 +295,6 @@ export {
   contentListQueryTotalValue,
   contentListViewStateToDataQueryRequest,
   createContentListQueryTransport,
-  escapeContentListQueryLikeValue,
   readContentListQueryNotices,
   resolveContentListMaxPageSize,
 } from './content-list-query.js';

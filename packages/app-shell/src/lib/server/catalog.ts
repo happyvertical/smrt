@@ -133,6 +133,20 @@ export interface CatalogResponse {
 
 let shellServer: McpAppServer | null = null;
 
+/**
+ * The permissions the shell's own tools ask for: every `App` and `Approval`
+ * operation is an alias of `read` or `update` (`operationPermissions`). The
+ * owner holds them once `policy.ts` has let the call through: a key needs
+ * `assistant.use` for these tools and carries that alone, as `principalFor`
+ * gives the owner every permission of the app itself.
+ */
+const SHELL_TOOL_PERMISSIONS = [
+  'apps.read',
+  'apps.update',
+  'approvals.read',
+  'approvals.update',
+];
+
 /** The generated MCP server for the shell's own models. */
 export function shellMcpServer(): McpAppServer {
   shellServer ??= createDefaultMcpAppServer({
@@ -843,10 +857,18 @@ async function dispatchInner(
             };
           }
         }
+        // Checked again here, because the grants below are the owner's.
+        await requireOwner({
+          id: principal.id,
+          tenantId: principal.tenantId ?? '',
+        });
         return (await shellMcpServer().callTool({
           name: tool.name,
           arguments: args,
-          principal,
+          principal: {
+            ...principal,
+            scopes: [...(principal.scopes ?? []), ...SHELL_TOOL_PERMISSIONS],
+          },
         })) as CatalogResponse;
       }),
     );

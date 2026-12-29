@@ -29,6 +29,7 @@ import {
   type EmittedApp,
   emitApp,
   keyOf,
+  readsOf,
   segmentOf,
   titlesOf,
 } from './helpers/effective-tenancy-harness.js';
@@ -164,7 +165,10 @@ describe('a family member is served through its base only where it is served its
         expect(hidden.status).toBe(404);
         // A signed-in caller reads the private member too.
         const signedIn = await app.call('GET', segmentOf(EffMemberShelf), {
-          locals: { user: { id: 'reader' } },
+          locals: {
+            user: { id: 'reader' },
+            permissions: readsOf(EffMemberPrivateBook),
+          },
         });
         expect(titlesOf(signedIn.body)).toEqual([
           'fetched book',
@@ -199,7 +203,10 @@ describe('a family member is served through its base only where it is served its
               keyOf(model),
             ),
           },
-          { user: { id: 'reader' } },
+          {
+            user: { id: 'reader' },
+            permissions: readsOf(EffMemberPrivateBook),
+          },
         );
         const listed = textOf(await scoped(`${tool}_list`, {}));
         expect(listed).toContain('open book');

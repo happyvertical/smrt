@@ -64,6 +64,10 @@ export {
 } from './ai-transcripts';
 export * from './audit.js';
 export { withAuditContext } from './audit-context.js';
+export {
+  getBackgroundEligibleMethods,
+  isBackgroundEligibleMethod,
+} from './background-eligibility';
 // App-side referential integrity applied by `SmrtObject.delete()` (#2371)
 export {
   buildCascadePlan,
@@ -110,6 +114,7 @@ export {
 export {
   type ChangeFeedEntryVisibility,
   type ChangeFeedEntryVisibilityRequest,
+  type ChangeFeedReadAccess,
   type ChangeFeedTableAuthorizationRequest,
   type ChangeFeedTableAuthorizer,
   type ChangeFeedVisibilityEntry,
@@ -812,6 +817,16 @@ export {
   type SettledRequestPrincipal,
   tenancyReadScope,
 } from './request-actor';
+// A create that acts for a request replaces a stored row only for a caller who
+// may also update it.
+export {
+  CreateConflictError,
+  createForRequest,
+  type MatchedRow,
+  type MayReplaceRow,
+  mayUpdateMatchedRow,
+  writeForRequest,
+} from './request-create';
 // What an update body may set on a loaded object: declared fields and
 // settable accessors. Every request-facing update path assigns through
 // `applyUpdateInput`.
@@ -822,6 +837,7 @@ export {
   foreignRowModel,
   prepareWriteInput,
   updateInputRulesFor,
+  writeReceipt,
 } from './request-input';
 // The principal of the current REST request (#5195): read-only, and
 // `undefined` outside one.
@@ -956,6 +972,11 @@ export {
 // Idempotent sync-apply batch write contract (#1759) — shared by the runtime
 // REST generator and the generated SvelteKit sync route
 export * from './sync/apply';
+export {
+  admitSyncRow,
+  maySyncReadRow,
+  type SyncRowAccess,
+} from './sync/row-access';
 export { setDatabaseSyncDeviceId } from './sync-device.js';
 // System tables and types (note-taking, migrations, registry, signals)
 export * from './system/index';

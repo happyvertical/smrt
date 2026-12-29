@@ -70,20 +70,12 @@ vi.mock('../services/credential-hash.js', async (importOriginal) => {
     await importOriginal<typeof import('../services/credential-hash.js')>();
   return {
     ...actual,
-    verifySecretHash: async (
-      secret: string,
-      pepper: string,
-      encoded: string,
+    verifyPepperedSecret: async (
+      ...args: Parameters<typeof actual.verifyPepperedSecret>
     ) => {
-      verified.encodings.push(encoded);
-      return actual.verifySecretHash(secret, pepper, encoded);
-    },
-    padScryptWork: async (
-      encoded: string,
-      policy: import('../services/credential-hash.js').ScryptParams,
-    ) => {
-      verified.padded.push(encoded);
-      return actual.padScryptWork(encoded, policy);
+      verified.encodings.push(args[2]);
+      verified.padded.push(args[2]);
+      return actual.verifyPepperedSecret(...args);
     },
   };
 });
@@ -111,7 +103,7 @@ describe('PasswordCredentialService', () => {
   const make = (extra: Partial<PasswordCredentialServiceOptions> = {}) =>
     PasswordCredentialService.create({
       ...options,
-      password: { scrypt: SCRYPT },
+      password: { pepper: 'test-pepper', scrypt: SCRYPT },
       limiter: {
         maxAttempts: 3,
         windowSeconds: 60,
@@ -310,7 +302,9 @@ describe('PasswordCredentialService', () => {
       authMethod: PASSWORD_LOGIN_KIND,
       mustChange: false,
     });
-    const context = await sessionService.loadSessionContext(result.sessionId);
+    const context = await sessionService.loadSessionContextById(
+      result.sessionId,
+    );
     expect(context?.user.id).toBe(personId);
     expect(context?.tenantId).toBe(tenantId);
     expect(context?.authMethod).toBe('password');
@@ -449,7 +443,9 @@ describe('PasswordCredentialService', () => {
       tenantId: null,
     });
     expect(result.tenantId).toBeNull();
-    const context = await sessionService.loadSessionContext(result.sessionId);
+    const context = await sessionService.loadSessionContextById(
+      result.sessionId,
+    );
     expect(context?.tenantId).toBeNull();
     expect(context?.permissions).toEqual([]);
   });
@@ -524,7 +520,9 @@ describe('PasswordCredentialService', () => {
   });
 
   it('pads a wrong-password check against a weaker stored hash to the work an unknown account costs', async () => {
-    const weak = await make({ password: { scrypt: { N: 2 ** 8 } } });
+    const weak = await make({
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
+    });
     await weak.resetPassword({
       actor: adminActor(),
       userId: personId,
@@ -739,7 +737,9 @@ describe('PasswordCredentialService', () => {
   });
 
   it('rehashes on sign-in when the stored parameters are below policy, keeping the generation', async () => {
-    const weak = await make({ password: { scrypt: { N: 2 ** 8 } } });
+    const weak = await make({
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
+    });
     await weak.resetPassword({
       actor: adminActor(),
       userId: personId,
@@ -802,16 +802,19 @@ describe('PasswordCredentialService', () => {
   });
 
   it('revokes the session the browser held before signing in', async () => {
-    const before = await sessionService.createSession(personId, tenantId);
+    const { sessionId: before, token } = await sessionService.createSession(
+      personId,
+      tenantId,
+    );
     const result = await service.signIn({
       identifier: 'pat@example.com',
       password: PASSWORD,
       tenantId,
-      replaceSessionId: before,
+      replaceSessionToken: token,
     });
-    expect(await sessionService.loadSessionContext(before)).toBeNull();
+    expect(await sessionService.loadSessionContextById(before)).toBeNull();
     expect(
-      await sessionService.loadSessionContext(result.sessionId),
+      await sessionService.loadSessionContextById(result.sessionId),
     ).not.toBeNull();
   });
 
@@ -822,6 +825,7 @@ describe('PasswordCredentialService', () => {
   it('enforces length bounds, the denylist, the email rule, and the host hook', async () => {
     const custom = await make({
       password: {
+        pepper: 'test-pepper',
         scrypt: SCRYPT,
         denylist: ['Fabrication Shop'],
         reject: (password) =>
@@ -875,21 +879,21 @@ describe('PasswordCredentialService', () => {
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { maxLength: 100_000 },
+          password: { pepper: 'test-pepper', maxLength: 100_000 },
         }),
     ).toThrow(/maxLength/u);
     expect(
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { minLength: 20, maxLength: 10 },
+          password: { pepper: 'test-pepper', minLength: 20, maxLength: 10 },
         }),
     ).toThrow(/minLength/u);
     expect(
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { scrypt: { N: 1000 } },
+          password: { pepper: 'test-pepper', scrypt: { N: 1000 } },
         }),
     ).toThrow(/scrypt/u);
   });
@@ -1006,10 +1010,16 @@ describe('PasswordCredentialService', () => {
   it('changes a password with the current one and ends every other session of the person', async () => {
     const current = await signIn('pat@example.com', PASSWORD);
     const other = await signIn('pat@example.com', PASSWORD);
-    const oidc = await sessionService.createSession(personId, tenantId, {
-      authMethod: 'oidc',
-    });
-    const actor = await sessionService.loadSessionContext(current.sessionId);
+    const { sessionId: oidc } = await sessionService.createSession(
+      personId,
+      tenantId,
+      {
+        authMethod: 'oidc',
+      },
+    );
+    const actor = await sessionService.loadSessionContextById(
+      current.sessionId,
+    );
     if (!actor) throw new Error('missing session');
 
     await expect(
@@ -1027,8 +1037,10 @@ describe('PasswordCredentialService', () => {
     });
     expect(result).toEqual({ revokedSessions: 2, endedCurrentSession: false });
     expect(await activeSessionIds(personId)).toEqual([current.sessionId]);
-    expect(await sessionService.loadSessionContext(other.sessionId)).toBeNull();
-    expect(await sessionService.loadSessionContext(oidc)).toBeNull();
+    expect(
+      await sessionService.loadSessionContextById(other.sessionId),
+    ).toBeNull();
+    expect(await sessionService.loadSessionContextById(oidc)).toBeNull();
     await expect(signIn('pat@example.com', PASSWORD)).rejects.toBeInstanceOf(
       PasswordCredentialError,
     );
@@ -1039,7 +1051,9 @@ describe('PasswordCredentialService', () => {
 
   it('draws current-password checks from the sign-in budget', async () => {
     const current = await signIn('pat@example.com', PASSWORD);
-    const actor = await sessionService.loadSessionContext(current.sessionId);
+    const actor = await sessionService.loadSessionContextById(
+      current.sessionId,
+    );
     if (!actor) throw new Error('missing session');
     for (let i = 0; i < 3; i++) {
       await expect(
@@ -1078,7 +1092,9 @@ describe('PasswordCredentialService', () => {
       password: PASSWORD,
       tenantId,
     });
-    const actor = await sessionService.loadSessionContext(current.sessionId);
+    const actor = await sessionService.loadSessionContextById(
+      current.sessionId,
+    );
     if (!actor) throw new Error('missing session');
     const loginGuess = () =>
       accountOnly.signIn({
@@ -1114,7 +1130,7 @@ describe('PasswordCredentialService', () => {
       sessionService: SessionService;
     };
     const live = await signIn('pat@example.com', PASSWORD);
-    const actor = await sessionService.loadSessionContext(live.sessionId);
+    const actor = await sessionService.loadSessionContextById(live.sessionId);
     if (!actor) throw new Error('missing session');
     const resetMeanwhile = () =>
       service.resetPassword({
@@ -1146,7 +1162,9 @@ describe('PasswordCredentialService', () => {
     const afterChange = await signIn('pat@example.com', 'admin chosen secret');
 
     // Self-clear: the reset lands between the proof and the delete.
-    const self = await sessionService.loadSessionContext(afterChange.sessionId);
+    const self = await sessionService.loadSessionContextById(
+      afterChange.sessionId,
+    );
     if (!self) throw new Error('missing session');
     const sweep = internals.sessionService.destroyUserSessionsByAuthMethod.bind(
       internals.sessionService,
@@ -1230,7 +1248,9 @@ describe('PasswordCredentialService', () => {
     });
     expect(result.revokedSessions).toBeGreaterThanOrEqual(1);
     expect(
-      await sessionService.loadSessionContext(concurrent as unknown as string),
+      await sessionService.loadSessionContextById(
+        concurrent as unknown as string,
+      ),
     ).toBeNull();
     expect(
       (await signIn('nopass@example.com', 'admin chosen secret')).userId,
@@ -1239,9 +1259,13 @@ describe('PasswordCredentialService', () => {
 
   it('resets a password, ends every session, and forces a change at next sign-in', async () => {
     const before = await signIn('pat@example.com', PASSWORD);
-    const pinLike = await sessionService.createSession(personId, tenantId, {
-      authMethod: 'oidc',
-    });
+    const { sessionId: pinLike } = await sessionService.createSession(
+      personId,
+      tenantId,
+      {
+        authMethod: 'oidc',
+      },
+    );
     const reset = await service.resetPassword({
       actor: adminActor(),
       userId: personId,
@@ -1249,9 +1273,9 @@ describe('PasswordCredentialService', () => {
     });
     expect(reset.revokedSessions).toBe(2);
     expect(
-      await sessionService.loadSessionContext(before.sessionId),
+      await sessionService.loadSessionContextById(before.sessionId),
     ).toBeNull();
-    expect(await sessionService.loadSessionContext(pinLike)).toBeNull();
+    expect(await sessionService.loadSessionContextById(pinLike)).toBeNull();
     await expect(signIn('pat@example.com', PASSWORD)).rejects.toBeInstanceOf(
       PasswordCredentialError,
     );
@@ -1259,7 +1283,9 @@ describe('PasswordCredentialService', () => {
     // The temporary password yields a session that can do nothing but change it.
     const restricted = await signIn('pat@example.com', 'temporary secret 1');
     expect(restricted.mustChange).toBe(true);
-    const actor = await sessionService.loadSessionContext(restricted.sessionId);
+    const actor = await sessionService.loadSessionContextById(
+      restricted.sessionId,
+    );
     expect(actor?.permissions).toEqual([]);
     expect(actor?.permissionCeiling).toEqual([]);
     if (!actor) throw new Error('missing session');
@@ -1278,7 +1304,7 @@ describe('PasswordCredentialService', () => {
     });
     expect(changed.endedCurrentSession).toBe(true);
     expect(
-      await sessionService.loadSessionContext(restricted.sessionId),
+      await sessionService.loadSessionContextById(restricted.sessionId),
     ).toBeNull();
     const normal = await signIn('pat@example.com', 'my own new secret');
     expect(normal.mustChange).toBe(false);
@@ -1286,7 +1312,7 @@ describe('PasswordCredentialService', () => {
 
   it('clears a password for an admin, or for the person with the current one', async () => {
     const live = await signIn('pat@example.com', PASSWORD);
-    const self = await sessionService.loadSessionContext(live.sessionId);
+    const self = await sessionService.loadSessionContextById(live.sessionId);
     if (!self) throw new Error('missing session');
     await expect(
       service.clearPassword({ actor: self, userId: personId }),
@@ -1337,7 +1363,7 @@ describe('PasswordCredentialService', () => {
         tenant?: string | null;
       } = {},
     ) => {
-      const sessionId = await sessionService.createSession(
+      const { sessionId } = await sessionService.createSession(
         userId,
         init.tenant === undefined ? tenantId : (init.tenant ?? undefined),
         {
@@ -1345,7 +1371,7 @@ describe('PasswordCredentialService', () => {
           data: init.data ?? outOfBandProofSessionData(),
         },
       );
-      const actor = await sessionService.loadSessionContext(sessionId);
+      const actor = await sessionService.loadSessionContextById(sessionId);
       if (!actor) throw new Error('expected a loadable session');
       return actor;
     };
@@ -1522,7 +1548,7 @@ describe('PasswordCredentialService', () => {
         tenantId,
       );
       if (!switched.switched) throw new Error('expected the switch to succeed');
-      const rotated = await sessionService.loadSessionContext(
+      const rotated = await sessionService.loadSessionContextById(
         switched.sessionId as string,
       );
       expect(rotated).not.toBeNull();
@@ -1663,7 +1689,7 @@ describe('password credentials and the change feed', () => {
     await user.save();
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: SCRYPT },
+      password: { pepper: 'test-pepper', scrypt: SCRYPT },
       limiter: { audit: false },
     });
     await service.setPassword({

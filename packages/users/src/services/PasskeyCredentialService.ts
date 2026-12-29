@@ -319,15 +319,17 @@ export interface PasskeySignInInput {
   ipAddress?: string;
   userAgent?: string;
   /**
-   * The session id the client presented before signing in (its old cookie),
+   * The cookie value the client presented before signing in (its old session),
    * if any. Revoked after a successful sign-in (session fixation).
    */
-  replaceSessionId?: string | null;
+  replaceSessionToken?: string | null;
 }
 
 export interface PasskeySignInResult {
-  /** The new session id: the cookie value. Never send it to client script. */
+  /** The new session's row id: a reference, not a credential. */
   sessionId: string;
+  /** The cookie value. Never store it or send it to client script. */
+  sessionToken: string;
   userId: string;
   tenantId: string | null;
   authMethod: SessionAuthMethod;
@@ -883,7 +885,7 @@ export class PasskeyCredentialService {
       }
 
       const now = Date.now();
-      const sessionId = await this.sessionService.createSession(
+      const issued = await this.sessionService.createSession(
         userId,
         tenantId ?? undefined,
         {
@@ -894,6 +896,7 @@ export class PasskeyCredentialService {
           data: { [PASSKEY_SESSION_DATA_KEY]: stored.id },
         },
       );
+      const { sessionId, token: sessionToken } = issued;
       mintedSessionId = sessionId;
 
       // Bind the session to the credential that was verified: one guarded
@@ -914,14 +917,15 @@ export class PasskeyCredentialService {
       // presented session is best effort after that (and never turns a
       // success into a failure that would destroy the new session).
       await lease.succeed();
-      const previous = input.replaceSessionId?.trim();
-      if (previous && previous !== sessionId) {
+      const previous = input.replaceSessionToken?.trim();
+      if (previous) {
         await this.sessionService
-          .destroySession(previous)
+          .destroySessionByToken(previous)
           .catch(() => undefined);
       }
       return {
         sessionId,
+        sessionToken,
         userId,
         tenantId,
         authMethod: PASSKEY_LOGIN_KIND,

@@ -327,7 +327,19 @@ function filterOperatorsFor(
 ): DataQueryFilterOperator[] | undefined {
   switch (type) {
     case 'string':
-      return ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'notIn', 'like'];
+      return [
+        'eq',
+        'ne',
+        'gt',
+        'gte',
+        'lt',
+        'lte',
+        'in',
+        'notIn',
+        'like',
+        'startsWith',
+        'endsWith',
+      ];
     case 'number':
     case 'datetime':
       return ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'notIn'];
@@ -597,6 +609,8 @@ function inverseOperator(
     case 'isNotNull':
       return 'isNull';
     case 'like':
+    case 'startsWith':
+    case 'endsWith':
       return queryFail(
         'Content queries cannot negate a like predicate',
         'DATA_QUERY_UNSUPPORTED',
@@ -688,6 +702,8 @@ function conditionToDnf(
     lt: '<',
     lte: '<=',
     like: 'like',
+    startsWith: 'like',
+    endsWith: 'like',
   };
 
   if (
@@ -703,6 +719,21 @@ function conditionToDnf(
     // reached by negating `ne` gets no union: the complement of
     // "IS NULL OR <> v" is "= v", which excludes NULL by construction.
     return [[{ [field]: null }], [{ [key(suffixes[operator])]: value }]];
+  }
+
+  // The value is text, never a pattern: escape it and let the operator decide
+  // the anchoring, so a caller can neither widen the match with `%`/`_` nor
+  // drive a costly wildcard pattern.
+  if (
+    operator === 'like' ||
+    operator === 'startsWith' ||
+    operator === 'endsWith'
+  ) {
+    const text = String(value).replace(/[\\%_]/g, '\\$&');
+    return single(
+      key(suffixes[operator]),
+      `${operator === 'startsWith' ? '' : '%'}${text}${operator === 'endsWith' ? '' : '%'}`,
+    );
   }
 
   return single(key(suffixes[operator]), value);

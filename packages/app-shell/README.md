@@ -60,7 +60,9 @@ then `smrt app open` lands on Create owner without `smrt app setup` (the server
 writes it to the app's state folder, 0600, only when none is saved or the saved
 one is older than the token's 10-minute life (a running server checks every minute and renews an expired, unclaimed link); the token is never logged and the claim removes it). The link is not
 in the data folder. If the link is lost, stop the
-server and run `smrt app recover` for a new one. Setup is loopback only and
+server and run `smrt app recover` for a new one. For a signed-out owner the same
+command shows a single-use sign-in link on the terminal; start the server and
+open it. Setup is loopback only and
 single use. Health: `GET /api/_runtime/health`.
 
 From the registry package (no checkout): `npx smrt-app-shell`; SIGTERM/SIGINT drain open apps and exit within `SMRT_APP_SHELL_SHUTDOWN_MS`. A host that owns its own listener imports `@happyvertical/smrt-app-shell/embed` (`handler`, `drain`) instead. See [deploy](agents/deploy.md), which also states the supported Node version.
@@ -159,7 +161,7 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `GET /api/shell/reports/<name>/csv` | | Server-generated RFC 4180 CSV, screen formatting, labels instead of ids, formula-safe text |
 | `POST /api/shell/reports/<name>` | `{ action: 'rename', label }` (display label) or `{ action: 'rename', to }` (definition key) or `{ action: 'remove' }` | Existing builder result or pending approval; live structure is frozen during a draft |
 | `GET /api/events` | | server-sent events |
-| `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
+| `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy; [what a key may do](#what-a-key-may-do-on-mcp) |
 
 Both sale routes return HTTP 409 with `code: "changes_waiting"` when an
 open change batch prevents posting. The sale composer keeps the entered
@@ -242,9 +244,30 @@ or an outside MCP client) can approve its own call. The risky ones
 `src/lib/server/policy.ts`:
 
 - `toolsFor(principal): Promise<CatalogTool[]>`: the merged catalog (`{ name, description, inputSchema, annotations?, side: 'shell'|'app', risky }`); empty unless `principal` is the owner.
-- `authorizeCall(principal, name): Promise<CatalogTool>`: throws `PolicyError` (`status` 401 no principal, 403 not the owner or unknown tool).
+- `authorizeCall(principal, name): Promise<CatalogTool>`: throws `PolicyError` (`status` 401 no principal, 403 not the owner, unknown tool or a tool the key does not cover).
 - `callTool(principal, name, args, scope?)`: authorize and run on the copies `scope` names (default: live). A risky call returns a `PendingApproval`.
-- `Principal = { id, tenantId, scopes? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`).
+- `Principal = { id, tenantId, scopes?, kind?, identity? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`). `identity` marks a request made with a key; keep it when you rebuild a principal.
+
+### What a key may do on `/mcp`
+
+A signed-in owner's browser may use every tool. A key (`smrt app token`) may use
+only the tools its permissions cover. `tools/list` leaves the others out and a
+call to one is refused:
+
+| Tools | Permission on the key |
+| --- | --- |
+| Appearance | `assistant.customize` |
+| On-device model | `inference.customize` |
+| Phone access | `phone-access.customize` |
+| Backup | `backup.customize` |
+| Everything else: builder, approvals, transcripts, model review, Help, the app's records and search | `assistant.use` |
+
+```bash
+smrt app token --scopes assistant.use --label "Claude Desktop"
+```
+
+List several separated by commas. The app's own record permissions cannot be put
+on a key.
 
 ## Workbook-designed Home
 
@@ -343,11 +366,13 @@ hours. Nothing here expires, signs the person out or stops the app.
 
 A backup holds no paired phones, app tokens or sign-in sessions. After a restore
 phone access is off until the person turns it on. Phones paired with this
-computer then work again without pairing; a revoked phone stays revoked, and a
-new computer has no phones yet. App tokens and sessions stay as they are on this
+computer then work again without pairing if the person who paired them owns the
+app on this computer; a revoked phone stays revoked, and a new computer has no
+phones yet. App tokens and sessions stay as they are on this
 computer: what works before the restore works after it, what was revoked or
-signed out stays so, and a new computer issues its own. After a
-backup of another app, no token or session is kept: the owner signs in again.
+signed out stays so, and a new computer issues its own. App tokens of a person
+who no longer owns the app here stay unusable. After a backup of another app, no
+phone, token or session is kept: the owner signs in again.
 
 - **Folder**: any folder only this user can write to, on another drive or one a
   sync program (Google Drive, iCloud) uploads. No account and no service. Each
@@ -427,12 +452,19 @@ a paired phone only, 404 to anyone else:
 | `GET /api/mobile/session` | who the phone acts as: `{ user, activeTenant, tenants }` |
 | `DELETE /api/mobile/session` | ends the phone's session; the phone stays paired and gets a new one with its next request |
 
-A paired phone acts as the owner. Its session does not expire, ends when the
-phone is revoked, and is never sent to the phone. It opens nothing without the
-phone listener: taken from this computer, it is a 401 as a cookie and as a
-bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
-sign-in. Before the owner exists a phone gets 503 `app_not_ready` and stays
-paired. The records and pages of the app are not served to a phone yet.
+A paired phone acts as the person who showed the code, who must own this
+installation: hold `installation.owner` in its main workspace, as everybody with
+the owner role there does. Several people can, each with their own phone; anybody
+else gets a 403 for a code. That is checked again for each request. Once they no
+longer own it, their phone gets 503 `app_not_ready` and its session ends; it
+never passes to another owner. A phone paired by a
+version that did not record the person gets the same 503: revoke it and pair it
+again.
+
+Its session does not expire, ends when the phone is revoked, and is never sent
+to the phone. It opens nothing without the phone listener: taken from this
+computer, it is a 401 as a cookie and as a bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
+sign-in. The records and pages of the app are not served to a phone yet.
 
 | Setting | Meaning |
 |---|---|

@@ -131,6 +131,8 @@ const TRANSITION_COLUMNS: Record<keyof NotificationDeliveryTransition, string> =
 // cannot replace another active save's lexical WeakMap with a fresh empty map.
 const saveGuards = new WeakMap<SmrtObject, Record<string, unknown>>();
 const activeSaves = new WeakSet<SmrtObject>();
+/** Deliveries whose first save inserts strictly and so can never adopt a row. */
+const strictInserts = new WeakSet<SmrtObject>();
 const saveGuardInterceptor: CollectionInterceptor = {
   writeGuard: (instance) => saveGuards.get(instance),
   bulkMutation: {
@@ -360,6 +362,13 @@ export class NotificationDelivery extends SmrtObject {
     }
   }
 
+  override requireInsertOnSave(
+    options: { preserveDerivedSlug?: boolean } = {},
+  ): void {
+    super.requireInsertOnSave(options);
+    if (!options.preserveDerivedSlug) strictInserts.add(this);
+  }
+
   /** Protected consent and document bindings cannot be downgraded by ordinary saves. */
   override async save(options?: SmrtSaveOptions): Promise<this> {
     if (activeSaves.has(this))
@@ -368,7 +377,9 @@ export class NotificationDelivery extends SmrtObject {
       );
     activeSaves.add(this);
     try {
-      return await this.saveWithGuard(options);
+      const saved = await this.saveWithGuard(options);
+      strictInserts.delete(this);
+      return saved;
     } finally {
       saveGuards.delete(this);
       activeSaves.delete(this);
@@ -427,8 +438,10 @@ export class NotificationDelivery extends SmrtObject {
       );
       stored = rows[0] as Record<string, unknown> | undefined;
     }
-    if (!stored) {
-      // A new-ID clone can still upsert the same natural identity. Authorize against that row too.
+    // A new-ID clone can still upsert the same natural identity. Authorize against that row too.
+    // A strict insert cannot: the database refuses it, so a caller that lost a race for the
+    // identity gets the unique violation it handles, not a refused lifecycle change.
+    if (!stored && !strictInserts.has(this)) {
       const existing = await this.db.query(
         'SELECT * FROM notification_deliveries WHERE tenant_id=? AND recipient_kind=? AND recipient_user_id IS NOT DISTINCT FROM ? AND recipient_profile_id IS NOT DISTINCT FROM ? AND channel=? AND source_ref=?',
         this.tenantId,

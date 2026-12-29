@@ -211,7 +211,7 @@ describe('switchTenant membership verification (#1400)', () => {
       status: membershipStatus,
     });
     await membership.save();
-    const sessionId = await sessionService.createSession(user.id!);
+    const { sessionId } = await sessionService.createSession(user.id!);
     return { user, home, foreign, sessionId };
   }
 
@@ -340,7 +340,9 @@ describe('deleteExpired atomic cleanup (#1400)', () => {
     await both.save();
 
     // A live session that must survive.
-    const valid = await sessions.createSession({ userId: user.id! });
+    const { session: valid } = await sessions.createSession({
+      userId: user.id!,
+    });
 
     const deleted = await sessions.deleteExpired();
 

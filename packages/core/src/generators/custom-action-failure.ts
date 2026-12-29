@@ -68,13 +68,13 @@ function redactText(value: string): string {
   return redactSecretValuesByName(
     value.replace(/\bBearer\s+[^\s,;]+/giu, 'Bearer [REDACTED]'),
     '[REDACTED]',
-    /(?:authorization|token|secret|password|cookie|credential|api[-_]?key)/iu,
+    /(?:authorization|token|secret|pepper|password|cookie|credential|api[-_]?key)/iu,
     [/(\b(?:token|secret|password|api[_-]?key)=)[^\s&]+/giu],
   );
 }
 
 function isSensitiveKey(key: string): boolean {
-  return /(?:token|secret|password|authorization|cookie|credential|api[_-]?key)/iu.test(
+  return /(?:token|secret|pepper|password|authorization|cookie|credential|api[_-]?key)/iu.test(
     key,
   );
 }

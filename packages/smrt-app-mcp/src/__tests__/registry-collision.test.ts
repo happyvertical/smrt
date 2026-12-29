@@ -113,7 +113,7 @@ afterAll(async () => {
 const ownerLocals = {
   user: { id: 'owner-1' },
   tenantId: 'tenant-a',
-  permissions: ['notes.read'],
+  permissions: ['notes.read', 'collisionroutenotes.read'],
   principalKind: 'human',
   sessionId: 'sid-1',
 };

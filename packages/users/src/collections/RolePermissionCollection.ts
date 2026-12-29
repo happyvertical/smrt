@@ -16,7 +16,10 @@ import {
 import { DEFAULT_ROLE_SLUGS, type DefaultRoleSlug } from '../types/index.js';
 import { PermissionCollection } from './PermissionCollection.js';
 import { RoleCollection } from './RoleCollection.js';
-import { writeInSeedingBatches } from './seeding-transaction.js';
+import {
+  inSeedingTransaction,
+  writeInSeedingBatches,
+} from './seeding-transaction.js';
 
 export type RolePermissionPatternMatrix = Partial<
   Record<string, readonly string[]>
@@ -60,6 +63,12 @@ export const DEFAULT_ROLE_PERMISSION_PATTERNS: Record<
   [DEFAULT_ROLE_SLUGS.MEMBER]: ['*.read', '*.list', '*.get', '*.create'],
   [DEFAULT_ROLE_SLUGS.VIEWER]: ['*.read', '*.list', '*.get'],
 };
+
+/** The reads every default role holds: generated reads require them. */
+const DEFAULT_ROLE_READ_PATTERNS: RolePermissionPatternMatrix =
+  Object.fromEntries(
+    Object.values(DEFAULT_ROLE_SLUGS).map((slug) => [slug, ['*.read']]),
+  );
 
 const DEFAULT_MEMBER_CREATE_DENIED_RESOURCES = new Set([
   'group_members',
@@ -452,16 +461,39 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
   /**
    * Upgrade path for permissions registered after a role was seeded: grant
    * each catalog slug that has NO Permission row yet to the named system
-   * roles (default: `owner`), per the default matrix. A slug already in the
-   * Permission table is never touched, so a grant an operator removed from a
-   * role is not re-added, and no other role changes. Idempotent: once the new
-   * slugs have rows, a rerun finds nothing and writes nothing.
+   * roles, per the default matrix. Without `roleSlugs`, the system `owner`
+   * gets its default matrix and the other default system roles get each new
+   * collection's `.read` alone, because generated reads require it. A slug
+   * already in the Permission table is never touched, so a grant an operator
+   * removed from a role is not re-added, and no custom role changes.
+   * Idempotent: once the new slugs have rows, a rerun finds nothing and writes
+   * nothing.
+   *
+   * The rows and their grants commit in one transaction. A row that outlived an
+   * interrupted call would read as known, and its grants would never be made.
+   * Inside a caller transaction, pass that transaction's handle.
    *
    * Returns the slugs it introduced (empty when the catalog is unchanged).
    */
   async seedNewCatalogPermissions(
     options: { roleSlugs?: readonly string[] } = {},
   ): Promise<string[]> {
+    return await inSeedingTransaction(
+      this.db as DatabaseInterface,
+      async (database) => {
+        const grants = await RolePermissionCollection.create({
+          ...this.options,
+          db: database,
+        });
+        return await grants.seedNewPermissions(options);
+      },
+    );
+  }
+
+  /** The body of `seedNewCatalogPermissions()`, on a transaction's handle. */
+  private async seedNewPermissions(options: {
+    roleSlugs?: readonly string[];
+  }): Promise<string[]> {
     const roleSlugs = options.roleSlugs ?? [DEFAULT_ROLE_SLUGS.OWNER];
     const catalog = PermissionCatalogService.create(this.options).getCatalog();
     const permissions = await PermissionCollection.create(
@@ -474,7 +506,9 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
       (permission) => !known.has(permission.slug),
     );
     if (fresh.length === 0) return [];
-    const matrix: RolePermissionPatternMatrix = {};
+    const matrix: RolePermissionPatternMatrix = options.roleSlugs
+      ? {}
+      : { ...DEFAULT_ROLE_READ_PATTERNS };
     for (const slug of roleSlugs) {
       const patterns = (
         DEFAULT_ROLE_PERMISSION_PATTERNS as Record<string, readonly string[]>
@@ -487,6 +521,25 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
       systemRolesOnly: true,
     });
     return fresh.map((permission) => permission.slug);
+  }
+
+  /**
+   * Grant every catalogued `<collection>.read` to the existing default system
+   * roles (owner, admin, member, viewer). Generated reads require it; roles
+   * seeded before a collection was catalogued, or never seeded, lack it. This
+   * is the explicit, idempotent upgrade path for those databases. It re-adds a
+   * `.read` an operator removed from a default role. Custom and tenant-owned
+   * roles are never changed: grant them the reads they need.
+   */
+  async seedDefaultRoleReadPermissions(
+    options: Omit<SeedRolePermissionsOptions, 'prune'> = {},
+  ): Promise<SeedRolePermissionsResult> {
+    const { tenantId: _ignoredTenantId, ...systemOptions } = options;
+    return await this.seedRolePermissions(DEFAULT_ROLE_READ_PATTERNS, {
+      ...systemOptions,
+      prune: false,
+      systemRolesOnly: true,
+    });
   }
 
   /**

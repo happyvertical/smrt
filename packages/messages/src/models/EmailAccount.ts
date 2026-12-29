@@ -47,6 +47,9 @@ export function isMailAuthFailure(error: unknown): boolean {
   cli: { include: ['list', 'get'] },
 })
 export class EmailAccount extends Account {
+  /** Methods a persisted job row may invoke (mail sync). Subclasses inherit. */
+  static backgroundEligibleMethods: ReadonlyArray<string> = ['syncChanges'];
+
   @field({
     description: 'The email address associated with this mailbox.',
     descriptionKey: 'messages.fields.EmailAccount.email.description',

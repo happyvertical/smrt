@@ -22,7 +22,7 @@ consulted, matching direct resolution. Long-lived user/tenant caches must
 invalidate ancestor membership changes and inheritsToDescendants flips;
 request-scoped caches do not survive those requests.
 
-`loadSessionContext().tenantAuthorization` is authoritative for required-tenant
+`loadSessionContextById().tenantAuthorization` is authoritative for required-tenant
 consumers; membership null can mean inherited authority.
 
 4. If no membership resolved at all, apply the opt-in ancestor-read policy
@@ -110,6 +110,15 @@ membership or tenant DENY to attenuate inherited role authority.
   The built-in self-personalization slugs are `fields.policy.personalize`,
   `overviews.personalize` and `shell.personalize`, each seeded only once its
   package registered it.
+
+- Generated reads require `<collection>.read`. The catalog emits it for a
+  collection with a list, get or read-only custom action on any surface, and for
+  the model behind another's `display.label.via`. `seedNewCatalogPermissions()`
+  grants new slugs to the system owner and each new `.read` to the other
+  built-in roles; `seedDefaultRoleReadPermissions()` is the one-time upgrade for
+  built-in roles that lack a catalogued `.read`. Neither changes custom roles.
+  The first commits rows and grants in one transaction: a row without its grants
+  would read as known and never be granted.
 
 ## Guards and RLS
 
@@ -471,6 +480,9 @@ this person do this?".
 - `isInstallationOwner()` also requires a person (no service principal), a
   direct membership and a parentless main tenant. Never fall back to the only
   or first tenant, a role slug, an email or a count.
+- `ignoreRequestLimits` asks only who the person is, for a host that applies a
+  key's scopes itself (the app shell). Never let its answer alone open
+  something to a limited request.
 - The caller's own request can only narrow the answer (REST principal, session
   ceiling, principal run), and only when the caller is the person asked about.
   A REST principal bound to another tenant caps it too unless

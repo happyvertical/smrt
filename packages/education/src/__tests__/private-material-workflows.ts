@@ -78,7 +78,12 @@ export async function assertPrivateMaterial(f: Fixture) {
   const rest = api.generateHandler();
   const mcp = new MCPGenerator(
     { classNames: ['Asset'] },
-    { db: f.db, tenantId, user: { id: f.own.actorUserId } },
+    {
+      db: f.db,
+      tenantId,
+      user: { id: f.own.actorUserId },
+      permissions: ['assets.read'],
+    },
   );
   await f.as(f.own, async () => {
     // Positive control: public storage metadata really is available generically.

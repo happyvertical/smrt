@@ -7,7 +7,8 @@
  * 1. sign-in: a route needs `principal.authenticated` unless the model's
  *    `api.public` opens it (`true` opens every operation, `'read'` only reads);
  * 2. operation permission: a mutating operation needs `<collection>.<action>`,
- *    except on an `api.public: true` model; a verified super-admin bypass
+ *    except on an `api.public: true` model; a read needs `<collection>.read`,
+ *    except on a model whose reads are public; a verified super-admin bypass
  *    stands in only on a model that opts in with `allowSuperAdminBypass`;
  * 3. tenant: a write body may not name another tenant ({@link authorize}),
  *    and a read filter may not select one ({@link stripTenantFilters});
@@ -63,10 +64,17 @@ export interface AuthorizeInput {
    */
   mutating?: boolean;
   /**
-   * The permission action when it is not `op` (a custom action's
-   * `operationPermissions` alias).
+   * The permission action when it is not the operation's own (a custom
+   * action's `operationPermissions` alias). A read's own action is `read`,
+   * whatever the operation is called; a mutating operation's is `op`.
    */
   permissionAction?: string;
+  /**
+   * Decide sign-in alone. For a route that spans models (`_changes`,
+   * `_events`) and applies each model's read permission itself
+   * (`changeFeedReadAccess`); never for a route that serves one model.
+   */
+  signInOnly?: boolean;
   /**
    * Columns that record a row's tenant (snake_case), for the write-body check.
    * `tenant_id` is always checked, in addition to these.
@@ -128,6 +136,16 @@ export function isOperationPublic(
   return publicAccess === true || (publicAccess === 'read' && !mutating);
 }
 
+/**
+ * The `<collection>.<action>` slug an operation needs: every read of a
+ * collection is `<collection>.read` (the slug the permission catalog lists for
+ * `list` and `get`), any other operation is named after itself.
+ */
+function permissionSlug(input: AuthorizeInput, mutating: boolean): string {
+  const action = input.permissionAction ?? (mutating ? input.op : 'read');
+  return `${input.permissionCollection}.${action}`;
+}
+
 function holds(
   permissions: Iterable<string> | undefined,
   slug: string,
@@ -148,7 +166,9 @@ function holds(
  * Decide one operation on one model for one principal.
  *
  * Order: sign-in (401), operation permission (403 `PERMISSION_DENIED`), write
- * body tenant (403 `TENANT_MISMATCH`). A `body` key on a tenant column passes
+ * body tenant (403 `TENANT_MISMATCH`). A signed-in caller needs the permission
+ * to read as well as to write; it is decided before any row is looked up, so a
+ * refusal never tells whether a row exists. A `body` key on a tenant column passes
  * only when its value equals `principal.tenantId`; `null` and any other value
  * are refused.
  *
@@ -175,8 +195,7 @@ export function authorize(input: AuthorizeInput): AuthorizeDecision {
       return deny(401, 'AUTHENTICATION_REQUIRED', 'Authentication required');
     }
     if (guestCreate) {
-      const slug = `${input.permissionCollection}.${input.permissionAction ?? op}`;
-      if (!holds(principal.permissions, slug)) {
+      if (!holds(principal.permissions, permissionSlug(input, mutating))) {
         return deny(403, 'PERMISSION_DENIED', 'Permission denied.');
       }
     }
@@ -187,12 +206,16 @@ export function authorize(input: AuthorizeInput): AuthorizeDecision {
     return deny(401, 'AUTHENTICATION_REQUIRED', 'Authentication required');
   }
 
-  if (!isGuest && mutating && publicAccess !== true) {
+  if (input.signInOnly) return { allow: true, principal };
+
+  if (!isGuest && !isOperationPublic(publicAccess, mutating)) {
     const bypass =
       principal.superAdminBypass === true &&
       input.allowSuperAdminBypass === true;
-    const slug = `${input.permissionCollection}.${input.permissionAction ?? op}`;
-    if (!bypass && !holds(principal.permissions, slug)) {
+    if (
+      !bypass &&
+      !holds(principal.permissions, permissionSlug(input, mutating))
+    ) {
       return deny(403, 'PERMISSION_DENIED', 'Permission denied.');
     }
   }

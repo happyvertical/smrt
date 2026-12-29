@@ -41,7 +41,9 @@ data, stored?)` (`src/request-input.ts`, over `resolveWriteBody` in
   A concurrent `updatedAt` change never refuses a write.
 - A `null` for a column only an STI sibling declares is left out on update:
   a serialised base row carries its whole table's columns, so a fetched record
-  can be sent back. Any other value for such a key is still refused.
+  can be sent back. Any other value for such a key is still refused, and so is
+  a `null` for a column the caller's own response leaves out: it is answered
+  like an undeclared key.
 - A protected field (read-only, including database-generated fields; outside
   the model's `api.writable` allowlist; any other `_`-prefixed key) is
   compared with the stored value:
@@ -329,7 +331,7 @@ When it is configured, runtime REST enforces, from the principal:
 | Rule | Where | Refusal |
 |---|---|---|
 | Sign-in: `authenticated`, unless `api.public` opens the route (`'read'`: reads only), as `requireRouteAccess` decides on the emitted routes (both ask `authorize`, `src/generators/route-authz.ts`) | `admitObjectRequest`, `authorizeRowModel`, sync `authorize`; `_changes` / `_events` are never public (`authenticateFeedRequest`) | 401; sync `auth_required` |
-| `<collection>.<action>` through one `authorize` decision (`APIGenerator.decide`): create, update, delete; mutating custom actions as `<collection>.<method>` (or the `operationPermissions` alias); each sync item as `<collection>.<op>`; a subtype row's own model on create, update, delete and sync | `routeCrudOperation`, `dispatchCustomCollectionAction`, sync `authorize`, `authorizeRowModel` | 403 `PERMISSION_DENIED`; sync `forbidden` |
+| `<collection>.<action>` through one `authorize` decision (`APIGenerator.decide`): create, update, delete; mutating custom actions as `<collection>.<method>` (or the `operationPermissions` alias); list, get, count and GET custom actions as `<collection>.read` (a GET action's alias wins); each sync item as `<collection>.<op>`; a subtype row's own model on create, update, delete and sync | `routeCrudOperation`, `dispatchCustomCollectionAction`, sync `authorize`, `authorizeRowModel` | 403 `PERMISSION_DENIED`; sync `forbidden` |
 | A write body naming a tenant other than `tenantId` (`tenantId`, `tenant_id`, or an ownership column of the model, any spelling of the column; `null` included) | `assertWriteBody` (`authorize` with the body) on create (base and selected subtype), update (and the subtype row's model), sync `prepare` | 403 `TENANT_MISMATCH`; sync `forbidden` |
 | Query filters on a tenant ownership column are removed unless `allowCrossTenant` | `stripTenantFilters` (`route-authz.ts`) in `applyTenantReadScope` (list, count) | none: the filter is ignored |
 | Read redaction, query field checks and `_preflight` use `principal.permissions` | `getPublicJsonOptions(principal)` | — |
@@ -337,12 +339,12 @@ When it is configured, runtime REST enforces, from the principal:
 The permission collection is `resolvePermissionCollection()`
 (`src/permission-collection.ts`), the function the emitted CRUD, action and
 sync routes use: `@smrt({ collection })`, else the model's manifest
-collection. `api.public: true` models need no permission (as on the emitted
+collection. `api.public: true` models need no permission, and
+`api.public: 'read'` models none to read (as on the emitted
 routes). `superAdminBypass` stands in for a permission only on a model with
 `tenantScoped: { allowSuperAdminBypass: true }`, on the emitted routes too
 (read from the model the write lands in, a subtype's own opt-in on create).
-GET custom
-actions need no permission, as on the emitted routes. `authMiddleware`, when
+`authMiddleware`, when
 also set, runs after these checks as an extra check and can only refuse.
 `APIContext.user` / `permissions` are not read.
 
@@ -1208,6 +1210,67 @@ tool schemas (`fieldTypeToJsonSchema`, so MCP and WebMCP descriptors), OpenAPI
 `null` to the list so `type: [.., 'null']` still validates. The client web
 collection `fields` map does not carry `enum` yet (it feeds the shape digest and
 three hand-mirrored d.ts files); tool inputs read it from the manifest field.
+
+## Read and write permission
+
+A generated read of a non-public model needs `<collection>.read`, decided by the
+same `authorize` as a write and refused with the same 403 before any lookup, so
+the answer never says whether a row exists. A slug such as `<collection>.list`
+grants nothing.
+
+- **SvelteKit and REST** (with `resolvePrincipal`): list, get, count, GET custom
+  actions. REST without `resolvePrincipal` knows no caller and checks no
+  permission, for reads or writes: `authMiddleware` returns a request or a
+  refusal, not a principal, so it decides alone. Use `resolvePrincipal` for
+  anything serving more than one kind of user.
+- **What a write answers**: a create or update returns the row only to a caller
+  who may read it (`.read` of the route's model and of the row's own type).
+  Any other caller gets a receipt (`writeReceipt`): `id` plus the accepted
+  fields with the values they sent, never a stored value; a `serializers.item`
+  is not run. A protected field they name is refused whatever its value. REST,
+  SvelteKit, in-process MCP, emitted MCP servers and the assistant share it; `sync/apply`
+  returns no row field but `updatedAt`, and to a non-reader not that either: a
+  create over a stored row is `id_conflict` and an update is never compared
+  with it (`maySyncReadRow`, `admitSyncRow`). Nor is a payload naming a field its
+  caller may not read (`SyncApplyTarget.read`). A custom action's result is the action's own: a
+  method that returns the model returns it to whoever may run the action.
+- **Create over a stored row**: in process, a save whose natural key matches a
+  stored row updates it. A request-facing create (`createForRequest`) does so
+  only when the caller may also update that row: `update` is open on the surface
+  and allowed, for the model the request names and for the row's own. Otherwise
+  it answers 409 `CREATE_CONFLICT` with nothing of the row, as it does for any
+  other unique constraint and for another tenant's row. The save decides on the
+  row its write matched, outside its transaction, and a linked record a
+  `writeThrough` create makes is decided the same way. Emitted servers without
+  `SMRT_MCP_PERMISSIONS`, the CLI and in-process `create()` keep replacing.
+  `sync/apply` only ever inserts.
+- **STI**: a base's list and get serve a member's rows only to a caller holding
+  the member's own `.read`.
+- **Linked labels** (`display.label.via`): the label is joined only for a holder
+  of the linked model's `.read` (`mayReadLinkedLabel`); filtering or sorting by
+  it is a 403, also in an MCP list and the assistant's read
+  (`toolMayReadLinkedLabel`). A public base publishes its label.
+- **Feeds**: `_changes` / `_events` ask sign-in alone, then serve the tables
+  `changeFeedReadAccess` opens (`agents/change-feed.md`).
+- **MCP**: every tool, decided by `assertToolPermission` before any lookup:
+  `.read` for list, get and read-effect custom tools, `<collection>.create`,
+  `.update` or `.delete` for those writes, and `<collection>.<methodName>` (the
+  declared case, or the `operationPermissions` alias) for any other custom tool.
+  A create through an STI base also needs the subtype's `.create`; an update,
+  delete or item action also needs the permission of the loaded row's own type.
+  An action asks for the alias that type declares, on a SvelteKit item action
+  route too. `createTask` asks the same before it stores a task, and a task
+  server asks again before it answers for, resumes or cancels one
+  (`MCPGenerator.mayAccessTask`; emitted servers do it themselves). `api.public: true` stays open.
+  In process the caller's grants are `MCPContext.permissions`; absent means none.
+  A host whose only caller is its operator passes `trustedOperator: true`.
+  Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own
+  server, checks nothing and says so once on stderr at startup (stdout
+  carries the protocol); set (even to nothing) allows only what it lists.
+- **CLI**: the generated CLI runs in process with the operator's own database
+  access. It has no caller and checks no permission; never expose it to users.
+
+A guest (below) keeps the guest rules.
 
 ## Guest callers on generated routes (#5196)
 

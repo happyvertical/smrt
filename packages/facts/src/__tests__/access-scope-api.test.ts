@@ -41,7 +41,13 @@ describe('Fact accessScope generated write boundary (#3496)', () => {
     rest = api.generateHandler();
     mcp = new MCPGenerator(
       {},
-      { db, user: { id: 'ordinary-editor' }, tenantId },
+      {
+        db,
+        user: { id: 'ordinary-editor' },
+        tenantId,
+        // Sends stored protected values back unchanged, so it reads too.
+        permissions: ['facts.read', 'facts.create', 'facts.update'],
+      },
     );
     enableTenancy();
   });

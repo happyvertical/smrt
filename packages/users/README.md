@@ -249,14 +249,17 @@ There is no HTTP or MCP equivalent. `grantInstallationOwner(db, input)` from
 tools. Remove the grant with `MembershipOverrideCollection.removeOverride()`.
 The grant is an ordinary permission row: anybody allowed to edit roles or
 membership overrides in the main tenant can also give it, so keep that tenant's
-administration to people you trust with the installation.
+administration to people you trust with the installation. An app with its own
+role editor must refuse to grant `installation.owner` unless the person editing
+holds it.
 
 An application with one tenant, such as a local installation, can let its
 `owner` role carry the permission. Call `registerInstallationOwnerPermission()`
 before the runtime starts; role seeding then adds it to the built-in `owner`
-role only. A local runtime that already has an owner adds it at the next start. In an app built on `@happyvertical/smrt-app-runtime`, ask
+role only. `@happyvertical/smrt-app-runtime` does this for the `local` profile and
+knows its main tenant. In an app built on it, ask
 `runtime.hasApplicationPermission(sessionId, 'installation.owner')`: a local
-runtime checks it against its recorded owner, and a hosted one can answer from
+runtime asks `isInstallationOwner()`, and a hosted one can answer from
 `isInstallationOwner()` in `applicationPermissionAuthorizer`.
 
 The `smrt()` Vite plugin (on build) and `smrt doctor` warn about server code
@@ -389,8 +392,10 @@ Guest callers (#5196) are configured beside them under `permissions.guest`
 (`collections`, and the subset `createCollections`); a malformed block means no
 guests. See [agents/permissions.md](agents/permissions.md#guest-callers-5196).
 
-Custom permissions merge with manifest-derived permissions by slug. If the same
-slug is registered with conflicting metadata, smrt throws so the mismatch is
+Custom permissions merge with manifest-derived permissions by slug. A name,
+description or category you declare for a model's permission replaces the
+generated one. If two declarations of a slug disagree, or a declaration names
+another class or collection than the model's, smrt throws so the mismatch is
 visible early.
 
 ### Runtime permission registration
@@ -574,6 +579,7 @@ export const handle = createSessionHandler({
   skipPaths: ['/api/health'],
 });
 // Populates event.locals: { user, permissions, tenantId, sessionId }
+// (sessionId is the row id, a reference; the cookie holds a separate token)
 
 // +page.server.ts
 import { createSessionCookie, destroySessionCookie } from '@happyvertical/smrt-users/sveltekit';
@@ -581,6 +587,15 @@ import { createSessionCookie, destroySessionCookie } from '@happyvertical/smrt-u
 await createSessionCookie(event, userId, tenantId, { db }); // login
 await destroySessionCookie(event, { db });                   // logout
 ```
+
+The cookie or bearer is a random 256-bit token. The database stores only its
+SHA-256 (`sessions.token_hash`), so nothing read from the database signs anyone
+in. `createSession()` returns `{ sessionId, token }`, and that is the only time
+the token is available: hand it to the client and do not store or log it.
+`sessionId` is the row's id, safe to use as a reference and never accepted as a
+cookie or bearer. Resolve client input with `loadSessionContextByToken(token)`
+and server-held references with `loadSessionContextById(sessionId)`; likewise
+`destroySessionByToken(token)` and `destroySession(sessionId)`.
 
 The handler only handles its own session/context initialization failures:
 without `postgresRls` the request continues once with empty locals; with
@@ -590,8 +605,8 @@ the downstream chain runs exactly once.
 
 A session bound to a tenant loads only while its user holds an active
 membership there, direct or inherited from an ancestor (#6044). Otherwise
-`loadSessionContext` returns `null`, the hook leaves `event.locals` signed out,
-and nothing is renewed. `isSessionTenantRefused()` tells this apart from an
+`loadSessionContextByToken` returns `null`, the hook leaves `event.locals` signed out,
+and nothing is renewed. `isSessionTenantRefusedByToken()` tells this apart from an
 invalid session. Mint tenant sessions only for members: ancestor-read
 permissions alone do not carry a session tenant.
 
@@ -1182,6 +1197,41 @@ across many people's short PINs on one tablet, so if PIN and password share an
 instance, prefer option 2 or give `PasswordCredentialService` its own
 `limiter` options rather than disabling the source budget for both.
 
+### Peppers
+
+Every password and PIN hash includes a pepper: a secret kept outside the
+database, so a leaked table alone cannot be guessed offline. A short PIN has no
+other protection there.
+
+- `PasswordCredentialService` needs `password.pepper` and
+  `DeviceCredentialService` needs `pin.pepper`. Without one the services, and
+  the SvelteKit handler factories at import, throw. To run without one, say so:
+  `password: { allowUnpepperedPasswords: true }`,
+  `pin: { allowUnpepperedPins: true }`.
+- Generate each once (`openssl rand -base64 32`), store it with your other
+  persistent secrets and give every process the same value. Nothing generates
+  one for you: **a pepper that is lost or changed invalidates every password or
+  PIN hashed with it**, and each person then needs a reset.
+- A hash stored before a pepper was configured still signs in, and that sign-in
+  rehashes it. Until then it is as weak as before; reset credentials that must
+  not wait. Never remove a pepper once it is in use.
+- With a pepper every attempt derives twice, whether or not the account exists
+  or was upgraded, so timing does not show which accounts are old. It still
+  counts as one attempt. Expect about double the CPU time per sign-in.
+- `vite build` imports server modules. If the secret is absent at build time,
+  use SvelteKit's `building` flag, which is false in the running server:
+
+```ts
+import { building } from '$app/env';
+
+const password = building
+  ? { allowUnpepperedPasswords: true }
+  : { pepper: process.env.SMRT_PASSWORD_PEPPER };
+```
+
+New PINs need 6 to 8 digits by default (`pin.minLength`, `pin.maxLength`).
+Shorter PINs that already exist keep signing in.
+
 ### Per-person PIN on an enrolled device
 
 A shared tablet enrolled through the terminal device-code grant holds a
@@ -1196,7 +1246,7 @@ import { createDeviceCredentialHandlers } from '@happyvertical/smrt-users/svelte
 
 export const deviceAuth = createDeviceCredentialHandlers({
   db,
-  pin: { pepper: process.env.PIN_PEPPER },      // required in production
+  pin: { pepper: env.SMRT_PIN_PEPPER },         // required, see "Peppers"
   personIdleSeconds: 15 * 60,                   // sliding; default 8 hours
   personMaxSeconds: 10 * 60 * 60,               // absolute; default none
   // Optional: the most anyone may do on this device. Default: no ceiling.
@@ -1213,8 +1263,8 @@ export const deviceAuth = createDeviceCredentialHandlers({
 // DELETE /api/device/pin        → deviceAuth.clearPin
 ```
 
-The tablet swaps its `Authorization` bearer to the returned `sessionId` for
-person-attributed work; `loadSessionContext()` resolves it with `parent` set,
+The tablet swaps its `Authorization` bearer to the returned `sessionToken` for
+person-attributed work; `loadSessionContextByToken()` resolves it with `parent` set,
 so host gates can tell a person-on-device session from a browser session via
 `authMethod`/`parent` (also on `event.locals.authMethod` and
 `event.locals.sessionParent`). Any bearer that is not a first-class
@@ -1263,8 +1313,8 @@ activity cannot extend. `permissionCeiling`, `idleSeconds`, and
 `absoluteExpiresAt` are reserved `Session.data` keys (`SESSION_DATA_KEYS`):
 server-set at mint, never to be written from client input.
 
-**Operational contracts.** `parent.sessionId` is the device's bearer
-credential: keep `SessionContext.parent` / `locals.sessionParent` server-side
+**Operational contracts.** `parent.sessionId` is the device
+session's row id, not its bearer. Still keep `SessionContext.parent` / `locals.sessionParent` server-side
 and give clients `parent.userId` as the device identity
 (`Session.parentSessionId` is a sensitive field and never appears in public
 serialization). Resolve person bearers with `service.loadPersonSession(token)`:
@@ -1426,6 +1476,7 @@ const sessions = await SessionService.create({ db });
 
 const passwords = await PasswordCredentialService.create({
   db,
+  password: { pepper: env.SMRT_PASSWORD_PEPPER },
   recovery: {
     authMethods: ['owner-recovery'], // channels minted ONLY after an out-of-band proof
     maxAgeSeconds: 600,              // default 10 minutes, at most 1 hour
@@ -1434,7 +1485,7 @@ const passwords = await PasswordCredentialService.create({
 });
 
 // In the recovery flow, after verifying the link or code (never from client input):
-const sessionId = await sessions.createSession(user.id, tenantId, {
+const { token } = await sessions.createSession(user.id, tenantId, {
   authMethod: 'owner-recovery',
   data: outOfBandProofSessionData(), // stamps SESSION_DATA_KEYS.outOfBandProofAt
 });
@@ -1470,7 +1521,11 @@ export const passwordAuth = createPasswordCredentialHandlers({
   cookieName: 'sid',                // the same cookie createSessionHandler reads
   sessionTtl: 12 * 60 * 60,         // default 7 days
   loginLimiter,                     // optional: share one limiter with PIN/terminal
-  password: { minLength: 12, denylist: ['teamworks fabrication'] },
+  password: {
+    pepper: env.SMRT_PASSWORD_PEPPER, // required, see "Peppers"
+    minLength: 12,
+    denylist: ['teamworks fabrication'],
+  },
 });
 // POST   /auth/password            → passwordAuth.signIn          ({ email, password }, JSON or form)
 // PUT    /account/password         → passwordAuth.changePassword  ({ currentPassword, newPassword })
@@ -1497,7 +1552,7 @@ What the app must do:
 - Run `smrt db:migrate` once for the new `users_password_credentials` table.
 - For a form action instead of an endpoint, call
   `(await passwordAuth.service()).signIn({ … })` and set the cookie with the
-  returned `sessionId`; keep the session id out of page data.
+  returned `sessionToken`; keep the token out of page data.
 
 Passkeys/WebAuthn are a separate credential: see "Passkey sign-in" below.
 
@@ -1510,7 +1565,7 @@ account, #4841), require a recent authentication:
 ```ts
 import { requireRecentAuthentication } from '@happyvertical/smrt-users/step-up';
 
-const ctx = await sessionService.loadSessionContext(sessionId);
+const ctx = await sessionService.loadSessionContextById(locals.sessionId);
 // throws StepUpRequiredError (code 'step_up_required') unless the person
 // proved a credential within the last 5 minutes (maxAgeSeconds, max 1 hour)
 requireRecentAuthentication(ctx, { maxAgeSeconds: 300 });
@@ -1715,8 +1770,11 @@ mounted secret symlinks. Password arguments and environment inputs are unsupport
 
 The Node-only `@happyvertical/smrt-users/operator` export provides
 `provisionPasswordOwner(db, input, passwordPolicy?)` for operator tools that use
-the application's custom password policy or pepper. The CLI uses the ordinary
-default policy. Never expose this function through browser, REST, MCP, or
+the application's custom password policy. The CLI uses the ordinary default
+policy with the pepper from `SMRT_PASSWORD_PEPPER`, which must be the value the
+application signs people in with. An application that uses no pepper passes
+`--allow-unpeppered-password` instead; with neither, or both, the command
+refuses. Never expose this function through browser, REST, MCP, or
 session handlers: possession of the database connection is its authority.
 
 Provisioning supports PostgreSQL only. It creates the tenant, User, owner
@@ -1759,7 +1817,7 @@ const response = await withSessionPermissionContext(
     db: { type: 'postgres', url: process.env.DATABASE_URL! },
     enterTenantContext: true,
     postgresRls: true,
-    sessionId,
+    sessionToken, // the cookie or bearer value
   },
   async (context) => {
     const database = getRequestScopedDatabase();
@@ -1784,7 +1842,7 @@ PermissionResolver evaluates permissions in order, where each level can add or r
 4. **Membership overrides** -- per-user GRANT/DENY (DENY always wins)
 
 Tenant-level inherited permissions are part of the effective permission set
-returned by `resolvePermissions()` and `SessionService.loadSessionContext()`.
+returned by `resolvePermissions()` and `SessionService.loadSessionContextByToken()`.
 
 ### Resource-scoped grants
 
@@ -2135,7 +2193,7 @@ authority and effective dates, and no posting or balance is copied here.
 | `PermissionCatalogService`, `syncPermissionCatalog()` | Discovers manifest/config/runtime permissions and upserts them into `Permission` rows. |
 | `registerPermissionDefinitions()` | Register app or integration permissions at runtime and receive an unregister cleanup function. |
 | `generatePostgresPermissionSql()`, `applyPostgresPermissionPolicies()` | Preview or apply Postgres RLS helper functions and table policies. |
-| `SessionService` | High-level session management. `createSession()`, `loadSessionContext()`, `destroySession()`; tenant contexts include direct or inherited membership provenance, `authMethod`, and `parent` for layered sessions. |
+| `SessionService` | High-level session management. `createSession()`, `loadSessionContextByToken()`, `loadSessionContextById()`, `destroySessionByToken()`, `destroySession()`; tenant contexts include direct or inherited membership provenance, `authMethod`, and `parent` for layered sessions. |
 | `LoginAttemptLimiter` | Shared sign-in budget with exponential lockout and audit (#3273): `reserve()` → lease `.fail()`/`.succeed()`/`.release()`. `LoginRateLimitError`, `InvalidCredentialsError`, `LoginAuditSink`, `DurableLoginAuditSink`. |
 | `DeviceCredentialService` | Per-person sign-in layered on an enrolled device session (#3276): `signInWithPin()`, `signIn(verifier, input)`, `signOut()`, `setPin()`, `resetPin()`, `clearPin()`. Person authority with optional `deviceCeiling`, `singleOccupant` hand-over, `personIdleSeconds` / `personMaxSeconds`. `PinVerifier`, `DeviceCredentialVerifier`. |
 | `PasswordCredentialService` | Email + password sign-in for existing active users (#3274): `signIn()`, `setPassword()`, `changePassword()`, `resetPassword()`, `clearPassword()`, `hasPassword()`, `validatePassword()`. `PasswordCredentialError`, `PasswordCredentialForbiddenError`, `PasswordPolicyError`. |
@@ -2347,6 +2405,26 @@ writer, then resume traffic. Do not roll back application writers without also
 restoring the pre-upgrade schema/database backup.
 
 
+### Upgrade to read permissions on generated reads (breaking)
+
+Generated reads need `<collection>.read` and MCP writes need the permission of
+the matching route. Follow
+[Upgrading sessions, credentials, permissions and background jobs](../../docs/content/access-hardening-migration.md)
+for the ordered steps. `RolePermissionCollection.seedDefaultRoleReadPermissions()`
+gives the built-in roles every `.read` they lack. It is additive and idempotent,
+syncs the catalog first, and re-adds a `.read` you removed from `owner`, `admin`,
+`member` or `viewer`. Run `seedNewCatalogPermissions()` before it: once the
+catalog is synced, no slug counts as new.
+
+These checks need to know the caller. A runtime REST handler set up with
+`authMiddleware` alone, and the generated CLI, have no principal and check no
+permission: give the handler `resolvePrincipal`, and treat the CLI as an
+operator tool with full database access.
+
+A `display.label.via` label is served only to a caller who may read the linked
+model. A change-feed table whose models have no generated reads is served only
+when your `authorizeChangeFeed` hook names it.
+
 ### Upgrade legacy system role ids (0.62)
 
 From 0.62 the built-in system roles (`owner`, `admin`, `member`, `viewer`) have
@@ -2429,6 +2507,20 @@ locks the three tables on PostgreSQL, and is safe to rerun. Until it has run,
 new-version override and group-member writes fail (there is no unique index for
 their upsert to target), so writers stay stopped until it and the schema
 migration complete.
+
+### Upgrade to hashed session tokens (breaking)
+
+Only a SHA-256 of a separate random token is stored in `sessions.token_hash`;
+the row id signs nobody in. Everyone signs in again after the upgrade. The
+renamed APIs and the ordered steps, including
+`smrt users:expire-unhashed-sessions`, are in
+[Upgrading sessions, credentials, permissions and background jobs](../../docs/content/access-hardening-migration.md).
+
+### Upgrade to mandatory peppers (breaking)
+
+See [Peppers](#peppers) and the
+[upgrade guide](../../docs/content/access-hardening-migration.md). A service
+that already had a pepper needs no change.
 
 ## Hosted OAuth authorization
 

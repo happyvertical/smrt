@@ -49,6 +49,13 @@ const OURS = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaa1';
 const THEIRS = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbb2';
 
 // Signed-in model, default `required` mode.
+/** What the signed-in callers below hold. */
+const READS = [
+  'emittedrouteorders.read',
+  'emittedroutebulletins.read',
+  'emittedrouteflyers.read',
+];
+
 @smrt({ api: { include: ['list'] } })
 @TenantScoped()
 class EmittedRouteOrder extends SmrtObject {
@@ -638,7 +645,11 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
       const url = new URL(`http://localhost/api/${path}`);
       return route.GET({ locals, request: new Request(url), url });
     });
-  const signedIn = { tenantId: OURS, user: { id: 'reader' } };
+  const signedIn = {
+    tenantId: OURS,
+    permissions: READS,
+    user: { id: 'reader' },
+  };
   const asUs = (query = '') =>
     request(orderRoute, `emittedrouteorders${query}`, signedIn);
   const anonymous = (query = '') =>
@@ -687,11 +698,15 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
     it('refuses a required-mode read by a caller with no tenant with a 403', async () => {
       const refusal = await request(orderRoute, 'emittedrouteorders', {
         user: { id: 'reader' },
+        permissions: READS,
       }).then(
         () => undefined,
         (error: unknown) => error,
       );
-      expect(refusal).toMatchObject({ status: 403 });
+      expect(refusal).toMatchObject({
+        status: 403,
+        message: expect.stringMatching(/tenant/i),
+      });
     });
 
     it('serves the caller tenant when two spellings both name it', async () => {
@@ -891,7 +906,11 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
       expect(
         await actionResult(
           await call('emittedroutebulletins/browse', {}, '', {
-            locals: { tenantId: OURS, user: { id: 'reader' } },
+            locals: {
+              tenantId: OURS,
+              permissions: READS,
+              user: { id: 'reader' },
+            },
           }),
         ),
       ).toEqual(['our bulletin']);
@@ -908,7 +927,11 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
       expect(
         await actionResult(
           await call('emittedroutebulletins/latest', {}, '?limit=50', {
-            locals: { tenantId: OURS, user: { id: 'reader' } },
+            locals: {
+              tenantId: OURS,
+              permissions: READS,
+              user: { id: 'reader' },
+            },
           }),
         ),
       ).toEqual(['our bulletin']);
@@ -944,7 +967,11 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
         expect(
           await actionResult(
             await call('emittedroutebulletins/read-org-named', {}, '', {
-              locals: { tenantId: OURS, user: { id: 'reader' } },
+              locals: {
+                tenantId: OURS,
+                permissions: READS,
+                user: { id: 'reader' },
+              },
             }),
           ),
         ).toBe(OURS);
@@ -1011,7 +1038,11 @@ describe('emitted SvelteKit list route with the real tenant interceptor', () => 
       });
 
       const signedInAs = (tenant: string) => ({
-        locals: { tenantId: tenant, user: { id: `reader-${tenant}` } },
+        locals: {
+          tenantId: tenant,
+          permissions: READS,
+          user: { id: `reader-${tenant}` },
+        },
       });
 
       it('a signed-in caller reads its own tenant, from the locals alone', async () => {

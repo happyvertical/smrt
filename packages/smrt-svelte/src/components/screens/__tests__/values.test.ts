@@ -353,4 +353,68 @@ it('omits stale inline values when choosing an existing contact on create or rel
       { record: { profileId: 'current' } },
     ).values.name,
   ).toBe('Updated name');
+  // An unchanged linked value is not a write to the linked record.
+  const record = { profileId: 'current', name: 'Same name' };
+  expect(parseDraft(fields, { ...record }, { record }).values).toEqual({
+    profileId: 'current',
+  });
+  expect(
+    parseDraft(fields, { ...record, name: 'Changed' }, { record }).values.name,
+  ).toBe('Changed');
+});
+
+it('leaves an untouched linked value out when the record came without it', () => {
+  const definition = {
+    ...taskDefinition,
+    fields: {
+      profileId: { type: 'text' },
+      note: { type: 'text' },
+      name: { type: 'text', writeThrough: 'profileId', required: true },
+      email: { type: 'text', writeThrough: 'profileId' },
+      vip: { type: 'boolean', writeThrough: 'profileId' },
+    },
+  } as typeof taskDefinition;
+  const fields = deriveScreenFields(definition, null, { mode: 'edit' });
+  // What a reader of this record only, not of the linked one, is answered.
+  const record = { profileId: 'current', note: 'old' };
+  const draft = { ...draftFromRecord(fields, record), note: 'new' };
+  expect(parseDraft(fields, draft, { record })).toEqual({
+    values: { profileId: 'current', note: 'new' },
+    errors: {},
+  });
+  // A control the draft has no entry for was not changed either.
+  expect(
+    parseDraft(fields, { profileId: 'current' }, { record }).values,
+  ).not.toHaveProperty('email');
+  expect(
+    parseDraft(fields, { ...draft, email: 'typed@example.test' }, { record })
+      .values,
+  ).toEqual({
+    profileId: 'current',
+    note: 'new',
+    email: 'typed@example.test',
+  });
+});
+
+it('sends a blank that clears a linked value the record showed', () => {
+  const fields = deriveScreenFields(
+    {
+      ...taskDefinition,
+      fields: {
+        profileId: { type: 'text' },
+        name: { type: 'text', writeThrough: 'profileId', required: true },
+        email: { type: 'text', writeThrough: 'profileId' },
+      },
+    } as typeof taskDefinition,
+    null,
+    { mode: 'edit' },
+  );
+  const record = { profileId: 'current', name: 'Ada', email: 'a@example.test' };
+  expect(parseDraft(fields, { ...record, email: '' }, { record })).toEqual({
+    values: { profileId: 'current', email: '' },
+    errors: {},
+  });
+  expect(
+    parseDraft(fields, { ...record, name: '' }, { record }).errors,
+  ).toEqual({ name: 'required' });
 });

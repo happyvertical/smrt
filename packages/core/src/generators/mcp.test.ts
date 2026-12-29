@@ -238,7 +238,10 @@ describe('MCPGenerator with Custom Actions', () => {
   beforeEach(() => {
     // Authenticated context so the fail-closed tool-auth gate (#1540) allows
     // mutating custom actions; auth itself is covered by dedicated tests.
-    generator = new MCPGenerator({}, { user: { id: 'test-user' } });
+    generator = new MCPGenerator(
+      {},
+      { user: { id: 'test-user' }, trustedOperator: true },
+    );
     ObjectRegistry.getMethods('MCPConformanceAgent').set('apply', {
       name: 'apply',
       async: true,

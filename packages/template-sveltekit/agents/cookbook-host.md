@@ -328,13 +328,92 @@ outcomes. Repeated outcome reads never replay an already completed call. MCP
 control aliases reuse core's public toSnakeCase helper and preserve canonical slugs.
 
 Publication reuses users' seedNewCatalogPermissions inside the existing embedded
-transaction helper, so newly registered list operations get owner grants without
-re-granting removed permissions. It runs before checkpoint publication. The host
+transaction helper, so newly registered operations get grants without
+re-granting removed permissions; a new owner-made list then follows the default
+role matrix (below). It runs before checkpoint publication. The host
 fixture resolves permissions from the real SQLite role mappings instead of
 injecting new-list scopes, and proves an old customers.create revocation stays
 removed. Reuse search: MCP users package review plus rg seedNew/catalog/created
 across users/runtime/core/host found this existing users upgrade API; no parallel
 permission algorithm or helper is added.
+
+The host's own `/api/<list>` route serves owner-made lists and packaged lists the
+owner has added a field to. It decides every method as the packaged routes do:
+`<list>.create`, `.update` and `.delete` for writes, `.read` for reads, and a
+writer without `.read` gets the `id` and the fields it sent.
+
+Publishing a new owner-made list gives the built-in roles the default matrix
+(`DEFAULT_ROLE_PERMISSION_PATTERNS`) for that list's own permissions:
+
+| Role | read | create | update | delete |
+| --- | --- | --- | --- | --- |
+| `owner`, `admin` | yes | yes | yes | yes |
+| `member` | yes | yes | no | no |
+| `viewer` | yes | no | no | no |
+| custom and tenant-owned roles | no | no | no | no |
+
+- Only permissions that publish catalogues for the first time get grants. A later
+  change, a republish and a restart leave a grant an operator removed removed.
+- Any other model that is new to the catalog at that moment gets the usual
+  upgrade grants: all for `owner`, `.read` for the other three.
+- A packaged list keeps the grants it has. Adding a field to it grants nothing.
+
+### Lists published before this rule
+
+Until now any signed-in user could write to these lists, and publishing granted
+their writes to `owner` alone. Their permissions are already catalogued, so
+nothing grants the rest on its own: `admin` and `member` get 403 on writes until
+you run this once per list, after a backup. It needs only the database, not a
+running host.
+
+```ts
+import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  PermissionCollection,
+  RolePermissionCollection,
+} from '@happyvertical/smrt-users';
+
+const list = 'studio_keys'; // the name in /api/<name>
+const permissions = await PermissionCollection.create({ db });
+const grants = await RolePermissionCollection.create({ db });
+const definitions = (await permissions.list({}))
+  .filter(({ slug }) => slug?.startsWith(`${list}.`))
+  .map(({ slug }) => ({ slug: slug! }));
+const { added } = await grants.seedRolePermissions(
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  {
+    catalog: {
+      permissions: definitions,
+      manifestPermissions: [],
+      customPermissions: [],
+      runtimePermissions: [],
+    },
+    syncCatalog: false,
+  },
+);
+console.log(added); // the permissions each role gained
+```
+
+It cannot tell a grant you removed from one that was never made, so **it
+restores every default grant you removed for that list**. Check `added` and
+remove those again with `removePermission(roleId, permissionId)`, or skip the
+script and add only the grants you want with `addPermission`. It touches no
+other list and no custom role, and a second run adds nothing.
+
+`/mcp` serves the owner of the caller's own tenant: somebody with the `owner`
+role in the tenant of their session or key. It need not be the installation's
+main tenant. Any other signed-in person, such as a member, gets 403 `not_allowed`.
+
+### Custom actions over `/mcp`
+
+`/mcp` offers a custom action to a caller holding the one permission its route
+asks for: the `operationPermissions` alias, else `<collection>.read` for a
+read-only action, else `<collection>.<method>` as declared. Exception: a pending
+owner approval is saved under that permission, so when the permission is not the
+tool's own (an alias, or a method name with capitals) an action that needs
+approval is not offered. That includes every such action without a declared
+effect, because those count as destructive: declare `effect: 'write'` on one
+that is safe to run without asking.
 
 ## Rebased D1 verification (Node 26.8.1)
 
@@ -958,6 +1037,9 @@ to the chosen table, `workbook-match.ts` compares them with the app, and
   The review shows the old and new count, and Apply posts the difference as a
   stock correction with the reason `stock-count`. Products that are not in the
   workbook keep their stock.
+- **Reads:** comparing needs the owner's `products.read`, `skus.read`,
+  `inventorylocations.read` and `stocklevels.read`. Without one, the review gets
+  nothing from the app and cannot be saved.
 - **Changed app:** the plan records what it was compared with. If products, stock
   or imported sales changed since the review, Apply refuses and asks for a new
   check. Applying the same file and mapping again returns the first receipt.

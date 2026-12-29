@@ -42,11 +42,7 @@ export async function groupSharingLifecycleFixture(db: DatabaseInterface) {
   const family = await learnerFixture(db);
   const sessions = await SessionCollection.create({ db });
   async function actor(userId: string) {
-    const session = await sessions.create({
-      userId,
-      tenantId: null,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    });
+    const { session } = await sessions.createSession({ userId, ttl: 3600 });
     return { actorUserId: userId, sessionId: String(session.id) };
   }
   const parent = await actor(String(family.guardian.user.id));

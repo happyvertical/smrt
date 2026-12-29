@@ -57,6 +57,8 @@ let unknown = false;
 let revokeDuringResource = false;
 @smrt()
 class OpenAiFormProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['collectInput'];
+
   name = '';
   async collectInput() {
     return continueOpenAiForm({

@@ -34,6 +34,7 @@ import type {
   DataQueryRow,
   DataQuerySchema,
   DataQueryValueCondition,
+  DataQueryValueOperator,
 } from '@happyvertical/smrt-types';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -983,6 +984,72 @@ describe('executeContentQuery', () => {
     );
 
     expect(result.rows.map((row) => row.name)).toEqual(['b']);
+  });
+});
+
+describe('`like` matches literal text (no caller wildcards)', () => {
+  let db: DatabaseInterface;
+  let contents: Contents;
+  const pglite = process.env.SMRT_TEST_PGLITE_MODULE;
+  const names = async (
+    value: string,
+    operator: DataQueryValueOperator = 'like',
+  ) => {
+    const result = await executeContentQuery(
+      contents as unknown as ContentQueryCollection,
+      request({
+        projection: ['id', 'name'],
+        filter: { kind: 'condition', field: 'title', operator, value },
+      }),
+    );
+    return result.rows.map((row) => String(row.name)).sort();
+  };
+
+  describe.each([
+    ['sqlite', { type: 'sqlite' as const, url: ':memory:' }, true],
+    ['pglite', { type: 'pglite' as const }, Boolean(pglite)],
+  ])('on %s', (_dialect, config, available) => {
+    beforeEach(async () => {
+      if (!available) return;
+      db = await getTestDatabase({ ...config, classes: ['Content'] });
+      contents = await Contents.create({ db });
+      await seed(contents, [
+        { name: 'percent', title: '50% off' },
+        { name: 'digits', title: '500 off' },
+        { name: 'underscore', title: 'a_b' },
+        { name: 'letters', title: 'axb' },
+        { name: 'slash', title: 'a\\b' },
+      ]);
+    });
+    afterEach(async () => {
+      await db?.close?.();
+    });
+
+    it.skipIf(!available)('treats %, _ and \\ as text', async () => {
+      expect(await names('50%')).toEqual(['percent']);
+      expect(await names('a_b')).toEqual(['underscore']);
+      expect(await names('a\\b')).toEqual(['slash']);
+      expect(await names('%')).toEqual(['percent']);
+      expect(await names('off')).toEqual(['digits', 'percent']);
+      expect(await names('%off%')).toEqual([]);
+      expect(await names('%'.repeat(4_096))).toEqual([]);
+    });
+
+    it.skipIf(!available).each(['%', '_', '\\'])(
+      'anchors startsWith, endsWith and like around a literal %s',
+      async (mark) => {
+        const text = `${mark}Q`;
+        await seed(contents, [
+          { name: 'start', title: `${text} tail` },
+          { name: 'middle', title: `head ${text} tail` },
+          { name: 'end', title: `head ${text}` },
+          { name: 'decoy', title: 'zQ' },
+        ]);
+        expect(await names(text, 'like')).toEqual(['end', 'middle', 'start']);
+        expect(await names(text, 'startsWith')).toEqual(['start']);
+        expect(await names(text, 'endsWith')).toEqual(['end']);
+      },
+    );
   });
 });
 

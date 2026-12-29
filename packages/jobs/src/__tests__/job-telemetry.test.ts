@@ -13,6 +13,8 @@ import { SmrtJobEventCollection } from '../smrt-job-event.js';
 
 @smrt()
 class JobTelemetryProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['legacyEcho', 'reportProgress', 'fail'];
+
   async legacyEcho(args: { value: string }): Promise<string> {
     return args.value;
   }

@@ -95,7 +95,7 @@ describe('group sharing honours authored course visibility', () => {
         courseId: rel.releaseCourseId,
       }),
     );
-    const session = await (
+    const { session } = await (
       await SessionCollection.create({ db })
     ).createSession({ userId: x.parent.actorUserId });
     const reader = new GroupSharingReader(

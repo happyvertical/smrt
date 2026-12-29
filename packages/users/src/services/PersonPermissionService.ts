@@ -43,6 +43,13 @@ export interface InstallationOwnerOptions extends SmrtClassOptions {
    * never assumed.
    */
   mainTenant?: PermissionSubject;
+  /**
+   * Ask only who the person is, not what the current request may do: a session
+   * ceiling or the scopes of a token do not turn the answer into `false`. For a
+   * host that applies those limits itself, operation by operation. Never use
+   * the answer alone to let a limited request do something.
+   */
+  ignoreRequestLimits?: boolean;
 }
 
 /** The `installation` slice of the `users` package config. */
@@ -94,11 +101,13 @@ async function holds(
   tenant: PermissionSubject,
   options: SmrtClassOptions,
   requireMainTenant: boolean,
+  ignoreRequestLimits = false,
 ): Promise<boolean> {
   const userId = subjectId(person);
   const tenantId = subjectId(tenant);
   if (!userId || !tenantId || !permission) return false;
-  if (withheldByRequest(userId, permission, tenantId)) return false;
+  if (!ignoreRequestLimits && withheldByRequest(userId, permission, tenantId))
+    return false;
 
   return withSystemContext(async () => {
     const bounded = withoutListBounds(options);
@@ -180,13 +189,14 @@ export async function isInstallationOwner(
   person: PermissionSubject,
   options: InstallationOwnerOptions,
 ): Promise<boolean> {
-  const { mainTenant, ...classOptions } = options;
+  const { mainTenant, ignoreRequestLimits, ...classOptions } = options;
   return holds(
     person,
     INSTALLATION_OWNER_PERMISSION,
     mainTenant === undefined ? configuredMainTenantId() : mainTenant,
     classOptions,
     true,
+    ignoreRequestLimits === true,
   );
 }
 

@@ -27,7 +27,10 @@ export type DataQueryValueOperator =
   | 'lte'
   | 'in'
   | 'notIn'
-  | 'like';
+  | 'like'
+  /** Anchored literal matches on string fields; the value is never a pattern. */
+  | 'startsWith'
+  | 'endsWith';
 
 /**
  * Null tests (#4448): `isNull` matches a row whose field holds no value,

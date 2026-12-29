@@ -333,6 +333,44 @@ describe.skipIf(packed)('an app with a package turned on', () => {
     expect(now?.id).toBe(id);
   });
 
+  it('lets a person read a package list with the list permission, and no other list', async () => {
+    const reader = staff([slugFor(host.def, 'StockLevel', 'list')]);
+    const get = (path: string) =>
+      host.rest(reader, { method: 'GET', url: `/api/${path}` });
+    const levels = await get('inventory_stock_levels');
+    expect(levels.status).toBe(200);
+    expect(JSON.stringify(levels)).toContain(skuId);
+    expect(
+      JSON.stringify(await host.callAppTool(reader, 'stocklevel_list', {})),
+    ).toContain(skuId);
+
+    const denied = PermissionDeniedError;
+    await expect(get('inventory_stock_movements')).rejects.toBeInstanceOf(
+      denied,
+    );
+    await expect(
+      host.callAppTool(reader, 'stockmovement_list', {}),
+    ).rejects.toBeInstanceOf(denied);
+    // The owner reads the same way.
+    expect(
+      await host.rest(owner(), {
+        method: 'GET',
+        url: '/api/inventory_stock_movements',
+      }),
+    ).toMatchObject({ status: 200 });
+  });
+
+  it('lets a person add to a package list with the create permission only', async () => {
+    const add = (action: string, code: string) =>
+      host.rest(staff([slugFor(host.def, 'InventoryLocation', action)]), {
+        method: 'POST',
+        url: '/api/inventory_locations',
+        body: JSON.stringify({ name: code, code }),
+      });
+    expect((await add('create', 'YARD')).status).toBe(201);
+    expect((await add('list', 'ATTIC')).status).toBe(403);
+  });
+
   it('asks for the permission of the operation', async () => {
     const receive = { skuId, locationId, qty: 1 };
     const post = (permissions: string[], operation = 'postReceipt') =>

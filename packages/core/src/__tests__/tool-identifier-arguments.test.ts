@@ -109,7 +109,17 @@ describe('tool identifier arguments', () => {
     items = await ToolIdItemCollection.create({ db });
     emitted = await emitTransports(['ToolIdItem'], { db, dbUrl });
 
-    const inProcess = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    const inProcess = new MCPGenerator(
+      {},
+      {
+        db,
+        user: { id: 'user-1' },
+        permissions: ['read', 'create', 'update', 'delete', 'bump'].map(
+          (action) =>
+            `${ObjectRegistry.getClass('ToolIdItem')?.collection}.${action}`,
+        ),
+      },
+    );
     calls['in-process MCP'] = (name, args) =>
       inProcess.handleToolCall({
         method: 'tools/call',

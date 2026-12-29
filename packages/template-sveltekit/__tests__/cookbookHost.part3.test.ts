@@ -689,6 +689,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(issued).toHaveLength(1);
     expect(issued[0].expiresInSeconds).toBe(900);
     expect(issued[0].scopes).toContain('customers.read');
+    // What the customer tools need on the profile they write, and no more.
+    expect(
+      issued[0].scopes.filter((scope) => scope.startsWith('profiles.')).sort(),
+    ).toEqual(['profiles.create', 'profiles.update']);
     // API-only tools are not executable through this generated-MCP bridge.
     expect(issued[0].scopes).not.toContain('customers.delete');
     expect(issued[0].scopes.length).toBeLessThanOrEqual(64);

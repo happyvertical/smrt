@@ -70,6 +70,8 @@ import {
   vaultServiceFromEnv,
   vaultWriterConnection,
 } from './backup-vault.ts';
+import { configureShell, resetShell } from './host.ts';
+import type { Principal } from './owner.ts';
 import {
   createPhoneAccessService,
   type PhoneAccessService,
@@ -118,6 +120,7 @@ beforeEach(() => {
 afterEach(async () => {
   for (const listener of listeners) await listener.close();
   listeners = [];
+  await resetShell();
   for (const service of services) await service.close();
   services = [];
   setFeatureGrantSource(undefined);
@@ -197,7 +200,7 @@ async function whileOpen<T>(
   try {
     const tokens = runtime.mcpTokens as NonNullable<typeof runtime.mcpTokens>;
     const signIn = async () =>
-      (await runtime.signInOwner?.({ name: 'Owner' }))?.sessionId as string;
+      (await runtime.signInOwner?.({ name: 'Owner' }))?.sessionToken as string;
     const scope = async () => {
       if (!(await tokens.list()).length) await signIn();
       const { rows } = await runtime.db.query(
@@ -222,7 +225,7 @@ async function whileOpen<T>(
       signIn,
       signOut: async (id) => {
         const sessions = await SessionService.create({ db: runtime.db });
-        return sessions.destroySession(id);
+        return sessions.destroySessionByToken(id);
       },
       signedIn: async (id) => (await runtime.restoreSession(id)) !== null,
       rights: async ({ token, session }) => ({
@@ -334,8 +337,32 @@ const setIn = (folder: string) =>
 const snapshots = (folder: string) =>
   readdirSync(setIn(folder)).filter((name) => name.endsWith('.hvsnap'));
 
+/** The person who owns the app of `place`; the first sign-in makes them. */
+async function ownerOf(place: BackupPlace): Promise<Principal> {
+  const read = () => {
+    const db = database(place);
+    try {
+      return db
+        .prepare('SELECT user_id AS id, tenant_id AS tenantId FROM memberships')
+        .get() as unknown as Principal | undefined;
+    } finally {
+      db.close();
+    }
+  };
+  if (!read()) await whileOpen(place, (app) => app.signIn());
+  return read() as Principal;
+}
+
 /** Phone access as this computer's app starts it: a real HTTPS listener. */
 async function phonesOf(place: BackupPlace) {
+  const owner = await ownerOf(place);
+  configureShell({
+    db: async () => {
+      throw new Error('phone access reads no data here');
+    },
+    dataRoot: async () => place.dataRoot,
+    installationOwner: async ({ userId }) => userId === owner.id,
+  });
   const service = createPhoneAccessService({
     directory: join(place.dataRoot, 'lan'),
     handler: ((_request: unknown, response: { end(text: string): void }) =>
@@ -355,7 +382,9 @@ async function phonesOf(place: BackupPlace) {
     body = '',
   ) => {
     const { port } = await service.state(TENANT);
-    const { pin } = readTicketUnverified((await service.createTicket()).ticket);
+    const { pin } = readTicketUnverified(
+      (await service.createTicket(owner)).ticket,
+    );
     const socket = (await connectPinned({
       host: '127.0.0.1',
       port: port as number,
@@ -374,9 +403,9 @@ async function phonesOf(place: BackupPlace) {
     revoke: (id: string) => service.revoke(TENANT, id),
     /** The computer's public key, which every paired phone pins. */
     identity: async () =>
-      readTicketUnverified((await service.createTicket()).ticket).pin,
+      readTicketUnverified((await service.createTicket(owner)).ticket).pin,
     async pair(deviceName: string) {
-      const { ticket } = await service.createTicket();
+      const { ticket } = await service.createTicket(owner);
       const raw = await send(
         'POST',
         '/api/mobile/pair',
@@ -1118,7 +1147,8 @@ describe('restore from a folder', () => {
       session: after.session && [...after.session].sort(),
     }).toEqual(
       expected === 'viewer'
-        ? { token: [], session: viewer.sort() }
+        ? // An app token needs its person to own the installation.
+          { token: null, session: viewer.sort() }
         : { token: null, session: null },
     );
   });

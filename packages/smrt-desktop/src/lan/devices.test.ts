@@ -49,6 +49,26 @@ describe('LanDeviceRegistry', () => {
     expect(JSON.stringify(second.list())).not.toMatch(/hash|smrt_phone_/i);
   });
 
+  it('reads a list written before phones were tied to a person, and refuses a damaged tie', async () => {
+    const dir = await directory();
+    await (await LanDeviceRegistry.open({ directory: dir })).add('Pixel');
+    const path = join(dir, LAN_DEVICES_FILENAME);
+    const file = JSON.parse(await readFile(path, 'utf8'));
+    const rewrite = (pairedBy: unknown) => {
+      file.devices[0].pairedBy = pairedBy;
+      return writeFile(path, JSON.stringify(file), { mode: 0o600 });
+    };
+    await rewrite(undefined);
+    const [old] = (await LanDeviceRegistry.open({ directory: dir })).list();
+    expect(old?.pairedBy).toBeNull();
+    for (const damaged of ['user-1', { userId: 'user-1' }, { userId: '' }]) {
+      await rewrite(damaged);
+      await expect(LanDeviceRegistry.open({ directory: dir })).rejects.toThrow(
+        LanDevicesError,
+      );
+    }
+  });
+
   it('forgets a revoked phone at once and after a restart, leaving the others', async () => {
     const dir = await directory();
     const registry = await LanDeviceRegistry.open({ directory: dir });

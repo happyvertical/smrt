@@ -266,11 +266,11 @@ export function createCookbookQa(runtime: SmrtSvelteKitRuntime) {
       return null;
     if ((await runtime.resolvedRuntime()).profile !== 'local') return null;
     const local = await runtime.localRuntime();
-    const id = event.cookies.get(runtime.sessionCookie.name);
-    const restored =
-      id && id === locals.sessionId ? await local.restoreSession(id) : null;
+    const token = event.cookies.get(runtime.sessionCookie.name);
+    const restored = token ? await local.restoreSession(token) : null;
     if (
       !restored ||
+      restored.sessionId !== locals.sessionId ||
       restored.user.id !== locals.user.id ||
       restored.tenantId !== locals.tenantId ||
       restored.parent ||

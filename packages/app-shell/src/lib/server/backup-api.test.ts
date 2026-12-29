@@ -310,9 +310,11 @@ describe('on the desktop', () => {
       ).toBe(0);
       copied.close();
       expect(
-        readFileSync(join(copy, 'application.sqlite')).includes(here),
+        readFileSync(join(copy, 'application.sqlite')).includes(here.sessionId),
       ).toBe(false);
-      expect(await sessions.loadSessionContext(here)).not.toBeNull();
+      expect(
+        await sessions.loadSessionContextByToken(here.token),
+      ).not.toBeNull();
       // This computer's phones and its private key are not its data.
       for (const path of PHONE_ACCESS_STATE_PATHS)
         expect(existsSync(join(copy, path))).toBe(false);

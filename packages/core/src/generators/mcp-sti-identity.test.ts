@@ -114,7 +114,7 @@ describe('MCP STI create across same-named subtypes (#3490)', () => {
     created.length = 0;
     const response = await new MCPGenerator(
       { classNames: [BASE] },
-      { user },
+      { user, trustedOperator: true },
     ).handleToolCall({
       method: 'tools/call',
       params: { name: 'stishape_create', arguments: {} },
@@ -130,7 +130,7 @@ describe('MCP STI create across same-named subtypes (#3490)', () => {
     created.length = 0;
     const response = await new MCPGenerator(
       { classNames: [BASE] },
-      { user },
+      { user, trustedOperator: true },
     ).handleToolCall({
       method: 'tools/call',
       params: {
@@ -148,7 +148,10 @@ describe('MCP STI create across same-named subtypes (#3490)', () => {
   ])('creates %s through that subtype only', async (metaType, label, kept) => {
     created.length = 0;
     const call = (args: Record<string, unknown>) =>
-      new MCPGenerator({ classNames: [BASE] }, { user }).handleToolCall({
+      new MCPGenerator(
+        { classNames: [BASE] },
+        { user, trustedOperator: true },
+      ).handleToolCall({
         method: 'tools/call',
         params: {
           name: 'stishape_create',

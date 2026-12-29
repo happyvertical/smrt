@@ -1485,7 +1485,10 @@ export function createCookbookToolService(options: CookbookToolOptions) {
     /** Generated hosts reuse the normal runtime generator for edited fields and new lists. */
     async modelTools(
       context: CookbookToolContext,
-      execution: Pick<MCPContext, 'ai' | 'permissions'> = {},
+      execution: Pick<
+        MCPContext,
+        'ai' | 'permissions' | 'trustedOperator'
+      > = {},
     ): Promise<MCPGenerator | undefined> {
       const editor = options.modelEditorFor?.(context);
       if (

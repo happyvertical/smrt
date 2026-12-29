@@ -1208,6 +1208,8 @@ function inverseOperator(
     case 'isNotNull':
       return 'isNull';
     case 'like':
+    case 'startsWith':
+    case 'endsWith':
       return reportFilterError(
         'Report filters do not support negating a LIKE predicate',
       );
@@ -1245,8 +1247,16 @@ function collectionCondition(
     return [values.map((entry) => ({ [keyFor('!=')]: entry }))];
   }
 
+  // Reports declare no anchored operator; fail closed rather than lower one.
+  if (operator === 'startsWith' || operator === 'endsWith') {
+    return reportFilterError(`Report filters do not support ${operator}`);
+  }
+
   const suffix: Record<
-    Exclude<DataQueryFilterOperator, 'in' | 'notIn' | 'isNull' | 'isNotNull'>,
+    Exclude<
+      DataQueryFilterOperator,
+      'in' | 'notIn' | 'isNull' | 'isNotNull' | 'startsWith' | 'endsWith'
+    >,
     string
   > = {
     eq: '',

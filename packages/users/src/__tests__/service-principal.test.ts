@@ -259,7 +259,7 @@ describe('ServicePrincipalService (#5245)', () => {
         const sessions = await sessionService();
         await expect(
           sessions.createSession(ownerId, tenantId),
-        ).resolves.toBeTypeOf('string');
+        ).resolves.toMatchObject({ sessionId: expect.any(String) });
         await expect(
           sessions.createSession(created.userId, tenantId),
         ).rejects.toBeInstanceOf(ServicePrincipalError);
@@ -508,7 +508,7 @@ describe('ServicePrincipalService (#5245)', () => {
         }),
       ).rejects.toThrow('never hold a session');
       await expect(
-        (await SessionCollection.create({ db })).createSession({
+        (await SessionCollection.create({ db })).createPendingSession({
           [DEVICE_ENROLLMENT_MINT]: {
             audience: 'example:executor',
             deviceId: 'desktop',
@@ -534,9 +534,13 @@ describe('ServicePrincipalService (#5245)', () => {
       // A layered (PIN-style) child on a person's device session is a mint
       // too, and is refused for the principal.
       const personId = await person();
-      const deviceSessionId = await sessions.createSession(personId, tenantId, {
-        authMethod: 'terminal',
-      });
+      const { sessionId: deviceSessionId } = await sessions.createSession(
+        personId,
+        tenantId,
+        {
+          authMethod: 'terminal',
+        },
+      );
       await expect(
         sessions.createSession(created.userId, tenantId, {
           authMethod: 'pin',
@@ -559,7 +563,7 @@ describe('ServicePrincipalService (#5245)', () => {
       const collection = await SessionCollection.create({ db });
       expect(await collection.findValidSession(planted)).toBeNull();
       const sessions = await sessionService();
-      expect(await sessions.loadSessionContext(planted)).toBeNull();
+      expect(await sessions.loadSessionContextById(planted)).toBeNull();
       expect(await sessions.hasPermission(planted, 'anything')).toBe(false);
       expect(
         (await sessions.switchTenant(planted, otherTenantId)).switched,
@@ -567,7 +571,7 @@ describe('ServicePrincipalService (#5245)', () => {
       // A person's layered session on a planted principal parent is dead too.
       const personId = await person();
       const child = await plantSession(personId, planted);
-      expect(await sessions.loadSessionContext(child)).toBeNull();
+      expect(await sessions.loadSessionContextById(child)).toBeNull();
       // Retirement revokes any planted row outright.
       await (await service()).retireServicePrincipal({
         tenantId,
@@ -609,10 +613,13 @@ describe('ServicePrincipalService (#5245)', () => {
     it('people, including #5086 bot-profile agent users, still hold sessions', async () => {
       const sessions = await sessionService();
       const personId = await person();
-      const personSession = await sessions.createSession(personId, tenantId);
-      expect((await sessions.loadSessionContext(personSession))?.user.id).toBe(
+      const { sessionId: personSession } = await sessions.createSession(
         personId,
+        tenantId,
       );
+      expect(
+        (await sessions.loadSessionContextById(personSession))?.user.id,
+      ).toBe(personId);
 
       const types = await ProfileTypeCollection.create({ db });
       const bot = await withSystemContext(() =>
@@ -636,10 +643,12 @@ describe('ServicePrincipalService (#5245)', () => {
         profileId: botProfile.id as string,
         status: UserStatus.ACTIVE,
       });
-      const agentSession = await sessions.createSession(agentUser.id as string);
-      expect((await sessions.loadSessionContext(agentSession))?.user.id).toBe(
-        agentUser.id,
+      const { sessionId: agentSession } = await sessions.createSession(
+        agentUser.id as string,
       );
+      expect(
+        (await sessions.loadSessionContextById(agentSession))?.user.id,
+      ).toBe(agentUser.id);
     });
   });
 
@@ -675,7 +684,7 @@ describe('ServicePrincipalService (#5245)', () => {
     }
   });
 
-  it('every session mint in the package funnels through SessionCollection.createSession', () => {
+  it('every session mint in the package funnels through one guarded SessionCollection write', () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const files: string[] = [];
     const walk = (dir: string) => {
@@ -707,7 +716,7 @@ describe('ServicePrincipalService (#5245)', () => {
     expect(collection.match(/\bthis\.createUnsaved\(/g)).toHaveLength(1);
     expect(collection.match(/\bthis\.create\(/g)).toBeNull();
     expect(collection).toMatch(
-      /async createSession\([^)]*\)[^{]*\{\s*if \(await this\.isSessionlessPrincipal\(options\.userId\)\)/,
+      /private async writeSession\([\s\S]*?\): Promise<Session> \{\s*if \(await this\.isSessionlessPrincipal\(options\.userId\)\)/,
     );
   });
 });

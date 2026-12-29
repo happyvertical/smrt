@@ -78,8 +78,8 @@ corrected. The same function is there for a caller that wants them left out.
 writes. They are deliberately **not** in `INVENTORY_STOCK_OPERATIONS`: adding an
 operation to the shipped `stock` offer changes every approved tenant's authority
 fingerprint and forces re-approval. The definition is an `effect: 'read'`
-operation under `stock_levels.read`; the host also requires `skus.read` and
-`inventory_locations.read` (`STOCK_LEVEL_READ_PERMISSIONS`) so labels are never
+operation under `stocklevels.read`; the host also requires `skus.read` and
+`inventorylocations.read` (`STOCK_LEVEL_READ_PERMISSIONS`) so labels are never
 replaced by raw ids. The host supplies a permission-checked, tenant-scoped
 reader; the resolver imports no stock writer. It returns the exact stored
 quantity, up to ten scoped alternatives (`ambiguous`), `not_found`, or

@@ -22,6 +22,7 @@ import {
 import type { CustomActionMetadata, ToolEffect } from './custom-action.js';
 import type { MCPGeneratorHost, MCPGeneratorImpl } from './mcp-impl.js';
 import type { McpToolTarget } from './mcp-tool-name.js';
+import { operationPermissionOf } from './request-principal.js';
 import {
   assertMcpJsonSchemaSafety,
   resolveToolSemantics,
@@ -33,6 +34,7 @@ export {
   assertMcpJsonSchemaSafety,
   type McpGetSerializer,
   type McpGetSerializerReference,
+  operationPermissionOf,
   resolveMcpGetSerializer,
   type ToolJsonSchema,
 };
@@ -141,8 +143,19 @@ export interface MCPContext {
     id: string;
     roles?: string[];
   };
-  /** Resolved permission slugs held by the caller. */
+  /**
+   * Resolved permission slugs held by the caller. A tool needs what the
+   * model's generated route needs: `<collection>.read` to read, or
+   * `<collection>.<action>` to write; absent, the caller holds none.
+   */
   permissions?: Iterable<string>;
+  /**
+   * The caller is the operator of this process (a local stdio server), whose
+   * access to the database the process already has, so tools need no
+   * permission. Set it only from the host's own configuration, never from a
+   * request. `permissions` still decide which protected fields are returned.
+   */
+  trustedOperator?: boolean;
   /**
    * Tenant the calling principal is scoped to (#1554). When set, tenant-scoped
    * tools run inside this tenant's context. Hosts that authenticate a principal
@@ -434,6 +447,18 @@ export class MCPGenerator {
   async createTask(request: MCPRequest): Promise<MCPResponse> {
     const delegate = await this.ensureDelegate();
     return delegate.createTask(request);
+  }
+
+  /**
+   * Whether the caller holds, now, what starting a stored task needs. A task
+   * server asks before it answers for, resumes or cancels the task.
+   *
+   * @param toolName - The generated tool for the class and method the task runs
+   * @param objectId - The id of the row it runs on
+   */
+  async mayAccessTask(toolName: string, objectId: string): Promise<boolean> {
+    const delegate = await this.ensureDelegate();
+    return delegate.mayAccessTask(toolName, objectId);
   }
 
   getServerInfo() {
