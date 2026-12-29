@@ -336,7 +336,7 @@ its siblings.
 ### Rules
 
 - **`smrtVitestPlugin()` is mandatory.** This is non-negotiable; it is the framework's own dogfooding requirement.
-- **Test naming** (per [`TESTING_STANDARD.md`](../../TESTING_STANDARD.md)):
+- **Test naming** (per [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md)):
   - `*.test.ts` — unit and component tests
   - `*.spec.ts` — in-process integration tests (default `vitest.config.ts` should include both `src/**/*.test.ts` and `src/**/*.spec.ts` while excluding `*.integration.test.ts` process-level suites)
   - `*.integration.test.ts` — process-level integration suites run via `vitest.integration.config.ts` (`test:integration`)
@@ -372,9 +372,9 @@ These create a "every package has its own snowflake docs" problem:
 
 If you have content that would go into one of those files, the right home is:
 
-- Architectural reasoning → [`docs/content/architecture/`](architecture/) (`docs/content/architecture/<topic>.md`)
+- Architectural reasoning → [`docs/content/architecture/`](https://github.com/happyvertical/smrt/tree/main/docs/content/architecture) (`docs/content/architecture/<topic>.md`)
 - Migration instructions for a specific change → ephemeral migration note in the changeset or package `README.md#migration`
-- Specs and brainstorms → [`docs/content/rfcs/`](rfcs/) (`docs/content/rfcs/`)
+- Specs and brainstorms → [`docs/content/rfcs/`](https://github.com/happyvertical/smrt/tree/main/docs/content/rfcs) (`docs/content/rfcs/`)
 - Detailed how-tos → `AGENTS.md` (or `agents/<module>.md` linked from `AGENTS.md`)
 
 Existing files of these types should be migrated and the per-package files removed.
@@ -913,7 +913,7 @@ Every new `packages/<name>` directory requires an approved issue/RFC and a non-g
 5. **DAG, peer, Node-root, & browser hygiene**: Passes `pnpm check:package-dag`, `pnpm check:no-smrt-peers`, `pnpm check:node-roots` (no new allow-list entries), and `bundle-gate` browser reachability.
 6. **Data shape & migration discipline**: Every `required: true` field states `requiredFor` (`check-required-reasons.mjs`); ships `src/__tests__/minimal-row.generated.test.ts` and per-service minimal-row coverage with zero new `minimal-row-expected-failures.ts` entries; zero hand-written SQL DDL (`check-hand-written-ddl.mjs`); explicit fail-closed `api`/`mcp`/`cli` exposure.
 7. **Complete package contract at admission**: Enters `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs` + `scripts/check-coverage.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md) directly with `status: "enforced"` at **T3 (`>=50%` lines)** or **T2 (`>=70%` lines when handling money, auth, or tenancy)** — cross-checked 1:1 against `graduation.tier` in `surface-ledger.json` (`status: "exempt" | "pending" | "scaffold"` are rejected for new admissions; `"WAIVED"` or `"ALTERNATE"` with a matching `graduation.coverageWaiver` is permitted only when `scripts/coverage-policy.json` records `status: "waived"` or `status: "alternate"` for zero-JS-runtime or native/non-Vitest suites) — with `noExplicitAny: "error"` in `biome.json`, `smrtVitestPlugin()`, `./manifest.json`, `./smrt-knowledge.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, and packed-consumer verification.
-8. **Named maintainer ownership**: Primary and secondary owners recorded in `surface-ledger.json` (`graduation.owners`) and mapped in [`CONTEXT-MAP.md`](../../CONTEXT-MAP.md).
+8. **Named maintainer ownership**: Primary and secondary owners recorded in `surface-ledger.json` (`graduation.owners`) and mapped in [`CONTEXT-MAP.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT-MAP.md).
 
 ### Immediate anti-graduation triggers (block or demote)
 
@@ -928,7 +928,7 @@ Do **not** admit (and schedule extraction or deprecation for existing packages t
 
 ## 13. Downstream application module organization & extraction
 
-Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) and [`CONTEXT.md`](../../CONTEXT.md)) use `smrt.config.ts` + TypeScript as their ongoing project definition (`*.cookbook.json` is reserved for initial scaffolding or explicit `cookbookHost` runtime mode) and structure local capabilities under `src/lib/modules/<domain>/`:
+Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) and [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md)) use `smrt.config.ts` + TypeScript as their ongoing project definition (`*.cookbook.json` is reserved for initial scaffolding or explicit `cookbookHost` runtime mode) and structure local capabilities under `src/lib/modules/<domain>/`:
 
 - **`src/lib/objects/index.ts` (scanned barrel)**: Re-exports all local and module `@smrt()` models and collections so the smrt Vite scanner and `smrtVitestPlugin()` discover one deterministic object graph.
 - **`src/lib/objects/overrides/` (same-name app subclasses)**: Downstream tightening of upstream models (e.g., `class AppCustomer extends Customer` re-exported as `Customer`) preserving upstream table identity and `CONFIG_REQUIRED_FIELD_LOOSENED` safety.
@@ -975,8 +975,8 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Rule | Status | Gate / Mechanism |
 |---|---|---|
 | Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](../../CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, and matching `testTimeout === hookTimeout` | **Advisory** -> **Progressive ratchet** | [`TESTING_STANDARD.md`](../../TESTING_STANDARD.md), template quality profile |
+| `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
+| `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, and matching `testTimeout === hookTimeout` | **Advisory** -> **Progressive ratchet** | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), template quality profile |
 | Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Advisory** | `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
 
 ### C. Shared cross-boundary contracts (monorepo & downstream)

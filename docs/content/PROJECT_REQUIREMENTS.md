@@ -4,7 +4,7 @@ Every downstream smrt application and package consumer must meet these requireme
 
 ## Architectural Boundary: Scaffolding vs. Ongoing Project Definition
 
-smrt separates initial project scaffolding from ongoing code-first definition and hosted no-code runtime mode (see [`CONTEXT.md`](../../CONTEXT.md)):
+smrt separates initial project scaffolding from ongoing code-first definition and hosted no-code runtime mode (see [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md)):
 
 1. **Cookbook (`*.cookbook.json`) — Initial Scaffolding Only**: Starter blueprints consumed by `@happyvertical/smrt-planner`, `smrt-kitchen`, and `smrt cookbook apply` to scaffold a new project.
 2. **`smrt.config.ts` + TypeScript (`src/lib/objects/`, `src/lib/modules/<domain>/`) — Ongoing Project Definition**: Standard code-first smrt applications define runtime profiles, package mounts, route/surface exposure, and domain models in `smrt.config.ts` and TypeScript source. Ordinary apps do not use `smrt.cookbook.json` as an ongoing build authority.
@@ -257,6 +257,6 @@ describe('Order module', () => {
 
 - [Monorepo Package & Graduation Standards](./standards.md)
 - [Production Readiness & Coverage Tiers](./PRODUCTION_READINESS.md)
-- [Testing Standard](../../TESTING_STANDARD.md)
-- [Core Framework Guide](../../packages/core/AGENTS.md)
-- [Vitest Plugin Guide](../../packages/vitest/AGENTS.md)
+- [Testing Standard](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md)
+- [Core Framework Guide](https://github.com/happyvertical/smrt/blob/main/packages/core/AGENTS.md)
+- [Vitest Plugin Guide](https://github.com/happyvertical/smrt/blob/main/packages/vitest/AGENTS.md)
