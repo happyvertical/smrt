@@ -151,6 +151,8 @@ function serve(place: BackupPlace, vault?: VaultService): BackupService {
     place,
     copy: (from, to) => copyTree(from, to, new Set()),
     rules,
+    // In the run's output: why a backup did not run, where one fails.
+    warn: (line) => console.warn(line),
     ...(vault
       ? {
           vault,
