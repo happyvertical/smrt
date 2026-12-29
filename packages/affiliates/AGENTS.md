@@ -6,8 +6,8 @@ commissions core. This package declares **no models and owns no persistence**
 package's neutral commissions module, kept so existing imports compile while
 consumers migrate. It will be removed in a future major release.
 
-- Migration path (tables, columns, statuses, SQL sketches): `MIGRATION.md`
-  in this package.
+- Migration path (tables, columns, statuses, behavioral changes):
+  `packages/affiliates/README.md#migration`.
 - The real API: `packages/sales/AGENTS.md` (`commissions` module).
 
 ## What the shim exports
@@ -47,7 +47,8 @@ imports `@happyvertical/smrt-sales` directly.
   `commissions`, `commission_payouts`).
 - **Tenancy stance changed**: the legacy models were intentionally NOT
   tenant-scoped; the sales models are `@TenantScoped({ mode: 'optional' })`.
-  Legacy rows migrate with `tenant_id = NULL` (global) — see `MIGRATION.md`.
+  Legacy rows migrate with `tenant_id = NULL` (global) — see
+  `packages/affiliates/README.md#migration`.
 - **Do not add models here**: new commission features belong in
   `packages/sales/src/commissions/`.
 

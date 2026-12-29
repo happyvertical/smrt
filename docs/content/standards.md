@@ -10,7 +10,7 @@ This document defines the standards every package in `packages/*` must follow. I
 
 The standard is prescriptive. Where a package needs to deviate, it must document why in its own `AGENTS.md`.
 
-The companion document `docs/PROJECT_REQUIREMENTS.md` defines requirements for smrt *consumer* projects. This document defines requirements for *packages inside this monorepo*. The two overlap heavily, but the audiences are different.
+The companion document [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) defines requirements for smrt *consumer* projects. This document defines requirements for *packages inside this monorepo*, upstream graduation criteria, and shared cross-boundary contracts.
 
 ## Table of contents
 
@@ -26,8 +26,11 @@ The companion document `docs/PROJECT_REQUIREMENTS.md` defines requirements for s
 10. [Templates](#10-templates)
 11. [Forbidden artifacts](#11-forbidden-artifacts)
     - [New-surface ledger](#new-surface-ledger)
-12. [Appendix A: audit snapshot](#appendix-a-audit-snapshot)
-13. [Appendix B: rationale for changes](#appendix-b-rationale-for-changes)
+12. [Upstream package graduation standard](#12-upstream-package-graduation-standard)
+13. [Downstream application module organization & extraction](#13-downstream-application-module-organization--extraction)
+14. [Monorepo (A), downstream (B), and shared (C) contracts](#14-monorepo-a-downstream-b-and-shared-c-contracts)
+15. [Appendix A: monorepo baseline snapshot](#appendix-a-monorepo-baseline-snapshot)
+16. [Appendix B: rationale for changes](#appendix-b-rationale-for-changes)
 
 ---
 
@@ -236,7 +239,8 @@ export default createPackageConfig('<package-name>', {
 ### Rules
 
 - **Always use `createPackageConfig`** from `vite.config.base.ts`. Hand-written `vite.config.ts` files require an explicit comment stating why and a tracking issue.
-- **Build target**: `es2022` for libraries; `node20` only for tools that must run server-side (CLIs); `node24` only when explicitly required.
+- **Runtime & bundler baseline**: Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 with `oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } }`.
+- **Build target**: `es2022` for browser-safe libraries; Node server/CLI bundles target the supported `node >=26.0.0` runtime floor.
 - **Declarations**: `scripts/declarations.ts` runs the pinned `tsc --emitDeclarationOnly` compiler through the shared and custom Vite builds. Declarations remain separate modules; no API Extractor or declaration bundler is used. Compiler errors fail every library build.
 - **Declaration layout**: all packages emit separate declaration modules. Keep component declarations in the existing `svelte-package` step.
 - **Output format**: ESM only (`formats: ['es']`)
@@ -282,8 +286,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     testTimeout: 30000,
+    hookTimeout: 30000,
     fileParallelism: false,
     pool: 'forks',
   },
@@ -331,9 +336,10 @@ its siblings.
 ### Rules
 
 - **`smrtVitestPlugin()` is mandatory.** This is non-negotiable; it is the framework's own dogfooding requirement.
-- **Test naming** (per `.claude/rules/testing.md`):
-  - `*.test.ts` — unit
-  - `*.spec.ts` — integration
+- **Test naming** (per [`TESTING_STANDARD.md`](../../TESTING_STANDARD.md)):
+  - `*.test.ts` — unit and component tests
+  - `*.spec.ts` — in-process integration tests (default `vitest.config.ts` should include both `src/**/*.test.ts` and `src/**/*.spec.ts` while excluding `*.integration.test.ts` process-level suites)
+  - `*.integration.test.ts` — process-level integration suites run via `vitest.integration.config.ts` (`test:integration`)
   - `*.optional.test.ts` — requires external APIs, skipped in CI
 - **Build output is not a test input**: `smrtVitestPlugin()` excludes `**/dist/**` and `**/.svelte-kit/**` in the root and inline test projects, retaining Vitest defaults and consumer exclusions. Independent projects keep their own custom filters; root filters follow Vitest's explicit `extends` inheritance.
 - **Test location**: tests live under `src/__tests__/`. Colocated tests are deprecated; do not introduce new ones.
@@ -366,10 +372,10 @@ These create a "every package has its own snowflake docs" problem:
 
 If you have content that would go into one of those files, the right home is:
 
-- Architectural reasoning → `docs/architecture/<topic>.md` (Docusaurus site)
-- Migration instructions for a specific change → ephemeral migration note in the changeset
-- Specs and brainstorms → `docs/rfcs/`
-- Detailed how-tos → `AGENTS.md`
+- Architectural reasoning → [`docs/content/architecture/`](architecture/) (`docs/content/architecture/<topic>.md`)
+- Migration instructions for a specific change → ephemeral migration note in the changeset or package `README.md#migration`
+- Specs and brainstorms → [`docs/content/rfcs/`](rfcs/) (`docs/content/rfcs/`)
+- Detailed how-tos → `AGENTS.md` (or `agents/<module>.md` linked from `AGENTS.md`)
 
 Existing files of these types should be migrated and the per-package files removed.
 
@@ -391,7 +397,7 @@ These are already documented in the root `AGENTS.md`. They are reproduced here f
 - `__smrt-register__.ts` self-registration imported from `index.ts` (issue #1132 pattern)
 - `@meta()` for STI child-specific fields (stored in `_meta_data`, not as columns)
 - STI discriminator format: `@happyvertical/smrt-<package>:<ClassName>`
-- Numeric defaults: `count: number = 0` → INTEGER; `price: number = 0.0` → DECIMAL
+- Numeric defaults: `count: number = 0` → INTEGER (including money in integer minor units, e.g. `priceMinor: number = 0`); `rate: number = 0.0` → DECIMAL (rates, ratios, confidence)
 - Composite-owner junction collections extend `SmrtJunctionBase`, sharing right-side reads, ordering, positioning, and registration guards without inheriting incompatible single-owner methods. `AssetAssociationCollection` keeps its required `metaType, metaId` arguments. For runtime checks covering both kinds, use `instanceof SmrtJunctionBase`; asset associations no longer satisfy `instanceof SmrtJunction`.
 - `conflictColumns` set on junction/upsert tables
 - System tables prefixed `_smrt_`
@@ -449,12 +455,11 @@ routes/hooks, ORM/runtime libraries).
 **Never touch** `console.*` inside comments or JSDoc `@example` blocks — that is
 documentation, not code.
 
-**Enforcement (ratchet).** Global `noConsole: "warn"` in `biome.json`.
-Keep-console contexts above get `"off"` overrides; a runtime module flips to
-`"error"` once migrated — per package/file, the same incremental ratchet used by
-the design-token sweeps (S1). The raw `console.*` count overstates the work:
-most of it is the keep-console contexts above; the real target is runtime
-library logging, concentrated in `core`.
+**Enforcement.** Global `noConsole: "error"` in `biome.json` (`linter.rules.suspicious.noConsole`).
+Only the explicit keep-console contexts above (CLI user output, standalone/dev/demo
+servers, build-time codegen/scanners, browser/Svelte modules, and tests/configs)
+carry `"off"` overrides in `biome.json`; shipped Node/server runtime library code
+must log through `@happyvertical/logger`.
 
 ### Secret scanning (S7)
 
@@ -645,7 +650,7 @@ Templates ship a `template/` directory that is copied wholesale by the scaffold 
 ### Rules
 
 - `template/package.json` always `private: true`
-- `template/package.json` and `template.config.js` smrt versions match the monorepo's current major (do not pin to `^0.17.0` while monorepo is at `0.23.x`)
+- `template/package.json` and `template.config.js` smrt versions match the monorepo's current release line (`^0.81.x`; never leave templates pinned to an older `0.x` line)
 - All files referenced in `template/package.json` scripts must actually exist in `template/`
 - `template/README.md` ≥100 lines, explaining the scaffolding flow and runtime parameters
 - CI verifies that `pnpm install && pnpm build` succeeds in each scaffolded template (would have caught the `template-site-static-json` missing-`caelus.ts` bug)
@@ -789,7 +794,7 @@ changes schema, persistence, or security:
 
 | Term | Meaning |
 |---|---|
-| **Widget hint** | `@field({ ui: { widget } })`, one of `textarea`, `currency`, `email`, `url`, `phone`; emitted under the field's `_meta.ui` and validated against the field type at build time. |
+| **Widget hint** | `@field({ ui: { widget } })`, one of `textarea`, `currency`, `email`, `url`, `phone`; emitted under the field's `_meta.ui` and validated against the field type at build time. `@field({ ui: { widget } })` is the single canonical field UI hint key — legacy `ui: { format }` (such as `ui: { format: 'money' }`) is **deprecated** and must migrate to `ui: { widget: 'currency' }`. |
 | **Display label** | `@smrt({ display: { label } })` names the own, non-sensitive field that labels a record (default: first of `name`, `title`, `label`, `code`); emitted as `displayLabelField` and named in generated MCP/WebMCP tool descriptions so assistants can identify records. |
 | **Selector slot** | A `ModuleUISlot` with `selects: '<qualified model>'`; emitted as the manifest's `uiSelectors`. Hosts resolve it with `findSelectorFor` from `@happyvertical/smrt-core/ui-metadata`. |
 
@@ -816,8 +821,7 @@ must identify its exact mutations and remain separate from verification.
 
 Use models as optional local reviewers, not as freshness gates:
 
-1. Ask `smrt-dev-mcp` for deterministic context with `build-review-context`,
-   `smrt-review`, `build-architecture-context`, or `smrt-architecture`.
+1. Ask `smrt-dev-mcp` for deterministic context with `build-context` (`task: "review"` or `task: "architecture"`; `smrt-review` and `smrt-architecture` are deprecated compatibility aliases).
 2. For formal downstream reviews, fetch the portable `smrt-code-review` procedure
    with MCP tool `get-agent-skill` and follow it before writing findings.
 3. Send the returned prompt bundle to Codex, Claude, or another model under the
@@ -867,9 +871,13 @@ frozen: `scripts/check-new-surface.mjs` fails if the grandfathered count exceeds
 `FROZEN_GRANDFATHERED_COUNT`, so anything added later needs a full entry by hand:
 
 - `issue`: positive integer, the tracking issue.
+- `summary`: concise one-line description of the surface's purpose and boundary.
 - `nearest`: names of existing ledger entries you looked at. An empty list needs a
   non-empty `noneBecause`.
 - `reason`: why the nearest surface was not extended.
+- `graduation` (**required on new non-grandfathered `kind: "package"` entries**):
+  `{ "tier": "T1" | "T2" | "T3" | "WAIVED" | "ALTERNATE", "owners": ["..."], "consumers": ["..."], "consumerExemption"?: "...", "coverageWaiver"?: "..." }`,
+  enforced and cross-checked against `scripts/coverage-policy.json` by `scripts/check-new-surface.mjs` per [§12](#12-upstream-package-graduation-standard).
 
 `pnpm surface:ledger` never adds an entry to an existing ledger. It drops entries
 for removed items, re-sorts, and prints the full entry to fill in for each
@@ -882,66 +890,121 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 ---
 
-## Appendix A: audit snapshot
+## 12. Upstream package graduation standard
 
-This is a snapshot of the monorepo as of the standards audit. Numbers reflect non-compliant packages; the [per-package issues](https://github.com/happyvertical/smrt/issues?q=is%3Aopen+is%3Aissue+label%3A%22type%3A+maintenance%22) track resolution.
+Every new domain feature or vertical workflow **starts in the downstream application** (`L0`/`L1`). Code graduates into `packages/*` only along the ratified `L0`–`L4` ladder:
 
-### Headline non-compliance
+| Level | Location | Consumer & Boundary Bar |
+|---|---|---|
+| **L0 — Downstream App Feature** | Downstream `src/routes/` + app services | Single application; product-specific UX, copy, and workflow rules. |
+| **L1 — Reusable App Module** | Downstream `src/lib/modules/<domain>/` | Single application; clean module barrel (`index.ts`), zero `$app/*` or `$env/*` in models/services, covered by isolated Vitest tests. |
+| **L2 — Existing Upstream Owner** | Existing `@happyvertical/smrt-*` package | 2+ independent use cases fit an existing domain or capability owner (`core`, `commerce`, `sales`, `projects`, `content`, `smrt-svelte`, etc.). |
+| **L3 — New Upstream Package** | New `packages/<name>` (`@happyvertical/smrt-<name>`) | 2+ independent production applications (or 1 production app + 1 non-catalog in-repo package dependency) plus an independent distribution boundary. |
+| **L4 — Framework Kernel** | `core`, `scanner`, `types`, `config`, `tenancy`, `vitest`, `cli`, `smrt-ui`, `smrt-web`, `smrt-svelte` | Cross-cutting framework invariant required across all smrt applications. |
 
-1. `smrtVitestPlugin()` not used in 7 packages: config, types, scanner, tags, social, secrets, voice
-2. Stale build/dev artifacts committed in 8 packages (see §11)
-3. 6 packages ship with zero tests: affiliates, voice, tags, gnode, template-sveltekit, template-site-static-json
-4. Templates pin `@happyvertical/smrt-core: ^0.17.0` while monorepo is at `0.23.11`
-5. Historical packages drifted on `AGENTS.md` / `CLAUDE.md` shim publishing
-6. `smrt-playground` previously had no package agent guidance
+### Mandatory 8-gate upstream admission checklist
 
-### Drift dimensions
+Every new `packages/<name>` directory requires an approved issue/RFC and a non-grandfathered `kind: "package"` record in `surface-ledger.json` carrying `summary` and `graduation: { tier, owners, consumers, consumerExemption?, coverageWaiver? }` (enforced and cross-checked against `scripts/coverage-policy.json` in CI by `scripts/check-new-surface.mjs`):
 
-| Dimension | Non-compliant packages |
-|---|---|
-| Hand-written `vite.config.ts` (not using `createPackageConfig`) | core, cli, config, types, scanner, products, secrets, content, assets, images, smrt-svelte |
-| Wrong exports map condition order (`{import, types}`) | config, cli, types |
-| Bare-string export targets | scanner |
-| `@types/node` pinned to `24.10.9` (vs catalog `25.0.9`) | core, affiliates, prompts, features |
-| Missing `typecheck` script | resolved (#1375) — every package ships one except `products` (carved out in check-standards EXEMPTIONS pending #1370) |
-| Missing `prepack` / `verify:pack` | secrets, sites, properties, social, video, voice, ads, affiliates, ledgers, smrt-svelte, smrt-dev-mcp |
-| Inconsistent `author` field | ~all (3 different forms in use) |
-| Missing `repository` field | ~39 of 41 |
-| Build target inconsistency (mix of es2022/node20/node24/unset) | core, cli, scanner, others unset |
-| Test naming convention violations | core (mixes .test/.spec inverted), social (.spec only), places (mixes both) |
-| Tests outside `src/__tests__/` | core, products, places, voice |
-| Per-package SPEC/ARCHITECTURE/BRAINSTORM/MIGRATION files | core, agents, tags, places, events, facts, profiles, assets, messages, config, tenancy |
-| Triple-consumption scaffolding without need | none (only products has it; this is correct) |
-| UI registry pattern not used | assets, images, chat (chat builds the entry but no export declared) |
-| Svelte peer range `^4.0.0 \|\| ^5.0.0` instead of `^5.18.0` | assets, images |
+1. **Multi-consumer proven reuse**: Used by at least **2 independent consuming applications** in production (or 1 production app + 1 non-catalog in-repo package dependency; `bundle-gate` and `planner` do **not** count), proven across at least 2 downstream releases (unless an explicit architectural `consumerExemption` is recorded and approved).
+2. **Non-duplication & ownership proof**: Intent index (`docs/knowledge/intents/index.md`) and `surface-ledger.json` (`nearest` + `reason`) prove no existing package can own the capability.
+3. **Neutral vocabulary & zero app leakage**: Zero customer, brand, or single-tenant product names in models/exports/tests (unless the package itself is a named provider adapter such as `assets-ergot`) and zero `$app/*` or `$env/*` imports in models or services.
+4. **Independent distribution boundary**: Concrete reason to publish separately (optional heavy dependency, distinct runtime target, or isolated persistence lifecycle) — never file count or catalog symmetry alone.
+5. **DAG, peer, Node-root, & browser hygiene**: Passes `pnpm check:package-dag`, `pnpm check:no-smrt-peers`, `pnpm check:node-roots` (no new allow-list entries), and `bundle-gate` browser reachability.
+6. **Data shape & migration discipline**: Every `required: true` field states `requiredFor` (`check-required-reasons.mjs`); ships `src/__tests__/minimal-row.generated.test.ts` and per-service minimal-row coverage with zero new `minimal-row-expected-failures.ts` entries; zero hand-written SQL DDL (`check-hand-written-ddl.mjs`); explicit fail-closed `api`/`mcp`/`cli` exposure.
+7. **Complete package contract at admission**: Enters `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs` + `scripts/check-coverage.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md) directly with `status: "enforced"` at **T3 (`>=50%` lines)** or **T2 (`>=70%` lines when handling money, auth, or tenancy)** — cross-checked 1:1 against `graduation.tier` in `surface-ledger.json` (`status: "exempt" | "pending" | "scaffold"` are rejected for new admissions; `"WAIVED"` or `"ALTERNATE"` with a matching `graduation.coverageWaiver` is permitted only when `scripts/coverage-policy.json` records `status: "waived"` or `status: "alternate"` for zero-JS-runtime or native/non-Vitest suites) — with `noExplicitAny: "error"` in `biome.json`, `smrtVitestPlugin()`, `./manifest.json`, `./smrt-knowledge.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, and packed-consumer verification.
+8. **Named maintainer ownership**: Primary and secondary owners recorded in `surface-ledger.json` (`graduation.owners`) and mapped in [`CONTEXT-MAP.md`](../../CONTEXT-MAP.md).
 
-### Per-package open issues threaded into the audit
+### Immediate anti-graduation triggers (block or demote)
 
-| Package | Open issues |
-|---|---|
-| core | #1003 (epic), #1009, #1010, #1011, #1024, #1127, #1139, #972, #1115 |
-| cli | #1178, #1085 |
-| tenancy | #1112, #1028, #1039 |
-| users | #1028, #1039, #1115, #1021, #1136, #1178 |
-| jobs | #1115, #1021 |
-| agents | #1178, #1021 |
-| profiles | #1136, #1178, #1085 |
-| content | #1189, #1057 |
-| assets | #1057 |
-| images | #1022, #1127 |
-| commerce, ledgers, ads | #1021, #1178 (cross-cutting) |
-| affiliates | #997 |
-| products | #1136 |
-| analytics | #1021 |
-| places | #1152 |
-| secrets | #1112 |
-| smrt-svelte | #1028, #1021, #1178, #1189 |
+Do **not** admit (and schedule extraction or deprecation for existing packages that exhibit):
+- Single-application or customer branding inside domain models or services;
+- Zero real consumers outside `bundle-gate`, `planner`, or workspace test fixtures;
+- Deployable end-user applications or standalone servers masquerading as reusable library packages;
+- Domain-specific one-off database commands added to `@happyvertical/smrt-cli`;
+- Unimplemented `0.1.0`/stub surfaces or deprecated compatibility shims lingering past 2 minor release cycles without a sunset date.
 
-### Issues likely closeable on this audit pass
+---
 
-- #1136 — `smrt-prompts` package now exists at `0.23.11`. Close.
-- #1003 (and children #1009, #1010, #1011) — verify against current state of `core/src/registry.ts`. Likely partially complete.
-- ~13 issues with `stale` label — triage and close or revive.
+## 13. Downstream application module organization & extraction
+
+Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) and [`CONTEXT.md`](../../CONTEXT.md)) use `smrt.config.ts` + TypeScript as their ongoing project definition (`*.cookbook.json` is reserved for initial scaffolding or explicit `cookbookHost` runtime mode) and structure local capabilities under `src/lib/modules/<domain>/`:
+
+- **`src/lib/objects/index.ts` (scanned barrel)**: Re-exports all local and module `@smrt()` models and collections so the smrt Vite scanner and `smrtVitestPlugin()` discover one deterministic object graph.
+- **`src/lib/objects/overrides/` (same-name app subclasses)**: Downstream tightening of upstream models (e.g., `class AppCustomer extends Customer` re-exported as `Customer`) preserving upstream table identity and `CONFIG_REQUIRED_FIELD_LOOSENED` safety.
+- **`src/lib/modules/<domain>/` (graduation-ready domain boundary)**:
+  - `models/` — `@smrt()` classes and collections with literal decorator configs, explicit `api`/`mcp`/`cli` allowlists, `@TenantScoped`, and `@crossPackageRef('@happyvertical/smrt-pkg:Class')` for cross-boundary links.
+  - `services/` — pure domain services accepting runtime/collections as arguments, with **zero `$app/*` or `$env/*` imports**.
+  - `recipes.ts` / `svelte/` — optional `SmrtRecipe` declarations and UI components built on `@happyvertical/smrt-ui` tokens and primitives.
+  - `__tests__/` — unit (`*.test.ts`) and integration (`*.spec.ts`) suites backed by `createIsolatedTestDb()`.
+  - `index.ts` — the module's sole public barrel (and future package root if extracted).
+
+### Clean extraction protocol (L1 → L2/L3)
+
+When a downstream module meets the [§12](#12-upstream-package-graduation-standard) multi-consumer bar:
+
+1. **Freeze behavioral & minimal-row tests** in `src/lib/modules/<domain>/__tests__/`.
+2. **Relocate the module intact** into `packages/<domain>/src/` (or merge into an existing upstream owner). Because `models/` and `services/` avoided `$app/*`/`$env/*` and used `@crossPackageRef`, domain logic transfers without rewrite.
+3. **Preserve persistence identity**: keep existing physical `tableName` values and declare `previousQualifiedNames` (`packages/core/agents/model-moves.md`) on every moved `@smrt()` class so STI discriminators, polymorphic links, and migration history upgrade seamlessly.
+4. **Verify database upgrade before release**: run `smrt db:migrate-qualified-names --dry-run` followed by `smrt doctor --db` (and `smrt db:status --parity`) against a production-shaped snapshot.
+5. **Leave product policy downstream**: route layout, navigation, copy, branding, and app-specific authorization remain in the consuming app's `src/routes/` and `src/lib/server/`.
+
+---
+
+## 14. Monorepo (A), downstream (B), and shared (C) contracts
+
+Every standard carries an explicit enforcement posture: **Enforced** (deterministic CI/CLI gate), **Progressive ratchet** (gated against regression with an explicit backlog list), or **Advisory** (reviewed convention).
+
+### A. Monorepo-only package contracts (`packages/*`)
+
+| Rule | Status | Gate / Mechanism |
+|---|---|---|
+| Package shape (`type: "module"`, `exports` `{types, import}` order, `files` allowlist, `AGENTS.md`, `CLAUDE.md` shim, `typecheck`, `test:postgres`, no per-package `lint`/`format`, fixed release version) | **Enforced** | `scripts/check-standards.mjs` (`pnpm check:standards`) |
+| Root & package README catalog, local links, lowercase `smrt` prose branding, and Quick Start TypeScript compilation | **Enforced** | `scripts/check-readmes.mjs` (`pnpm check:readmes`) |
+| Acyclic package dependency graph & zero `@happyvertical/smrt-*` `peerDependencies` | **Enforced** | `scripts/check-package-dag.mjs`, `scripts/check-no-smrt-peers.mjs` |
+| Built model package roots load under plain Node & stay free of Node-only modules in browser bundles | **Enforced** / **Progressive ratchet** | `scripts/survey-node-root-load.mjs` (`pnpm check:node-roots`); `packages/bundle-gate` (`expected-failures.ts`) |
+| New packages, exports, `_smrt_*` system tables, and `@smrt()` models recorded with `summary` (+ `graduation` on new packages) | **Enforced** | `scripts/check-new-surface.mjs` (`pnpm check:new-surface`) |
+| Agent instruction ancestry `<= 32,768` bytes, untouched generated OKF pages in PRs, & deterministic knowledge freshness | **Enforced** | `scripts/check-agents-chain.mjs`, `scripts/check-generated-knowledge-untouched.mjs`, `pnpm knowledge:check --strict` |
+| Advisory range-scoped overrides & non-expired `audit-policy.json` records for `ignoreGhsas` | **Enforced** | `scripts/check-audit-policy.mjs` (`pnpm audit:policy`), CI `pnpm audit --audit-level=high` |
+| Shipped server library logging via `@happyvertical/logger` (`noConsole: "error"`) | **Enforced** | `biome.json` (`noConsole: "error"` with explicit keep-console overrides) |
+| Complete workspace coverage classification & per-tier touched-package line coverage (**T1 80% / T2 70% / T3 50%**) | **Enforced** (policy) / **Progressive ratchet** (floors) | `scripts/coverage-policy.json`, `scripts/check-coverage-policy.mjs`, `scripts/check-coverage.mjs` |
+| `noExplicitAny: "error"`, `useNamingConvention`, and `noUnusedVariables` across all packages | **Progressive ratchet** | `biome.json` per-package override list (new packages admit at `"error"`) |
+
+### B. Downstream application contracts (`template-sveltekit` & consumer apps)
+
+| Rule | Status | Gate / Mechanism |
+|---|---|---|
+| Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
+| `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](../../CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
+| `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, and matching `testTimeout === hookTimeout` | **Advisory** -> **Progressive ratchet** | [`TESTING_STANDARD.md`](../../TESTING_STANDARD.md), template quality profile |
+| Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Advisory** | `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
+
+### C. Shared cross-boundary contracts (monorepo & downstream)
+
+| Rule | Status | Gate / Mechanism |
+|---|---|---|
+| Numeric schema literals (`= 0` integer, `= 0.0` decimal); money in integer minor units; rates as decimals; hydrated integers JS-safe | **Enforced** (rates) / **Progressive ratchet** (money) | `smrt-dev-mcp` `numeric-precision-rate` (`error`) & `numeric-precision-money` (`warn` while legacy fields migrate) |
+| Every `required: true` field declares `requiredFor`; minimal-row model & service tests pass | **Enforced** (monorepo) / **Advisory** (downstream) | `scripts/check-required-reasons.mjs`, `@happyvertical/smrt-vitest/minimal-row` |
+| No hand-written application SQL DDL; runtime verifies schema + migrate fingerprint and never auto-creates tables | **Enforced** | `scripts/check-hand-written-ddl.mjs`, `verifyPersistenceTable()`, `smrt db:migrate`, `smrt doctor --db` |
+| Instantiate models via `collection.create()` / `ObjectRegistry.resolveEffectiveConstructor()`, never direct `new Model()` | **Enforced** (monorepo) | `scripts/check-direct-model-construction.mjs` |
+| Extend serialization via `transformJSON()` (never `toJSON()`); `@field({ sensitive: true })`; guarded JSON string helpers | **Enforced** / **Advisory** | `SmrtObject` serialization contract, code review |
+| `@foreignKey` intra-package, `@crossPackageRef` cross-package; `SmrtJunction` / `SmrtHierarchical` / `SmrtPolymorphicAssociation`; native UUIDs on PG/DuckDB | **Enforced** | Scanner/schema generator + `smrt-dev-mcp` relationship checks |
+| Fail-closed `api`/`mcp`/`cli` allowlists, explicit `@TenantScoped` on concrete classes, `allowCrossTenant` required for cross-tenant loads | **Enforced** | `APIGenerator`, `SmrtObject.assertRelatedTenant()`, `findCliApiCoherenceViolations` |
+| Canonical field UI hint `@field({ ui: { widget } })` (`ui: { format }` deprecated) & `@happyvertical/smrt-ui` design tokens | **Enforced** | Scanner UI metadata validator, `check-smrt-token-vocabulary.mjs` |
+
+---
+
+## Appendix A: monorepo baseline snapshot
+
+Current baseline as of the `0.81.x` standards ratification (#6619):
+
+- **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
+- **Workspace inventory**: `99` packages under `packages/*` (`92` public packages published to npm under `@happyvertical/*`, plus `7` private gate, stub, or native packages: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `101` workspace members (`96` coordinated in `.changeset/config.json` at `0.81.x`).
+- **Structural gates active on `main`**: `check:standards` (99/99 passing), `check:readmes` (101/101 passing), `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap across 102 chains), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
+- **Tracked progressive ratchets**:
+  - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);
+  - `biome.json` per-package `noExplicitAny: "error"` expansion (mandatory for all newly admitted packages) and `useNamingConvention` / `noUnusedVariables` ratchets;
+  - Browser-bundle Node-import ratchet in `packages/bundle-gate/src/browser-gate/expected-failures.ts`.
 
 ---
 
@@ -949,7 +1012,7 @@ This is a snapshot of the monorepo as of the standards audit. Numbers reflect no
 
 A few of the rules above remove something that's currently in the repo. Justification:
 
-**Why kill per-package `SPEC.md` / `ARCHITECTURE.md`**: They drift. `core/ARCHITECTURE.md` is 970 lines and has not been updated in line with the registry refactor tracked by #1003. `assets/SPEC.md` is 473 lines and predates the `content_assets` ownership migration tracked by #1057. Living architectural documentation belongs in `docs/architecture/` where it gets reviewed alongside code changes, not buried in package directories where readers don't think to look.
+**Why kill per-package `SPEC.md` / `ARCHITECTURE.md`**: They drift. `core/ARCHITECTURE.md` is 970 lines and has not been updated in line with the registry refactor tracked by #1003. `assets/SPEC.md` is 473 lines and predates the `content_assets` ownership migration tracked by #1057. Living architectural documentation belongs in `docs/content/architecture/` where it gets reviewed alongside code changes, not buried in package directories where readers don't think to look.
 
 **Why force `repository.directory`**: GitHub renders package READMEs from this field. Without it, packages on the GitHub registry show no source link and contributors cannot navigate from the registry to the code.
 

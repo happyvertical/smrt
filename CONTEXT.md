@@ -4,6 +4,22 @@ SMRT is a framework for building vertical AI applications from shared domain mod
 
 ## Language
 
+**Cookbook (`*.cookbook.json`)**:
+An initial site or application scaffolding and starter blueprint consumed at creation time by `planner`, `smrt-kitchen`, and `smrt cookbook apply`.
+_Avoid_: ongoing build authority for code-first apps, implicit runtime schema definition
+
+**Code-First Project Definition (`smrt.config.ts` + TypeScript)**:
+The ongoing source of truth for standard SMRT applications: `smrt.config.ts` (`runtime.profile`, `consumer.packages`, exposure, and routes) paired with authored TypeScript in `src/lib/objects/` and `src/lib/modules/<domain>/`.
+_Avoid_: living cookbook, dual `smrt.cookbook.json` + `smrt.config.ts` build authority
+
+**Application Definition Host (`ApplicationDefinition` / `cookbookHost`)**:
+The explicit opt-in mutable-schema and hosted no-code runtime mode (`cookbookHostVite`, `createCookbookApplication`, `app-shell`), backed by the `_smrt_app_model_changes` durable revision journal and reconciled via `smrt cookbook status|export` (`smrt app-def status|export`).
+_Avoid_: default SvelteKit runtime behavior, silent journal-vs-file drift
+
+**Local Feature Module (`src/lib/modules/<domain>/`)**:
+A cohesive, graduation-ready domain boundary inside a downstream application that keeps models and services free of `$app/*` and `$env/*` imports and re-exports `@smrt()` classes through `src/lib/objects/index.ts`.
+_Avoid_: scattered route-coupled models, premature single-consumer upstream packages
+
 **Admin Shell**:
 A reusable outer chrome contract for SMRT admin web apps.
 _Avoid_: WASD shell, app wrapper
@@ -86,8 +102,14 @@ _Avoid_: mobile shell, separate phone shell
 - A **System Panel** can mirror selected runtime items into **Shell Activities**, but the concepts are distinct.
 - **Activity Toasts** subscribe to **Shell Activity** events; they are not required for the activity registry to work.
 - **Responsive Shell Presentation** is part of the **Admin Shell**, not a separate shell implementation.
+- A **Cookbook (`*.cookbook.json`)** scaffolds a new project or seeds an explicit **Application Definition Host**, never overriding `smrt.config.ts` as an implicit ongoing build authority in standard apps (until `#6623` removes the legacy fallback in `@happyvertical/smrt-core/vite`, code-first apps mounting `consumer.packages` pass explicit `smrt({ expose: [...] })` before deleting `smrt.cookbook.json`).
+- Standard applications use the **Code-First Project Definition (`smrt.config.ts` + TypeScript)** and organize local business domains into **Local Feature Modules (`src/lib/modules/<domain>/`)** until multi-consumer graduation criteria are met.
+- An **Application Definition Host (`ApplicationDefinition` / `cookbookHost`)** persists schema and recipe mutations in `_smrt_app_model_changes` and uses explicit `status` and `export` commands to surface file-versus-journal drift.
 
 ## Example dialogue
+
+> **Dev:** "Should `smrt()` keep reading `smrt.cookbook.json` on every build to control REST exposure in a normal SvelteKit app?"
+> **Domain expert:** "No. A **Cookbook** is an initial starter blueprint; ongoing exposure and composition live in the **Code-First Project Definition** (`smrt.config.ts` + TypeScript), while live mutable definitions belong only in an opt-in **Application Definition Host**."
 
 > **Dev:** "Should the **Admin Shell** read jobs and tenant permissions directly?"
 > **Domain expert:** "No. Those are **SMRT-Fed Shell Content** concerns; the shell owns the reusable chrome contract and consumers wire their own data."
@@ -102,3 +124,5 @@ _Avoid_: mobile shell, separate phone shell
 - "current shell" means the **First-Generation Workspace Family** unless a narrower component is named.
 - "hidden" means a **Hidden Edge** configured out of the shell, not a user-collapsed panel.
 - "mutually exclusive drawers" is an optional **Panel Coordination Policy**, not the default shell state model.
+- "cookbook" means an initial **Cookbook (`*.cookbook.json`)** scaffolding blueprint unless **Application Definition Host (`ApplicationDefinition` / `cookbookHost`)** mode is explicitly opted into.
+- "apply" must name the exact lifecycle operation (`scaffold`, `import`, `update-project`, or `apply-runtime-revision`) rather than conflating initial project scaffolding with live runtime schema revisions.
