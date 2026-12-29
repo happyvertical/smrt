@@ -289,6 +289,68 @@ export class UserCollection extends SmrtCollection<User> {
     userId: string,
     tenantId: string,
   ): Promise<Profile> {
+    this.assertPersonActor(userId, tenantId);
+    const profile = await this.loadOwnedPersonForTenant(userId, tenantId, true);
+    if (!profile) throw new Error('Owned Person identity is unavailable');
+    return profile;
+  }
+
+  /**
+   * Read the current actor's own Person in this tenant by account binding.
+   * A local account may have no email. Email never proves ownership here.
+   * This does not verify a mailbox or resolve a global or preserved Person.
+   */
+  async requireTenantOwnedPerson(
+    userId: string,
+    tenantId: string,
+  ): Promise<Profile> {
+    this.assertPersonActor(userId, tenantId);
+    const unavailable = () =>
+      new CanonicalPersonProfileError(
+        'email_mismatch',
+        'Owned Person identity is unavailable',
+      );
+    if (!(await this.hasActivePersonMembership(userId, tenantId, true)))
+      throw unavailable();
+
+    const db = this.options.db as DatabaseInterface;
+    const user = await this.get({ id: userId }, { cache: false });
+    if (user?.status !== UserStatus.ACTIVE || !user.profileId)
+      throw unavailable();
+    const owners = await this.list({
+      where: { profileId: user.profileId },
+      limit: 2,
+    });
+    if (owners.length !== 1 || owners[0].id !== userId) throw unavailable();
+
+    if (isPostgresDatabase(db))
+      await db.query(
+        'SELECT id FROM profiles WHERE id = ? AND tenant_id = ? FOR UPDATE',
+        user.profileId,
+        tenantId,
+      );
+    const person = await db.get('profiles', {
+      id: user.profileId,
+      tenant_id: tenantId,
+      _meta_type: '@happyvertical/smrt-profiles:Person',
+    });
+    if (!person) throw unavailable();
+    const profile = await (await ProfileCollection.create({ db })).get(
+      { id: user.profileId, tenantId },
+      { cache: false },
+    );
+    if (
+      profile?.id !== user.profileId ||
+      profile.tenantId !== tenantId ||
+      (await profile.getTypeSlug()) !== 'person' ||
+      (profile.email ?? '').trim().toLowerCase() !==
+        user.email.trim().toLowerCase()
+    )
+      throw unavailable();
+    return profile;
+  }
+
+  private assertPersonActor(userId: string, tenantId: string): void {
     const context = getCurrentTenant();
     if (
       !userId ||
@@ -298,9 +360,6 @@ export class UserCollection extends SmrtCollection<User> {
       context.superAdminBypass
     )
       throw new Error('Owned Person identity is unavailable');
-    const profile = await this.loadOwnedPersonForTenant(userId, tenantId, true);
-    if (!profile) throw new Error('Owned Person identity is unavailable');
-    return profile;
   }
 
   /**
@@ -339,6 +398,20 @@ export class UserCollection extends SmrtCollection<User> {
     tenantId: string,
     lock: boolean,
   ): Promise<Profile | null> {
+    if (!(await this.hasActivePersonMembership(userId, tenantId, lock)))
+      return null;
+    return requireExistingOwnedPerson(
+      this.options.db as DatabaseInterface,
+      userId,
+      lock,
+    );
+  }
+
+  private async hasActivePersonMembership(
+    userId: string,
+    tenantId: string,
+    lock: boolean,
+  ): Promise<boolean> {
     const db = this.options.db as DatabaseInterface;
     if (lock && isPostgresDatabase(db)) {
       await db.query('SELECT id FROM users WHERE id = ? FOR UPDATE', userId);
@@ -355,9 +428,9 @@ export class UserCollection extends SmrtCollection<User> {
       { id: tenantId },
       { cache: false },
     );
-    if (!membership?.isActive() || tenant?.status !== TenantStatus.ACTIVE)
-      return null;
-    return requireExistingOwnedPerson(db, userId, lock);
+    return Boolean(
+      membership?.isActive() && tenant?.status === TenantStatus.ACTIVE,
+    );
   }
 
   /**

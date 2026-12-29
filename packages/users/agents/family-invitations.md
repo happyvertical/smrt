@@ -17,6 +17,12 @@ validates the same preserved owned Person. System/bypass/different actors fail.
 Consumers must use their transaction executor and treat returned profile data as
 private identity data, never a cross-family directory.
 
+`UserCollection.requireTenantOwnedPerson(userId, tenantId)` is the separate
+exact-tenant read for local accounts. It checks the same actor and membership
+boundary and only the current tenant's unique bound Person, including a desktop
+owner with no email. Never use this method for email identity, invitation
+acceptance or OIDC.
+
 Each `issue` rotates a random generation in canonical membership context memory
 (`smrt/tenant-invitation`, `generation`) and signs it into grant bindings, so a
 resend invalidates every earlier grant and its mailbox proofs. `revoke` affects
