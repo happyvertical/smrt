@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -73,6 +74,42 @@ describe('runBundle layout', () => {
     expect(result.warnings).not.toEqual(
       expect.arrayContaining([expect.stringContaining('NOT verified')]),
     );
+  });
+
+  posixOnly('executable package resources', () => {
+    it.each([
+      ['aarch64-apple-darwin', machoThin({ cpu: 'arm64', filetype: 2 })],
+      [
+        'x86_64-unknown-linux-gnu',
+        elf({ interp: '/lib64/ld-linux-x86-64.so.2' }),
+      ],
+    ] as const)('binds only executable package programs to the resource digests for %s', async (target, helper) => {
+      const item = fixture();
+      const seams = item.seams();
+      const script = '#!/usr/bin/perl\nprint 1;\n';
+      await runBundle(await item.plan({ target }), {
+        ...seams,
+        async runPnpm(request) {
+          const result = await seams.runPnpm(request);
+          const dir = join(request.cwd, 'node_modules/a/bin');
+          mkdirSync(dir);
+          writeFileSync(join(dir, 'ffmpeg'), helper, { mode: 0o755 });
+          writeFileSync(join(dir, 'exiftool'), script, { mode: 0o755 });
+          writeFileSync(join(dir, 'template'), script, { mode: 0o644 });
+          chmodSync(join(request.cwd, 'node_modules/a/index.js'), 0o755);
+          return result;
+        },
+      });
+      const name = 'resources/package-executables.sha256';
+      const list = readFileSync(join(item.outDir, name), 'utf8');
+      expect(list).toBe(
+        `${sha256(script)}  resources/app/node_modules/a/bin/exiftool\n` +
+          `${sha256(helper)}  resources/app/node_modules/a/bin/ffmpeg\n`,
+      );
+      expect(
+        readFileSync(join(item.outDir, BUNDLE_FILES_FILENAME), 'utf8'),
+      ).toContain(`${sha256(list)}  ${name}\n`);
+    });
   });
 
   it('produces the documented layout', async () => {
@@ -345,6 +382,7 @@ describe('runBundle layout', () => {
       'binaries/smrt-start-node-x86_64-pc-windows-gnu.exe',
     );
     expect(files).not.toContain('resources/licenses/node-LICENSE');
+    expect(files).not.toContain('resources/package-executables.sha256');
   });
 
   it('prunes foreign prebuild directories for the target', async () => {

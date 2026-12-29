@@ -679,12 +679,18 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
+          # Artifact uploads reset file modes. Restore only verified helpers
+          # in the matching unsigned app, before importing any certificate.
+          set --
+          if [[ "$TARGET" == *-apple-darwin ]]; then
+            set -- --restore-macos-helpers "$UNSIGNED_DIR"
+          fi
           node "$WRAPPER_DIR/scripts/release-preflight.mjs" \
             --config "$WRAPPER_DIR/tauri.conf.json" \
             --bundle "$RUNNER_TEMP/desktop-bundle" \
             --target "$TARGET" \
             --node-pins packages/smrt-desktop/src/bundler/node-pins.ts \
-            --write-overlay "$OVERLAY_FILE"
+            --write-overlay "$OVERLAY_FILE" "$@"
           node -e '
             const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
             process.stdout.write("NODE_SIDECAR=" + o.bundle.externalBin[0].split("/").pop() + "\n");

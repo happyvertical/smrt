@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -112,6 +113,46 @@ describe('the Cargo version readers', () => {
 });
 
 describe('runBuild', () => {
+  const helper = 'resources/app/node_modules/tool/bin/helper';
+  const executableList = 'resources/package-executables.sha256';
+  const content = '#!/usr/bin/perl\n';
+  const digest = createHash('sha256').update(content).digest('hex');
+  it.each([
+    'aarch64-apple-darwin',
+    'x86_64-unknown-linux-gnu',
+  ] as const)('stages only the digest-listed package helper as executable for %s', async (target) => {
+    const fixture = createFixture({
+      target,
+      extraResources: {
+        [helper]: content,
+        [helper + '-data']: content,
+        [executableList]: `${digest}  ${helper}\n`,
+      },
+    });
+    await runBuild(plan({ target }), fixture.seams);
+    const mode = (file: string) =>
+      [...fixture.fs.modes].find(([path]) => path.endsWith('/' + file))?.[1];
+    expect(mode(helper)).toBe(0o755);
+    expect(mode(helper + '-data')).toBe(0o644);
+    expect(mode(executableList)).toBe(0o644);
+  });
+  it.each([
+    'bad',
+    `${digest}  resources/sidecar-manifest.json`,
+    `${digest}  ${helper}-missing`,
+    `${'0'.repeat(64)}  ${helper}`,
+    `${digest}  ${helper}\n${digest}  ${helper}`,
+  ])('refuses invalid package executable metadata (%#)', async (list) => {
+    const fixture = createFixture({
+      extraResources: {
+        [helper]: content,
+        [executableList]: list,
+      },
+    });
+    expect(await code(runBuild(plan(), fixture.seams))).toBe('bundle_invalid');
+    expect(fixture.fs.writes).toEqual([]);
+  });
+
   it('builds an unsigned installer through the pinned stages', async () => {
     const fixture = createFixture();
     const result = await runBuild(plan(), fixture.seams);

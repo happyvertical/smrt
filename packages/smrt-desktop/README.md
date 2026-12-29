@@ -359,6 +359,7 @@ in [#6359](https://github.com/happyvertical/smrt/pull/6359).
 <out>/
   binaries/<productId>-node-<triple>[.exe]   Tauri externalBin (tauri-build requires the triple suffix)
   resources/                                 Tauri resource root and the sidecar's working directory
+    package-executables.sha256               optional list of package programs and their SHA-256 digests (macOS and Linux)
     sidecar-manifest.json                    v1; executable "<productId>-node", args ["app/build/index.js"]
     app/package.json                         {name, version, private, type: "module"}
     app/build/**                             adapter-node output
@@ -371,6 +372,16 @@ in [#6359](https://github.com/happyvertical/smrt/pull/6359).
   bundle-files.sha256                        "<sha256>  <path>" for every file under binaries/ and resources/
   bundle-report.json                         provenance and verification record (not a resource)
 ```
+
+The bundler records executable files from the pruned production dependencies
+only if they are verified native programs or scripts with a shebang. It hashes
+this list as a resource in `bundle-files.sha256`. Both the unsigned builder and
+release staging restore mode `0755` only for matching package helpers and the
+Node sidecar. Other resources retain mode `0644`. Older bundles without this
+list keep their existing behavior and must be rebuilt to include helpers.
+When the unsigned macOS app passes through artifact storage, the signing job
+verifies each helper's bytes again in the app and restores its mode before
+importing the certificate. It never runs a helper.
 
 The three top-level files are written after `--measure`'s start, never before:
 the started app runs from the bundle and must not be able to change them. The

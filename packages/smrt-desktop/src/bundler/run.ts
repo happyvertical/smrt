@@ -138,6 +138,7 @@ import {
   type BundleReportV1,
   type FileDigest,
   formatFileList,
+  PACKAGE_EXECUTABLES,
   type ReportNative,
   type ReportWorkerBundle,
   serializeBundleReport,
@@ -1051,7 +1052,8 @@ export async function runBundle(
     let removedFiles = 0;
     let removedBytes = 0;
     const foreignNativeDirs = new Set<string>();
-    await stage('prune_copy', async () => {
+    const scripts = new Set<string>();
+    const executableCandidates = await stage('prune_copy', async () => {
       // Which files do reached modules refer to? Follow the module graph over
       // the UNPRUNED install tree first, so the file rules below can never
       // delete a file the sidecar loads (a relative import's target, a
@@ -1236,6 +1238,25 @@ export async function runBundle(
         root: installModules,
         destRoot: modulesDest,
         createRoot: true,
+        // An executable package script must have an interpreter. Inspect
+        // exactly the bytes being hashed, including across short reads.
+        inspect(entry) {
+          if (spec.nodePlatform === 'win32' || !(entry.mode & 0o111)) return;
+          let prefix = '';
+          return {
+            push(chunk) {
+              if (prefix.length < 2) {
+                prefix += String.fromCharCode(
+                  ...chunk.subarray(0, 2 - prefix.length),
+                );
+              }
+            },
+            finish() {
+              if (prefix === '#!')
+                scripts.add(`resources/app/node_modules/${entry.rel}`);
+            },
+          };
+        },
         fs,
         platform,
         filter: (entry) =>
@@ -1262,7 +1283,6 @@ export async function runBundle(
           }
         },
       });
-      void copy;
 
       // The build-step audit, on what SURVIVED pruning: a candidate whose
       // only addon was for another platform (dropped as foreign above) ships
@@ -1286,6 +1306,16 @@ export async function runBundle(
       if (needBuild.length > 0) {
         throw new BundleError('build_step_required', { subjects: needBuild });
       }
+      // Keep only the executable bits of the locked, pruned package copy.
+      // Artifact uploads do not preserve filesystem modes.
+      return spec.nodePlatform === 'win32'
+        ? []
+        : copy.copied
+            .filter((file) => file.mode === 0o755)
+            .map((file) => ({
+              path: `resources/app/node_modules/${file.rel}`,
+              sha256: file.sha256,
+            }));
     });
 
     // -- 6a. worker_bundle -------------------------------------------------
@@ -1724,6 +1754,24 @@ export async function runBundle(
     });
     let fileListText = '';
     await stage('manifests', async () => {
+      // Include the helper list itself in bundle-files.sha256. Only
+      // verified native programs (including ELF PIEs) and scripts qualify.
+      const programs = new Set(
+        nativeSummary.natives
+          .filter((item) => item.kind !== 'library')
+          .map((item) => item.path),
+      );
+      const helpers = executableCandidates.filter(
+        ({ path }) => scripts.has(path) || programs.has(path),
+      );
+      if (helpers.length > 0) {
+        await writeNewFile(
+          at(resourcesDir, PACKAGE_EXECUTABLES),
+          formatFileList(helpers),
+          0o644,
+          { fs, platform },
+        );
+      }
       const sidecarPath = at(resourcesDir, 'sidecar-manifest.json');
       try {
         await writeNewFile(
