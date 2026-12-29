@@ -11,14 +11,14 @@ import {
 } from '@happyvertical/smrt-cli/local-services';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { getShellDb } from './host.ts';
+import { getShellDb, isLocalInstallationOwner } from './host.ts';
 
 export type { PhoneSessions } from '@happyvertical/smrt-cli/local-services';
 
 /** Sessions of the paired phones of the shell database. */
 export const createPhoneSessions = (
   database: () => Promise<DatabaseInterface> = getShellDb,
-): PhoneSessions => createSessions(database);
+): PhoneSessions => createSessions(database, isLocalInstallationOwner);
 
 export { isPhoneRequest };
 

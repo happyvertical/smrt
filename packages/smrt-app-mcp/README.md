@@ -78,6 +78,17 @@ export const POST = mountMcpAppRoute({
   Migration: an app that kept `requiredScopes` equal to all advertised scopes
   now sees every tool 404 for narrowed tokens (it was 403 `insufficient_scope`);
   switch to `requiredScopes: []` plus a complete `toolScopes` map.
+- **Model permission** — a generated tool also needs, in the principal's
+  `scopes`, the permission its generated route needs: `<collection>.read` for
+  list, get and a read-only custom tool; `<collection>.create`, `.update` or
+  `.delete` for those; and `<collection>.<methodName>` (or the action's
+  `operationPermissions` alias) for any other custom tool, called directly or
+  started as a durable task. `requiredScopes` and `toolScopes` only narrow
+  this. An app that listed its own scope names there must also grant tokens and
+  roles the model's slugs, and for hosted OAuth advertise them in
+  `SMRT_MCP_SCOPES`; using the slugs in `toolScopes` hides a tool from a caller
+  who could not run it. A caller without scopes reaches only what a model
+  declares `api: { public: true }` or, for reads, `public: 'read'`.
 - **Effects** — `effects` (also on `createMcpAppServer`) limits the catalog to
   tools whose effect is listed: `'read'`, `'write'`, `'destructive'`, the
   WebMCP vocabulary. `mcpToolEffect` classifies with the existing read-only
@@ -90,7 +101,12 @@ export const POST = mountMcpAppRoute({
   re-apply the allow-list and `effects` filter to the task's originating
   action, the generated tool for the class (simple or qualified name) and
   method its job persists; a task whose action is excluded, or maps to no
-  allow-listed generated tool, is answered exactly like an unknown task.
+  allow-listed generated tool, is answered exactly like an unknown task. So is
+  one whose action the principal could not start now: its scopes must hold the
+  action's model permission (`<collection>.<method>`, its `operationPermissions`
+  alias, or `<collection>.read` for a read-effect action), and the subtype's own
+  for a subtype's row. This covers a task an application workflow created, so
+  grant a workflow's callers that permission.
   `toolPolicy` is not re-applied to lifecycle calls: a task created by an
   application workflow does not record which workflow created it, and such
   workflows often front a policy-hidden generated task tool. Owner and tenant
@@ -317,7 +333,8 @@ Scoped credentials for external agents need no app-local policy parsing:
 createDefaultMcpAppServer({
   models, requiredScopes: [], principalKinds: ['agent', 'owner'],
   // glob pattern -> scopes the principal must hold (all of them)
-  toolScopes: { 'crm_*': ['crm.read'], mail_send: ['mail.send'] },
+  // use the model's permission slugs for generated tools
+  toolScopes: { contact_list: ['contacts.read'], contact_update: ['contacts.update'], mail_send: ['mail.send'] },
   // refuse unless arguments.confirm === true (also: workflowTool.requiresConfirm)
   confirmTools: ['*_send', '*_publish', '*_pay', '*_delete'],
   auditSink: createSmrtMcpAuditStore({ smrtOptions }), // from '@happyvertical/smrt-app-mcp/audit-store'
@@ -449,7 +466,9 @@ endpoint. It serves `server/discover`, `tools/list`, and `tools/call` with the S
 `io.modelcontextprotocol/tasks` extension only when an allowed object enables
 MCP tasks (`mcp: { tasks: [...] }`); task-aware clients can then call
 `tasks/get`, `tasks/update`, and `tasks/cancel`. Application deployments must
-run a `TaskRunner` for the `mcp-tasks` queue. Task lifecycle operations require
+run a `TaskRunner` for the `mcp-tasks` queue. Mark every task action
+`@backgroundEligible()` (from `@happyvertical/smrt-jobs`); an unmarked action is
+not offered as a task, runs as an ordinary call, and is named in the server log. Task lifecycle operations require
 a stable authenticated principal id; include its `tenantId` in the principal
 when the application uses tenant-scoped objects. Tool discovery is deterministically
 ordered by name. Stock MCP clients send the required

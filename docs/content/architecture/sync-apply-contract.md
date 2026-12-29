@@ -97,7 +97,9 @@ HTTP 200
 - `updatedAt` is the server row's `updated_at` **after** processing. It is
   present on applied creates/updates and on conflicts (so the client can
   rebase), and absent on deletes and rejections. Clients should persist it as
-  the new `baseUpdatedAt` for future edits of that row.
+  the new `baseUpdatedAt` for future edits of that row. It is also absent for
+  a caller who may not read the row (see
+  [Callers who may write but not read](#callers-who-may-write-but-not-read)).
 
 ### Status and reason reference
 
@@ -112,9 +114,9 @@ HTTP 200
 | `rejected` | `unknown_object` | No model matches the `object` segment. |
 | `rejected` | `op_not_allowed` | The model's API config does not expose this op. |
 | `rejected` | `auth_required` | No authenticated principal (and the model is not `public: true`), or the auth middleware answered 401. Also an anonymous write to a tenant-scoped model with no tenant. |
-| `rejected` | `forbidden` | The auth middleware refused with a non-401 status, or (generated SvelteKit route) the principal lacks the `<collection>.<op>` permission. Also a signed-in caller with no tenant writing a tenant-scoped model, a tenant that does not match the active context, or an incomplete principal for an `api.principalContext` model. |
+| `rejected` | `forbidden` | The auth middleware refused with a non-401 status, or (generated SvelteKit route) the principal lacks the `<collection>.<op>` permission. Also a signed-in caller with no tenant writing a tenant-scoped model, a tenant that does not match the active context, or an incomplete principal for an `api.principalContext` model. Also a create or update that would create a linked record (`writeThrough`) of a model the caller may not create. |
 | `rejected` | `not_found` | Update target does not exist — or is not visible in the caller's tenant. |
-| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, or a row of an STI subtype the route does not serve), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. |
+| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, a row of an STI subtype the route does not serve, or a row the caller may write but not read, their own included), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. Also a create or update that would change a stored linked record (`writeThrough`) the caller may not update. |
 | `rejected` | `write_failed` | Unexpected error applying this item; the batch continued. Safe to retry. |
 | `rejected` | `rate_limited` | The host throttled this item (runtime REST: an `APIConfig.onRequest` answer of 429 for the item, before any of it was applied); the batch continued. Safe to retry later. A per-item `Retry-After` is not carried. |
 
@@ -139,8 +141,10 @@ double-apply effects. This is by construction, not by ledger:
    create can never adopt or rewrite a different row whose natural key
    happens to collide — it rejects with `id_conflict` instead. A re-delivered
    create finds its own row by id and reports `applied` as a no-op.
-2. **No-op detection.** Before writing, each create/update is compared with
-   the current row; if the row already reflects every payload field, nothing
+2. **No-op detection.** Before writing, each create/update whose fields the
+   caller may all read (see
+   [Payloads with a field the caller may not read](#payloads-with-a-field-the-caller-may-not-read))
+   is compared with the current row; if the row already reflects every payload field, nothing
    is written and the item reports `applied` with the row's existing
    `updatedAt`. Replays therefore cause **zero write amplification**: no
    `updated_at` churn, no phantom change-feed entries, no cache invalidation.
@@ -175,6 +179,52 @@ Guarantees, precisely:
   them as "the row exists". Before this contract, such a replay could answer `applied` or
   `create_conflict`.
 
+### Callers who may write but not read
+
+A result never tells a caller something about a row they may not read. Reading
+it takes `<collection>.read` of the segment's model and, for an STI subtype's
+row, the subtype's own. Without it:
+
+- a create whose id names an existing row is `id_conflict`, whether or not the
+  payload matches the row. That includes a replay of the caller's own create,
+  so a client that loses a response cannot tell its row was written;
+- an update is not compared with the row: a replay writes again (one more
+  `updated_at` change), and a stale one is `stale_write` even when its values
+  are already stored;
+- no result carries `updatedAt`.
+
+Database state is still safe to replay. Grant a role that syncs `.read` as well
+as its writes to get the replay guarantees above. A custom host opts in with
+`SyncApplyTarget.mayRead`; both built-in hosts supply it.
+
+### Payloads with a field the caller may not read
+
+A caller may write a field their own responses leave out: one that is
+`sensitive`, or has a `readPermission` they do not hold. A payload naming such a
+field is never compared with the row, since the answer would confirm its value.
+A replay is then answered like any other write to an existing row, whatever the
+payload holds:
+
+- a create whose id names an existing row is `conflict`/`create_conflict`;
+- an update with a `baseUpdatedAt` older than the row is
+  `conflict`/`stale_write`. That includes a replay of the caller's own update,
+  because the first delivery moved `updated_at`;
+- an update without `baseUpdatedAt` writes the same values again (one more
+  `updated_at` change).
+
+No replay loses the first write. A client handles these as any conflict: the
+row exists, refetch it. A custom host passes the caller's permissions as
+`SyncApplyTarget.read`; both built-in hosts do. Without it no permission is
+held, so a field with a `readPermission` counts as unreadable.
+
+### Linked records
+
+An item that writes a linked record (`writeThrough`) needs what a request on the
+linked model needs: its `create` for a new record, its `update` for a stored one
+it matches or already links. A refused item writes nothing. A custom host decides
+with `SyncApplyTarget.mayReplaceRow` for a create and with `writeForRequest()`
+inside `mutate` for an update; both built-in hosts do.
+
 ## Conflict policy v1 (server-authoritative LWW)
 
 Detection uses the **updated-at guard**: an `update`/`delete` carrying
@@ -190,7 +240,7 @@ The guard fires only when the mutation would actually change server state —
 two idempotency rules deliberately take precedence over "stale ⇒ conflict":
 
 - **No-op detection runs first.** A stale update whose payload already
-  matches the row is a replay of a write that already landed (typically this
+  matches the row, and names only fields the caller may read, is a replay of a write that already landed (typically this
   very item, delivered earlier with the response lost) and reports `applied`.
   Clients must not assume a stale `baseUpdatedAt` unconditionally yields
   `conflict`.
@@ -240,6 +290,10 @@ Every sync op is a mutation, so the fail-closed #1540 posture applies:
   `tenantScoped: { allowSuperAdminBypass: true }`. A missing snapshot or
   permission, or an item payload naming another tenant than the caller's,
   rejects that item with `forbidden`.
+- **Subtype rows**: an update or delete of an STI subtype's row through its
+  base's segment also needs the subtype's own `<collection>.<op>` permission,
+  on both hosts (`admitSyncRow`). A row whose model cannot be resolved is
+  refused.
 
 ## Tenant isolation
 

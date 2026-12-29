@@ -12,10 +12,9 @@ import {
 } from './definition.ts';
 
 /**
- * The collection segment of a model's slugs: core's `operationPermissionOf`
- * reads a runtime model's registered collection, which is its table (a
- * subclass of a shipped model takes its parent's, which `tableFor` resolves).
- * `principal.test.ts` asserts this against core's own function.
+ * The collection segment of a model's slugs in the app: its table (a shipped
+ * model's own, which `tableFor` resolves). Core reads the registered collection
+ * instead, which a package may name otherwise: see {@link coreSlugs}.
  */
 export const collectionOf = (model: string, md: ModelDef) =>
   tableFor(model, md);
@@ -31,6 +30,34 @@ export function appPermissionSlugs(def: AppDefinition): string[] {
     for (const a of [...CRUD_ACTIONS, ...Object.keys(md.methods ?? {})])
       out.push(`${collectionOf(m, md)}.${a}`);
   return out;
+}
+
+/**
+ * What `slugs` amount to in core's own checks. Two things differ there:
+ *
+ * - The app's vocabulary splits a read into `.list` and `.get`, which
+ *   `authorize.ts` requires of the operation itself; either one makes the model
+ *   readable to core (a member row, a linked label), as it does for a reference
+ *   (`limitedCaller` in `app-runtime.ts`).
+ * - Core names a package's model by the package's collection (`stocklevels`),
+ *   the app by its table (`inventory_stock_levels`). `coreSlug` is core's own
+ *   answer for a model.
+ */
+export function coreSlugs(
+  def: AppDefinition,
+  slugs: readonly string[],
+  coreSlug: (model: string, action: string) => string,
+): string[] {
+  const held = new Set(slugs);
+  return Object.entries(def.models).flatMap(([m, md]) => {
+    const collection = collectionOf(m, md);
+    const actions = [...CRUD_ACTIONS, ...Object.keys(md.methods ?? {})].filter(
+      (action) => held.has(`${collection}.${action}`),
+    );
+    if (actions.includes('list') || actions.includes('get'))
+      actions.push('read');
+    return actions.map((action) => coreSlug(m, action));
+  });
 }
 
 /** The model and action a generated tool name stands for. */

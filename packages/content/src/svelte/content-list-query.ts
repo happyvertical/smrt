@@ -94,7 +94,9 @@ export type ContentListQueryFilterOperator =
   | 'lte'
   | 'in'
   | 'notIn'
-  | 'like';
+  | 'like'
+  | 'startsWith'
+  | 'endsWith';
 
 export type ContentListQueryFilter =
   | {
@@ -287,7 +289,7 @@ export const CONTENT_LIST_QUERY_MAX_OFFSET = 1_000_000;
  * - `MAX_DATA_QUERY_IN_VALUES` — entries in one `in`/`notIn` list.
  * - `MAX_DATA_QUERY_FILTERS` — total filter nodes, counting every `all`/`any`
  *   container as a node exactly the way `normalizeFilter` does.
- * - the scalar cap — characters in any one filter value, wildcards included.
+ * - the scalar cap — characters in any one filter value.
  */
 export const CONTENT_LIST_QUERY_MAX_IN_VALUES = 100;
 export const CONTENT_LIST_QUERY_MAX_FILTER_NODES = 50;
@@ -325,7 +327,19 @@ const SERVER_OPERATORS: Record<
   ContentListQueryFieldType,
   readonly ContentListQueryFilterOperator[]
 > = {
-  string: ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'notIn', 'like'],
+  string: [
+    'eq',
+    'ne',
+    'gt',
+    'gte',
+    'lt',
+    'lte',
+    'in',
+    'notIn',
+    'like',
+    'startsWith',
+    'endsWith',
+  ],
   number: ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'notIn'],
   datetime: ['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'notIn'],
   boolean: ['eq', 'ne', 'in', 'notIn'],
@@ -335,8 +349,8 @@ const SERVER_OPERATORS: Record<
 /**
  * How a `DataTable` operator is expressed over the wire.
  *
- * `pattern` marks the three operators that become a `like` with wildcards the
- * client adds itself — the server does not add them.
+ * The text operators carry the text as typed: the server matches it literally,
+ * anywhere for `like` and anchored for `startsWith`/`endsWith`.
  *
  * `nullValue` marks the two null predicates. `eq`/`ne` are null-aware end to
  * end: the protocol's scalar type admits `null`, the request normalizer rejects
@@ -353,16 +367,16 @@ const OPERATOR_MAP: Partial<
     DataTableFilterOperator,
     {
       operator: ContentListQueryFilterOperator;
-      pattern?: 'contains' | 'prefix' | 'suffix';
+      text?: true;
       nullValue?: true;
     }
   >
 > = {
   equals: { operator: 'eq' },
   notEquals: { operator: 'ne' },
-  contains: { operator: 'like', pattern: 'contains' },
-  startsWith: { operator: 'like', pattern: 'prefix' },
-  endsWith: { operator: 'like', pattern: 'suffix' },
+  contains: { operator: 'like', text: true },
+  startsWith: { operator: 'startsWith', text: true },
+  endsWith: { operator: 'endsWith', text: true },
   in: { operator: 'in' },
   notIn: { operator: 'notIn' },
   gt: { operator: 'gt' },
@@ -473,100 +487,21 @@ function defaultRequestId(): string {
   return `content-list-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * Escapes the SQL `LIKE` metacharacters in a user-supplied value.
- *
- * Search and the three pattern operators build their own wildcards, so a `%` or
- * `_` the operator typed must be matched literally. The escape character is a
- * backslash, which PostgreSQL and DuckDB honour by default for `LIKE`.
- *
- * KNOWN GAP: SQLite has no default `LIKE` escape character and the collection
- * query builder emits no `ESCAPE` clause, so on SQLite an escaped `%` matches
- * the two literal characters rather than a literal `%`. That fails closed (an
- * empty result) instead of open (every row), which is the safer of the two; a
- * portable fix needs an `ESCAPE` clause at the collection/SQL boundary.
- */
-const LIKE_METACHARACTER = /[\\%_]/;
-
-export function escapeContentListQueryLikeValue(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-/**
- * Trims a value so that escaping it and adding wildcards still fits the
- * protocol's scalar cap.
- *
- * Escaping can double a string's length, so a 4096-character search would
- * otherwise become an 8194-character `like` value and 400 the whole request.
- *
- * The unit of measure is the one the server uses. `dataQueryScalar` in
- * `@happyvertical/smrt-core` tests `value.length`, which counts UTF-16 code
- * units — so an astral character (an emoji, most CJK extension blocks) costs
- * TWO. Iteration is still by code point so a surrogate pair is never cut in
- * half, but the *cost* of each code point is its `.length`, not one. Charging
- * one per code point made a search of 4093 ASCII characters plus one emoji
- * measure 4094 here and 4097 at the server: a hard 400 and a whole-list error
- * panel, which is exactly what this bound exists to prevent.
- */
-function boundLikeSource(
+/** Cuts a plain scalar string to the protocol cap without splitting a pair. */
+function boundScalarText(
   text: string,
-  budget: number,
   keep: 'leading' | 'trailing' = 'leading',
 ): { text: string; truncated: boolean } {
-  // A shortened pattern is only acceptable because it matches a SUPERSET of
-  // what was asked for, and which end survives is what decides that. A prefix
-  // pattern (`abc%`) and a contains pattern (`%abc%`) keep their leading
-  // characters: anything starting with (or containing) `abcdef` also starts
-  // with (or contains) `abc`. A SUFFIX pattern (`%abc`) is the mirror image —
-  // keeping the leading characters names a different ending entirely, so the
-  // row the operator asked for stops matching while unrelated rows start.
-  // Keeping the trailing characters restores the superset property.
-  const source = keep === 'trailing' ? [...text].reverse() : [...text];
-  const kept: string[] = [];
-  let used = 0;
-  let truncated = false;
-  for (const character of source) {
-    // `character.length` is 1 for a BMP code point and 2 for a surrogate pair;
-    // an escaped metacharacter (always BMP) adds its backslash.
-    const cost =
-      character.length + (LIKE_METACHARACTER.test(character) ? 1 : 0);
-    if (used + cost > budget) {
-      truncated = true;
-      break;
-    }
-    kept.push(character);
-    used += cost;
-  }
-  return {
-    text: (keep === 'trailing' ? kept.reverse() : kept).join(''),
-    truncated,
-  };
-}
-
-function likeValue(
-  value: string,
-  pattern: 'contains' | 'prefix' | 'suffix',
-): { value: string; truncated: boolean } {
-  // Two wildcard characters is the worst case (`contains`).
-  const bounded = boundLikeSource(
-    value,
-    CONTENT_LIST_QUERY_MAX_VALUE_LENGTH - 2,
-    pattern === 'suffix' ? 'trailing' : 'leading',
-  );
-  const escaped = escapeContentListQueryLikeValue(bounded.text);
-  const wrapped =
-    pattern === 'prefix'
-      ? `${escaped}%`
-      : pattern === 'suffix'
-        ? `%${escaped}`
-        : `%${escaped}%`;
-  return { value: wrapped, truncated: bounded.truncated };
-}
-
-/** Cuts a plain scalar string to the protocol cap without splitting a pair. */
-function boundScalarText(text: string): { text: string; truncated: boolean } {
   if (text.length <= CONTENT_LIST_QUERY_MAX_VALUE_LENGTH) {
     return { text, truncated: false };
+  }
+  if (keep === 'trailing') {
+    const cut = text.slice(-CONTENT_LIST_QUERY_MAX_VALUE_LENGTH);
+    const first = cut.charCodeAt(0);
+    return {
+      text: first >= 0xdc00 && first <= 0xdfff ? cut.slice(1) : cut,
+      truncated: true,
+    };
   }
   const cut = text.slice(0, CONTENT_LIST_QUERY_MAX_VALUE_LENGTH);
   const last = cut.charCodeAt(cut.length - 1);
@@ -880,7 +815,7 @@ function translateFilter(
     };
   }
 
-  if (mapping.pattern) {
+  if (mapping.text) {
     const text = scalarText(filter.value);
     if (text === null) {
       dropped.push({
@@ -891,9 +826,12 @@ function translateFilter(
       });
       return null;
     }
-    const pattern = likeValue(text, mapping.pattern);
-    if (pattern.truncated) {
-      // A shortened `like` pattern matches a SUPERSET of what was asked for.
+    const bounded = boundScalarText(
+      text,
+      mapping.operator === 'endsWith' ? 'trailing' : 'leading',
+    );
+    if (bounded.truncated) {
+      // Shortened text matches a SUPERSET of the ask.
       dropped.push({
         scope: 'filter',
         reason: 'filter-widened',
@@ -904,8 +842,8 @@ function translateFilter(
     return {
       kind: 'condition',
       field: field.field,
-      operator: 'like',
-      value: pattern.value,
+      operator: mapping.operator,
+      value: bounded.text,
     };
   }
 
@@ -948,7 +886,7 @@ function translateFilter(
  *
  * The protocol has no search primitive — only `filter` — so search is modelled
  * explicitly, over exactly the fields the adapter marks searchable, with the
- * wildcards added (and the operator's own metacharacters escaped) here.
+ * text sent as typed for the server to match literally.
  */
 function translateSearch(
   search: string,
@@ -957,8 +895,8 @@ function translateSearch(
 ): ContentListQueryFilter | null {
   const trimmed = search.trim();
   if (!trimmed || searchFields.length === 0) return null;
-  const pattern = likeValue(trimmed, 'contains');
-  if (pattern.truncated) {
+  const bounded = boundScalarText(trimmed);
+  if (bounded.truncated) {
     // The URL layer stores a search verbatim, so an over-long `?q=` would
     // otherwise 400 the whole list instead of searching a shorter term.
     dropped.push({
@@ -971,7 +909,7 @@ function translateSearch(
     kind: 'condition',
     field,
     operator: 'like',
-    value: pattern.value,
+    value: bounded.text,
   }));
   return filters.length === 1 ? filters[0] : { kind: 'any', filters };
 }
@@ -1141,6 +1079,8 @@ function invertedBranchOperator(
     case 'notIn':
       return 'in';
     case 'like':
+    case 'startsWith':
+    case 'endsWith':
       return null;
   }
 }

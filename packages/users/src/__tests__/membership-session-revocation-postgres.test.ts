@@ -51,8 +51,11 @@ describePostgres('membership loss and session writes on PostgreSQL', () => {
       await roles.create({ id: roleId, name: roleId });
       await memberships.create({ id: membershipId, userId, tenantId, roleId });
       await memberships.create({ userId, tenantId: otherTenantId, roleId });
-      const other = await service.createSession(userId, otherTenantId);
-      const original = await service.createSession(userId);
+      const { sessionId: other } = await service.createSession(
+        userId,
+        otherTenantId,
+      );
+      const { sessionId: original } = await service.createSession(userId);
       let issued: string | null = null;
       let refused = false;
       const issue = async (service: SessionService) => {
@@ -62,7 +65,7 @@ describePostgres('membership loss and session writes on PostgreSQL', () => {
           refused = !result.switched;
         } else {
           try {
-            issued = await service.createSession(userId, tenantId);
+            issued = (await service.createSession(userId, tenantId)).sessionId;
           } catch (error) {
             if (
               !(error instanceof Error) ||
@@ -126,7 +129,7 @@ describePostgres('membership loss and session writes on PostgreSQL', () => {
       } else {
         expect(refused).toBe(true);
         expect(issued).toBeNull();
-        expect(await service.loadSessionContext(original)).not.toBeNull();
+        expect(await service.loadSessionContextById(original)).not.toBeNull();
       }
       const row = await memberships.get(membershipId, { cache: false });
       if (row) {
@@ -139,11 +142,12 @@ describePostgres('membership loss and session writes on PostgreSQL', () => {
           tenantId,
           roleId,
         });
-      if (issued) expect(await service.loadSessionContext(issued)).toBeNull();
-      expect(await service.loadSessionContext(other)).not.toBeNull();
+      if (issued)
+        expect(await service.loadSessionContextById(issued)).toBeNull();
+      expect(await service.loadSessionContextById(other)).not.toBeNull();
       expect(
-        await service.loadSessionContext(
-          await service.createSession(userId, tenantId),
+        await service.loadSessionContextById(
+          (await service.createSession(userId, tenantId)).sessionId,
         ),
       ).not.toBeNull();
     } finally {

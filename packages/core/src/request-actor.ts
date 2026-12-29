@@ -32,6 +32,8 @@ import {
 } from './create-target';
 import { resolveDispatchTenantId } from './dispatch/tenant-resolver.js';
 import { readActionReceivesTenantScope } from './generators/custom-action';
+import { modelRoutePolicy } from './generators/request-principal';
+import { authorize } from './generators/route-authz';
 import { readonlySetOf } from './readonly-collections';
 import { ObjectRegistry } from './registry';
 import {
@@ -394,6 +396,12 @@ export interface RequestTenancyEntryInput {
    */
   tenantRequiredForReads?: boolean;
   /**
+   * With a settled `principal`: the permissions the transport enforces reads
+   * by, applied to each family member served through the base. Absent, the
+   * transport enforces none. With `locals`, the actor's own always apply.
+   */
+  readPermissions?: Iterable<string>;
+  /**
    * For a custom action: whether it may write, its scanned parameters, and
    * whether it acts on one row the route looks up under the read scope (an
    * item action), which counts as receiving the scope.
@@ -402,6 +410,11 @@ export interface RequestTenancyEntryInput {
     mutating: boolean;
     parameters?: readonly string[];
     itemScoped?: boolean;
+    /**
+     * The action declares that it only reads. It is still held to the tenancy
+     * of `mutating`; the declaration only makes it read family members.
+     */
+    readOnly?: boolean;
   };
 }
 
@@ -443,6 +456,12 @@ interface MemberCaller {
   signedIn: boolean;
   /** The caller carries a complete principal of its own. */
   completePrincipal: boolean;
+  /**
+   * The permissions a member that is not public is read by: it needs its own
+   * `<collection>.read`. `undefined` for a write (each row is authorized under
+   * its own model) and for a transport that enforces no permissions.
+   */
+  readPermissions: Iterable<string> | undefined;
 }
 
 /**
@@ -450,7 +469,8 @@ interface MemberCaller {
  * through the base, as it would be on its own route: switched on for the
  * request's tenant (the runtime exposure gate), its complete-principal
  * requirement met (`api.principalContext`), and readable by the caller (its
- * `api.public`, or a caller the transport signed in). The base's own gate
+ * `api.public`, or a signed-in caller holding its `<collection>.read`). The
+ * base's own gate
  * admitted the request; a member's access rules are its own.
  */
 function memberServedToCaller(
@@ -486,7 +506,18 @@ function memberServedToCaller(
   if (publicAccess === true || (publicAccess === 'read' && !mutating)) {
     return true;
   }
-  return caller.signedIn;
+  if (!caller.signedIn || !caller.readPermissions) return caller.signedIn;
+  return authorize({
+    principal: {
+      tenantId: actor.tenantId,
+      allowCrossTenant: false,
+      authenticated: true,
+      permissions: caller.readPermissions,
+      superAdminBypass: actor.bypass,
+    },
+    op: 'read',
+    ...modelRoutePolicy(key),
+  }).allow;
 }
 
 function servedMembers(
@@ -563,6 +594,14 @@ export function resolveTenancyForRequest(
     locals: input.locals,
     signedIn: principalSignedIn(input),
     completePrincipal: principalComplete(input),
+    // A create reads members too: its replay lookup answers about their rows.
+    readPermissions:
+      !mutating ||
+      input.operation === 'create' ||
+      input.action?.readOnly === true
+        ? (input.readPermissions ??
+          (input.principal ? undefined : (actor.permissions ?? [])))
+        : undefined,
   };
   const served = servedMembers(
     key,
@@ -651,6 +690,10 @@ export function runToolInRequestTenancy<T>(
      * outside them is not served through its base.
      */
     modelScope?: ReadonlySet<string>;
+    /** A custom tool that declares the effect `read`. */
+    readOnly?: boolean;
+    /** See {@link RequestTenancyEntryInput.readPermissions}. */
+    readPermissions?: Iterable<string>;
   },
   fn: () => Promise<T>,
 ): Promise<T> {
@@ -667,12 +710,18 @@ export function runToolInRequestTenancy<T>(
       principal: input.principal,
       tenantRequiredForReads: true,
       ...(input.modelScope ? { modelScope: input.modelScope } : {}),
+      ...(input.readPermissions
+        ? { readPermissions: input.readPermissions }
+        : {}),
       // A CRUD tool keeps its own operation (a point read is served the
       // members open for `get`, a list those open for `list`); any other
       // tool is a custom action that may write.
       ...(crud
         ? { operation: input.action as RequestTenancyOperation }
-        : { operation: 'action' as const, action: { mutating: true } }),
+        : {
+            operation: 'action' as const,
+            action: { mutating: true, readOnly: input.readOnly === true },
+          }),
     },
     () => fn(),
   );

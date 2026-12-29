@@ -12,4 +12,6 @@ export const M = defineMessages({
     'The change was refused.',
   'template_sveltekit.inference_settings_page.the_probe_failed':
     'The probe failed.',
+  'template_sveltekit.plugin_mode.main_workspace_only':
+    'This app’s connections are managed from the main workspace. Switch to it to see or change them.',
 });

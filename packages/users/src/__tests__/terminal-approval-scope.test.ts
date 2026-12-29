@@ -96,6 +96,9 @@ describe('scoped terminal approval (#5927)', () => {
     return { ...token, userCode: start.userCode };
   }
 
+  const rowId = async (token: string) =>
+    (await sessions.findIdByToken(token)) as string;
+
   const permissionsOf = async (token: string) =>
     (await service.loadBearerSession(token))?.permissions.sort();
 
@@ -105,7 +108,7 @@ describe('scoped terminal approval (#5927)', () => {
     expect(context?.permissions.sort()).toEqual([READ, WRITE]);
     expect(context?.permissionCeiling).toBeNull();
     expect(token.expiresIn).toBe(3600);
-    const row = await sessions.get(token.accessToken);
+    const row = await sessions.get(await rowId(token.accessToken));
     expect(row?.data).toEqual({ approvedBy: user.email, kind: 'terminal' });
   });
 
@@ -125,7 +128,7 @@ describe('scoped terminal approval (#5927)', () => {
     const decisions = await withSessionPermissionContext(
       {
         ...options,
-        sessionId: token.accessToken,
+        sessionToken: token.accessToken,
         sessionService,
         superAdminBypass: true,
       },
@@ -150,10 +153,10 @@ describe('scoped terminal approval (#5927)', () => {
     const token = await login({ permissionCeiling: [READ] });
     const sessionService = await SessionService.create(options);
     const switched = await sessionService.switchTenant(
-      token.accessToken,
+      await rowId(token.accessToken),
       tenantId,
     );
-    expect(await permissionsOf(switched.sessionId as string)).toEqual([READ]);
+    expect(await permissionsOf(switched.token as string)).toEqual([READ]);
   });
 
   it.each([
@@ -172,7 +175,7 @@ describe('scoped terminal approval (#5927)', () => {
         permissionCeiling: bad as unknown as string[],
       }),
     ).rejects.toThrow(TerminalAuthError);
-    expect(await sessions.findByUser(user.id)).toEqual([]);
+    expect(await sessions.findActiveIdsByUser(user.id)).toEqual([]);
     expect((await service.getRequestForUserCode(start.userCode))?.status).toBe(
       'pending',
     );
@@ -201,7 +204,7 @@ describe('scoped terminal approval (#5927)', () => {
         permissionCeiling: [READ],
       }),
     ).rejects.toThrow(TerminalAuthError);
-    expect(await sessions.findByUser(user.id)).toEqual([]);
+    expect(await sessions.findActiveIdsByUser(user.id)).toEqual([]);
   });
 
   it('does not rescope an approved request on re-approval', async () => {
@@ -217,11 +220,11 @@ describe('scoped terminal approval (#5927)', () => {
     const token = await service.exchangeDeviceCode(start.deviceCode);
     if (token.status !== 'approved') throw new Error(token.status);
     expect(await permissionsOf(token.accessToken)).toEqual([READ]);
-    expect(await sessions.findByUser(user.id)).toHaveLength(1);
+    expect(await sessions.findActiveIdsByUser(user.id)).toHaveLength(1);
   });
 
   it('bounds the new session by the approving session’s ceiling', async () => {
-    const approver = await sessions.createSession({
+    const { session: approver } = await sessions.createSession({
       userId: user.id,
       tenantId,
       data: { permissionCeiling: [READ] },
@@ -262,7 +265,7 @@ describe('scoped terminal approval (#5927)', () => {
           ...approver,
         } as unknown as ApproveCliAuthRequestInput),
       ).rejects.toThrow(TerminalAuthError);
-      expect(await sessions.findByUser(user.id)).toEqual([]);
+      expect(await sessions.findActiveIdsByUser(user.id)).toEqual([]);
       expect(
         (await service.getRequestForUserCode(start.userCode))?.status,
       ).toBe('pending');
@@ -272,14 +275,14 @@ describe('scoped terminal approval (#5927)', () => {
       'terminal',
       'mobile',
     ])('does not let a %s session approve past its own expiry', async (method) => {
-      const approver = await sessions.createSession({
+      const { session: approver } = await sessions.createSession({
         userId: user.id,
         tenantId,
         ttl: 90,
         authMethod: method,
       });
       const child = await login({ approverSessionId: approver.id as string });
-      const row = await sessions.get(child.accessToken);
+      const row = await sessions.get(await rowId(child.accessToken));
       expect(child.expiresIn).toBeLessThanOrEqual(90);
       expect(row?.getAbsoluteExpiry()?.getTime()).toBe(
         new Date(approver.expiresAt).getTime(),
@@ -287,7 +290,7 @@ describe('scoped terminal approval (#5927)', () => {
     });
 
     it('lets a browser sign-in approve a longer terminal session', async () => {
-      const approver = await sessions.createSession({
+      const { session: approver } = await sessions.createSession({
         userId: user.id,
         tenantId,
         ttl: 90,
@@ -298,12 +301,12 @@ describe('scoped terminal approval (#5927)', () => {
     });
 
     it('refuses a layered approver, live or orphaned', async () => {
-      const parent = await sessions.createSession({
+      const { session: parent } = await sessions.createSession({
         userId: user.id,
         tenantId,
         ttl: 90,
       });
-      const layered = await sessions.createSession({
+      const { session: layered } = await sessions.createSession({
         userId: user.id,
         tenantId,
         ttl: 7200,
@@ -318,9 +321,9 @@ describe('scoped terminal approval (#5927)', () => {
       await expect(login({ approverSessionId })).rejects.toThrow(
         TerminalAuthError,
       );
-      expect((await sessions.findByUser(user.id)).map((row) => row.id)).toEqual(
-        [approverSessionId],
-      );
+      expect(await sessions.findActiveIdsByUser(user.id)).toEqual([
+        approverSessionId,
+      ]);
     });
   });
 
@@ -346,11 +349,11 @@ describe('scoped terminal approval (#5927)', () => {
     await expect(login({ sessionTtlSeconds: value as number })).rejects.toThrow(
       TerminalAuthError,
     );
-    expect(await sessions.findByUser(user.id)).toEqual([]);
+    expect(await sessions.findActiveIdsByUser(user.id)).toEqual([]);
   });
 
   it('takes scope from the host resolver and the approver from locals', async () => {
-    const approver = await sessions.createSession({
+    const { session: approver } = await sessions.createSession({
       userId: user.id,
       tenantId,
       data: { permissionCeiling: [READ] },

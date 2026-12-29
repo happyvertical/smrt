@@ -1,7 +1,7 @@
 /**
  * SvelteKit switchSessionTenant tests
  *
- * Verifies the sveltekit helper rotates the session COOKIE to the new id on a
+ * Verifies the sveltekit helper rotates the session COOKIE to the new bearer on a
  * successful tenant switch (#1354 follow-up) and fail-closes for a non-member.
  */
 
@@ -90,12 +90,14 @@ describe('switchSessionTenant (sveltekit)', () => {
     return { user, tenant };
   }
 
-  it('rotates the session cookie to the new id on a successful switch', async () => {
+  it('rotates the session cookie to the new bearer on a successful switch', async () => {
     const { user, tenant } = await seedMember();
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session, token: oldToken } = await sessions.createSession({
+      userId: user.id!,
+    });
     const oldId = session.id!;
 
-    const cookies = createCookieJar({ sid: oldId });
+    const cookies = createCookieJar({ sid: oldToken });
     const event = {
       cookies,
       locals: {} as Record<string, unknown>,
@@ -107,9 +109,12 @@ describe('switchSessionTenant (sveltekit)', () => {
 
     expect(switched).toBe(true);
 
-    // The cookie now holds a DIFFERENT (rotated) id...
-    const newId = cookies.get('sid');
-    expect(newId).toBeDefined();
+    // The cookie now holds a DIFFERENT (rotated) bearer...
+    const newToken = cookies.get('sid');
+    expect(newToken).toBeDefined();
+    expect(newToken).not.toBe(oldToken);
+    const newId = await sessions.findIdByToken(newToken);
+    expect(newId).toBeTruthy();
     expect(newId).not.toBe(oldId);
 
     // ...set with preserved security flags...
@@ -135,10 +140,12 @@ describe('switchSessionTenant (sveltekit)', () => {
     const foreign = await tenants.create({ name: 'Foreign Org' });
     await foreign.save();
 
-    const session = await sessions.createSession({ userId: user.id! });
+    const { session, token: oldToken } = await sessions.createSession({
+      userId: user.id!,
+    });
     const oldId = session.id!;
 
-    const cookies = createCookieJar({ sid: oldId });
+    const cookies = createCookieJar({ sid: oldToken });
     const event = {
       cookies,
       locals: {} as Record<string, unknown>,
@@ -151,7 +158,7 @@ describe('switchSessionTenant (sveltekit)', () => {
     expect(switched).toBe(false);
     // Cookie unchanged, no rotation, original session intact.
     expect(cookies.setCalls).toHaveLength(0);
-    expect(cookies.get('sid')).toBe(oldId);
+    expect(cookies.get('sid')).toBe(oldToken);
     expect(await sessions.findValidSession(oldId)).not.toBeNull();
   });
 

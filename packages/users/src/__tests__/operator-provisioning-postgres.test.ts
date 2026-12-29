@@ -18,7 +18,7 @@ import { SessionService } from '../services/SessionService.js';
 
 const postgres = isPostgresAvailable() ? describe : describe.skip;
 const password = 'a durable operator password';
-const policy = { scrypt: { N: 1024 } };
+const policy = { pepper: 'test-pepper', scrypt: { N: 1024 } };
 const input = () => ({
   tenantId: randomUUID(),
   tenantName: 'Operator test',
@@ -107,7 +107,7 @@ postgres('trusted operator provisioning on PostgreSQL', () => {
         password,
         tenantId: owner.tenantId,
       });
-      const context = await sessions.loadSessionContext(signedIn.sessionId);
+      const context = await sessions.loadSessionContextById(signedIn.sessionId);
       expect(context?.user.id).toBe(owner.userId);
       expect(context?.tenantId).toBe(owner.tenantId);
       expect(context?.authMethod).toBe('password');
@@ -180,7 +180,7 @@ postgres('trusted operator provisioning on PostgreSQL', () => {
     });
     const sessions = await SessionService.create({ db });
     expect(
-      (await sessions.loadSessionContext(signedIn.sessionId))?.user.id,
+      (await sessions.loadSessionContextById(signedIn.sessionId))?.user.id,
     ).toBe(owner.userId);
   });
 

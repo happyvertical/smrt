@@ -97,7 +97,7 @@ describe('PasskeyCredentialService', () => {
       tenant?: string | null;
     } = {},
   ): Promise<SessionContext> => {
-    const sessionId = await sessionService.createSession(
+    const { sessionId } = await sessionService.createSession(
       userId,
       extra.tenant === null ? undefined : (extra.tenant ?? tenantId),
       {
@@ -113,7 +113,7 @@ describe('PasskeyCredentialService', () => {
         sessionId,
       );
     }
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     if (!context) throw new Error('no session');
     return { ...context, permissions: extra.permissions ?? [] };
   };
@@ -148,7 +148,7 @@ describe('PasskeyCredentialService', () => {
       assertion?: Parameters<SoftAuthenticator['assert']>[1];
       tenantId?: string | null | 'unique-active-membership';
       ipAddress?: string;
-      replaceSessionId?: string | null;
+      replaceSessionToken?: string | null;
       svc?: PasskeyCredentialService;
     } = {},
   ) => {
@@ -159,7 +159,7 @@ describe('PasskeyCredentialService', () => {
       response: authenticator.assert(begun.options, extra.assertion),
       tenantId: 'tenantId' in extra ? extra.tenantId : tenantId,
       ipAddress: extra.ipAddress ?? IP,
-      replaceSessionId: extra.replaceSessionId,
+      replaceSessionToken: extra.replaceSessionToken,
     });
   };
 
@@ -405,7 +405,9 @@ describe('PasskeyCredentialService', () => {
       tenantId,
       authMethod: PASSKEY_LOGIN_KIND,
     });
-    const context = await sessionService.loadSessionContext(result.sessionId);
+    const context = await sessionService.loadSessionContextById(
+      result.sessionId,
+    );
     expect(context?.user.id).toBe(personId);
     expect(context?.tenantId).toBe(tenantId);
     expect(context?.authMethod).toBe('passkey');
@@ -653,8 +655,11 @@ describe('PasskeyCredentialService', () => {
           user: { id: personId, email: 'pat@example.com' },
           tenantId,
         });
-        const laundered = (await sessionService.loadSessionContext(
-          approved.sessionId as string,
+        expect(approved.sessionId).toBeTruthy();
+        const exchanged = await terminal.exchangeDeviceCode(started.deviceCode);
+        if (exchanged.status !== 'approved') throw new Error(exchanged.status);
+        const laundered = (await sessionService.loadSessionContextByToken(
+          exchanged.accessToken,
         )) as SessionContext;
         expect(laundered.authMethod).toBe('terminal');
         expect(laundered.parent).toBeNull();
@@ -739,7 +744,7 @@ describe('PasskeyCredentialService', () => {
           otherTenantId,
         );
         expect(switched.rotated).toBe(true);
-        const rotated = (await sessionService.loadSessionContext(
+        const rotated = (await sessionService.loadSessionContextById(
           switched.sessionId as string,
         )) as SessionContext;
         // The replacement row is brand new, yet it is not fresh.
@@ -751,7 +756,7 @@ describe('PasskeyCredentialService', () => {
           switched.sessionId as string,
           tenantId,
         );
-        const twice = (await sessionService.loadSessionContext(
+        const twice = (await sessionService.loadSessionContextById(
           again.sessionId as string,
         )) as SessionContext;
         await expect(
@@ -773,7 +778,7 @@ describe('PasskeyCredentialService', () => {
           fresh.sessionId,
           otherTenantId,
         );
-        const rotated = (await sessionService.loadSessionContext(
+        const rotated = (await sessionService.loadSessionContextById(
           switched.sessionId as string,
         )) as SessionContext;
         await expect(
@@ -1286,22 +1291,26 @@ describe('PasskeyCredentialService', () => {
 
     it('revokes the session the client presented before signing in', async () => {
       const authenticator = await enrolled();
-      const planted = await sessionService.createSession(personId, tenantId, {
-        authMethod: 'password',
+      const { sessionId: planted, token: plantedToken } =
+        await sessionService.createSession(personId, tenantId, {
+          authMethod: 'password',
+        });
+      const result = await signIn(authenticator, {
+        replaceSessionToken: plantedToken,
       });
-      const result = await signIn(authenticator, { replaceSessionId: planted });
       expect(await sessions.findValidSession(planted)).toBeNull();
       expect(await sessions.findValidSession(result.sessionId)).not.toBeNull();
     });
 
     it('keeps the presented session when the sign-in is refused', async () => {
       const authenticator = await enrolled();
-      const planted = await sessionService.createSession(personId, tenantId, {
-        authMethod: 'password',
-      });
+      const { sessionId: planted, token: plantedToken } =
+        await sessionService.createSession(personId, tenantId, {
+          authMethod: 'password',
+        });
       await expect(
         signIn(authenticator, {
-          replaceSessionId: planted,
+          replaceSessionToken: plantedToken,
           assertion: { userVerified: false },
         }),
       ).rejects.toBeInstanceOf(PasskeyCredentialError);
@@ -1537,7 +1546,7 @@ describe('PasskeyCredentialService', () => {
 
       // Signed in with A, removing B: the current session survives.
       const viaA = await signIn(a, { ipAddress: '203.0.113.1' });
-      const actorViaA = (await sessionService.loadSessionContext(
+      const actorViaA = (await sessionService.loadSessionContextById(
         viaA.sessionId,
       )) as SessionContext;
       const keep = await service.removePasskey({
@@ -1810,9 +1819,10 @@ describe('PasskeyCredentialService', () => {
 
     it('settles the lease before revoking the presented session, and keeps the new session if that revocation fails', async () => {
       const authenticator = await enrolled();
-      const planted = await sessionService.createSession(personId, tenantId, {
-        authMethod: 'password',
-      });
+      const { sessionId: planted, token: plantedToken } =
+        await sessionService.createSession(personId, tenantId, {
+          authMethod: 'password',
+        });
       const internal = service as unknown as { sessionService: SessionService };
       const order: string[] = [];
       const original = internal.sessionService.destroySession.bind(
@@ -1825,7 +1835,9 @@ describe('PasskeyCredentialService', () => {
           return original(id);
         },
       );
-      const result = await signIn(authenticator, { replaceSessionId: planted });
+      const result = await signIn(authenticator, {
+        replaceSessionToken: plantedToken,
+      });
       expect(audit.map((entry) => entry.outcome)).toEqual(['succeeded']);
       expect(order).toEqual(['destroy:planted']);
       expect(await sessions.findValidSession(result.sessionId)).not.toBeNull();

@@ -8,6 +8,8 @@ import {
   findManifestEntryByQualifiedName,
   inheritedCollectionSurface,
   ObjectRegistry,
+  resolveDisplayLabelProjection,
+  resolveEffectiveActionMetadata,
   resolveOperationPermissionAlias,
   resolvePermissionCollection,
   type SmartObjectDefinition,
@@ -221,13 +223,7 @@ export function deriveOperationPermissionCollectionName(
 
   // The catalog's resolution (explicit collection, manifest entry, STI base),
   // so an STI subtype never derives a slug the catalog does not list (#3125).
-  // Only the last-resort fallback stays the guard's own: the registration's
-  // collection.
-  return resolveCollectionName(
-    registered,
-    manifestEntryFor(registered),
-    (target) => target.collection ?? deriveCollectionName(target.name),
-  );
+  return resolveCatalogCollectionName(registered, manifestEntryFor(registered));
 }
 
 export function deriveOperationPermissionSlug(
@@ -346,13 +342,14 @@ function registeredStiBase(
 /**
  * The permission collection of a registered class, shared by the catalog and
  * the operation guards (#3125). Core resolves configured and manifest
- * namespaces. For an STI subtype decorated before its manifest loads, use
- * the STI base's. `fallback` retains the callers' historical last resorts.
+ * namespaces. For an STI subtype decorated before its manifest
+ * loads, use the STI base's. A built app registers its own classes without a
+ * loaded manifest; its generated routes check the registration's collection,
+ * so that is the fallback.
  */
-function resolveCollectionName(
+function resolveCatalogCollectionName(
   registered: RegisteredCatalogClass,
   manifestEntry: SmartObjectDefinition | undefined,
-  fallback: (registered: RegisteredCatalogClass) => string,
 ): string {
   const collection = resolvePermissionCollection({
     collection: manifestEntry?.collection ?? '',
@@ -362,17 +359,8 @@ function resolveCollectionName(
   if (collection) return collection;
   const stiBase = registeredStiBase(registered);
   return stiBase
-    ? resolveCollectionName(stiBase, manifestEntryFor(stiBase), fallback)
-    : fallback(registered);
-}
-
-function resolveCatalogCollectionName(
-  registered: RegisteredCatalogClass,
-  manifestEntry: SmartObjectDefinition | undefined,
-): string {
-  return resolveCollectionName(registered, manifestEntry, (target) =>
-    deriveCollectionName(target.name),
-  );
+    ? resolveCatalogCollectionName(stiBase, manifestEntryFor(stiBase))
+    : (registered.collection ?? deriveCollectionName(registered.name));
 }
 
 interface CatalogAncestor {
@@ -493,7 +481,7 @@ function getCollectionClassActionDefinitions(
   );
   return getPublicCustomMethodNames(methodEntries, standardActions)
     .filter((methodName) => isOperationEnabled(catalogApi, methodName))
-    .map((methodName) => {
+    .flatMap((methodName) => {
       const alias = resolveOperationPermissionAlias(objectConfig, methodName);
       const action = alias?.action ?? methodName;
       const definition: PermissionDefinition = {
@@ -505,8 +493,68 @@ function getCollectionClassActionDefinitions(
         slug: `${collection}.${action}`,
       };
       addAliasDatabaseBindings(definition, alias, item, itemEntry);
-      return definition;
+      const reads = isReadAction(
+        objectConfig,
+        methodName,
+        manifestEntry.methods?.[methodName] ??
+          registered.methods.get(methodName),
+      );
+      return reads
+        ? [
+            definition,
+            {
+              className: item.name,
+              collection,
+              qualifiedName: item.qualifiedName,
+              slug: `${collection}.read`,
+            },
+          ]
+        : [definition];
     });
+}
+
+/**
+ * The model whose row supplies this model's declared `display.label.via`: the
+ * target of that relationship, or of the text field that `display.references`
+ * points at a model. The collection and the generated reads resolve it alike.
+ */
+function linkedLabelTarget(
+  registered: RegisteredCatalogClass,
+): RegisteredCatalogClass | undefined {
+  const display = (
+    manifestEntryFor(registered)?.decoratorConfig ?? registered.config
+  )?.display;
+  const projection = resolveDisplayLabelProjection(display?.label);
+  if (!projection) return undefined;
+  const target =
+    ObjectRegistry.resolveRelationshipTarget(
+      registered.qualifiedName ?? registered.name,
+      projection.via,
+    ) ?? display?.references?.[projection.via];
+  return target ? ObjectRegistry.getClass(target) : undefined;
+}
+
+type CatalogMethodDefinition = NonNullable<
+  Parameters<typeof resolveEffectiveActionMetadata>[0]['method']
+>;
+
+/**
+ * Whether a custom action is a read the generated surfaces gate on
+ * `<collection>.read`: a GET route or a tool declaring the effect `read`, with
+ * no `operationPermissions` alias naming another grant.
+ */
+function isReadAction(
+  config: { api?: unknown } | undefined,
+  methodName: string,
+  method: unknown,
+): boolean {
+  if (resolveOperationPermissionAlias(config, methodName)) return false;
+  const effective = resolveEffectiveActionMetadata({
+    actionName: methodName,
+    ...(method ? { method: method as CatalogMethodDefinition } : {}),
+    apiConfig: config?.api,
+  });
+  return effective.httpMethod === 'GET' || effective.effect === 'read';
 }
 
 /**
@@ -855,6 +903,7 @@ function mergeDefinitionSet(
   current: Map<string, PermissionDefinition>,
   incomingDefinitions: PermissionDefinition[],
   source: PermissionCatalogSource,
+  declaredLabels: Set<string>,
 ): void {
   for (const rawDefinition of incomingDefinitions) {
     const definition = normalizeDefinition(rawDefinition, source);
@@ -865,11 +914,21 @@ function mergeDefinitionSet(
       continue;
     }
 
-    mergeStringField('category', existing, definition, definition.slug);
+    for (const field of ['category', 'description', 'name'] as const) {
+      const label = `${field}:${definition.slug}`;
+      // The labels of a model's permission are generated from its collection
+      // name, so the first explicit declaration replaces them. A second one
+      // that disagrees is still a conflict.
+      if (existing.source === 'manifest' && !declaredLabels.has(label)) {
+        if (!rawDefinition[field]) continue;
+        existing[field] = definition[field];
+        declaredLabels.add(label);
+        continue;
+      }
+      mergeStringField(field, existing, definition, definition.slug);
+    }
     mergeStringField('className', existing, definition, definition.slug);
     mergeStringField('collection', existing, definition, definition.slug);
-    mergeStringField('description', existing, definition, definition.slug);
-    mergeStringField('name', existing, definition, definition.slug);
     mergeStringField('qualifiedName', existing, definition, definition.slug);
     mergeBindings(existing, definition);
   }
@@ -908,9 +967,10 @@ export class PermissionCatalogService {
     const runtimePermissions = this.getRuntimePermissionDefinitions();
 
     const merged = new Map<string, PermissionDefinition>();
-    mergeDefinitionSet(merged, manifestPermissions, 'manifest');
-    mergeDefinitionSet(merged, customPermissions, 'config');
-    mergeDefinitionSet(merged, runtimePermissions, 'runtime');
+    const labels = new Set<string>();
+    mergeDefinitionSet(merged, manifestPermissions, 'manifest', labels);
+    mergeDefinitionSet(merged, customPermissions, 'config', labels);
+    mergeDefinitionSet(merged, runtimePermissions, 'runtime', labels);
 
     return {
       customPermissions: customPermissions.map((definition) =>
@@ -1036,7 +1096,7 @@ export class PermissionCatalogService {
   private getManifestPermissionDefinitions(): PermissionDefinition[] {
     const standardActions = ['list', 'get', 'create', 'update', 'delete'];
     const definitions = new Map<string, PermissionDefinition>();
-    const seenRegistrations = new Set<object>();
+    const seenRegistrations = new Set<RegisteredCatalogClass>();
 
     for (const [, registered] of ObjectRegistry.getAllClasses()) {
       // A source registration can retain its simple key while manifest
@@ -1209,7 +1269,45 @@ export class PermissionCatalogService {
         };
         addAliasDatabaseBindings(definition, alias, registered, manifestEntry);
         definitions.set(slug, definition);
+        // A read-only custom action is gated on `<collection>.read`, which a
+        // model with no generated list or get would otherwise not catalogue.
+        if (
+          !definitions.has(readSlug) &&
+          isReadAction(
+            objectConfig,
+            methodName,
+            manifestEntry?.methods?.[methodName] ??
+              registered.methods.get(methodName),
+          )
+        ) {
+          definitions.set(readSlug, {
+            className,
+            collection,
+            qualifiedName,
+            slug: readSlug,
+          });
+        }
       }
+    }
+
+    // A label declared through `display.label.via` is a field of the linked
+    // model, so generated reads join it only for a caller holding that model's
+    // `.read`. Catalogue it even when the linked model has no surface itself.
+    for (const registered of seenRegistrations) {
+      const target = linkedLabelTarget(registered);
+      if (!target) continue;
+      const collection = resolveCatalogCollectionName(
+        target,
+        manifestEntryFor(target),
+      );
+      const slug = `${collection}.read`;
+      if (definitions.has(slug)) continue;
+      definitions.set(slug, {
+        className: target.name,
+        collection,
+        qualifiedName: target.qualifiedName,
+        slug,
+      });
     }
 
     return Array.from(definitions.values()).sort((left, right) =>

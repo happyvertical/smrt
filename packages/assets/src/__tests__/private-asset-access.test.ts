@@ -118,7 +118,12 @@ describe('private Asset access capability', () => {
     rest = api.generateHandler();
     mcp = new MCPGenerator(
       { classNames: ['Asset'] },
-      { db, tenantId: TENANT_ID, user: { id: ACTOR_ID } },
+      {
+        db,
+        tenantId: TENANT_ID,
+        user: { id: ACTOR_ID },
+        permissions: ['assets.read', 'assets.update'],
+      },
     );
   });
 

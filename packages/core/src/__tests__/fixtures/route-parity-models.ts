@@ -139,4 +139,46 @@ export class ParityTruck extends ParityVehicle {
 export class ParityTruckCollection extends SmrtCollection<ParityTruck> {
   static readonly _itemClass = ParityTruck;
 }
+
+/**
+ * An STI family in one route directory: the subtype opens no operation the
+ * base does not, so the base's route files serve its rows. Every rule of the
+ * subtype is stricter than the base's.
+ */
+@smrt({
+  tableStrategy: 'sti',
+  tenantScoped: { mode: 'optional', autoPopulate: false },
+  api: { public: true, include: ['list', 'get', 'create', 'update', 'delete'] },
+})
+export class ParityParcel extends SmrtObject {
+  @field({ type: 'text' })
+  title = '';
+
+  @field({ type: 'text' })
+  note = '';
+
+  tenantId: string | null = null;
+}
+
+export class ParityParcelCollection extends SmrtCollection<ParityParcel> {
+  static readonly _itemClass = ParityParcel;
+}
+
+@smrt({
+  permissionCollection: 'sealedparcels',
+  tenantScoped: { mode: 'optional', autoPopulate: false },
+  api: {
+    include: ['list', 'get', 'update', 'delete'],
+    principalContext: true,
+    writable: ['title'],
+  },
+})
+export class ParitySealedParcel extends ParityParcel {
+  @field({ type: 'text', readPermission: 'sealedparcels.unseal' })
+  seal = '';
+}
+
+export class ParitySealedParcelCollection extends SmrtCollection<ParitySealedParcel> {
+  static readonly _itemClass = ParitySealedParcel;
+}
 `;

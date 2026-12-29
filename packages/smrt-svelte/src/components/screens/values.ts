@@ -183,6 +183,16 @@ export function parseDraft(
     )
       continue;
     const raw = draft[field.name];
+    // A linked record's value is a write to that record, which the caller may
+    // not be allowed: an edit sends one only when it was changed. A record
+    // read without the linked one has no value, and its control stays blank.
+    if (
+      via &&
+      context.record &&
+      (raw === undefined ||
+        raw === toDraftValue(field, context.record[field.name], context))
+    )
+      continue;
     if (field.kind === 'boolean') {
       values[field.name] = raw === true || raw === 'true';
       continue;

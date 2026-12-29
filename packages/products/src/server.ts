@@ -41,8 +41,10 @@ function demoResolvePrincipal(req: Request): APIRequestPrincipal | null {
     allowCrossTenant: false,
     authenticated: true,
     permissions: [
+      'products.read',
       'products.create',
       'products.update',
+      'categories.read',
       'categories.create',
       'categories.update',
     ],

@@ -54,10 +54,12 @@ function stubSessionService(mode: 'application' | 'postgresRls') {
           url: 'postgres://base-db',
         }
       : { query: vi.fn().mockResolvedValue(undefined), url: 'sqlite://app.db' };
-  const loadSessionContext = vi.fn().mockResolvedValue(handlerSessionContext);
+  const loadSessionContextByToken = vi
+    .fn()
+    .mockResolvedValue(handlerSessionContext);
   vi.spyOn(SessionService, 'create').mockResolvedValue({
     getDatabase: () => baseDb,
-    loadSessionContext,
+    loadSessionContextByToken,
   } as unknown as SessionService);
   const handler = createSessionHandler(
     mode === 'postgresRls'
@@ -67,7 +69,7 @@ function stubSessionService(mode: 'application' | 'postgresRls') {
         }
       : { db: { type: 'sqlite', url: 'app.db' } },
   );
-  return { handler, loadSessionContext, transaction };
+  return { handler, loadSessionContextByToken, transaction };
 }
 
 describe('Session Permission Context', () => {
@@ -123,8 +125,11 @@ describe('Session Permission Context', () => {
   });
 
   it('still resolves once without a session when application-mode session loading fails', async () => {
-    const { handler, loadSessionContext } = stubSessionService('application');
-    loadSessionContext.mockRejectedValue(new Error('session store down'));
+    const { handler, loadSessionContextByToken } =
+      stubSessionService('application');
+    loadSessionContextByToken.mockRejectedValue(
+      new Error('session store down'),
+    );
     const event = createHandlerEvent();
     const resolve = vi.fn(async () => new Response('ok'));
 
@@ -164,7 +169,7 @@ describe('Session Permission Context', () => {
     };
     const fakeSessionService = {
       getDatabase: () => baseDb,
-      loadSessionContext: vi.fn().mockResolvedValue(sessionContext),
+      loadSessionContextByToken: vi.fn().mockResolvedValue(sessionContext),
     } as unknown as SessionService;
 
     vi.spyOn(SessionService, 'create').mockResolvedValue(fakeSessionService);
@@ -251,7 +256,7 @@ describe('Session Permission Context', () => {
     };
     const fakeSessionService = {
       getDatabase: () => baseDb,
-      loadSessionContext: vi.fn().mockResolvedValue(sessionContext),
+      loadSessionContextByToken: vi.fn().mockResolvedValue(sessionContext),
     } as unknown as SessionService;
 
     vi.spyOn(SessionService, 'create').mockResolvedValue(fakeSessionService);

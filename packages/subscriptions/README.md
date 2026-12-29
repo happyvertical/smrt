@@ -550,7 +550,7 @@ of the backup line if done by the wrong person, so every action here is gated:
   before the call, then `succeeded` or `failed`); records hold ids, codes and
   times, never a password, session id, token or key. If the `authorized`
   record cannot be written, nothing is done.
-- Collaborators are injected: `session` (from `loadSessionContext`), `relay`
+- Collaborators are injected: `session` (from `loadSessionContextById`), `relay`
   (`VaultRelayAdminPort`; `createVaultRelayAdminClient({ baseUrl, adminToken })`
   speaks the admin HTTP API, and a `VaultRelay` instance fits in-process),
   `directory` (which tenant owns an account, and linking a new one so

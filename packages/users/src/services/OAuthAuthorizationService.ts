@@ -121,7 +121,7 @@ export class SmrtOAuthAuthorizationService {
       this.revalidateConsent(context, grant),
   };
   private async liveSession(sessionId: string): Promise<SessionContext | null> {
-    const context = await this.sessions.loadSessionContext(sessionId);
+    const context = await this.sessions.loadSessionContextById(sessionId);
     if (!context) return null;
     if (context.tenantId) {
       if (!context.tenantAuthorization?.membershipId) return null;

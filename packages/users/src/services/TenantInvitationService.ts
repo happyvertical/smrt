@@ -364,9 +364,9 @@ export class TenantInvitationService {
         ? await sessions.findValidSession(input.sessionId)
         : null;
       const context = session
-        ? await (await SessionService.create(this.options)).loadSessionContext(
-            input.sessionId,
-          )
+        ? await (
+            await SessionService.create(this.options)
+          ).loadSessionContextById(input.sessionId)
         : null;
       if (
         !session ||

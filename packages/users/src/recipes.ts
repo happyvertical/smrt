@@ -64,6 +64,7 @@ export class UsersSignInRecipe extends SmrtRecipe {
     Session: {
       fields: {
         deviceEnrollmentBinding: { visibility: 'hidden', locked: true },
+        tokenHash: { visibility: 'hidden', locked: true },
       },
       exposure: { api: false, mcp: false, cli: false },
     },

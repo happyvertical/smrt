@@ -15,6 +15,7 @@ import {
 import { I18nStore } from '@happyvertical/smrt-ui/i18n';
 import { unwrapListResult } from '@happyvertical/smrt-web';
 import { L } from '../../i18n/strings.localization.js';
+import { containsPattern } from '../../internal/like.js';
 import type {
   ShellNavGroup,
   ShellNavItem,
@@ -346,10 +347,8 @@ async function defaultSearchRows(
 ): Promise<PaletteRecordRow[]> {
   const doFetch = options.fetch ?? globalThis.fetch;
   if (!doFetch) throw new Error('No fetch available for palette search.');
-  // `%` is a wildcard in LIKE; a typed one would only widen the match.
-  const term = request.query.replaceAll('%', '');
   const params = new URLSearchParams();
-  params.set(`${request.field}[like]`, `%${term}%`);
+  params.set(`${request.field}[like]`, containsPattern(request.query));
   params.set('limit', String(request.limit));
   const response = await doFetch(
     `${options.apiBasePath}/${request.model.collection}?${params}`,

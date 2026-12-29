@@ -148,9 +148,10 @@ describe('TerminalAuthService', () => {
     expect(token.status).toBe('approved');
     if (token.status === 'approved') {
       expect(token.tokenType).toBe('Bearer');
-      expect(token.accessToken).toBe(sessionId);
+      expect(token.accessToken).not.toBe(sessionId);
       expect(token.expiresIn).toBe(3600);
     }
+    if (token.status !== 'approved') throw new Error(token.status);
 
     const consumed = await requests.findByUserCode(started.userCode);
     expect(consumed?.status).toBe('consumed');
@@ -159,7 +160,9 @@ describe('TerminalAuthService', () => {
       status: 'expired',
     });
 
-    const context = await service.loadBearerSession(sessionId);
+    expect(await service.loadBearerSession(sessionId)).toBeNull();
+    const context = await service.loadBearerSession(token.accessToken);
+    expect(context?.sessionId).toBe(sessionId);
     expect(context?.user.id).toBe(user.id);
     expect(context?.tenantId).toBe('tenant-1');
   });
@@ -307,7 +310,7 @@ describe('TerminalAuthService', () => {
     expect(new Set(approvals.map((approval) => approval.sessionId))).toEqual(
       new Set([approvals[0]?.sessionId]),
     );
-    expect(await sessions.findByUser(userId)).toHaveLength(1);
+    expect(await sessions.findActiveIdsByUser(userId)).toHaveLength(1);
   });
 
   it('rolls a minted session back when approval persistence fails', async () => {
@@ -335,7 +338,7 @@ describe('TerminalAuthService', () => {
       }),
     ).rejects.toThrow();
 
-    expect(await sessions.findByUser(userId)).toHaveLength(0);
+    expect(await sessions.findActiveIdsByUser(userId)).toHaveLength(0);
     expect((await requests.findByUserCode(started.userCode))?.status).toBe(
       'pending',
     );
@@ -411,13 +414,17 @@ describe('TerminalAuthService', () => {
 
     const sessionId = approved.sessionId;
     if (!sessionId) throw new Error('Expected terminal approval session.');
-    const before = await service.loadBearerSession(sessionId);
+    const exchanged = await service.exchangeDeviceCode(started.deviceCode);
+    if (exchanged.status !== 'approved') throw new Error(exchanged.status);
+    const before = await service.loadBearerSession(exchanged.accessToken);
     expect(before?.sessionId).toBe(sessionId);
 
-    const destroyed = await service.destroyBearerSession(sessionId);
+    // The row id is not a bearer here either.
+    expect(await service.destroyBearerSession(sessionId)).toBe(false);
+    const destroyed = await service.destroyBearerSession(exchanged.accessToken);
     expect(destroyed).toBe(true);
 
-    const after = await service.loadBearerSession(sessionId);
+    const after = await service.loadBearerSession(exchanged.accessToken);
     expect(after).toBeNull();
   });
 

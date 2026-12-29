@@ -239,6 +239,7 @@ async function reviewOnCli(
     options.driver ??
     createToollessCliDriver({
       tool: engine,
+      owner: input.owner,
       root: await dataRoot(),
       origin:
         options.origin ??

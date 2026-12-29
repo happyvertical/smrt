@@ -46,6 +46,7 @@ import {
   getChangesSinceUnlessCancelled,
 } from '../change-feed.js';
 import {
+  type ChangeFeedReadAccess,
   type ChangeFeedRequestContext,
   filterVisibleChangeFeedEntries,
   hasChangeFeedEntryVisibilityHook,
@@ -166,6 +167,8 @@ export interface ChangeEventStreamOptions {
    */
   locals?: unknown;
   request?: Request;
+  /** The caller's read permissions on feed tables, captured at open too. */
+  readAccess?: ChangeFeedReadAccess;
 }
 
 /**
@@ -626,8 +629,13 @@ export function buildChangeEventStream(
   const inBuildContext = snapshotAsyncContext();
   const inStreamContext = <T>(operation: () => T): T =>
     inBuildContext(() => runOutsideWriteContext(operation));
-  const { cursor, tenantScope, manifestHash, locals, request } = options;
-  const requestContext: ChangeFeedRequestContext = { locals, request };
+  const { cursor, tenantScope, manifestHash, locals, request, readAccess } =
+    options;
+  const requestContext: ChangeFeedRequestContext = {
+    locals,
+    request,
+    ...(readAccess ? { readAccess } : {}),
+  };
   const readerScope = usesPostgresDialect(db)
     ? JSON.stringify([tenantScope.enforced, tenantScope.tenantId])
     : '';
@@ -704,7 +712,10 @@ export function buildChangeEventStream(
     closeStream();
   };
 
-  /** Tenant scope + captured table allow-list, the synchronous filters. */
+  /**
+   * Tenant scope, captured table allow-list and the caller's read permissions:
+   * the synchronous filters.
+   */
   const passesStaticFilters = (entry: {
     table: string;
     tenantId: string | null;
@@ -712,7 +723,12 @@ export function buildChangeEventStream(
     if (denyAllTables) return false;
     if (!signalVisibleToTenant(entry, tenantScope)) return false;
     if (allowedTableSet && !allowedTableSet.has(entry.table)) return false;
-    return true;
+    if (!readAccess) return true;
+    // The caller's permissions are captured at open, but the tables they open
+    // follow the registry: a model can be activated while a stream is live.
+    return allowedTableSet
+      ? !readAccess.refused.has(entry.table)
+      : readAccess.readable.has(entry.table);
   };
 
   /** True while the reader has room for at least one more chunk. */
@@ -1150,6 +1166,7 @@ export async function handleEventsRoute(
       // principal from the authMiddleware-processed request instead.
       locals: undefined,
       request: authResult,
+      ...(options.readAccess ? { readAccess: options.readAccess } : {}),
     }),
     {
       status: 200,

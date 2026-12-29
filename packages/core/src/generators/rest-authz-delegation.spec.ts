@@ -105,11 +105,11 @@ const signedIn = (permissions: string[]): APIRequestPrincipal => ({
 });
 
 function known(): Record<string, APIRequestPrincipal> {
-  const writes = ['create', 'update', 'delete', 'archive'].map((action) =>
-    slug('AuthzNote', action),
+  const grants = ['read', 'create', 'update', 'delete', 'archive'].map(
+    (action) => slug('AuthzNote', action),
   );
   return {
-    writer: signedIn(writes),
+    writer: signedIn(grants),
     reader: signedIn([]),
     guest: {
       tenantId: TENANT_A,
@@ -120,7 +120,7 @@ function known(): Record<string, APIRequestPrincipal> {
       tenantId: null,
       allowCrossTenant: true,
       authenticated: true,
-      permissions: writes,
+      permissions: grants,
     },
   };
 }
@@ -283,7 +283,7 @@ describe('runtime REST decides through route-authz', () => {
   });
 
   describe('custom actions', () => {
-    it('decides a mutating action by its name and leaves a read action open', async () => {
+    it('decides a mutating action by its name and gates a read action on .read', async () => {
       const api = handler();
       expect(
         (await send(api, 'reader', 'POST', `${note()}/archive`, {})).status,
@@ -296,9 +296,11 @@ describe('runtime REST decides through route-authz', () => {
       ).toBe(200);
       decisions.authorize.length = 0;
       expect((await send(api, 'reader', 'GET', `${note()}/tally`)).status).toBe(
+        403,
+      );
+      expect((await send(api, 'writer', 'GET', `${note()}/tally`)).status).toBe(
         200,
       );
-      // A read action needs no permission.
       expect(forOp('tally').every((d) => d.mutating !== true)).toBe(true);
     });
   });

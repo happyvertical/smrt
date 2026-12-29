@@ -245,6 +245,13 @@ export function createOwnerSetupPage(
       ) {
         return failure(409, 'setup_conflict');
       }
+      // The host's configuration is wrong, not what the visitor typed.
+      if (
+        error instanceof LocalRuntimeError &&
+        error.code === 'password_pepper_required'
+      ) {
+        throw error;
+      }
       return failure(400, 'setup_invalid');
     }
 
@@ -261,7 +268,7 @@ export function createOwnerSetupPage(
       }
     }
     const cookie = runtime.sessionCookie;
-    event.cookies.set(cookie.name, result.sessionId, {
+    event.cookies.set(cookie.name, result.sessionToken, {
       path: cookie.path,
       ...(cookie.domain ? { domain: cookie.domain } : {}),
       httpOnly: true,

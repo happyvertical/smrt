@@ -12,8 +12,9 @@
  * SvelteKit routes share:
  *
  * - sign-in: a route that is not `api.public` needs `authenticated`;
- * - operation permissions: `<collection>.<action>` for create, update, delete,
- *   each mutating custom action and each sync item;
+ * - operation permissions: `<collection>.read` for list, get, count and each
+ *   read-only custom action, `<collection>.<action>` for create, update,
+ *   delete, each mutating custom action and each sync item;
  * - the tenant: a write body may not name another tenant and a query filter
  *   may not select one.
  *
@@ -21,6 +22,7 @@
  * and none of these rules apply; `authMiddleware` decides alone.
  */
 
+import { findManifestEntryByQualifiedName } from '../manifest/manifest-loader';
 import { resolveOperationPermissionAlias } from '../operation-permission.js';
 import { resolvePermissionCollection } from '../permission-collection.js';
 import { readonlySetOf } from '../readonly-collections';
@@ -28,6 +30,8 @@ import { ObjectRegistry } from '../registry';
 import type { SettledRequestPrincipal } from '../request-actor';
 import { tenantOwnershipFields } from '../tenant-read-scope';
 import { getApiPublicAccess } from '../vite-plugin/route-policy';
+
+export { permissionDenied, RequestPrincipalRefusal } from './request-refusal';
 
 /**
  * Who one REST request acts for, as the host decided it. See
@@ -102,33 +106,6 @@ export interface ResolvedRequestPrincipal {
   /** Permission slugs held; `undefined` when none were supplied. */
   readonly permissions: ReadonlySet<string> | undefined;
   readonly superAdminBypass: boolean;
-}
-
-/**
- * A refusal decided from the principal. Carries the HTTP status and code the
- * REST error boundary (`normalizeTypedHttpError`) answers with.
- */
-export class RequestPrincipalRefusal extends Error {
-  readonly status: number;
-  readonly code: string;
-  readonly publicMessage: string;
-
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.name = 'RequestPrincipalRefusal';
-    this.status = status;
-    this.code = code;
-    this.publicMessage = message;
-  }
-}
-
-/** 403 `PERMISSION_DENIED`. */
-export function permissionDenied(): RequestPrincipalRefusal {
-  return new RequestPrincipalRefusal(
-    403,
-    'PERMISSION_DENIED',
-    'Permission denied.',
-  );
 }
 
 /**
@@ -356,8 +333,13 @@ function pluralSegment(name: string): string {
  */
 export function operationPermissionOf(model: string, action: string): string {
   const info = ObjectRegistry.getClass(model);
+  const entry = info?.qualifiedName
+    ? findManifestEntryByQualifiedName(info.qualifiedName)
+    : undefined;
   const collection = resolvePermissionCollection({
     collection: info?.collection || pluralSegment(info?.name || model),
+    // A hosted subclass moved to its own route keeps its base's slugs (#3770).
+    permissionCollection: entry?.permissionCollection,
     decoratorConfig: ObjectRegistry.getConfig(model),
   });
   return `${collection}.${action}`;
@@ -374,6 +356,20 @@ export function customActionPermission(
   return (
     resolveOperationPermissionAlias(ObjectRegistry.getConfig(model), actionName)
       ?.action ?? actionName
+  );
+}
+
+/**
+ * The action of a read-only custom action's permission slug: its
+ * `operationPermissions` alias, else `read`, as for every read of the model.
+ */
+export function readActionPermission(
+  model: string,
+  actionName: string,
+): string {
+  return (
+    resolveOperationPermissionAlias(ObjectRegistry.getConfig(model), actionName)
+      ?.action ?? 'read'
   );
 }
 

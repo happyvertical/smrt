@@ -49,6 +49,9 @@
  */
 
 import { isUniqueViolationError } from '../db-errors.js';
+import type { PublicJsonOptions } from '../object.js';
+import { readabilityOf } from '../public-json.js';
+import type { MayReplaceRow } from '../request-create.js';
 import { isServiceOptionInput } from '../service-options.js';
 import { jsonValuesEqual } from '../utils/json-equal.js';
 import {
@@ -140,7 +143,8 @@ export interface SyncApplyBatchRequest {
  * `itemId` is echoed for convenience (`null` when the incoming item was too
  * malformed to carry one). `updatedAt` is the server row's `updated_at` after
  * processing — present on applied creates/updates and on conflicts (so clients
- * can rebase), absent on deletes and rejections.
+ * can rebase), absent on deletes and rejections, and for a caller who may not
+ * read the row.
  */
 export interface SyncApplyItemResult {
   itemId: string | null;
@@ -235,6 +239,30 @@ export interface SyncApplyTarget {
    */
   admitRow?: (row: SyncApplyRowLike, op: SyncApplyOp) => Promise<void> | void;
   /**
+   * Whether the caller may read this row. A caller who may not is answered
+   * without its state: a create over it is `id_conflict` whatever it sends, an
+   * update is never reported as already applied, and no result carries
+   * `updatedAt`. Without the hook every row the target reaches is readable, so
+   * a host with callers who may write but not read must supply it.
+   */
+  mayRead?: (row: SyncApplyRowLike) => boolean | Promise<boolean>;
+  /**
+   * The caller's read projection (their permissions), the one the host
+   * serialises responses with. A payload naming a field it leaves out
+   * (`sensitive`, a `readPermission` the caller does not hold) is not compared
+   * with the row, so a replay of it is never `applied` as a no-op. Without it
+   * no permission is held.
+   */
+  read?: PublicJsonOptions;
+  /**
+   * Whether the caller may write a linked record a create writes in the same
+   * save (`writeThrough`): asked as `createForRequest` asks. A refusal rejects
+   * the item, `forbidden` for a new record and `id_conflict` for a stored one.
+   * `mutate` decides those of an update (`writeForRequest`). Without the hook
+   * linked records are written, so a host whose models link must supply it.
+   */
+  mayReplaceRow?: MayReplaceRow;
+  /**
    * Refuse an update payload the row does not accept, without changing the
    * row: a key that is not a declared field or settable accessor throws
    * `WriteInputError` (the item is `rejected` / `invalid_payload`). Hosts with
@@ -274,11 +302,13 @@ export interface SyncApplyTarget {
    * the caller may not write when the payload would change it (#5195),
    * throwing a `WriteInputError` that rejects the item as `invalid_payload`.
    * The row UUID is injected from the validated envelope `id` AFTER this
-   * runs — never from the body.
+   * runs — never from the body. `readable` is {@link mayRead}'s answer for
+   * `stored`: a protected field is compared with it only for a reader.
    */
   prepare(
     payload: Record<string, unknown>,
     stored?: SyncApplyRowLike,
+    readable?: boolean,
   ): Record<string, unknown>;
 }
 
@@ -349,6 +379,11 @@ function rejectionReasonOf(error: unknown): SyncApplyRejectionReason {
     error && typeof error === 'object'
       ? (error as { code?: unknown; status?: unknown })
       : { code: undefined, status: undefined };
+  // A linked record the item may not create, or a stored one it may not update.
+  if (code === 'PERMISSION_DENIED') {
+    return status === 401 ? 'auth_required' : 'forbidden';
+  }
+  if (code === 'CREATE_CONFLICT') return 'id_conflict';
   if (typeof code === 'string' && REQUEST_TENANCY_CODES.has(code)) {
     return status === 401 ? 'auth_required' : 'forbidden';
   }
@@ -689,6 +724,18 @@ async function applyAuthorizedItem(
   // outside the caller's tenant are simply not visible here.
   const row = await target.collection.get(item.id);
   if (row && item.op !== 'create') await target.admitRow?.(row, item.op);
+  const mayRead = async (stored: SyncApplyRowLike) =>
+    !target.mayRead || (await target.mayRead(stored)) === true;
+  const readable = !!row && (await mayRead(row));
+  // Whether the row holds the payload already, for a caller who may read every
+  // field it names: the answer would confirm the value of any other.
+  const holds = (stored: SyncApplyRowLike, data: Record<string, unknown>) =>
+    readable &&
+    Object.keys(data).every(readabilityOf(stored, target.read)) &&
+    payloadMatchesRow(data, stored);
+  // The row's `updated_at`, for a caller who may read the row.
+  const updatedAtOf = (stored: SyncApplyRowLike, visible = readable) =>
+    visible ? { updatedAt: rowUpdatedAtIso(stored) } : {};
 
   switch (item.op) {
     case 'create': {
@@ -712,21 +759,21 @@ async function applyAuthorizedItem(
         // The caller must be allowed to read the existing row's type before
         // a replay or a conflict (with its timestamp) is answered about it.
         await target.admitRow?.(row, 'create');
-        if (payloadMatchesRow(data, row)) {
-          // Idempotent replay of an already-applied create.
-          return {
-            ...base,
-            status: 'applied',
-            updatedAt: rowUpdatedAtIso(row),
-          };
+        if (!readable) {
+          return { ...base, status: 'rejected', reason: 'id_conflict' };
         }
-        // The id exists with different content — the server state wins (LWW
-        // skip) and the client is told to rebase.
+        if (holds(row, data)) {
+          // Idempotent replay of an already-applied create.
+          return { ...base, status: 'applied', ...updatedAtOf(row) };
+        }
+        // The id exists with different content, or content the caller may not
+        // compare: the server state wins (LWW skip) and the client is told to
+        // rebase.
         return {
           ...base,
           status: 'conflict',
           reason: 'create_conflict',
-          updatedAt: rowUpdatedAtIso(row),
+          ...updatedAtOf(row),
         };
       }
 
@@ -741,11 +788,14 @@ async function applyAuthorizedItem(
           ...data,
           id: item.id,
           _insertOnly: true,
+          ...(target.mayReplaceRow
+            ? { _mayReplaceRow: target.mayReplaceRow }
+            : {}),
         });
         return {
           ...base,
           status: 'applied',
-          updatedAt: rowUpdatedAtIso(created),
+          ...updatedAtOf(created, await mayRead(created)),
         };
       } catch (error) {
         // A unique-constraint failure here means the id (or natural key)
@@ -765,20 +815,20 @@ async function applyAuthorizedItem(
       // The payload is checked before anything is answered about the row: a
       // key it does not accept, or a protected field it would change,
       // rejects the item, never reports a replay or a stale write.
-      const data = target.prepare(item.payload ?? {}, row);
+      const data = target.prepare(item.payload ?? {}, row, readable);
       if (target.assertUpdate) target.assertUpdate(row, data);
       else resolveUpdateInput(row, data, STRUCTURAL_UPDATE_RULES);
-      if (payloadMatchesRow(data, row)) {
+      if (holds(row, data)) {
         // Idempotent replay of an already-applied update (checked before the
         // stale guard: our own earlier apply advanced `updated_at`).
-        return { ...base, status: 'applied', updatedAt: rowUpdatedAtIso(row) };
+        return { ...base, status: 'applied', ...updatedAtOf(row) };
       }
       if (isStaleWrite(item.baseUpdatedAt, row.updated_at)) {
         return {
           ...base,
           status: 'conflict',
           reason: 'stale_write',
-          updatedAt: rowUpdatedAtIso(row),
+          ...updatedAtOf(row),
         };
       }
       if (target.mutate) await target.mutate(row, 'update', data);
@@ -790,7 +840,7 @@ async function applyAuthorizedItem(
         assignUpdateInput(row, data, STRUCTURAL_UPDATE_RULES);
         await row.save();
       }
-      return { ...base, status: 'applied', updatedAt: rowUpdatedAtIso(row) };
+      return { ...base, status: 'applied', ...updatedAtOf(row) };
     }
 
     case 'delete': {
@@ -804,7 +854,7 @@ async function applyAuthorizedItem(
           ...base,
           status: 'conflict',
           reason: 'stale_write',
-          updatedAt: rowUpdatedAtIso(row),
+          ...updatedAtOf(row),
         };
       }
       if (target.mutate) await target.mutate(row, 'delete', {});

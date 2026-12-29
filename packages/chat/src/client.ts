@@ -9,7 +9,7 @@
  * is exported under the dedicated `@happyvertical/smrt-chat/client` subpath.
  *
  *   POST {endpoint}
- *   Authorization: Bearer <sessionId>        (SMRT bearer = session id)
+ *   Authorization: Bearer <sessionToken>     (SMRT session token)
  *   Content-Type: application/json
  *   Body: { "messages": ChatClientMessage[], "session": SmrtChatSession? }
  *
@@ -89,7 +89,7 @@ export interface SmrtChatSession {
 export interface SmrtChatBackendOptions {
   /** Full URL of the streaming chat route. */
   endpoint: string;
-  /** SMRT bearer token (the session id). Omit for cookie/same-origin auth. */
+  /** SMRT bearer token (the session token, never a session row id). Omit for cookie/same-origin auth. */
   token?: string;
   /**
    * fetch credentials mode (the `RequestCredentials` union, spelled out so

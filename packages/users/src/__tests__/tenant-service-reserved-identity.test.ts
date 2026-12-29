@@ -81,3 +81,42 @@ it('applies tenant quotas and preserves ownership on reserved identity collision
     await db.close?.();
   }
 });
+
+it('never makes somebody an owner of an existing tenant by its slug', async () => {
+  const db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+  try {
+    const users = await UserCollection.create({ db });
+    const [owner, other] = await Promise.all(
+      ['owner', 'other'].map((name) =>
+        users.create({ email: `${name}@example.com` }),
+      ),
+    );
+    const service = await TenantService.create({ db });
+    const { tenant } = await service.createTenantWithOwnership(
+      String(owner.id),
+      'Default',
+    );
+    await expect(
+      service.createTenantWithOwnership(String(other.id), 'Other', {
+        slug: String(tenant.slug),
+      }),
+    ).rejects.toThrow();
+    // The same name without a slug gets a tenant and a slug of its own.
+    const second = await service.createTenantWithOwnership(
+      String(other.id),
+      'Default',
+    );
+    expect(second.tenant.id).not.toBe(tenant.id);
+
+    const tenants = await TenantCollection.create({ db });
+    expect(await tenants.get(String(tenant.id))).toMatchObject({
+      name: 'Default',
+    });
+    const memberships = await MembershipCollection.create({ db });
+    expect(await memberships.findByTenant(String(tenant.id))).toMatchObject([
+      { userId: owner.id },
+    ]);
+  } finally {
+    await db.close?.();
+  }
+});

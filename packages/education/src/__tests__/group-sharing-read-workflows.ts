@@ -216,7 +216,9 @@ export async function sharingReadFixture(db: DatabaseInterface) {
       await edge.save();
     });
   await setPolicy(sharingPolicy());
-  const session = await (await SessionCollection.create({ db })).createSession({
+  const { session } = await (
+    await SessionCollection.create({ db })
+  ).createSession({
     userId: f.parent.actorUserId,
   });
   const scope = {
@@ -689,7 +691,7 @@ export function groupSharingReadContractTests(
           }),
         );
       const sessions = await SessionCollection.create({ db: handle.db });
-      const session = await sessions.createSession({
+      const { session } = await sessions.createSession({
         userId: f.parent.actorUserId,
       });
       const request = {
@@ -730,10 +732,10 @@ export function groupSharingReadContractTests(
       expect(JSON.stringify(options)).not.toMatch(
         /sourceUri|assessment|assetId|grade|score/,
       );
-      const childSession = await sessions.createSession({
+      const { session: childSession } = await sessions.createSession({
         userId: f.own.actorUserId,
       });
-      const wrongSession = await sessions.createSession({
+      const { session: wrongSession } = await sessions.createSession({
         userId: String(f.bob.user.id),
       });
       await expect(

@@ -799,7 +799,75 @@ describe('OidcLoginService', () => {
     ).rejects.toThrow('authorized party');
   });
 
-  it('ignores non-local return targets from callback transaction cookies', async () => {
+  // Browsers read a backslash as a slash and drop tabs and newlines.
+  const FOREIGN_RETURN_TARGETS = [
+    '/\\host',
+    '/\t/host',
+    '/\n/host',
+    '/\r/host',
+    '//host',
+    '/.//host',
+    '/a/..//host',
+    '/a/..\\\\host',
+    'https://host/app',
+    'app',
+    '',
+  ];
+
+  it('keeps only same-origin return targets when a login starts', async () => {
+    const begin = async (returnTo: string) => {
+      const url = new URL('https://app.example.com/auth/dex/login');
+      url.searchParams.set('returnTo', returnTo);
+      const { transaction } = await beginOidcLogin(
+        {
+          cookies: createCookieJar().cookies,
+          params: { provider: 'dex' },
+          request: new Request(url),
+          url,
+        },
+        {
+          db: { type: 'sqlite', url: ':memory:' },
+          fetch: async () =>
+            Response.json({
+              authorization_endpoint: 'https://dex.example.com/dex/auth',
+              issuer: 'https://dex.example.com/dex',
+              jwks_uri: 'https://dex.example.com/dex/jwks',
+              token_endpoint: 'https://dex.example.com/dex/token',
+            }),
+          provider: 'dex',
+          providers: {
+            dex: {
+              clientId: 'smrt-client',
+              clientSecret: 'secret',
+              issuer: 'https://dex.example.com/dex',
+              redirectUri: 'https://app.example.com/auth/dex/callback',
+            },
+          },
+        },
+      );
+      return transaction.returnTo;
+    };
+
+    for (const target of FOREIGN_RETURN_TARGETS)
+      expect(await begin(target), JSON.stringify(target)).toBeUndefined();
+    for (const target of [
+      '/',
+      '/app?x=1#y',
+      '/%5Chost',
+      '/app?next=//host',
+      '/a//b',
+    ])
+      expect(await begin(target)).toBe(target);
+    // What is kept is what the browser would resolve.
+    expect(await begin('/a/../b\t')).toBe('/b');
+  });
+
+  it.each([
+    'https://evil.example/phish',
+    '/\\evil.example/phish',
+    '/\t/evil.example/phish',
+    '/.//evil.example/phish',
+  ])('ignores the return target %j from a callback transaction cookie', async (returnTo) => {
     const server = await startOidcServer();
     cleanup.push(server.close);
     const isolated = await createOidcTestDb();
@@ -817,7 +885,7 @@ describe('OidcLoginService', () => {
       },
       providerName: 'dex',
     });
-    const transaction = service.createTransaction('https://evil.example/phish');
+    const transaction = service.createTransaction(returnTo);
     server.setNonce(transaction.nonce);
 
     const callbackUrl = new URL(`${server.issuer}/auth/dex/callback`);

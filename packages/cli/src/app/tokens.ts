@@ -3,7 +3,7 @@
  *
  * ```
  * smrt app token --scopes notes.read [--expires 30d] [--label "Claude Desktop"]
- *                [--holder laptop]
+ *                [--holder laptop] [--owner-tenant <slug>]
  * smrt app token list
  * smrt app token revoke <id>
  * smrt app token revoke-holder <holder>
@@ -12,6 +12,10 @@
  * Without `--expires` a token is renewable: each use slides its 30-day window
  * forward. `--expires` makes it fixed-lifetime. `--holder` allows one active
  * token per holder: issuing again for the holder rotates (revokes) the old one.
+ *
+ * The token acts for an installation owner: the one who set the application up,
+ * else the only one. `--owner-tenant` is the application's `ownerTenant.slug`,
+ * needed only when it was set up with one before v0.60.10.
  *
  * Local profile only. The token is printed once, in the `issued` JSON
  * document on stdout, and is otherwise never written anywhere: the runtime
@@ -27,13 +31,14 @@ import { type AppContext, preparedStateRoot } from './runtime.js';
 
 /** Usage text for `smrt app token`. */
 export const TOKEN_USAGE =
-  'Usage: smrt app token [create] --scopes <scope[,scope...]> [--expires <n>s|m|h|d] [--label <text>] [--holder <id>] | token list | token revoke <id> | token revoke-holder <holder>';
+  'Usage: smrt app token [create] --scopes <scope[,scope...]> [--expires <n>s|m|h|d] [--label <text>] [--holder <id>] [--owner-tenant <slug>] | token list | token revoke <id> | token revoke-holder <holder>';
 
 interface CreateArgs {
   scopes: string[];
   expiresInSeconds?: number;
   label?: string;
   holder?: string;
+  ownerTenant?: string;
 }
 
 const UNIT_SECONDS: Record<string, number> = {
@@ -57,14 +62,20 @@ function parseCreateArgs(args: string[]): CreateArgs {
   let expiresInSeconds: number | undefined;
   let label: string | undefined;
   let holder: string | undefined;
+  let ownerTenant: string | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
     const equals = arg.indexOf('=');
     const name = equals > 0 ? arg.slice(0, equals) : arg;
     if (
-      !['--scopes', '--scope', '--expires', '--label', '--holder'].includes(
-        name,
-      )
+      ![
+        '--scopes',
+        '--scope',
+        '--expires',
+        '--label',
+        '--holder',
+        '--owner-tenant',
+      ].includes(name)
     ) {
       throw new Error(`Unknown token option: ${name}. ${TOKEN_USAGE}`);
     }
@@ -84,6 +95,13 @@ function parseCreateArgs(args: string[]): CreateArgs {
         throw new Error('Token option --holder was provided more than once.');
       }
       holder = value;
+    } else if (name === '--owner-tenant') {
+      if (ownerTenant !== undefined) {
+        throw new Error(
+          'Token option --owner-tenant was provided more than once.',
+        );
+      }
+      ownerTenant = value;
     } else {
       if (label !== undefined) {
         throw new Error('Token option --label was provided more than once.');
@@ -94,7 +112,7 @@ function parseCreateArgs(args: string[]): CreateArgs {
   if (scopes.length === 0) {
     throw new Error(`At least one scope is required. ${TOKEN_USAGE}`);
   }
-  return { scopes, expiresInSeconds, label, holder };
+  return { scopes, expiresInSeconds, label, holder, ownerTenant };
 }
 
 function printJson(context: AppContext, value: unknown): void {
@@ -142,6 +160,9 @@ export async function runTokenOperation(
       appId: context.appId,
       dataDirectory: process.env.SMRT_DATA_DIR,
       sourceRoot: context.sourceRoot,
+      ...(create?.ownerTenant
+        ? { ownerTenant: { slug: create.ownerTenant } }
+        : {}),
     });
     try {
       return await fn(store);
@@ -168,7 +189,8 @@ export async function runTokenOperation(
     `token-${subcommand}`,
     async () => {
       if (create) {
-        const issued = await withStore((store) => store.issue(create));
+        const { ownerTenant: _, ...input } = create;
+        const issued = await withStore((store) => store.issue(input));
         printJson(context, {
           schemaVersion: 1,
           status: 'issued',

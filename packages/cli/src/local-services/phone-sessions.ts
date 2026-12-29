@@ -1,18 +1,19 @@
 // The session a paired phone acts with (#6447). A phone shows its own
 // credential to the phone listener only; the listener then asks here for a
-// smrt-users session of this computer's owner and passes it to the app as
-// `Authorization: Bearer`. The session id never leaves this process: it is
-// not sent to the phone, logged or returned, and it opens nothing else.
+// smrt-users session of the person who showed its pairing code, and passes the
+// session's token to the app as `Authorization: Bearer`. The token never leaves
+// this process: it is not sent to the phone, stored, logged or returned, and it
+// opens nothing else.
 //
-// - It never expires. It ends when the phone is revoked.
+// - That person must own this installation, asked again for each request. A
+//   phone never passes to the next owner: they pair their own.
+// - It never expires. It ends when the phone is revoked, and with its first
+//   request after that person stopped being the owner.
 // - `refusePhoneSessionCookie` refuses it as a cookie, on every route.
 // - `phoneRoute` answers only a request the listener passed on.
-import type { PairedDevice } from '@happyvertical/smrt-desktop/lan';
+import type { PairedBy, PairedDevice } from '@happyvertical/smrt-desktop/lan';
 import {
-  DEFAULT_ROLE_SLUGS,
-  MembershipCollection,
-  MembershipStatus,
-  RoleCollection,
+  type IssuedSession,
   SESSION_NEVER_EXPIRES,
   SessionService,
 } from '@happyvertical/smrt-users';
@@ -21,43 +22,31 @@ import {
   type MobileAuthHandlers,
 } from '@happyvertical/smrt-users/sveltekit';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { type LocalServiceOwner, serviceJson } from './refusal.js';
+import { serviceJson } from './refusal.js';
+
+type Phone = Pick<PairedDevice, 'id' | 'pairedBy'>;
+
+/** Whether this person owns this installation now; the host reads it live. */
+export type InstallationOwnerCheck = (person: PairedBy) => Promise<boolean>;
 
 export interface PhoneSessions {
-  /** The phone's session, or null while this computer has no owner yet. */
-  bearerFor(phone: Pick<PairedDevice, 'id'>): Promise<string | null>;
+  /** The token of the phone's session; null unless its person is the owner. */
+  bearerFor(phone: Phone): Promise<string | null>;
   /** End the session of a revoked phone, for good. */
-  end(phoneId: string): Promise<void>;
-}
-
-/** The one owner of this computer; null for none, or for more than one. */
-async function localOwner(
-  db: DatabaseInterface,
-): Promise<LocalServiceOwner | null> {
-  const roles = await RoleCollection.create({ db });
-  const role = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
-  if (!role?.id) return null;
-  const memberships = await MembershipCollection.create({ db });
-  const owners = await memberships.list({
-    where: { roleId: role.id, status: MembershipStatus.ACTIVE },
-    limit: 2,
-  });
-  const [owner] = owners;
-  return owners.length === 1 && owner.userId && owner.tenantId
-    ? { id: owner.userId, tenantId: owner.tenantId }
-    : null;
+  end(phone: Phone): Promise<void>;
 }
 
 /** Sessions of the paired phones, in the app's own database. */
 export function createPhoneSessions(
   database: () => Promise<DatabaseInterface>,
+  isOwner: InstallationOwnerCheck,
 ): PhoneSessions {
-  const current = new Map<string, string>();
+  const current = new Map<string, IssuedSession>();
   const ended = new Set<string>();
   /** One step at a time per phone, so an end never races a new session. */
   const queues = new Map<string, Promise<unknown>>();
   let opening: Promise<SessionService> | undefined;
-  let swept: Promise<unknown> | undefined;
+  const swept = new Map<string, Promise<unknown>>();
 
   function inTurn<T>(phoneId: string, step: () => Promise<T>): Promise<T> {
     const result = (queues.get(phoneId) ?? Promise.resolve()).then(step);
@@ -78,56 +67,65 @@ export function createPhoneSessions(
   }
 
   /**
-   * The ids are kept in memory only, so what an earlier process (or a restored
-   * backup) left can never be used again: end it before the first use.
+   * The tokens are kept in memory only, so what an earlier process (or a
+   * restored backup) left can never be used again: end it before the first use.
    */
-  async function sweep(owner: LocalServiceOwner): Promise<void> {
-    swept ??= service().then((sessions) =>
-      sessions.destroyUserSessionsByAuthMethod(owner.id, 'mobile'),
-    );
-    swept.catch(() => {
-      swept = undefined;
-    });
-    await swept;
+  async function sweep({ userId }: PairedBy): Promise<void> {
+    let sweeping = swept.get(userId);
+    if (!sweeping) {
+      sweeping = service().then((sessions) =>
+        sessions.destroyUserSessionsByAuthMethod(userId, 'mobile'),
+      );
+      swept.set(userId, sweeping);
+      sweeping.catch(() => swept.delete(userId));
+    }
+    await sweeping;
+  }
+
+  async function endCurrent(phoneId: string): Promise<void> {
+    const kept = current.get(phoneId);
+    if (!kept) return;
+    await (await service()).destroySession(kept.sessionId);
+    current.delete(phoneId);
   }
 
   return {
-    bearerFor: ({ id }) =>
+    bearerFor: ({ id, pairedBy }) =>
       inTurn(id, async () => {
         if (ended.has(id)) return null;
-        const owner = await localOwner(await database());
-        if (!owner) return null;
-        await sweep(owner);
+        if (!pairedBy || !(await isOwner(pairedBy))) {
+          await endCurrent(id);
+          if (pairedBy) await sweep(pairedBy);
+          return null;
+        }
+        await sweep(pairedBy);
         const sessions = await service();
         const kept = current.get(id);
         if (kept) {
-          const session = await sessions.loadSessionContext(kept);
-          if (
-            session?.user.id === owner.id &&
-            session.tenantId === owner.tenantId
-          )
-            return kept;
+          if (await sessions.loadSessionContextByToken(kept.token))
+            return kept.token;
           // Ended some other way. The phone is still paired, and a 401 would
           // make it forget that, so it gets another session.
-          await sessions.destroySession(kept);
+          await endCurrent(id);
         }
-        const made = await sessions.createSession(owner.id, owner.tenantId, {
-          ttl: SESSION_NEVER_EXPIRES,
-          authMethod: 'mobile',
-          data: { source: 'paired-phone', phoneId: id },
-        });
+        const made = await sessions.createSession(
+          pairedBy.userId,
+          pairedBy.tenantId,
+          {
+            ttl: SESSION_NEVER_EXPIRES,
+            authMethod: 'mobile',
+            data: { source: 'paired-phone', phoneId: id },
+          },
+        );
         current.set(id, made);
-        return made;
+        return made.token;
       }),
 
-    end: (phoneId) => {
-      ended.add(phoneId);
-      return inTurn(phoneId, async () => {
-        const kept = current.get(phoneId);
-        current.delete(phoneId);
-        if (kept) await (await service()).destroySession(kept);
-        const owner = await localOwner(await database());
-        if (owner) await sweep(owner);
+    end: ({ id, pairedBy }) => {
+      ended.add(id);
+      return inTurn(id, async () => {
+        await endCurrent(id);
+        if (pairedBy) await sweep(pairedBy);
       });
     },
   };

@@ -42,10 +42,16 @@
  * principal from `request`, not `locals`. Every real caller supplies
  * `request`; it is typed optional only so a low-level unit test can omit it.
  *
- * Both hooks are optional and independent. When neither is registered, every
- * transport behaves exactly as before (#1540 posture — authenticated +
- * tenant scoped only, no per-table or per-row check): every call in this
- * module is a synchronous no-op pass-through until a consumer opts in.
+ * Both hooks are optional and independent, and both only narrow what the
+ * caller's own permissions open. A transport that enforces permissions (the
+ * generated SvelteKit routes, and REST with `resolvePrincipal`) passes
+ * `readAccess` (`changeFeedReadAccess`): a table is served only to a caller
+ * holding `<collection>.read` for the models in it, as those models' list and
+ * get are. The table hook may additionally name a table no read permission
+ * covers (a model with no generated reads), which is otherwise withheld. On a
+ * server whose `authMiddleware` decides alone there is no `readAccess`, and
+ * with neither hook registered the feed is authenticated and tenant-scoped
+ * only.
  *
  * ## Fail-closed
  *
@@ -119,6 +125,20 @@ export interface ChangeFeedVisibilityEntry {
 export interface ChangeFeedRequestContext {
   locals: unknown;
   request?: Request;
+  /**
+   * What the caller's `<collection>.read` permissions open, set by a transport
+   * that enforces permissions (`changeFeedReadAccess`). Absent on a server
+   * whose `authMiddleware` decides alone.
+   */
+  readAccess?: ChangeFeedReadAccess;
+}
+
+/** The change-feed tables one caller's read permissions open and close. */
+export interface ChangeFeedReadAccess {
+  /** Tables the caller may read. */
+  readonly readable: ReadonlySet<string>;
+  /** Tables holding a model the caller may not read; no hook reopens one. */
+  readonly refused: ReadonlySet<string>;
 }
 
 /** Input to the table-level {@link ChangeFeedTableAuthorizer} hook. */
@@ -222,7 +242,12 @@ function isValidChangeFeedTableName(name: string): boolean {
 }
 
 /**
- * Resolve the tables a request may read from the feed: the registered
+ * Resolve the tables a request may read from the feed. Under
+ * `ctx.readAccess`, only tables the caller's read permissions open are
+ * returned; a registered hook may narrow them, and may also name a table that
+ * no read permission covers, but never one the caller may not read.
+ *
+ * Without it, the registered
  * {@link ChangeFeedTableAuthorizer}'s answer intersected with the client's
  * own `?tables=` filter (never widened by it). Returns `requestedTables`
  * unchanged when no hook is registered — the unmodified default behavior —
@@ -245,7 +270,11 @@ export async function resolveAuthorizedChangeFeedTables(
   requestedTables: string[] | undefined,
 ): Promise<string[] | undefined> {
   const authorizer = globalThis.__smrtChangeFeedTableAuthorizer;
+  const { readAccess, ...hookContext } = ctx;
   if (!authorizer) {
+    if (readAccess) {
+      return withinRequestedTables([...readAccess.readable], requestedTables);
+    }
     return requestedTables && requestedTables.length === 0
       ? undefined
       : requestedTables;
@@ -253,7 +282,10 @@ export async function resolveAuthorizedChangeFeedTables(
 
   let allowed: string[];
   try {
-    const result = await authorizer({ ...ctx, tables: requestedTables });
+    const result = await authorizer({
+      ...hookContext,
+      tables: requestedTables,
+    });
     if (
       !Array.isArray(result) ||
       result.some(
@@ -265,7 +297,9 @@ export async function resolveAuthorizedChangeFeedTables(
       );
       return [];
     }
-    allowed = result;
+    allowed = readAccess
+      ? result.filter((table) => !readAccess.refused.has(table))
+      : result;
   } catch (error) {
     logger.error('authorizeChangeFeed() threw; failing closed to no tables', {
       error: error instanceof Error ? error.message : String(error),
@@ -273,7 +307,15 @@ export async function resolveAuthorizedChangeFeedTables(
     return [];
   }
 
-  if (!requestedTables || requestedTables.length === 0) return allowed;
+  return withinRequestedTables(allowed, requestedTables);
+}
+
+/** `allowed`, narrowed to the client's own filter when it sent one. */
+function withinRequestedTables(
+  allowed: readonly string[],
+  requestedTables: string[] | undefined,
+): string[] {
+  if (!requestedTables || requestedTables.length === 0) return [...allowed];
   const allowedSet = new Set(allowed);
   return requestedTables.filter((table) => allowedSet.has(table));
 }
@@ -290,8 +332,9 @@ export async function isChangeFeedEntryVisible(
 ): Promise<boolean> {
   const predicate = globalThis.__smrtChangeFeedEntryVisibility;
   if (!predicate) return true;
+  const { readAccess: _readAccess, ...hookContext } = ctx;
   try {
-    return (await predicate({ ...ctx, entry })) === true;
+    return (await predicate({ ...hookContext, entry })) === true;
   } catch (error) {
     logger.error('isChangeFeedEntryVisible() threw; failing closed to hidden', {
       error: error instanceof Error ? error.message : String(error),
@@ -364,9 +407,9 @@ export async function getAuthorizedChangesSince(
   db: DatabaseInterface,
   options: AuthorizedChangesInput,
 ): Promise<ChangeFeedPage> {
-  const { locals, request, tables, ...rest } = options;
+  const { locals, request, readAccess, tables, ...rest } = options;
   return readAuthorized(
-    { locals, request },
+    { locals, request, ...(readAccess ? { readAccess } : {}) },
     tables,
     (effectiveTables, denyAllTables) =>
       getChangesSince(db, {
@@ -391,9 +434,9 @@ export async function getAuthorizedTenantScopedChangesSince(
   db: DatabaseInterface,
   options: Omit<AuthorizedChangesInput, 'tenantId'>,
 ): Promise<ChangeFeedPage> {
-  const { locals, request, tables, ...rest } = options;
+  const { locals, request, readAccess, tables, ...rest } = options;
   return readAuthorized(
-    { locals, request },
+    { locals, request, ...(readAccess ? { readAccess } : {}) },
     tables,
     (effectiveTables, denyAllTables) =>
       getTenantScopedChangesSince(db, {

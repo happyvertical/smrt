@@ -16,6 +16,8 @@ import { SmrtJobCollection } from '../smrt-job.js';
 
 @smrt()
 class CapProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['work'];
+
   static readonly fixtureKind = 'cap-probe';
 
   async work(): Promise<string> {

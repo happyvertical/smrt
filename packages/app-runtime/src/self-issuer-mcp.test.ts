@@ -129,9 +129,13 @@ async function fixture(
     createdAt: new Date(),
   });
   const sessions = await SessionService.create({ db });
-  const sessionId = await sessions.createSession(owner.userId, owner.tenantId, {
-    authMethod: 'magic-link',
-  });
+  const { sessionId } = await sessions.createSession(
+    owner.userId,
+    owner.tenantId,
+    {
+      authMethod: 'magic-link',
+    },
+  );
   const verifier = 'a'.repeat(43);
   const issueTokens = async (
     resource = RESOURCE,
@@ -240,7 +244,7 @@ async function fixture(
       },
     );
     await membership.save();
-    const agentSession = await sessions.createSession(
+    const { sessionId: agentSession } = await sessions.createSession(
       user.id as string,
       owner.tenantId,
       { authMethod: 'magic-link' },

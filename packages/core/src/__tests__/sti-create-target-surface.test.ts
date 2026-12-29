@@ -175,7 +175,10 @@ describe('STI create targets respect the subtype surface', () => {
       };
     };
 
-    const inProcess = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    const inProcess = new MCPGenerator(
+      {},
+      { db, user: { id: 'user-1' }, trustedOperator: true },
+    );
     const tool = 'surfaceprofile_create';
     mcp['in-process MCP'] = async (body) =>
       fromTool(

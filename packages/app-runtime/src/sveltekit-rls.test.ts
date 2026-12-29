@@ -30,7 +30,7 @@ interface RecordedScope {
 const recorded = vi.hoisted(() => ({
   calls: [] as Array<{
     postgresRls: boolean | undefined;
-    sessionId: string | null | undefined;
+    sessionToken: string | null | undefined;
   }>,
   scope: undefined as unknown as AsyncLocalStorage<RecordedScope>,
 }));
@@ -45,7 +45,10 @@ vi.mock('@happyvertical/smrt-users/sveltekit', async (importOriginal) => {
     ...actual,
     // The c9be4ed30 implementation built its session layer here.
     createSessionHandler: (options: { postgresRls?: boolean }) => {
-      recorded.calls.push({ postgresRls: options.postgresRls, sessionId: '?' });
+      recorded.calls.push({
+        postgresRls: options.postgresRls,
+        sessionToken: '?',
+      });
       return (({ event, resolve }) => resolve(event)) as unknown as ReturnType<
         typeof actual.createSessionHandler
       >;
@@ -58,7 +61,7 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     await importOriginal<typeof import('@happyvertical/smrt-users')>();
   class RecordingSessionService {
     async initialize(): Promise<void> {}
-    async loadSessionContext(): Promise<null> {
+    async loadSessionContextById(): Promise<null> {
       return null;
     }
     getDatabase(): object {
@@ -71,12 +74,12 @@ vi.mock('@happyvertical/smrt-users', async (importOriginal) => {
     getRequestScopedDatabase: () => recorded.scope.getStore()?.database,
     getCurrentSessionPermissionContext: () => recorded.scope.getStore(),
     withSessionPermissionContext: async (
-      options: { postgresRls?: boolean; sessionId?: string | null },
+      options: { postgresRls?: boolean; sessionToken?: string | null },
       fn: (context: unknown) => Promise<unknown>,
     ) => {
       recorded.calls.push({
         postgresRls: options.postgresRls,
-        sessionId: options.sessionId,
+        sessionToken: options.sessionToken,
       });
       // Like smrt-users: a request database always exists inside the scope;
       // it is the RLS transaction only when postgresRls is active.
@@ -235,7 +238,7 @@ describe('G1: skip paths never escape mandatory RLS isolation', () => {
       },
     });
     expect(result.response?.status).toBe(200);
-    expect(result.calls).toEqual([{ postgresRls: true, sessionId: null }]);
+    expect(result.calls).toEqual([{ postgresRls: true, sessionToken: null }]);
     expect(scope?.postgresRls).toBe(true);
     expect(result.downstreamCalls).toBe(1);
   });

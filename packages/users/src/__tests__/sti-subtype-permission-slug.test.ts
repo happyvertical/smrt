@@ -31,8 +31,11 @@ const StiPermissionPublication = smrt({ packageName: APP })(
   class StiPermissionPublication extends Tenant {},
 );
 
-// A plain class with no manifest entry keeps its historical catalog slug.
-smrt({ packageName: APP })(class StiPermissionAuditNote extends SmrtObject {});
+// A plain class with no loaded manifest, as in a built app: the catalog lists
+// the slug the generated routes and the operation guards check.
+const StiPermissionAuditNote = smrt({ packageName: APP })(
+  class StiPermissionAuditNote extends SmrtObject {},
+);
 
 const catalogSlugs = () =>
   PermissionCatalogService.create()
@@ -89,6 +92,11 @@ describe('STI subtype operation permission slugs (#3125)', () => {
         phase,
       ).toBe('tenants.read');
 
+      expect(
+        deriveOperationPermissionSlug(StiPermissionAuditNote, 'update'),
+        phase,
+      ).toBe('stipermissionauditnotes.update');
+
       const service = PermissionCatalogService.create();
       expect(service.hasPermissionSlug('tenants.update'), phase).toBe(true);
       expect(service.hasPermissionSlug('tenants.delete'), phase).toBe(true);
@@ -97,10 +105,10 @@ describe('STI subtype operation permission slugs (#3125)', () => {
         slugs.filter((slug) => /^sti_?permission/.test(slug)),
         phase,
       ).toEqual([
-        'sti_permission_audit_notes.create',
-        'sti_permission_audit_notes.delete',
-        'sti_permission_audit_notes.read',
-        'sti_permission_audit_notes.update',
+        'stipermissionauditnotes.create',
+        'stipermissionauditnotes.delete',
+        'stipermissionauditnotes.read',
+        'stipermissionauditnotes.update',
       ]);
     }
   });

@@ -39,6 +39,7 @@ import {
   type APIRequestInfo,
   type APIRequestPrincipal,
   modelRoutePolicy,
+  operationPermissionOf,
   type RequestPrincipal,
   type ResolvedRequestPrincipal,
 } from './request-principal';
@@ -53,6 +54,9 @@ import {
   type RouteLimiter,
   type RouteLimitsConfig,
 } from './route-limits';
+
+/** The permission this server asks for, for a host that maps its own names. */
+export { operationPermissionOf };
 
 export interface APIConfig {
   basePath?: string;
@@ -617,6 +621,7 @@ export class APIGenerator {
       op,
       ...modelRoutePolicy(model),
       ...input,
+      ...(signInOnly ? { signInOnly } : {}),
     });
   }
 

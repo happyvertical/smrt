@@ -10,7 +10,7 @@ vi.mock('@happyvertical/smrt-svelte/i18n/server',()=>({buildI18nSnapshot:async({
 import { actions, load } from '../template/src/routes/setup/+page.server.js';
 import { runtime } from '../template/src/lib/server/smrt.js';
 function event(locale='en',valid=true){const url=new URL('http://127.0.0.1/setup?token=synthetic-invalid');return{url,request:new Request(url,{method:'POST',headers:{'accept-language':locale},body:new URLSearchParams({token:'synthetic-invalid',name:valid?'Raw {name}':'',email:'synthetic@example.test'})}),locals:{},cookies:{get:()=>undefined,set:vi.fn()},getClientAddress:()=> '127.0.0.1'};}
-beforeEach(()=>{vi.clearAllMocks();fakes.profile='local';fakes.status='ready';fakes.claim.mockResolvedValue({sessionId:'synthetic-session',tenantId:'tenant',userId:'user'});fakes.bootstrap.mockResolvedValue(undefined);});
+beforeEach(()=>{vi.clearAllMocks();fakes.profile='local';fakes.status='ready';fakes.claim.mockResolvedValue({sessionId:'synthetic-row-id',sessionToken:'synthetic-session',tenantId:'tenant',userId:'user'});fakes.bootstrap.mockResolvedValue(undefined);});
 it.each(['en','es','en'])('keeps native setup400/409 codes and localizes only app-owned captions %s',async locale=>{
  const catalog=locale==='es'?spanish:english;
  expect(await actions.default(event(locale,false) as never)).toMatchObject({status:400,data:{code:'setup_invalid_input',message:catalog['app.setup.setup_invalid_input']}});expect(fakes.claim).not.toHaveBeenCalled();

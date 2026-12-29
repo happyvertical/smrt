@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -21,6 +22,7 @@ import { createSmrtSvelteKitRuntime } from '@happyvertical/smrt-app-runtime/svel
 import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
   field,
+  foreignKey,
   ObjectRegistry,
   SmrtObject,
   smrt,
@@ -33,9 +35,11 @@ import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import {
   DEFAULT_ROLE_SLUGS,
   MembershipCollection,
+  MembershipStatus,
   PermissionCollection,
   RoleCollection,
   RolePermissionCollection,
+  SessionService,
   TenantCollection,
 } from '@happyvertical/smrt-users';
 import {
@@ -88,20 +92,23 @@ it('loads the published host without CLI bridge SDKs and preserves the first-use
 
 @smrt({
   packageName: '@fixture/plugin',
-  collection: 'plugin_members',
-  tableName: 'plugin_members',
-  mcp: { include: ['list', 'get', 'create', 'delete'] },
-})
-class PluginMember extends SmrtObject {
-  @field() name = '';
-}
-@smrt({
-  packageName: '@fixture/plugin',
   collection: 'plugin_tasks',
-  mcp: { include: ['list', 'get'] },
+  mcp: { include: ['list', 'get', 'create', 'update'] },
 })
 class PluginTask extends SmrtObject {
   @field() name = '';
+  @field() title = '';
+}
+@smrt({
+  packageName: '@fixture/plugin',
+  collection: 'plugin_members',
+  tableName: 'plugin_members',
+  mcp: { include: ['list', 'get', 'create', 'delete'] },
+  writeThrough: { taskId: { fields: ['title'] } },
+})
+class PluginMember extends SmrtObject {
+  @field() name = '';
+  @foreignKey(() => PluginTask) taskId?: string;
 }
 void PluginMember;
 void PluginTask;
@@ -186,6 +193,89 @@ function payload(result: Awaited<ReturnType<Client['callTool']>>) {
   expect(result.isError, JSON.stringify(result)).not.toBe(true);
   const text = result.content.find((c) => c.type === 'text');
   return JSON.parse(text && 'text' in text ? text.text : '{}');
+}
+/**
+ * The owner switches to a second workspace they own: they may use it, but the
+ * installation's one connection is neither shown nor touched from there.
+ */
+async function expectOtherWorkspaceLeavesConnectionsAlone(owner: {
+  userId: string;
+}) {
+  const local = await host!.runtime.localRuntime();
+  const { db } = local;
+  const tenant = await (await TenantCollection.create({ db })).create({
+    name: 'Second workspace',
+    slug: 'second-workspace',
+  });
+  await tenant.save();
+  const role = await (await RoleCollection.create({ db })).findSystemRoleBySlug(
+    DEFAULT_ROLE_SLUGS.OWNER,
+  );
+  const membership = await (await MembershipCollection.create({ db })).create({
+    userId: owner.userId,
+    tenantId: tenant.id!,
+    roleId: role!.id!,
+  });
+  await membership.save();
+  const directory = join(host!.runtime.applicationStateRoot(), 'plugin-mode');
+  const snapshot = async () => ({
+    records: (await local.mcpTokens!.list()).map(
+      ({ id, holder, status, lastUsedAt }) => ({
+        id,
+        holder,
+        status,
+        lastUsedAt,
+      }),
+    ),
+    files: await Promise.all(
+      (await readdir(directory))
+        .sort()
+        .map(async (name) => [
+          name,
+          await readFile(join(directory, name), 'utf8'),
+        ]),
+    ),
+  });
+  const before = await snapshot();
+  expect(before.files.map(([name]) => name)).toEqual([
+    'codex.json',
+    'codex.mjs',
+  ]);
+
+  const home = session;
+  // The product's own workspace switch, on a separate sign-in.
+  const signedIn = await local.signInOwner!({});
+  const sessions = await SessionService.create({ db });
+  const switched = await sessions.switchTenant(signedIn.sessionId!, tenant.id!);
+  session = switched.token!;
+  try {
+    const shown = await request('/api/plugin-mode', host!.pluginMode);
+    expect(shown.status).toBe(200);
+    const state: PluginModeState = await shown.json();
+    expect(state.connections).toEqual([]);
+    expect(state.managedElsewhere).toEqual({
+      code: 'main_workspace_only',
+      message: expect.stringContaining('main workspace'),
+    });
+    expect(JSON.stringify(state)).not.toContain(directory);
+    for (const [action, client] of [
+      ['connect', 'codex'],
+      ['connect', 'claude-code'],
+      ['revoke', 'codex'],
+    ]) {
+      const refused = await request('/api/plugin-mode', host!.pluginMode, {
+        action,
+        client,
+      });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).toEqual(state.managedElsewhere);
+    }
+    expect(await snapshot()).toEqual(before);
+  } finally {
+    session = home;
+    membership.status = MembershipStatus.INACTIVE;
+    await membership.save();
+  }
 }
 async function call(name: string, args: Record<string, unknown> = {}) {
   return payload(await client!.callTool({ name, arguments: args }));
@@ -327,7 +417,7 @@ it.each([
     name: 'Owner',
     email: 'owner@plugin.test',
   });
-  session = owner.sessionId;
+  session = owner.sessionToken;
   origin = 'http://127.0.0.1:4998';
   // HTTP transport is real; fixture dispatch still uses the normal runtime.handle.
   http = createServer(async (incoming, outgoing) => {
@@ -410,6 +500,7 @@ it.each([
       'utf8',
     ),
   );
+  await expectOtherWorkspaceLeavesConnectionsAlone(owner);
   for (const other of ['claude-code', 'claude-desktop'] as const) {
     const connected = await request('/api/plugin-mode', host.pluginMode, {
       action: 'connect',
@@ -541,7 +632,11 @@ it.each([
     expect.arrayContaining(assistant.map((tool) => tool.definition)),
   );
   await call('members_read');
-  const created = await call('members_create', { name: 'Maya Plugin' });
+  // The connection offers no task tool, yet may write the member's linked task.
+  const created = await call('members_create', {
+    name: 'Maya Plugin',
+    title: 'First task',
+  });
   const members = await ObjectRegistry.getCollection(
     member,
     runtime.classOptions('PluginMember'),
@@ -550,6 +645,17 @@ it.each([
   expect(rows).toHaveLength(1);
   const id = rows[0].id!;
   expect(created).toBeTruthy();
+  const tasks = await ObjectRegistry.getCollection(
+    task,
+    runtime.classOptions('PluginTask'),
+  );
+  expect(await tasks.get((rows[0] as PluginMember).taskId!)).toMatchObject({
+    title: 'First task',
+  });
+  await call('members_update', { id, title: 'Changed task' });
+  expect(await tasks.get((rows[0] as PluginMember).taskId!)).toMatchObject({
+    title: 'Changed task',
+  });
   const deletion = vi.spyOn(PluginMember.prototype, 'delete');
   const pending = payload(
     await client.callTool({
@@ -1063,6 +1169,28 @@ it.each([
       roleId: role!.id!,
     });
     await extra.save();
+    // Owning a second workspace leaves the installation's own one in charge.
+    const stillOwner = await request('/api/plugin-mode', host.pluginMode);
+    expect(stillOwner.status).toBe(200);
+    expect((await stillOwner.json()).managedElsewhere).toBeUndefined();
+    expect((await liveOwnerClient.listTools()).tools.length).toBeGreaterThan(0);
+
+    // Without the owner role here, the delegation permission alone is not enough.
+    const admin = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.ADMIN);
+    const delegation = await (
+      await PermissionCollection.create({ db: local.db })
+    ).findBySlug('app.plugin');
+    await (
+      await RolePermissionCollection.create({ db: local.db })
+    ).addPermission(admin!.id!, delegation!.id!);
+    const own = await memberships.findByUserAndTenant(
+      owner.userId,
+      owner.tenantId,
+    );
+    own!.roleId = admin!.id!;
+    await own!.save();
+    // They no longer own the installation, so the key itself ends too.
+    expect(await runtime.verifyLocalMcpToken(liveOwnerToken.token)).toBeNull();
     expect((await request('/api/plugin-mode', host.pluginMode)).status).toBe(
       403,
     );

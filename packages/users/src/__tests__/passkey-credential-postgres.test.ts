@@ -111,10 +111,10 @@ describePostgres('PasskeyCredentialService on PostgreSQL', () => {
       permissions: string[] = [],
       tenant = tenantId,
     ): Promise<SessionContext> => {
-      const sessionId = await sessionService.createSession(userId, tenant, {
+      const { sessionId } = await sessionService.createSession(userId, tenant, {
         authMethod: 'oidc',
       });
-      const context = await sessionService.loadSessionContext(sessionId);
+      const context = await sessionService.loadSessionContextById(sessionId);
       if (!context) throw new Error('missing session');
       return { ...context, permissions };
     };

@@ -32,6 +32,7 @@ function readyRows() {
     'sessions.expires_at',
     'sessions.auth_method',
     'sessions.parent_session_id',
+    'sessions.token_hash',
     'users_password_credentials.user_id',
     'users_password_credentials.password_hash',
     'users_password_credentials.version',

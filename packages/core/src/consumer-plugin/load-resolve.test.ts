@@ -1362,7 +1362,10 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         '/src/routes/api/static-action-widgets/publish/+server.ts',
       );
       const response = await route.GET({
-        locals: { smrtAuth: true },
+        locals: {
+          smrtAuth: true,
+          permissions: ['static-action-widgets.read'],
+        },
         url: new URL('http://localhost/api/static-action-widgets/publish'),
       });
       expect(response.status).toBe(200);
@@ -1412,7 +1415,7 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         '/src/routes/api/events/+server.ts',
       );
       const response = await route.GET({
-        locals: { smrtAuth: true },
+        locals: { smrtAuth: true, permissions: ['events.read'] },
         url: new URL('http://localhost/api/events'),
         request: new Request('http://localhost/api/events'),
       });
@@ -1424,7 +1427,10 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         offset: 0,
       });
       const authorizedResponse = await route.GET({
-        locals: { smrtAuth: true, permissions: ['events.read.secret'] },
+        locals: {
+          smrtAuth: true,
+          permissions: ['events.read', 'events.read.secret'],
+        },
         url: new URL('http://localhost/api/events'),
         request: new Request('http://localhost/api/events'),
       });
@@ -1438,7 +1444,7 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         '/src/routes/api/events/[id]/+server.ts',
       );
       const itemResponse = await itemRoute.GET({
-        locals: { smrtAuth: true },
+        locals: { smrtAuth: true, permissions: ['events.read'] },
         params: { id: 'event-1' },
         request: new Request('http://localhost/api/events/event-1'),
       });
@@ -1446,7 +1452,10 @@ describe('smrtConsumer explicit SvelteKit route hosting (#2850)', () => {
         title: 'public event',
       });
       const authorizedItemResponse = await itemRoute.GET({
-        locals: { smrtAuth: true, permissions: ['events.read.secret'] },
+        locals: {
+          smrtAuth: true,
+          permissions: ['events.read', 'events.read.secret'],
+        },
         params: { id: 'event-1' },
         request: new Request('http://localhost/api/events/event-1'),
       });

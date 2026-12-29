@@ -623,6 +623,19 @@ describe('MCP as staff', () => {
       (await withNoGrants(() => toolsFor(staff))).map((t) => t.name),
     ).toEqual([]);
     expect(await toolsFor(h.stranger)).toEqual([]);
+    // With a key, the key must cover them too (today only owners get keys).
+    const keyed = (...scopes: string[]) => ({
+      ...staff,
+      scopes,
+      identity: { issuer: 'local-token', subject: staff.id },
+    });
+    expect(await toolsFor(keyed('accounts.read'))).toEqual([]);
+    await expect(
+      authorizeCall(keyed('accounts.read'), 'chore_list'),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(
+      (await toolsFor(keyed('assistant.use'))).map((t) => t.name).sort(),
+    ).toEqual(names);
     const owner = (await toolsFor(h.owner)).map((t) => t.name);
     expect(owner).toEqual(
       expect.arrayContaining([

@@ -292,7 +292,7 @@ describe('emitted routes and the request tenant', () => {
 
     const locals = {
       user: { id: 'writer' },
-      permissions: ['emittedtenantledgers.create'],
+      permissions: ['emittedtenantledgers.create', 'emittedtenantledgers.read'],
     };
 
     it('is not served by its emitted route', async () => {

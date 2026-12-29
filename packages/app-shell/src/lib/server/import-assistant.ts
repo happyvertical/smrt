@@ -33,6 +33,7 @@ import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { AssistantEngineId } from '../assistant/events.ts';
 import type { ImportPlanFailureReason } from '../ui/import.ts';
+import { storeFor } from './agent-cli/credentials.ts';
 import { cliStatus } from './agent-cli/service.ts';
 import {
   AssistantNotConfiguredError,
@@ -172,6 +173,8 @@ export interface ImportAssistantOptions {
  */
 export function createToollessCliDriver(input: {
   tool: 'claude-code' | 'codex';
+  /** The person this turn runs for. */
+  owner: Principal;
   root: string;
   origin: () => Promise<string | undefined>;
   agent?: AgentEngineDeps;
@@ -184,7 +187,7 @@ export function createToollessCliDriver(input: {
     async bind() {
       const origin = await input.origin();
       if (!origin) throw new Error('The local app origin is unavailable');
-      const agent = input.agent ?? productionAgent();
+      const agent = input.agent ?? productionAgent(input.owner);
       // A distinct holder per attempt: a late old worker cannot revoke
       // the new attempt's token. The only MCP endpoint offered has NO tools.
       const deps = input.agent
@@ -194,7 +197,8 @@ export function createToollessCliDriver(input: {
             credentials: tokenCredentials(
               async () => {
                 const { runtime } = await import('./smrt.ts');
-                return (await runtime.localRuntime()).mcpTokens;
+                const store = (await runtime.localRuntime()).mcpTokens;
+                return store && storeFor(store, input.owner);
               },
               {
                 // One UUID already isolates this attempt from every other worker.

@@ -36,7 +36,7 @@ it('first password bootstrap grants management and shares the configured pepper 
       email: 'owner@example.com',
       password: 'a sufficiently long owner password',
     });
-    const restored = await runtime.restoreSession(claim.sessionId);
+    const restored = await runtime.restoreSession(claim.sessionToken);
     expect.soft(restored?.permissions).toContain('users.password.manage');
     const passwords = await PasswordCredentialService.create({
       db: runtime.db,
@@ -71,7 +71,10 @@ it('rolls back all owner records and token consumption when configured policy re
     appId: 'password-policy',
     sourceRoot,
     dataDirectory: join(root, 'data'),
-    passwordPolicy: { reject: () => 'Rejected by server policy' },
+    passwordPolicy: {
+      pepper: 'test-only-owner-pepper',
+      reject: () => 'Rejected by server policy',
+    },
   });
   try {
     await expect(
@@ -100,6 +103,47 @@ it('rolls back all owner records and token consumption when configured policy re
     );
   } finally {
     await initialized.runtime.db.close?.();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('needs a pepper or the opt-out only once a password is involved', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'owner-password-pepper-')),
+  );
+  const sourceRoot = join(root, 'source');
+  await mkdir(sourceRoot);
+  const options = {
+    appId: 'password-pepper',
+    sourceRoot,
+    dataDirectory: join(root, 'data'),
+  };
+  // A policy that names neither stops startup, before anything is created.
+  await expect(
+    initializeLocalApplicationRuntime({
+      ...options,
+      passwordPolicy: { minLength: 24 },
+    }),
+  ).rejects.toMatchObject({
+    code: 'password_pepper_required',
+    message: expect.stringContaining('allowUnpepperedPasswords'),
+  });
+  // An app without passwords starts with no policy.
+  const { runtime, bootstrap } =
+    await initializeLocalApplicationRuntime(options);
+  try {
+    const claim = {
+      token: bootstrap?.token as string,
+      name: 'Owner',
+      email: 'owner@example.com',
+    };
+    await expect(
+      runtime.claimOwner({ ...claim, password: 'a long owner password' }),
+    ).rejects.toMatchObject({ code: 'password_pepper_required' });
+    // The refusal did not spend the token.
+    expect((await runtime.claimOwner(claim)).userId).toBeTruthy();
+  } finally {
+    await runtime.db.close?.();
     await rm(root, { recursive: true, force: true });
   }
 });

@@ -218,6 +218,25 @@ it('corrects products and sales by hand with no AI connected', async () => {
       expect(await names(model, 'only')).toEqual(['Brioche']);
       expect(await names(model, 'include')).toEqual(['Bread', 'Brioche']);
     }
+    // Whether a product is hidden is read from its stock items.
+    const without = {
+      ...locals,
+      permissions: permissions.filter((slug) => slug !== 'skus.read'),
+    };
+    const hiddenRead = await surface.modelPage(
+      product,
+      without,
+      1,
+      '',
+      undefined,
+      'only',
+    );
+    expect(hiddenRead.rows).toEqual([]);
+    expect(
+      (await surface.modelPage(product, without, 1, '')).rows.map(
+        ({ name }) => name,
+      ),
+    ).toEqual(['Bread', 'Brioche']);
     expect(
       (await surface.modelRowsByIds(sku, locals, [bred]))[0],
     ).toMatchObject({ name: 'Brioche', active: false });

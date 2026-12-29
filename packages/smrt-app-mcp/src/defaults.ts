@@ -92,7 +92,10 @@ function mcpAllowedRegistryNames(models: readonly McpAppModel[]): string[] {
 
 /** Options for {@link mcpPrincipalScopePolicy}. */
 export interface McpPrincipalScopePolicyOptions {
-  /** Every scope an authenticated principal must hold. May be empty. */
+  /**
+   * Every scope an authenticated principal must hold. May be empty. A generated
+   * tool also needs its model's own permission in the principal's scopes.
+   */
   requiredScopes: readonly string[];
   /** Accepted principal kinds. Defaults to `['human']`. */
   principalKinds?: readonly string[];

@@ -4,13 +4,14 @@ import {
   type IsolatedTestDbResult,
   isPostgresAvailable,
 } from '@happyvertical/smrt-vitest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UsersCliAuthRequestCollection } from '../collections/CliAuthRequestCollection.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
+import { expireUnhashedSessions } from '../migrations/expireUnhashedSessions.js';
 import {
   TerminalAuthError,
   TerminalAuthRateLimitError,
@@ -80,6 +81,46 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
       tenantIdForCleanup = undefined;
       roleIdForCleanup = undefined;
       userCodeForCleanup = undefined;
+    }
+  });
+
+  it('ends no session, and records nothing, under row-level security that could hide some', async () => {
+    // A root handle, as the command opens; its schema keeps other suites apart.
+    const { getDatabase } =
+      await vi.importActual<typeof import('@happyvertical/sql')>(
+        '@happyvertical/sql',
+      );
+    const schema = `expire_${randomUUID().replaceAll('-', '')}`;
+    const url = new URL(process.env.SMRT_TEST_POSTGRES_URL as string);
+    url.searchParams.set('options', `-c search_path=${schema}`);
+    const db = await getDatabase({
+      type: 'postgres',
+      url: url.toString(),
+      cache: false,
+    } as never);
+    try {
+      for (const statement of [
+        `CREATE SCHEMA ${schema}`,
+        'CREATE TABLE sessions (id TEXT, token_hash TEXT, status TEXT, expires_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)',
+        'CREATE TABLE users_cli_auth_requests (id TEXT, session_id TEXT, status TEXT, updated_at TIMESTAMPTZ)',
+        "INSERT INTO sessions VALUES ('old', NULL, 'active')",
+        // The test role owns the table and does not bypass row-level security.
+        'ALTER TABLE sessions ENABLE ROW LEVEL SECURITY',
+        'ALTER TABLE sessions FORCE ROW LEVEL SECURITY',
+      ])
+        await db.query(statement);
+      for (let run = 0; run < 2; run += 1)
+        await expect(expireUnhashedSessions(db)).rejects.toThrow(
+          'sessions: row-level security applies to this database role',
+        );
+      await db.query('ALTER TABLE sessions NO FORCE ROW LEVEL SECURITY');
+      expect(await expireUnhashedSessions(db)).toMatchObject({
+        ran: true,
+        sessions: 1,
+      });
+    } finally {
+      await db.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      await db.close?.();
     }
   });
 
@@ -174,7 +215,9 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     expect(new Set(approvals.map((approval) => approval.sessionId))).toEqual(
       new Set([approvals[0]?.sessionId]),
     );
-    expect(await sessions.findByUser(userId)).toHaveLength(1);
+    // One approved session waits for its token; it signs nobody in until then.
+    expect(await sessions.list({ where: { userId } })).toHaveLength(1);
+    expect(await sessions.findByUser(userId)).toHaveLength(0);
 
     const results = await Promise.all(
       Array.from({ length: 8 }, () =>
@@ -187,6 +230,7 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     expect(
       results.filter((result) => result.status === 'expired'),
     ).toHaveLength(7);
+    expect(await sessions.findByUser(userId)).toHaveLength(1);
     const stored = await requests.findByUserCode(started.userCode);
     expect(stored?.userId).toBe(userId);
     expect(stored?.tenantId).toBe(tenantId);

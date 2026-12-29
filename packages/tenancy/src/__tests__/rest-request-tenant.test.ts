@@ -521,7 +521,7 @@ describe('runtime REST request tenant', () => {
     });
     // The same sessions, resolved by the host as principals.
     const grants = ['ScopedMemo', 'ScopedLegacyMemo'].flatMap((name) =>
-      ['create', 'update', 'delete'].map(
+      ['read', 'create', 'update', 'delete'].map(
         (action) => `${ObjectRegistry.getClass(name)?.collection}.${action}`,
       ),
     );
@@ -1020,14 +1020,14 @@ describe('runtime REST request tenant', () => {
   });
 
   describe('a create whose natural key another tenant holds', () => {
-    it('answers 403 without naming the other tenant', async () => {
+    it('answers 409 without naming the other tenant', async () => {
       const response = await call(handler, 'POST', 'legacymemos', {
         as: 'user-of-a',
         body: { slug: 'shared-slug', title: 'taken' },
       });
-      expect(response.status).toBe(403);
+      expect(response.status).toBe(409);
       const body = await response.json();
-      expect(body).toEqual(DENIED);
+      expect(body).toMatchObject({ error: { code: 'CREATE_CONFLICT' } });
       expect(JSON.stringify(body)).not.toContain(TENANT_B);
       const rows = (
         await db.query(`SELECT title, tenant_id FROM ${legacy.tableName}`)

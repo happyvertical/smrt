@@ -258,7 +258,7 @@ export async function application(
     name: 'Workbook test owner',
     email: 'workbook-owner@example.test',
   });
-  session = owner.sessionId;
+  session = owner.sessionToken;
 
   async function request(
     path: string,

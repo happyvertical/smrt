@@ -325,10 +325,10 @@ export async function createNativeRecipes(
     references: {
       [scopeModels.product]: { labelField: 'name', permission: 'skus.read', readFields: ['name', 'code', 'active', 'productId'], filterFields: ['productId'], hidden: { field: 'active' }, namesRowsOf: [scopeModels.level, scopeModels.movement], orderBy: 'name ASC', lookup: { label: 'Stock items', about: 'products as stock counts them; the id is the skuId a stock change or order needs, and its quantity is in this unit; active is false for one the owner has hidden', unitOf: 'id' } },
       [scopeModels.catalogProduct]: { labelField: 'name', permission: 'products.read', hidden: { field: 'active', through: { model: scopeModels.product, key: 'productId' } }, orderBy: 'name ASC', lookup: { label: 'Products' } },
-      [scopeModels.location]: { labelField: 'name', permission: 'inventory_locations.read', lookup: { label: 'Locations' } },
+      [scopeModels.location]: { labelField: 'name', permission: 'inventorylocations.read', lookup: { label: 'Locations' } },
       [scopeModels.order]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'customerId', 'createdAt'], filterFields: ['status'], orderBy: 'createdAt DESC', lookup: { label: 'Sales orders', about: 'orders recorded in this app; a cancelled one was undone or never posted, so it is no sale', seeAlso: 'Past sales', date: 'createdAt', currency: 'currency' } },
       [scopeModels.purchaseOrder]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'vendorId', 'createdAt'], filterFields: ['status'], orderBy: 'createdAt DESC', lookup: { label: 'Purchase orders', date: 'createdAt', currency: 'currency', names: { vendorId: 'supplier' } } },
-      [scopeModels.line]: { labelField: 'description', permission: 'contract_line_items.read', readFields: ['description', 'quantity', 'unit', 'contractId', 'skuId', 'unitPrice', 'amount'], filterFields: ['contractId'], lookup: {
+      [scopeModels.line]: { labelField: 'description', permission: 'contractlineitems.read', readFields: ['description', 'quantity', 'unit', 'contractId', 'skuId', 'unitPrice', 'amount'], filterFields: ['contractId'], lookup: {
         label: 'Order items', about: 'one row for each item on an order recorded in this app', seeAlso: 'Past sales', date: 'createdAt', currency: 'currency', unit: 'unit',
         names: { contractId: 'order', skuId: 'product' },
         parent: { field: 'contractId', models: [scopeModels.order, scopeModels.purchaseOrder], fields: ['status', 'currency', 'createdAt', 'customerId', 'vendorId'] },
@@ -338,8 +338,8 @@ export async function createNativeRecipes(
       [scopeModels.profile]: { labelField: 'name', permission: 'profiles.read' },
       [scopeModels.customer]: { labelField: 'profileId', permission: 'customers.read', readFields: ['status'], filterFields: ['status'], lookup: { label: 'Customers', names: { profileId: 'name' } } },
       [scopeModels.vendor]: { labelField: 'profileId', permission: 'vendors.read', readFields: ['currency'], lookup: { label: 'Suppliers', names: { profileId: 'name' }, namedBy: 'profileId' } },
-      [scopeModels.level]: { labelField: 'skuId', permission: 'stock_levels.read', readFields: ['skuId', 'locationId', 'state', 'qty'], filterFields: ['skuId'], lookup: { label: 'Stock levels', about: 'what is on hand now', unitOf: 'skuId', names: { skuId: 'product' } } },
-      [scopeModels.movement]: { labelField: 'skuId', permission: 'stock_movements.read', readFields: ['skuId', 'locationId', 'qty', 'reasonCode', 'fromState', 'toState', 'occurredAt', 'note'], filterFields: ['skuId'], orderBy: 'occurredAt DESC', lookup: {
+      [scopeModels.level]: { labelField: 'skuId', permission: 'stocklevels.read', readFields: ['skuId', 'locationId', 'state', 'qty'], filterFields: ['skuId'], lookup: { label: 'Stock levels', about: 'what is on hand now', unitOf: 'skuId', names: { skuId: 'product' } } },
+      [scopeModels.movement]: { labelField: 'skuId', permission: 'stockmovements.read', readFields: ['skuId', 'locationId', 'qty', 'reasonCode', 'fromState', 'toState', 'occurredAt', 'note'], filterFields: ['skuId'], orderBy: 'occurredAt DESC', lookup: {
         label: 'Stock movements', date: 'occurredAt', unitOf: 'skuId', names: { skuId: 'product' },
         derived: [{ name: 'direction', type: 'text' }],
         derive: (row) => ({ direction: row.fromState && !row.toState ? 'out' : row.toState && !row.fromState ? 'in' : 'moved' }),

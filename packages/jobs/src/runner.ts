@@ -18,7 +18,10 @@ import {
 import { TenantContext } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { createId } from '@happyvertical/utils';
-import { isBackgroundEligibleMethod } from './background-policy.js';
+import {
+  BackgroundMethodNotEligibleError,
+  isBackgroundEligibleMethod,
+} from './background-policy.js';
 import { redactErrorForPersistence } from './error-redaction.js';
 import type { JobClaim } from './job-claim.js';
 import {
@@ -1249,6 +1252,13 @@ export class TaskRunner extends EventEmitter {
         options: Record<string, unknown>,
       ) => SmrtObject;
 
+      // Default-deny (S5 audit #1402): refuse an unmarked method before the
+      // target is configured, constructed or hydrated. Job rows can be written
+      // without enqueueJob(), so this is the enforcing check.
+      if (!isBackgroundEligibleMethod(ObjectClass, job.method)) {
+        throw new BackgroundMethodNotEligibleError(job.objectType, job.method);
+      }
+
       // Extract internal keys from args before passing to constructor/method
       const rawArgs = (job.args ?? {}) as Record<string, unknown>;
       const persistedAgentConfig = (rawArgs._agentConfig ?? {}) as Record<
@@ -1364,17 +1374,6 @@ export class TaskRunner extends EventEmitter {
       )[job.method];
       if (typeof method !== 'function') {
         throw new Error(`Method not found: ${job.objectType}.${job.method}`);
-      }
-
-      // Opt-in allowlist: if the target class declares background-eligible
-      // methods, refuse to invoke anything outside that set. Dispatch is already
-      // bounded to existing prototype methods (no eval/dynamic import), but a
-      // class can narrow the reachable surface to an explicit contract
-      // (S5 audit #1402). Classes that don't opt in keep current behaviour.
-      if (!isBackgroundEligibleMethod(ObjectClass, job.method)) {
-        throw new Error(
-          `Method not background-eligible: ${job.objectType}.${job.method}`,
-        );
       }
 
       const taskMarker = getMcpTaskMarker(job);

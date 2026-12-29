@@ -16,7 +16,11 @@ import {
 import { homedir, platform, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { JobHandle, SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import {
+  JobHandle,
+  registerJobHandler,
+  SmrtJobCollection,
+} from '@happyvertical/smrt-jobs';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import {
@@ -429,7 +433,9 @@ describe('local application runtime', () => {
       await countRows(initialized.runtime.db, 'permissions'),
     );
 
-    const restored = await initialized.runtime.restoreSession(claim.sessionId);
+    const restored = await initialized.runtime.restoreSession(
+      claim.sessionToken,
+    );
     expect(restored?.user.id).toBe(claim.userId);
     expect(restored?.tenantId).toBe(claim.tenantId);
     expect(restored?.membership?.id).toBe(claim.membershipId);
@@ -463,7 +469,7 @@ describe('local application runtime', () => {
       name: 'Owner',
       email: 'owner@example.com',
     });
-    const permission = (await runtime.restoreSession(owner.sessionId))!
+    const permission = (await runtime.restoreSession(owner.sessionToken))!
       .permissions[0];
     expect(permission).toBeTruthy();
     expect(
@@ -479,15 +485,24 @@ describe('local application runtime', () => {
       false,
     );
     const sessions = await SessionCollection.create({ db: runtime.db });
-    const allowedCeiling = await sessions.createSession({
+    const { session: allowedCeiling } = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+      data: { permissionCeiling: [permission, 'installation.owner'] },
+    });
+    expect(
+      await runtime.hasApplicationPermission(allowedCeiling.id!, permission),
+    ).toBe(true);
+    // A ceiling without it is not a session of the installation's owner.
+    const { session: withoutOwner } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       data: { permissionCeiling: [permission] },
     });
     expect(
-      await runtime.hasApplicationPermission(allowedCeiling.id!, permission),
-    ).toBe(true);
-    const capped = await sessions.createSession({
+      await runtime.hasApplicationPermission(withoutOwner.id!, permission),
+    ).toBe(false);
+    const { session: capped } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       data: { permissionCeiling: [] },
@@ -495,7 +510,7 @@ describe('local application runtime', () => {
     expect(await runtime.hasApplicationPermission(capped.id!, permission)).toBe(
       false,
     );
-    const malformed = await sessions.createSession({
+    const { session: malformed } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       data: { permissionCeiling: '*' },
@@ -503,7 +518,7 @@ describe('local application runtime', () => {
     expect(
       await runtime.hasApplicationPermission(malformed.id!, permission),
     ).toBe(false);
-    const expired = await sessions.createSession({
+    const { session: expired } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       ttl: -1,
@@ -532,7 +547,7 @@ describe('local application runtime', () => {
         roleId: role!.id!,
         status: MembershipStatus.ACTIVE,
       });
-      const session = await sessions.createSession({
+      const { session } = await sessions.createSession({
         userId: user.id!,
         tenantId: otherTenant,
         data: { appScope: true, installationOwner: true },
@@ -548,7 +563,9 @@ describe('local application runtime', () => {
         runtime.hasApplicationPermission(owner.sessionId, permission),
       ),
     ).toBe(true);
-    const tenantless = await sessions.createSession({ userId: owner.userId });
+    const { session: tenantless } = await sessions.createSession({
+      userId: owner.userId,
+    });
     expect(
       await runtime.hasApplicationPermission(tenantless.id!, permission),
     ).toBe(true);
@@ -573,15 +590,23 @@ describe('local application runtime', () => {
       roleId: canonicalOwner!.id!,
       status: MembershipStatus.ACTIVE,
     });
+    // The permission counts, not the row's id. A default installation still
+    // knows its reserved tenant and a configured one its slug. Leaving the
+    // tenant ended the old session.
+    const { session: returned } = await sessions.createSession({
+      userId: owner.userId,
+      tenantId: owner.tenantId,
+    });
     expect(
-      await runtime.hasApplicationPermission(owner.sessionId, permission),
-    ).toBe(false);
+      await runtime.hasApplicationPermission(returned.id!, permission),
+    ).toBe(true);
   });
 
   it('rolls back an invalid initial password and allows retry with the same bootstrap token', async () => {
     const initialized = await initializeLocalApplicationRuntime({
       appId: 'owner-password',
       ...(await localDirectories('owner-password')),
+      passwordPolicy: { allowUnpepperedPasswords: true },
     });
     const input = {
       token: initialized.bootstrap?.token as string,
@@ -615,6 +640,7 @@ describe('local application runtime', () => {
     expect(profile.rows[0]?.tenant_id).toBe(claim.tenantId);
     const passwords = await PasswordCredentialService.create({
       db: initialized.runtime.db,
+      password: { allowUnpepperedPasswords: true },
     });
     const result = await passwords.signIn({
       identifier: input.email,
@@ -626,7 +652,8 @@ describe('local application runtime', () => {
       tenantId: claim.tenantId,
     });
     expect(
-      (await initialized.runtime.restoreSession(result.sessionId))?.authMethod,
+      (await initialized.runtime.restoreSession(result.sessionToken))
+        ?.authMethod,
     ).toBe('password');
   });
 
@@ -812,7 +839,7 @@ describe('local application runtime', () => {
         slug: 'owner',
       });
       const restored = await initialized.runtime.restoreSession(
-        claim.sessionId,
+        claim.sessionToken,
       );
       expect(restored?.tenantId).toBe(seededId);
     });
@@ -916,7 +943,9 @@ describe('local application runtime', () => {
         profileId: expected.profileId,
         membershipId: expected.membershipId,
       });
-      const session = await restarted.runtime.restoreSession(claim.sessionId);
+      const session = await restarted.runtime.restoreSession(
+        claim.sessionToken,
+      );
       expect(session?.tenantId).toBe(claim.tenantId);
       expect(session?.membership?.id).toBe(claim.membershipId);
 
@@ -1005,7 +1034,7 @@ describe('local application runtime', () => {
     expect(await countRows(restarted.runtime.db, 'roles')).toBe(roleCount);
     expect(await countRows(restarted.runtime.db, 'sessions')).toBe(1);
     expect(
-      (await restarted.runtime.restoreSession(claim.sessionId))?.user.id,
+      (await restarted.runtime.restoreSession(claim.sessionToken))?.user.id,
     ).toBe(claim.userId);
   });
 
@@ -1259,7 +1288,7 @@ describe('local application runtime', () => {
     expect(expiresAt).toBeGreaterThanOrEqual(beforeClaim + 1000);
     expect(expiresAt).toBeLessThanOrEqual(Date.now() + 1000);
     await expect(
-      initialized.runtime.restoreSession(claim.sessionId),
+      initialized.runtime.restoreSession(claim.sessionToken),
     ).resolves.toMatchObject({
       user: { id: claim.userId },
     });
@@ -2772,16 +2801,12 @@ describe('local application runtime', () => {
       name: 'Owner',
       email: 'owner@example.com',
     });
-    const roles = await enabled.runtime.db.query(
-      "SELECT id FROM roles WHERE slug = 'owner' AND tenant_id IS NULL LIMIT 1",
-    );
-    const roleId = (roles.rows[0] as { id: string }).id;
+    const handler = '@happyvertical/smrt-app-runtime:embedded-runner-probe';
+    registerJobHandler(handler, async () => ({ ran: true }));
     const jobs = await SmrtJobCollection.create({ db: enabled.runtime.db });
-    const job = await jobs.enqueueJob({
-      objectType: 'Role',
-      objectId: roleId,
-      method: 'isSystemRole',
-      args: {},
+    const job = await jobs.enqueueHandlerJob({
+      handler,
+      payload: {},
       maxAttempts: 1,
     });
     const runner = await enabled.runtime.createEmbeddedJobRunner({

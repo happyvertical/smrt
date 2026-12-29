@@ -1686,6 +1686,8 @@ const DATA_QUERY_OPERATORS = [
   'in',
   'notIn',
   'like',
+  'startsWith',
+  'endsWith',
   'isNull',
   'isNotNull',
 ] as const;
@@ -1737,7 +1739,7 @@ export const DATA_QUERY_TOOL_PARAMETERS: Record<string, unknown> = {
             '{"kind":"all"|"any","filters":[...]} to AND/OR nested filters; or {"kind":"not","filter":{...}}. ' +
             'field must list op in its filterOperators (data.inspect). value is a scalar, or a non-empty array (max 100) for in/notIn. ' +
             'isNull/isNotNull test for an empty value and take no value: {"kind":"condition","field":f,"operator":"isNull"}. ' +
-            'like takes SQL wildcards (%council%) on string fields. Datetimes are RFC 3339 instants (2026-09-01T00:00:00Z). ' +
+            'like applies to string fields. Record-collection and content surfaces match value as literal text anywhere in the field (council; % and _ are not wildcards); report surfaces take SQL wildcards (%council%). startsWith/endsWith anchor literal text and apply only where filterOperators lists them. Datetimes are RFC 3339 instants (2026-09-01T00:00:00Z). ' +
             'String fields whose only value operators are eq/ne/in/notIn (isNull/isNotNull aside) hold ids: compare them with complete id values. ' +
             'Alias: where, when filter is absent.',
           properties: {

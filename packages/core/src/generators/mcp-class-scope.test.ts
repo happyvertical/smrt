@@ -345,7 +345,10 @@ describe('MCPGenerator scoped by qualified name (#3490)', () => {
 
   it('dispatches a call to the selected class and its collection only', async () => {
     const call = (scope: string) =>
-      new MCPGenerator({ classNames: [scope] }, { db, user }).handleToolCall({
+      new MCPGenerator(
+        { classNames: [scope] },
+        { db, user, permissions: ['pickedthings.read'] },
+      ).handleToolCall({
         method: 'tools/call',
         params: { name: 'pickedthing_list', arguments: {} },
       });
@@ -371,7 +374,7 @@ describe('MCPGenerator scoped by qualified name (#3490)', () => {
         qualifyCollidingNames: true,
         snakeCaseNames: true,
       },
-      { db, user },
+      { db, user, permissions: ['pickedthings.read'] },
     );
     const tools = await generator.generateTools();
     for (const suffix of ['a', 'b']) {

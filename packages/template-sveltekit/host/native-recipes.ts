@@ -120,6 +120,14 @@ export interface NativeStockLevelsRead {
   resolve(reader: NativeStockLevelsReader, input: unknown): Promise<unknown>;
 }
 
+/** An import review shows the products, locations and stock in the app. */
+const workbookRecordReads = [
+  'products.read',
+  'skus.read',
+  'inventorylocations.read',
+  'stocklevels.read',
+] as const;
+
 /** Recipe operation inputs that are amounts in minor units. */
 export const OPERATION_MONEY: ReadonlySet<string> = new Set(['unitPrice']);
 /** The same schema, saying which numbers are cents. */
@@ -643,9 +651,11 @@ export function createNativeCookbookRecipes(options: {
     const principal = caller(event.locals);
     if (principal?.actor.type !== 'user') return null;
     const { tenantId, actor } = principal;
-    const sessionId = event.cookies.get(runtime.sessionCookie.name);
+    const sessionToken = event.cookies.get(runtime.sessionCookie.name);
     const local = await runtime.localRuntime();
-    const session = sessionId ? await local.restoreSession(sessionId) : null;
+    const session = sessionToken
+      ? await local.restoreSession(sessionToken)
+      : null;
     if (
       !session ||
       session.user.id !== actor.id ||
@@ -660,7 +670,7 @@ export function createNativeCookbookRecipes(options: {
     const owner = (tx: DatabaseInterface) =>
       isApprovalOwner(tx, { id: actor.id, tenantId });
     return (await owner(await runtime.database()))
-      ? { principal, sessionId, owner }
+      ? { principal, sessionId: session.sessionId, owner }
       : null;
   }
 
@@ -1033,10 +1043,13 @@ export function createNativeCookbookRecipes(options: {
                   catalogLookup ??= workbookConfig.catalog(executor, tenantId);
                   return (await catalogLookup)(item);
                 },
-                records: () =>
-                  withTenant({ tenantId, userId: actor.id }, () =>
+                async records() {
+                  for (const permission of workbookRecordReads)
+                    requirePermission(permission);
+                  return withTenant({ tenantId, userId: actor.id }, () =>
                     workbookConfig.records(executor, tenantId),
-                  ),
+                  );
+                },
                 async recordHistory(input) {
                   assertTransaction();
                   if (!history)
@@ -1191,8 +1204,17 @@ export function createNativeCookbookRecipes(options: {
           if (days.before) between[`${field} <`] = days.before;
           if (!visible.includes(field) || !admitsWhere(between)) return empty;
         }
-        const wantHidden = 'page' in read ? read.hidden : undefined;
         const { through, field: shownField } = config.hidden ?? {};
+        // Which records are hidden is read from another model, or from a field
+        // that can have a permission of its own.
+        const linked = through && own(installed.references, through.model);
+        const seesHidden = through
+          ? !!linked && bound.scopes.includes(linked.permission)
+          : !shownField || admitsWhere({ [shownField]: true });
+        const wantHidden =
+          'page' in read && seesHidden ? read.hidden : undefined;
+        if ('page' in read && read.hidden === 'only' && !seesHidden)
+          return empty;
         const shown: Record<string, unknown> = {};
         if (wantHidden && shownField && through) {
           const items = await liveCollection(through.model);
@@ -1244,8 +1266,11 @@ export function createNativeCookbookRecipes(options: {
                         where: {
                           ...shown,
                           ...between,
+                          // Typed text is searched for as it is, wildcards included.
                           ...(read.search
-                            ? { [searchKey]: `%${read.search}%` }
+                            ? {
+                                [searchKey]: `%${read.search.replace(/[\\%_]/g, '\\$&')}%`,
+                              }
                             : {}),
                           ...(among
                             ? { [`${among.field} in`]: [...among.values] }

@@ -15,6 +15,8 @@ import {
 
 @smrt()
 class LivenessProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['noop', 'blockThenReturn'];
+
   async noop(): Promise<string> {
     return 'ok';
   }

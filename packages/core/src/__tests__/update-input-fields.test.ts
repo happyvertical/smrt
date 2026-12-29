@@ -114,6 +114,12 @@ class UpdateInputArticle extends UpdateInputDoc {}
 class UpdateInputPage extends UpdateInputDoc {
   @field({ type: 'text' })
   byline: string = '';
+
+  @field({ type: 'text', sensitive: true })
+  draftKey: string = '';
+
+  @field({ type: 'text', readPermission: 'docs.audit' })
+  auditNote: string = '';
 }
 class UpdateInputDocCollection extends SmrtCollection<UpdateInputDoc> {
   static readonly _itemClass = UpdateInputDoc;
@@ -218,7 +224,18 @@ describe('update input', () => {
     api.registerCollection(segment.listed, listed as never);
     api.registerCollection(segment.article, articles as never);
     rest = api.generateHandler();
-    mcp = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    mcp = new MCPGenerator(
+      {},
+      {
+        db,
+        user: { id: 'user-1' },
+        permissions: [
+          `${segment.key}.read`,
+          `${segment.key}.update`,
+          `${segment.article}.update`,
+        ],
+      },
+    );
 
     emitted = await emitTransports(
       ['UpdateInputKey', 'UpdateInputDoc', 'UpdateInputArticle'],
@@ -510,6 +527,21 @@ describe('update input', () => {
       expect((await docRow(id)).title).toBe('edited');
     });
 
+    // Nothing the caller can read holds these, so nothing echoes them.
+    it.each([
+      'draftKey',
+      'auditNote',
+      'neverDeclared',
+    ])('refuses a null for %s, a column the caller cannot read', async (key) => {
+      const id = await seedArticle();
+      const outcome = await transport(name).update('article', id, {
+        title: 'changed',
+        [key]: null,
+      });
+      expect(outcome.applied).toBe(false);
+      expect((await docRow(id)).title).toBe('original');
+    });
+
     it('refuses a value for a sibling column', async () => {
       const id = await seedArticle();
       const outcome = await transport(name).update('article', id, {
@@ -677,7 +709,10 @@ describe('update input', () => {
         'GET',
         {
           params: { id },
-          locals: { user: { id: 'user-1' } },
+          locals: {
+            user: { id: 'user-1' },
+            permissions: [`${segment.key}.read`],
+          },
         },
       );
       expect(route.status).toBe(200);

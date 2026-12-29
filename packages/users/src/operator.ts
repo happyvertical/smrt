@@ -70,6 +70,16 @@ export class OperatorProvisioningError extends Error {
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Matches a hash made with the pepper or before one was configured. */
+async function passwordMatches(
+  password: string,
+  pepper: string,
+  encoded: string,
+): Promise<boolean> {
+  if (await verifySecretHash(password, pepper, encoded)) return true;
+  return pepper !== '' && verifySecretHash(password, '', encoded);
+}
+
 /**
  * Provision a new PostgreSQL deployment owner atomically. Existing identities
  * are never adopted or repaired. A complete exact retry verifies the existing
@@ -78,12 +88,19 @@ const UUID =
  *
  * Supports PostgreSQL only: the operator lock and atomicity are tested against
  * the deployed dialect. Local bootstrap continues to use its existing API.
+ *
+ * `passwordPolicy` must carry the pepper the application signs people in with,
+ * or its `allowUnpepperedPasswords`; otherwise this throws before any work.
  */
 export async function provisionPasswordOwner(
   db: DatabaseInterface,
   input: ProvisionPasswordOwnerInput,
   passwordPolicy: PasswordPolicyOptions = {},
 ): Promise<ProvisionPasswordOwnerResult> {
+  // Outside the sanitizing catch: a missing pepper is the operator's setting
+  // to fix, and the message carries nothing private.
+  const pepper =
+    PasswordCredentialService.assertPepperConfigured(passwordPolicy);
   try {
     if (
       !isPostgresDatabase(db) ||
@@ -171,9 +188,9 @@ export async function provisionPasswordOwner(
             membership.roleId !== role.id ||
             !credential ||
             credential.mustChange ||
-            !(await verifySecretHash(
+            !(await passwordMatches(
               input.password.normalize('NFKC'),
-              passwordPolicy.pepper ?? '',
+              pepper,
               credential.passwordHash,
             ))
           )

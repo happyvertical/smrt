@@ -65,8 +65,9 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
 
 ## Invariants
 
-- **Owner only.** Owner = ACTIVE membership holding the system `owner` role,
-  looked up in shell.db on every check (`isOwner`); nothing in a token, header
+- **Owner only.** Cloud: ACTIVE membership holding the system `owner` role.
+  Desktop: a holder of `installation.owner` in the main tenant. Looked up in
+  shell.db on every check (`isOwner`); nothing in a token, header
   or body is trusted. Every route calls `ownerOf(event)` (401/403, same-origin
   for writes). Every `App.*` builder method and `Approval.decide/pending`
   starts with `assertOwner()`, which reads the async scope's tenant context
@@ -128,7 +129,11 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   `mcp.test.ts` asserting that.
 - **One policy.** `toolsFor(principal)` / `authorizeCall(principal, name)` /
   `callTool(...)` in `policy.ts` are the only entry for MCP tools (the `/mcp`
-  route and the assistant). Non-owner: empty list, 403. App tools never shadow
+  route and the assistant). Non-owner: empty list, 403. A key (a principal with
+  `identity`) is also limited per tool by `mayUse`: appearance, on-device model,
+  phone and backup tools need their own permission on the key, all others
+  (records and Help too) `assistant.use`. Carry `identity` whenever you rebuild a
+  principal. Browser sessions carry none (`mcp-key-scopes.test.ts`). App tools never shadow
   shell tools (`app_*`, `approval_*`; `defineModel` refuses those names).
 - **Data layout.** `shell.db` is app-runtime's database file; the user app is
   `<data root>/user-app/` (`app.db`, `snapshots/`, archives inside app.db):

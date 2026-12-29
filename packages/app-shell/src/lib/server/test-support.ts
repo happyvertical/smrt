@@ -19,7 +19,12 @@ import { applyOwnBatch } from './approvals.ts';
 import { cancelChecks, changesState, flushChecks } from './changes.ts';
 import { configureShell, resetShell, type ShellContext } from './host.ts';
 import { resetShellInference } from './inference.ts';
-import { type Principal, runAs, setOwnerCheck } from './owner.ts';
+import {
+  holdsOwnerRole,
+  type Principal,
+  runAs,
+  setOwnerCheck,
+} from './owner.ts';
 import { prepareShellSchema } from './schema.ts';
 
 /** The secrets master key tests seal under (never a real key). */
@@ -82,6 +87,9 @@ export async function openShell(
   configureShell({
     db: async () => db,
     dataRoot: async () => dir,
+    // Stands in for the runtime's recorded owner: `owner`, while they are one.
+    installationOwner: async ({ userId, tenantId }) =>
+      userId === ids.owner && (await holdsOwnerRole({ id: userId, tenantId })),
     // A fixed test key stands in for the runtime's vault-held master key.
     secretMasterKey: async () => TEST_MASTER_KEY,
     ...extra,

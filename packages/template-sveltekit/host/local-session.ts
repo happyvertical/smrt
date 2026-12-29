@@ -41,14 +41,15 @@ export function renewingOwnerLink(input: {
     try {
       if (!(await input.isOwner(tenantId, user.id))) return response;
       const db = await input.runtime.database();
-      const renewed = await withSystemContext(async () =>
-        (await SessionCollection.create({ db })).touch(
-          sessionId,
-          true,
-          seconds,
-        ),
-      );
-      if (renewed) setSessionCookie(event, input.runtime, sessionId, seconds);
+      const token = event.cookies.get(input.runtime.sessionCookie.name);
+      const renewed = await withSystemContext(async () => {
+        const sessions = await SessionCollection.create({ db });
+        // The link may have replaced the cookie with a session of its own.
+        if ((await sessions.findIdByToken(token)) !== sessionId) return false;
+        return sessions.touch(sessionId, true, seconds);
+      });
+      if (token && renewed)
+        setSessionCookie(event, input.runtime, token, seconds);
     } catch {
       // The session is still good for the time it had.
     }
@@ -65,11 +66,11 @@ interface SessionLocals {
 function setSessionCookie(
   event: RequestEvent,
   runtime: Pick<SmrtSvelteKitRuntime, 'sessionCookie'>,
-  sessionId: string,
+  token: string,
   maxAge: number,
 ) {
   const { name, path, domain, secure, sameSite } = runtime.sessionCookie;
-  event.cookies.set(name, sessionId, {
+  event.cookies.set(name, token, {
     path,
     ...(domain ? { domain } : {}),
     httpOnly: true,

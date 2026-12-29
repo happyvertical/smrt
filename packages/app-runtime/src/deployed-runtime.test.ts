@@ -197,7 +197,10 @@ describe('deployed application runtime', () => {
   it('rejects a cloud session without the required tenant context', async () => {
     const { db } = databaseFixture();
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
-    vi.spyOn(SessionService.prototype, 'loadSessionContext').mockResolvedValue({
+    vi.spyOn(
+      SessionService.prototype,
+      'loadSessionContextByToken',
+    ).mockResolvedValue({
       user: {} as never,
       permissions: [],
       tenantId: null,
@@ -235,7 +238,10 @@ describe('deployed application runtime', () => {
   it('rejects a required tenant context without an active membership', async () => {
     const { db } = databaseFixture();
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
-    vi.spyOn(SessionService.prototype, 'loadSessionContext').mockResolvedValue({
+    vi.spyOn(
+      SessionService.prototype,
+      'loadSessionContextByToken',
+    ).mockResolvedValue({
       user: {} as never,
       membership: null,
       permissions: [],
@@ -276,7 +282,10 @@ describe('deployed application runtime', () => {
     const initialize = vi
       .spyOn(SessionService.prototype, 'initialize')
       .mockResolvedValue();
-    vi.spyOn(SessionService.prototype, 'loadSessionContext').mockResolvedValue({
+    vi.spyOn(
+      SessionService.prototype,
+      'loadSessionContextByToken',
+    ).mockResolvedValue({
       user: {} as never,
       membership: {
         id: 'authorized-membership',
@@ -321,7 +330,10 @@ describe('deployed application runtime', () => {
   it('accepts inherited required tenant authorization provenance', async () => {
     const { db } = databaseFixture();
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
-    vi.spyOn(SessionService.prototype, 'loadSessionContext').mockResolvedValue({
+    vi.spyOn(
+      SessionService.prototype,
+      'loadSessionContextByToken',
+    ).mockResolvedValue({
       user: {} as never,
       membership: null,
       permissions: [],
@@ -364,7 +376,7 @@ describe('deployed application runtime', () => {
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
     const loadSession = vi.spyOn(
       SessionService.prototype,
-      'loadSessionContext',
+      'loadSessionContextByToken',
     );
     const initialized = await initializeDeployedApplicationRuntime({
       profile: 'cloud',
@@ -442,7 +454,7 @@ describe('deployed application runtime', () => {
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
     const loadSession = vi.spyOn(
       SessionService.prototype,
-      'loadSessionContext',
+      'loadSessionContextByToken',
     );
     const initialized = await initializeDeployedApplicationRuntime({
       profile: 'cloud',
@@ -1764,7 +1776,10 @@ describe('deployed application runtime', () => {
     vi.spyOn(SessionService.prototype, 'initialize')
       .mockRejectedValueOnce(new Error(credential))
       .mockResolvedValue(undefined);
-    vi.spyOn(SessionService.prototype, 'loadSessionContext').mockRejectedValue(
+    vi.spyOn(
+      SessionService.prototype,
+      'loadSessionContextByToken',
+    ).mockRejectedValue(
       new DeployedRuntimeError(
         'provider_unavailable',
         credential,
@@ -1798,7 +1813,7 @@ describe('deployed application runtime', () => {
     });
     vi.spyOn(SessionService.prototype, 'initialize').mockResolvedValue();
     const loadSession = vi
-      .spyOn(SessionService.prototype, 'loadSessionContext')
+      .spyOn(SessionService.prototype, 'loadSessionContextByToken')
       .mockImplementation(async () => {
         await sessionBlocked;
         return {
@@ -1836,7 +1851,7 @@ describe('deployed application runtime', () => {
       },
     );
     const loadSession = vi
-      .spyOn(SessionService.prototype, 'loadSessionContext')
+      .spyOn(SessionService.prototype, 'loadSessionContextByToken')
       .mockResolvedValue(null);
     initialized = await initializeDeployedApplicationRuntime(
       selfHostedOptions(db),

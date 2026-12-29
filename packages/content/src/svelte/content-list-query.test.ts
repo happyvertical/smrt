@@ -63,7 +63,6 @@ import {
   contentListQueryTotalValue,
   contentListViewStateToDataQueryRequest,
   createContentListQueryTransport,
-  escapeContentListQueryLikeValue,
   readContentListQueryNotices,
   resolveContentListMaxPageSize,
 } from './content-list-query';
@@ -350,7 +349,7 @@ describe('translating filters', () => {
 });
 
 describe('translating search (H4)', () => {
-  it('becomes an `any` of wildcard `like` predicates', () => {
+  it('becomes an `any` of `like` predicates', () => {
     const { request } = translate({ search: '  budget  ' });
     expect(request.filter).toEqual({
       kind: 'any',
@@ -359,42 +358,43 @@ describe('translating search (H4)', () => {
           kind: 'condition',
           field: 'title',
           operator: 'like',
-          value: '%budget%',
+          value: 'budget',
         },
         {
           kind: 'condition',
           field: 'description',
           operator: 'like',
-          value: '%budget%',
+          value: 'budget',
         },
         {
           kind: 'condition',
           field: 'author',
           operator: 'like',
-          value: '%budget%',
+          value: 'budget',
         },
       ],
     });
   });
 
-  it('escapes a `%` so it is matched literally, not as a wildcard', () => {
-    const { request } = translate({ search: '50% off' });
+  it('sends the text as typed, for the server to match literally', () => {
+    const { request } = translate({ search: '50% off a_b' });
     for (const condition of conditions(request.filter)) {
-      expect(condition.value).toBe('%50\\% off%');
+      expect(condition.value).toBe('50% off a_b');
     }
   });
 
-  it('escapes `_` and the escape character itself', () => {
-    expect(escapeContentListQueryLikeValue('a_b')).toBe('a\\_b');
-    expect(escapeContentListQueryLikeValue('a\\b')).toBe('a\\\\b');
-    expect(escapeContentListQueryLikeValue('100%')).toBe('100\\%');
-  });
-
-  it('escapes the pattern operators too', () => {
-    const { request } = translate({
-      filters: [{ columnId: 'title', operator: 'startsWith', value: '%draft' }],
+  it.each([
+    'startsWith',
+    'endsWith',
+  ] as const)('carries %s through with the text as typed', (operator) => {
+    const { request, dropped } = translate({
+      filters: [{ columnId: 'title', operator, value: '%draft' }],
     });
-    expect(conditions(request.filter)[0].value).toBe('\\%draft%');
+    expect(conditions(request.filter)[0]).toMatchObject({
+      operator,
+      value: '%draft',
+    });
+    expect(dropped).toEqual([]);
   });
 
   it('omits the filter entirely for a blank search', () => {
@@ -2495,26 +2495,16 @@ describe('a shortened pattern still matches a superset', () => {
     if (db && typeof db.close === 'function') await db.close();
   });
 
-  const patternFor = (operator: 'contains' | 'startsWith' | 'endsWith') =>
-    conditions(
-      translate({
-        filters: [{ columnId: 'title', operator, value: longTitle }],
-      }).request.filter,
-    )[0].value as string;
-
-  it('keeps the TRAILING characters for `endsWith`', () => {
-    // Keeping the leading characters turns `%…END` into `%AAAA…`, which names a
-    // different ending: the row the operator asked for stops matching while
-    // unrelated rows start. Neither superset nor subset — so not a widening,
-    // and not something `filter-widened` could honestly describe.
-    const pattern = patternFor('endsWith');
-    expect(pattern.startsWith('%')).toBe(true);
-    expect(pattern.endsWith('END')).toBe(true);
-  });
-
-  it('keeps the LEADING characters for `startsWith` and `contains`', () => {
+  it('keeps the TRAILING characters for `endsWith` only', () => {
+    const patternFor = (operator: 'contains' | 'startsWith' | 'endsWith') =>
+      conditions(
+        translate({
+          filters: [{ columnId: 'title', operator, value: longTitle }],
+        }).request.filter,
+      )[0].value as string;
+    expect(patternFor('endsWith').endsWith('END')).toBe(true);
     expect(patternFor('startsWith').startsWith('A')).toBe(true);
-    expect(patternFor('contains').startsWith('%A')).toBe(true);
+    expect(patternFor('contains').startsWith('A')).toBe(true);
   });
 
   it('still matches the named row after truncation, in every direction', async () => {
@@ -2545,6 +2535,40 @@ describe('a shortened pattern still matches a superset', () => {
       columnId: 'title',
       detail: 'endsWith',
     });
+  });
+});
+
+describe('typed text is escaped once, by the server', () => {
+  it('finds exactly the rows containing the metacharacters typed', async () => {
+    const db = await getTestDatabase({ type: 'sqlite', url: ':memory:' });
+    try {
+      const contents = await Contents.create({ db });
+      for (const entry of [
+        { name: 'percent', title: '50% off' },
+        { name: 'digits', title: '500 off' },
+        { name: 'slash', title: 'a\\_b' },
+      ]) {
+        const item = await contents.create(entry);
+        await item.save();
+      }
+      for (const [search, expected] of [
+        ['50%', 'percent'],
+        ['a\\_b', 'slash'],
+      ]) {
+        const result = await executeContentQuery(
+          contents as unknown as ContentQueryCollection,
+          translate({ search }).request,
+        );
+        expect(
+          result.rows.map((row) => String(row.id)),
+          search,
+        ).toHaveLength(1);
+        const [row] = await contents.list({ where: { id: result.rows[0].id } });
+        expect(row.name, search).toBe(expected);
+      }
+    } finally {
+      await db.close?.();
+    }
   });
 });
 

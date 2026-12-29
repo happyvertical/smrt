@@ -399,7 +399,7 @@ describeBackend(`guest grants on ${backendName} (#5196)`, () => {
     }
 
     async function populate(userId: string, tenantId: string) {
-      const session = await (
+      const { session } = await (
         await SessionCollection.create(options)
       ).createSession({
         userId,

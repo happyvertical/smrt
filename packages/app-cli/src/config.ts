@@ -634,7 +634,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isSensitiveKey(key: string): boolean {
-  return /(?:authorization|token|secret|password|cookie|credential|api[-_]?key)/iu.test(
+  return /(?:authorization|token|secret|pepper|password|cookie|credential|api[-_]?key)/iu.test(
     key,
   );
 }
@@ -644,7 +644,7 @@ function redactMessage(message: string): string {
   return redactSecretValuesByName(
     message.replace(/bearer\s+[a-z0-9._~+/=-]+/giu, 'Bearer [REDACTED]'),
     '[REDACTED]',
-    /(?:authorization|token|secret|password|cookie|credential|api[-_]?key)/iu,
+    /(?:authorization|token|secret|pepper|password|cookie|credential|api[-_]?key)/iu,
     [/((?:token|secret|password|api[-_]?key|authorization)=)[^&\s,]+/giu],
   );
 }

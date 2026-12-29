@@ -73,7 +73,26 @@ interface SyncTargetSpec {
   principalContext: boolean;
   allowSuperAdminBypass: boolean;
   tenantColumns: string[];
+  /** Policy of each STI family member, keyed by registry key. */
+  family: SyncFamilyPolicy;
 }
+
+/** The policy each member of a model's STI family decides its own rows by. */
+export type SyncFamilyPolicy = Record<
+  string,
+  {
+    publicAccess: boolean | 'read';
+    permissionCollection: string;
+    allowSuperAdminBypass: boolean;
+    tenantColumns: string[];
+  }
+>;
+
+/** Reads {@link SyncFamilyPolicy}, as the model's item route is given it. */
+export type FamilyPolicyReader = (
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+) => SyncFamilyPolicy;
 
 /**
  * Mirror of web-collections.ts `resolveStandardCrudActions`, narrowed to
@@ -150,6 +169,7 @@ function hasApiEnabledStiBase(
  */
 export function collectSyncApplyTargets(
   manifest: SmartObjectManifest,
+  familyPolicyOf: FamilyPolicyReader = () => ({}),
 ): SyncTargetSpec[] {
   const bySegment = new Map<
     string,
@@ -194,6 +214,7 @@ export function collectSyncApplyTargets(
       principalContext: usesPrincipalContext(objectDef),
       allowSuperAdminBypass: allowsSuperAdminBypass(objectDef),
       tenantColumns: manifestTenantColumns(objectDef, manifest),
+      family: familyPolicyOf(objectDef, manifest),
     };
     bySegment.set(objectDef.collection, { target, isStiChild });
   }
@@ -214,6 +235,9 @@ function serializeTargets(targets: SyncTargetSpec[]): string {
       `principalContext: ${JSON.stringify(target.principalContext)}`,
       `allowSuperAdminBypass: ${JSON.stringify(target.allowSuperAdminBypass)}`,
       `tenantColumns: ${JSON.stringify(target.tenantColumns)}`,
+      ...(Object.keys(target.family).length > 0
+        ? [`family: ${JSON.stringify(target.family)}`]
+        : []),
     ];
     return `  ${JSON.stringify(target.segment)}: {\n    ${fields.join(',\n    ')},\n  },`;
   });
@@ -277,6 +301,7 @@ export function generateSyncApplyRouteTemplate(
   const scopeConstant = modelScope
     ? `\n// The models this manifest generates: a sync item through an STI base\n// serves only these members of its family.\nconst SYNC_MODEL_SCOPE: ReadonlySet<string> = new Set(${JSON.stringify(modelScope)});\n`
     : '';
+  const servedModels = modelScope ? '\n    served: SYNC_MODEL_SCOPE,' : '';
   return `${AUTO_GENERATED_ROUTE_HEADER}
 // DO NOT EDIT - changes will be overwritten
 //
@@ -291,7 +316,7 @@ import {
   SyncApplyRejection,
   type SyncApplyTarget,
 } from '@happyvertical/smrt-core';
-import { apiPrincipalFromLocals, authorize, enforceRouteLimits, applyUpdateInput, assertCreateInput, assertUpdateInput, getRequestTenantContext as getCurrentTenant, isRuntimeModelEnabled, ObjectRegistry, runInRequestTenancy } from '@happyvertical/smrt-core';
+import { admitSyncRow, apiPrincipalFromLocals, authorize, enforceRouteLimits, applyUpdateInput, assertCreateInput, assertUpdateInput, getRequestTenantContext as getCurrentTenant, isRuntimeModelEnabled, type MatchedRow, maySyncReadRow, mayUpdateMatchedRow, modelRoutePolicy, ObjectRegistry, runInRequestTenancy, type SyncRowAccess, writeForRequest } from '@happyvertical/smrt-core';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 ${collectionAccessImports}
@@ -310,6 +335,8 @@ interface SyncTargetConfig {
   allowSuperAdminBypass: boolean;
   /** snake_case columns recording a row's tenant (the write-body check). */
   tenantColumns: string[];
+  /** Policy of each STI family member the manifest lists. */
+  family?: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }>;
 }
 
 // One entry per syncable model, keyed by the collection route segment its
@@ -319,7 +346,7 @@ ${scopeConstant}
 ${generateRoutePrincipalHelper()}
 // One shared decision per item (#5195): sign-in, the \`<collection>.<op>\`
 // permission and the tenant the payload names, as REST decides them.
-function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp, body?: unknown) {
+function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp | 'get', body?: unknown) {
   return authorize({
     principal: routePrincipal(locals),
     op,
@@ -329,6 +356,40 @@ function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp, 
     tenantColumns: new Set(target.tenantColumns),
     ...(body === undefined ? {} : { body }),
   });
+}
+
+function decideModel(locals: unknown, target: SyncTargetConfig, model: string, op: SyncApplyOp | 'get') {
+  const listed = target.family?.[model];
+  return authorize({
+    principal: routePrincipal(locals),
+    op,
+    mutating: op !== 'get',
+    ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
+  });
+}
+
+// A linked record an item writes needs what a request on its own model does.
+function mayReplaceRow(locals: unknown, target: SyncTargetConfig, row: MatchedRow): Promise<boolean> {
+  return mayUpdateMatchedRow(target.registryKey, row, 'api', (model, op) => decideModel(locals, target, model, op).allow, { surface: 'rest', locals, tenantId: requestTenantOf(locals) });
+}
+
+// What this caller may do with a stored row: a subtype's row is decided under
+// the subtype's own policy, as its item route and the REST handler decide it.
+function rowAccess(locals: unknown, target: SyncTargetConfig): SyncRowAccess {
+  const enabled = (model: string) =>
+    isRuntimeModelEnabled(ObjectRegistry.getExposureModel(model) ?? model, { surface: 'rest', locals, tenantId: requestTenantOf(locals) });
+  const decide = (model: string, op: SyncApplyOp | 'get') => decideModel(locals, target, model, op);
+  return {
+    model: target.registryKey,${servedModels}
+    mayRead: (model) =>
+      model === target.registryKey ? decideItem(locals, target, 'get').allow : enabled(model) && decide(model, 'get').allow,
+    authorize: (model, op) => {
+      if (!enabled(model)) return 'not_found';
+      const decision = decide(model, op);
+      if (decision.allow) return 'ok';
+      return decision.status === 401 ? 'auth_required' : 'forbidden';
+    },
+  };
 }
 
 // Route limits (#5198), as REST applies them before \`onRequest\`.
@@ -385,6 +446,12 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
             () => apply(),
           );
         },
+        // A subtype's row needs the subtype's own permission, and a caller who
+        // may not read a row is answered without its state.
+        admitRow: (row, op) => admitSyncRow(row, op, rowAccess(locals, target)),
+        mayRead: (row) => maySyncReadRow(row, rowAccess(locals, target)),
+        // A payload naming a field the caller may not read is not compared.
+        read: getPublicJsonOptions(locals),
         // A payload is checked against the row before replay or staleness.
         assertUpdate: (row, data) => assertUpdateInput(row, data, target.registryKey),
         assertCreate: (data) => assertCreateInput(target.registryKey, data, collection),
@@ -394,7 +461,7 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
           ObjectRegistry.getTableStrategy(target.registryKey) !== 'sti' ||
           ['createType', '_meta_type'].every((selector) => payload[selector] === undefined || payload[selector] === target.registryKey),
         mutate: async (row, op, data) => {
-          await collection.withAuditMutation(row as import('@happyvertical/smrt-core').SmrtObject, op === 'update' ? 'updated' : 'deleted', async (bound) => {
+          await writeForRequest(row as import('@happyvertical/smrt-core').SmrtObject, (linked) => mayReplaceRow(locals, target, linked), () => collection.withAuditMutation(row as import('@happyvertical/smrt-core').SmrtObject, op === 'update' ? 'updated' : 'deleted', async (bound) => {
             if (op === 'update') {
               // A payload sets declared fields and settable accessors only.
               applyUpdateInput(bound, data, target.registryKey);
@@ -402,8 +469,9 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
             } else {
               await bound.delete({ expectedUpdatedAt: bound.updated_at ?? undefined });
             }
-          });
+          }));
         },
+        mayReplaceRow: (row) => mayReplaceRow(locals, target, row),
         isOpAllowed: (op: SyncApplyOp) => target.ops.includes(op),
         authorize: (op: SyncApplyOp) => {
           const decision = decideItem(locals, target, op);
@@ -414,10 +482,11 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
         // service options are skipped, and a field the caller may not write
         // is refused when the payload would change the stored value.
         // A payload naming another tenant is refused for that item.
-        prepare: (payload: Record<string, unknown>, stored) => {
+        prepare: (payload: Record<string, unknown>, stored, readable) => {
           const decision = decideItem(locals, target, stored ? 'update' : 'create', payload);
           if (!decision.allow) throw new SyncApplyRejection('forbidden');
-          return prepareWriteInput(target.registryKey, payload, stored, getPublicJsonOptions(locals));
+          // A caller who may not read the row has no protected field compared.
+          return prepareWriteInput(target.registryKey, payload, stored, (!stored || readable === true) && getPublicJsonOptions(locals));
         },
       };
     },
@@ -441,8 +510,9 @@ export function generateSyncApplyRoute(
   manifest: SmartObjectManifest,
   options: SvelteKitOptions,
   plan: RouteFilePlan,
+  familyPolicyOf?: FamilyPolicyReader,
 ): boolean {
-  const targets = collectSyncApplyTargets(manifest);
+  const targets = collectSyncApplyTargets(manifest, familyPolicyOf);
   if (targets.length === 0) {
     return false;
   }

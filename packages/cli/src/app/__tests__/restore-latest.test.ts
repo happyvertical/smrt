@@ -84,8 +84,13 @@ function access(h: Awaited<ReturnType<typeof harness>>) {
       );
       const { slug } = rows[0] as { slug: string };
       const token = await runtime.mcpTokens?.issue({ scopes: [slug] });
-      return { session: signed?.sessionId as string, ...token } as {
+      return {
+        session: signed?.sessionToken as string,
+        sessionId: signed?.sessionId as string,
+        ...token,
+      } as {
         session: string;
+        sessionId: string;
         id: string;
         token: string;
       };
@@ -170,17 +175,30 @@ describe('smrt app restore-latest', () => {
 
   it('keeps this computer’s own phones, turned off, whatever the snapshot has', async () => {
     const h = await harness();
+    const { issue } = access(h);
+    const phone = (root: string) => {
+      const db = new DatabaseSync(join(root, 'application.sqlite'));
+      const pairedBy = db
+        .prepare(
+          'SELECT user_id AS userId, tenant_id AS tenantId FROM memberships',
+        )
+        .get();
+      db.close();
+      return { id: 'owned', pairedBy: { ...pairedBy } };
+    };
     const phones = (root: string, who: string) => {
+      const devices = [phone(root), { id: 'nobody', pairedBy: null }];
       mkdirSync(join(root, 'lan'), { recursive: true, mode: 0o700 });
       for (const path of PHONE_ACCESS_STATE_PATHS)
         writeFileSync(
           join(root, path),
-          JSON.stringify({ v: 1, who, enabled: true }),
+          JSON.stringify({ v: 1, who, enabled: true, devices }),
           { mode: 0o600 },
         );
     };
     const laptop = join(h.root, 'laptop');
     await h.boot(laptop, 'v1');
+    await issue(laptop);
     phones(laptop, 'laptop');
     await h.relay.publish(laptop, 'device-laptop', h.keys);
     const desktop = join(h.root, 'desktop');
@@ -199,6 +217,10 @@ describe('smrt app restore-latest', () => {
         v: 1,
         who: 'desktop',
         enabled: path !== 'lan/phone-access.json',
+        // Only a phone that an owner paired is ever served.
+        devices: path.endsWith('lan-devices.json')
+          ? [phone(desktop)]
+          : [phone(desktop), { id: 'nobody', pairedBy: null }],
       });
   });
 
@@ -221,7 +243,10 @@ describe('smrt app restore-latest', () => {
     await h.relay.publish(desktop, 'device-desktop', h.keys);
     await open(desktop, async (runtime) => {
       await runtime.mcpTokens?.revoke(lost.id);
-      await runtime.db.query('DELETE FROM sessions WHERE id = ?', lost.session);
+      await runtime.db.query(
+        'DELETE FROM sessions WHERE id = ?',
+        lost.sessionId,
+      );
     });
     // A refused restore changes nothing here.
     h.relay.state.latestOverride = 1;
@@ -329,8 +354,92 @@ describe('smrt app restore-latest', () => {
     expect(marker(laptop)).toBe('then');
     const [token, session] = await rights(laptop, mine);
     expect([token, session && [...session].sort()]).toEqual(
-      expected === 'viewer' ? [[], viewer.sort()] : [null, null],
+      // An app token needs its person to own the installation.
+      expected === 'viewer' ? [null, viewer.sort()] : [null, null],
     );
+  });
+
+  const OWNS = "(SELECT id FROM permissions WHERE slug = 'installation.owner')";
+  const override = (effect: string) => `INSERT INTO membership_overrides
+    (id, slug, context, membership_id, permission_id, effect)
+    SELECT 'o-${effect}', 'o-${effect}', '', id, ${OWNS}, '${effect}' FROM memberships`;
+  const DEMOTE = `UPDATE memberships SET role_id = ${VIEWER}`;
+  it.each([
+    ['is a viewer', DEMOTE, false],
+    ['is denied the permission', override('deny'), false],
+    [
+      'is denied it with the whole tenant',
+      `INSERT INTO tenant_permission_overrides
+        (id, slug, context, tenant_id, permission_id, effect)
+        SELECT 't', 't', '', id, ${OWNS}, 'deny' FROM tenants`,
+      false,
+    ],
+    [
+      'has a suspended tenant',
+      "UPDATE tenants SET status = 'suspended'",
+      false,
+    ],
+    [
+      'is a viewer in a group of owners',
+      `${DEMOTE};
+       INSERT INTO groups (id, slug, context, name, tenant_id)
+         SELECT 'g', 'g', '', 'g', id FROM tenants;
+       INSERT INTO group_members (id, slug, context, group_id, user_id)
+         SELECT 'gm', 'gm', '', 'g', id FROM users;
+       INSERT INTO group_roles (id, slug, context, group_id, role_id)
+         SELECT 'gr', 'gr', '', 'g', id FROM roles WHERE slug = 'owner'`,
+      true,
+    ],
+    [
+      'was given it over the denial of the whole tenant',
+      `INSERT INTO tenant_permission_overrides
+        (id, slug, context, tenant_id, permission_id, effect)
+        SELECT 't', 't', '', id, ${OWNS}, 'deny' FROM tenants;
+       ${override('grant')}`,
+      true,
+    ],
+    ['is a viewer who was given it', `${DEMOTE}; ${override('grant')}`, true],
+  ])('a restore does not give back the app token of a person who %s here now', async (_name, change, owns) => {
+    const h = await harness();
+    const { issue, works } = access(h);
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'then');
+    const mine = await issue(laptop);
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const db = new DatabaseSync(join(laptop, 'application.sqlite'), {
+      enableForeignKeyConstraints: false,
+    });
+    db.exec(change);
+    db.close();
+    // The same answer as the running app gives, before and after.
+    expect((await works(laptop, mine))[0]).toBe(owns);
+    const result = await h.run(laptop, 'device-laptop', ['--discard-local']);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(marker(laptop)).toBe('then');
+    expect((await works(laptop, mine))[0]).toBe(owns);
+  });
+
+  it('a restore does not make a used recovery link work again', async () => {
+    const h = await harness();
+    const { open, issue } = access(h);
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'then');
+    await issue(laptop);
+    const { token } = await open(laptop, (runtime) =>
+      runtime.rotateBootstrapInvitation({ existingOwner: true }),
+    );
+    // The backup has the link while it still works.
+    await h.relay.publish(laptop, 'device-laptop', h.keys);
+    const redeem = () =>
+      open(laptop, async (runtime) =>
+        runtime.signInOwner?.({ recoveryToken: token }),
+      );
+    expect((await redeem())?.sessionToken).toBeTruthy();
+    await expect(redeem()).rejects.toThrow();
+    const result = await h.run(laptop, 'device-laptop', ['--discard-local']);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(marker(laptop)).toBe('then');
+    await expect(redeem()).rejects.toThrow();
   });
 
   it('refuses while another writer holds the local lease (two SQLite writers, smrt#3379)', async () => {

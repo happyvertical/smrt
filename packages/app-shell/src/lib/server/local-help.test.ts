@@ -521,6 +521,25 @@ it('uses the explicit MCP operation for parity and keeps it out of the general a
   expect(
     (await server.listTools({ principal: owner })).map(({ name }) => name),
   ).toContain('ask_help');
+  // A key reaches Help only with the assistant permission.
+  const helpFor = async (scope: string) =>
+    (
+      await server.listTools({
+        principal: {
+          ...owner,
+          scopes: [scope],
+          tenantBinding: 'direct',
+          identity: { issuer: 'local-token', subject: owner.id as string },
+        },
+      })
+    )
+      .map(({ name }) => name)
+      .filter((name) => name === 'ask_help' || name === 'local_help_targets');
+  expect(await helpFor('accounts.read')).toEqual([]);
+  expect(await helpFor('assistant.use')).toEqual([
+    'ask_help',
+    'local_help_targets',
+  ]);
   expect(
     (await server.listTools({ principal: member })).map(({ name }) => name),
   ).not.toContain('ask_help');

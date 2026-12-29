@@ -14,9 +14,9 @@ import {
  * calls reader functions: it imports no stock writer and cannot write.
  */
 export const STOCK_LEVEL_READ_PERMISSIONS = [
-  'stock_levels.read',
+  'stocklevels.read',
   'skus.read',
-  'inventory_locations.read',
+  'inventorylocations.read',
 ] as const;
 
 const text = { type: 'string', minLength: 1, maxLength: 100 };
@@ -27,7 +27,7 @@ export const INVENTORY_STOCK_LEVELS_READ = {
   tool: 'inventory_stock_levels',
   description:
     'Read the current stock quantity and unit of one product, optionally at one location. Give the product name (or its id) and, if known, the location name (or id). When several products or locations match, the result lists them so the user can choose; never guess.',
-  permission: 'stock_levels.read',
+  permission: 'stocklevels.read',
   effect: 'read',
   idempotent: true,
   openWorld: false,

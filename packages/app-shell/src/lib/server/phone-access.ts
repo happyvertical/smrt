@@ -5,7 +5,11 @@ import {
   localPlace,
   registerPhoneAccessPermissions,
 } from '@happyvertical/smrt-cli/local-services';
-import { dataRoot, requireLocalProfile } from './host.ts';
+import {
+  dataRoot,
+  isLocalInstallationOwner,
+  requireLocalProfile,
+} from './host.ts';
 import { createPhoneSessions, isPhoneRequest } from './phone-sessions.ts';
 
 export {
@@ -95,6 +99,7 @@ export const {
   admit: () => requireLocalProfile('phone access'),
   dataRoot,
   sessions: () => createPhoneSessions(),
+  isOwner: isLocalInstallationOwner,
   pages: async () => PHONE_PAGES,
   // Loaded here: the runtime registers every object, and the tool catalog,
   // which may come first, reaches this module.

@@ -264,10 +264,25 @@ function fakeInitialize(status: { value: 'available' | 'claimed' }) {
       runtime: {
         db: { close },
         diagnostics: async () => ({ bootstrap: { status: status.value } }),
-        rotateBootstrapInvitation: async () => ({
-          token: ROTATED_TOKEN,
-          expiresAt: new Date().toISOString(),
-        }),
+        rotateBootstrapInvitation: async (options?: {
+          existingOwner?: boolean;
+        }) => {
+          if (
+            Boolean(options?.existingOwner) !==
+            (status.value === 'claimed')
+          ) {
+            throw new LocalRuntimeError(
+              options?.existingOwner
+                ? 'owner_unavailable'
+                : 'bootstrap_claimed',
+              'refused',
+            );
+          }
+          return {
+            token: ROTATED_TOKEN,
+            expiresAt: '2026-01-01T00:10:00.000Z',
+          };
+        },
       },
     };
   };
@@ -639,6 +654,155 @@ describe('smrt app recover / open / install', () => {
     expect(fixture.stderrJson().message).toBe(
       'app:recover is local-profile only; run the production Node build or container for deployed profiles.',
     );
+  });
+
+  function mountOwnerLink(fixture: Fixture): void {
+    const route = join(fixture.app, 'src/routes/api/_runtime/owner-link');
+    mkdirSync(route, { recursive: true });
+    writeFileSync(join(route, '+server.ts'), '');
+  }
+
+  it('prints a sign-in link for an existing owner on the terminal only', async () => {
+    const fixture = makeFixture();
+    fixture.interactive = true;
+    await fixture.run(['setup']);
+    fixture.bootstrapStatus.value = 'claimed';
+    mountOwnerLink(fixture);
+    expect(await fixture.run(['recover'])).toBe(0);
+    expect(fixture.terminal.join('')).toContain(
+      `http://127.0.0.1:5173/api/_runtime/owner-link?token=${ROTATED_TOKEN}`,
+    );
+    expect(fixture.stdoutJson()).toEqual({
+      schemaVersion: 1,
+      status: 'ready',
+      onboardingAvailable: false,
+      recovery:
+        'Run pnpm app:start, then open the sign-in link shown on this terminal.',
+      secretValuesIncluded: false,
+    });
+    expect(allOutput(fixture)).not.toContain(ROTATED_TOKEN);
+    // Nothing on disk: neither this link nor the spent setup handoff.
+    for (const file of readdirSync(fixture.root, { recursive: true })) {
+      const path = join(fixture.root, String(file));
+      if (statSync(path).isFile()) {
+        expect(readFileSync(path, 'utf8'), path).not.toContain(ROTATED_TOKEN);
+      }
+    }
+    expect(existsSync(join(fixture.stateRoot(), 'onboarding.json'))).toBe(
+      false,
+    );
+    expectNoLocks(fixture);
+  });
+
+  it('recovers the owner it names, with the owner tenant it is told', async () => {
+    const fixture = makeFixture();
+    fixture.interactive = true;
+    fixture.bootstrapStatus.value = 'claimed';
+    mountOwnerLink(fixture);
+    const real = await import('@happyvertical/smrt-app-runtime');
+    const initialize = fakeInitialize(fixture.bootstrapStatus);
+    const seen: unknown[] = [];
+    const runtime = {
+      ...real,
+      initializeLocalApplicationRuntime: async (
+        options: Parameters<typeof initialize>[0],
+      ) => {
+        const initialized = await initialize(options);
+        const { rotateBootstrapInvitation } = initialized.runtime;
+        initialized.runtime.rotateBootstrapInvitation = async (choice) => {
+          seen.push((options as { ownerTenant?: unknown }).ownerTenant, choice);
+          return rotateBootstrapInvitation(choice);
+        };
+        return initialized;
+      },
+    } as never;
+    const args = ['recover', '--user-id', 'u-1', '--owner-tenant=workspace'];
+    expect(await fixture.run(args, { runtime })).toBe(0);
+    expect(seen).toEqual([
+      { slug: 'workspace' },
+      { existingOwner: true, userId: 'u-1' },
+    ]);
+
+    for (const wrong of [
+      ['--user-id'],
+      ['--user-id='],
+      ['--email', 'x'],
+      ['x'],
+    ]) {
+      expect(await fixture.run(['recover', ...wrong], { runtime })).toBe(1);
+      expect(fixture.stderrJson().message).toContain('Usage: smrt app recover');
+    }
+    // Nobody to name before setup.
+    fixture.bootstrapStatus.value = 'available';
+    expect(await fixture.run(args, { runtime })).toBe(1);
+    expect(fixture.stderrJson().message).toContain('no owner yet');
+    expect(seen).toHaveLength(2);
+    expectNoLocks(fixture);
+  });
+
+  it('releases the writer lease when closing the database fails', async () => {
+    const fixture = makeFixture();
+    const real = await import('@happyvertical/smrt-app-runtime');
+    const initialize = fakeInitialize(fixture.bootstrapStatus);
+    const runtime = {
+      ...real,
+      initializeLocalApplicationRuntime: async (
+        options: Parameters<typeof initialize>[0],
+      ) => {
+        const initialized = await initialize(options);
+        initialized.runtime.db.close.mockRejectedValue(new Error('close'));
+        return initialized;
+      },
+    } as never;
+    expect(await fixture.run(['recover'], { runtime })).toBe(1);
+    expectNoLocks(fixture);
+  });
+
+  it('uses a configured loopback origin for the sign-in link', async () => {
+    const fixture = makeFixture();
+    fixture.interactive = true;
+    fixture.bootstrapStatus.value = 'claimed';
+    mountOwnerLink(fixture);
+    vi.stubEnv('ORIGIN', 'http://localhost:4100');
+    try {
+      expect(await fixture.run(['recover'])).toBe(0);
+      expect(fixture.terminal.join('')).toContain(
+        'http://localhost:4100/api/_runtime/owner-link?token=',
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('refuses owner sign-in recovery without a terminal, the route, or the writer lease', async () => {
+    const fixture = makeFixture();
+    fixture.bootstrapStatus.value = 'claimed';
+    mountOwnerLink(fixture);
+    expect(await fixture.run(['recover'])).toBe(1);
+    expect(fixture.stderrJson().message).toContain('interactive terminal');
+
+    fixture.interactive = true;
+    rmSync(join(fixture.app, 'src/routes/api'), { recursive: true });
+    expect(await fixture.run(['recover'])).toBe(1);
+    expect(fixture.stderrJson().message).toContain(
+      'src/routes/api/_runtime/owner-link/+server.ts',
+    );
+
+    mountOwnerLink(fixture);
+    const lease = join(fixture.stateRoot(), 'writer.lease');
+    writeFileSync(
+      lease,
+      `${JSON.stringify({ schemaVersion: 1, pid: process.ppid, instance: '0123456789abcdef0123456789abcdef' })}\n`,
+    );
+    expect(await fixture.run(['recover'])).toBe(1);
+    expect(fixture.stderrJson().message).toContain(
+      'Another application writer is active',
+    );
+    rmSync(lease);
+    fixture.setProfile('self-hosted');
+    expect(await fixture.run(['recover'])).toBe(1);
+    expect(fixture.terminal).toEqual([]);
+    expect(allOutput(fixture)).not.toContain(ROTATED_TOKEN);
   });
 
   it('opens the private launch file and discards a tampered handoff', async () => {

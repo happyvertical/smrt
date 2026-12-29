@@ -11,7 +11,7 @@ import {
 
 /**
  * Regression for S5 audit #1402 (MED/LOW): retry ceiling, per-tenant creation
- * cap, and the opt-in background-method allowlist.
+ * cap, and the background-method allowlist.
  */
 describe('clampRetries', () => {
   it('caps requests above MAX_JOB_RETRIES', () => {
@@ -56,13 +56,13 @@ describe('assertWithinTenantCreationCap', () => {
 });
 
 describe('background-method allowlist', () => {
-  it('allows any method when a class does not opt in', () => {
-    class Unrestricted {}
-    expect(getBackgroundEligibleMethods(Unrestricted)).toBeNull();
-    expect(isBackgroundEligibleMethod(Unrestricted, 'anything')).toBe(true);
+  it('denies every method when a class marks none', () => {
+    class Unmarked {}
+    expect(getBackgroundEligibleMethods(Unmarked)).toBeNull();
+    expect(isBackgroundEligibleMethod(Unmarked, 'anything')).toBe(false);
   });
 
-  it('rejects non-allowlisted methods once a class opts in', () => {
+  it('allows only the marked methods', () => {
     class Restricted {
       @backgroundEligible()
       allowed() {}

@@ -86,8 +86,10 @@ describe('createSessionCookie with a live circular db handle (#6120)', () => {
       { db: db as never, authMethod: 'oidc' },
     );
 
-    expect(set).toEqual([{ name: 'sid', value: sessionId }]);
     const sessions = await SessionCollection.create(config);
+    expect(set.map((cookie) => cookie.name)).toEqual(['sid']);
+    expect(set[0].value).not.toBe(sessionId);
+    expect(await sessions.findIdByToken(set[0].value)).toBe(sessionId);
     const found = await sessions.findValidSession(sessionId);
     expect(found?.userId).toBe(user.id);
   });

@@ -31,7 +31,7 @@ export function intakeEvent(
       ? undefined
       : options.session === 'forged'
         ? 'not-a-session'
-        : app.owner.sessionId;
+        : app.owner.sessionToken;
   return {
     url,
     request: new Request(url, {

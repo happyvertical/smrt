@@ -28,10 +28,12 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
 import {
   acquireWriterLease,
   createProviderReadinessProbe,
   ensurePrivateDirectorySync,
+  type LocalApplicationRuntime,
   type OperationLock,
   withOperationLock,
 } from '@happyvertical/smrt-app-runtime';
@@ -39,6 +41,7 @@ import type { ResolvedApplicationRuntime } from '@happyvertical/smrt-config';
 import { refreshAgentDocsOnInstall } from './agent-docs.js';
 import { backupToTarget, extractOption } from './backup-command.js';
 import {
+  AppCommandError,
   ApplicationStartError,
   boundedTail,
   errorCode,
@@ -224,13 +227,16 @@ async function initializeLocal(
   context: AppContext,
   runtime: ResolvedApplicationRuntime,
   env: NodeJS.ProcessEnv,
-  options: { prepareDatabase?: boolean } = {},
+  options: { prepareDatabase?: boolean; ownerTenant?: string } = {},
 ) {
   if (runtime.profile !== 'local') return null;
   return context.deps.runtime.initializeLocalApplicationRuntime({
     appId: context.appId,
     dataDirectory: process.env.SMRT_DATA_DIR,
     sourceRoot: context.sourceRoot,
+    ...(options.ownerTenant
+      ? { ownerTenant: { slug: options.ownerTenant } }
+      : {}),
     bindHost: env.HOST || '127.0.0.1',
     providers: {
       database: runtime.providers.database,
@@ -309,8 +315,93 @@ async function setup(
   }
 }
 
+const ROUTES_DIRECTORY = 'src/routes';
+const OWNER_LINK_FILE = `${ROUTES_DIRECTORY}/api/_runtime/owner-link/+server.ts`;
+
+/**
+ * Print a single-use link that signs in the existing owner. The link goes to
+ * the operator's terminal only: not to stdout, a log or the saved handoff.
+ */
+async function recoverOwnerSignIn(
+  context: AppContext,
+  runtime: LocalApplicationRuntime,
+  env: NodeJS.ProcessEnv,
+  userId?: string,
+): Promise<void> {
+  const print = context.io.operatorTerminal;
+  if (!print) {
+    throw new AppCommandError(
+      'The owner sign-in link is only shown on an interactive terminal; run app:recover in one.',
+    );
+  }
+  // An installed host (the app shell) ships its routes built, without sources.
+  if (
+    existsSync(join(context.sourceRoot, ROUTES_DIRECTORY)) &&
+    !existsSync(join(context.sourceRoot, OWNER_LINK_FILE))
+  ) {
+    throw new AppCommandError(
+      `Owner sign-in needs the route ${OWNER_LINK_FILE}: export const GET = createOwnerLinkHandler(runtime); then rebuild and retry.`,
+    );
+  }
+  const { token, expiresAt } = await runtime.rotateBootstrapInvitation({
+    existingOwner: true,
+    ...(userId ? { userId } : {}),
+  });
+  removeOnboardingHandoff(context);
+  const link = new URL('/api/_runtime/owner-link', appOrigin(env));
+  link.searchParams.set('token', token);
+  printJson(context, {
+    schemaVersion: 1,
+    status: 'ready',
+    onboardingAvailable: false,
+    recovery:
+      'Run pnpm app:start, then open the sign-in link shown on this terminal.',
+    secretValuesIncluded: false,
+  });
+  print(
+    `Start the application, then open this owner sign-in link on this device (it works once, until ${expiresAt}):\n  ${link}\n`,
+  );
+}
+
+/** The address `app:start` serves: a loopback `ORIGIN`, else the default. */
+function appOrigin(env: NodeJS.ProcessEnv): string {
+  if (env.ORIGIN && URL.canParse(env.ORIGIN)) {
+    const { hostname, origin } = new URL(env.ORIGIN);
+    if (['127.0.0.1', 'localhost', '[::1]'].includes(hostname)) return origin;
+  }
+  return `http://127.0.0.1:${env.PORT || '5173'}`;
+}
+
+const RECOVER_USAGE =
+  'Usage: smrt app recover [--user-id <id>] [--owner-tenant <slug>]';
+
+interface RecoverArgs {
+  /** The installation owner to sign in, when several qualify. */
+  userId?: string;
+  /** The application's own `ownerTenant.slug`. */
+  ownerTenant?: string;
+}
+
+function parseRecoverArgs(args: string[]): RecoverArgs {
+  try {
+    const { values } = parseArgs({
+      args,
+      options: {
+        'user-id': { type: 'string' },
+        'owner-tenant': { type: 'string' },
+      },
+    });
+    const { 'user-id': userId, 'owner-tenant': ownerTenant } = values;
+    if (userId === '' || ownerTenant === '') throw new Error('empty');
+    return { userId, ownerTenant };
+  } catch {
+    throw new AppCommandError(RECOVER_USAGE);
+  }
+}
+
 async function recoverOnboarding(
   context: AppContext,
+  recover: RecoverArgs,
   operationLock?: OperationLock,
 ): Promise<void> {
   const runtime = await context.deps.resolveRuntime(context.sourceRoot);
@@ -321,13 +412,31 @@ async function recoverOnboarding(
   const operatorLease = acquireWriterLease(preparedStateRoot(context), {
     operationInstance: operationLock?.instance,
   });
+  let close: (() => unknown) | undefined;
   try {
-    const initialized = await initializeLocal(context, runtime, env);
+    const initialized = await initializeLocal(context, runtime, env, {
+      ownerTenant: recover.ownerTenant,
+    });
     if (!initialized) throw new Error('Local runtime initialization failed.');
+    close = () => initialized.runtime.db.close?.();
+    const { bootstrap } = await initialized.runtime.diagnostics();
+    if (bootstrap.status === 'claimed') {
+      await recoverOwnerSignIn(
+        context,
+        initialized.runtime,
+        env,
+        recover.userId,
+      );
+      return;
+    }
+    if (recover.userId) {
+      throw new AppCommandError(
+        'This application has no owner yet; run smrt app recover without --user-id.',
+      );
+    }
     const invitation = await initialized.runtime.rotateBootstrapInvitation();
     const url = `http://127.0.0.1:${env.PORT || '5173'}/setup?token=${encodeURIComponent(invitation.token)}`;
     saveOnboardingUrl(context, url);
-    await initialized.runtime.db.close?.();
     printJson(context, {
       schemaVersion: 1,
       status: 'ready',
@@ -337,7 +446,11 @@ async function recoverOnboarding(
     });
     printOnboardingUrl(context, url);
   } finally {
-    operatorLease.release();
+    try {
+      await close?.();
+    } finally {
+      operatorLease.release();
+    }
   }
 }
 
@@ -1203,12 +1316,14 @@ export async function runApplicationOperation(
         },
       );
       return 0;
-    case 'recover':
+    case 'recover': {
+      const recover = parseRecoverArgs(args);
       await assertLocalOperation(context, 'app:recover');
       await withOperationLock(preparedStateRoot(context), operation, (lock) =>
-        recoverOnboarding(context, lock),
+        recoverOnboarding(context, recover, lock),
       );
       return 0;
+    }
     case 'start':
       await assertLocalOperation(context, 'app:start');
       await withOperationLock(preparedStateRoot(context), operation, (lock) =>

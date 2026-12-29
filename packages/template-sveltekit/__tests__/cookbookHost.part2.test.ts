@@ -123,7 +123,7 @@ function event(
           user: owner,
           tenantId,
           permissions,
-          sessionId: 'verified-owner-session',
+          sessionId: 'verified-owner-session-id',
         }
       : { user: null },
   } as unknown as RequestEvent;
@@ -1246,7 +1246,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     const local = await runtime.localRuntime();
     vi.spyOn(runtime, 'localRuntime').mockResolvedValue({
       ...local,
-      restoreSession: vi.fn(async () => ({
+      restoreSession: vi.fn(async (token: string) => ({
+        sessionId: `${token}-id`,
         user: owner,
         tenantId,
         authMethod,

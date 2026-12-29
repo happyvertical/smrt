@@ -35,3 +35,22 @@ describe('model error diagnostics', () => {
     expect(redact('word '.repeat(500)).length).toBeLessThanOrEqual(300);
   });
 });
+
+describe('pepper settings', () => {
+  it.each([
+    'SMRT_PIN_PEPPER',
+    'SMRT_PASSWORD_PEPPER',
+    'LOGIN_KEY_PEPPER',
+    'pepper',
+  ])('masks the value of %s', (name) => {
+    for (const text of [
+      `${name}=abcdefgh12 failed`,
+      `${name}: 'abcd efgh12' failed`,
+      `{"${name}":"abcdefgh12"}`,
+    ]) {
+      const out = redact(text);
+      expect(out).toContain(name);
+      expect(out).not.toMatch(/abcd|efgh12/);
+    }
+  });
+});

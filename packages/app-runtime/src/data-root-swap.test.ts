@@ -338,7 +338,9 @@ describe('crash recovery', () => {
       previous: null,
     });
     chmodSync(join(stateRoot, DATA_ROOT_SWAP_JOURNAL), 0o666);
-    expect(() => recoverDataRootSwap(stateRoot, live)).toThrow(/verified/);
+    // Elsewhere such a journal is not trusted.
+    if (process.platform !== 'win32')
+      expect(() => recoverDataRootSwap(stateRoot, live)).toThrow(/verified/);
     const real = Object.getOwnPropertyDescriptor(process, 'platform');
     Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
     try {

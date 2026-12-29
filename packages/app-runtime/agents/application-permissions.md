@@ -6,12 +6,13 @@ server boundary for installation-wide settings. Tenant permissions alone do not
 authorize application-wide changes. Never derive this authority from request
 payloads, selected tenants, or a system owner/admin role in an ordinary tenant.
 
-Local authorization restores the persisted session, checks its active user
-against the private installation identity, and requires that identity's exact
-active membership in the canonical system owner role. It resolves the permission
-through the users public resolver in that membership's actual tenant (including
-configured or adopted owner tenants), intersected with the stored session ceiling.
-The selected tenant does not change this installation authority.
+Local authorization restores the persisted session and asks
+`isInstallationOwner()` about its person in the main tenant, then resolves the
+requested permission in that tenant through the users public resolver. Any
+installation owner qualifies, not only the one who set the installation up, and
+the answer for `installation.owner` equals `mcpTokens.isOwnerSession()` in the
+main tenant. A stored session ceiling must contain both `installation.owner` and
+the requested permission. The selected tenant does not change this authority.
 
 Hosted profiles deny by default. Applications may configure the trusted server
 `applicationPermissionAuthorizer(session, permission)` option. The callback sees
@@ -30,8 +31,8 @@ behavior is delegated unchanged to the users public APIs.
 
 | Behavior / reachable trigger | Positive | Negative / actor-context | Level / command |
 | --- | --- | --- | --- |
-| Local application permission check | Exact installation owner; default, configured and adopted owner tenant | Ordinary tenant owner and admin, forged app scope, unknown permission/session | Integration: local-runtime.test.ts |
-| Live owner graph | Active exact canonical owner membership | Revoked membership, changed role | Integration: local-runtime.test.ts |
+| Local application permission check | Every installation owner; default, configured and adopted owner tenant | Ordinary tenant owner and admin, forged app scope, unknown permission/session | Integration: local-runtime.test.ts |
+| Live ownership | `installation.owner` held in the main tenant, also by a second owner | Revoked membership, changed role, denied or removed permission, owner of another tenant | Integration: local-runtime.test.ts, installation-owner.test.ts |
 | Session validation and ceiling | Valid owner session including tenantless session | Expired, empty ceiling, malformed ceiling | Integration: local-runtime.test.ts |
 | Hosted explicit policy | Trusted true callback on validated session, both hosted profiles | Default deny; expired/unknown session; empty/malformed ceiling; policy false | Integration: sveltekit.test.ts |
 | Adapter delegation | Local SvelteKit runtime returns local owner grant | Local deny cases execute underlying boundary above | Integration: sveltekit.test.ts |

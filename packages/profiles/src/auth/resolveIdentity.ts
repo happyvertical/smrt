@@ -470,7 +470,7 @@ async function provisionOidcProfile(
     return { profile, oidcIdentity: existingIdentity, created: false };
   }
 
-  const { ProfileCollection } = await import(
+  const { CanonicalPersonProfileError, ProfileCollection } = await import(
     '../collections/ProfileCollection'
   );
   const profileCollection = await ProfileCollection.create(options);
@@ -479,6 +479,14 @@ async function provisionOidcProfile(
       claims.email,
     );
     if (collision) {
+      // The same login can commit in between the two lookups. Start again, so
+      // that it is found by its identity and not refused by its email.
+      if (await identityCollection.findBySubject(claims.iss, claims.sub)) {
+        throw new CanonicalPersonProfileError(
+          'reservation_conflict',
+          'The OIDC identity was created by a concurrent login.',
+        );
+      }
       if (claims.email_verified !== true) {
         throw new Error(
           `OIDC email ${claims.email} is not verified and already belongs to a Profile.`,

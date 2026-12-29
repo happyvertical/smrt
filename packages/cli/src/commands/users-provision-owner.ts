@@ -8,6 +8,9 @@ import { closeDatabaseConnection } from './db-command-utils.js';
 const FAILURE =
   'Owner provisioning refused. Check the operator input and private database configuration.';
 const MAX_SECRET_BYTES = 4096;
+/** The application must sign people in with this same value. */
+const PEPPER_ENV = 'SMRT_PASSWORD_PEPPER';
+const PEPPER_MISSING = `Owner provisioning refused. Set ${PEPPER_ENV} to the password pepper the application uses, or pass --allow-unpeppered-password if it uses none (not both).`;
 
 /** Read one UTF-8 password, allowing one conventional final newline. */
 export async function readOperatorPassword(stream: Readable): Promise<string> {
@@ -28,7 +31,9 @@ export async function readOperatorPassword(stream: Readable): Promise<string> {
 
 /**
  * Deliberate operator command, never generated from a decorated model. It has
- * no password argument or environment-variable fallback.
+ * no password argument or environment-variable fallback. The pepper is a
+ * deployment setting the application already holds, so it comes from the
+ * environment like the database URL.
  */
 export const usersProvisionOwnerCommand: CLICommand = {
   name: 'users:provision-owner',
@@ -52,6 +57,10 @@ export const usersProvisionOwnerCommand: CLICommand = {
       type: 'boolean',
       description: 'Read password from redirected stdin.',
     },
+    'allow-unpeppered-password': {
+      type: 'boolean',
+      description: `Store the password without a pepper (${PEPPER_ENV} unset).`,
+    },
   },
   handler: async (args, options) => {
     let db: DatabaseInterface | undefined;
@@ -61,6 +70,13 @@ export const usersProvisionOwnerCommand: CLICommand = {
       );
       if (args.length || Object.keys(options).some((key) => !allowed.has(key)))
         throw new Error(FAILURE);
+      const pepper = process.env[PEPPER_ENV];
+      const unpeppered = options['allow-unpeppered-password'] === true;
+      if (Boolean(pepper?.trim()) === unpeppered) {
+        console.error(PEPPER_MISSING);
+        process.exitCode = 1;
+        return;
+      }
       const file = options['password-file'];
       const stdin = options['password-stdin'] === true;
       if ((typeof file === 'string' && !!file) === stdin || (!file && !stdin))
@@ -100,14 +116,18 @@ export const usersProvisionOwnerCommand: CLICommand = {
         '@happyvertical/smrt-users/operator'
       );
       db = await getDatabase({ type: 'postgres', url: config.database.url });
-      const result = await provisionPasswordOwner(db, {
-        tenantId: options['tenant-id'] as string,
-        tenantName: options['tenant-name'] as string,
-        userId: options['user-id'] as string,
-        email: options.email as string | undefined,
-        username: options.username as string | undefined,
-        password,
-      });
+      const result = await provisionPasswordOwner(
+        db,
+        {
+          tenantId: options['tenant-id'] as string,
+          tenantName: options['tenant-name'] as string,
+          userId: options['user-id'] as string,
+          email: options.email as string | undefined,
+          username: options.username as string | undefined,
+          password,
+        },
+        unpeppered ? { allowUnpepperedPasswords: true } : { pepper },
+      );
       console.log(`Owner provisioning ${result.status}.`);
     } catch {
       console.error(FAILURE);

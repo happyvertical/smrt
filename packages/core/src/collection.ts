@@ -65,6 +65,7 @@ import {
   resolveOneToManyInverse,
   resolveRelationshipTargetName,
 } from './relationship-loader';
+import type { MayReplaceRow } from './request-create';
 import {
   isReservedInstanceField,
   warnReservedInstanceField,
@@ -420,6 +421,12 @@ export type SmrtCreateInput<T extends SmrtObject> = Partial<
    * @internal
    */
   _adoptNaturalKey?: boolean;
+  /**
+   * Whether the caller of a request-facing create may replace the stored row
+   * its natural key matches. Set by `createForRequest()`.
+   * @internal
+   */
+  _mayReplaceRow?: MayReplaceRow;
   /** Allow arbitrary additional fields for dynamic usage */
   [key: string]: unknown;
 };
@@ -4277,13 +4284,17 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         'Automatic auditing requires transactional persistence; JSON export adapters are unsupported',
       );
     }
-    return await instance.withTransaction(async (bound) => {
-      const before = action === 'created' ? {} : auditSnapshot(bound);
-      const result = await mutate(bound);
-      const after = action === 'deleted' ? {} : auditSnapshot(bound);
-      await writeAudit(bound, action, before, after, audit);
-      return result;
-    });
+    // Taken once: a write repeated after a decision has assigned its input.
+    let before: Record<string, unknown> | undefined;
+    return await instance.settleReplacement(() =>
+      instance.withTransaction(async (bound) => {
+        before ??= action === 'created' ? {} : auditSnapshot(bound);
+        const result = await mutate(bound);
+        const after = action === 'deleted' ? {} : auditSnapshot(bound);
+        await writeAudit(bound, action, before, after, audit);
+        return result;
+      }),
+    );
   }
 
   /** Update registered mutable fields, with revision guards and optional audit. */
@@ -4404,6 +4415,9 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       if (options._adoptNaturalKey === true) {
         instance.adoptNaturalKeyOnSave();
       }
+      if (typeof options._mayReplaceRow === 'function') {
+        instance.requireReplaceDecisionOnSave(options._mayReplaceRow);
+      }
       return instance;
     }
 
@@ -4439,6 +4453,9 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
     if (options._adoptNaturalKey === true) {
       instance.adoptNaturalKeyOnSave();
+    }
+    if (typeof options._mayReplaceRow === 'function') {
+      instance.requireReplaceDecisionOnSave(options._mayReplaceRow);
     }
     return instance;
   }

@@ -107,7 +107,12 @@ vi.mock('@sveltejs/kit', () => {
 
 const TENANT_A = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaa1';
 const TENANT_B = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbb2';
-const ALL = ['contents.create', 'contents.update', 'contents.delete'];
+const ALL = [
+  'contents.read',
+  'contents.create',
+  'contents.update',
+  'contents.delete',
+];
 
 type Row = { id: string; slug: string };
 
@@ -204,10 +209,10 @@ describe.each([
     answer(updateContent, event(tenant, { id: row.id, body, ...rest }));
   const remove = (tenant: string, row: Row, rest = {}) =>
     answer(deleteContent, event(tenant, { id: row.id, ...rest }));
-  const read = (tenant: string, row: Row) =>
-    answer(getSingle, event(tenant, { id: row.id }));
-  const bySlug = (tenant: string, row: Row) =>
-    answer(getBySlug, event(tenant, { query: `?slug=${row.slug}` }));
+  const read = (tenant: string, row: Row, rest = {}) =>
+    answer(getSingle, event(tenant, { id: row.id, ...rest }));
+  const bySlug = (tenant: string, row: Row, rest = {}) =>
+    answer(getBySlug, event(tenant, { query: `?slug=${row.slug}`, ...rest }));
   const listed = async (tenant: string) => {
     const { status, body } = await answer(getList, event(tenant));
     expect(status).toBe(200);
@@ -262,6 +267,34 @@ describe.each([
     });
 
     expect(await stored(mine)).toEqual(before);
+  });
+
+  // A subtype row has no permission name of its own: `contents.*` covers it.
+  it('reads with contents.read alone, and only that', async () => {
+    const reader = { permissions: ['contents.read'] };
+    expect((await read(TENANT_A, mine, reader)).status).toBe(200);
+    expect((await bySlug(TENANT_A, mine, reader)).body.result.id).toBe(mine.id);
+    const list = await answer(getList, event(TENANT_A, reader));
+    expect(list.body.items.map((item: Row) => item.id)).toEqual([mine.id]);
+    expect((await read(TENANT_A, theirs, reader)).status).toBe(404);
+
+    const denied = { status: 403, code: 'PERMISSION_DENIED' };
+    for (const permissions of [
+      [],
+      ALL.filter((slug) => slug !== 'contents.read'),
+      ['articles.read', 'contentdocuments.read', 'mirrors.read'],
+    ]) {
+      expect(await read(TENANT_A, mine, { permissions })).toMatchObject(denied);
+      expect(await bySlug(TENANT_A, mine, { permissions })).toMatchObject(
+        denied,
+      );
+      expect(
+        await answer(getList, event(TENANT_A, { permissions })),
+      ).toMatchObject(denied);
+    }
+    expect(await update(TENANT_A, mine, { title: 'x' }, reader)).toMatchObject(
+      denied,
+    );
   });
 
   it('refuses a caller without the update and delete permissions', async () => {

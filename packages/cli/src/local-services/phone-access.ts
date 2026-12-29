@@ -26,7 +26,10 @@ import type {
 import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
 import type { BackupPlace } from './backup-store.js';
 import { grantedFeatures, REMOTE_ACCESS_FEATURE } from './feature-grants.js';
-import type { PhoneSessions } from './phone-sessions.js';
+import type {
+  InstallationOwnerCheck,
+  PhoneSessions,
+} from './phone-sessions.js';
 import {
   isNotOffered,
   type LocalServiceCaller,
@@ -153,8 +156,10 @@ export interface PhoneAccessServiceOptions {
   directory: string;
   /** This process's request handler; undefined under `vite dev`. */
   handler?: LanRequestHandler;
-  /** The owner's session each paired phone acts with. */
+  /** The session each paired phone acts with: its person's. */
   sessions?: PhoneSessions;
+  /** Whether a person owns this installation now. None: nobody pairs. */
+  isOwner?: InstallationOwnerCheck;
   /** The product's relay, if it has one. */
   relay?: { url: string; ca?: string };
   /**
@@ -194,8 +199,11 @@ export interface PhoneAccessService {
   retry(tenantId: string): Promise<PhoneAccessState>;
   /** The account was connected or disconnected. Never rejects. */
   accountChanged(tenantId: string): Promise<void>;
-  /** A new single-use pairing ticket. A secret: see the module comment. */
-  createTicket(): Promise<PairingTicket>;
+  /**
+   * A new single-use pairing ticket, for a phone that acts as `owner`: an
+   * owner of the installation, else a 403. A secret: see the module comment.
+   */
+  createTicket(owner: LocalServiceOwner): Promise<PairingTicket>;
   revoke(tenantId: string, phoneId: string): Promise<PhoneAccessState>;
   /** Stop serving phones; the owner's choice stays. Final for this process. */
   close(): Promise<void>;
@@ -494,8 +502,15 @@ export function createPhoneAccessService(
         registerSoon();
       }).catch(() => undefined),
 
-    createTicket: () =>
+    createTicket: ({ id: userId, tenantId }) =>
       inTurn(async () => {
+        const pairedBy = { userId, tenantId };
+        // Another person with the owner role: their phone would never be served.
+        if (!(await options.isOwner?.(pairedBy)))
+          throw new LocalServiceRefusal(
+            403,
+            'only the owner of this computer can pair a phone',
+          );
         if (!access?.status()) throw new PhoneAccessRefusal('phone_access_off');
         // Before the phone learns the relay's address, which is of no use to it
         // until the service knows this computer.
@@ -503,6 +518,7 @@ export function createPhoneAccessService(
         try {
           return await access.createPairingTicket({
             lifetimeSeconds: TICKET_SECONDS,
+            pairedBy,
           });
         } catch (error) {
           if (codeOf(error) === 'no_endpoint')
@@ -514,16 +530,17 @@ export function createPhoneAccessService(
     revoke: (_tenantId, phoneId) =>
       inTurn(async () => {
         const on = await openAccess().catch(() => undefined);
+        const phone = on?.listDevices().find(({ id }) => id === phoneId);
         // Refused from now on even if it cannot be saved; the owner is told,
         // because the phone would be back after a restart.
         const revoked = await on?.revokeDevice(phoneId).catch(() => {
           throw new PhoneAccessRefusal('not_saved');
         });
-        if (!revoked) throw new PhoneAccessRefusal('phone_not_found');
+        if (!revoked || !phone) throw new PhoneAccessRefusal('phone_not_found');
         // Already unusable: only the listener could present it, and the phone
         // is refused there. So a failure here does not undo the revocation.
         await sessions
-          ?.end(phoneId)
+          ?.end(phone)
           .catch(() => warn('The session of a revoked phone was not ended'));
         return stateNow();
       }),
@@ -582,6 +599,8 @@ export interface PhoneAccessHost {
   /** The live data root, known once the runtime is ready. */
   dataRoot(): Promise<string>;
   sessions(): PhoneSessions;
+  /** Whether a person owns this installation now, read live. */
+  isOwner: InstallationOwnerCheck;
   /** The app's pages a paired phone may open. None: no page. */
   pages?(): Promise<readonly string[]>;
   /** Where a hosted service's account is kept; see `localServiceAccount`. */
@@ -642,6 +661,7 @@ export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
         directory: join(await host.dataRoot(), 'lan'),
         handler,
         sessions: host.sessions(),
+        isOwner: host.isOwner,
         relay: await relayFromEnv(),
         granted: relayGrantedTo,
         pages: await host.pages?.(),

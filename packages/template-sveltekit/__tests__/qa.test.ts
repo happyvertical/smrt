@@ -182,6 +182,7 @@ function runtime(profile = 'local') {
       restoreSession: async (id: string) =>
         id === 'sid'
           ? {
+              sessionId: 'sid-row',
               user: { id: actor.id },
               tenantId: actor.tenantId,
               parent: null,
@@ -225,7 +226,7 @@ function event(
     locals: {
       user: { id: actor.id },
       tenantId: opts.tenantId ?? actor.tenantId,
-      sessionId: 'sid',
+      sessionId: 'sid-row',
       permissions: opts.grant === false ? [] : [QA_PERMISSION],
     },
   } as unknown as RequestEvent;

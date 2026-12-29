@@ -103,7 +103,17 @@ describe('a guest is the shared principal contract (#5196, #5195)', () => {
       callerKind: 'guest',
     });
     expect(signedInTagged.authenticated).toBe(true);
-    expect(authorize({ ...base, principal: signedInTagged }).allow).toBe(true);
+    // A signed-in caller needs the read permission, as a guest does.
+    expect(authorize({ ...base, principal: signedInTagged })).toMatchObject({
+      allow: false,
+      status: 403,
+    });
+    expect(
+      authorize({
+        ...base,
+        principal: { ...signedInTagged, permissions: ['widgets.read'] },
+      }).allow,
+    ).toBe(true);
     expect(
       authorize({ ...base, op: 'create', principal: signedInTagged }).allow,
     ).toBe(true);

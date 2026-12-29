@@ -200,7 +200,8 @@ resolves with an exit code; set `process.exitCode` from it.
 3. Only then takes a token with app-runtime's
    `openLocalMcpTokenStore(...).issue({ holder: 'plugin-launcher:<productId>', scopes })`.
    A holder has one active token, so each launch rotates the previous one and
-   two launchers of one product at the same time revoke each other.
+   two launchers of one product at the same time revoke each other. An app that
+   sets `ownerTenant.slug` passes the same `ownerTenant` to the launcher.
 4. Spawns the app's bundled Node (an absolute path, no `PATH`, no shell, inside
    `resourceRoot` after `realpath`) running the bundled `smrt-mcp-bridge` with
    `--env-prefix --mcp-path [--name --version]`, working directory
@@ -1267,7 +1268,7 @@ const phones = await createPhoneAccess({
 
 await phones.start(); // once the owner has turned phone access on
 const { ticket, expiresAt } = await phones.createPairingTicket(); // QR text
-phones.listDevices(); // [{ id, name, pairedAt, lastSeenAt }]
+phones.listDevices(); // [{ id, name, pairedAt, lastSeenAt, pairedBy }]
 await phones.revokeDevice(id);
 await phones.configure({ remoteEnabled: true }); // while on or off
 await phones.stop(); // nothing listens beyond loopback, nothing connects out
@@ -1328,6 +1329,12 @@ The phone stores `accessToken` with the pin and sends it as `Authorization:
 Bearer` from then on. It has no expiry and works until it is revoked. The
 desktop keeps only its SHA-256, in the owner-only `lan-devices.json` beside the
 identity.
+
+Pass `createPairingTicket({ pairedBy: { userId, tenantId } })` to record who
+showed the code. It is kept with the phone (`pairedBy`, null when not given) and
+is never in the ticket or sent to the phone. In `bearerFor`, check that this
+person may still be acted for, so that a phone does not pass to someone else
+when the owner of the computer changes.
 
 **Every other request** must carry the credential of a phone that is paired
 now, or it gets a 401 (`missing_bearer_token` or `invalid_bearer_token`) before

@@ -60,7 +60,7 @@ describe('SessionService.lastActiveTenantFor', () => {
     return { tenant: t, membership: m };
   }
   async function switchTo(userId: string, tenantId: string | null) {
-    const session = await sessions.createSession({ userId });
+    const { session } = await sessions.createSession({ userId });
     return service.switchTenant(session.id!, tenantId);
   }
 

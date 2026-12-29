@@ -583,7 +583,7 @@ describe('mobile auth handlers (/api/mobile)', () => {
   it('expired sessions 401 (client clears its session and re-authenticates)', async () => {
     const handlers = makeHandlers();
     const service = await handlers.getService();
-    const token = await service
+    const { token } = await service
       .getSessionService()
       .createSession(world.user.id as string, world.beta.id as string, {
         ttl: -10,
@@ -680,7 +680,7 @@ describe('mobile auth handlers (/api/mobile)', () => {
     expect(anonymous.status).toBe(401);
 
     // Viewer in beta HOLDS users.read → 200.
-    const viewerToken = await service
+    const { token: viewerToken } = await service
       .getSessionService()
       .createSession(world.user.id as string, world.beta.id as string);
     const allowed = await guarded(bearerEvent(viewerToken));
@@ -693,7 +693,7 @@ describe('mobile auth handlers (/api/mobile)', () => {
     // The outsider's viewer session in beta also holds users.read, but a
     // session bound to a tenant with NO grant for its role is denied: bind
     // the user to network (net-admin has no users.read grant).
-    const adminToken = await service
+    const { token: adminToken } = await service
       .getSessionService()
       .createSession(world.user.id as string, world.network.id as string);
     const denied = await guarded(bearerEvent(adminToken));
@@ -709,7 +709,7 @@ describe('mobile auth handlers (/api/mobile)', () => {
       db,
       providers: {},
     });
-    const token = await service
+    const { token } = await service
       .getSessionService()
       .createSession(world.user.id as string, world.beta.id as string);
 
@@ -811,7 +811,7 @@ describe('mobile auth handlers (/api/mobile)', () => {
 
   it('defaults guarded successes to no-store but keeps an app Cache-Control', async () => {
     const handlers = makeHandlers();
-    const token = await (await handlers.getService())
+    const { token } = await (await handlers.getService())
       .getSessionService()
       .createSession(world.user.id as string, world.beta.id as string);
 

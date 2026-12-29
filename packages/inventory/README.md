@@ -385,7 +385,7 @@ a stock question for one product, optionally at one location, through a
 host-supplied permission-checked reader. The result is the exact quantity per
 location and state, a list of at most ten alternatives when a product or
 location name is ambiguous, or `not_found`. The lookup requires
-`stock_levels.read`, `skus.read` and `inventory_locations.read`. It is separate
+`stocklevels.read`, `skus.read` and `inventorylocations.read`. It is separate
 from `INVENTORY_STOCK_OPERATIONS`, so it does not change an approved recipe's
 authority. The package stores no unit; the host supplies the approved unit.
 When the reader supplies `isStockCounted` (use `stockCountedReader`), a product

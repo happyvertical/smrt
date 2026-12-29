@@ -54,6 +54,13 @@ class ExcludedTaskProbeCollection extends SmrtCollection<ExcludedTaskProbe> {
   static readonly _itemClass = ExcludedTaskProbe;
 }
 
+// The action each task tool runs, on the permission its routes ask for.
+const SCOPES = [
+  'apptaskprobes.slow',
+  'apptaskprobes.needsInput',
+  'excludedtaskprobes.slow',
+];
+
 afterEach(() => {
   ObjectRegistry.clearCollectionCache?.();
 });
@@ -61,7 +68,7 @@ afterEach(() => {
 function taskEvent(
   method: string,
   params: Record<string, unknown>,
-  principal: McpAppPrincipal | null = { id: 'principal-a' },
+  principal: McpAppPrincipal | null = { id: 'principal-a', scopes: SCOPES },
   options: {
     mcpMethod?: string | null;
     mcpName?: string | null;
@@ -359,7 +366,7 @@ describe('app MCP Tasks extension', () => {
           event.locals?.principal as McpAppPrincipal | undefined,
       },
     );
-    const tenantA = { id: 'principal-a', tenantId: 'tenant-a' };
+    const tenantA = { id: 'principal-a', scopes: SCOPES, tenantId: 'tenant-a' };
     const createdResponse = await handler(
       taskEvent(
         'tools/call',
@@ -384,7 +391,7 @@ describe('app MCP Tasks extension', () => {
       taskEvent(
         'tasks/get',
         { taskId: created.result.taskId },
-        { id: 'principal-a', tenantId: 'tenant-b' },
+        { id: 'principal-a', scopes: SCOPES, tenantId: 'tenant-b' },
       ),
     );
     expect((await inaccessible.json()).error).toMatchObject({ code: -32602 });
@@ -462,7 +469,7 @@ describe('app MCP Tasks extension', () => {
             name: 'apptaskprobe_slow',
             arguments: { id: probe.id, options: {} },
           },
-          { id: 'principal-a' },
+          { id: 'principal-a', scopes: SCOPES },
           { mcpName: null },
         ),
         code: -32020,
@@ -474,7 +481,7 @@ describe('app MCP Tasks extension', () => {
             name: 'apptaskprobe_slow',
             arguments: { id: probe.id, options: {} },
           },
-          { id: 'principal-a' },
+          { id: 'principal-a', scopes: SCOPES },
           { mcpMethod: 'tasks/get' },
         ),
         code: -32020,
@@ -483,7 +490,7 @@ describe('app MCP Tasks extension', () => {
         event: taskEvent(
           'tasks/get',
           { taskId: 'missing' },
-          { id: 'principal-a' },
+          { id: 'principal-a', scopes: SCOPES },
           { taskCapability: false },
         ),
         code: -32021,
@@ -495,7 +502,7 @@ describe('app MCP Tasks extension', () => {
             name: 'apptaskprobe_slow',
             arguments: { id: probe.id, options: {} },
           },
-          { id: 'principal-a' },
+          { id: 'principal-a', scopes: SCOPES },
           {
             meta: {
               'io.modelcontextprotocol/clientCapabilities': {
@@ -513,7 +520,7 @@ describe('app MCP Tasks extension', () => {
             name: 'apptaskprobe_slow',
             arguments: { id: probe.id, options: {} },
           },
-          { id: 'principal-a' },
+          { id: 'principal-a', scopes: SCOPES },
           { protocolVersionHeader: '2025-06-18' },
         ),
         code: -32020,
@@ -559,7 +566,7 @@ describe('app MCP Tasks extension', () => {
           name: 'apptaskprobe_slow',
           arguments: { id: probe.id, options: {} },
         },
-        { id: 'principal-a' },
+        { id: 'principal-a', scopes: SCOPES },
         {
           mcpMethod: ' \ttools/call ',
           mcpName: ' =?base64?YXBwdGFza3Byb2JlX3Nsb3c=?= ',

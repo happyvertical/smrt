@@ -56,10 +56,24 @@ async function dataRoot(root: string, owner = 'owner', key = seed) {
   });
   const db = new DatabaseSync(file(root));
   db.exec(`
-    CREATE TABLE users (id TEXT PRIMARY KEY, status TEXT NOT NULL);
-    CREATE TABLE memberships (user_id TEXT, tenant_id TEXT, status TEXT);
-    CREATE TABLE tenants (id TEXT PRIMARY KEY);
-    INSERT INTO tenants VALUES ('tenant');
+    CREATE TABLE users (id TEXT PRIMARY KEY, status TEXT NOT NULL, principal_kind TEXT);
+    CREATE TABLE memberships (id TEXT, user_id TEXT, tenant_id TEXT, role_id TEXT, status TEXT);
+    CREATE TABLE tenants (id TEXT PRIMARY KEY, slug TEXT, status TEXT, parent_tenant_id TEXT);
+    CREATE TABLE permissions (id TEXT, slug TEXT);
+    CREATE TABLE role_permissions (role_id TEXT, permission_id TEXT);
+    CREATE TABLE membership_overrides (membership_id TEXT, permission_id TEXT, effect TEXT);
+    CREATE TABLE tenant_permission_overrides (tenant_id TEXT, permission_id TEXT, effect TEXT);
+    CREATE TABLE groups (id TEXT, tenant_id TEXT);
+    CREATE TABLE group_members (group_id TEXT, user_id TEXT);
+    CREATE TABLE group_roles (group_id TEXT, role_id TEXT);
+    CREATE TABLE _smrt_local_owner_bootstrap (
+      slot INTEGER PRIMARY KEY, token_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
+      consumed_at TEXT, created_at TEXT NOT NULL
+    );
+    INSERT INTO tenants VALUES ('tenant', 'default', 'active', NULL);
+    INSERT INTO permissions VALUES ('owns', 'installation.owner'), ('reads', 'notes.read');
+    INSERT INTO role_permissions VALUES
+      ('owner-role', 'owns'), ('owner-role', 'reads'), ('member-role', 'reads');
     CREATE TABLE sessions (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users (id),
@@ -71,10 +85,10 @@ async function dataRoot(root: string, owner = 'owner', key = seed) {
     CREATE TABLE note (value TEXT);
     INSERT INTO note VALUES ('${root === live ? 'live' : 'restored'}');
   `);
-  db.prepare("INSERT INTO users VALUES (?, 'active')").run(owner);
-  db.prepare("INSERT INTO memberships VALUES (?, 'tenant', 'active')").run(
-    owner,
-  );
+  db.prepare("INSERT INTO users VALUES (?, 'active', NULL)").run(owner);
+  db.prepare(
+    "INSERT INTO memberships VALUES ('m', ?, 'tenant', 'owner-role', 'active')",
+  ).run(owner);
   await ensureLocalMcpTokenTable(adapter(db));
   db.close();
 }
@@ -133,6 +147,22 @@ const sessions = (root: string) =>
   );
 const note = (root: string) =>
   open(root, (db) => db.prepare('SELECT value FROM note').get()?.value);
+
+const phone = (id: string, userId: string | null) => ({
+  id,
+  pairedBy: userId && { userId, tenantId: 'tenant' },
+});
+const devices = (root: string) => join(root, 'lan', 'lan-devices.json');
+const phones = (root: string, list: ReturnType<typeof phone>[]) => {
+  mkdirSync(join(root, 'lan'), { recursive: true, mode: 0o700 });
+  writeFileSync(devices(root), JSON.stringify({ v: 1, devices: list }));
+};
+const paired = (root: string): string[] =>
+  existsSync(devices(root))
+    ? JSON.parse(readFileSync(devices(root), 'utf8')).devices.map(
+        ({ id }: { id: string }) => id,
+      )
+    : [];
 
 describe('keepOwnAccess', () => {
   it('replaces the snapshot’s tokens and sessions by this computer’s, whatever they are now', async () => {
@@ -219,6 +249,98 @@ describe('keepOwnAccess', () => {
       await keepOwnAccess(candidate, live);
       expect(tokens(candidate)).toEqual([]);
       expect(sessions(candidate)).toEqual(left);
+    }
+  });
+
+  const DENY = "INSERT INTO membership_overrides VALUES ('m', 'owns', 'deny')";
+  const DEMOTE = "UPDATE memberships SET role_id = 'member-role'";
+  const TENANT_DENY =
+    "INSERT INTO tenant_permission_overrides VALUES ('tenant', 'owns', 'deny')";
+  const GRANT =
+    "INSERT INTO membership_overrides VALUES ('m', 'owns', 'grant')";
+  const GROUP = `INSERT INTO groups VALUES ('g', 'tenant');
+    INSERT INTO group_members VALUES ('g', 'owner');
+    INSERT INTO group_roles VALUES ('g', 'owner-role')`;
+  it.each([
+    ['another role', DEMOTE, false],
+    ['the permission denied', DENY, false],
+    ['the permission denied to the tenant', TENANT_DENY, false],
+    ['no role', 'UPDATE memberships SET role_id = NULL', false],
+    [
+      'a suspended membership',
+      "UPDATE memberships SET status = 'suspended'",
+      false,
+    ],
+    ['a suspended tenant', "UPDATE tenants SET status = 'suspended'", false],
+    ['a tenant above it', "UPDATE tenants SET parent_tenant_id = 'up'", false],
+    ['a grant and a denial', `${DEMOTE}; ${GRANT}; ${DENY}`, false],
+    ['a grant of their own', `${DEMOTE}; ${GRANT}`, true],
+    ['a grant over the tenant’s denial', `${TENANT_DENY}; ${GRANT}`, true],
+    ['the permission through a group', `${DEMOTE}; ${GROUP}`, true],
+    [
+      'a group of another tenant',
+      `${DEMOTE}; ${GROUP}; UPDATE groups SET tenant_id = 'other'`,
+      false,
+    ],
+    ['no permission of that name', 'DELETE FROM permissions', false],
+  ])('keeps keys and phones only of a person who owns the installation here now: %s', async (_name, change, owns) => {
+    await dataRoot(live);
+    await dataRoot(candidate);
+    token(live, 'here');
+    session(live, 'here');
+    phones(live, [phone('mine', 'owner'), phone('nobody’s', null)]);
+    phones(candidate, [phone('snapshot', 'owner')]);
+    open(live, (db) => db.exec(change));
+    await keepOwnAccess(candidate, live);
+    expect(tokens(candidate).map(({ id }) => id)).toEqual(owns ? ['here'] : []);
+    expect(paired(candidate)).toEqual(owns ? ['mine'] : []);
+    // A session acts with the person's own role, whatever that is.
+    expect(sessions(candidate)).toEqual([['here', 'active']]);
+  });
+
+  it('keeps no phone of another installation, or of data it cannot read', async () => {
+    await dataRoot(live);
+    phones(live, [phone('mine', 'owner')]);
+    await dataRoot(
+      candidate,
+      'owner',
+      `${randomBytes(32).toString('base64url')}\n`,
+    );
+    await keepOwnAccess(candidate, live);
+    expect(paired(candidate)).toEqual([]);
+    rmSync(candidate, { recursive: true, force: true });
+    await dataRoot(candidate);
+    writeFileSync(file(live), 'not a database');
+    await keepOwnAccess(candidate, live);
+    expect(paired(candidate)).toEqual([]);
+  });
+
+  it('ends the recovery link the snapshot holds, and leaves the setup of an unclaimed app', async () => {
+    await dataRoot(live);
+    for (const [consumed, left] of [
+      [`'${T0}'`, ''],
+      ['NULL', 'link'],
+    ]) {
+      rmSync(candidate, { recursive: true, force: true });
+      await dataRoot(candidate);
+      open(candidate, (db) =>
+        db.exec(
+          `INSERT INTO _smrt_local_owner_bootstrap VALUES (1, 'link', '${FAR}', ${consumed}, '${T0}')`,
+        ),
+      );
+      await keepOwnAccess(candidate, live);
+      expect(
+        open(candidate, (db) =>
+          db
+            .prepare(
+              'SELECT token_hash, consumed_at FROM _smrt_local_owner_bootstrap',
+            )
+            .get(),
+        ),
+      ).toEqual({
+        token_hash: left,
+        consumed_at: consumed === 'NULL' ? null : T0,
+      });
     }
   });
 
@@ -361,11 +483,19 @@ describe('leaveOutIssuedAccess', () => {
     const id = `session-${randomBytes(16).toString('hex')}`;
     token(candidate, 'here');
     session(candidate, id);
+    const link = `link-${randomBytes(16).toString('hex')}`;
+    open(candidate, (db) =>
+      db.exec(
+        `INSERT INTO _smrt_local_owner_bootstrap VALUES (1, '${link}', '${FAR}', '${T0}', '${T0}')`,
+      ),
+    );
     expect(readFileSync(file(candidate)).includes(id)).toBe(true);
+    expect(readFileSync(file(candidate)).includes(link)).toBe(true);
     await leaveOutIssuedAccess(file(candidate));
     expect(tokens(candidate)).toEqual([]);
     expect(sessions(candidate)).toEqual([]);
     expect(note(candidate)).toBe('restored');
     expect(readFileSync(file(candidate)).includes(id)).toBe(false);
+    expect(readFileSync(file(candidate)).includes(link)).toBe(false);
   });
 });

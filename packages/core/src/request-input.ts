@@ -19,7 +19,7 @@ import {
   isReadonlyDefinition,
 } from './field-write-policy';
 import type { PublicJsonOptions } from './object';
-import { publicSerializerOf } from './public-json';
+import { readabilityOf } from './public-json';
 import { ObjectRegistry } from './registry';
 import type { SmrtObjectConstructor } from './registry/types';
 import {
@@ -162,28 +162,29 @@ function writePolicyOf(names: readonly string[]): {
 }
 
 /**
- * Whether the caller reads each key of `stored` in their own response: the
- * keys of the object's public projection for `read`. A `sensitive` field, a
- * `readPermission` field the caller does not hold, or a field the object's
- * class withholds is not readable. An object with no public serialiser has
- * nothing hidden. Without `read`, no permission is held (fail closed).
+ * What a create or update answers a caller who may not read the row: its id
+ * and the input fields the write accepted, with the values the caller sent.
+ * No value is taken from the stored row but the id, so a default, a computed
+ * value or an untouched field is not disclosed. An input field the caller's
+ * own projection leaves out (`sensitive`, a `readPermission` they do not
+ * hold) stays out.
+ *
+ * @param row - The written object
+ * @param sent - A copy of the accepted input ({@link prepareWriteInput}),
+ *   taken before the save, which may change the values it was given
+ * @param read - Read projection of the caller
  */
-function readabilityOf(
-  stored: object,
-  read: PublicJsonOptions | undefined,
-): (key: string) => boolean {
-  let visible: Set<string> | undefined;
-  return (key) => {
-    if (!visible) {
-      const serialize = publicSerializerOf(stored);
-      if (!serialize) return true;
-      const projected = serialize(read) as Record<string, unknown> | null;
-      visible = new Set(Object.keys(projected ?? {}));
-      const meta = projected?._meta_data;
-      if (meta && typeof meta === 'object')
-        for (const name of Object.keys(meta)) visible.add(name);
-    }
-    return visible.has(key);
+export function writeReceipt(
+  row: object,
+  sent: Record<string, unknown>,
+  read?: PublicJsonOptions,
+): Record<string, unknown> {
+  const visible = readabilityOf(row, read);
+  return {
+    id: (row as { id?: unknown }).id,
+    ...Object.fromEntries(
+      Object.entries(sent).filter(([key]) => key !== 'id' && visible(key)),
+    ),
   };
 }
 
@@ -232,17 +233,23 @@ export function updateInputRulesFor(
       : [name],
   );
 
+  const isReadable = readabilityOf(instance, read);
   return {
     declaresField,
     hasFieldMetadata: hasFieldMetadata(name),
     // A serialised STI row carries its siblings' columns; an empty one echoed
-    // back sets nothing, so it is left out rather than refused.
+    // back sets nothing, so it is left out rather than refused. One the
+    // caller's own response leaves out was not echoed: it is answered like
+    // any undeclared key.
     isEmittedOnly: (key, value) =>
       policy.isEmittedOnly(key) ||
-      (value === null && !declaresField(key) && stiFamilyDeclares(name, key)),
+      (value === null &&
+        !declaresField(key) &&
+        stiFamilyDeclares(name, key) &&
+        isReadable(key)),
     isProtected: policy.isProtected,
     isDeclaredWritable: policy.isDeclaredWritable,
-    isReadable: readabilityOf(instance, read),
+    isReadable,
     sameValue: policy.sameValue,
   };
 }
@@ -284,7 +291,9 @@ export function updateInputRulesFor(
  *
  * @param stored - The loaded object an update targets; omit for a create
  * @param read - Read projection of the caller (their permissions), the one
- *   their responses are serialised with; omitted, no permission is held
+ *   their responses are serialised with; omitted, no permission is held.
+ *   `false`: the caller may not read the row at all, so no protected field is
+ *   compared
  * @throws {FieldNotWritableError} a typed 400 naming the first protected
  *   field the body would change or may not compare
  */
@@ -292,7 +301,7 @@ export function prepareWriteInput(
   model: string | undefined,
   data: unknown,
   stored?: object,
-  read?: PublicJsonOptions,
+  read?: PublicJsonOptions | false,
 ): Record<string, unknown> {
   const ownModel = stored ? modelOfInstance(stored) : undefined;
   const names = [ownModel, model].filter(
@@ -310,7 +319,11 @@ export function prepareWriteInput(
       isSkipped: (key) =>
         ObjectRegistry.isServiceOptionInput(serviceModel, key) ||
         policy.isEmittedOnly(key),
-      isReadable: stored ? readabilityOf(stored, read) : undefined,
+      isReadable: !stored
+        ? undefined
+        : read === false
+          ? () => false
+          : readabilityOf(stored, read),
       sameValue: policy.sameValue,
     },
     stored,

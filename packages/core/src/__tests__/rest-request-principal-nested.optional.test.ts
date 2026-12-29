@@ -161,7 +161,10 @@ for (const type of ['sqlite', 'postgres'] as const) {
         url: type === 'postgres' ? pgUrl : ':memory:',
         classes: CLASSES,
       });
-      writer.permissions = [`${segmentOf('NestedScopeDoc')}.inspect`];
+      writer.permissions = [
+        `${segmentOf('NestedScopeDoc')}.inspect`,
+        ...CLASSES.map((name) => `${segmentOf(name)}.read`),
+      ];
       gateTenants = [];
       setRuntimeExposureGate({
         isEnabled(model, context) {

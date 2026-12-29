@@ -67,6 +67,30 @@ export class UsersPinCredentialCollection extends SmrtCollection<UsersPinCredent
     throw new Error('Unable to persist PIN credential.');
   }
 
+  /**
+   * Swap the stored hash for a new encoding of the SAME PIN, for the rehash
+   * after a sign-in. One statement that applies only while the row still
+   * carries `expectedHash`, so a concurrent set, reset or clear always wins.
+   * Leaves `version`, `mustReset` and the rotation fields alone: the PIN did
+   * not change.
+   */
+  async replaceHashIfUnchanged(
+    userId: string,
+    expectedHash: string,
+    upgradedHash: string,
+  ): Promise<boolean> {
+    await this.db.query(
+      `UPDATE ${this.tableName}
+          SET pin_hash = ?, updated_at = ?
+        WHERE user_id = ? AND pin_hash = ?`,
+      upgradedHash,
+      new Date().toISOString(),
+      userId,
+      expectedHash,
+    );
+    return (await this.findByUserId(userId))?.pinHash === upgradedHash;
+  }
+
   async deleteByUserId(userId: string): Promise<boolean> {
     const existing = await this.findByUserId(userId);
     if (!existing) return false;

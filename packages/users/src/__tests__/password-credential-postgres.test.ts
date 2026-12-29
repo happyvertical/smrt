@@ -112,7 +112,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     // the guarded raw UPDATE.
     const weak = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 8 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
       limiter: { audit: false },
     });
     await weak.setPassword({
@@ -122,7 +122,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { maxAttempts: 4, windowSeconds: 60 },
     });
     const first = await service.signIn({
@@ -150,7 +150,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
       password: 'correct horse battery',
       tenantId,
     });
-    const actor = await sessionService.loadSessionContext(first.sessionId);
+    const actor = await sessionService.loadSessionContextById(first.sessionId);
     if (!actor) throw new Error('missing session');
     const changed = await service.changePassword({
       actor,
@@ -178,10 +178,10 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
       rotated?.passwordHash,
     );
     expect(
-      await sessionService.loadSessionContext(second.sessionId),
+      await sessionService.loadSessionContextById(second.sessionId),
     ).toBeNull();
     expect(
-      await sessionService.loadSessionContext(first.sessionId),
+      await sessionService.loadSessionContextById(first.sessionId),
     ).not.toBeNull();
 
     // A reset ends every session and forces a change; the restricted
@@ -198,7 +198,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
       tenantId,
     });
     expect(restricted.mustChange).toBe(true);
-    const restrictedContext = await sessionService.loadSessionContext(
+    const restrictedContext = await sessionService.loadSessionContextById(
       restricted.sessionId,
     );
     expect(restrictedContext?.permissions).toEqual([]);
@@ -275,16 +275,16 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
     });
     const sessions = await SessionService.create(options);
-    const setup = await sessions.createSession(
+    const { sessionId: setup } = await sessions.createSession(
       user.id as string,
       tenant.id as string,
       { authMethod: 'oidc' },
     );
-    const actor = await sessions.loadSessionContext(setup);
+    const actor = await sessions.loadSessionContextById(setup);
     if (!actor) throw new Error('missing actor');
     await service.setPassword({
       actor,
@@ -298,7 +298,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     expect(result).toMatchObject({ userId: user.id, tenantId: tenant.id });
     expect(
-      (await sessions.loadSessionContext(result.sessionId))?.authMethod,
+      (await sessions.loadSessionContextById(result.sessionId))?.authMethod,
     ).toBe('password');
     expect(user.emailKey).toBeNull();
   });
@@ -337,14 +337,19 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
       recovery: { authMethods: ['owner-recovery'] },
     });
-    const unstamped = await sessionService.createSession(personId, undefined, {
-      authMethod: 'owner-recovery',
-    });
-    const unstampedActor = await sessionService.loadSessionContext(unstamped);
+    const { sessionId: unstamped } = await sessionService.createSession(
+      personId,
+      undefined,
+      {
+        authMethod: 'owner-recovery',
+      },
+    );
+    const unstampedActor =
+      await sessionService.loadSessionContextById(unstamped);
     if (!unstampedActor) throw new Error('missing session');
     await expect(
       service.replaceForgottenPassword({
@@ -353,18 +358,22 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
       }),
     ).rejects.toBeInstanceOf(PasswordCredentialForbiddenError);
 
-    const sessionId = await sessionService.createSession(personId, undefined, {
-      authMethod: 'owner-recovery',
-      data: outOfBandProofSessionData(),
-    });
-    const actor = await sessionService.loadSessionContext(sessionId);
+    const { sessionId } = await sessionService.createSession(
+      personId,
+      undefined,
+      {
+        authMethod: 'owner-recovery',
+        data: outOfBandProofSessionData(),
+      },
+    );
+    const actor = await sessionService.loadSessionContextById(sessionId);
     if (!actor) throw new Error('missing session');
     const result = await service.replaceForgottenPassword({
       actor,
       newPassword: 'a remembered secret',
     });
     expect(result.revokedSessions).toBe(2);
-    expect(await sessionService.loadSessionContext(sessionId)).toBeNull();
+    expect(await sessionService.loadSessionContextById(sessionId)).toBeNull();
     const replaced = await credentials.findByUserId(personId);
     expect(replaced?.version).toBe(2);
     expect(replaced?.rotatedBy).toBe('self-recovery');
@@ -383,7 +392,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const racing = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
       recovery: {
         authMethods: ['owner-recovery'],
@@ -395,12 +404,12 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
         },
       },
     });
-    const raceSession = await sessionService.createSession(
+    const { sessionId: raceSession } = await sessionService.createSession(
       personId,
       undefined,
       { authMethod: 'owner-recovery', data: outOfBandProofSessionData() },
     );
-    const raceActor = await sessionService.loadSessionContext(raceSession);
+    const raceActor = await sessionService.loadSessionContextById(raceSession);
     if (!raceActor) throw new Error('missing session');
     const outcomes = await Promise.allSettled(
       ['first racer secret', 'second racer secret'].map((newPassword) =>

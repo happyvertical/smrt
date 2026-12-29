@@ -8,6 +8,10 @@ import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import { SessionService } from '../services/SessionService.js';
 import {
+  generateSessionToken,
+  hashSessionToken,
+} from '../services/session-token.js';
+import {
   TerminalAuthError,
   TerminalAuthService,
   type TerminalAuthServiceOptions,
@@ -121,15 +125,15 @@ export async function exerciseDeviceEnrollment(
     })
   ).save();
 
-  let browser = await sessions.createSession(userId, tenantId, {
+  let { sessionId: browser } = await sessions.createSession(userId, tenantId, {
     authMethod: 'oidc',
   });
-  const otherBrowser = await sessions.createSession(
+  const { sessionId: otherBrowser } = await sessions.createSession(
     otherUserId,
     otherTenantId,
     { authMethod: 'oidc' },
   );
-  // An invalid historical bearer written around the mint boundary.
+  // An invalid historical session written around the mint boundary.
   const missingMembership = (
     await sessionRows.create({
       id: randomUUID(),
@@ -137,16 +141,22 @@ export async function exerciseDeviceEnrollment(
       tenantId: otherTenantId,
       authMethod: 'oidc',
       status: SessionStatus.ACTIVE,
+      tokenHash: hashSessionToken(generateSessionToken()),
       expiresAt: new Date(Date.now() + 60_000),
     })
   ).id as string;
-  const terminalBrowser = await sessions.createSession(userId, tenantId, {
-    authMethod: 'terminal',
-  });
-  const layered = await sessions.createSession(userId, tenantId, {
-    authMethod: 'oidc',
-    parentSessionId: browser,
-  });
+  const { sessionId: terminalBrowser, token: terminalToken } =
+    await sessions.createSession(userId, tenantId, {
+      authMethod: 'terminal',
+    });
+  const { sessionId: layered } = await sessions.createSession(
+    userId,
+    tenantId,
+    {
+      authMethod: 'oidc',
+      parentSessionId: browser,
+    },
+  );
 
   await expect(
     disabled.createDeviceEnrollmentRequest(origin, { deviceId }),
@@ -231,11 +241,11 @@ export async function exerciseDeviceEnrollment(
   }
 
   // The mint actually writes using the owning transaction before we fail it.
-  const createSession = SessionCollection.prototype.createSession;
+  const mint = SessionCollection.prototype.createPendingSession;
   const injectFailure = vi
-    .spyOn(SessionCollection.prototype, 'createSession')
+    .spyOn(SessionCollection.prototype, 'createPendingSession')
     .mockImplementationOnce(async function (this: SessionCollection, input) {
-      await createSession.call(this, input);
+      await mint.call(this, input);
       throw new Error('mint rollback probe');
     });
   try {
@@ -249,13 +259,13 @@ export async function exerciseDeviceEnrollment(
     status: 'pending',
     sessionId: null,
   });
-  expect(await sessionRows.findByUser(userId)).toHaveLength(4);
+  expect(await sessionRows.findActiveIdsByUser(userId)).toHaveLength(4);
 
   // Simulate authority changing between validation and the final write.
   const loseBrowser = vi
-    .spyOn(SessionCollection.prototype, 'createSession')
+    .spyOn(SessionCollection.prototype, 'createPendingSession')
     .mockImplementationOnce(async function (this: SessionCollection, input) {
-      const credential = await createSession.call(this, input);
+      const credential = await mint.call(this, input);
       await this.db.query(
         'UPDATE sessions SET status = ? WHERE id = ?',
         SessionStatus.REVOKED,
@@ -270,7 +280,7 @@ export async function exerciseDeviceEnrollment(
   } finally {
     loseBrowser.mockRestore();
   }
-  expect(await sessionRows.findByUser(userId)).toHaveLength(4);
+  expect(await sessionRows.findActiveIdsByUser(userId)).toHaveLength(4);
   await expect(requests.findByUserCode(grant.userCode)).resolves.toMatchObject({
     status: 'pending',
     sessionId: null,
@@ -291,7 +301,7 @@ export async function exerciseDeviceEnrollment(
   expect(
     approvals.find((result) => result.status === 'rejected'),
   ).toMatchObject({ reason: expect.any(TerminalAuthError) });
-  expect(await sessionRows.findByUser(userId)).toHaveLength(5);
+  expect(await sessionRows.findActiveIdsByUser(userId)).toHaveLength(5);
   const staged = await requests.findByUserCode(grant.userCode);
   expect(staged?.status).toBe('approved');
   expect(typeof staged?.sessionId).toBe('string');
@@ -379,15 +389,27 @@ export async function exerciseDeviceEnrollment(
     ).resolves.toBeNull();
 
   await expect(terminal.loadBearerSession(token)).resolves.toBeNull();
-  await expect(sessions.loadSessionContext(token)).resolves.toBeNull();
-  await expect(sessionRows.findValidSession(token)).resolves.toBeNull();
-  await expect(sessions.refreshSession(token)).resolves.toBe(false);
-  await expect(sessions.switchTenant(token, null)).resolves.toMatchObject({
+  await expect(sessions.loadSessionContextByToken(token)).resolves.toBeNull();
+  await expect(sessions.findLiveSessionIdByToken(token)).resolves.toBeNull();
+  const enrolled = (await sessionRows.findIdByToken(token)) as string;
+  expect(typeof enrolled).toBe('string');
+  expect(scope.enrollmentId).toBe(
+    createHash('sha256').update(enrolled).digest('hex'),
+  );
+  // Neither the row id nor the public handle works as the credential.
+  for (const reference of [enrolled, scope.enrollmentId])
+    await expect(
+      sessions.resolveDeviceEnrollment(reference, scope),
+    ).resolves.toBeNull();
+  await expect(sessions.loadSessionContextById(enrolled)).resolves.toBeNull();
+  await expect(sessionRows.findValidSession(enrolled)).resolves.toBeNull();
+  await expect(sessions.refreshSession(enrolled)).resolves.toBe(false);
+  await expect(sessions.switchTenant(enrolled, null)).resolves.toMatchObject({
     switched: false,
   });
-  await expect(sessions.switchTenant(token, tenantId)).resolves.toMatchObject({
-    switched: false,
-  });
+  await expect(
+    sessions.switchTenant(enrolled, tenantId),
+  ).resolves.toMatchObject({ switched: false });
   await expect
     .soft(sessions.setSessionData(browser, 'deviceEnrollment', scope))
     .resolves.toBe(true);
@@ -397,23 +419,27 @@ export async function exerciseDeviceEnrollment(
       data: { deviceEnrollment: scope },
     })
     .catch(() => null);
-  expect.soft(typeof ordinaryCustom).toBe('string');
+  expect.soft(typeof ordinaryCustom?.token).toBe('string');
   if (ordinaryCustom) {
     await expect(
-      sessions.loadSessionContext(ordinaryCustom),
+      sessions.loadSessionContextByToken(ordinaryCustom.token),
     ).resolves.toMatchObject({ tenantId });
     await expect(
-      sessions.resolveDeviceEnrollment(ordinaryCustom, {
+      sessions.resolveDeviceEnrollment(ordinaryCustom.token, {
         ...scope,
-        enrollmentId: createHash('sha256').update(ordinaryCustom).digest('hex'),
+        enrollmentId: createHash('sha256')
+          .update(ordinaryCustom.sessionId)
+          .digest('hex'),
       }),
     ).resolves.toBeNull();
   }
-  await expect(sessions.loadSessionContext(browser)).resolves.toMatchObject({
-    tenantId,
-  });
+  await expect(sessions.loadSessionContextById(browser)).resolves.toMatchObject(
+    {
+      tenantId,
+    },
+  );
   await expect(
-    terminal.loadBearerSession(terminalBrowser),
+    terminal.loadBearerSession(terminalToken),
   ).resolves.toMatchObject({ tenantId });
 
   membership.status = MembershipStatus.INACTIVE;
@@ -440,9 +466,9 @@ export async function exerciseDeviceEnrollment(
   });
   await replacement.save();
   // Membership suspension revoked the prior browser session (#6044); sign in again.
-  browser = await sessions.createSession(userId, tenantId, {
+  ({ sessionId: browser } = await sessions.createSession(userId, tenantId, {
     authMethod: 'oidc',
-  });
+  }));
   await expect(
     sessions.resolveDeviceEnrollment(token, scope),
   ).resolves.toBeNull();
@@ -659,9 +685,9 @@ export async function exerciseDeviceEnrollment(
   // Membership inactivation (#6044) already revoked the original enrollment session.
   await expect(sessions.revokeDeviceEnrollment(scope)).resolves.toBe(false);
   await sessionRows.db.query(
-    'UPDATE sessions SET expires_at = ? WHERE id = ?',
+    'UPDATE sessions SET expires_at = ? WHERE token_hash = ?',
     new Date(0).toISOString(),
-    expiring.accessToken,
+    hashSessionToken(expiring.accessToken),
   );
   await expect(
     sessions.resolveDeviceEnrollment(expiring.accessToken, replacementScope),
@@ -677,16 +703,17 @@ export async function exerciseDeviceEnrollment(
     membershipId: replacementId,
   };
   for (const authMethod of ['oidc', 'device-enrollment']) {
-    const legacyToken = randomUUID();
+    const legacyId = randomUUID();
+    const legacyToken = generateSessionToken();
     const now = new Date().toISOString();
-    // This is the pre-upgrade row shape. The new field is deliberately absent.
+    // A row from before enrollments had their own column, which is absent here.
     await sessionRows.db.query(
       `INSERT INTO sessions (
         id, slug, user_id, tenant_id, status, expires_at, last_accessed_at,
-        auth_method, data, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      legacyToken,
-      legacyToken,
+        auth_method, data, created_at, updated_at, token_hash
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      legacyId,
+      legacyId,
       userId,
       tenantId,
       SessionStatus.ACTIVE,
@@ -696,10 +723,11 @@ export async function exerciseDeviceEnrollment(
       JSON.stringify({ deviceEnrollment: legacyBinding }),
       now,
       now,
+      hashSessionToken(legacyToken),
     );
     const forgedScope = {
       ...legacyBinding,
-      enrollmentId: createHash('sha256').update(legacyToken).digest('hex'),
+      enrollmentId: createHash('sha256').update(legacyId).digest('hex'),
     };
     await expect
       .soft(disabled.loadBearerSession(legacyToken))
@@ -714,15 +742,15 @@ export async function exerciseDeviceEnrollment(
       .soft(sessions.revokeDeviceEnrollment(forgedScope))
       .resolves.toBe(false);
     const rotated = await sessions
-      .switchTenant(legacyToken, otherTenantId)
+      .switchTenant(legacyId, otherTenantId)
       .catch(() => null);
     expect.soft(rotated?.switched).toBe(true);
     if (!rotated?.sessionId) continue;
     expect(rotated).toMatchObject({ rotated: true });
-    expect(rotated.sessionId).not.toBe(legacyToken);
-    await expect(sessions.loadSessionContext(legacyToken)).resolves.toBeNull();
+    expect(rotated.sessionId).not.toBe(legacyId);
+    await expect(sessions.loadSessionContextById(legacyId)).resolves.toBeNull();
     await expect(
-      sessions.loadSessionContext(rotated.sessionId),
+      sessions.loadSessionContextById(rotated.sessionId),
     ).resolves.toMatchObject({
       authMethod,
       tenantId: otherTenantId,

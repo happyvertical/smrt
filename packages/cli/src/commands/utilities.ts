@@ -126,6 +126,7 @@ import {
   resolveStiDiscriminatorUpgrade,
   type StiDiscriminatorRepairConflict,
 } from './sti-upgrade.js';
+import { usersExpireUnhashedSessionsCommand } from './users-expire-unhashed-sessions.js';
 import { usersGrantInstallationOwnerCommand } from './users-grant-installation-owner.js';
 import { usersProvisionOwnerCommand } from './users-provision-owner.js';
 
@@ -4105,6 +4106,42 @@ export default testManifest;
           }
         }
         console.log();
+
+        // Generated reads require `<collection>.read`: roles that lack one.
+        const {
+          runReadPermissionCheck,
+          formatReadPermissionCheck,
+          formatRenamedPermissions,
+        } = await import('./doctor-read-permissions.js');
+        const reads = await runReadPermissionCheck();
+        if (reads.error || reads.roles) {
+          console.log('🔑 Read Permissions\n');
+        }
+        if (reads.error) {
+          check('Role read permissions', false, reads.error);
+        } else if (reads.roles) {
+          for (const line of formatReadPermissionCheck(reads.roles)) {
+            console.log(line);
+          }
+          const builtIn = reads.roles.filter((role) => role.builtIn);
+          if (builtIn.length > 0) {
+            warnings.push(
+              `read permissions: ${builtIn.map(({ role }) => role).join(', ')} lack catalogued .read slugs`,
+            );
+          } else {
+            passed.push('Role read permissions');
+          }
+          if (reads.renamed.length > 0) {
+            console.log();
+            for (const line of formatRenamedPermissions(reads.renamed)) {
+              console.log(line);
+            }
+            warnings.push(
+              `renamed permissions: ${reads.renamed.length} grant(s) or denial(s) use an earlier name`,
+            );
+          }
+          console.log();
+        }
       }
 
       // ========== Inference Bindings (opt-in, #4752) ==========
@@ -4195,6 +4232,7 @@ export default testManifest;
   'db:upgrade-commerce-money': dbUpgradeCommerceMoneyCommand,
   'db:migrate-qualified-names': dbMigrateQualifiedNamesCommand,
   'db:materialize-tenant-hierarchy': dbMaterializeTenantHierarchyCommand,
+  'users:expire-unhashed-sessions': usersExpireUnhashedSessionsCommand,
   'users:provision-owner': usersProvisionOwnerCommand,
   'users:grant-installation-owner': usersGrantInstallationOwnerCommand,
   'db:drop-framework-base-tables': dbDropFrameworkBaseTablesCommand,

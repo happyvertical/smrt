@@ -76,8 +76,13 @@ observable acceptance boundaries.
 
 - No cursor paging, body queries, metadata-path filters, or ETag/version slot.
   Read body through GET by ID; use queryFingerprint/freshness.asOf for freshness.
-- Search emits an `any` of `like` over title/description/author, escaping caller
-  `%`/`_`. Drop and report unsupported `notContains`, datetime LIKE operators,
+- `like` (contains), `startsWith` and `endsWith` take literal text: send it as
+  typed and the server escapes `%`/`_`/`\` once and anchors the pattern. Search
+  emits an `any` of `like` over title/description/author. Upgrade note: callers
+  that sent wildcards (`%council%`) must send `council`, or use
+  `startsWith`/`endsWith`; `escapeContentListQueryLikeValue` is removed. A
+  widened (`filter-widened`) filter withholds select-all-matching.
+  Drop and report unsupported `notContains`, datetime LIKE operators,
   invalid datetime inputs, unknown projection fields, and derived site queries.
 - Bound normalized request bytes, including default sort. Always emit sort
   (fall back to `CONTENT_LIST_QUERY_DEFAULT_SORT`) so client accounting is not
@@ -90,8 +95,7 @@ observable acceptance boundaries.
   entries may be removed as a reported subset (`out-of-range`/`unsupported-value`).
   Never partially apply `notIn`: drop/report `filter-widened`. Shed conjuncts for
   node/branch/byte budgets with that same report. Shortened LIKE/search patterns
-  report widening; retain leading code points for contains/startsWith and trailing
-  ones for endsWith. Never shorten scalar eq/ne/ordered comparands into a value
+  report widening; retain leading code points (trailing for endsWith). Never shorten scalar eq/ne/ordered comparands into a value
   the caller did not name. Every change is either exact, a reported superset,
   a reported subset, or a reported omitted predicate.
 - Datetimes require a real calendar day, four-digit year, T separator and an
@@ -106,9 +110,7 @@ text comparison is case-insensitive; server free-text matching follows its SQL
 operator/dialect. PostgreSQL/DuckDB LIKE is case-sensitive; SQLite LIKE is ASCII
 case-insensitive. Do not promise uniform free-text matching.
 
-SQLite's LIKE lacks the default backslash escape used by PostgreSQL/DuckDB;
-escaped wildcards can fail closed there. Fixing portability needs SQL-boundary
-ESCAPE support. Null placement is likewise dialect-dependent: local sorts absent
+`@happyvertical/sql` binds LIKE with a backslash `ESCAPE` on every dialect. Null placement is likewise dialect-dependent: local sorts absent
 last ascending/first descending, matching PostgreSQL/DuckDB; SQLite defaults
 oppositely. The query sort grammar cannot express NULLS FIRST/LAST.
 

@@ -62,11 +62,67 @@ describe('authorize permission', () => {
       message: 'Permission denied.',
     });
   });
-  it('does not require a permission to read', () => {
+  it.each([
+    'list',
+    'get',
+    'count',
+    'read',
+  ])('requires <collection>.read to %s', (op) => {
+    const decide = (permissions: string[]) =>
+      authorize({ ...base, principal: user({ permissions }), op });
+    const denied = {
+      allow: false,
+      status: 403,
+      code: 'PERMISSION_DENIED',
+      message: 'Permission denied.',
+    };
+    expect(decide(['posts.read']).allow).toBe(true);
+    expect(decide([])).toEqual(denied);
+    // Neither a write grant, another collection's read nor the operation's
+    // own name stands in for it.
     expect(
-      authorize({ ...base, principal: user({ permissions: [] }), op: 'list' })
-        .allow,
+      decide(['posts.create', 'posts.update', 'comments.read', `posts.${op}x`]),
+    ).toEqual(denied);
+  });
+  it('requires <collection>.read of a read-only custom action, or its alias', () => {
+    const report = (permissions: string[], permissionAction?: string) =>
+      authorize({
+        ...base,
+        principal: user({ permissions }),
+        op: 'report',
+        mutating: false,
+        ...(permissionAction ? { permissionAction } : {}),
+      }).allow;
+    expect(report(['posts.read'])).toBe(true);
+    expect(report(['posts.report'])).toBe(false);
+    expect(report(['posts.update'], 'update')).toBe(true);
+    expect(report(['posts.read'], 'update')).toBe(false);
+  });
+  it.each([
+    true,
+    'read',
+  ] as const)('needs no permission to read a model with api.public %s', (publicAccess) => {
+    expect(
+      authorize({
+        ...base,
+        publicAccess,
+        principal: user({ permissions: [] }),
+        op: 'list',
+      }).allow,
     ).toBe(true);
+  });
+  it('lets a super-admin bypass read only a model that opts in', () => {
+    const principal = user({ permissions: [], superAdminBypass: true });
+    const decide = (allowSuperAdminBypass: boolean) =>
+      authorize({ ...base, allowSuperAdminBypass, principal, op: 'get' }).allow;
+    expect(decide(true)).toBe(true);
+    expect(decide(false)).toBe(false);
+  });
+  it('decides sign-in alone for a route that spans models', () => {
+    const feed = (principal: ReturnType<typeof user>) =>
+      authorize({ ...base, principal, op: 'read', signInOnly: true });
+    expect(feed(user({ permissions: [] })).allow).toBe(true);
+    expect(feed(user({ authenticated: false }))).toMatchObject({ status: 401 });
   });
   it('treats an absent permission list as none', () => {
     const { permissions: _p, ...rest } = user();

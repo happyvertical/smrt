@@ -4,7 +4,7 @@
  * `smrt app token`, and the runtime's membership-backed hosted resolver.
  * Everything runs on the real local runtime and SQLite.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
@@ -189,56 +189,260 @@ describe('local MCP tokens', () => {
     expect(await tokenRows(local.db)).toEqual([]);
   });
 
-  it('checks the sole local owner without creating a credential', async () => {
+  /** The error code of a refused store call, or `issued`. */
+  const outcomeOf = (call: Promise<unknown> | undefined) =>
+    Promise.resolve(call).then(
+      () => 'issued',
+      (error: unknown) =>
+        error instanceof LocalRuntimeError ? error.code : 'unexpected_error',
+    );
+
+  /** Another tenant, with a membership of `userId` in the named role. */
+  async function joinNewTenant(
+    db: DatabaseInterface,
+    userId: string,
+    slug: string,
+    roleSlug: string = DEFAULT_ROLE_SLUGS.OWNER,
+  ) {
+    const tenants = await TenantCollection.create({ db });
+    const tenant = await tenants.create({ name: slug, slug });
+    await tenant.save();
+    const roles = await RoleCollection.create({ db });
+    const role = await roles.findSystemRoleBySlug(roleSlug);
+    const memberships = await MembershipCollection.create({ db });
+    const membership = await memberships.create({
+      userId,
+      tenantId: tenant.id!,
+      roleId: role!.id!,
+    });
+    await membership.save();
+    return { tenantId: tenant.id!, membership };
+  }
+
+  async function newUser(db: DatabaseInterface, email: string) {
+    const users = await UserCollection.create({ db });
+    const user = await users.create({ email, status: UserStatus.ACTIVE });
+    await user.save();
+    return user;
+  }
+
+  it('recognises the installation owner in each tenant they own, without creating a credential', async () => {
     const { local, owner } = await ownedRuntime('owner-session-check');
     const store = local.mcpTokens!;
     expect(await store.isOwnerSession?.(owner)).toBe(true);
-    expect(
-      await store.isOwnerSession?.({ ...owner, userId: randomUUID() }),
-    ).toBe(false);
-    expect(
-      await store.isOwnerSession?.({ ...owner, tenantId: randomUUID() }),
-    ).toBe(false);
-    expect(
-      await store
-        .issue({ scopes: [READ] }, { ...owner, userId: randomUUID() })
-        .then(
-          () => 'issued',
-          (error: unknown) =>
-            error instanceof LocalRuntimeError
-              ? error.code
-              : 'unexpected_error',
-        ),
-    ).toBe('owner_unavailable');
-    const tenants = await TenantCollection.create({ db: local.db });
-    const second = await tenants.create({ name: 'Second', slug: 'second' });
-    await second.save();
-    const roles = await RoleCollection.create({ db: local.db });
-    const role = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
-    const memberships = await MembershipCollection.create({ db: local.db });
-    const extra = await memberships.create({
-      userId: owner.userId,
-      tenantId: second.id!,
-      roleId: role!.id!,
-    });
-    await extra.save();
-    expect(await store.isOwnerSession?.(owner)).toBe(false);
-    expect(
-      await store.issue({ scopes: [READ] }, owner).then(
-        () => 'issued',
-        (error: unknown) =>
-          error instanceof LocalRuntimeError ? error.code : 'unexpected_error',
-      ),
-    ).toBe('owner_unavailable');
-    extra.status = MembershipStatus.SUSPENDED;
-    await extra.save();
+    for (const stranger of [
+      { ...owner, userId: randomUUID() },
+      { ...owner, tenantId: randomUUID() },
+    ]) {
+      expect(await store.isOwnerSession?.(stranger)).toBe(false);
+      expect(await store.isInstallationTenantOwnerSession?.(stranger)).toBe(
+        false,
+      );
+      expect(await outcomeOf(store.issue({ scopes: [READ] }, stranger))).toBe(
+        'owner_unavailable',
+      );
+    }
+    const second = await joinNewTenant(local.db, owner.userId, 'second');
+    const inSecond = { userId: owner.userId, tenantId: second.tenantId };
+    expect(await store.isOwnerSession?.(owner)).toBe(true);
+    expect(await store.isOwnerSession?.(inSecond)).toBe(true);
+    // Only one of their tenants is the installation's own.
+    expect(await store.isInstallationTenantOwnerSession?.(owner)).toBe(true);
+    expect(await store.isInstallationTenantOwnerSession?.(inSecond)).toBe(
+      false,
+    );
+
+    // A membership without the owner role is not ownership of that tenant.
+    const member = await joinNewTenant(
+      local.db,
+      owner.userId,
+      'member-only',
+      DEFAULT_ROLE_SLUGS.ADMIN,
+    );
+    const asMember = { userId: owner.userId, tenantId: member.tenantId };
+    expect(await store.isOwnerSession?.(asMember)).toBe(false);
+    expect(await outcomeOf(store.issue({ scopes: [READ] }, asMember))).toBe(
+      'owner_unavailable',
+    );
+
+    second.membership.status = MembershipStatus.INACTIVE;
+    await second.membership.save();
+    expect(await store.isOwnerSession?.(inSecond)).toBe(false);
     expect(await store.isOwnerSession?.(owner)).toBe(true);
     const users = await UserCollection.create({ db: local.db });
     const user = await users.get({ id: owner.userId });
     user!.status = UserStatus.SUSPENDED;
     await user!.save();
     expect(await store.isOwnerSession?.(owner)).toBe(false);
+    expect(await store.isInstallationTenantOwnerSession?.(owner)).toBe(false);
     expect((await tokenRows(local.db)).length).toBe(0);
+  });
+
+  it('binds keys to the session tenant when the owner has two, and keeps them apart', async () => {
+    const { runtime, local, owner } = await ownedRuntime('two-tenants');
+    const store = local.mcpTokens!;
+    const second = await joinNewTenant(local.db, owner.userId, 'second');
+    const sessions = [owner.tenantId, second.tenantId].map((tenantId) => ({
+      userId: owner.userId,
+      tenantId,
+      permissions: [READ],
+    }));
+    const slots: string[] = [];
+    const keys: string[] = [];
+    for (const session of sessions) {
+      const issued = await store.issue({ scopes: [READ] }, session);
+      expect(await runtime.verifyLocalMcpToken(issued.token)).toMatchObject({
+        id: owner.userId,
+        tenantId: session.tenantId,
+      });
+      const slot = randomUUID();
+      slots.push(slot);
+      const put = await store.manageDesktopCredential?.(session, {
+        action: 'put',
+        id: slot,
+        scopes: [READ],
+        expiresInSeconds: 3600,
+      });
+      if (!put || typeof put === 'string') throw new Error('slot not minted');
+      keys.push(put.token);
+      expect(await runtime.verifyLocalMcpToken(put.token)).toMatchObject({
+        tenantId: session.tenantId,
+      });
+    }
+    const [home, other] = sessions;
+    // One tenant's session can neither replace nor revoke the other's slot.
+    for (const [session, slot] of [
+      [home, slots[1]],
+      [other, slots[0]],
+    ] as const) {
+      expect(
+        await store.manageDesktopCredential?.(session, {
+          action: 'put',
+          id: slot,
+          scopes: [READ],
+          expiresInSeconds: 3600,
+        }),
+      ).toBe('slot_unavailable');
+      expect(
+        await store.manageDesktopCredential?.(session, {
+          action: 'revoke',
+          id: slot,
+        }),
+      ).toBe('slot_unavailable');
+    }
+    expect((await store.list()).map((record) => record.status)).toEqual(
+      Array(4).fill('active'),
+    );
+    // Losing one tenant stops only its keys.
+    second.membership.status = MembershipStatus.INACTIVE;
+    await second.membership.save();
+    expect(await runtime.verifyLocalMcpToken(keys[0])).not.toBeNull();
+    expect(await runtime.verifyLocalMcpToken(keys[1])).toBeNull();
+    expect(
+      await outcomeOf(
+        store.manageDesktopCredential?.(other, {
+          action: 'revoke',
+          id: slots[1],
+        }),
+      ),
+    ).toBe('owner_unavailable');
+    second.membership.status = MembershipStatus.ACTIVE;
+    await second.membership.save();
+    for (const [index, session] of sessions.entries())
+      expect(
+        await store.manageDesktopCredential?.(session, {
+          action: 'revoke',
+          id: slots[index],
+        }),
+      ).toBe('revoked');
+  });
+
+  it('issues without a session only for the installation owner and its own tenant', async () => {
+    const { runtime, local, owner } = await ownedRuntime('no-session');
+    const store = local.mcpTokens!;
+    const bound = async () => {
+      const { token } = await store.issue({ scopes: [READ] });
+      return runtime.verifyLocalMcpToken(token);
+    };
+    await joinNewTenant(local.db, owner.userId, 'second');
+    const own = { id: owner.userId, tenantId: owner.tenantId };
+    expect(await bound()).toMatchObject(own);
+    for (const name of ['one', 'two']) {
+      const other = await newUser(local.db, `${name}@example.test`);
+      const { tenantId } = await joinNewTenant(local.db, other.id!, name);
+      // Whatever order the owner memberships come back in.
+      await local.db.query(
+        `UPDATE memberships SET created_at = '2000-01-01T00:00:00.000Z'
+         WHERE tenant_id = ?`,
+        tenantId,
+      );
+    }
+    expect(await bound()).toMatchObject(own);
+
+    // Others own tenants of their own, not the installation: name nobody.
+    const users = await UserCollection.create({ db: local.db });
+    const user = await users.get({ id: owner.userId });
+    user!.status = UserStatus.SUSPENDED;
+    await user!.save();
+    expect(await outcomeOf(store.issue({ scopes: [READ] }))).toBe(
+      'owner_unavailable',
+    );
+  });
+
+  it('refuses the owner of another tenant, through the runtime and the operator store', async () => {
+    const { runtime, local, owner, directories } =
+      await ownedRuntime('second-owner');
+    const store = local.mcpTokens!;
+    const other = await newUser(local.db, 'other@example.test');
+    const theirs = await joinNewTenant(local.db, other.id!, 'theirs');
+    for (const tenantId of [theirs.tenantId, owner.tenantId]) {
+      const session = {
+        userId: other.id!,
+        tenantId,
+        permissions: [READ],
+      };
+      expect(await store.isOwnerSession?.(session)).toBe(false);
+      expect(await store.isInstallationTenantOwnerSession?.(session)).toBe(
+        false,
+      );
+      expect(await outcomeOf(store.issue({ scopes: [READ] }, session))).toBe(
+        'owner_unavailable',
+      );
+      for (const input of [
+        {
+          action: 'put',
+          id: randomUUID(),
+          scopes: [READ],
+          expiresInSeconds: 3600,
+        },
+        { action: 'revoke', id: randomUUID() },
+      ] as const)
+        expect(
+          await outcomeOf(store.manageDesktopCredential?.(session, input)),
+        ).toBe('owner_unavailable');
+    }
+    // Their presence does not lock out the installation's owner.
+    expect(await store.isOwnerSession?.(owner)).toBe(true);
+    // This store derives the installation identity itself.
+    const operator = await openLocalMcpTokenStore({
+      appId: runtime.applicationId(),
+      ...directories,
+    });
+    try {
+      expect(await outcomeOf(operator.issue({ scopes: [READ] }, owner))).toBe(
+        'issued',
+      );
+      expect(
+        await outcomeOf(
+          operator.issue(
+            { scopes: [READ] },
+            { userId: other.id!, tenantId: owner.tenantId },
+          ),
+        ),
+      ).toBe('owner_unavailable');
+    } finally {
+      await operator.close();
+    }
   });
 
   it('issues an owner-bound token, stores only its HMAC, and verifies it', async () => {
@@ -1326,7 +1530,10 @@ describe('self-renewing local MCP tokens (#4874)', () => {
       db: local.db,
       now: () => clock.now,
       readSecret: async () => 'a-different-installation-seed',
-      findOwner: async () => owner,
+      findInstallationOwner: async () => ({
+        ...owner,
+        ownedTenantIds: [owner.tenantId],
+      }),
       fail: (code, message) => new LocalRuntimeError(code, message),
     });
     expect(await reseeded.verify(issued.token)).toBeNull();
@@ -1434,7 +1641,7 @@ describe('membership-backed hosted MCP principal', () => {
   });
 });
 
-function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionId: string) {
+function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionToken: string) {
   const handle = createLocalMcpCredentialHandler(runtime);
   return (
     body: unknown,
@@ -1471,7 +1678,7 @@ function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionId: string) {
       request,
       url,
       getClientAddress: () => options.peer ?? '::ffff:127.0.0.1',
-      cookies: { get: () => options.cookie ?? sessionId } as Parameters<
+      cookies: { get: () => options.cookie ?? sessionToken } as Parameters<
         typeof handle
       >[0]['cookies'],
     });
@@ -1488,7 +1695,7 @@ describe('desktop local MCP credential handler', () => {
     const store = local.mcpTokens;
     if (!store) throw new Error('token store missing');
     const manual = await store.issue({ scopes: [EXPORT] });
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     // Even knowing the manual id cannot make its UUIDv4 row a desktop slot.
     const put = {
       action: 'put',
@@ -1538,7 +1745,7 @@ describe('desktop local MCP credential handler', () => {
   it('denies hostile peers, origins, hosts, and callers and refuses malformed or excessive scopes and expiry', async () => {
     const { runtime, owner, local, revokePermission } =
       await ownedRuntime('desktop-trust');
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     const put = {
       action: 'put',
       id: randomUUID(),
@@ -1560,7 +1767,7 @@ describe('desktop local MCP credential handler', () => {
       status: MembershipStatus.ACTIVE,
     });
     const sessions = await SessionCollection.create({ db: local.db });
-    const visitorSession = await sessions.createSession({
+    const { token: visitorSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: nonOwner.id as string,
       authMethod: 'password',
@@ -1578,20 +1785,22 @@ describe('desktop local MCP credential handler', () => {
     await expect(sessions.createSession(wrongTenant)).rejects.toThrow(
       'active membership',
     );
-    // A historical bearer written around the guarded mint still cannot act.
-    const wrongTenantSession = await sessions.create({
+    // A session written around the guarded mint still cannot act.
+    const wrongTenantToken = randomBytes(32).toString('base64url');
+    await sessions.create({
       ...wrongTenant,
       id: randomUUID(),
       status: SessionStatus.ACTIVE,
       expiresAt: new Date(Date.now() + 60_000),
+      tokenHash: createHash('sha256').update(wrongTenantToken).digest('hex'),
     });
-    const cappedSession = await sessions.createSession({
+    const { token: cappedSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: owner.userId,
       authMethod: 'password',
       data: { permissionCeiling: [EXPORT] },
     });
-    const deviceSession = await sessions.createSession({
+    const { token: deviceSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: owner.userId,
       authMethod: 'pin',
@@ -1607,10 +1816,12 @@ describe('desktop local MCP credential handler', () => {
       { fetchSite: 'cross-site' },
       { cookie: '' },
       { cookie: 'forged-session' },
-      { cookie: visitorSession.id as string },
-      { cookie: wrongTenantSession.id as string },
-      { cookie: deviceSession.id as string },
-      { cookie: cappedSession.id as string },
+      // The owner's own session, by its row id.
+      { cookie: owner.sessionId },
+      { cookie: visitorSession },
+      { cookie: wrongTenantToken },
+      { cookie: deviceSession },
+      { cookie: cappedSession },
     ]) {
       const response = await desktop(put, options);
       expect(response.status).toBe(403);
@@ -1640,16 +1851,14 @@ describe('desktop local MCP credential handler', () => {
       (
         await desktop(
           { action: 'revoke', id: put.id },
-          { cookie: cappedSession.id as string },
+          { cookie: cappedSession },
         )
       ).status,
     ).toBe(403);
     expect(await tokenRows(local.db)).toEqual([]);
 
     const issued = await (await desktop(put)).json();
-    expect(
-      (await desktop(put, { cookie: cappedSession.id as string })).status,
-    ).toBe(403);
+    expect((await desktop(put, { cookie: cappedSession })).status).toBe(403);
     expect(await runtime.verifyLocalMcpToken(issued.token)).toMatchObject({
       scopes: [READ],
     });
@@ -1670,13 +1879,20 @@ describe('desktop local MCP credential handler', () => {
       throw new Error('Missing owner fixture');
     otherMembership.roleId = ownerRole.id;
     await otherMembership.save();
-    expect((await desktop({ ...put, scopes: [EXPORT] })).status).toBe(403);
-    expect(await tokenRows(local.db)).toHaveLength(1);
+    const second = { ...put, id: randomUUID(), scopes: [EXPORT] };
+    // A second owner of the main tenant has slots of their own, and cannot
+    // take over the first one's.
+    expect((await desktop(second, { cookie: visitorSession })).status).toBe(
+      200,
+    );
+    expect((await desktop(second)).status).toBe(409);
+    expect((await desktop({ ...second, id: randomUUID() })).status).toBe(200);
+    expect(await tokenRows(local.db)).toHaveLength(3);
   });
 
   it('preserves the previous credential on failed rotation and converges after lost or concurrent responses', async () => {
     const { runtime, owner, local } = await ownedRuntime('desktop-retry');
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     const put = {
       action: 'put',
       id: randomUUID(),

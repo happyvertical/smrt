@@ -20,7 +20,7 @@ import type {
   TurnEvent,
   TurnStop,
 } from '../../assistant/events.ts';
-import { tokenCredentials } from '../agent-cli/credentials.ts';
+import { type TurnOwner, tokenCredentials } from '../agent-cli/credentials.ts';
 import { type AgentCliStatus, locateCli } from '../agent-cli/detect.ts';
 import {
   agentCliDeps,
@@ -75,13 +75,13 @@ export interface AssistantRoutesOptions extends AssistantConfigOptions {
 }
 
 /** Production wiring of the CLI engine: this app's runtime and data root. */
-export function productionAgent(): AgentEngineDeps {
+export function productionAgent(owner: TurnOwner): AgentEngineDeps {
   return {
     locate: (tool) => locateCli(tool, agentCliDeps()),
     credentials: tokenCredentials(async () => {
       const { runtime } = await import('../smrt.ts');
       return (await runtime.localRuntime()).mcpTokens;
-    }),
+    }, owner),
     stateDir: async () => join(await dataRoot(), 'agent-cli'),
   };
 }
@@ -159,7 +159,8 @@ export function mountAssistantRoutes(
   const running = new Set<string>();
   const statusOfCli =
     options.cliStatus ?? ((tool: AgentTool) => cliStatus(tool));
-  const agent = (): AgentEngineDeps => (options.agent ??= productionAgent());
+  const agent = (owner: TurnOwner): AgentEngineDeps =>
+    options.agent ?? productionAgent(owner);
   const engineOf = (owner: Parameters<typeof runAs>[0]) =>
     options.engine ? options.engine() : assistantEngine(owner);
 
@@ -319,7 +320,7 @@ export function mountAssistantRoutes(
                         .href,
                       signal: event.request.signal,
                       emit,
-                      deps: agent(),
+                      deps: agent(owner),
                     })
                   : runTurn({
                       principal: owner,
@@ -439,7 +440,7 @@ export function mountAssistantRoutes(
                       .href,
                     signal: event.request.signal,
                     emit,
-                    deps: agent(),
+                    deps: agent(owner),
                   })
                 : runTurn({
                     principal: owner,

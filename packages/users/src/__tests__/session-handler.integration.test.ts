@@ -137,8 +137,11 @@ describe('createSessionHandler integration', () => {
       await otherTenantDocument.save();
     });
 
-    const sessionId = await sessionService.createSession(user.id!, tenant.id!);
-    const cookies = createCookieJar({ sid: sessionId });
+    const { sessionId, token } = await sessionService.createSession(
+      user.id!,
+      tenant.id!,
+    );
+    const cookies = createCookieJar({ sid: token });
     const handler = createSessionHandler({
       ...options,
       enterTenantContext: true,

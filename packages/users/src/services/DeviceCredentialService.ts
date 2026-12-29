@@ -27,8 +27,8 @@
  * 6. Ask the host for the device's permission ceiling (`deviceCeiling`,
  *    optional) and mint the person's session with `authMethod =
  *    verifier.kind` and `parentSessionId = device session`, and return its
- *    id. The client sends that id as its bearer from then on;
- *    `SessionService.loadSessionContext` enforces parent liveness and exposes
+ *    id. The client sends the returned `sessionToken` as its bearer from then on;
+ *    `SessionService.loadSessionContextByToken` enforces parent liveness and exposes
  *    `parent` for host gates.
  * 7. On a single-occupant device (the default), end every other person's
  *    session on that device: signing in is how people hand the tablet over.
@@ -58,7 +58,6 @@
  */
 
 import { randomBytes } from 'node:crypto';
-import { createLogger } from '@happyvertical/logger';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
@@ -76,7 +75,9 @@ import {
 import { withoutListBounds } from './authorization-read-options.js';
 import {
   hashSecret,
+  resolvePepper,
   type ScryptParams,
+  verifyPepperedSecret,
   verifySecretHash,
 } from './credential-hash.js';
 import {
@@ -91,12 +92,14 @@ import {
 } from './PermissionCatalogService.js';
 import { type SessionContext, SessionService } from './SessionService.js';
 
-const logger = createLogger({ level: 'info' });
-
 /** Default idle timeout of a per-person device session (8 hours — a shift). */
 export const DEFAULT_DEVICE_PERSON_IDLE_SECONDS = 8 * 60 * 60;
 /** Default permission required to set, reset, or clear another person's PIN. */
 export const DEFAULT_PIN_MANAGE_PERMISSION = 'users.pin.manage';
+/** Default minimum digits of a newly set PIN. */
+export const DEFAULT_PIN_MIN_LENGTH = 6;
+/** Default maximum digits of a PIN. */
+export const DEFAULT_PIN_MAX_LENGTH = 8;
 /** Login-limiter kind reported for PIN attempts. */
 export const PIN_LOGIN_KIND = 'pin';
 
@@ -175,6 +178,12 @@ export interface DeviceCredentialVerifier<Input> {
 export interface DeviceCredentialVerification {
   userId: string;
   stillValid?: () => Promise<boolean>;
+  /**
+   * Called once the sign-in has passed every check, for example to rehash the
+   * credential. It must not throw for a failure that leaves the credential
+   * usable.
+   */
+  onAccepted?: () => Promise<void>;
 }
 
 export interface DeviceCredentialServiceOptions extends SmrtClassOptions {
@@ -245,19 +254,36 @@ export interface DeviceCredentialServiceOptions extends SmrtClassOptions {
 }
 
 export interface PinPolicyOptions {
-  /** Minimum digits. Default 4. */
+  /**
+   * Minimum digits of a PIN being set. Default 6. An existing shorter PIN
+   * keeps signing in.
+   */
   minLength?: number;
   /** Maximum digits. Default 8. */
   maxLength?: number;
   /**
-   * Server-side secret mixed into every hash. Strongly recommended: a 4–8
-   * digit secret is only as strong as the pepper once the table leaks.
+   * Server-side secret mixed into every hash: a 4–8 digit secret is only as
+   * strong as the pepper once the table leaks. Required unless
+   * {@link allowUnpepperedPins}. Keep it with your other persistent secrets:
+   * changing or losing it invalidates every PIN hashed with it. A PIN stored
+   * before a pepper was configured still signs in and is then rehashed.
    */
   pepper?: string;
+  /**
+   * Accept having no `pepper`. Without this or a pepper the service refuses
+   * to start. Ignored when a pepper is set.
+   */
+  allowUnpepperedPins?: boolean;
   /** Reject repeated and sequential digits (`0000`, `1234`, `9876`). Default true. */
   rejectTrivial?: boolean;
   /** scrypt parameters. Defaults: N=2^15, r=8, p=1. */
   scrypt?: { N?: number; r?: number; p?: number };
+}
+
+interface EnrolledDeviceCheck {
+  device: SessionContext | null;
+  /** The host hook answered `false`: a definite un-enrolment. */
+  unenrolled?: boolean;
 }
 
 export interface DeviceSignInInput {
@@ -268,8 +294,10 @@ export interface DeviceSignInInput {
 }
 
 export interface DeviceSignInResult {
-  /** The person's session id — the new bearer for person-attributed work. */
+  /** The person's session row id: a reference, not a credential. */
   sessionId: string;
+  /** The person's bearer for person-attributed work. Returned only here. */
+  sessionToken: string;
   userId: string;
   tenantId: string | null;
   authMethod: SessionAuthMethod;
@@ -324,7 +352,6 @@ const UUID_PATTERN =
 const DEFAULT_SCRYPT: ScryptParams = { N: 2 ** 15, r: 8, p: 1 };
 
 const hashPin = hashSecret;
-const verifyPinHash = verifySecretHash;
 
 function isTrivialPin(pin: string): boolean {
   if (/^(\d)\1+$/u.test(pin)) return true;
@@ -345,7 +372,8 @@ function isTrivialPin(pin: string): boolean {
 /**
  * Reference {@link DeviceCredentialVerifier}: `{ userId, pin }` against
  * {@link UsersPinCredential}. Always runs scrypt, against a precomputed dummy
- * hash when the user has no PIN, so timing does not reveal enrollment.
+ * hash when the user has no PIN, so timing does not reveal enrollment, or
+ * whether a PIN predates the pepper.
  */
 export class PinVerifier implements DeviceCredentialVerifier<PinSignInInput> {
   readonly kind: SessionAuthMethod = PIN_LOGIN_KIND;
@@ -354,6 +382,7 @@ export class PinVerifier implements DeviceCredentialVerifier<PinSignInInput> {
     private readonly credentials: UsersPinCredentialCollection,
     private readonly pepper: string,
     private readonly dummyHash: string,
+    private readonly scrypt: ScryptParams = DEFAULT_SCRYPT,
   ) {}
 
   subjectKey(input: PinSignInInput): string {
@@ -370,15 +399,43 @@ export class PinVerifier implements DeviceCredentialVerifier<PinSignInInput> {
       ? await this.credentials.findByUserId(input.userId)
       : null;
     const encoded = credential?.pinHash || this.dummyHash;
-    const ok = await verifyPinHash(input.pin, this.pepper, encoded);
+    const { ok, unpeppered } = await verifyPepperedSecret(
+      input.pin,
+      this.pepper,
+      encoded,
+      this.scrypt,
+    );
     if (!ok || !credential) return null;
-    const { userId, pinHash } = credential;
+    const { id, userId, pinHash, version } = credential;
     return {
       userId,
       // The salted hash is unique per write, so it identifies the credential
-      // generation across both rotation and delete-then-recreate.
-      stillValid: async () =>
-        (await this.credentials.findByUserId(userId))?.pinHash === pinHash,
+      // generation across both rotation and delete-then-recreate. A concurrent
+      // sign-in's pepper rehash keeps the row and its version, so that case is
+      // confirmed by verifying the same PIN again.
+      stillValid: async () => {
+        const current = await this.credentials.findByUserId(userId);
+        if (!current) return false;
+        if (current.pinHash === pinHash) return true;
+        return (
+          current.id === id &&
+          current.version === version &&
+          (await verifySecretHash(input.pin, this.pepper, current.pinHash))
+        );
+      },
+      ...(unpeppered && {
+        onAccepted: async () => {
+          try {
+            await this.credentials.replaceHashIfUnchanged(
+              userId,
+              pinHash,
+              await hashPin(input.pin, this.pepper, this.scrypt),
+            );
+          } catch {
+            // The old hash still verifies; the next sign-in tries again.
+          }
+        },
+      }),
     };
   }
 }
@@ -395,7 +452,7 @@ export class DeviceCredentialService {
   private readonly deviceAuthMethods: Set<string>;
   private readonly managePermission: string;
   private readonly pinPolicy: Required<
-    Omit<PinPolicyOptions, 'scrypt' | 'pepper'>
+    Omit<PinPolicyOptions, 'scrypt' | 'pepper' | 'allowUnpepperedPins'>
   > & {
     pepper: string;
     scrypt: ScryptParams;
@@ -438,13 +495,38 @@ export class DeviceCredentialService {
     this.deviceAuthMethods = new Set(options.deviceAuthMethods ?? ['terminal']);
     this.managePermission =
       options.managePermission ?? DEFAULT_PIN_MANAGE_PERMISSION;
+    const minLength = options.pin?.minLength ?? DEFAULT_PIN_MIN_LENGTH;
+    const maxLength = options.pin?.maxLength ?? DEFAULT_PIN_MAX_LENGTH;
+    if (
+      !Number.isSafeInteger(minLength) ||
+      !Number.isSafeInteger(maxLength) ||
+      minLength < 1 ||
+      maxLength < minLength
+    ) {
+      throw new Error(
+        `DeviceCredentialService pin length bounds must satisfy 1 <= minLength <= maxLength (minLength defaults to ${DEFAULT_PIN_MIN_LENGTH}, maxLength to ${DEFAULT_PIN_MAX_LENGTH}).`,
+      );
+    }
     this.pinPolicy = {
-      minLength: options.pin?.minLength ?? 4,
-      maxLength: options.pin?.maxLength ?? 8,
+      minLength,
+      maxLength,
       rejectTrivial: options.pin?.rejectTrivial ?? true,
-      pepper: options.pin?.pepper ?? '',
+      pepper: DeviceCredentialService.assertPepperConfigured(options.pin),
       scrypt: { ...DEFAULT_SCRYPT, ...options.pin?.scrypt },
     };
+  }
+
+  /**
+   * Throw unless `pin` has a pepper or opts out of one, and return the pepper
+   * (`''` when opted out). The constructor does this; hosts that create the
+   * service lazily call it at startup.
+   */
+  static assertPepperConfigured(pin: PinPolicyOptions = {}): string {
+    return resolvePepper(
+      pin.pepper,
+      pin.allowUnpepperedPins,
+      'PIN sign-in needs pin.pepper: a persistent server-side secret. To store PINs without one, set pin.allowUnpepperedPins to true.',
+    );
   }
 
   static async create(
@@ -481,11 +563,6 @@ export class DeviceCredentialService {
         ...this.options,
         ...this.options.limiter,
       }));
-    if (!this.pinPolicy.pepper) {
-      logger.warn(
-        'DeviceCredentialService: no pin.pepper configured. PIN hashes are only as strong as scrypt over a 4-8 digit space if the table leaks; set a server-side pepper in production.',
-      );
-    }
     // The dummy hash is derived once per service so a missing credential
     // costs the same scrypt call as a present one.
     const dummy = await hashPin(
@@ -497,6 +574,7 @@ export class DeviceCredentialService {
       this.pinCredentials,
       this.pinPolicy.pepper,
       dummy,
+      this.pinPolicy.scrypt,
     );
   }
 
@@ -595,27 +673,28 @@ export class DeviceCredentialService {
           ? null
           : new Date(now + this.personMaxSeconds * 1000).toISOString();
 
-      const sessionId = await this.sessionService.createSession(
-        verified.userId,
-        tenantId ?? undefined,
-        {
-          ttl: this.personIdleSeconds,
-          ipAddress: input.ipAddress,
-          userAgent: input.userAgent,
-          authMethod: verifier.kind,
-          parentSessionId: device.sessionId,
-          data: {
-            deviceUserId: device.user.id,
-            [SESSION_DATA_KEYS.idleSeconds]: this.personIdleSeconds,
-            ...(absoluteExpiresAt && {
-              [SESSION_DATA_KEYS.absoluteExpiresAt]: absoluteExpiresAt,
-            }),
-            ...(permissionCeiling && {
-              [SESSION_DATA_KEYS.permissionCeiling]: permissionCeiling,
-            }),
+      const { sessionId, token: sessionToken } =
+        await this.sessionService.createSession(
+          verified.userId,
+          tenantId ?? undefined,
+          {
+            ttl: this.personIdleSeconds,
+            ipAddress: input.ipAddress,
+            userAgent: input.userAgent,
+            authMethod: verifier.kind,
+            parentSessionId: device.sessionId,
+            data: {
+              deviceUserId: device.user.id,
+              [SESSION_DATA_KEYS.idleSeconds]: this.personIdleSeconds,
+              ...(absoluteExpiresAt && {
+                [SESSION_DATA_KEYS.absoluteExpiresAt]: absoluteExpiresAt,
+              }),
+              ...(permissionCeiling && {
+                [SESSION_DATA_KEYS.permissionCeiling]: permissionCeiling,
+              }),
+            },
           },
-        },
-      );
+        );
       mintedSessionId = sessionId;
 
       // Bind the session to the credential generation that was verified: a
@@ -643,9 +722,12 @@ export class DeviceCredentialService {
         }
       }
 
+      await verified.onAccepted?.();
+
       await lease.succeed();
       return {
         sessionId,
+        sessionToken,
         userId: verified.userId,
         tenantId: tenantId ?? null,
         authMethod: verifier.kind,
@@ -684,10 +766,15 @@ export class DeviceCredentialService {
     // Decide without recording activity: `sessionService` auto-extends with
     // the person idle timeout, and a device (or browser) bearer presented
     // here must not have its own expiry rewritten.
-    if (!(await this.readonlySessionService.getParentSessionId(token))) {
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (
+      !sessionId ||
+      !(await this.readonlySessionService.getParentSessionId(sessionId))
+    ) {
       return false;
     }
-    return this.sessionService.destroySession(token);
+    return this.sessionService.destroySession(sessionId);
   }
 
   /**
@@ -704,10 +791,15 @@ export class DeviceCredentialService {
     // Vet the device BEFORE the child is accepted or its idle expiry
     // extended: un-enrolling a device in the host's registry ends the people
     // on it even if the host never revoked the device bearer.
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (!sessionId) return null;
     const parentSessionId =
-      await this.readonlySessionService.getParentSessionId(token);
+      await this.readonlySessionService.getParentSessionId(sessionId);
     if (!parentSessionId) return null;
-    const enrolled = await this.resolveEnrolledDevice(parentSessionId);
+    const enrolled = await this.vetEnrolledDevice(
+      await this.readonlySessionService.loadSessionContextById(parentSessionId),
+    );
     if (!enrolled.device) {
       // Revoke only when the host said this device is un-enrolled. A hook
       // that threw (a registry outage, say) refuses this request and leaves
@@ -715,17 +807,17 @@ export class DeviceCredentialService {
       // is simply not this service's kind of device session is not this
       // service's to revoke.
       if (enrolled.unenrolled) {
-        await this.sessionService.destroySession(token).catch(() => false);
+        await this.sessionService.destroySession(sessionId).catch(() => false);
       }
       return null;
     }
-    const context = await this.sessionService.loadSessionContext(token);
+    const context = await this.sessionService.loadSessionContextById(sessionId);
     if (!context?.parent) return null;
     return context;
   }
 
   /**
-   * Resolve any bearer or cookie session id to its context without applying
+   * Resolve any bearer or cookie value to its context without applying
    * this service's person TTL to it — for handlers that need the acting
    * session (`setPin` and friends) when the host's hook has not already
    * resolved it into `locals`. A person (layered) session goes through
@@ -738,10 +830,13 @@ export class DeviceCredentialService {
     // A person session is accepted only through the same enrolled-device
     // gate as everywhere else, so a tablet the host has un-enrolled cannot
     // keep acting (or keep its person sessions alive) through PIN management.
-    if (await this.readonlySessionService.getParentSessionId(token)) {
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (!sessionId) return null;
+    if (await this.readonlySessionService.getParentSessionId(sessionId)) {
       return this.loadPersonSession(token);
     }
-    return this.readonlySessionService.loadSessionContext(token);
+    return this.readonlySessionService.loadSessionContextById(sessionId);
   }
 
   // -------------------------------------------------------------------------
@@ -777,10 +872,11 @@ export class DeviceCredentialService {
           metadata: { purpose: 'change-pin' },
         });
         if (!lease.allowed) throw new LoginRateLimitError(lease);
-        const ok = await verifyPinHash(
+        const { ok } = await verifyPepperedSecret(
           input.currentPin,
           this.pinPolicy.pepper,
           existing.pinHash,
+          this.pinPolicy.scrypt,
         );
         if (!ok) {
           await lease.fail().catch(() => undefined);
@@ -890,17 +986,22 @@ export class DeviceCredentialService {
   // Internals
   // -------------------------------------------------------------------------
 
-  private async resolveEnrolledDevice(deviceToken: string): Promise<{
-    device: SessionContext | null;
-    /** The host hook answered `false`: a definite un-enrolment. */
-    unenrolled?: boolean;
-  }> {
-    const refused = { device: null };
+  private async resolveEnrolledDevice(
+    deviceToken: string,
+  ): Promise<EnrolledDeviceCheck> {
     const token = deviceToken?.trim();
-    if (!token) return refused;
+    if (!token) return { device: null };
     // Never through `sessionService`: that one auto-extends with the person
     // TTL and would rewrite the device session's own expiry on every attempt.
-    const device = await this.readonlySessionService.loadSessionContext(token);
+    return this.vetEnrolledDevice(
+      await this.readonlySessionService.loadSessionContextByToken(token),
+    );
+  }
+
+  private async vetEnrolledDevice(
+    device: SessionContext | null,
+  ): Promise<EnrolledDeviceCheck> {
+    const refused = { device: null };
     if (!device) return refused;
     // Only a first-class, device-enrolled session may carry a person: a
     // browser cookie, a mobile session, or another person's layered session

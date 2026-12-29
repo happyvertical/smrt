@@ -257,7 +257,10 @@ describe('#2646 MCP CRUD-named custom actions', () => {
       id: 'case-collision-id',
     });
     const mockCollection = { get: vi.fn().mockResolvedValue(mockObject) };
-    const generator = new MCPGenerator({}, { user: { id: 'test-user' } });
+    const generator = new MCPGenerator(
+      {},
+      { user: { id: 'test-user' }, trustedOperator: true },
+    );
     (generator as any).getCollection = vi.fn().mockReturnValue(mockCollection);
     (generator as any).collections = new Map([
       ['Issue2638CustomCaseCollision', mockCollection],

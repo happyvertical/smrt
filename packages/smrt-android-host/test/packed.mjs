@@ -2,7 +2,13 @@
 // Android SDK and NDK, and downloads Node for Android once.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +32,8 @@ try {
   // The release publishes with pnpm, which drops these bits; npm keeps them.
   run('chmod', ['-R', 'a-x,a+X', join(dir, 'package/project')]);
   run('chmod', ['a-x', join(dir, 'package/project/gradlew')]);
+  // npm installs its dependencies beside it; here they are the workspace's.
+  symlinkSync(join(PACKAGE, 'node_modules'), join(dir, 'package/node_modules'));
 
   put('desktop/package.json', '{"version":"0.1.0"}');
   put(

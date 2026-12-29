@@ -7,6 +7,7 @@ import { getRegistryGeneration } from '../registry/generation.js';
 
 import type http from 'node:http';
 import { getTableVersion } from '../change-feed';
+import type { ChangeFeedReadAccess } from '../change-feed-authz';
 import type { SmrtCollection } from '../collection';
 import {
   assertCreateTargetSurface,
@@ -39,11 +40,18 @@ import type {
 } from '../registry/types';
 import { resolveRequestActor } from '../request-actor';
 import {
+  createForRequest,
+  type MayReplaceRow,
+  mayUpdateMatchedRow,
+  writeForRequest,
+} from '../request-create';
+import {
   applyUpdateInput,
   assertCreateInput,
   assertUpdateInput,
   modelOfInstance,
   prepareWriteInput,
+  writeReceipt,
 } from '../request-input';
 import {
   assertPrincipalScopeUsable,
@@ -87,6 +95,11 @@ import {
   type SyncApplyTarget,
 } from '../sync/apply';
 import {
+  admitSyncRow,
+  maySyncReadRow,
+  type SyncRowAccess,
+} from '../sync/row-access';
+import {
   DISPLAY_LABEL_FIELD,
   getDisplayLabelProjectionOrigin,
   resolveDisplayLabelProjection,
@@ -127,6 +140,7 @@ import {
   PLAYBOOK_PREFLIGHT_ROUTE_SEGMENT,
   type PlaybookPreflightProvider,
 } from './preflight-route';
+import { changeFeedReadAccess, mayReadLinkedLabel } from './read-access';
 import {
   getRequestMeterSink,
   meterRequest,
@@ -144,6 +158,7 @@ import {
   type RequestPrincipal,
   RequestPrincipalRefusal,
   type ResolvedRequestPrincipal,
+  readActionPermission,
   settledPrincipalOf,
 } from './request-principal';
 import {
@@ -808,9 +823,11 @@ export class APIGeneratorImpl {
    * `resolvePrincipal` the server's fixed principal carries no verified
    * permissions, so `authMiddleware` decides alone and this admits.
    *
-   * @param op - `create`, `update`, `delete`, `sync`'s op or a custom action
+   * @param op - `list`, `get`, `read`, `create`, `update`, `delete`, `sync`'s
+   *   op or a custom action
    * @param options.mutating - Whether the operation writes (default: by name)
-   * @param options.permissionAction - The slug's action when it is not `op`
+   * @param options.permissionAction - The slug's action when it is not the
+   *   operation's own (`read` for a read, `op` for a write)
    * @param options.body - The write body to check for another tenant
    */
   private decide(
@@ -845,6 +862,7 @@ export class APIGeneratorImpl {
       op,
       ...this.routePolicyOf(model),
       ...input,
+      ...(signInOnly ? { signInOnly } : {}),
     });
   }
 
@@ -1053,17 +1071,56 @@ export class APIGeneratorImpl {
    */
   private feedAuthentication(principal: ResolvedRequestPrincipal): {
     principalAuthenticated?: boolean;
+    readAccess?: ChangeFeedReadAccess;
   } {
     if (!principal.enforced) return {};
-    // A feed spans every table, so it is never public: the decision is
-    // sign-in alone, on a model that opens nothing.
+    // A feed spans every table, so it is never public: the route is decided by
+    // sign-in alone, on a model that opens nothing, and the tables it serves
+    // by the read permission of the models in them.
+    const caller = this.apiPrincipalOf(principal);
     const decision = authorize({
-      principal: this.apiPrincipalOf(principal),
+      principal: caller,
       op: 'read',
       permissionCollection: '_feed',
       publicAccess: false,
+      signInOnly: true,
     });
-    return { principalAuthenticated: decision.allow };
+    return decision.allow
+      ? {
+          principalAuthenticated: true,
+          readAccess: changeFeedReadAccess(caller),
+        }
+      : { principalAuthenticated: false };
+  }
+
+  /**
+   * Whether the principal may not read rows of `model`: no
+   * `<collection>.read` on a model whose reads are not public. Always false
+   * when the host does not resolve principals.
+   */
+  private readRefused(
+    principal: ResolvedRequestPrincipal,
+    model: string,
+  ): boolean {
+    const decision = this.decide(principal, model, 'read');
+    return decision !== undefined && !decision.allow;
+  }
+
+  /**
+   * Whether this read may join the model's linked display label for the
+   * caller (`mayReadLinkedLabel`), refusing a query that filters or sorts by a
+   * linked field it may not read.
+   */
+  private async linkedLabelAllowed(
+    req: Request,
+    model: string,
+    query?: { where?: unknown; orderBy?: unknown },
+  ): Promise<boolean> {
+    const principal = this.principalOf(req);
+    return (
+      !principal.enforced ||
+      mayReadLinkedLabel(model, this.apiPrincipalOf(principal), query)
+    );
   }
 
   /**
@@ -1484,8 +1541,9 @@ export class APIGeneratorImpl {
    * Which STI subtypes of `objectName` this admitted request may reach rows
    * of through the base: each subtype must be switched on for the request's
    * tenant (the runtime exposure gate), and a read needs the caller to be
-   * allowed to read the subtype itself -- its `authMiddleware` decision under
-   * its own name, or its `api.public` when no middleware is configured. A
+   * allowed to read the subtype itself -- its own `<collection>.read` for a
+   * host-resolved principal, its `authMiddleware` decision under its own name,
+   * or its `api.public` when neither is configured. A
    * write's row is authorized under its own model by `authorizeRowModel`.
    * Settled once per admitted request and route model, before any read is
    * scoped (a sync batch's items share the request but not the model).
@@ -1522,7 +1580,7 @@ export class APIGeneratorImpl {
         continue;
       }
       if (read) {
-        if (this.signInRefusal(key, req.method, principal)) continue;
+        if (this.readRefused(principal, key)) continue;
         if (this.config.authMiddleware) {
           const decision = await this.config.authMiddleware(
             key,
@@ -1550,8 +1608,9 @@ export class APIGeneratorImpl {
    * Whether the caller of an admitted request may read rows of `rowModel`, a
    * member of `objectName`'s family, as a read through the base would admit
    * it: served on the route for `get`, switched on for the request's tenant,
-   * and allowed by the member's own read gate (its `authMiddleware` decision
-   * for a GET under its own name, or its `api.public` without middleware).
+   * and allowed by the member's own read gate (its `<collection>.read` for a
+   * host-resolved principal, its `authMiddleware` decision for a GET under its
+   * own name, or its `api.public` without either).
    *
    * @param admitted - The request the auth middleware admitted
    */
@@ -1579,7 +1638,7 @@ export class APIGeneratorImpl {
       return false;
     }
     const principal = this.principalOf(admitted);
-    if (this.signInRefusal(rowModel, 'GET', principal)) return false;
+    if (this.readRefused(principal, rowModel)) return false;
     if (this.config.authMiddleware) {
       const decision = await this.config.authMiddleware(
         rowModel,
@@ -1686,12 +1745,10 @@ export class APIGeneratorImpl {
     if (action && !this.isApiActionEnabled(objectName, action)) {
       return this.createErrorResponse(405, 'Method not allowed');
     }
-    // A write needs `<collection>.<action>` of the route's model when the
-    // host resolves the principal.
-    if (
-      objectName &&
-      (action === 'create' || action === 'update' || action === 'delete')
-    ) {
+    // A write needs `<collection>.<action>` of the route's model, and a list,
+    // get or count its `<collection>.read`, when the host resolves the
+    // principal. Decided before any row or table version is looked up.
+    if (objectName && action) {
       this.assertOperation(this.principalOf(req), objectName, action);
     }
 
@@ -2050,15 +2107,17 @@ export class APIGeneratorImpl {
       if (metadata.scope !== 'collection') {
         continue;
       }
-      // A mutating action needs `<collection>.<method>` (or its
-      // `operationPermissions` alias) when the host resolves the principal,
-      // as on the generated SvelteKit action routes.
-      if (routeMethod !== 'GET') {
-        this.assertOperation(this.principalOf(req), objectName, actionName, {
-          mutating: true,
-          permissionAction: customActionPermission(objectName, actionName),
-        });
-      }
+      // A mutating action needs `<collection>.<method>` and a GET action
+      // `<collection>.read` (or the action's `operationPermissions` alias)
+      // when the host resolves the principal, as on the generated SvelteKit
+      // action routes.
+      const mutating = routeMethod !== 'GET';
+      this.assertOperation(this.principalOf(req), objectName, actionName, {
+        mutating,
+        permissionAction: mutating
+          ? customActionPermission(objectName, actionName)
+          : readActionPermission(objectName, actionName),
+      });
 
       const invoke = isCollectionHosted
         ? (args: unknown[]) =>
@@ -2312,9 +2371,10 @@ export class APIGeneratorImpl {
       // Caller-specific fields and linked names can change without a parent
       // table write. Validate the actual public body in both cases.
       const filter = this.pointReadFilter(id, req);
-      const object = displayLabel
-        ? await collection.get(filter, { displayLabel: true })
-        : await collection.get(filter);
+      const object =
+        displayLabel && (await this.linkedLabelAllowed(req, objectName))
+          ? await collection.get(filter, { displayLabel: true })
+          : await collection.get(filter);
       if (!object) {
         return this.createErrorResponse(404, 'Object not found');
       }
@@ -2404,6 +2464,13 @@ export class APIGeneratorImpl {
         ObjectRegistry.getConfig(objectName).display?.label,
       )
     );
+    // Settled with the query checks above: the label belongs to another model.
+    const linkedLabel =
+      displayLabel &&
+      (await this.linkedLabelAllowed(req, objectName, {
+        where,
+        orderBy: orderByParam,
+      }));
     const wantsPresentation = requestsDisplayLabelPresentation(req);
     const readRows = async () => {
       // #2367: the default ordering carries a primary-key tiebreak. Rows sharing
@@ -2419,7 +2486,7 @@ export class APIGeneratorImpl {
       const scopedWhere = this.applyTenantReadScope(objectName, where, req);
 
       return collection.list({
-        ...(displayLabel ? { displayLabel: true } : {}),
+        ...(linkedLabel ? { displayLabel: true } : {}),
         where:
           scopedWhere && Object.keys(scopedWhere).length > 0
             ? scopedWhere
@@ -2439,7 +2506,7 @@ export class APIGeneratorImpl {
       // Hash the public payload: permissions and linked-table writes can
       // change it without advancing the parent table version.
       const objects = await readRows();
-      let presentation = wantsPresentation && displayLabel;
+      let presentation = wantsPresentation && linkedLabel;
       const payload = objects.map((object) => {
         const projected =
           wantsPresentation &&
@@ -2480,6 +2547,7 @@ export class APIGeneratorImpl {
     // A count answers the same question a filtered list does, so its filter
     // is held to the same rule: fields this caller may read.
     assertQueryAccess(objectName, { where }, this.getPublicJsonOptions(req));
+    if (objectName) await this.linkedLabelAllowed(req, objectName, { where });
 
     // #1782: a count leaks cross-tenant cardinality just as a list leaks rows,
     // so apply the same fail-closed global scope for anonymous tenant reads.
@@ -2566,8 +2634,47 @@ export class APIGeneratorImpl {
     if (targetName) assertCreateInput(targetName, writable, collection);
     // A subtype the route does not admit (its tenancy differs) is refused
     // by the bound interceptor when the row is saved.
-    const object = await collection.create({ ...writable, _skipLoad: true });
-    return this.createJsonResponse(this.toPublicData(object, req), 201);
+    const sent = structuredClone(writable);
+    const object = await createForRequest(
+      collection,
+      { ...writable, _skipLoad: true },
+      this.replaceDecisionOf(req, objectName ?? targetName, rawBody),
+    );
+    return this.createJsonResponse(
+      this.toWriteResult(object, sent, req, objectName),
+      201,
+    );
+  }
+
+  /**
+   * Whether this write's caller may replace the stored row it matched: asked
+   * as an update of that row through the same route. A linked record is asked
+   * as a create or an update on its own model's route.
+   */
+  private replaceDecisionOf(
+    req: Request,
+    objectName: string | undefined,
+    rawBody: string,
+  ): MayReplaceRow {
+    return async (row) => {
+      if (!objectName) return false;
+      return mayUpdateMatchedRow(objectName, row, 'api', async (model, op) => {
+        const url = new URL(req.url);
+        const route = row.linked
+          ? `${this.config.basePath || ''}/${ObjectRegistry.getClass(row.linked)?.collection ?? ''}`
+          : url.pathname;
+        url.pathname = [
+          route.replace(/\/$/, ''),
+          ...(row.id ? [row.id] : []),
+        ].join('/');
+        const asked = new Request(url, {
+          method: op === 'create' ? 'POST' : 'PUT',
+          headers: req.headers,
+          body: rawBody,
+        });
+        return !(await this.authorizeRowModel(asked, model, op, req));
+      });
+    };
   }
 
   /**
@@ -2611,15 +2718,24 @@ export class APIGeneratorImpl {
       objectName,
       body,
       object,
-      this.getPublicJsonOptions(req),
+      this.mayReadWritten(object, req, objectName) &&
+        this.getPublicJsonOptions(req),
     );
+    const sent = structuredClone(data);
     // The body sets declared fields and settable accessors, nothing else.
-    await collection.withAuditMutation(object, 'updated', async (bound) => {
-      applyUpdateInput(bound, data, objectName);
-      await bound.save();
-    });
+    await writeForRequest(
+      object,
+      this.replaceDecisionOf(req, objectName, rawBody),
+      () =>
+        collection.withAuditMutation(object, 'updated', async (bound) => {
+          applyUpdateInput(bound, data, objectName);
+          await bound.save();
+        }),
+    );
 
-    return this.createJsonResponse(this.toPublicData(object, req));
+    return this.createJsonResponse(
+      this.toWriteResult(object, sent, req, objectName),
+    );
   }
 
   /**
@@ -2725,6 +2841,31 @@ export class APIGeneratorImpl {
     // The request `authMiddleware` admitted for this item; the tenant gate
     // reads the caller's tenant from it.
     let admitted = req;
+    const mayReplaceRow: MayReplaceRow = (row) =>
+      this.replaceDecisionOf(admitted, resolvedName, rawBody)(row);
+    const rowAccess = (): SyncRowAccess => ({
+      model: resolvedName,
+      served: this.modelScope,
+      mayRead: (model) =>
+        model === resolvedName
+          ? !this.readRefused(principal, model)
+          : this.mayReadRowModel(admitted, resolvedName, model),
+      authorize: async (model, op) => {
+        const refusal = await this.authorizeRowModel(
+          new Request(admitted.url, {
+            method: op === 'update' ? 'PUT' : 'DELETE',
+            headers: admitted.headers,
+            body: op === 'update' ? rawBody : undefined,
+          }),
+          model,
+          op,
+          admitted,
+        );
+        if (!refusal) return 'ok';
+        if (refusal.status === 401) return 'auth_required';
+        return refusal.status === 404 ? 'not_found' : 'forbidden';
+      },
+    });
     return {
       objectName: resolvedName,
       // The row an item names is looked up as this route reads it: a row of
@@ -2773,55 +2914,9 @@ export class APIGeneratorImpl {
       },
       // A row through a base route: its type must be served on this route,
       // and its own model authorizes the write too.
-      admitRow: async (row, op) => {
-        const rowModel = modelOfInstance(row);
-        if (!rowModel || rowModel === resolvedName) return;
-        if (op === 'create') {
-          // A create's id names an existing row: a replay or a conflict is
-          // answered only to a caller that may read that row's own type
-          // (served through the route, and admitted by its own read gate),
-          // else it gets a hidden row's opaque `id_conflict`.
-          if (!(await this.mayReadRowModel(admitted, resolvedName, rowModel))) {
-            throw new SyncApplyRejection('id_conflict');
-          }
-          return;
-        }
-        // A row the route does not read is not found; a row it reads but
-        // whose own model refuses the operation is refused below.
-        if (
-          !isFamilyRowServed(
-            resolvedName,
-            rowModel,
-            'api',
-            'get',
-            this.modelScope,
-          )
-        ) {
-          throw new SyncApplyRejection('not_found');
-        }
-        if (!this.isApiActionEnabled(rowModel, op)) {
-          throw new SyncApplyRejection('op_not_allowed');
-        }
-        const refusal = await this.authorizeRowModel(
-          new Request(admitted.url, {
-            method: op === 'update' ? 'PUT' : 'DELETE',
-            headers: admitted.headers,
-            body: op === 'update' ? rawBody : undefined,
-          }),
-          rowModel,
-          op,
-          admitted,
-        );
-        if (refusal) {
-          throw new SyncApplyRejection(
-            refusal.status === 401
-              ? 'auth_required'
-              : refusal.status === 404
-                ? 'not_found'
-                : 'forbidden',
-          );
-        }
-      },
+      admitRow: (row, op) => admitSyncRow(row, op, rowAccess()),
+      mayRead: (row) => maySyncReadRow(row, rowAccess()),
+      read: { permissions: principal.permissions },
       assertUpdate: (row, data) => assertUpdateInput(row, data, resolvedName),
       assertCreate: (data) =>
         assertCreateInput(resolvedName, data, resolvedCollection),
@@ -2830,21 +2925,24 @@ export class APIGeneratorImpl {
       // A tenant-scoped subtype row through an unscoped base is written
       // inside the subtype's tenant gate.
       mutate: async (row, op, data) => {
-        await resolvedCollection.withAuditMutation(
-          row as SmrtObject,
-          op === 'update' ? 'updated' : 'deleted',
-          async (bound) => {
-            if (op === 'update') {
-              applyUpdateInput(bound, data, resolvedName);
-              await bound.save();
-            } else {
-              await bound.delete({
-                expectedUpdatedAt: bound.updated_at ?? undefined,
-              });
-            }
-          },
+        await writeForRequest(row as SmrtObject, mayReplaceRow, () =>
+          resolvedCollection.withAuditMutation(
+            row as SmrtObject,
+            op === 'update' ? 'updated' : 'deleted',
+            async (bound) => {
+              if (op === 'update') {
+                applyUpdateInput(bound, data, resolvedName);
+                await bound.save();
+              } else {
+                await bound.delete({
+                  expectedUpdatedAt: bound.updated_at ?? undefined,
+                });
+              }
+            },
+          ),
         );
       },
+      mayReplaceRow,
       isOpAllowed: (op: SyncApplyOp) =>
         this.isApiActionEnabled(resolvedName, op),
       authorize: async (op: SyncApplyOp) => {
@@ -2907,7 +3005,7 @@ export class APIGeneratorImpl {
         }
         return 'ok';
       },
-      prepare: (payload, stored) => {
+      prepare: (payload, stored, readable) => {
         // A payload never chooses the tenant: naming another one rejects
         // the item.
         try {
@@ -2921,9 +3019,14 @@ export class APIGeneratorImpl {
           if (!normalizeTypedHttpError(error)) throw error;
           throw new SyncApplyRejection('forbidden');
         }
-        return prepareWriteInput(resolvedName, payload, stored, {
-          permissions: principal.permissions,
-        });
+        return prepareWriteInput(
+          resolvedName,
+          payload,
+          stored,
+          (!stored || readable === true) && {
+            permissions: principal.permissions,
+          },
+        );
       },
     };
   }
@@ -2956,6 +3059,30 @@ export class APIGeneratorImpl {
       return toPublicJSONProjection(object, this.getPublicJsonOptions(req));
     const serialize = publicSerializerOf(object);
     return serialize ? serialize(this.getPublicJsonOptions(req)) : object;
+  }
+
+  /**
+   * Whether the caller of a write may read the row it names: `.read` of the
+   * route's model and of the row's own type. Without a host-resolved principal
+   * no permission is known and the write's own admission decides.
+   */
+  private mayReadWritten(row: object, req: Request, model?: string): boolean {
+    const principal = this.principalOf(req);
+    return [...new Set([model, modelOfInstance(row)])].every(
+      (name) => !name || !this.readRefused(principal, name),
+    );
+  }
+
+  /** A create's or update's answer: the row, or a receipt without `.read`. */
+  private toWriteResult(
+    row: object,
+    sent: Record<string, unknown>,
+    req: Request,
+    model?: string,
+  ): unknown {
+    return this.mayReadWritten(row, req, model)
+      ? this.toPublicData(row, req)
+      : writeReceipt(row, sent, this.getPublicJsonOptions(req));
   }
 
   /**

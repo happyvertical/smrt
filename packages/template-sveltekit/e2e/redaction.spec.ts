@@ -38,6 +38,7 @@ const PROHIBITED_DIAGNOSTIC_FIELDS = [
   'tokenHash',
   'passwordHash',
   'sessionId',
+  'sessionToken',
   'stack',
   'cookies',
   'headers',

@@ -48,7 +48,11 @@ class LaneTaskVaultCollection extends SmrtCollection<LaneTaskVault> {
   static readonly _itemClass = LaneTaskVault;
 }
 
-const principal: McpAppPrincipal = { id: 'principal-a', tenantId: 'tenant-a' };
+const principal: McpAppPrincipal = {
+  id: 'principal-a',
+  tenantId: 'tenant-a',
+  scopes: ['lanetaskvaults.purge'],
+};
 const TOOL = 'lanetaskvault_purge';
 
 function event(method: string, params: Record<string, unknown>) {

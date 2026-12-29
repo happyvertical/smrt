@@ -106,6 +106,7 @@ describe('generateChangesRoute (#1758)', () => {
     expect(content).toContain('apiPrincipalFromLocals(locals)');
     expect(content).toContain("permissionCollection: '_feed'");
     expect(content).toContain('publicAccess: false');
+    expect(content).toContain('signInOnly: true');
     expect(content).toContain('throw error(decision.status, body);');
     // Never an object literal carrying `code`: `error()` rejects it (App.Error).
     expect(content).not.toMatch(/error\(\s*[^,()]+,\s*\{[^}]*code/);
@@ -115,7 +116,9 @@ describe('generateChangesRoute (#1758)', () => {
     expect(content).toContain(
       'getAuthorizedTenantScopedChangesSince(collection.db',
     );
-    expect(content).toContain('    locals,\n    request,\n  });');
+    expect(content).toContain(
+      '    locals,\n    request,\n    readAccess: changeFeedReadAccess(apiPrincipalFromLocals(locals)),\n  });',
+    );
     // Anchored on the alphabetically first non-collection class.
     expect(content).toContain("getCollection('Apple')");
   });

@@ -30,6 +30,7 @@ const REQUIRED_COLUMNS: readonly string[] = [
   'memberships.role_id',
   'memberships.status',
   'sessions.id',
+  'sessions.token_hash',
   'sessions.user_id',
   'sessions.tenant_id',
   'sessions.status',
