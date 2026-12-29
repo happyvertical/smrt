@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-mcp-apps",
-  "version": "0.80.14",
+  "version": "0.81.0",
   "description": "Framework-neutral browser bridge for portable MCP Apps",
   "type": "module",
   "main": "./dist/index.js",

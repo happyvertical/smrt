@@ -1,5 +1,29 @@
 # @happyvertical/smrt-core
 
+## 0.81.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - consistent session, credential, permission and background job rules (#6598)
+  
+  ### Features
+  
+  - turn on a package's recipe and run its operations (#6526) (app-shell)
+  - discover missed billing periods and fix consumer package regressions (#6580)
+  
+  ### Bug Fixes
+  
+  - close both sides and keep counts when a join fails (#6585) (access-relay)
+  - reject unsafe commitment open balances (#6584) (expenses)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.81.0
+  - @happyvertical/smrt-scanner@0.81.0
+  - @happyvertical/smrt-types@0.81.0
+
 ## 0.80.14
 
 ### Patch Changes

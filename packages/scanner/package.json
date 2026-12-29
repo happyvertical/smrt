@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-scanner",
-  "version": "0.80.14",
+  "version": "0.81.0",
   "description": "High-performance TypeScript scanner using OXC for smrt manifest generation",
   "author": "HappyVertical",
   "type": "module",
