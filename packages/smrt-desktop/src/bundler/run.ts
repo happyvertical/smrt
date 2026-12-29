@@ -506,6 +506,7 @@ async function shipsPrebuiltAddon(
 /** A kept package that would have needed an install-time build step. */
 interface BuildCandidate {
   readonly name: string;
+  readonly version: string;
   /** Package directory relative to `node_modules`. */
   readonly dir: string;
   readonly scripts: Readonly<Record<string, string>>;
@@ -1034,13 +1035,16 @@ export async function runBundle(
           fs,
           at(installModules, ...pkg.dir.split('/'), 'binding.gyp'),
         );
-        if (pkg.installScripts.length > 0 || pkg.gypfile || hasBindingGyp) {
+        if (
+          Object.keys(pkg.installScripts).length > 0 ||
+          pkg.gypfile ||
+          hasBindingGyp
+        ) {
           buildCandidates.push({
             name: pkg.name,
+            version: pkg.version,
             dir: pkg.dir,
-            scripts: Object.fromEntries(
-              pkg.installScripts.map((script) => [script, 'present']),
-            ),
+            scripts: pkg.installScripts,
             gypfile: pkg.gypfile,
             hasBindingGyp,
           });
@@ -1298,6 +1302,7 @@ export async function runBundle(
         if (foreignNativeDirs.has(candidate.dir)) continue;
         facts.push({
           name: candidate.name,
+          version: candidate.version,
           scripts: candidate.scripts,
           gypfile: candidate.gypfile,
           hasBindingGyp: candidate.hasBindingGyp,
