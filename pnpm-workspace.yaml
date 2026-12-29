@@ -62,8 +62,8 @@ overrides:
   'nodemailer@<10.1.4': 10.1.7
   # Preserve earlier tar remediation and cover GHSA-25mm-r35j-6hgm.
   # Both CLI extractors use tar8's promise/input API on supported Node26.
-  'tar@>=7.0.0 <7.5.21': 8.0.4
-  'tar@>=7.5.22 <8.0.0': 8.0.4
+  'tar@>=7.0.0 <7.5.21': 8.1.5
+  'tar@>=7.5.22 <8.0.0': 8.1.5
   # protobufjs 6.x reaches the graph through the optional, deprecated
   # @xenova/transformers peer (onnx-proto -> protobufjs 6) and carries a
   # critical RCE advisory with no 6.x backport. onnx-proto only consumes the
