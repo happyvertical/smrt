@@ -21,9 +21,15 @@
     "test:packed": "node test/packed.mjs"
   },
   "dependencies": {
+    "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-app-cli": "workspace:*",
+    "@happyvertical/smrt-connection-ticket": "workspace:*",
     "@happyvertical/smrt-desktop": "workspace:*",
     "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@peculiar/x509": "2.2.0",
+    "reflect-metadata": "0.2.2"
   },
   "keywords": [
     "smrt",

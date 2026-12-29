@@ -10,6 +10,7 @@ const baseConfig = createPackageConfig('app-runtime', {
     'vault-device-key',
     'vault-key-generation',
     'device-entitlements',
+    'service-account',
     'vault-device-transfer',
     'vault-key-store',
     'vault-key-lifecycle',

@@ -26,6 +26,7 @@ import {
   PRODUCT_CONFIG_FILE,
   type ProductConfig,
   type ProductRelay,
+  type ProductServiceAccount,
   type ProductTheme,
   type ProductVault,
   readProductConfig,
@@ -155,6 +156,7 @@ export interface BundlePlan {
     readonly manual?: string;
     readonly relay?: ProductRelay;
     readonly vault?: ProductVault;
+    readonly serviceAccount?: ProductServiceAccount;
   };
   readonly sidecar: {
     readonly workingDirectory?: 'app';
@@ -482,7 +484,8 @@ export async function createBundlePlan(
     config?.theme === undefined &&
     config?.manual === undefined &&
     config?.relay === undefined &&
-    config?.vault === undefined
+    config?.vault === undefined &&
+    config?.serviceAccount === undefined
       ? {}
       : {
           shell: {
@@ -494,6 +497,9 @@ export async function createBundlePlan(
             ...(config.manual === undefined ? {} : { manual: config.manual }),
             ...(config.relay === undefined ? {} : { relay: config.relay }),
             ...(config.vault === undefined ? {} : { vault: config.vault }),
+            ...(config.serviceAccount === undefined
+              ? {}
+              : { serviceAccount: config.serviceAccount }),
           },
         }),
     sidecar: {

@@ -54,6 +54,7 @@ export const NO_ROOT_ELEMENT = {
   'packages/projects/src/svelte/questions/ProjectQuestionTools.svelte': CHILD,
   'packages/projects/src/svelte/work-items/WorkItemTools.svelte': NONE,
   'packages/smrt-svelte/src/components/command-palette/CommandPalette.svelte': CHILD,
+  'packages/smrt-svelte/src/components/settings/PhonePages.svelte': CHILD,
   'packages/smrt-svelte/src/Provider.svelte': SLOT,
   'packages/projects/src/svelte/questions/ProjectQuestionReviewModal.svelte': CHILD,
   'packages/ingestion/src/svelte/components/IntakeInbox.svelte': CHILD,

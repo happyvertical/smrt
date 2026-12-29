@@ -69,7 +69,10 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
 
 ## Backup (`@happyvertical/smrt-cli/app`, #6445)
 
-- `src/lib/server/backup.ts` owns the owner's choice, the schedule, the code
+- The code is shared: `@happyvertical/smrt-cli/local-services`
+  (`packages/cli/agents/local-services.md`). The files here bind it to the shell,
+  and the screens are smrt-svelte `settings`. Names below are the shared files.
+- `backup.ts` owns the owner's choice, the schedule, the code
   step and the operations the routes and MCP tools share. Snapshot format,
   targets, retention and every restore refusal are the CLI's: never copy or
   relax one here. Contracts: README "Backup".
@@ -110,7 +113,7 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
 
 ## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
 
-- `src/lib/server/phone-access.ts` owns the owner's choice, start and stop, the
+- Shared like Backup, above. `phone-access.ts` owns the owner's choice, start and stop, the
   entitlement read, the routes' and the MCP tools' shared operations. The
   listener, identity, tickets and paired phones are the library's. Contracts:
   README "Phone access".
@@ -128,8 +131,12 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
 - **Never log, store or return a pairing ticket** except from
   `POST /api/shell/phone-access/ticket`. No MCP tool makes one, and the tools
   are in `ASSISTANT_DENIED_TOOLS`.
-- A phone reaches `/api/mobile/` only. Every route added there is reachable by
-  any paired phone and must go through `phoneRoute` (`phone-sessions.ts`), which
+- A phone reaches `/api/mobile/` and `PHONE_PAGES` (`phone-access.ts`), nothing
+  else. A route added below a listed prefix is reachable by any paired phone:
+  `phone-access.test.ts` pins them all, so review it, then pin it. Never list
+  setup, settings, AI accounts, backup, phone access, import or MCP. Layout data
+  `phonePages` hides their links; `PhonePages` catches the rest.
+- A route under `/api/mobile/` must go through `phoneRoute` (`phone-sessions.ts`), which
   is a 404 for a request the phone listener did not pass on. Add it to
   `.gitignore` as authored, and to the pins in `phone-access.test.ts` (walks all
   routes) and `invariants.test.ts`.
@@ -141,8 +148,10 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   owner's full authority, so `refusePhoneSessionCookie` must stay right after
   `runtime.handle`: without it the token works as a cookie on every route.
 - `runtime.handle` reads sessions from cookies only, and the listener removes a
-  phone's cookies: `event.locals` is anonymous on a phone's request. A new
-  mobile route uses the contract's `guard`, never `ownerOf(event)`.
+  phone's cookies. `withPhoneSession` shows it the phone's session during that
+  step only, so `ownerOf(event)` works on a phone. Ask `isPhoneRequest(event)`
+  where a phone may not decide, as for approving a restore. A new mobile route
+  uses the contract's `guard`.
 - `src/lib/ui/qr.ts` draws the code; the ticket is never sent anywhere to be drawn.
 
 ## Product accent

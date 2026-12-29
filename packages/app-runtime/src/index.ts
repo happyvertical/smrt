@@ -178,6 +178,7 @@ export { keepOwnAccess, leaveOutIssuedAccess } from './own-access.js';
 export * from './phone-access-state.js';
 export * from './private-files.js';
 export * from './provider-readiness.js';
+export * from './restore-pending.js';
 export * from './runtime-diagnostics.js';
 export * from './stale-reclaim.js';
 export * from './state-root.js';
@@ -186,6 +187,7 @@ export * from './vault-lineage.js';
 export * from './vault-restart.js';
 export * from './vault-sync-state.js';
 export * from './vault-write-gate.js';
+export { fitsWindowsPathLimit } from './windows-paths.js';
 export * from './writer-lease.js';
 
 const DEFAULT_BIND_HOST = '127.0.0.1';

@@ -12,9 +12,9 @@ import { declarations } from '../../scripts/declarations.js';
 export default defineConfig({
   build: {
     lib: {
-      // `app` is the side-effect-free `@happyvertical/smrt-cli/app` subpath;
+      // `app` and `local-services` are side-effect-free subpaths;
       // `index` runs the CLI on import.
-      entry: {'i18n/catalogs': 'src/i18n/catalogs.ts', index: 'src/index.ts', app: 'src/app/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
+      entry: {'i18n/catalogs': 'src/i18n/catalogs.ts', index: 'src/index.ts', app: 'src/app/index.ts', 'local-services': 'src/local-services/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
 'i18n/catalogs': 'src/i18n/catalogs.ts' },
       formats: ['es'],
       fileName: (_format, entryName) => `${entryName}.js`,
@@ -68,6 +68,9 @@ export default defineConfig({
         /^@happyvertical\/smrt-dev-mcp\//,
         '@happyvertical/smrt-scanner',
         '@happyvertical/smrt-types',
+        // Process-wide registries (permissions, sessions): an
+        // app that uses `./local-services` must share its own copy.
+        /^@happyvertical\/smrt-users(?:\/|$)/,
         '@happyvertical/sql',
         '@happyvertical/utils',
         /^@happyvertical\/encryption(?:\/|$)/,
@@ -162,7 +165,7 @@ export default defineConfig({
     },
     declarations({
       packageDir: __dirname,
-      entries: {'i18n/catalogs': 'src/i18n/catalogs.ts', app: 'src/app/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
+      entries: {'i18n/catalogs': 'src/i18n/catalogs.ts', app: 'src/app/index.ts', 'local-services': 'src/local-services/index.ts', 'i18n/catalog': 'src/i18n/catalog.ts',
 'i18n/catalogs': 'src/i18n/catalogs.ts' },
     }),
   ],

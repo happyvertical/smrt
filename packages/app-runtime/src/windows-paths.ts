@@ -31,6 +31,15 @@ export const WINDOWS_MAX_PATH_UNITS = 240;
  */
 export const WINDOWS_DERIVED_PATH_RESERVE = 110;
 
+/**
+ * Whether everything below a root still fits when it is put at `root`:
+ * `longest` is the length of the longest relative path. For data that comes
+ * from another computer, where the root may have been shorter.
+ */
+export function fitsWindowsPathLimit(root: string, longest: number): boolean {
+  return root.length + 1 + longest <= WINDOWS_MAX_PATH_UNITS;
+}
+
 const WINDOWS_MAX_SEGMENT_UNITS = 255;
 const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;

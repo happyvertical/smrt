@@ -3,8 +3,8 @@
   "packageCount": 96,
   "catalogCount": 65,
   "aggregateCount": 69,
-  "english": 21166,
-  "spanish": 21166,
+  "english": 21203,
+  "spanish": 21203,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -43,8 +43,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1730,
-      "spanish": 1730
+      "english": 1601,
+      "spanish": 1601
     },
     "approvals": {
       "kind": "interface",
@@ -378,8 +378,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1184,
-      "spanish": 1184
+      "english": 1350,
+      "spanish": 1350
     },
     "smrt-ui": {
       "kind": "interface",

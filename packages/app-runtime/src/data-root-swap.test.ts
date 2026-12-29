@@ -5,6 +5,7 @@
  */
 
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -270,5 +271,82 @@ describe('crash recovery', () => {
     expect(() => recoverDataRootSwap(stateRoot, join(base, 'other'))).toThrow(
       'different data root',
     );
+  });
+
+  it('keeps a candidate that is wanted for another try, also in recovery', async () => {
+    const restored = candidate();
+    const keep = { stateRoot, liveRoot: live, keepCandidate: true };
+    await expect(
+      swapDataRoot({
+        ...keep,
+        candidateRoot: restored,
+        beforeCommit: () => {
+          throw new Error('no');
+        },
+      }),
+    ).rejects.toThrow('no');
+    expect([marker(live), marker(restored)]).toEqual(['original', 'restored']);
+    const previous = dataRootSiblingPath(live, 'previous');
+    renameSync(live, previous);
+    writeJournal({
+      phase: 'prepared',
+      live,
+      candidate: restored,
+      previous,
+      keepCandidate: true,
+    });
+    expect(recoverDataRootSwap(stateRoot, live)).toBe('rolled-back');
+    expect([marker(live), marker(restored)]).toEqual(['original', 'restored']);
+  });
+
+  it('puts a kept previous root back, and never deletes it on the way', async () => {
+    let told: string | null = '';
+    const { previousRoot } = await swapDataRoot({
+      stateRoot,
+      liveRoot: live,
+      candidateRoot: candidate(),
+      keepPrevious: true,
+      beforeCommit: (_live, previous) => {
+        told = previous;
+      },
+    });
+    expect(told).toBe(previousRoot);
+    const back = {
+      stateRoot,
+      liveRoot: live,
+      candidateRoot: previousRoot as string,
+    };
+    await expect(
+      swapDataRoot({
+        ...back,
+        beforeCommit: () => {
+          throw new Error('no');
+        },
+      }),
+    ).rejects.toThrow('no');
+    expect(marker(live)).toBe('restored');
+    expect(marker(previousRoot as string)).toBe('original');
+    await swapDataRoot(back);
+    expect(marker(live)).toBe('original');
+  });
+
+  it('reads its journal on Windows, where every mode is 0666', () => {
+    writeJournal({
+      phase: 'prepared',
+      live,
+      candidate: candidate(),
+      previous: null,
+    });
+    chmodSync(join(stateRoot, DATA_ROOT_SWAP_JOURNAL), 0o666);
+    // Elsewhere such a journal is not trusted.
+    if (process.platform !== 'win32')
+      expect(() => recoverDataRootSwap(stateRoot, live)).toThrow(/verified/);
+    const real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
+    try {
+      expect(recoverDataRootSwap(stateRoot, live)).toBe('rolled-back');
+    } finally {
+      Object.defineProperty(process, 'platform', real as PropertyDescriptor);
+    }
   });
 });

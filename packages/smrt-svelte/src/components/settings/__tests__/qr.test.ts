@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { qrModules, qrPath } from './qr.ts';
+import { qrModules, qrPath } from '../qr.js';
 
 const digest = (text: string) =>
   createHash('sha256')

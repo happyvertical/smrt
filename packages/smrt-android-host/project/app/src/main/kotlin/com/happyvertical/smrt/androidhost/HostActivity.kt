@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
-import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -24,7 +23,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
@@ -44,17 +42,24 @@ import android.widget.Toast
 import java.io.ByteArrayInputStream
 
 /** Shows the app's own pages once its server is ready. */
-class HostActivity : Activity() {
+open class HostActivity : Activity() {
+    /** What this activity shows the pages of. */
+    protected open val service: Class<out NodeService> = ServerService::class.java
+    protected open val stoppedText = R.string.stopped
     private lateinit var root: FrameLayout
+    /** Holds the page, below anything a subclass keeps on screen. */
+    protected lateinit var pages: FrameLayout
     private lateinit var status: LinearLayout
     private lateinit var progress: ProgressBar
     private lateinit var message: TextView
     private lateinit var retry: Button
-    private var web: WebView? = null
+    protected var web: WebView? = null
+        private set
 
     /** Read on the WebView's own thread too. */
     @Volatile private var origin: String? = null
-    private var server: Messenger? = null
+    protected var server: Messenger? = null
+        private set
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
@@ -65,13 +70,16 @@ class HostActivity : Activity() {
     private var pendingDownload: String? = null
     private var pendingTarget: String? = null
 
-    private val replies = Messenger(
+    protected val replies = Messenger(
         Handler(Looper.getMainLooper()) { reply ->
+            // The service may live on, and so may an answer on its way.
+            if (isDestroyed) return@Handler true
             when (reply.what) {
-                ServerService.MSG_UNPACKING -> showProgress(R.string.unpacking)
-                ServerService.MSG_READY -> open(reply.data)
-                ServerService.MSG_NO_SPACE -> fail(R.string.no_space)
-                ServerService.MSG_SAVED -> saved(reply.data)
+                NodeService.MSG_UNPACKING -> showProgress(R.string.unpacking)
+                NodeService.MSG_READY -> open(reply.data)
+                NodeService.MSG_NO_SPACE -> fail(R.string.no_space)
+                NodeService.MSG_SAVED -> saved(reply.data)
+                else -> onServerMessage(reply)
             }
             true
         },
@@ -80,7 +88,7 @@ class HostActivity : Activity() {
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             val messenger = Messenger(service).also { server = it }
-            val watch = Message.obtain(null, ServerService.MSG_WATCH).also { it.replyTo = replies }
+            val watch = Message.obtain(null, NodeService.MSG_WATCH).also { it.replyTo = replies }
             try {
                 messenger.send(watch)
             } catch (_: RemoteException) {
@@ -96,12 +104,14 @@ class HostActivity : Activity() {
             server = null
             origin = null
             signIn = null
-            if (mayRestart()) showProgress(R.string.starting) else fail(R.string.stopped)
+            onGone()
+            if (mayRestart()) showProgress(R.string.starting) else fail(stoppedText)
         }
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        if (leave()) return finish()
         resumePath = state?.getString(STATE_PATH)
         pendingDownload = state?.getString(STATE_DOWNLOAD)
         pendingTarget = state?.getString(STATE_TARGET)
@@ -128,13 +138,13 @@ class HostActivity : Activity() {
      */
     override fun onPause() {
         super.onPause()
-        if (!isFinishing) tellServer(ServerService.ACTION_AWAY)
+        if (!isFinishing) tellServer(NodeService.ACTION_AWAY)
     }
 
     /** Every time: this activity may be new while the service is not. */
     override fun onResume() {
         super.onResume()
-        tellServer(ServerService.ACTION_BACK)
+        tellServer(NodeService.ACTION_BACK)
     }
 
     override fun onStop() {
@@ -162,11 +172,17 @@ class HostActivity : Activity() {
 
     private fun connect() {
         showProgress(R.string.starting)
-        bound = bindService(Intent(this, ServerService::class.java), connection, Context.BIND_AUTO_CREATE)
-        if (!bound) fail(R.string.stopped)
+        bound = bindService(Intent(this, service), connection, Context.BIND_AUTO_CREATE)
+        if (!bound) fail(stoppedText)
     }
 
     private fun disconnect() {
+        try {
+            server?.send(Message.obtain(null, NodeService.MSG_UNWATCH).also { it.replyTo = replies })
+        } catch (_: RemoteException) {
+            // It died already.
+        }
+        server = null
         if (bound) unbindService(connection)
         bound = false
     }
@@ -175,7 +191,7 @@ class HostActivity : Activity() {
     private fun tellServer(action: String) {
         if (!bound) return
         try {
-            startService(Intent(this, ServerService::class.java).setAction(action))
+            startService(Intent(this, service).setAction(action))
         } catch (_: IllegalStateException) {
             // Android already counts the app as in the background.
         }
@@ -189,11 +205,25 @@ class HostActivity : Activity() {
         return HostPolicy.shouldRestart(failures)
     }
 
+    /** True when another activity takes over, which this started. */
+    protected open fun leave(): Boolean = Place.start(this)
+
+    protected open fun onServerMessage(reply: Message) {}
+
+    /** The server is ready. */
+    protected open fun onReady() = openPage()
+
+    /** The server answered that it cannot show the page now. */
+    protected open fun onUnavailable() {}
+
+    /** The server ended; nothing it said counts any more. */
+    protected open fun onGone() {}
+
     private fun open(data: Bundle) {
         readyAt = SystemClock.elapsedRealtime()
-        origin = data.getString(ServerService.KEY_ORIGIN)
-        signIn = data.getString(ServerService.KEY_SIGN_IN)
-        openPage()
+        origin = data.getString(NodeService.KEY_ORIGIN)
+        signIn = data.getString(NodeService.KEY_SIGN_IN)
+        onReady()
         save()
     }
 
@@ -202,24 +232,31 @@ class HostActivity : Activity() {
     private fun currentPath(): String? =
         origin?.let { HostPolicy.pathWithin(web?.url, it) } ?: resumePath
 
-    private fun openPage() {
+    protected fun openPage() {
         val address = signIn ?: return
         closePage()
         val page = createPage()
         web = page
-        root.addView(page, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        pages.addView(page, 0, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         page.loadUrl(address)
     }
 
-    private fun closePage() {
+    protected fun closePage() {
         resumePath = currentPath()
         fileCallback?.onReceiveValue(null)
         fileCallback = null
         web?.let {
-            root.removeView(it)
+            pages.removeView(it)
             it.destroy()
         }
         web = null
+    }
+
+    /** Close the page and do not come back to it. */
+    protected fun dropPage() {
+        closePage()
+        resumePath = null
+        forgetDownload()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -279,11 +316,15 @@ class HostActivity : Activity() {
             resumePath = null
         }
 
+        override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+            if (view === web && request.isForMainFrame && response.statusCode == 503) onUnavailable()
+        }
+
         /** Without this, Android ends the whole app when a page crashes. */
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             if (view !== web) return true
             closePage()
-            if (mayRestart()) openPage() else fail(R.string.stopped)
+            if (mayRestart()) openPage() else fail(stoppedText)
             return true
         }
     }
@@ -345,12 +386,12 @@ class HostActivity : Activity() {
         val path = pendingDownload ?: return
         val target = pendingTarget ?: return
         val home = origin ?: return
-        val request = Message.obtain(null, ServerService.MSG_SAVE).also {
+        val request = Message.obtain(null, NodeService.MSG_SAVE).also {
             it.replyTo = replies
             it.data = Bundle().apply {
-                putString(ServerService.KEY_PATH, path)
-                putString(ServerService.KEY_TARGET, target)
-                putString(ServerService.KEY_COOKIE, CookieManager.getInstance().getCookie(home + path))
+                putString(NodeService.KEY_PATH, path)
+                putString(NodeService.KEY_TARGET, target)
+                putString(NodeService.KEY_COOKIE, CookieManager.getInstance().getCookie(home + path))
             }
         }
         try {
@@ -361,8 +402,8 @@ class HostActivity : Activity() {
     }
 
     private fun saved(data: Bundle) {
-        if (data.getString(ServerService.KEY_TARGET) == pendingTarget) forgetDownload()
-        toast(if (data.getBoolean(ServerService.KEY_SAVED)) R.string.saved else R.string.save_failed)
+        if (data.getString(NodeService.KEY_TARGET) == pendingTarget) forgetDownload()
+        toast(if (data.getBoolean(NodeService.KEY_SAVED)) R.string.saved else R.string.save_failed)
     }
 
     private fun forgetDownload() {
@@ -434,33 +475,21 @@ class HostActivity : Activity() {
             )
             addView(retry, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }
-        root = FrameLayout(this).apply {
-            setBackgroundColor(getColor(R.color.surface))
+        pages = FrameLayout(this).apply {
             addView(status, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         }
+        root = FrameLayout(this).apply {
+            setBackgroundColor(getColor(R.color.surface))
+            addView(frame(pages), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        }
         setContentView(root)
-        keepClearOfSystemBars()
+        Views.keepClearOfSystemBars(window, root)
     }
 
-    /** Android 15 draws apps edge to edge; keep the page off the bars. */
-    private fun keepClearOfSystemBars() {
-        if (Build.VERSION.SDK_INT < 30) {
-            root.fitsSystemWindows = true
-            return
-        }
-        window.setDecorFitsSystemWindows(false)
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            val bars: Insets = insets.getInsets(
-                WindowInsets.Type.systemBars() or
-                    WindowInsets.Type.displayCutout() or
-                    WindowInsets.Type.ime(),
-            )
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            WindowInsets.CONSUMED
-        }
-    }
+    /** What goes around the pages. */
+    protected open fun frame(pages: View): View = pages
 
-    private fun showProgress(text: Int) {
+    protected fun showProgress(text: Int) {
         message.setText(text)
         progress.visibility = View.VISIBLE
         retry.visibility = View.GONE
@@ -477,7 +506,7 @@ class HostActivity : Activity() {
         status.visibility = View.VISIBLE
     }
 
-    private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    protected fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private companion object {
         const val HEALTHY_MS = 60_000L

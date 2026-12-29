@@ -30,6 +30,10 @@ import {
   PUT as statePUT,
 } from '../../routes/api/shell/backup/+server.ts';
 import {
+  DELETE as accountDELETE,
+  POST as accountPOST,
+} from '../../routes/api/shell/backup/account/+server.ts';
+import {
   POST as codePOST,
   PUT as codePUT,
 } from '../../routes/api/shell/backup/code/+server.ts';
@@ -87,6 +91,8 @@ const ROUTES = [
   [runPOST, 'POST', {}],
   [codePOST, 'POST', {}],
   [codePUT, 'PUT', { code: 'C' }],
+  [accountPOST, 'POST', { code: 'ONE-TIME' }],
+  [accountDELETE, 'DELETE', undefined],
   [findPOST, 'POST', { folder: '/x' }],
   [restorePOST, 'POST', { source: 'vault' }],
   [restoreDELETE, 'DELETE', undefined],
@@ -108,6 +114,8 @@ const recorder = () =>
       'run',
       'createCode',
       'confirmCode',
+      'connect',
+      'disconnect',
       'look',
       'prepareRestore',
       'cancelRestore',
@@ -153,6 +161,8 @@ describe('on the desktop', () => {
       ['run', tenantId],
       ['createCode', tenantId],
       ['confirmCode', tenantId, 'C'],
+      ['connect', tenantId, 'ONE-TIME'],
+      ['disconnect', tenantId],
       ['look', '/x'],
       ['prepareRestore', tenantId, { source: 'vault' }],
       ['cancelRestore', tenantId],
@@ -165,6 +175,7 @@ describe('on the desktop', () => {
     for (const [route, method, body] of [
       [statePUT, 'PUT', { target: 'drive' }],
       [findPOST, 'POST', {}],
+      [accountPOST, 'POST', { code: 1 }],
       [restorePOST, 'POST', { source: 'folder' }],
     ] as const)
       expect((await ask(route, h.owner, method, body)).status).toBe(400);

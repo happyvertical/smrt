@@ -1,38 +1,32 @@
 // The vault side of backup (#6445): one place that turns the product's
 // `VaultBackupHost`, its relay address and this computer's keys into the CLI's
 // relay client. The live app, the start of the app and the writer lease use it.
-import {
-  DESKTOP_KEYCHAIN_ENV,
-  defaultLocalSealedKeyDirectory,
-  defaultLocalVaultKeyDirectory,
-} from '@happyvertical/smrt-app-runtime';
 import type { VaultWriterConnection } from '@happyvertical/smrt-app-runtime/sveltekit';
 import {
   createVaultKeyLifecycle,
   type VaultKeyLifecycle,
   type VaultKeyStore,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
-import {
-  createFileVaultKeyStore,
-  createKeychainVaultKeyStore,
-} from '@happyvertical/smrt-app-runtime/vault-key-store';
 import type {
   AppContext,
   SnapshotKeyProvider,
   VaultDeviceSigner,
   VaultEntitlementSource,
   VaultRestoreProvider,
-} from '@happyvertical/smrt-cli/app';
+} from '../app/index.js';
 import {
   accountKeyStore,
   type BackupPlace,
   type BackupTargetId,
   backupCli,
   backupContext,
+  backupKeyStore,
   changeBackupSettings,
   readBackupSettings,
-} from './backup-store.ts';
-import { type VaultBackupHost, vaultBackupHost } from './vault-backup-host.ts';
+} from './backup-store.js';
+import { grantedFeatures } from './feature-grants.js';
+import { localServiceAccount } from './service-account.js';
+import { type VaultBackupHost, vaultBackupHost } from './vault-backup-host.js';
 
 /** The CLI target's name in `backup-targets.json`. */
 export const VAULT_TARGET = 'app-vault';
@@ -52,6 +46,12 @@ export function vaultServiceFromEnv(
   return url && host ? { url, host } : undefined;
 }
 
+/** The same, with the product's hosted service as the account host. */
+export function vaultServiceAt(place: BackupPlace): VaultService | undefined {
+  localServiceAccount(place);
+  return vaultServiceFromEnv();
+}
+
 /**
  * The plan's features, from the grant source the product registered for this
  * process, as phone access reads them. No source: nothing is included.
@@ -60,25 +60,9 @@ export const registeredEntitlements = (
   tenantId: string,
 ): VaultEntitlementSource => ({
   async status() {
-    const { getFeatureGrantSource } = await import(
-      '@happyvertical/smrt-features'
-    );
-    const grants = await getFeatureGrantSource()?.getGrants(tenantId);
-    return { featureKeys: grants?.featureKeys ?? [] };
+    return { featureKeys: await grantedFeatures(tenantId) };
   },
 });
-
-/** The runtime's own key custody: the keychain on the desktop, else its files. */
-export function backupKeyStore(place: BackupPlace): VaultKeyStore {
-  const files = defaultLocalVaultKeyDirectory(place.dataRoot);
-  return process.env[DESKTOP_KEYCHAIN_ENV] === '1'
-    ? createKeychainVaultKeyStore({
-        productId: place.appId,
-        directory: defaultLocalSealedKeyDirectory(place.dataRoot),
-        fallbackDirectory: files,
-      })
-    : createFileVaultKeyStore(files);
-}
 
 export const accountLifecycle = (
   store: VaultKeyStore,
@@ -179,7 +163,7 @@ export async function openVault(
  */
 export async function vaultWriterConnection(
   place: BackupPlace,
-  service: VaultService | undefined = vaultServiceFromEnv(),
+  service: VaultService | undefined = vaultServiceAt(place),
 ): Promise<VaultWriterConnection | null | undefined> {
   const { saved, damaged } = await readBackupSettings(place.stateRoot);
   if (damaged) return undefined;

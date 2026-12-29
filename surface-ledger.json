@@ -152,6 +152,17 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-connection-ticket",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-support-contract",
+      "@happyvertical/smrt-mobile-contract",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-content",
     "grandfathered": true
   },
@@ -447,17 +458,6 @@
   },
   {
     "kind": "package",
-    "name": "@happyvertical/smrt-connection-ticket",
-    "issue": 5962,
-    "nearest": [
-      "@happyvertical/smrt-support-contract",
-      "@happyvertical/smrt-mobile-contract",
-      "@happyvertical/smrt-app-runtime"
-    ],
-    "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts."
-  },
-  {
-    "kind": "package",
     "name": "@happyvertical/smrt-support-contract",
     "issue": 5769,
     "nearest": [
@@ -550,6 +550,35 @@
     "kind": "package",
     "name": "@happyvertical/smrt-workflows",
     "grandfathered": true
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrter",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas",
+      "@happyvertical/smrt-inference"
+    ],
+    "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-access-relay#.",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-access-relay"
+    ],
+    "reason": "Root export: the relay server, its limits and the entitlement seam."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-access-relay#./client",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-access-relay#.",
+      "@happyvertical/smrt-connection-ticket#./node"
+    ],
+    "reason": "Desktop and phone sides of the relay protocol, without the server, for bundling into desktop apps. The ticket's Node entry stays free of dependencies, so the WebSocket dialer cannot live there."
   },
   {
     "kind": "entry-point",
@@ -828,6 +857,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./service-account",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#./device-entitlements",
+      "@happyvertical/smrt-app-runtime#./vault-key-store"
+    ],
+    "reason": "The client a local install uses to join a hosted service account: enrolment, device signer, published account records and desktop registration. ./device-entitlements verifies and caches one signed snapshot and leaves the transport to its caller, and ./vault-key-store only keeps bytes; this composes both, and only a product with a service imports it."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./sveltekit",
     "grandfathered": true
   },
@@ -903,16 +942,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./worker-bundle-recipe",
-    "issue": 6349,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./engine",
-      "@happyvertical/smrt-app-shell#./engine/worker"
-    ],
-    "reason": "The esbuild recipe and manifest writer for the split worker bundle, so the package build and a host that bundles the worker from its own locked install tree (the desktop bundler) share one definition. ./engine is the runtime API and must not pull the build-time manifest writer, and ./engine/worker is the compiled worker, not how to bundle it."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./i18n/catalog",
     "issue": 5813,
     "nearest": [
@@ -976,6 +1005,26 @@
       "@happyvertical/smrt-app-shell#./engine"
     ],
     "reason": "Starts the published SvelteKit server build (the packaged build/ directory and the bin) with the graceful shutdown installed. The root entry exports no runnable server and ./engine must not import SvelteKit or the shell, so a package consumer had no way to run the shipped build."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./vault-backup",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./local-help",
+      "@happyvertical/smrt-app-shell#./embed"
+    ],
+    "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./worker-bundle-recipe",
+    "issue": 6349,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./engine",
+      "@happyvertical/smrt-app-shell#./engine/worker"
+    ],
+    "reason": "The esbuild recipe and manifest writer for the split worker bundle, so the package build and a host that bundles the worker from its own locked install tree (the desktop bundler) share one definition. ./engine is the runtime API and must not pull the build-time manifest writer, and ./engine/worker is the compiled worker, not how to bundle it."
   },
   {
     "kind": "entry-point",
@@ -1122,24 +1171,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-budgets#./manifest",
-    "issue": 6005,
-    "nearest": [
-      "@happyvertical/smrt-expenses#./manifest"
-    ],
-    "reason": "Built manifest for registry discovery, the same entry every model package publishes."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-budgets#./manifest.json",
-    "issue": 6005,
-    "nearest": [
-      "@happyvertical/smrt-expenses#./manifest.json"
-    ],
-    "reason": "Built manifest JSON for registry discovery, the same entry every model package publishes."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-budgets#./i18n/catalog",
     "issue": 6005,
     "nearest": [
@@ -1160,6 +1191,24 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./manifest",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses#./manifest"
+    ],
+    "reason": "Built manifest for registry discovery, the same entry every model package publishes."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./manifest.json",
+    "issue": 6005,
+    "nearest": [
+      "@happyvertical/smrt-expenses#./manifest.json"
+    ],
+    "reason": "Built manifest JSON for registry discovery, the same entry every model package publishes."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-chat#.",
     "grandfathered": true
   },
@@ -1167,6 +1216,24 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-chat#./assistant-approvals",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./assistant-conversations",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support/surface"
+    ],
+    "reason": "The sveltekit entry mounts browser routes. The agent adapters are server code a host opts into, over those same handlers."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./assistant-conversations/operations",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support/operations"
+    ],
+    "reason": "The operation list must load in a browser without the server routes."
   },
   {
     "kind": "entry-point",
@@ -1301,6 +1368,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-cli#./local-services",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./vault-backup",
+      "@happyvertical/smrt-cli#./app"
+    ],
+    "reason": "Backup, restore and phone access of an app on its owner's computer, beside the snapshot code they drive. ./app is the operator's command line with its snapshot format and has no HTTP, owner session or MCP side; the app shell's ./vault-backup only registers a product's vault account."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-cli#./source-checkout",
     "grandfathered": true
   },
@@ -1431,6 +1508,42 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#.",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket"
+    ],
+    "reason": "Root export: issue, verify and read tickets, keys and pins, on Web Crypto only."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./node",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#."
+    ],
+    "reason": "Node TLS helpers (certificate pin, pinned connect) kept out of the root so browsers and workers can use the root without node:tls."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#."
+    ],
+    "reason": "The format's test vectors, published so implementations in other languages can check against them."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v2.json",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json"
+    ],
+    "reason": "Vectors of the version 2 payload (an ordered endpoint list, relay endpoints). A vectors file belongs to one version, so v1.json stays as published."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-content#.",
     "grandfathered": true
   },
@@ -1516,6 +1629,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./app-engine",
+    "issue": 6350,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-core#./runtime"
+    ],
+    "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./app-models",
     "grandfathered": true
   },
@@ -1573,6 +1696,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./generators/rest",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./generators/route-limits",
+    "issue": 6350,
+    "nearest": [
+      "@happyvertical/smrt-core#./generators",
+      "@happyvertical/smrt-core#./http"
+    ],
+    "reason": "The app worker configures the process-wide route limits at construction. Importing configureRouteLimits from the ./generators barrel loads the REST and MCP generators eagerly, defeating their lazy load; this subpath exposes the one limiter hook without them. Re-exports the existing module only."
   },
   {
     "kind": "entry-point",
@@ -1648,6 +1781,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./migrations",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./operation-surface",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-core#./cookbook/tools",
+      "@happyvertical/smrt-projects#./questions/operations"
+    ],
+    "reason": "The questions registry is private to smrt-projects and cookbook tools edit cookbook documents. Two more recipes need one browser-safe adapter from hand-written operations to REST, MCP, CLI and WebMCP."
   },
   {
     "kind": "entry-point",
@@ -1761,6 +1904,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./host",
+    "issue": 6421,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-llama",
+      "@happyvertical/smrt-desktop#./lan"
+    ],
+    "reason": "Let a sidecar hold an OS idle-sleep lease, offer a native folder pick and stop with its wrapper over the wrapper's private pipe. A sidecar entry calls it before anything else loads, so it must not pull in the managed runtime or the LAN listener."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./i18n/catalogs",
     "issue": 5813,
     "nearest": [
@@ -1768,6 +1921,16 @@
       "@happyvertical/smrt-ui#./i18n/catalog"
     ],
     "reason": "Expose @happyvertical/smrt-desktop's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./lan",
+    "issue": 6326,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./profile",
+      "@happyvertical/smrt-connection-ticket#./node"
+    ],
+    "reason": "Serve allowlisted app routes to paired LAN clients over TLS with a key connection tickets pin. The profile entry runs before startup and the ticket entry is the client side; neither listens."
   },
   {
     "kind": "entry-point",
@@ -1797,6 +1960,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./managed-local-model",
+    "issue": 6404,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-desktop#./local-llama"
+    ],
+    "reason": "Share the owner-scoped managed model download and activation control between the packaged desktop launcher and both app hosts, and mount its routes. ./model-bank is the Node-side catalog and verified installation primitive and ./local-llama launches the runtime; neither knows the app's owner context, the pack's blocked reasons or the planned state shown in browser previews. Opt-in, so products that do not offer local models never load it."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./model-bank",
     "issue": 6133,
     "nearest": [
@@ -1804,36 +1977,6 @@
       "@happyvertical/smrt-desktop#./local-inference"
     ],
     "reason": "Expose opt-in Node-side catalog and verified installation for desktop products. The build bundler and browser-safe contracts must not initialize model storage."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-desktop#./remote",
-    "issue": 6446,
-    "nearest": [
-      "@happyvertical/smrt-desktop#./lan",
-      "@happyvertical/smrt-access-relay#./client"
-    ],
-    "reason": "Outbound remote access for the LAN listener: reconnection, status and serving relayed streams. Kept apart from ./lan so an app without a relay loads no relay client, and from the relay client, which speaks the protocol once and knows no desktop."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-desktop#./lan",
-    "issue": 6326,
-    "nearest": [
-      "@happyvertical/smrt-desktop#./profile",
-      "@happyvertical/smrt-connection-ticket#./node"
-    ],
-    "reason": "Serve allowlisted app routes to paired LAN clients over TLS with a key connection tickets pin. The profile entry runs before startup and the ticket entry is the client side; neither listens."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-desktop#./host",
-    "issue": 6421,
-    "nearest": [
-      "@happyvertical/smrt-desktop#./local-llama",
-      "@happyvertical/smrt-desktop#./lan"
-    ],
-    "reason": "Let a sidecar hold an OS idle-sleep lease, offer a native folder pick and stop with its wrapper over the wrapper's private pipe. A sidecar entry calls it before anything else loads, so it must not pull in the managed runtime or the LAN listener."
   },
   {
     "kind": "entry-point",
@@ -1849,6 +1992,16 @@
       "@happyvertical/smrt-desktop#./bundler"
     ],
     "reason": "Resolve the desktop runtime and storage profile before loading either host. The launcher and bundler handle later stages of startup and packaging."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./remote",
+    "issue": 6446,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./lan",
+      "@happyvertical/smrt-access-relay#./client"
+    ],
+    "reason": "Outbound remote access for the LAN listener: reconnection, status and serving relayed streams. Kept apart from ./lan so an app without a relay loads no relay client, and from the relay client, which speaks the protocol once and knows no desktop."
   },
   {
     "kind": "entry-point",
@@ -2346,6 +2499,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./provider-settings",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-inference#./server",
+      "@happyvertical/smrt-inference#./resolver"
+    ],
+    "reason": "The settings host allows application-scope writes to any holder of inference.customize and accepts tenant-typed endpoints. Multi-tenant hosts need a narrower surface with an endpoint allowlist, built on the same resolver."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./provider-settings/operations",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-inference#./svelte",
+      "@happyvertical/smrt-inference#."
+    ],
+    "reason": "Browser clients and WebMCP need the operation list without importing Node-only code or the full settings panel."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-inference#./resolver",
     "grandfathered": true
   },
@@ -2591,6 +2764,25 @@
       "@happyvertical/smrt-svelte#./settings"
     ],
     "reason": "Reusable scoped language settings and fill panels belong to languages; the generic settings layout cannot own language permissions and catalog workflows. A separate Svelte entry preserves the plain Node model root (#5808, #5809; registration #5824)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./switching",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-languages#.",
+      "@happyvertical/smrt-languages#./cli"
+    ],
+    "reason": "The root and CLI serve wording management through its own operation list. A host needs only language switching, per person and tenant default, without that surface."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./switching/operations",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-languages#."
+    ],
+    "reason": "Browser clients and WebMCP need the operation list without importing the server root."
   },
   {
     "kind": "entry-point",
@@ -2887,6 +3079,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-mobile-contract#./manifest",
+    "issue": 6324,
+    "nearest": [
+      "@happyvertical/smrt-ads#./manifest",
+      "@happyvertical/smrt-ads#./manifest.json"
+    ],
+    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-mobile-contract#./manifest.json",
+    "issue": 6324,
+    "nearest": [
+      "@happyvertical/smrt-ads#./manifest",
+      "@happyvertical/smrt-ads#./manifest.json"
+    ],
+    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-personas#.",
     "grandfathered": true
   },
@@ -3141,23 +3353,12 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./i18n/catalog",
-    "issue": 5813,
+    "name": "@happyvertical/smrt-product-kit#./analytics",
+    "issue": 5771,
     "nearest": [
-      "@happyvertical/smrt-product-kit#./svelte",
-      "@happyvertical/smrt-ui#./i18n/catalog"
+      "@happyvertical/smrt-product-kit"
     ],
-    "reason": "@happyvertical/smrt-product-kit's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./i18n/catalogs",
-    "issue": 5813,
-    "nearest": [
-      "@happyvertical/smrt-product-kit#.",
-      "@happyvertical/smrt-ui#./i18n/catalog"
-    ],
-    "reason": "Expose @happyvertical/smrt-product-kit's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+    "reason": "Page-view analytics from the analytics binding's MATOMO_URL and MATOMO_SITE_ID, built on smrt-analytics/browser: static route templates only, no-op when unset."
   },
   {
     "kind": "entry-point",
@@ -3172,22 +3373,12 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./support",
-    "issue": 5769,
+    "name": "@happyvertical/smrt-product-kit#./desktop",
+    "issue": 5773,
     "nearest": [
-      "@happyvertical/smrt-product-kit",
-      "@happyvertical/smrt-support"
+      "@happyvertical/smrt-product-kit"
     ],
-    "reason": "Server half of in-app support: routes handler, config, guest session, signing glue."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./support/testing",
-    "issue": 5769,
-    "nearest": [
-      "@happyvertical/smrt-product-kit#./support"
-    ],
-    "reason": "In-memory Work client for tests of products using the support subpath; kept off the production entry."
+    "reason": "Framework-neutral desktop client piece: report a problem through a hosted relay, opt-in redacted error reporter with a caller-supplied sink, update awareness; holds no secret."
   },
   {
     "kind": "entry-point",
@@ -3209,12 +3400,60 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./analytics",
-    "issue": 5771,
+    "name": "@happyvertical/smrt-product-kit#./i18n/catalog",
+    "issue": 5813,
     "nearest": [
-      "@happyvertical/smrt-product-kit"
+      "@happyvertical/smrt-product-kit#./svelte",
+      "@happyvertical/smrt-ui#./i18n/catalog"
     ],
-    "reason": "Page-view analytics from the analytics binding's MATOMO_URL and MATOMO_SITE_ID, built on smrt-analytics/browser: static route templates only, no-op when unset."
+    "reason": "@happyvertical/smrt-product-kit's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./i18n/catalogs",
+    "issue": 5813,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#.",
+      "@happyvertical/smrt-ui#./i18n/catalog"
+    ],
+    "reason": "Expose @happyvertical/smrt-product-kit's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-product-kit",
+      "@happyvertical/smrt-support"
+    ],
+    "reason": "Server half of in-app support: routes handler, config, guest session, signing glue."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/operations",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support entry is the server handler and imports Node signing code. The operation list must load in a browser."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/surface",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The support handler answers guests and request tokens. The surface takes identity only from a signed-in host context and adds MCP and CLI adapters, so mixing them would blur that boundary."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-product-kit#./support/testing",
+    "issue": 5769,
+    "nearest": [
+      "@happyvertical/smrt-product-kit#./support"
+    ],
+    "reason": "In-memory Work client for tests of products using the support subpath; kept off the production entry."
   },
   {
     "kind": "entry-point",
@@ -3224,15 +3463,6 @@
       "@happyvertical/smrt-product-kit"
     ],
     "reason": "Svelte 5 report-a-problem and my-requests components that talk only to the kit's support routes; the browser never holds the product secret."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./desktop",
-    "issue": 5773,
-    "nearest": [
-      "@happyvertical/smrt-product-kit"
-    ],
-    "reason": "Framework-neutral desktop client piece: report a problem through a hosted relay, opt-in redacted error reporter with a caller-supplied sink, update awareness; holds no secret."
   },
   {
     "kind": "entry-point",
@@ -3420,15 +3650,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-projects#./questions/manifest.json",
-    "issue": 6017,
-    "nearest": [
-      "@happyvertical/smrt-projects#./manifest.json"
-    ],
-    "reason": "manifest.json describes the whole package and db:migrate migrates all of it. This subset manifest is what consumer.packages selects for a questions-only host."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./questions/cli",
     "issue": 6017,
     "nearest": [
@@ -3438,12 +3659,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./questions/manifest.json",
+    "issue": 6017,
+    "nearest": [
+      "@happyvertical/smrt-projects#./manifest.json"
+    ],
+    "reason": "manifest.json describes the whole package and db:migrate migrates all of it. This subset manifest is what consumer.packages selects for a questions-only host."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./questions/operations",
     "issue": 6017,
     "nearest": [
       "@happyvertical/smrt-projects#./questions"
     ],
     "reason": "The operation registry is read by browser code and parity gates; ./questions registers models and imports Node-only code."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./svelte",
+    "grandfathered": true
   },
   {
     "kind": "entry-point",
@@ -3466,6 +3701,11 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./ui",
+    "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./work-items/cli",
     "issue": 6277,
     "nearest": [
@@ -3481,16 +3721,6 @@
       "@happyvertical/smrt-projects#./questions/operations"
     ],
     "reason": "Queue hosts, WebMCP, and REST clients share a browser-safe operation catalog without registering server models. The questions catalog describes a different service."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-projects#./svelte",
-    "grandfathered": true
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-projects#./ui",
-    "grandfathered": true
   },
   {
     "kind": "entry-point",
@@ -4065,61 +4295,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-access-relay#.",
-    "issue": 6446,
-    "nearest": [
-      "@happyvertical/smrt-access-relay"
-    ],
-    "reason": "Root export: the relay server, its limits and the entitlement seam."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-access-relay#./client",
-    "issue": 6446,
-    "nearest": [
-      "@happyvertical/smrt-access-relay#.",
-      "@happyvertical/smrt-connection-ticket#./node"
-    ],
-    "reason": "Desktop and phone sides of the relay protocol, without the server, for bundling into desktop apps. The ticket's Node entry stays free of dependencies, so the WebSocket dialer cannot live there."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-connection-ticket#.",
-    "issue": 5962,
-    "nearest": [
-      "@happyvertical/smrt-connection-ticket"
-    ],
-    "reason": "Root export: issue, verify and read tickets, keys and pins, on Web Crypto only."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-connection-ticket#./node",
-    "issue": 5962,
-    "nearest": [
-      "@happyvertical/smrt-connection-ticket#."
-    ],
-    "reason": "Node TLS helpers (certificate pin, pinned connect) kept out of the root so browsers and workers can use the root without node:tls."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v2.json",
-    "issue": 6446,
-    "nearest": [
-      "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json"
-    ],
-    "reason": "Vectors of the version 2 payload (an ordered endpoint list, relay endpoints). A vectors file belongs to one version, so v1.json stays as published."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json",
-    "issue": 5962,
-    "nearest": [
-      "@happyvertical/smrt-connection-ticket#."
-    ],
-    "reason": "The format's test vectors, published so implementations in other languages can check against them."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-support-contract#.",
     "issue": 5769,
     "nearest": [
@@ -4151,6 +4326,16 @@
       "@happyvertical/smrt-svelte#./workspace"
     ],
     "reason": "Kit 3 loads src/params.ts in native Node during production builds. The existing app/workspace component barrels load .svelte files and cannot serve this boundary. This subpath exposes the existing canonical settings list, predicate and type directly from their owning pure module without copying rules or loading UI components."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./assistant-tools",
+    "issue": 6048,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings",
+      "@happyvertical/smrt-svelte#./support"
+    ],
+    "reason": "Recipe panels and the support page load other packages. A host mounts these tools beside the assistant dock only."
   },
   {
     "kind": "entry-point",
@@ -4278,6 +4463,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./onboarding/product-accent",
+    "issue": 6405,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./onboarding"
+    ],
+    "reason": "Server layouts render the product accent's CSS and swatch from pure functions, with no DOM. The ./onboarding barrel loads Svelte components, which a server layout and the app-shell accent module must not import. This leaf holds the contrast-checked colour derivation that app-shell previously carried and re-exports through its accent module."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./overview",
     "grandfathered": true
   },
@@ -4293,6 +4487,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./recipe-settings",
+    "issue": 6018,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./settings",
+      "@happyvertical/smrt-svelte#./cookbook/surfaces"
+    ],
+    "reason": "The settings entry holds application settings sections. Recipe panels pull inference and language operation lists, which hosts that do not use the recipes should not load."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./screens",
     "grandfathered": true
   },
@@ -4305,6 +4509,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./sortable",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./support",
+    "issue": 6019,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "Recipe panels load inference and language lists. The support page loads the product kit, which hosts without support should not."
   },
   {
     "kind": "entry-point",
@@ -4870,17 +5083,17 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-users#./operator",
-    "grandfathered": true
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-users#./oidc-readiness",
     "issue": 6054,
     "nearest": [
       "@happyvertical/smrt-users#."
     ],
     "reason": "The package root already exports the password provider's checkReadiness, and app-runtime resolves a provider readiness module by specifier and calls its single checkReadiness; the OIDC probe needs its own entry so oidc and hosted-identity do not share the root export (#6054)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./operator",
+    "grandfathered": true
   },
   {
     "kind": "entry-point",
@@ -5181,6 +5394,70 @@
       "@happyvertical/smrt-ui#./i18n/catalog"
     ],
     "reason": "Expose @happyvertical/smrt-workflows's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#.",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#."
+    ],
+    "reason": "Node- and browser-safe package root registering @happyvertical/smrter's persisted @smrt() models, collections, and prompt definitions without loading Svelte components or server orchestration."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./i18n/catalog",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./i18n/catalog"
+    ],
+    "reason": "Server-safe pure English and Spanish message inventory for @happyvertical/smrter's interface and stock field labels before lazy Svelte components load."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./i18n/catalogs",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./i18n/catalogs"
+    ],
+    "reason": "Deterministic required-production catalog closure for @happyvertical/smrter host composition without importing runtime or Svelte entries."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./manifest",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./manifest"
+    ],
+    "reason": "Standard smrt manifest subpath used by workspace and consumer manifest discovery for @happyvertical/smrter."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./manifest.json",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./manifest.json"
+    ],
+    "reason": "Standard JSON manifest export required by smrt build, schema migration, and localization tooling for @happyvertical/smrter."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./server",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrter#.",
+      "@happyvertical/smrt-personas#."
+    ],
+    "reason": "Exposes DailyLogService and server-side introspection runners separately from the Node/browser model root so manifest registration stays lightweight and free of server-only service dependencies."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./svelte",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas#./svelte"
+    ],
+    "reason": "Publishes the Svelte 5 SmrterDailyLogView component separately from the Node-loadable model root so CLI and worker processes never evaluate .svelte modules."
   },
   {
     "kind": "system-table",
@@ -7248,11 +7525,6 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-messages:Whitelist",
-    "grandfathered": true
-  },
-  {
-    "kind": "model",
     "name": "@happyvertical/smrt-messages:VerifiedSmsEndpoint",
     "issue": 6444,
     "nearest": [
@@ -7260,6 +7532,11 @@
       "@happyvertical/smrt-messages:NotificationOptOut"
     ],
     "reason": "Editable route settings and suppression do not represent recipient possession. This closed service-owned record consumes evidence against an exact destination revision."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-messages:Whitelist",
+    "grandfathered": true
   },
   {
     "kind": "model",
@@ -7563,6 +7840,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:ProjectTaskOutcome",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:ProjectDecision"
+    ],
+    "reason": "Stores compacted closed-task and task-transition outcomes with ScopedReference provenance so active dependent tasks assemble O(1) Tier 4 context without scanning or hydrating unrelated closed tasks or WorkItem discussions."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:ProjectWaitingItem",
     "issue": 6017,
     "nearest": [
@@ -7582,6 +7869,81 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:RepositoryDiscussion",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "An internal abstract registration shares discussion fields and provider behavior between WorkItem and PullRequest. It owns no table or generated transport."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItem",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "Consolidates native, repository-backed, and standalone actions under the same tenant-required UUID. Issue remains a compatibility alias."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemAssignment",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "The assignment slot identifies an eligible tenant person or group and holds state independent of the item header."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemClaim",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "A unique claim slot serializes durable human ownership and expiring agent leases while preserving the canonical event stream."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemEvent",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectGovernanceEvent"
+    ],
+    "reason": "Work item history is keyed to a canonical work UUID and mutation version rather than the project governance lifecycle."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemKeySettings",
+    "issue": 6336,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItemRequest",
+      "@happyvertical/smrt-projects:Project"
+    ],
+    "reason": "The workspace key prefix and its issued counter are one row per tenant for items with no project; a project holds only its own prefix and a request receipt is permanent per caller, so neither can carry a per-tenant setting."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemOrigin",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:DevelopmentRequestWorkLink"
+    ],
+    "reason": "Source identity maps an external authority tuple to the canonical item and retains source tombstones independently of development intake."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemRequest",
+    "issue": 6278,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItemOrigin",
+      "@happyvertical/smrt-projects:ProjectQuestionEffect"
+    ],
+    "reason": "Permanent caller and operation receipts enforce content equivalence independently of source provenance and workflow-dependent effect history."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:WorkItemType",
     "issue": 6275,
     "nearest": [
@@ -7589,6 +7951,15 @@
       "@happyvertical/smrt-projects:WorkItem"
     ],
     "reason": "A tenant item type can be reused by both project-backed and standalone work, independently of workflow topology."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWatch",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "Watchers are independent of assignment and require a tenant-and-work-item membership constraint."
   },
   {
     "kind": "model",
@@ -8257,6 +8628,26 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-users:ConsentRecord",
+    "issue": 6006,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantGuestGrant",
+      "@happyvertical/smrt-users:LegalMemberStatusHistory"
+    ],
+    "reason": "Versioned legal acceptance and per-feature consent need an immutable per-user, per-document history with a monotonic sequence. TenantGuestGrant holds one mutable grant per permission, the login audit event records sign-in outcomes, and LegalMemberStatusHistory orders register status, not what a user agreed to or which text version."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:ConsentRecordCollection",
+    "issue": 6006,
+    "nearest": [
+      "@happyvertical/smrt-users:TenantGuestGrant",
+      "@happyvertical/smrt-users:LegalMemberStatusHistory"
+    ],
+    "reason": "Raw storage access for ConsentRecord, closed to generated surfaces; writes go through ConsentRecordService. Other collections do not own this table."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-users:CredentialDelegationBinding",
     "issue": 5788,
     "nearest": [
@@ -8435,17 +8826,6 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-users:UsersRecipientActionLink",
-    "issue": 6377,
-    "nearest": [
-      "@happyvertical/smrt-users:UsersMagicLinkToken",
-      "@happyvertical/smrt-users:ResourceGrant",
-      "@happyvertical/smrt-users:TenantGuestGrant"
-    ],
-    "reason": "Digest-only storage for an expiring, revocable action capability tied to an existing recipient, resource, exact actions and version, with a single-use mutation receipt. MagicLinkToken serves authentication and lacks revocable resource scope; ResourceGrant and TenantGuestGrant remain live authorization sources and do not own credential or redemption lifetime."
-  },
-  {
-    "kind": "model",
     "name": "@happyvertical/smrt-users:UsersMagicLinkToken",
     "grandfathered": true
   },
@@ -8498,6 +8878,17 @@
     "kind": "model",
     "name": "@happyvertical/smrt-users:UsersPinCredential",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:UsersRecipientActionLink",
+    "issue": 6377,
+    "nearest": [
+      "@happyvertical/smrt-users:UsersMagicLinkToken",
+      "@happyvertical/smrt-users:ResourceGrant",
+      "@happyvertical/smrt-users:TenantGuestGrant"
+    ],
+    "reason": "Digest-only storage for an expiring, revocable action capability tied to an existing recipient, resource, exact actions and version, with a single-use mutation receipt. MagicLinkToken serves authentication and lacks revocable resource scope; ResourceGrant and TenantGuestGrant remain live authorization sources and do not own credential or redemption lifetime."
   },
   {
     "kind": "model",
@@ -8640,404 +9031,14 @@
     "grandfathered": true
   },
   {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-core#./operation-surface",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-core#./cookbook/tools",
-      "@happyvertical/smrt-projects#./questions/operations"
-    ],
-    "reason": "The questions registry is private to smrt-projects and cookbook tools edit cookbook documents. Two more recipes need one browser-safe adapter from hand-written operations to REST, MCP, CLI and WebMCP."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-languages#./switching",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-languages#.",
-      "@happyvertical/smrt-languages#./cli"
-    ],
-    "reason": "The root and CLI serve wording management through its own operation list. A host needs only language switching, per person and tenant default, without that surface."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-languages#./switching/operations",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-languages#."
-    ],
-    "reason": "Browser clients and WebMCP need the operation list without importing the server root."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-inference#./provider-settings",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-inference#./server",
-      "@happyvertical/smrt-inference#./resolver"
-    ],
-    "reason": "The settings host allows application-scope writes to any holder of inference.customize and accepts tenant-typed endpoints. Multi-tenant hosts need a narrower surface with an endpoint allowlist, built on the same resolver."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-inference#./provider-settings/operations",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-inference#./svelte",
-      "@happyvertical/smrt-inference#."
-    ],
-    "reason": "Browser clients and WebMCP need the operation list without importing Node-only code or the full settings panel."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-svelte#./recipe-settings",
-    "issue": 6018,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./settings",
-      "@happyvertical/smrt-svelte#./cookbook/surfaces"
-    ],
-    "reason": "The settings entry holds application settings sections. Recipe panels pull inference and language operation lists, which hosts that do not use the recipes should not load."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./support/operations",
-    "issue": 6019,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./recipe-settings"
-    ],
-    "reason": "The support entry is the server handler and imports Node signing code. The operation list must load in a browser."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-product-kit#./support/surface",
-    "issue": 6019,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./recipe-settings"
-    ],
-    "reason": "The support handler answers guests and request tokens. The surface takes identity only from a signed-in host context and adds MCP and CLI adapters, so mixing them would blur that boundary."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-svelte#./support",
-    "issue": 6019,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./recipe-settings"
-    ],
-    "reason": "Recipe panels load inference and language lists. The support page loads the product kit, which hosts without support should not."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-chat#./assistant-conversations",
-    "issue": 6048,
-    "nearest": [
-      "@happyvertical/smrt-product-kit#./support/surface"
-    ],
-    "reason": "The sveltekit entry mounts browser routes. The agent adapters are server code a host opts into, over those same handlers."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-chat#./assistant-conversations/operations",
-    "issue": 6048,
-    "nearest": [
-      "@happyvertical/smrt-product-kit#./support/operations"
-    ],
-    "reason": "The operation list must load in a browser without the server routes."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-mobile-contract#./manifest",
-    "issue": 6324,
-    "nearest": [
-      "@happyvertical/smrt-ads#./manifest",
-      "@happyvertical/smrt-ads#./manifest.json"
-    ],
-    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-mobile-contract#./manifest.json",
-    "issue": 6324,
-    "nearest": [
-      "@happyvertical/smrt-ads#./manifest",
-      "@happyvertical/smrt-ads#./manifest.json"
-    ],
-    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-svelte#./assistant-tools",
-    "issue": 6048,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./recipe-settings",
-      "@happyvertical/smrt-svelte#./support"
-    ],
-    "reason": "Recipe panels and the support page load other packages. A host mounts these tools beside the assistant dock only."
-  },
-  {
     "kind": "model",
-    "name": "@happyvertical/smrt-users:ConsentRecord",
-    "issue": 6006,
+    "name": "@happyvertical/smrter:LearningTrack",
+    "issue": 6565,
     "nearest": [
-      "@happyvertical/smrt-users:TenantGuestGrant",
-      "@happyvertical/smrt-users:LegalMemberStatusHistory"
+      "@happyvertical/smrt-inference:InferenceOverride",
+      "@happyvertical/smrter:SmrterDatasetRevision"
     ],
-    "reason": "Versioned legal acceptance and per-feature consent need an immutable per-user, per-document history with a monotonic sequence. TenantGuestGrant holds one mutable grant per permission, the login audit event records sign-in outcomes, and LegalMemberStatusHistory orders register status, not what a user agreed to or which text version."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-users:ConsentRecordCollection",
-    "issue": 6006,
-    "nearest": [
-      "@happyvertical/smrt-users:TenantGuestGrant",
-      "@happyvertical/smrt-users:LegalMemberStatusHistory"
-    ],
-    "reason": "Raw storage access for ConsentRecord, closed to generated surfaces; writes go through ConsentRecordService. Other collections do not own this table."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:RepositoryDiscussion",
-    "issue": 6276,
-    "nearest": [
-      "@happyvertical/smrt-projects:PullRequest"
-    ],
-    "reason": "An internal abstract registration shares discussion fields and provider behavior between WorkItem and PullRequest. It owns no table or generated transport."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItem",
-    "issue": 6276,
-    "nearest": [
-      "@happyvertical/smrt-projects:PullRequest"
-    ],
-    "reason": "Consolidates native, repository-backed, and standalone actions under the same tenant-required UUID. Issue remains a compatibility alias."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemAssignment",
-    "issue": 6274,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItem"
-    ],
-    "reason": "The assignment slot identifies an eligible tenant person or group and holds state independent of the item header."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemClaim",
-    "issue": 6274,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItem",
-      "@happyvertical/smrt-projects:WorkItemEvent"
-    ],
-    "reason": "A unique claim slot serializes durable human ownership and expiring agent leases while preserving the canonical event stream."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemEvent",
-    "issue": 6276,
-    "nearest": [
-      "@happyvertical/smrt-projects:ProjectGovernanceEvent"
-    ],
-    "reason": "Work item history is keyed to a canonical work UUID and mutation version rather than the project governance lifecycle."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemOrigin",
-    "issue": 6276,
-    "nearest": [
-      "@happyvertical/smrt-projects:DevelopmentRequestWorkLink"
-    ],
-    "reason": "Source identity maps an external authority tuple to the canonical item and retains source tombstones independently of development intake."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemKeySettings",
-    "issue": 6336,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItemRequest",
-      "@happyvertical/smrt-projects:Project"
-    ],
-    "reason": "The workspace key prefix and its issued counter are one row per tenant for items with no project; a project holds only its own prefix and a request receipt is permanent per caller, so neither can carry a per-tenant setting."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemRequest",
-    "issue": 6278,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItemOrigin",
-      "@happyvertical/smrt-projects:ProjectQuestionEffect"
-    ],
-    "reason": "Permanent caller and operation receipts enforce content equivalence independently of source provenance and workflow-dependent effect history."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:WorkItemWatch",
-    "issue": 6276,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItem"
-    ],
-    "reason": "Watchers are independent of assignment and require a tenant-and-work-item membership constraint."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-core#./generators/route-limits",
-    "issue": 6350,
-    "nearest": [
-      "@happyvertical/smrt-core#./generators",
-      "@happyvertical/smrt-core#./http"
-    ],
-    "reason": "The app worker configures the process-wide route limits at construction. Importing configureRouteLimits from the ./generators barrel loads the REST and MCP generators eagerly, defeating their lazy load; this subpath exposes the one limiter hook without them. Re-exports the existing module only."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-core#./app-engine",
-    "issue": 6350,
-    "nearest": [
-      "@happyvertical/smrt-core#.",
-      "@happyvertical/smrt-core#./runtime"
-    ],
-    "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-desktop#./managed-local-model",
-    "issue": 6404,
-    "nearest": [
-      "@happyvertical/smrt-desktop#./model-bank",
-      "@happyvertical/smrt-desktop#./local-llama"
-    ],
-    "reason": "Share the owner-scoped managed model download and activation control between the packaged desktop launcher and both app hosts, and mount its routes. ./model-bank is the Node-side catalog and verified installation primitive and ./local-llama launches the runtime; neither knows the app's owner context, the pack's blocked reasons or the planned state shown in browser previews. Opt-in, so products that do not offer local models never load it."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-svelte#./onboarding/product-accent",
-    "issue": 6405,
-    "nearest": [
-      "@happyvertical/smrt-svelte#./onboarding"
-    ],
-    "reason": "Server layouts render the product accent's CSS and swatch from pure functions, with no DOM. The ./onboarding barrel loads Svelte components, which a server layout and the app-shell accent module must not import. This leaf holds the contrast-checked colour derivation that app-shell previously carried and re-exports through its accent module."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./vault-backup",
-    "issue": 6445,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./local-help",
-      "@happyvertical/smrt-app-shell#./embed"
-    ],
-    "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-projects:ProjectTaskOutcome",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-projects:WorkItem",
-      "@happyvertical/smrt-projects:ProjectDecision"
-    ],
-    "reason": "Stores compacted closed-task and task-transition outcomes with ScopedReference provenance so active dependent tasks assemble O(1) Tier 4 context without scanning or hydrating unrelated closed tasks or WorkItem discussions."
-  },
-  {
-    "kind": "package",
-    "name": "@happyvertical/smrter",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas",
-      "@happyvertical/smrt-inference"
-    ],
-    "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#.",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#."
-    ],
-    "reason": "Node- and browser-safe package root registering @happyvertical/smrter's persisted @smrt() models, collections, and prompt definitions without loading Svelte components or server orchestration."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./server",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrter#.",
-      "@happyvertical/smrt-personas#."
-    ],
-    "reason": "Exposes DailyLogService and server-side introspection runners separately from the Node/browser model root so manifest registration stays lightweight and free of server-only service dependencies."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./svelte",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#./svelte"
-    ],
-    "reason": "Publishes the Svelte 5 SmrterDailyLogView component separately from the Node-loadable model root so CLI and worker processes never evaluate .svelte modules."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./manifest",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#./manifest"
-    ],
-    "reason": "Standard smrt manifest subpath used by workspace and consumer manifest discovery for @happyvertical/smrter."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./manifest.json",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#./manifest.json"
-    ],
-    "reason": "Standard JSON manifest export required by smrt build, schema migration, and localization tooling for @happyvertical/smrter."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./i18n/catalog",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#./i18n/catalog"
-    ],
-    "reason": "Server-safe pure English and Spanish message inventory for @happyvertical/smrter's interface and stock field labels before lazy Svelte components load."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrter#./i18n/catalogs",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas#./i18n/catalogs"
-    ],
-    "reason": "Deterministic required-production catalog closure for @happyvertical/smrter host composition without importing runtime or Svelte entries."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrter:SmrterWatermark",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas:Feedback"
-    ],
-    "reason": "Persists monotonic per-source introspection cursors across tenant-scoped project ops and tenantId:null structural mode without hand-written DDL."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrter:SmrterDailyLog",
-    "issue": 6562,
-    "nearest": [
-      "@happyvertical/smrt-personas:DirectiveProposal",
-      "@happyvertical/smrt-projects:ProjectTaskOutcome"
-    ],
-    "reason": "Persists daily window introspection metrics, ScopedReference pointers, questionIds, and retrievalGaps per (tenantId, projectId, windowKey) without storing cross-principal prose."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrter:SmrterTriageItem",
-    "issue": 6563,
-    "nearest": [
-      "@happyvertical/smrter:SmrterDailyLog",
-      "@happyvertical/smrt-projects:WorkItem"
-    ],
-    "reason": "Persists canonical SHA-256 fingerprinted 4-rung introspection triage buckets, bounded ScopedReference evidence, processed signal dedup IDs, and dismiss/snooze tombstones across tenant project ops and tenantId:null structural mode."
+    "reason": "Persists 1:N per-project learning track bindings (prompt-only, sft-lora, dpo-lora, decision-probe), explicit call selectors, Studio v1 candidate and held-out evaluation evidence, prior target rollback state, and canary watch configuration."
   },
   {
     "kind": "model",
@@ -9051,6 +9052,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrter:SmrterDailyLog",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas:DirectiveProposal",
+      "@happyvertical/smrt-projects:ProjectTaskOutcome"
+    ],
+    "reason": "Persists daily window introspection metrics, ScopedReference pointers, questionIds, and retrievalGaps per (tenantId, projectId, windowKey) without storing cross-principal prose."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrter:SmrterDatasetRevision",
     "issue": 6564,
     "nearest": [
@@ -9061,12 +9072,21 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrter:LearningTrack",
-    "issue": 6565,
+    "name": "@happyvertical/smrter:SmrterTriageItem",
+    "issue": 6563,
     "nearest": [
-      "@happyvertical/smrt-inference:InferenceOverride",
-      "@happyvertical/smrter:SmrterDatasetRevision"
+      "@happyvertical/smrter:SmrterDailyLog",
+      "@happyvertical/smrt-projects:WorkItem"
     ],
-    "reason": "Persists 1:N per-project learning track bindings (prompt-only, sft-lora, dpo-lora, decision-probe), explicit call selectors, Studio v1 candidate and held-out evaluation evidence, prior target rollback state, and canary watch configuration."
+    "reason": "Persists canonical SHA-256 fingerprinted 4-rung introspection triage buckets, bounded ScopedReference evidence, processed signal dedup IDs, and dismiss/snooze tombstones across tenant project ops and tenantId:null structural mode."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrter:SmrterWatermark",
+    "issue": 6562,
+    "nearest": [
+      "@happyvertical/smrt-personas:Feedback"
+    ],
+    "reason": "Persists monotonic per-source introspection cursors across tenant-scoped project ops and tenantId:null structural mode without hand-written DDL."
   }
 ]

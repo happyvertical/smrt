@@ -109,6 +109,9 @@
       "@happyvertical/smrt-app-runtime/i18n/catalogs": [
         "./packages/app-runtime/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-app-runtime/service-account": [
+        "./packages/app-runtime/src/service-account.ts"
+      ],
       "@happyvertical/smrt-app-runtime/sveltekit": [
         "./packages/app-runtime/src/sveltekit.ts"
       ],
@@ -297,6 +300,9 @@
       ],
       "@happyvertical/smrt-cli/i18n/catalogs": [
         "./packages/cli/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-cli/local-services": [
+        "./packages/cli/src/local-services/index.ts"
       ],
       "@happyvertical/smrt-comments": [
         "./packages/comments/src/index.ts"

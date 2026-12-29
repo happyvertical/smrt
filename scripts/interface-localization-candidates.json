@@ -39618,6 +39618,267 @@
       ],
       "owner": "users",
       "baseSourceSha256": "00753be03313675aa1633d991e1e205e70a8f4d61b974def6a95931718cba8fe"
+    },
+    {
+      "path": "packages/app-runtime/src/service-account-protocol.ts",
+      "package": "app-runtime",
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "owner": "app-runtime",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/app-runtime/src/service-account.ts",
+      "package": "app-runtime",
+      "sourceTags": [
+        "service-account-client"
+      ],
+      "owner": "app-runtime",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/app-runtime/src/restore-pending.ts",
+      "package": "app-runtime",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "app-runtime",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/app-shell/src/routes/api/shell/backup/account/+server.ts",
+      "package": "app-shell",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "app-shell",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-restore.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-store.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/backup-vault.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/backup.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/copy-tree.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/feature-grants.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/index.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/phone-access.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/phone-sessions.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/refusal.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/service-account.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/vault-backup-host.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/cli/src/local-services/vault-follow.ts",
+      "package": "cli",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "cli",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-desktop/src/lan/page-response.ts",
+      "package": "smrt-desktop",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-desktop",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-desktop/src/lan/pages.ts",
+      "package": "smrt-desktop",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-desktop",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/BackupSettings.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/PhoneAccessSettings.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/PhonePages.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/ServiceNotice.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/ServiceSection.svelte",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/phone-pages.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/qr.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/components/settings/service-client.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/smrt-svelte/src/i18n/strings.local-services.ts",
+      "package": "smrt-svelte",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "smrt-svelte",
+      "baseSourceSha256": null
+    },
+    {
+      "path": "packages/types/src/local-services.ts",
+      "package": "types",
+      "sourceTags": [
+        "backup-phone-access"
+      ],
+      "owner": "types",
+      "baseSourceSha256": null
     }
   ]
 }

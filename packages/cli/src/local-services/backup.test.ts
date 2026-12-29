@@ -1,8 +1,8 @@
-// Backup and restore through the shell's own service (#6445): real local
+// Backup and restore through the shared service (#6445): real local
 // installations, real encrypted snapshots, the real vault relay, and the real
-// swap at the start of the app. The packed test (`packed-start.test.ts`) runs
-// the folder path against the built server.
-import { createHash } from 'node:crypto';
+// swap at the start of the app. The app shell's packed test
+// (`packed-start.test.ts`) runs the folder path against the built server.
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -25,20 +25,26 @@ import {
   dataRootSiblingPath,
   dataRootSwapPending,
   initializeLocalApplicationRuntime,
+  inspectDataRootInstallation,
   leaveVaultAccount,
   prepareApplicationStateRoot,
   readVaultWriterRecord,
   recordedVaultWriterStatus,
   requireVaultRestore,
 } from '@happyvertical/smrt-app-runtime';
-import {
-  FEATURE_BACKUP_VAULT,
-  setFeatureGrantSource,
-} from '@happyvertical/smrt-features';
+import { signDeviceEntitlementSnapshot } from '@happyvertical/smrt-app-runtime/device-entitlements';
+import { createServiceAccountClient } from '@happyvertical/smrt-app-runtime/service-account';
 import { SessionService } from '@happyvertical/smrt-users';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readTicketUnverified } from '../../../../smrt-connection-ticket/src/index.ts';
-import { connectPinned } from '../../../../smrt-connection-ticket/src/node.ts';
+import { readTicketUnverified } from '../../../smrt-connection-ticket/src/index.js';
+import { connectPinned } from '../../../smrt-connection-ticket/src/node.js';
+import {
+  createHarness,
+  type Harness,
+  RELAY,
+  registerDevice,
+  vaultProduct,
+} from './__tests__/vault-product.js';
 import {
   type BackupRefusal,
   type BackupService,
@@ -49,38 +55,43 @@ import {
   parseBackupChanges,
   parseRestoreChoice,
   vaultGrantedTo,
-} from './backup.ts';
-import { copyTree } from './backup-copy.ts';
+} from './backup.js';
 import {
+  type CandidateRules,
+  isCookbookData,
+  RestoreRefused,
   readRestoreRequest,
   settlePendingRestore,
   writeRestoreRequest,
-} from './backup-restore.ts';
+} from './backup-restore.js';
 import {
   BACKUP_SETTINGS_FILENAME,
   type BackupPlace,
+  backupKeyStore,
   changeBackupSettings,
   readBackupSettings,
   readRecoveryCode,
   setDirname,
   UNSET_BACKUP,
-} from './backup-store.ts';
+} from './backup-store.js';
 import {
   type VaultService,
   vaultServiceFromEnv,
   vaultWriterConnection,
-} from './backup-vault.ts';
-import { configureShell, resetShell } from './host.ts';
-import type { Principal } from './owner.ts';
+} from './backup-vault.js';
+import { copyTree } from './copy-tree.js';
+import { BACKUP_VAULT_FEATURE, GRANT_SOURCE_SLOT } from './feature-grants.js';
 import {
   createPhoneAccessService,
   type PhoneAccessService,
-} from './phone-access.ts';
+} from './phone-access.js';
+import type { LocalServiceOwner } from './refusal.js';
+import { onServiceAccountChange } from './service-account.js';
 import {
   installVaultBackupHost,
   type VaultAccountRecords,
   type VaultBackupHost,
-} from './vault-backup-host.ts';
+} from './vault-backup-host.js';
 import {
   admitAppWrite,
   followChosenVault,
@@ -88,7 +99,13 @@ import {
   stopFollowing,
   vaultStatusNow,
   vaultWriterAtStart,
-} from './vault-follow.ts';
+} from './vault-follow.js';
+
+/** What a product registers through smrt-features. */
+const setFeatureGrantSource = (source: unknown) => {
+  (globalThis as Record<symbol, unknown>)[Symbol.for(GRANT_SOURCE_SLOT)] =
+    source;
+};
 
 const APP_ID = 'backup-test-app';
 const TENANT = 'tenant-1';
@@ -120,7 +137,6 @@ beforeEach(() => {
 afterEach(async () => {
   for (const listener of listeners) await listener.close();
   listeners = [];
-  await resetShell();
   for (const service of services) await service.close();
   services = [];
   setFeatureGrantSource(undefined);
@@ -154,15 +170,22 @@ function computer(name: string): BackupPlace {
   };
 }
 
+/** This app's snapshots are the ones without a cookbook host's table. */
+const rules: CandidateRules = {
+  verify: (_candidate, db) => {
+    if (isCookbookData(db)) throw new RestoreRefused('other_kind');
+  },
+};
+
 /** The app starts here, as `hooks.server.ts` does, and stops again. */
 async function boot(place: BackupPlace, service?: VaultService): Promise<void> {
   process.env.SMRT_DATA_DIR = place.dataRoot;
-  await settlePendingRestore(place, { service });
+  await settlePendingRestore(place, { rules, service });
   const { runtime } = await initializeLocalApplicationRuntime({
     ...place,
     dataDirectory: place.dataRoot,
     bindHost: '127.0.0.1',
-    createSchema: false,
+    createSchema: true,
   } as never);
   await runtime.db.close?.();
 }
@@ -301,9 +324,10 @@ function serve(
   const service = createBackupService({
     place,
     now: () => clock,
-    // The app is stopped here: its files are whole. `backup-copy.test.ts`
-    // copies a running one.
+    // The app is stopped here: its files are whole. Each host's own
+    // tests copy a running one.
     copy: (from, to) => copyTree(from, to, new Set()),
+    rules,
     ...options,
   });
   services.push(service);
@@ -338,32 +362,26 @@ const snapshots = (folder: string) =>
   readdirSync(setIn(folder)).filter((name) => name.endsWith('.hvsnap'));
 
 /** The person who owns the app of `place`; the first sign-in makes them. */
-async function ownerOf(place: BackupPlace): Promise<Principal> {
+async function ownerOf(place: BackupPlace): Promise<LocalServiceOwner> {
   const read = () => {
     const db = database(place);
     try {
       return db
         .prepare('SELECT user_id AS id, tenant_id AS tenantId FROM memberships')
-        .get() as unknown as Principal | undefined;
+        .get() as unknown as LocalServiceOwner | undefined;
     } finally {
       db.close();
     }
   };
   if (!read()) await whileOpen(place, (app) => app.signIn());
-  return read() as Principal;
+  return read() as LocalServiceOwner;
 }
 
 /** Phone access as this computer's app starts it: a real HTTPS listener. */
 async function phonesOf(place: BackupPlace) {
   const owner = await ownerOf(place);
-  configureShell({
-    db: async () => {
-      throw new Error('phone access reads no data here');
-    },
-    dataRoot: async () => place.dataRoot,
-    installationOwner: async ({ userId }) => userId === owner.id,
-  });
   const service = createPhoneAccessService({
+    isOwner: async ({ userId }) => userId === owner.id,
     directory: join(place.dataRoot, 'lan'),
     handler: ((_request: unknown, response: { end(text: string): void }) =>
       response.end('from the app')) as never,
@@ -438,6 +456,7 @@ describe('back up to a folder', () => {
   it('starts with nothing chosen, and says nothing about a vault', async () => {
     const service = serve(computer('one'));
     expect(await service.state(TENANT)).toEqual({
+      account: null,
       target: null,
       folder: null,
       schedule: 'daily',
@@ -755,6 +774,7 @@ describe('restore from a folder', () => {
     const warnings: string[] = [];
     try {
       await settlePendingRestore(place, {
+        rules,
         warn: (line) => warnings.push(line),
       });
     } finally {
@@ -872,12 +892,41 @@ describe('restore from a folder', () => {
     expect(note(place)).toBe('first');
   });
 
+  it('refuses a whole backup of another kind of app before anything is replaced', async () => {
+    const other = computer('one');
+    await boot(other);
+    const db = database(other);
+    db.exec('CREATE TABLE _smrt_cookbook_host (tenant_id TEXT)');
+    db.close();
+    const folder = join(root, 'drive');
+    const { code } = await enrolFolder(serve(other), folder);
+
+    const place = computer('two');
+    await boot(place);
+    write(place, 'mine');
+    const service = serve(place);
+    await expect(
+      service.prepareRestore(TENANT, {
+        source: 'folder',
+        folder,
+        code,
+        originRetired: true,
+      }),
+    ).rejects.toEqual(refusal('other_kind'));
+    expect((await service.state(TENANT)).restore.prepared).toBeNull();
+    await service.close();
+    await boot(place);
+    expect(note(place)).toBe('mine');
+    expect((await serve(place).state(TENANT)).restore.result).toBeNull();
+  });
+
   it('opens on the old data when a prepared restore cannot be done, and says so', async () => {
     const place = computer('one');
     await boot(place);
     write(place, 'mine');
     writeRestoreRequest(place.stateRoot, {
       v: 1,
+      dataRoot: place.dataRoot,
       attempts: 0,
       snapshotAt: null,
       originRetired: false,
@@ -908,6 +957,7 @@ describe('restore from a folder', () => {
     write(place, 'mine');
     writeRestoreRequest(place.stateRoot, {
       v: 1,
+      dataRoot: place.dataRoot,
       attempts: 3,
       snapshotAt: null,
       originRetired: false,
@@ -1192,6 +1242,7 @@ describe('restore from a folder', () => {
     await before.close();
     writeRestoreRequest(place.stateRoot, {
       v: 1,
+      dataRoot: place.dataRoot,
       attempts: 0,
       snapshotAt: null,
       originRetired: false,
@@ -1230,103 +1281,6 @@ describe('restore from a folder', () => {
 
 // ---------- the vault
 
-const RELAY = 'http://127.0.0.1:9';
-
-interface Harness {
-  relay: {
-    handle(request: Request): Promise<Response>;
-    resetHighWater(
-      accountId: string,
-      sequence: number,
-      options: { removeSnapshotsAbove: boolean },
-    ): Promise<unknown>;
-  };
-  clock: { now: number };
-  close(): Promise<void>;
-}
-interface Device {
-  accountId: string;
-  privateKey: import('node:crypto').KeyObject;
-}
-// The relay's own test harness. Not a typed import: its sources are not checked
-// under this package's settings.
-const HARNESS = new URL(
-  '../../../../vault-relay/src/__tests__/helpers.ts',
-  import.meta.url,
-).href;
-const { createHarness, newDevice, registerDevice } = (await import(
-  /* @vite-ignore */ HARNESS
-)) as {
-  createHarness(options: unknown): Promise<Harness>;
-  newDevice(accountId: string, deviceId: string): Device;
-  registerDevice(relay: Harness, device: Device): Promise<unknown>;
-};
-
-/** The product's side: an account service with the relay behind it. */
-async function vaultProduct() {
-  /** Off: the plan ended, for the relay and for the app. */
-  const plan = { active: true };
-  const relay: Harness = await createHarness({
-    entitlements: {
-      resolver: {
-        explain: async () =>
-          plan.active
-            ? { enabled: true, decidedBy: 'plan_grant' }
-            : { enabled: false, decidedBy: 'default' },
-        findGrantingPlan: async () => ({
-          planKey: 'vault',
-          planId: 'plan-vault',
-          name: 'Vault',
-        }),
-      },
-    },
-    policy: {
-      quota: { maxBytes: 50_000_000, maxSnapshots: 20 },
-      retention: { keepLast: 10, keepWithinMs: 0 },
-      limits: {
-        maxChunkBytes: 8 * 1024 * 1024,
-        uploadTtlMs: 60_000,
-        maxClockSkewMs: 30_000,
-        leaseTtlMs: 30_000,
-      },
-    },
-  });
-  relay.clock.now = Date.now();
-  const published: { records?: VaultAccountRecords } = {};
-  const net = { down: false };
-  const device = async (deviceId: string): Promise<VaultService> => {
-    const { sign } = await import('node:crypto');
-    const made = newDevice('acct-a', deviceId);
-    await registerDevice(relay, made);
-    const host: VaultBackupHost = {
-      signer: async () => ({
-        accountId: made.accountId,
-        deviceId,
-        sign: async (message) =>
-          new Uint8Array(sign(null, message, made.privateKey)),
-      }),
-      readRecords: async () => published.records,
-      publishRecords: async (_account, records) => {
-        published.records = records;
-      },
-      entitlements: {
-        status: async () => ({
-          featureKeys: plan.active ? [FEATURE_BACKUP_VAULT] : [],
-        }),
-      },
-      fetch: (async (input, init) => {
-        if (net.down) throw new TypeError('fetch failed');
-        relay.clock.now = Date.now();
-        return relay.relay.handle(
-          new Request(String(input), init as RequestInit),
-        );
-      }) as typeof fetch,
-    };
-    return { url: RELAY, host };
-  };
-  return { relay, published, net, plan, device };
-}
-
 describe('the vault', () => {
   let product: Awaited<ReturnType<typeof vaultProduct>>;
   beforeEach(async () => {
@@ -1361,7 +1315,7 @@ describe('the vault', () => {
     setFeatureGrantSource({
       getGrants: async () => ({
         planKey: 'p',
-        featureKeys: [FEATURE_BACKUP_VAULT],
+        featureKeys: [BACKUP_VAULT_FEATURE],
       }),
     } as never);
     expect(await vaultGrantedTo(TENANT)).toBe(true);
@@ -1910,6 +1864,96 @@ describe('the vault', () => {
     });
   });
 
+  it('puts back nothing that was revoked since, when a start has to undo a restore the app already ran on', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const { lost, kept } = await whileOpen(one, async (app) => ({
+      lost: await app.issue(),
+      kept: await app.issue(),
+    }));
+    const first = await product.device('dev-1');
+    const service = vaultOf(one, first);
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect((await settled(service)).problem).toBeNull();
+    await service.close();
+
+    // Another computer publishes something newer, so the first has a restore.
+    const two = computer('two');
+    await boot(two);
+    const second = await product.device('dev-2');
+    const other = vaultOf(two, second);
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.close();
+    await boot(two, second);
+    write(two, 'later');
+    const newer = vaultOf(two, second);
+    await newer.run(TENANT);
+    expect((await settled(newer)).problem).toBeNull();
+    await newer.close();
+
+    const again = vaultOf(one, first);
+    await again.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await again.close();
+    const request = await readRestoreRequest(one.stateRoot);
+    if (!request) throw new Error('no restore was prepared');
+    await boot(one, first);
+    expect(note(one)).toBe('later');
+    const { restored } = (await readBackupSettings(one.stateRoot)).saved;
+    expect(restored).toMatchObject({ problem: null });
+    const previous = restored?.previous ?? null;
+    expect(previous).not.toBeNull();
+    // As a start leaves it whose result could not be saved: the data is in
+    // place and the request still says so.
+    const installationId = (root: string) =>
+      inspectDataRootInstallation(join(root, 'secrets')).installationId;
+    writeRestoreRequest(one.stateRoot, {
+      ...request,
+      attempts: 1,
+      installed: {
+        previous,
+        installationId: installationId(one.dataRoot),
+        replacedId: installationId(previous as string),
+      },
+    });
+
+    // The app runs on the restored data, and the owner revokes a token.
+    await whileOpen(one, async (app) => {
+      expect(await app.accepts(lost.token)).toBe(true);
+      await app.revoke(lost.id);
+    });
+    write(one, 'written since');
+    // As the running app does at its first write.
+    await admitVaultWrite({ stateRoot: one.stateRoot });
+
+    // The next start finds local writes the vault does not have, and undoes
+    // the restore.
+    await boot(one, first);
+    expect(await readRestoreRequest(one.stateRoot)).toBeNull();
+    // The old data is back, with the access of now, not of then.
+    expect(note(one)).toBe('mine');
+    await whileOpen(one, async (app) => {
+      expect(await app.accepts(lost.token)).toBe(false);
+      expect(await app.accepts(kept.token)).toBe(true);
+    });
+    // What was written on the restored data is set aside, not deleted.
+    const beside = dirname(one.dataRoot);
+    const setAside = readdirSync(beside)
+      .filter((name) => name.includes('.previous-'))
+      .filter((name) => statSync(join(beside, name)).isDirectory())
+      .map((name) => note({ ...one, dataRoot: join(beside, name) }));
+    expect(setAside).toContain('written since');
+  });
+
   it('a restore from the vault leaves a computer that backs up to a folder writable', async () => {
     const one = computer('one');
     await boot(one);
@@ -2141,6 +2185,7 @@ describe('the vault’s history', () => {
       // As if it had passed the first look: the start judges it again.
       writeRestoreRequest(one.stateRoot, {
         v: 1,
+        dataRoot: one.dataRoot,
         attempts: 0,
         snapshotAt: null,
         originRetired: false,
@@ -2245,6 +2290,341 @@ describe('the request bodies', () => {
     expect((await readBackupSettings(place.stateRoot)).saved).toMatchObject({
       schedule: 'weekly',
       vaultGranted: true,
+    });
+  });
+});
+
+describe('the hosted service', () => {
+  const ORIGIN = 'https://service.example';
+  const issuer = generateKeyPairSync('ed25519');
+  let relay: Harness;
+  /** One-time codes and the account each of them opens. */
+  let codes: Map<string, string>;
+  let features: string[];
+  let records: Map<string, { value: string; revision: number }>;
+  let sent: string[];
+  let down: boolean;
+  /** Runs once, before the next records are published. */
+  let meanwhile: (() => Promise<unknown>) | undefined;
+
+  beforeEach(async () => {
+    relay = await createHarness({
+      entitled: ['acct-a', 'acct-b'],
+      policy: {
+        quota: { maxBytes: 50_000_000, maxSnapshots: 20 },
+        retention: { keepLast: 10, keepWithinMs: 0 },
+        limits: {
+          maxChunkBytes: 8 * 1024 * 1024,
+          uploadTtlMs: 60_000,
+          maxClockSkewMs: 30_000,
+          leaseTtlMs: 30_000,
+        },
+      },
+    });
+    codes = new Map([
+      ['CODE-1', 'acct-a'],
+      ['CODE-2', 'acct-a'],
+      ['CODE-3', 'acct-a'],
+      ['CODE-NEW', 'acct-b'],
+    ]);
+    features = [BACKUP_VAULT_FEATURE];
+    records = new Map();
+    sent = [];
+    down = false;
+    meanwhile = undefined;
+  });
+  afterEach(() => relay.close());
+
+  /** The account service's contract; the relay checks the signatures. */
+  const account = (async (input, init) => {
+    const { pathname } = new URL(String(input));
+    const headers = new Headers(init?.headers);
+    const method = init?.method ?? 'GET';
+    sent.push(`${method} ${pathname}`);
+    if (down) throw new TypeError('fetch failed');
+    const body = init?.body
+      ? JSON.parse(Buffer.from(init.body as Uint8Array).toString('utf8'))
+      : {};
+    if (pathname === '/account/v1/enrol') {
+      const accountId = codes.get(body.code);
+      if (!accountId)
+        return Response.json({ error: 'enrolment_refused' }, { status: 403 });
+      codes.delete(body.code);
+      await registerDevice(relay, { accountId, ...body });
+      return Response.json(
+        {
+          accountId,
+          deviceId: body.deviceId,
+          vaultUrl: ORIGIN,
+          entitlementKeyId: 'key-1',
+        },
+        { status: 201 },
+      );
+    }
+    const accountId = headers.get('x-vault-account') as string;
+    if (pathname === '/account/v1/entitlements')
+      return Response.json(
+        signDeviceEntitlementSnapshot(
+          {
+            accountId,
+            deviceId: headers.get('x-vault-device') as string,
+            featureKeys: features,
+            issuedAt: Date.now(),
+            expiresAt: Date.now() + 86_400_000,
+            keyId: 'key-1',
+          },
+          issuer.privateKey,
+        ),
+      );
+    if (method === 'PUT') {
+      const other = meanwhile;
+      meanwhile = undefined;
+      await other?.();
+    }
+    const held = records.get(accountId);
+    if (method === 'GET')
+      return held
+        ? Response.json({
+            records: JSON.parse(held.value),
+            revision: held.revision,
+          })
+        : Response.json({ error: 'no_records' }, { status: 404 });
+    const value = JSON.stringify(body.records);
+    if (held?.value === value)
+      return Response.json({ revision: held.revision });
+    if (body.baseRevision !== (held?.revision ?? 0))
+      return Response.json({ error: 'records_conflict' }, { status: 409 });
+    records.set(accountId, { value, revision: body.baseRevision + 1 });
+    return Response.json({ revision: body.baseRevision + 1 });
+  }) as typeof fetch;
+
+  /** One computer with the app: the real client, as the host wires it. */
+  async function open(name: string) {
+    const place = computer(name);
+    await boot(place);
+    const client = createServiceAccountClient({
+      origin: ORIGIN,
+      trustedKeys: {
+        'key-1': issuer.publicKey
+          .export({ format: 'pem', type: 'spki' })
+          .toString(),
+      },
+      keyStore: backupKeyStore(place),
+      stateDirectory: place.stateRoot,
+      fetch: account,
+    });
+    const vault: VaultService = {
+      url: RELAY,
+      host: {
+        ...client,
+        fetch: (async (input, init) => {
+          relay.clock.now = Date.now();
+          return relay.relay.handle(
+            new Request(String(input), init as RequestInit),
+          );
+        }) as typeof fetch,
+      },
+    };
+    const reopen = () =>
+      serve(place, {
+        vault,
+        account: () => client,
+        granted: async () =>
+          (await client.status(BACKUP_VAULT_FEATURE)).state === 'connected',
+        writerStatus: async () => recordedVaultWriterStatus(place.stateRoot),
+        leave: async () => leaveVaultAccount({ stateRoot: place.stateRoot }),
+      });
+    return { place, vault, client, service: reopen(), reopen };
+  }
+  const connected = async (name: string, code: string) => {
+    const one = await open(name);
+    await one.service.connect(TENANT, code);
+    await one.service.update(TENANT, { target: 'vault' });
+    return one;
+  };
+
+  it('sends nothing until a code is entered, and says what the service answered', async () => {
+    const { service } = await open('one');
+    expect(await service.state(TENANT)).toMatchObject({
+      account: { state: 'not_connected', pending: false },
+      vaultOffered: false,
+      restore: { vault: null },
+    });
+    await service.tick();
+    expect(sent).toEqual([]);
+
+    await expect(service.connect(TENANT, 'CODE-X')).rejects.toEqual(
+      refusal('connect_code'),
+    );
+    down = true;
+    await expect(service.connect(TENANT, 'CODE-1')).rejects.toEqual(
+      refusal('service_unreachable'),
+    );
+    expect((await service.state(TENANT)).account).toEqual({
+      state: 'not_connected',
+      pending: true,
+    });
+    down = false;
+    features = [];
+    // Finished without the code; the plan has no backup yet.
+    expect(await service.connect(TENANT)).toMatchObject({
+      account: { state: 'not_included', pending: false },
+      vaultOffered: false,
+      // Restores outlive the plan.
+      restore: { vault: { needsCode: true } },
+    });
+    features = [BACKUP_VAULT_FEATURE];
+    expect(await service.connect(TENANT)).toMatchObject({
+      account: { state: 'connected' },
+      vaultOffered: true,
+    });
+    sent = [];
+    expect(await service.disconnect(TENANT)).toMatchObject({
+      account: { state: 'not_connected' },
+      vaultOffered: false,
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('says when the service may still hold this computer, until another code', async () => {
+    const { service, client } = await connected('one', 'CODE-1');
+    const changed = vi.fn();
+    const undo = onServiceAccountChange(changed);
+    const { disconnect } = client;
+    vi.spyOn(client, 'disconnect').mockImplementation(async () => {
+      await disconnect();
+      return { desktop: 'unconfirmed' };
+    });
+    expect((await service.disconnect(TENANT)).account).toEqual({
+      state: 'not_connected',
+      pending: false,
+      mayBeHeld: true,
+    });
+    expect((await service.connect(TENANT, 'CODE-2')).account).toEqual({
+      state: 'connected',
+      pending: false,
+    });
+    expect(changed.mock.calls).toEqual([[TENANT], [TENANT]]);
+    undo();
+  });
+
+  it('lets two computers join at once', async () => {
+    const first = await connected('one', 'CODE-1');
+    const { code } = await first.service.createCode(TENANT);
+    await first.service.confirmCode(TENANT, code);
+    await settled(first.service);
+    const second = await connected('two', 'CODE-2');
+    const third = await connected('three', 'CODE-3');
+
+    meanwhile = () => second.service.confirmCode(TENANT, code);
+    expect(await third.service.confirmCode(TENANT, code)).toMatchObject({
+      code: 'kept',
+    });
+    expect((await second.service.state(TENANT)).code).toBe('kept');
+    // Everybody is in the account, and the last to join can restore.
+    const { value } = records.get('acct-a') as { value: string };
+    expect(JSON.parse(value).head.devices).toHaveLength(3);
+    expect(
+      (
+        await third.service.prepareRestore(TENANT, {
+          source: 'vault',
+          originRetired: true,
+        })
+      ).restore.prepared,
+    ).not.toBeNull();
+  });
+
+  it('gives the computer that sets the vault up second a way in', async () => {
+    const first = await connected('one', 'CODE-1');
+    const second = await connected('two', 'CODE-2');
+    const { code } = await first.service.createCode(TENANT);
+    const { code: lost } = await second.service.createCode(TENANT);
+    meanwhile = () => first.service.confirmCode(TENANT, code);
+    await expect(second.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('joined_elsewhere'),
+    );
+    await settled(first.service);
+    expect((await second.service.state(TENANT)).code).toBe('enter');
+    await expect(second.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('code_wrong'),
+    );
+    expect(await second.service.confirmCode(TENANT, code)).toMatchObject({
+      code: 'kept',
+    });
+  });
+
+  it('starts over with a new account after the recovery code was lost', async () => {
+    const { service, place } = await connected('one', 'CODE-1');
+    write(place, 'mine');
+    const { code: lost } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, lost);
+    expect(await settled(service)).toMatchObject({ problem: null });
+    const other = await connected('two', 'CODE-2');
+    await other.service.prepareRestore(TENANT, {
+      source: 'vault',
+      code: lost,
+      originRetired: true,
+    });
+    await other.service.close();
+    await boot(other.place, other.vault);
+    other.service = other.reopen();
+
+    process.env.SMRT_DATA_DIR = place.dataRoot;
+    // Long in use: a new account takes no such high first number.
+    await changeBackupSettings(place.stateRoot, ({ sequences }) => ({
+      sequences: { ...sequences, vault: '5000' },
+    }));
+    await service.disconnect(TENANT);
+    expect(await service.connect(TENANT, 'CODE-NEW')).toMatchObject({
+      target: 'vault',
+      code: 'create',
+      last: null,
+      vault: { chain: 'unfollowed', writable: true },
+    });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    expect(await settled(service)).toMatchObject({
+      problem: null,
+      code: 'kept',
+      last: { target: 'vault' },
+      vault: { chain: 'followed' },
+    });
+
+    // The other computer of the lost account comes along, data and all.
+    await other.service.disconnect(TENANT);
+    codes.set('CODE-NEW-2', 'acct-b');
+    expect(await other.service.connect(TENANT, 'CODE-NEW-2')).toMatchObject({
+      code: 'enter',
+    });
+    await expect(other.service.confirmCode(TENANT, lost)).rejects.toEqual(
+      refusal('code_wrong'),
+    );
+    await other.service.confirmCode(TENANT, code);
+    expect(await settled(other.service)).toMatchObject({
+      code: 'kept',
+      vault: { writable: false, action: 'restore-first' },
+    });
+    await other.service.prepareRestore(TENANT, {
+      source: 'vault',
+      originRetired: true,
+    });
+    await other.service.close();
+    await boot(other.place, other.vault);
+    expect(note(other.place)).toBe('mine');
+  });
+
+  it('goes on with the same account after it was disconnected', async () => {
+    const { service } = await connected('one', 'CODE-1');
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    await settled(service);
+    await service.disconnect(TENANT);
+    await service.connect(TENANT, 'CODE-2');
+    await service.run(TENANT);
+    expect(await settled(service)).toMatchObject({
+      code: 'kept',
+      problem: null,
+      vault: { writable: true },
     });
   });
 });

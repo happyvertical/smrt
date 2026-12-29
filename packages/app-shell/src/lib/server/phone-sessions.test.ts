@@ -171,7 +171,7 @@ describe('the session of a paired phone', () => {
     const resolve = vi.fn(async () => new Response('page'));
     const ask = (authMethod: string | null) =>
       refusePhoneSessionCookie({
-        event: { locals: { authMethod } } as never,
+        event: { locals: { authMethod }, platform: undefined } as never,
         resolve,
       });
     expect((await ask('mobile')).status).toBe(401);

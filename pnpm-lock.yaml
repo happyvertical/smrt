@@ -3944,15 +3944,28 @@ importers:
 
   packages/smrt-android-host:
     dependencies:
+      '@happyvertical/smrt-access-relay':
+        specifier: workspace:*
+        version: link:../access-relay
       '@happyvertical/smrt-app-cli':
         specifier: workspace:*
         version: link:../app-cli
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
       '@happyvertical/smrt-desktop':
         specifier: workspace:*
         version: link:../smrt-desktop
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+    devDependencies:
+      '@peculiar/x509':
+        specifier: 2.2.0
+        version: 2.2.0
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
 
   packages/smrt-app-mcp:
     dependencies:

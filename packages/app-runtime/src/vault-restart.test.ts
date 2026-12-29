@@ -26,6 +26,7 @@ import {
   vaultSyncFor,
   writeVaultSyncRecord,
 } from './vault-sync-state.js';
+import { readVaultWriterRecord } from './vault-write-gate.js';
 
 const OLD = 'vault-account-a';
 const NEW = 'vault-account-b';
@@ -252,6 +253,41 @@ describe('switchVaultAccount', () => {
         role: 'follower',
       }),
     ).rejects.toMatchObject({ code: 'restart_not_recorded' });
+  });
+
+  it('threat: joining another account takes its recovery secret, and its snapshots come first', async () => {
+    follow(OLD);
+    const lifecycle = createVaultKeyLifecycle({ store: memoryStore() });
+    await lifecycle.initializeAccount({
+      accountId: NEW,
+      deviceId: 'laptop',
+      recoverySecret: 'a replacement credential',
+    });
+    const join = (extra: object) =>
+      switchVaultAccount({
+        stateRoot,
+        lifecycle,
+        from: OLD,
+        to: NEW,
+        lease: { status: async () => relay(4, 4) },
+        role: 'joined',
+        ...extra,
+      });
+    for (const recoverySecret of [undefined, 'another credential'])
+      await expect(join({ recoverySecret })).rejects.toMatchObject({
+        code: 'restart_not_recorded',
+      });
+    expect(readVaultSyncRecord(stateRoot)?.accountId).toBe(OLD);
+    expect(
+      await join({ recoverySecret: 'a replacement credential' }),
+    ).toMatchObject({
+      accountId: NEW,
+      baseSequence: 0,
+      localWritesPending: true,
+    });
+    expect(readVaultWriterRecord(stateRoot)).toMatchObject({
+      state: 'must-restore',
+    });
   });
 
   async function enrolledFollower() {

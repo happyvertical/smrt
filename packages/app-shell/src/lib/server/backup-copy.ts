@@ -5,13 +5,16 @@
 // that owns it (`VACUUM INTO`, one committed state), never read as a file, and
 // every other file is copied while the app's change queue waits. A second
 // SQLite library never touches a live database file.
-import { constants } from 'node:fs';
-import { chmod, copyFile, mkdir, readdir, rm } from 'node:fs/promises';
+import { chmod, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   leaveOutIssuedAccess,
   PHONE_ACCESS_STATE_PATHS,
 } from '@happyvertical/smrt-app-runtime';
+import {
+  copyTree,
+  APPLICATION_DATABASE as SHELL_DATABASE,
+} from '@happyvertical/smrt-cli/local-services';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   prepareSqliteDirectory,
@@ -19,50 +22,11 @@ import {
 } from '../../engine/db/sqlite-storage.ts';
 import { DRAFT_DIRNAME, getDraftSlot, getHost, getShellDb } from './host.ts';
 
-/** The app-runtime's database file and the engine's, under the data root. */
-export const SHELL_DATABASE = 'application.sqlite';
+/** The engine's database file, under the live app's directory. */
 const APP_DATABASE = 'app.db';
 /** The live app's directory under the data root (host.ts). */
 export const USER_APP_DIRNAME = 'user-app';
 const SIDECARS = ['', '-wal', '-shm', '-journal'];
-
-const gone = (error: unknown) =>
-  (error as { code?: unknown } | null)?.code === 'ENOENT';
-
-/**
- * Copy `root` to the new directory `destination`, except the paths in `skip`.
- * Links and special files are left out: a snapshot refuses them. A file that
- * disappears meanwhile was temporary.
- */
-export async function copyTree(
-  root: string,
-  destination: string,
-  skip: ReadonlySet<string>,
-  below = '',
-): Promise<void> {
-  await mkdir(join(destination, below), { recursive: true, mode: 0o700 });
-  const entries = await readdir(join(root, below), {
-    withFileTypes: true,
-  }).catch((error) => {
-    if (gone(error)) return [];
-    throw error;
-  });
-  for (const entry of entries) {
-    const path = below ? `${below}/${entry.name}` : entry.name;
-    if (skip.has(path)) continue;
-    if (entry.isDirectory()) await copyTree(root, destination, skip, path);
-    else if (entry.isFile()) {
-      const to = join(destination, path);
-      try {
-        // A clone where the file system has them: no space, no time.
-        await copyFile(join(root, path), to, constants.COPYFILE_FICLONE);
-        await chmod(to, 0o600);
-      } catch (error) {
-        if (!gone(error)) throw error;
-      }
-    }
-  }
-}
 
 async function copyShellDatabase(
   db: DatabaseInterface,

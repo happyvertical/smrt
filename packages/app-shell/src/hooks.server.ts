@@ -37,7 +37,10 @@ import {
   keepOwnerHandoffFresh,
 } from '#lib/server/owner-handoff.js';
 import { servePhones, stopPhoneAccess } from '#lib/server/phone-access.js';
-import { refusePhoneSessionCookie } from '#lib/server/phone-sessions.js';
+import {
+  refusePhoneSessionCookie,
+  withPhoneSession,
+} from '#lib/server/phone-sessions.js';
 import { installRequestCapGate } from '#lib/server/request-cap.js';
 import { createDrain } from '#lib/server/shutdown.js';
 import { runtime } from '#lib/server/smrt.js';
@@ -158,7 +161,7 @@ export const init = async () => {
   });
 };
 export const handle = sequence(
-  runtime.handle,
+  withPhoneSession(runtime.handle, () => runtime.sessionCookie.name),
   refusePhoneSessionCookie,
   storageMeteringHandle,
   appsRestHandle,

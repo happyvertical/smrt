@@ -1,6 +1,6 @@
 import { createSessionLayoutLoad } from '@happyvertical/smrt-app-runtime/sveltekit';
 import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import {
   asSettingsOwner,
   assistantSettings,
@@ -12,6 +12,7 @@ import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
 import { productManual } from '#lib/server/manual.js';
 import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
+import { phonePagesFor } from '#lib/server/phone-access.js';
 import { staffDescription } from '#lib/server/staff-access.js';
 import {
   accentCss as productAccentCss,
@@ -95,6 +96,8 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
   const result = liveResult;
   const liveDescription = liveResult.ok ? liveResult.description : null;
   const description = result.ok ? result.description : null;
+  // A paired phone arrives from this computer's own loopback address.
+  const onPhone = (await phonePagesFor(event)) !== null;
   // The ONE source of the waiting count: the header pill, /changes and
   // History all read it from here.
   const changes = description ? await loadChanges(event.fetch) : null;
@@ -124,14 +127,23 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
         templatePending,
         waitingChanges: (changes?.count ?? 0) > 0,
       })
-    )
+    ) {
+      // First setup is done on the computer, never on a paired phone. An
+      // address that is not there stays a 404.
+      if (onPhone && event.route.id)
+        error(
+          503,
+          event.locals.i18n?.messages['ui.phone_pages.setup'] ?? 'Not set up',
+        );
       // The embed flag survives the redirect (the iframe header does anyway).
-      redirect(
-        303,
-        event.url.searchParams.get('embed') === 'plugin'
-          ? '/welcome?embed=plugin'
-          : '/welcome',
-      );
+      if (!onPhone)
+        redirect(
+          303,
+          event.url.searchParams.get('embed') === 'plugin'
+            ? '/welcome?embed=plugin'
+            : '/welcome',
+        );
+    }
   }
   // Caps and limits that refused someone's request (#5198): the owner is told
   // even when the refused caller was not them. Never for a plugin view.
@@ -145,6 +157,7 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
     session,
     desktopSupportMenu:
       !embedded &&
+      !onPhone &&
       caller?.kind === 'owner' &&
       description !== null &&
       desktopSupportMenuOptions() !== undefined &&
@@ -157,6 +170,7 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
       caller?.kind === 'owner' &&
       session.user?.id &&
       !embedded &&
+      !onPhone &&
       !isDesktopWrapper() &&
       ['localhost', '127.0.0.1', '[::1]'].includes(event.url.hostname) &&
       (await shellProfile()) === 'local'
@@ -208,8 +222,11 @@ export const load: LayoutServerLoad = async (event) => {
         )
       : null;
   const appearance = resolveAppearance(saved);
+  // What a paired phone may open; null on this computer.
+  const phonePages = await phonePagesFor(event);
   return {
     ...(await loadShell(event)),
+    phonePages,
     i18n,
     direction,
     productName,

@@ -4,6 +4,7 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rm,
   symlink,
   writeFile,
@@ -11,8 +12,13 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  DATA_ROOT_SWAP_JOURNAL,
+  dataRootSiblingPath,
   defaultLocalVaultKeyDirectory,
   initializeLocalApplicationRuntime,
+  prepareApplicationStateRoot,
+  RESTORE_REQUEST_FILENAME,
+  resolveLocalRuntimePaths,
 } from '@happyvertical/smrt-app-runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectDesktopProfile } from './index.js';
@@ -362,4 +368,118 @@ describe('desktop profile selection', () => {
       expect(await choose()).toMatchObject({ profile: 'legacy' });
     });
   });
+});
+
+// The whole path, with a real restore and real cut-offs, is in smrt-cli's
+// `restore-start.test.ts`. This is what the selector lets through.
+describe('a data root in the middle of its own restore', () => {
+  const location = () => ({
+    appId,
+    sourceRoot,
+    dataDirectory: newDataDirectory,
+  });
+  const live = () => resolveLocalRuntimePaths(location()).root;
+  const reason = () =>
+    choose().then(
+      () => 'accepted',
+      (error: { code: string }) => error.code,
+    );
+  let stateRoot: string;
+  let previous: string;
+
+  /** This location's own data, chosen and used. */
+  beforeEach(async () => {
+    await choose();
+    await initialize(newDataDirectory);
+    stateRoot = prepareApplicationStateRoot(location());
+    previous = dataRootSiblingPath(live(), 'previous');
+  });
+
+  const record = (name: string, value: unknown, mode = 0o600) =>
+    writeFile(
+      join(stateRoot, name),
+      typeof value === 'string' ? value : JSON.stringify(value),
+      { mode },
+    );
+  const journal = (dataRoot: string, phase = 'prepared') => ({
+    schemaVersion: 1,
+    phase,
+    live: dataRoot,
+    candidate: dataRootSiblingPath(dataRoot, 'restore'),
+    previous,
+    keepPrevious: true,
+  });
+  const request = (dataRoot: string, change = {}) => ({
+    v: 1,
+    dataRoot,
+    attempts: 1,
+    installed: { previous, installationId: 'a', replacedId: 'b' },
+    ...change,
+  });
+
+  /** Another installation's folder in this place; its access lists move along. */
+  async function replaced() {
+    const elsewhere = join(scratch, 'elsewhere', newDirectoryName);
+    await mkdir(join(scratch, 'elsewhere'));
+    await initialize(elsewhere);
+    await rename(newDataDirectory, previous);
+    await rename(elsewhere, newDataDirectory);
+  }
+
+  it('starts the host between the renames only with a journal and the old root', async () => {
+    await rename(newDataDirectory, previous);
+    expect(await reason()).toBe('orphaned-key-material');
+    // A request alone does not explain a missing root.
+    await record(RESTORE_REQUEST_FILENAME, request(live()));
+    expect(await reason()).toBe('orphaned-key-material');
+    await record(DATA_ROOT_SWAP_JOURNAL, '{');
+    expect(await reason()).toBe('orphaned-key-material');
+    await record(DATA_ROOT_SWAP_JOURNAL, journal(join(product, 'other')));
+    expect(await reason()).toBe('orphaned-key-material');
+    await record(DATA_ROOT_SWAP_JOURNAL, journal(live()));
+    expect(await choose()).toEqual({
+      profile: 'new',
+      dataDirectory: newDataDirectory,
+    });
+    await rm(previous, { recursive: true });
+    expect(await reason()).toBe('orphaned-key-material');
+  });
+
+  it('starts the host on replaced data only with a record that names it', async () => {
+    await replaced();
+    expect(await reason()).toBe('custody-not-recoverable');
+    for (const value of [
+      '{',
+      'null',
+      '[]',
+      request(join(product, 'other')),
+      // Prepared, but nothing was put in place yet.
+      request(live(), { attempts: 0 }),
+      request(live(), { installed: undefined }),
+      request(live(), { installed: { previous: join(scratch, 'elsewhere') } }),
+      request(live(), { v: 2 }),
+    ]) {
+      await record(RESTORE_REQUEST_FILENAME, value);
+      expect(await reason(), JSON.stringify(value)).toBe(
+        'custody-not-recoverable',
+      );
+    }
+    await record(RESTORE_REQUEST_FILENAME, request(live()));
+    expect(await reason()).toBe('accepted');
+    await rm(join(stateRoot, RESTORE_REQUEST_FILENAME));
+
+    await record(DATA_ROOT_SWAP_JOURNAL, journal(join(product, 'other')));
+    expect(await reason()).toBe('custody-not-recoverable');
+    await record(DATA_ROOT_SWAP_JOURNAL, journal(live(), 'swapped'));
+    expect(await reason()).toBe('accepted');
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'does not go by a record others can write',
+    async () => {
+      await replaced();
+      await record(RESTORE_REQUEST_FILENAME, request(live()), 0o644);
+      expect(await reason()).toBe('custody-not-recoverable');
+    },
+  );
 });

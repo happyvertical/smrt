@@ -165,6 +165,7 @@ function layoutPolicyBody(raw: string): string | null {
             'accentCss',
             'accent',
             'appearance',
+            'phonePages',
           ].includes(node.name.text)
         ),
     )
@@ -1076,14 +1077,20 @@ describe('approval gate invariants', () => {
       expect(handlers.length, f).toBeGreaterThan(0);
       expect(delegates.length, f).toBe(handlers.length);
     }
-    const sessions =
-      files.find(([f]) => f === 'lib/server/phone-sessions.ts')?.[1] ?? '';
+    // The route itself is in smrt-cli's local services.
+    const sessions = readFileSync(
+      new URL(
+        '../../../../cli/src/local-services/phone-sessions.ts',
+        import.meta.url,
+      ),
+      'utf8',
+    );
     expect(sessions).toMatch(
-      /if \(!pairedDeviceOf\(req\)\) return json\([^)]*404\)/,
+      /if \(!\(await isPhoneRequest\(event\)\)\)\s*return serviceJson\([^)]*404\)/,
     );
     // and its session is refused as a cookie before any route runs
     expect(files.find(([f]) => f === 'hooks.server.ts')?.[1]).toMatch(
-      /sequence\(\s*runtime\.handle,\s*refusePhoneSessionCookie,/,
+      /sequence\(\s*withPhoneSession\(runtime\.handle, \(\) => runtime\.sessionCookie\.name\),\s*refusePhoneSessionCookie,/,
     );
   });
 

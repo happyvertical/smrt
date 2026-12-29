@@ -2,8 +2,11 @@
 // and what each control sends.
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  qrModules,
+  qrPath,
+} from '../../../../../smrt-svelte/src/components/settings/qr.ts';
 import type { PhoneAccessState } from '../../../lib/server/phone-access.ts';
-import { qrModules, qrPath } from '../../../lib/ui/qr.ts';
 import SettingsPage from '../+page.svelte';
 import PhoneAccessPage from './+page.svelte';
 

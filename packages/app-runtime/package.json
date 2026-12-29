@@ -38,6 +38,10 @@
       "types": "./dist/device-entitlements.d.ts",
       "import": "./dist/device-entitlements.js"
     },
+    "./service-account": {
+      "types": "./dist/service-account.d.ts",
+      "import": "./dist/service-account.js"
+    },
     "./vault-device-transfer": {
       "types": "./dist/vault-device-transfer.d.ts",
       "import": "./dist/vault-device-transfer.js"

@@ -59,7 +59,8 @@ export interface SwitchVaultAccountOptions {
   /** Private state root holding `vault-sync.json`. */
   stateRoot: string;
   /** This device's key lifecycle: restarted, or enrolled after `leaveAccount`. */
-  lifecycle: Pick<VaultKeyLifecycle, 'status' | 'previousAccount'>;
+  lifecycle: Pick<VaultKeyLifecycle, 'status' | 'previousAccount'> &
+    Partial<Pick<VaultKeyLifecycle, 'checkRecoverySecret'>>;
   /** The account the location follows now, the one being replaced. */
   from: string;
   /** The restarted account. */
@@ -82,8 +83,17 @@ export interface SwitchVaultAccountOptions {
    * account must report itself replaced (`fromLease`). Pending local writes
    * carry over, so restore-latest still asks for `--discard-local`; the next
    * step is restore-latest, never a backup over the new account.
+   * `joined`: the owner connected this device to another account, for example
+   * because the old recovery secret is lost. That account keeps its keys in a
+   * lifecycle of its own, so there is no parked one to check; instead
+   * `recoverySecret` must open the new account. Snapshots that the new account
+   * already holds must be restored first, unless `backsUp` is false.
    */
-  role?: 'restarted' | 'follower';
+  role?: 'restarted' | 'follower' | 'joined';
+  /** For `joined`: the new account's recovery secret, as the owner typed it. */
+  recoverySecret?: string;
+  /** For `joined`: false when this device only restores from the account. */
+  backsUp?: boolean;
   /** The caller's `operation.lock` instance (the caller holds that lock). */
   operationInstance?: string;
 }
@@ -114,6 +124,33 @@ export async function switchVaultAccount(
     }
     if (current !== null && current.accountId !== from) {
       throw new VaultAccountSwitchError('not_following_from');
+    }
+    if (options.role === 'joined') {
+      const status = await options.lifecycle.status();
+      const proof =
+        status?.accountId === to
+          ? await options.lifecycle.checkRecoverySecret?.(
+              options.recoverySecret ?? '',
+            )
+          : undefined;
+      if (!proof?.authority || proof.currentKey === false) {
+        throw new VaultAccountSwitchError('restart_not_recorded');
+      }
+      const relay = await options.lease.status();
+      // Recorded first, as for a follower below.
+      if (
+        options.backsUp !== false &&
+        (relay.headSequence !== 0 || relay.latestCommittedSequence !== 0)
+      ) {
+        requireVaultRestore(stateRoot, to);
+      }
+      return writeVaultSyncRecord(stateRoot, {
+        accountId: to,
+        baseSequence: 0,
+        highestSeenSequence: 0,
+        localWritesPending: true,
+        lineage: [],
+      });
     }
     const [status, previous] = await Promise.all([
       options.lifecycle.status(),

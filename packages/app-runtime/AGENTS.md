@@ -177,6 +177,22 @@
   must not import `smrt-features`: its dev tooling depends on `smrt-cli`, which
   depends on this package (a cycle). The transport for `refresh()` is injected.
 
+## Service account client (`./service-account`, #6445)
+
+- Product-neutral client of a hosted account: enrolment, device signer, account
+  records, entitlement refresh, desktop registration. Wiring and semantics:
+  [README](README.md#service-account-client). Never name a service or product in
+  it; origin and trusted keys are product configuration.
+- No connection and no timer while nobody is enrolled (tested). No failure
+  disconnects, and a damaged key item is an error, never "not enrolled".
+- `disconnect` tries once to release the registered desktop, bounded, before the
+  key goes; its outcome is reported and never blocks.
+- `publishRecords` replaces only records whose signed head the new one contains;
+  do not add an override. Only `404 no_records` means a new account.
+- `service-account-protocol.ts` restates the `smrt-vault-relay-v1` signature
+  (importing `smrt-vault-relay` would be a cycle); the tests verify it with that
+  package's source. Errors carry a code and fixed text only.
+
 ## Deployed profiles
 
 - `initializeDeployedApplicationRuntime()` composes only `self-hosted` and
@@ -302,7 +318,9 @@
   root; the writer lease record is unchanged. So do `vault-sync.json` and,
   only during a restore, `data-root-swap.json`: while that journal exists
   `acquireWriterLease` refuses every writer except `dataRootSwapRecovery`
-  (#4805; README "Vault primary writer and restore-latest"). `vault-writer.json`
+  (#4805; README "Vault primary writer and restore-latest").
+  `restore-request.json` is smrt-cli's prepared restore; `interruptedRestoreOf`
+  reads its `dataRoot`, `attempts` and `installed`. `vault-writer.json`
   records the running app's writer lease for the write gate (#4810); it is
   deleted when the owner stops using the vault (`leaveVaultAccount`).
 - A vault restart is orchestrated by `restartVault` in

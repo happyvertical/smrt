@@ -712,6 +712,27 @@ export function inspectLocationCustodyRecord(
   return record.status;
 }
 
+/**
+ * Whether a restore candidate left custody no later than this location took
+ * it: its record is this location's own or an older one. False when another
+ * location has taken the installation since, which may still be in use there;
+ * only a person can say otherwise. Read-only.
+ */
+export function isLocationsOwnInstallation(
+  secretsDirectory: string,
+  stateRoot: string,
+): boolean {
+  const data = readRecord(join(secretsDirectory, INSTALLATION_CUSTODY_FILE));
+  const state = readRecord(join(stateRoot, INSTALLATION_CUSTODY_FILE));
+  // Older than custody records, so from before any move.
+  if (data === null) return true;
+  if (data === 'invalid' || state === null || state === 'invalid') return false;
+  return (
+    data.installationId === state.installationId &&
+    (data.activationId === state.activationId || data.epoch < state.epoch)
+  );
+}
+
 /** Report the custody status of an initialized local installation. Read-only. */
 export async function inspectInstallationCustody(
   options: InstallationCustodyOptions,

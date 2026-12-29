@@ -76,10 +76,12 @@ export class FileBackupTarget implements BackupTarget {
         );
       }
       // Retention deletes by name, so nobody else may add or remove entries.
+      // Windows reports every mode as 0666 and has no owner id: who may write
+      // there is in the folder's access list, which Node cannot read.
       const owner = process.getuid?.();
       if (
         (owner !== undefined && info.uid !== owner) ||
-        (info.mode & 0o022) !== 0
+        (process.platform !== 'win32' && (info.mode & 0o022) !== 0)
       ) {
         throw new BackupTargetError(
           'invalid_config',

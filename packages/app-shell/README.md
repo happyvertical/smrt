@@ -394,7 +394,11 @@ phone, token or session is kept: the owner signs in again.
   `restore.vault` is then not null, and `needsCode` says whether the recovery
   code must be typed.
 
-The product's server code installs the account host before the shell starts. It
+A product with a hosted service names it in `smrt-desktop.json`
+(`serviceAccount`, see the smrt-desktop README) and installs nothing: the page
+then has a **Backup service** part, where the owner connects this computer with a
+one-time code, and nothing is sent before that. A product without that field may
+bring its own account host: its server code installs it before the shell starts. It
 signs relay requests as this device and keeps the account's public records (they
 open nothing without the recovery code):
 
@@ -421,14 +425,14 @@ Saved API keys are sealed with a key outside the data root: after a restore on
 another computer, enter them again.
 
 `problem.code` and the refusal codes are `BackupRefusalCode` in
-`src/lib/server/backup.ts`. MCP tools with the same effect: `app_getbackup`,
+`@happyvertical/smrt-types`. MCP tools with the same effect: `app_getbackup`,
 `app_setbackup`, `app_runbackup`, `app_findbackups`, `app_restorebackup` and
 `app_cancelrestore`. `app_restorebackup` only asks: it answers
 `pending_approval`, and the restore is prepared when the owner approves it under
 **Approvals** (on a computer that is read-only because it must restore first,
 restore in Settings). A bearer client needs the `backup.customize` permission; the
-assistant has none of them. No tool creates, shows, confirms or takes a recovery
-code: it opens every backup, and tool arguments and results are kept in
+assistant has none of them. No tool connects to the backup service, or creates,
+shows, confirms or takes a recovery code: it opens every backup, and tool arguments and results are kept in
 transcripts and sent to a model provider.
 
 ### Phone access
@@ -442,9 +446,16 @@ sidecar needs no code for it. A phone is paired by scanning the code on the page
 and stays paired until it is revoked there. A failure is a line on the page with
 **Try again**; it never stops the app from opening.
 
-A paired phone reaches paths under `/api/mobile/` and nothing else: every other
-path is a 404 before any handler runs. The shell serves the session of the
-mobile contract there (smrt-users `createMobileAuthHandlers`), and answers it to
+A paired phone opens the pages in `PHONE_PAGES` (`src/lib/server/phone-access.ts`):
+home, lists and records, attention, approvals, changes, history, reports, Help
+and what they call. Every other path is a 404 before any handler runs: setup,
+settings, AI accounts, backup, phone access, import, MCP. A link to one says to
+use the computer. Before the first setup is done the phone gets a 503 that says
+where to finish it. A restore is never approved from a phone. Pages on a phone
+load no images from other sites.
+
+Under `/api/mobile/` the shell serves the session of the
+mobile contract (smrt-users `createMobileAuthHandlers`), and answers it to
 a paired phone only, 404 to anyone else:
 
 | Route | Answer |
@@ -463,8 +474,9 @@ again.
 
 Its session does not expire, ends when the phone is revoked, and is never sent
 to the phone. It opens nothing without the phone listener: taken from this
-computer, it is a 401 as a cookie and as a bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
-sign-in. The records and pages of the app are not served to a phone yet.
+computer, it is a 401 as a cookie and as a bearer token. With the relay on, this
+computer is registered with the product's hosted service before a pairing ticket
+is made. There is no `/api/mobile/auth/*`: scanning the code is the sign-in.
 
 | Setting | Meaning |
 |---|---|

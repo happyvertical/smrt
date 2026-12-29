@@ -1479,4 +1479,250 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.shell_icon.archive': 'archivo',
   'ui.shell_icon.settings': 'configuración',
   'ui.manifest_nav.resources': 'Recursos',
+  'ui.backup.where_title': 'Dónde y cuándo',
+  'ui.backup.target': 'Guardar en',
+  'ui.backup.target_none': 'Ningún lugar',
+  'ui.backup.target_folder': 'Una carpeta',
+  'ui.backup.target_vault': 'Bóveda',
+  'ui.backup.folder': 'Carpeta',
+  'ui.backup.folder_help':
+    'La ruta completa de una carpeta en otra unidad, o de una que un programa de sincronización como Google Drive guarda en la nube. Las copias se cifran antes de escribirse.',
+  'ui.backup.schedule': 'Frecuencia',
+  'ui.backup.schedule_daily': 'Cada día',
+  'ui.backup.schedule_weekly': 'Cada semana',
+  'ui.backup.schedule_off': 'Solo cuando lo pida',
+  'ui.backup.save': 'Guardar',
+  'ui.backup.saved': 'Guardado.',
+  'ui.backup.code_title': 'Código de recuperación',
+  'ui.backup.code_why':
+    'El código de recuperación abre tus copias en otro equipo. Sin él nadie puede abrirlas allí, y no se puede volver a mostrar. Guárdalo en papel o en un gestor de contraseñas, no en este equipo.',
+  'ui.backup.code_create': 'Crear un código de recuperación',
+  'ui.backup.code_new': 'Crear otro código',
+  'ui.backup.code_shown':
+    'Tu código de recuperación. Solo se muestra esta vez:',
+  'ui.backup.code_type': 'Escribe el código para confirmar que lo has guardado',
+  'ui.backup.code_enter_why':
+    'Esta bóveda ya tiene copias. Introduce su código de recuperación para usarlas en este equipo.',
+  'ui.backup.code_enter': 'Código de recuperación',
+  'ui.backup.code_confirm': 'Confirmar',
+  'ui.backup.code_kept': 'El código de recuperación está confirmado.',
+  'ui.backup.status_title': 'Estado',
+  'ui.backup.last': 'Última copia',
+  'ui.backup.last_value': '{when}, {size} en total',
+  'ui.backup.never': 'Nunca',
+  'ui.backup.next': 'Próxima copia',
+  'ui.backup.next_none': 'Sin programar',
+  'ui.backup.next_soon': 'En breve',
+  'ui.backup.running': 'Haciendo la copia…',
+  'ui.backup.run': 'Hacer una copia ahora',
+  'ui.backup.failed_at': 'La última copia no se hizo ({when}).',
+  'ui.backup.retries': 'Se vuelve a intentar automáticamente.',
+  'ui.backup.chain_unfollowed':
+    'Todavía no se ha guardado nada en la bóveda desde este equipo.',
+  'ui.backup.chain_unreadable':
+    'No se pudo leer el registro de este equipo sobre el historial de la bóveda. Restaura desde la bóveda para repararlo.',
+  'ui.backup.fingerprint': 'Huella de la última copia',
+  'ui.backup.fingerprint_help':
+    'Otro dispositivo que muestre la misma huella tiene el mismo historial.',
+  'ui.backup.pending': 'Hay cambios que aún no están en la bóveda.',
+  'ui.backup.read_only':
+    'Otro dispositivo tiene datos más recientes en la bóveda, así que los cambios hechos en este equipo no se pueden guardar en ella.',
+  'ui.backup.action_restore':
+    'Restaura la última copia más abajo para seguir aquí.',
+  'ui.backup.action_leave':
+    'Para dejar de usar la bóveda en este equipo, elige otro lugar, o ninguno, en «Dónde y cuándo» y guarda. Tus datos se quedan como están.',
+  'ui.backup.issue_lapsed':
+    'El plan ya no incluye la bóveda. La aplicación funciona como siempre y los cambios se quedan en este equipo. Renueva el plan o elige una carpeta.',
+  'ui.backup.issue_unavailable':
+    'Ahora no se puede acceder a la bóveda. La aplicación funciona como siempre y hará la copia cuando responda. Revisa la conexión a internet si persiste.',
+  'ui.backup.issue_position':
+    'No se pudo leer la posición de este equipo en el historial de la bóveda. Restaura desde la bóveda para repararla.',
+  'ui.backup.restore_title': 'Restaurar',
+  'ui.backup.restore_help':
+    'Sustituye todo lo que hay en la aplicación de este equipo por una copia. Lo sustituido se conserva al lado.',
+  'ui.backup.restore_from': 'Restaurar desde',
+  'ui.backup.find': 'Buscar copias',
+  'ui.backup.which': 'Copia',
+  'ui.backup.expect': 'Huella que muestra tu otro dispositivo (opcional)',
+  'ui.backup.retired':
+    'El equipo que hizo esta copia ya no se usa con esta aplicación',
+  'ui.backup.accept':
+    'Restaurarla aunque no se pueda demostrar que es la última',
+  'ui.backup.restore': 'Restaurar…',
+  'ui.backup.restore_confirm': '¿Sustituir todo por esta copia?',
+  'ui.backup.restore_confirm_body':
+    'Los cambios posteriores a la copia no están en ella. Los datos sustituidos se conservan en este equipo.',
+  'ui.backup.restore_do': 'Restaurar',
+  'ui.backup.restarting':
+    'La copia está lista. La aplicación se está reiniciando…',
+  'ui.backup.reopen':
+    'La copia está lista. Cierra la aplicación y vuelve a abrirla para terminar.',
+  'ui.backup.cancel': 'No restaurar',
+  'ui.backup.restored': 'Restaurada ({when}).',
+  'ui.backup.previous':
+    'Los datos sustituidos están en {path}. Elimínalos cuando ya no los necesites.',
+  'ui.backup.not_restored':
+    'La restauración no se hizo ({when}) y no se cambió nada.',
+  'ui.backup.refused': 'No ha funcionado. Inténtalo de nuevo.',
+  'ui.backup.p_settings':
+    'No se pudieron leer los ajustes guardados, así que no se hace ninguna copia. Elige de nuevo y guarda.',
+  'ui.backup.p_folder':
+    'No se puede usar esta carpeta. Comprueba que la unidad esté conectada, que solo tú puedas escribir en la carpeta y que no sea la de la propia aplicación.',
+  'ui.backup.p_sign_in':
+    'Nadie ha iniciado sesión en la cuenta de la bóveda. Inicia sesión e inténtalo de nuevo.',
+  'ui.backup.p_busy':
+    'Hay una copia o una restauración en curso. Inténtalo cuando termine.',
+  'ui.backup.p_vault_busy':
+    'Otro dispositivo está usando la bóveda. Inténtalo en unos momentos.',
+  'ui.backup.p_refused':
+    'La respuesta de la bóveda no es fiable, así que no se cambió nada. Si persiste, contacta con el soporte.',
+  'ui.backup.p_not_offered': 'La bóveda no está disponible.',
+  'ui.backup.p_code_needed':
+    'Estas copias necesitan su código de recuperación.',
+  'ui.backup.p_code_wrong':
+    'Este código de recuperación no coincide. Revísalo e inténtalo de nuevo.',
+  'ui.backup.p_code_not_kept':
+    'Primero crea un código de recuperación y confírmalo.',
+  'ui.backup.p_code_exists': 'El código de recuperación ya se confirmó.',
+  'ui.backup.p_no_target': 'Primero elige dónde guardar la copia.',
+  'ui.backup.p_damaged': 'Esta copia está dañada o incompleta. Elige otra.',
+  'ui.backup.p_none': 'No se encontró ninguna copia de esta aplicación.',
+  'ui.backup.p_other':
+    'Esta copia es de otro equipo. Si ese ya no se usa con esta aplicación, indícalo abajo y vuelve a restaurar.',
+  'ui.backup.p_other_kind':
+    'Esta copia la hizo otro tipo de aplicación, así que no se puede abrir aquí. No se cambió nada.',
+  'ui.backup.p_newer':
+    'Existía una copia más reciente y falta. Compara la huella con otro dispositivo o acepta esta abajo.',
+  'ui.backup.p_unverified':
+    'No se puede demostrar que esta copia sea la última. Compara la huella con otro dispositivo o acéptala abajo.',
+  'ui.backup.p_mismatch':
+    'La última copia de la bóveda tiene otra huella, así que no se restauró.',
+  'ui.backup.p_rolled_back':
+    'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
+  'ui.backup.p_forked':
+    'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
+  'ui.backup.p_path':
+    'Esta copia contiene nombres de archivo demasiado largos para la carpeta de la aplicación en este equipo. No se cambió nada. Usa una cuenta de usuario con un nombre más corto y restaura allí.',
+  'ui.backup.account_title': 'Servicio de copias',
+  'ui.backup.account_why':
+    'Con un plan, esta app también puede guardar copias en la bóveda, un almacén cifrado en internet. Introduce el código de un solo uso que recibiste. Hasta entonces no se envía nada.',
+  'ui.backup.account_code': 'Código de un solo uso',
+  'ui.backup.account_connect': 'Conectar',
+  'ui.backup.account_cut_off':
+    'La conexión se interrumpió. Inténtalo de nuevo; no necesitas otro código.',
+  'ui.backup.account_retry': 'Intentar de nuevo',
+  'ui.backup.account_connected': 'Este ordenador está conectado.',
+  'ui.backup.account_not_included':
+    'Este ordenador está conectado, pero el plan no incluye copias de seguridad.',
+  'ui.backup.account_unreachable':
+    'Este ordenador está conectado, pero el servicio no responde. La app vuelve a preguntar por sí sola.',
+  'ui.backup.account_refused':
+    'El servicio ya no reconoce este ordenador. Desconéctalo y vuelve a conectarlo con un código nuevo.',
+  'ui.backup.account_unreadable':
+    'No se pudo leer la clave de esta conexión. Cierra la app y ábrela de nuevo.',
+  'ui.backup.account_check': 'Comprobar de nuevo',
+  'ui.backup.account_disconnect': 'Desconectar…',
+  'ui.backup.account_disconnect_confirm': '¿Desconectar este ordenador?',
+  'ui.backup.account_disconnect_body':
+    'Este ordenador deja de guardar copias en la bóveda. Para conectarlo de nuevo necesitas un código nuevo. Tus datos, las copias de la bóveda y tu plan no cambian.',
+  'ui.backup.account_disconnect_do': 'Desconectar',
+  'ui.backup.account_code_lost':
+    '¿Perdiste el código de recuperación? No se puede reemplazar, y sin él ningún otro ordenador puede abrir las copias hechas hasta ahora. Para empezar de nuevo, pide a tu proveedor una cuenta de copias nueva. Después desconecta aquí y conecta con el nuevo código de un solo uso.',
+  'ui.backup.p_joined_elsewhere':
+    'Otro ordenador configuró antes esta bóveda. Introduce el código de recuperación de ese ordenador. El código que se mostró aquí no sirve.',
+  'ui.backup.p_connect_code':
+    'Este código no fue aceptado. Revísalo o pide uno nuevo.',
+  'ui.backup.p_service':
+    'El servicio no respondió. Revisa la conexión a internet e inténtalo de nuevo.',
+  'ui.phone_access.switch':
+    'Permitir que los teléfonos vinculados se conecten a este equipo',
+  'ui.phone_access.unavailable': 'Este servidor no puede atender teléfonos.',
+  'ui.phone_access.now_on': 'El acceso desde el teléfono está activado.',
+  'ui.phone_access.now_off': 'El acceso desde el teléfono está desactivado.',
+  'ui.phone_access.saved': 'Guardado.',
+  'ui.phone_access.save': 'Guardar dirección',
+  'ui.phone_access.retry': 'Reintentar',
+  'ui.phone_access.refused': 'No ha funcionado. Inténtalo de nuevo.',
+  'ui.phone_access.problem_settings':
+    'No se ha podido leer la configuración guardada, así que el acceso desde el teléfono está desactivado. Actívalo para volver a elegir.',
+  'ui.phone_access.problem_phones':
+    'No se ha podido leer la lista de teléfonos vinculados, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+  'ui.phone_access.problem_identity':
+    'No se ha podido leer la clave de acceso de este equipo, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+  'ui.phone_access.problem_port':
+    'Otro programa usa el puerto al que se conectan tus teléfonos vinculados. Ciérralo y vuelve a intentarlo.',
+  'ui.phone_access.problem_start':
+    'El acceso desde el teléfono no está en funcionamiento.',
+  'ui.phone_access.pair_title': 'Vincular un teléfono',
+  'ui.phone_access.pair_help':
+    'Escanea este código con la aplicación de tu teléfono. Cada código vincula un teléfono y el siguiente aparece solo. Muéstralo únicamente a quien pueda usar esta aplicación.',
+  'ui.phone_access.qr_label': 'Código de vinculación para tu teléfono',
+  'ui.phone_access.no_address':
+    'Este equipo no está en una red a la que pueda llegar un teléfono. Conéctalo a tu red y vuelve a intentarlo.',
+  'ui.phone_access.ways_title': 'Cómo se conectan los teléfonos',
+  'ui.phone_access.home_title': 'Red doméstica',
+  'ui.phone_access.home_none':
+    'Este equipo no tiene ahora ninguna dirección en una red doméstica.',
+  'ui.phone_access.tailnet_title': 'Tu tailnet',
+  'ui.phone_access.tailnet_none':
+    'No se ha encontrado ninguna dirección de tailnet.',
+  'ui.phone_access.tailnet_label':
+    'Nombre o dirección de este equipo en la tailnet',
+  'ui.phone_access.tailnet_help':
+    'Opcional. Solo hace falta para usar un nombre o cuando no se encuentra la dirección. Los teléfonos ya vinculados deben vincularse otra vez para conocerla.',
+  'ui.phone_access.tailnet_link': 'Cómo configurar una tailnet',
+  'ui.phone_access.tailnet_invalid':
+    'Escribe solo un nombre o una dirección, como my-mac o 100.64.0.7.',
+  'ui.phone_access.relay_title': 'Fuera de casa',
+  'ui.phone_access.relay_help':
+    'Un servicio de retransmisión transmite la conexión cifrada entre tu teléfono y este equipo. No puede leerla.',
+  'ui.phone_access.relay_switch':
+    'Conectar mediante el servicio de retransmisión',
+  'ui.backup.account_may_be_held':
+    'El servicio no confirmó que liberó este ordenador. Puede que aún lo tenga para la cuenta anterior. Si otra cuenta no puede usar este ordenador para el acceso desde el teléfono, pide a tu proveedor que lo libere.',
+  'ui.phone_access.p_desktop_elsewhere':
+    'Otra cuenta todavía tiene este ordenador, así que los teléfonos no pueden llegar a él fuera de casa. Pide a tu proveedor que lo libere. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_access.p_too_many_desktops':
+    'Tu cuenta no admite más ordenadores. Consulta a tu proveedor. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_access.p_not_registered':
+    'El servicio no respondió, así que los teléfonos todavía no pueden llegar a este ordenador fuera de casa. Inténtalo de nuevo. Para vincular ahora un teléfono en casa, desactiva el servicio de retransmisión.',
+  'ui.phone_pages.title': 'Hazlo en tu ordenador',
+  'ui.phone_pages.body':
+    'Esta parte de la app no se abre en un teléfono. Abre la app en tu ordenador para usarla.',
+  'ui.phone_pages.setup':
+    'Esta app todavía no está configurada. Termina los primeros pasos en tu ordenador y vuelve a abrirla aquí.',
+  'ui.phone_access.relay_not_offered':
+    'El servicio de retransmisión no está disponible para tu cuenta.',
+  'ui.phone_access.relay_off':
+    'El servicio de retransmisión no se está usando.',
+  'ui.phone_access.relay_connecting':
+    'Conectando con el servicio de retransmisión…',
+  'ui.phone_access.relay_connected': 'Conectado al servicio de retransmisión.',
+  'ui.phone_access.relay_waiting':
+    'No se puede acceder al servicio de retransmisión. Se volverá a intentar automáticamente.',
+  'ui.phone_access.relay_failed':
+    'No se ha podido configurar el servicio de retransmisión.',
+  'ui.phone_access.relay_refused_entitlement':
+    'El servicio de retransmisión indica que tu cuenta no lo incluye.',
+  'ui.phone_access.relay_refused_limit':
+    'El servicio de retransmisión ha alcanzado el límite de tu cuenta.',
+  'ui.phone_access.relay_refused_replaced':
+    'Otra copia de esta aplicación ha ocupado la conexión de retransmisión.',
+  'ui.phone_access.relay_refused_unauthorized':
+    'El servicio de retransmisión no ha aceptado este equipo.',
+  'ui.phone_access.phones_title': 'Teléfonos vinculados',
+  'ui.phone_access.phones_none': 'Todavía no hay teléfonos vinculados.',
+  'ui.phone_access.phone': 'Teléfono',
+  'ui.phone_access.paired': 'Vinculado',
+  'ui.phone_access.last_seen': 'Última conexión',
+  'ui.phone_access.never': 'Nunca',
+  'ui.phone_access.actions': 'Acciones',
+  'ui.phone_access.revoke': 'Revocar',
+  'ui.phone_access.revoke_named': 'Revocar {name}',
+  'ui.phone_access.revoke_title': '¿Revocar {name}?',
+  'ui.phone_access.revoke_body':
+    'Se desconecta de inmediato y debe vincularse otra vez para conectarse.',
+  'ui.phone_access.revoked': 'Se ha revocado {name}.',
+  'ui.phone_access.phone_gone': 'Este teléfono ya no está vinculado.',
+  'ui.local_services.now': 'ahora mismo',
 };

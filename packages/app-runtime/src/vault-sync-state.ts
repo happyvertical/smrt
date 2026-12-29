@@ -28,6 +28,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { errorCode } from './error-code.js';
+import { isPrivateFileStat } from './private-files.js';
 import {
   isVaultLineage,
   type VaultHeadView,
@@ -163,16 +164,8 @@ export function readVaultSyncRecord(stateRoot: string): VaultSyncRecord | null {
       join(stateRoot, VAULT_SYNC_FILE),
       constants.O_RDONLY | NO_FOLLOW,
     );
-    const details = fstatSync(descriptor);
-    const uid = process.getuid?.();
-    if (
-      !details.isFile() ||
-      details.size > MAX_RECORD_BYTES ||
-      (details.mode & 0o077) !== 0 ||
-      (uid !== undefined && details.uid !== uid)
-    ) {
+    if (!isPrivateFileStat(fstatSync(descriptor), MAX_RECORD_BYTES))
       throw new Error('unsafe');
-    }
     const record = parse(readFileSync(descriptor, 'utf8'));
     if (!record) throw new Error('malformed');
     return record;

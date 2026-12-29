@@ -7,6 +7,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+  DESKTOP_KEYCHAIN_ENV,
+  defaultLocalSealedKeyDirectory,
+  defaultLocalVaultKeyDirectory,
   readPrivateFileBounded,
   writePrivateFileAtomicSync,
 } from '@happyvertical/smrt-app-runtime';
@@ -15,54 +18,35 @@ import {
   type VaultKeyLifecycle,
   type VaultKeyStore,
 } from '@happyvertical/smrt-app-runtime/vault-key-lifecycle';
+import {
+  createFileVaultKeyStore,
+  createKeychainVaultKeyStore,
+} from '@happyvertical/smrt-app-runtime/vault-key-store';
+import type {
+  BackupProblem,
+  BackupSchedule,
+  BackupTargetId,
+  RestoreResult,
+} from '@happyvertical/smrt-types';
 import type {
   AppCommandDependencies,
   AppContext,
   BackupTargetDependencies,
-} from '@happyvertical/smrt-cli/app';
-import type { VaultAccountRecords } from './vault-backup-host.ts';
+} from '../app/index.js';
+import type { VaultAccountRecords } from './vault-backup-host.js';
 
 export const BACKUP_SETTINGS_FILENAME = 'backup-settings.json';
 /** The wrapped keys beside a folder's snapshots; useless without the code. */
 export const RECOVERY_FILENAME = 'recovery.json';
 const MAX_BYTES = 256 * 1024;
 
-export type BackupTargetId = 'folder' | 'vault';
-export type BackupSchedule = 'daily' | 'weekly' | 'off';
-
-/** Every reason a backup or a restore did not happen, for the page to word. */
-export type BackupProblem =
-  | 'settings_damaged'
-  | 'folder_unusable'
-  | 'sign_in_needed'
-  | 'lapsed'
-  | 'restore_first'
-  | 'vault_busy'
-  | 'vault_unreachable'
-  | 'vault_refused'
-  | 'backup_damaged'
-  | 'no_backups'
-  | 'other_computer'
-  | 'newer_missing'
-  | 'head_unverified'
-  | 'head_mismatch'
-  | 'head_rolled_back'
-  | 'head_forked'
-  | 'failed';
+export type { BackupProblem, BackupSchedule, BackupTargetId, RestoreResult };
 
 export interface BackupAccount {
   accountId: string;
   deviceId: string;
   /** The person typed the recovery code back, so it was kept. */
   confirmed: boolean;
-}
-
-/** One finished restore, or why it did not happen. */
-export interface RestoreResult {
-  at: string;
-  problem: BackupProblem | null;
-  /** Where the replaced data was kept. */
-  previous: string | null;
 }
 
 /** The settings and results, as stored. */
@@ -72,8 +56,11 @@ export interface SavedBackup {
   folder: string | null;
   schedule: BackupSchedule;
   accounts: Partial<Record<BackupTargetId, BackupAccount>>;
-  /** The highest snapshot number used, as decimal text. */
-  sequences: Partial<Record<BackupTargetId, string>>;
+  /**
+   * The highest snapshot number used, as decimal text; `vault:<account>` for
+   * a vault account this computer left.
+   */
+  sequences: Partial<Record<string, string>>;
   last: { at: string; byteSize: number; target: BackupTargetId } | null;
   failure: { at: string; problem: BackupProblem; count: number } | null;
   /** What the entitlement lookup last said. */
@@ -112,7 +99,9 @@ function parseSettings(text: string): SavedBackup {
     !isSchedule(value.schedule) ||
     !record(value.accounts) ||
     !record(value.sequences) ||
-    !Object.values(value.sequences ?? {}).every((n) => /^\d{1,20}$/.test(n)) ||
+    !Object.values(value.sequences ?? {}).every((n) =>
+      /^\d{1,20}$/.test(String(n)),
+    ) ||
     typeof value.vaultGranted !== 'boolean' ||
     !dated(value.last) ||
     !dated(value.failure) ||
@@ -221,7 +210,7 @@ export function memoryKeyStore(): VaultKeyStore {
 }
 
 const encode = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64url');
-const decode = (text: string) =>
+export const decodeRecord = (text: string) =>
   new Uint8Array(Buffer.from(String(text), 'base64url'));
 
 /** What another computer needs, with the code, to hold this account's key. */
@@ -256,8 +245,8 @@ export async function openAccount(
     await lifecycle.enrollFromRecovery({
       ...account,
       head: records.head,
-      authorityRecord: decode(records.authorityRecord),
-      recoveryRecord: decode(records.recoveryRecord),
+      authorityRecord: decodeRecord(records.authorityRecord),
+      recoveryRecord: decodeRecord(records.recoveryRecord),
       recoverySecret: code,
     });
   } catch (error) {
@@ -374,11 +363,23 @@ export interface BackupPlace {
   stateRoot: string;
 }
 
+/** The runtime's own key custody: the keychain on the desktop, else its files. */
+export function backupKeyStore(place: BackupPlace): VaultKeyStore {
+  const files = defaultLocalVaultKeyDirectory(place.dataRoot);
+  return process.env[DESKTOP_KEYCHAIN_ENV] === '1'
+    ? createKeychainVaultKeyStore({
+        productId: place.appId,
+        directory: defaultLocalSealedKeyDirectory(place.dataRoot),
+        fallbackDirectory: files,
+      })
+    : createFileVaultKeyStore(files);
+}
+
 /**
  * Loaded on use: an app that never backs up does not load it. The CLI owns the
  * snapshot format, the targets, retention and every restore refusal.
  */
-export const backupCli = () => import('@happyvertical/smrt-cli/app');
+export const backupCli = () => import('../app/index.js');
 
 /** The CLI's context for `place`, with only what backup and restore read. */
 export async function backupContext(
