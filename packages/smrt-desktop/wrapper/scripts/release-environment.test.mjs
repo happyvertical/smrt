@@ -68,6 +68,36 @@ describe('checkEnvironment', () => {
     assert.deepEqual(await run(valid()), []);
   });
 
+  it('checks the manual environment itself even when the default is protected', async () => {
+    const environment = 'desktop-release-manual';
+    const base = `/repos/${REPO}/environments/${environment}`;
+    const check = (overrides) =>
+      checkEnvironment({
+        repo: REPO,
+        environment,
+        api: fixtureApi({
+          ...valid(),
+          [base]: {
+            status: 200,
+            body: validEnvironment({ name: environment, ...overrides }),
+          },
+          [`${base}/deployment-branch-policies`]: {
+            status: 200,
+            body: validPolicies(),
+          },
+        }),
+      });
+    assert.deepEqual(await check({}), []);
+    assert.match(
+      (await check({ protection_rules: [] })).join(' '),
+      /desktop-release-manual has no required reviewers/,
+    );
+    assert.match(
+      (await check({ can_admins_bypass: true })).join(' '),
+      /bypass/,
+    );
+  });
+
   it('refuses a missing environment (404) and says the token may be the cause', async () => {
     const problems = await run({});
     assert.equal(problems.length, 1);
