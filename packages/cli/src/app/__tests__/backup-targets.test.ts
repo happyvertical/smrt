@@ -339,14 +339,33 @@ describe('file target', () => {
     expect(plan.remove).toEqual([]);
   });
 
-  it('refuses a directory others can write to', async () => {
+  it.skipIf(process.platform === 'win32')(
+    'refuses a directory others can write to',
+    async () => {
+      const root = tempRoot(roots);
+      const directory = join(root, 'v');
+      mkdirSync(directory, { mode: 0o700 });
+      chmodSync(directory, 0o777);
+      const target = new FileBackupTarget({ name: 'd', directory });
+      expect((await failure(target.preflight())).code).toBe('invalid_config');
+      expect((await failure(target.list())).code).toBe('invalid_config');
+    },
+  );
+
+  it('takes a directory on Windows, where every mode is 0666', async () => {
     const root = tempRoot(roots);
     const directory = join(root, 'v');
     mkdirSync(directory, { mode: 0o700 });
     chmodSync(directory, 0o777);
     const target = new FileBackupTarget({ name: 'd', directory });
-    expect((await failure(target.preflight())).code).toBe('invalid_config');
-    expect((await failure(target.list())).code).toBe('invalid_config');
+    const real = Object.getOwnPropertyDescriptor(process, 'platform');
+    Object.defineProperty(process, 'platform', { ...real, value: 'win32' });
+    try {
+      await target.preflight();
+      expect(await target.list()).toEqual([]);
+    } finally {
+      Object.defineProperty(process, 'platform', real as PropertyDescriptor);
+    }
   });
 
   it('rejects ids that are not snapshot names (no path traversal)', async () => {
