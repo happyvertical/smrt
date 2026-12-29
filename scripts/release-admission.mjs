@@ -14,6 +14,7 @@ export const CONTEXT = 'Release Admission';
 const RELEASE_APP_BOT_ID = 244849939; // GitHub API identity for App 2315871.
 const grantDescription = (id) => `Validated admission grant ${id}`;
 const WORKFLOW = '.github/workflows/on-pull-request.yml';
+const STALE_READ_DELAYS_MS = [500, 1000, 2000, 4000];
 const check = (condition, code) => { if (!condition) throw new Error(code); };
 const sha = (value) => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 const appStatus = (status, head) => Number.isSafeInteger(status?.id) && status.id > 0 &&
@@ -90,9 +91,27 @@ export function createForge({ readToken, writeToken, readOnly = false, fetchImpl
 }
 
 export function createController({ store, forge, grantOwner = { runId: Number(process.env.GITHUB_RUN_ID), runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT) }, now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), git = (args) => execFileSync('git', args, { encoding: 'utf8' }).trim(), verifyArtifacts = verifyPublishArtifacts, candidateVersion = () => JSON.parse(readFileSync('package.json', 'utf8')).version, registryMetadata = (artifact) => JSON.parse(execFileSync('npm', ['view', `${artifact.name}@${artifact.version}`, '--json', '--prefer-online', ...registryArgs(primaryRegistry())], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) }) {
-  const update = (operation) => updateReleaseAdmissionState(store, (state) => transitionReleaseAdmission(state, operation));
+  // GitHub's ref read can lag behind a ref write. A revision below the last one
+  // this run wrote is provably stale; any other state is judged as read.
+  let writtenRevision = 0;
+  const lagSafeStore = {
+    async read() {
+      for (let attempt = 0; ; attempt++) {
+        const head = await store.read();
+        if (!(head?.state?.revision < writtenRevision)) return head;
+        check(attempt < STALE_READ_DELAYS_MS.length, 'Release admission state read stayed stale after retries');
+        await sleep(STALE_READ_DELAYS_MS[attempt]);
+      }
+    },
+    async compareAndSwap(revision, next) {
+      const swapped = await store.compareAndSwap(revision, next);
+      if (swapped) writtenRevision = next.revision;
+      return swapped;
+    },
+  };
+  const update = (operation) => updateReleaseAdmissionState(lagSafeStore, (state) => transitionReleaseAdmission(state, operation));
   async function state() {
-    const head = await store.read();
+    const head = await lagSafeStore.read();
     check(head?.state?.repository === REPOSITORY, 'Release admission state missing or wrong repository; explicit init required');
     return head.state;
   }
