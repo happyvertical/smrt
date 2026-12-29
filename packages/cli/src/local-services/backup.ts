@@ -555,7 +555,14 @@ export function createBackupService(
             : target === 'folder' && isFolderFault(error)
               ? 'folder_unusable'
               : restoreProblemOf(error);
-        warn(`The backup did not run (${problem})`);
+        // The cause's code, which names no path: it tells a full disk from a
+        // refused write.
+        const cause = (error as { code?: unknown } | null)?.code;
+        warn(
+          `The backup did not run (${problem}${
+            typeof cause === 'string' && cause !== problem ? `: ${cause}` : ''
+          })`,
+        );
         await save(({ failure }) => ({
           failure: { at: iso(), problem, count: (failure?.count ?? 0) + 1 },
         }));
