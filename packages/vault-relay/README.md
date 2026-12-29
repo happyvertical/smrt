@@ -1,6 +1,6 @@
 # smrt Vault Relay
 
-> **Status: `Internal` (`private: true`)** — server-side blind snapshot relay infrastructure operated by HappyVertical (not published as a standalone npm library).
+> **Status: `Experimental`** — server-side blind snapshot relay infrastructure. It is published so that a hosted service in another repository can install it; it is not meant as a general-purpose library.
 
 `@happyvertical/smrt-vault-relay` is the server side of the vault tier: a blind
 snapshot relay. It stores encrypted snapshots per account, in a monotonic
