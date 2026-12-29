@@ -34,7 +34,7 @@ import * as tools from '@happyvertical/smrt-ui/i18n/catalog-tools';
 import * as legacy from '@happyvertical/smrt-ui/i18n/catalog';
 for (const key of Object.keys(tools)) assert.equal(tools[key], legacy[key]);
 assert.equal('messageCatalog' in tools, false);
-for (const locale of ['en', 'es']) assert.equal(legacy.messageCatalog.messages.filter(m => m.locale === locale).length, 588);
+for (const locale of ['en', 'es']) assert.equal(legacy.messageCatalog.messages.filter(m => m.locale === locale).length, 674);
 const catalog = {packageName:'app',messages:[{key:'app.hello',locale:'en',template:'Hello {name}'},{key:'app.hello',locale:'es',template:'Hola {name}'}]};
 const before = JSON.stringify(catalog);
 assert.deepEqual(tools.assembleApplicationCatalog([catalog,catalog]).messages, legacy.assembleApplicationCatalog([catalog]).messages);
@@ -46,7 +46,7 @@ assert.deepEqual(tools.getMessagePlaceholders('{name} {count} {name}'), ['count'
 assert.equal(tools.validateMessagePlaceholders('{name}', '{name}'), true);
 assert.equal(tools.pluralMessageKey('items', 2, 'en'), 'items_other');
 assert.equal(tools.selectMessageKey('state', 'foreign', ['ready']), 'state_other');
-console.log(JSON.stringify({exports:Object.keys(tools),counts:{en:588,es:588}}));`;
+console.log(JSON.stringify({exports:Object.keys(tools),counts:{en:674,es:674}}));`;
   await writeFile(path.join(consumer, 'probe.mjs'), probe);
   evidence.publicNode = JSON.parse(
     execFileSync(process.execPath, ['probe.mjs'], {
