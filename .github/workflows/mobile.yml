@@ -116,22 +116,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
-
-      - name: Build and test (without Node or a packaged server)
-        working-directory: packages/smrt-android-host/project
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
-
+      # Before any step that runs the pull request's own build: nothing of it
+      # has run when the install holds the registry token.
       # The packed tool bundles "Connect to my computer" when it builds an APK,
       # so it needs its dependencies as npm would install them beside it.
       - name: Set up Node.js for the install
@@ -176,6 +162,22 @@ jobs:
             echo 'A registry credential remains in the user .npmrc' >&2
             exit 1
           fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Build and test (without Node or a packaged server)
+        working-directory: packages/smrt-android-host/project
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
 
       # What the bundle of "Connect to my computer" is made from.
       - name: Build the packages the tool bundles
