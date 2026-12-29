@@ -99,16 +99,24 @@ test('publishPackage targets the same validated custom registry for lookup and u
   assert.equal(result.success, true);
   assert.equal(calls.length, 3);
   const [viewCall, , publishCall] = calls;
+  assert.deepEqual(viewCall.args, [
+    'view',
+    '@happyvertical/smrt-core@0.62.14',
+    'version',
+    '--registry',
+    'https://npm.happyvertical.com/',
+    '--@happyvertical:registry=https://npm.happyvertical.com/',
+    '--prefer-online',
+  ]);
   assert.equal(publishCall.command, 'npm');
-  for (const call of [viewCall, publishCall]) {
-    assert.ok(call.args.includes('--registry'));
-    assert.ok(call.args.includes('https://npm.happyvertical.com/'));
-    assert.ok(
-      call.args.includes(
-        '--@happyvertical:registry=https://npm.happyvertical.com/',
-      ),
-    );
-  }
+  assert.equal(publishCall.args[0], 'publish');
+  assert.deepEqual(publishCall.args.slice(2), [
+    '--registry',
+    'https://npm.happyvertical.com/',
+    '--@happyvertical:registry=https://npm.happyvertical.com/',
+    '--access',
+    'public',
+  ]);
 });
 
 test('publishPackage skips private packages from explicit flag or package.json manifest', async () => {
