@@ -171,6 +171,34 @@ describe('phone pages', () => {
     await ended;
   });
 
+  it('ends an open stream once the phone may no longer be served', async () => {
+    let served = true;
+    const access = await open({
+      bearerFor: async () => (served ? 'session' : null),
+      recheckMs: 20,
+    });
+    const phone = await pair(access);
+    const stream = await send(access, '/api/events', phone.headers);
+    const first = await new Promise((resolve) => stream.once('data', resolve));
+    expect(String(first)).toBe('event: ready\n\n');
+    let closed = false;
+    const ended = new Promise<void>((resolve) =>
+      stream.once('close', () => {
+        closed = true;
+        resolve();
+      }),
+    );
+    stream.on('error', () => {});
+    // Still allowed: asked again, and the stream stays.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(closed).toBe(false);
+    served = false;
+    await ended;
+    // The phone stays paired: its next request is not a 401.
+    const next = await send(access, '/m/Chore', phone.headers);
+    expect(next.statusCode).toBe(503);
+  });
+
   it('changes nothing without a list', async () => {
     const access = await open({ pages: undefined });
     const phone = await pair(access);

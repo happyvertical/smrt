@@ -111,6 +111,12 @@ export interface PhoneAccessOptions extends Partial<PhoneAccessSettings> {
     device: PairedDevice,
   ) => string | null | Promise<string | null>;
   /**
+   * How often `bearerFor` is asked again for a phone with a request that is
+   * still open, such as an event stream; a null drops its open requests.
+   * Default: 30 seconds.
+   */
+  readonly recheckMs?: number;
+  /**
    * The app's own origin, which its handler sees in `Origin` on a phone's
    * requests. Default: `ORIGIN`, which the desktop wrapper sets.
    */
@@ -379,6 +385,7 @@ export async function createPhoneAccess(
           devices,
           pairing,
           bearerFor: options.bearerFor,
+          recheckMs: options.recheckMs,
           appOrigin: options.appOrigin,
           pages: pages.length > 0,
         });

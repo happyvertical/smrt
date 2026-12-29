@@ -64,7 +64,15 @@ export interface LanGateOptions {
   readonly appOrigin?: string;
   /** Phones also get the app's pages: prepare its answers for them. */
   readonly pages?: boolean;
+  /**
+   * How often `bearerFor` is asked again for a phone with a request that is
+   * still open, such as an event stream. Default: 30 seconds.
+   */
+  readonly recheckMs?: number;
 }
+
+/** See `recheckMs`. */
+const RECHECK_MS = 30_000;
 
 export interface LanGate {
   readonly handler: LanRequestHandler;
@@ -123,6 +131,36 @@ function blankRawCredentials(raw: string[]): void {
 export function createLanGate(options: LanGateOptions): LanGate {
   const { devices, pairing } = options;
   const active = new Map<string, Set<ServerResponse>>();
+  const rechecks = new Map<string, NodeJS.Timeout>();
+
+  function disconnect(deviceId: string): void {
+    for (const response of active.get(deviceId) ?? []) response.destroy();
+  }
+
+  /**
+   * An open request was allowed when it came. While one stays open, ask again
+   * whether the phone may still be served, and drop its requests if not.
+   */
+  function recheckWhileOpen(device: PairedDevice): void {
+    const { bearerFor } = options;
+    if (!bearerFor || rechecks.has(device.id)) return;
+    let asking = false;
+    const timer = setInterval(async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        // A failure to find out is not a yes.
+        const bearer = await Promise.resolve(bearerFor(device)).catch(
+          () => null,
+        );
+        if (bearer === null || !devices.has(device.id)) disconnect(device.id);
+      } finally {
+        asking = false;
+      }
+    }, options.recheckMs ?? RECHECK_MS);
+    timer.unref();
+    rechecks.set(device.id, timer);
+  }
   const configuredOrigin = options.appOrigin ?? process.env.ORIGIN;
   const appOrigin = configuredOrigin && new URL(configuredOrigin).origin;
 
@@ -244,8 +282,11 @@ export function createLanGate(options: LanGateOptions): LanGate {
         responses.delete(response);
         if (responses.size === 0 && active.get(device.id) === responses) {
           active.delete(device.id);
+          clearInterval(rechecks.get(device.id));
+          rechecks.delete(device.id);
         }
       });
+      recheckWhileOpen(device);
       devices.touch(device.id);
       Object.defineProperty(request, DEVICE, { value: device });
       if (options.pages) {
@@ -257,8 +298,6 @@ export function createLanGate(options: LanGateOptions): LanGate {
       await options.handler(request, response, next);
     },
 
-    disconnect(deviceId) {
-      for (const response of active.get(deviceId) ?? []) response.destroy();
-    },
+    disconnect,
   };
 }

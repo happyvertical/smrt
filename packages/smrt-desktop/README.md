@@ -1348,7 +1348,9 @@ the app's handler runs. The handler receives neither that credential nor any
   `@happyvertical/smrt-users`. It replaces the phone's credential inside the
   desktop and is never sent out. Return a session that is live now, because a
   phone may treat a 401 on `/api/mobile/` as unpaired; return `null` to answer
-  503 instead.
+  503 instead. While a request of the phone stays open, such as an event
+  stream, it is asked again every `recheckMs` (30 seconds); `null` then drops
+  the phone's open requests.
 
 **Uploads and `Origin`.** Nothing in the listener or the app depends on the
 address a phone used, so a LAN, tailnet or relay address needs no trusted-origin
