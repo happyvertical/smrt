@@ -2,7 +2,10 @@
 // the MCP tools are in `@happyvertical/smrt-cli/local-services`.
 import {
   bindPhoneAccess,
+  createPhoneAccessService as createService,
   localPlace,
+  type PhoneAccessService,
+  type PhoneAccessServiceOptions,
   registerPhoneAccessPermissions,
 } from '@happyvertical/smrt-cli/local-services';
 import {
@@ -14,7 +17,6 @@ import { createPhoneSessions, isPhoneRequest } from './phone-sessions.ts';
 
 export {
   allowsPhoneAccessMcp,
-  createPhoneAccessService,
   DEFAULT_PHONE_PORT,
   GET_PHONE_ACCESS_TOOL,
   isPhoneAccessTool,
@@ -37,6 +39,12 @@ export {
 } from '@happyvertical/smrt-cli/local-services';
 
 registerPhoneAccessPermissions();
+
+/** Phone access of this shell: who owns the installation is asked of it. */
+export const createPhoneAccessService = (
+  options: PhoneAccessServiceOptions,
+): PhoneAccessService =>
+  createService({ isOwner: isLocalInstallationOwner, ...options });
 
 /**
  * What a paired phone may open besides `/api/mobile/`; anything else is a 404
