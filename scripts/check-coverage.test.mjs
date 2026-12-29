@@ -1,17 +1,33 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   FLOORS,
   INTERIM_FLOORS,
+  buildVitestCoverageArgs,
   evaluateCoverage,
+  hasExplicitCoverageExclude,
+  hasExplicitCoverageInclude,
   parseSummaryFlag,
   readCoverageSummary,
   selectGatedPackages,
+  summarizeCoveragePolicy,
 } from './check-coverage.mjs';
+import { policy } from './check-coverage-policy.mjs';
+
+const CHECK_COVERAGE_SCRIPT = fileURLToPath(
+  new URL('./check-coverage.mjs', import.meta.url),
+);
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const READINESS_DOC_PATH = join(
+  REPO_ROOT,
+  'docs/content/PRODUCTION_READINESS.md',
+);
 
 const core = () => selectGatedPackages(['core']).checked[0];
 
@@ -90,4 +106,161 @@ test('parseSummaryFlag parses pkg=path pairs and rejects malformed input', () =>
   assert.equal(parseSummaryFlag(undefined).size, 0);
   assert.throws(() => parseSummaryFlag('core'));
   assert.throws(() => parseSummaryFlag('core='));
+});
+
+test('CLI --check-tiers verifies live workspace coverage dispositions and fails closed on missing workspace', () => {
+  const counts = summarizeCoveragePolicy(policy);
+  const okRun = spawnSync(
+    process.execPath,
+    [CHECK_COVERAGE_SCRIPT, '--check-tiers'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(okRun.status, 0, okRun.stderr);
+  assert.match(
+    okRun.stdout,
+    new RegExp(
+      `all ${counts.total} workspace dispositions verified ` +
+        `\\(enforced: ${counts.enforced} \\[${counts.interimFloors} interim\\], ` +
+        `pending: ${counts.pending}, alternate: ${counts.alternate}, ` +
+        `scaffold: ${counts.scaffold}, exempt: ${counts.exempt}, waived: ${counts.waived}\\)`,
+    ),
+  );
+
+  const mockRoot = mkdtempSync(join(tmpdir(), 'smrt-check-tiers-'));
+  try {
+    writeFileSync(
+      join(mockRoot, 'pnpm-workspace.yaml'),
+      'packages:\n  - packages/*\n',
+    );
+    writeFileSync(
+      join(mockRoot, 'package.json'),
+      '{"name":"mock-root","private":true}',
+    );
+    mkdirSync(join(mockRoot, 'packages/unclassified-pkg'), { recursive: true });
+    writeFileSync(
+      join(mockRoot, 'packages/unclassified-pkg/package.json'),
+      '{"name":"@happyvertical/smrt-unclassified-pkg"}',
+    );
+    const failRun = spawnSync(
+      process.execPath,
+      [CHECK_COVERAGE_SCRIPT, '--check-tiers', '--root', mockRoot],
+      { encoding: 'utf8' },
+    );
+    assert.equal(failRun.status, 1);
+    assert.match(
+      failRun.stderr,
+      /Missing coverage disposition: packages\/unclassified-pkg/,
+    );
+  } finally {
+    rmSync(mockRoot, { recursive: true, force: true });
+  }
+});
+
+test('PRODUCTION_READINESS.md workspace coverage disposition counts match coverage-policy.json', () => {
+  const doc = readFileSync(READINESS_DOC_PATH, 'utf8');
+  const counts = summarizeCoveragePolicy(policy);
+
+  const totalMatch = doc.match(
+    /inventory covers \*\*(\d+)\*\* workspace members/,
+  );
+  assert.ok(
+    totalMatch,
+    'Expected "**<total>** workspace members" in PRODUCTION_READINESS.md',
+  );
+  assert.equal(Number(totalMatch[1]), counts.total);
+
+  const expectedBullets = [
+    ['Enforced', counts.enforced],
+    ['Pending', counts.pending],
+    ['Alternate', counts.alternate],
+    ['Scaffold', counts.scaffold],
+    ['Exempt', counts.exempt],
+    ['Waived', counts.waived],
+  ];
+  for (const [label, expectedCount] of expectedBullets) {
+    const match = doc.match(new RegExp(`^- \\*\\*${label} \\((\\d+)\\):\\*\\*`, 'm'));
+    assert.ok(
+      match,
+      `Missing "- **${label} (<count>):**" line in PRODUCTION_READINESS.md`,
+    );
+    assert.equal(
+      Number(match[1]),
+      expectedCount,
+      `PRODUCTION_READINESS.md ${label} count (${match[1]}) != coverage-policy.json (${expectedCount})`,
+    );
+  }
+});
+
+test('buildVitestCoverageArgs supplies shipped-source coverage.include while preserving custom coverage.exclude', () => {
+  assert.equal(
+    hasExplicitCoverageInclude(
+      "export default defineConfig({ test: { include: ['src/**/*.test.ts'] } });",
+    ),
+    false,
+  );
+  assert.equal(
+    hasExplicitCoverageInclude(
+      "export default defineConfig({ test: { coverage: { provider: 'v8', exclude: ['**/*.test.ts'] } } });",
+    ),
+    false,
+  );
+  assert.equal(
+    hasExplicitCoverageInclude(
+      "export default defineConfig({ test: { coverage: { provider: 'v8', include: ['src/**/*.ts'] } } });",
+    ),
+    true,
+  );
+
+  // Real package check: `packages/images` defines package-specific `coverage.exclude`
+  // (`src/routes/**`, `src/lib/server/**`) without `coverage.include`.
+  const imagesDir = join(REPO_ROOT, 'packages/images');
+  const imagesConfig = readFileSync(join(imagesDir, 'vitest.config.ts'), 'utf8');
+  assert.equal(hasExplicitCoverageInclude(imagesConfig), false);
+  assert.equal(hasExplicitCoverageExclude(imagesConfig), true);
+  const imagesArgs = buildVitestCoverageArgs(imagesDir);
+  assert.ok(imagesArgs.includes('--coverage.include=src/**/*.{ts,tsx,js,mjs}'));
+  assert.ok(
+    !imagesArgs.some((arg) => arg.startsWith('--coverage.exclude=')),
+    'packages/images custom coverage.exclude must not be clobbered by CLI --coverage.exclude flags',
+  );
+
+  const tempDir = mkdtempSync(join(tmpdir(), 'smrt-cov-args-'));
+  try {
+    writeFileSync(
+      join(tempDir, 'vitest.config.ts'),
+      "export default { test: { include: ['src/**/*.test.ts'] } };\n",
+    );
+    const defaultArgs = buildVitestCoverageArgs(tempDir);
+    assert.ok(
+      defaultArgs.includes('--coverage.include=src/**/*.{ts,tsx,js,mjs}'),
+    );
+    assert.ok(
+      defaultArgs.includes(
+        '--coverage.exclude=**/*.{test,spec}.{ts,tsx,js,mjs}',
+      ),
+    );
+
+    writeFileSync(
+      join(tempDir, 'vitest.config.ts'),
+      "export default { test: { coverage: { exclude: ['src/routes/**', 'src/lib/server/**'] } } };\n",
+    );
+    const customExcludeArgs = buildVitestCoverageArgs(tempDir);
+    assert.ok(
+      customExcludeArgs.includes('--coverage.include=src/**/*.{ts,tsx,js,mjs}'),
+    );
+    assert.ok(
+      !customExcludeArgs.some((arg) => arg.startsWith('--coverage.exclude=')),
+    );
+
+    writeFileSync(
+      join(tempDir, 'vitest.config.ts'),
+      "export default { test: { coverage: { include: ['src/custom/**/*.ts'] } } };\n",
+    );
+    const customIncludeArgs = buildVitestCoverageArgs(tempDir);
+    assert.ok(
+      !customIncludeArgs.some((arg) => arg.startsWith('--coverage.include=')),
+    );
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
 });

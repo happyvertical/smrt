@@ -13,6 +13,7 @@
  *
  * Usage:
  *   node scripts/check-coverage.mjs                 # touched packages vs BASE_REF (CI)
+ *   node scripts/check-coverage.mjs --check-tiers   # verify workspace coverage-policy completeness
  *   node scripts/check-coverage.mjs --packages a,b  # explicit list (local / manual)
  *   BASE_REF=main node scripts/check-coverage.mjs   # override the diff base
  *
@@ -33,9 +34,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { FLOORS, policy } from './check-coverage-policy.mjs';
+import { checkCoveragePolicy, FLOORS, policy } from './check-coverage-policy.mjs';
 
 export { FLOORS };
 
@@ -52,6 +53,28 @@ export const INTERIM_FLOORS = Object.fromEntries(
     .filter(([, entry]) => entry.interimFloor !== undefined)
     .map(([pkg, entry]) => [pkg, entry.interimFloor]),
 );
+
+export function summarizeCoveragePolicy(entries = policy) {
+  const counts = {
+    total: entries.length,
+    enforced: 0,
+    pending: 0,
+    alternate: 0,
+    scaffold: 0,
+    exempt: 0,
+    waived: 0,
+    interimFloors: 0,
+  };
+  for (const entry of entries) {
+    if (Object.hasOwn(counts, entry.status)) {
+      counts[entry.status]++;
+    }
+    if (entry.interimFloor !== undefined) {
+      counts.interimFloors++;
+    }
+  }
+  return counts;
+}
 
 function flagValue(name) {
   const i = process.argv.indexOf(name);
@@ -71,21 +94,35 @@ function git(args, opts = {}) {
  * add no testable surface, so a vitest-timeout tweak or a test-only PR isn't
  * wrongly blocked by a package's pre-existing coverage debt.
  */
-function touchedSourceByPackage() {
+function resolveDiffRange() {
   const baseRef = process.env.BASE_REF || 'main';
-  let range;
+  for (const candidate of [`origin/${baseRef}`, baseRef]) {
+    try {
+      const base = git(['merge-base', candidate, 'HEAD'], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+      if (base) return `${base}...HEAD`;
+    } catch {
+      // Try next candidate or fetch below.
+    }
+  }
   try {
     // Ensure the base is present (CI checkouts can be shallow), then diff.
-    try {
-      git(['fetch', 'origin', baseRef, '--depth=200'], { stdio: 'ignore' });
-    } catch {
-      // best-effort; the ref may already be local
-    }
-    const base = git(['merge-base', `origin/${baseRef}`, 'HEAD']).trim();
-    range = `${base}...HEAD`;
+    git(['fetch', 'origin', baseRef, '--depth=200'], { stdio: 'ignore' });
+    const base = git(['merge-base', `origin/${baseRef}`, 'HEAD'], {
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (base) return `${base}...HEAD`;
   } catch {
-    range = `origin/${baseRef}...HEAD`;
+    // Fall through to descriptive error.
   }
+  throw new Error(
+    `Could not determine git merge-base between HEAD and origin/${baseRef} or ${baseRef}.`,
+  );
+}
+
+function touchedSourceByPackage() {
+  const range = resolveDiffRange();
   // `--name-status` so we can tell a pure modification (which can't change the
   // covered surface) from an add/delete/rename (which can).
   const out = git(['diff', '--name-status', range]);
@@ -114,6 +151,98 @@ function touchedSourceByPackage() {
   return byPkg;
 }
 
+const DEFAULT_COVERAGE_INCLUDE_FLAG =
+  '--coverage.include=src/**/*.{ts,tsx,js,mjs}';
+
+const DEFAULT_COVERAGE_EXCLUDE_FLAGS = [
+  '--coverage.exclude=**/*.{test,spec}.{ts,tsx,js,mjs}',
+  '--coverage.exclude=**/__tests__/**',
+  '--coverage.exclude=**/*.d.ts',
+  '--coverage.exclude=**/test-support/**',
+  '--coverage.exclude=**/__mocks__/**',
+  '--coverage.exclude=**/fixtures/**',
+  '--coverage.exclude=**/examples/**',
+];
+
+export function extractCoverageBlock(configSource) {
+  if (typeof configSource !== 'string') return null;
+  const startMatch = configSource.match(/\bcoverage\s*:\s*\{/);
+  if (!startMatch) return null;
+  const openIdx = startMatch.index + startMatch[0].length - 1;
+  let depth = 0;
+  for (let i = openIdx; i < configSource.length; i++) {
+    const ch = configSource[i];
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return configSource.slice(openIdx + 1, i);
+    }
+  }
+  return null;
+}
+
+/**
+ * Return true when a package's Vitest configuration explicitly declares an
+ * `include` property inside its `coverage` block. Vitest 4 removed `coverage.all`
+ * and excludes never-imported source files from the coverage denominator unless
+ * `coverage.include` is configured.
+ */
+export function hasExplicitCoverageInclude(configSource) {
+  const block = extractCoverageBlock(configSource);
+  return block !== null && /\binclude\s*:/.test(block);
+}
+
+/**
+ * Return true when a package's Vitest configuration explicitly declares an
+ * `exclude` property inside its `coverage` block (e.g. `packages/images`, which
+ * excludes generated `src/routes/**` and `src/lib/server/**`). Passing CLI
+ * `--coverage.exclude` flags would replace that array rather than merge with it.
+ */
+export function hasExplicitCoverageExclude(configSource) {
+  const block = extractCoverageBlock(configSource);
+  return block !== null && /\bexclude\s*:/.test(block);
+}
+
+/**
+ * Build the `vitest run --coverage ...` argument list for `pkgDir`, supplying a
+ * shipped-source `--coverage.include` whenever the package's own Vitest config
+ * omits `coverage.include`, while preserving any package-defined `coverage.exclude`
+ * array without CLI replacement.
+ */
+export function buildVitestCoverageArgs(pkgDir) {
+  const baseArgs = [
+    'exec',
+    'vitest',
+    'run',
+    '--coverage',
+    '--coverage.reporter=json-summary',
+    '--coverage.reporter=text',
+  ];
+  for (const name of [
+    'vitest.config.ts',
+    'vitest.config.mts',
+    'vitest.config.js',
+    'vitest.config.mjs',
+  ]) {
+    const configPath = join(pkgDir, name);
+    if (existsSync(configPath)) {
+      const src = readFileSync(configPath, 'utf8');
+      if (hasExplicitCoverageInclude(src)) {
+        return baseArgs;
+      }
+      if (hasExplicitCoverageExclude(src)) {
+        return [...baseArgs, DEFAULT_COVERAGE_INCLUDE_FLAG];
+      }
+      break;
+    }
+  }
+  return [
+    ...baseArgs,
+    DEFAULT_COVERAGE_INCLUDE_FLAG,
+    ...DEFAULT_COVERAGE_EXCLUDE_FLAGS,
+  ];
+}
+
 /**
  * Run vitest coverage for one package. Returns `{ pct, files }` where `pct` is
  * total line coverage % and `files` is the set of per-file keys v8 actually
@@ -138,18 +267,11 @@ function measureCoverage(pkg) {
     // Non-fatal: the vitest run below surfaces any real breakage.
   }
   try {
-    execFileSync(
-      'pnpm',
-      [
-        'exec',
-        'vitest',
-        'run',
-        '--coverage',
-        '--coverage.reporter=json-summary',
-        '--coverage.reporter=text',
-      ],
-      { cwd, stdio: 'inherit', env: { ...process.env, NODE_ENV: 'test' } },
-    );
+    execFileSync('pnpm', buildVitestCoverageArgs(cwd), {
+      cwd,
+      stdio: 'inherit',
+      env: { ...process.env, NODE_ENV: 'test' },
+    });
   } catch {
     // A failed run can leave a summary from an earlier or incomplete run.
     return null;
@@ -329,7 +451,29 @@ export function parseSummaryFlag(value) {
   return map;
 }
 
-function main() {
+async function main() {
+  const checkTiers = process.argv.includes('--check-tiers');
+  const targetRoot = resolve(flagValue('--root') ?? ROOT);
+  const policyFailures = await checkCoveragePolicy(targetRoot);
+  if (policyFailures.length > 0) {
+    console.error('✗ coverage-gate: workspace coverage policy check failed:');
+    for (const failure of policyFailures) {
+      console.error(`  - ${failure}`);
+    }
+    process.exit(1);
+  }
+
+  if (checkTiers) {
+    const counts = summarizeCoveragePolicy(policy);
+    console.log(
+      `✓ coverage-gate: all ${counts.total} workspace dispositions verified ` +
+        `(enforced: ${counts.enforced} [${counts.interimFloors} interim], ` +
+        `pending: ${counts.pending}, alternate: ${counts.alternate}, ` +
+        `scaffold: ${counts.scaffold}, exempt: ${counts.exempt}, waived: ${counts.waived}).`,
+    );
+    return;
+  }
+
   const explicit = flagValue('--packages');
   const only = csvFlag('--only');
   const exclude = new Set(csvFlag('--exclude') ?? []);
@@ -407,7 +551,7 @@ function main() {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  main();
+  await main();
 }

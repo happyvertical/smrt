@@ -49,28 +49,34 @@ alternate verification use the checks recorded in their workspace disposition.
 
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
-At the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529),
-the inventory covers 100 packages. Of these, 55 have enforced line floors, including
-interim floors for Affiliates (12%) and Voice (11%). Another 27 have assigned tiers
-and are awaiting floor activation. Ten use alternate verification, five are T4,
-two retain line-gate exemptions, and one retains the Types waiver.
+Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
+and subsequent activations, the inventory covers **101** workspace members (**99**
+`packages/*` directories plus **2** nested host workspaces). Of these, **58** have
+enforced line floors (including interim floors for `affiliates` at 12% and `voice`
+at 11%), **25** have assigned tiers and are awaiting floor activation, **10** use
+alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
+and **1** retains the `types` waiver.
 
-- **Enforced** packages use their tier floor or a measured interim floor. The
-  reconciliation adds Attention (T3), Harness (T2), and SMRT Web (T2).
-- **Pending** packages have assigned tiers and package-specific evidence gaps.
+- **Enforced (58):** packages use their tier floor or a measured interim floor
+  (recent activations include `attention` T3, `harness` T2, `smrt-web` T2,
+  `smrt-workbench` T3, and `spreadsheets` T3).
+- **Pending (25):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
   activation. Each pending package must collect coverage over shipped source,
   exclude test fixtures, and verify the required browser or database suites ran.
   CI prevents adding packages to this set.
-- **Alternate** packages use the verification specified in the inventory. This
+- **Alternate (10):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
-- **T4** packages use smoke or consumer checks. Keep scaffold status visible in
-  package documentation and revisit the tier as the package matures.
-- **Types** retains its T1 waiver. It exports mostly TypeScript types and ships
-  some runtime enums. The waiver applies to line coverage.
+- **Scaffold (5):** `T4` packages use smoke or consumer checks. Keep scaffold status
+  visible in package documentation and revisit the tier as the package matures.
+- **Exempt (2):** `smrt-svelte` (T2) and `vitest` (T1) retain line-coverage gate
+  exemptions while their component/plugin verification lanes govern quality.
+- **Waived (1):** `types` retains its T1 waiver. It exports mostly TypeScript types
+  and ships some runtime enums. The waiver applies to line coverage.
 
-Run `pnpm check:coverage-policy --base origin/main` to reconcile the inventory
+Run `pnpm check:coverage-policy --base origin/main` (or
+`node scripts/check-coverage.mjs --check-tiers`) to reconcile the inventory
 against pnpm's workspace list and detect new pending dispositions since the
 branch point. CI runs this check independently of package selection. In the merge
 queue, the comparison uses the queue's base commit.
@@ -142,10 +148,10 @@ without a one-line justification; package does not rely on the blanket Biome
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ✅
 
 ### 3. Lint & format
-**PASS when:** clean under `biome ci` with no errors; every `// biome-ignore`
-carries a one-line reason; no reliance on per-package overrides that disable
-recommended rules.
-**Proof:** `npx biome check packages/<pkg>` · `npm run format-check`
+**PASS when:** clean under `biome ci` and `biome format .` with no errors; every
+`// biome-ignore` carries a one-line reason; no reliance on per-package overrides
+that disable recommended rules.
+**Proof:** `pnpm lint` · `pnpm format-check`
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ✅
 
 ### 4. Tests
@@ -170,38 +176,43 @@ cross-package use `@crossPackageRef`; `toJSON()` is never overridden (use
 `conflictColumns`; JSON fields use `getX()`/`setX()` helpers with guarded parse;
 system tables are `_smrt_`-prefixed; no private reach-ins (`_db`, `_tableName`,
 registry internals) from outside the owning class.
-**Proof:** `smrt dev:knowledge-check --format json` · smrt-dev-mcp `smrt-review` ·
-`.claude/rules/smrt-patterns.md`
+**Proof:** `pnpm knowledge:check --strict --format markdown` · `node scripts/check-required-reasons.mjs` · `node scripts/check-hand-written-ddl.mjs` · `node scripts/check-direct-model-construction.mjs` · `node scripts/check-permission-shortcuts.mjs`
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ⚠️
 
 ### 6. UI & design tokens *(packages with `.svelte` files)*
-**PASS when:** no hardcoded color literals (hex / `rgb(a)` / `hsl()` / named) in
-style blocks — components consume `--smrt-color-*` (and `--smrt-spacing/radius/
-elevation-*`) tokens; `var(--token, #fallback)` is allowed only when the fallback
-equals the token's real light value; basic a11y (labels, roles, focus states).
-**Proof (current):** `rg -n '#[0-9a-fA-F]{3,8}|rgba?\(|hsl\(' packages/<pkg>/src --glob '*.svelte'` (deterministic) · theme source: `packages/smrt-svelte/src/theme/tokens.ts`
-**Future ratchet (not yet wired):** design-token lint rule (#1373), component test harness + axe (#1416), a11y enforcement (#1417). The svelte MCP autofixer is a local authoring aid, not a CI gate.
+**PASS when:** custom properties stay in the `--smrt-*` namespace, every consumed
+`--smrt-*` token is emitted by a theme-delivery path (`packages/smrt-ui/src/themes/`
+and `packages/smrt-ui/src/theme/tokens.ts`), component styles use semantic
+`--smrt-color-*` / `--smrt-spacing-*` / `--smrt-radius-*` / `--smrt-elevation-*` /
+`--smrt-typography-*` / `--smrt-z-index-*` tokens rather than raw literals, and
+Svelte compiler a11y checks + component `axe-core` assertions pass cleanly.
+**Wired CI & hook gates (active today):**
+- **Token vocabulary & emission (repo-wide hard gates):** `scripts/check-smrt-token-vocabulary.mjs` (in `pnpm lint` + `Check Monorepo Standards` CI) and `scripts/check-svelte-tokens.mjs` (in `lefthook.yml` `pre-push` + `Check Monorepo Standards` CI, #1431).
+- **Raw literal & primitive ratchets (#1373, #1589):** `check-color-literals.mjs`, `check-z-index.mjs`, `check-spacing.mjs`, `check-radius.mjs`, `check-elevation.mjs`, `check-typography.mjs`, and `check-raw-primitives.mjs` run in `lefthook.yml` `pre-push` and `Check Monorepo Standards` CI (strict on migrated UI packages; report-only elsewhere as domain packages flip into `STRICT_PACKAGES`).
+- **Accessibility enforcement (#1416, #1417):** `scripts/svelte-check-a11y.mjs` promotes Svelte 5 `a11y_*` compiler warnings to errors inside UI package `typecheck` scripts (blocking in CI's `Typecheck` gate), and `@happyvertical/smrt-vitest/a11y` (`expectNoA11yViolations` via `axe-core`) + `@happyvertical/smrt-vitest/svelte-setup` power DOM accessibility tests.
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ⚠️ (applies only if it ships `.svelte`)
 
 ### 7. Documentation
-**PASS when:** package has an `AGENTS.md` expert doc (canonical) and a one-line
-`CLAUDE.md` shim containing only `@AGENTS.md`; a `README.md` exists; doc content
-is fresh — `smrt dev:knowledge-check` passes with no stale references.
-**Proof:** `smrt dev:knowledge-check` · presence of `AGENTS.md` + shim `CLAUDE.md`
+**PASS when:** package has an `AGENTS.md` expert doc (canonical, within the 32 KB
+additive ancestry budget) and a one-line `CLAUDE.md` shim containing only
+`@AGENTS.md`; a cataloged `README.md` exists; doc content is fresh —
+`pnpm knowledge:check --strict --format markdown` passes with no stale references.
+**Proof:** `pnpm check:standards` · `pnpm check:agents-chain` · `pnpm knowledge:check --strict --format markdown`
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ✅ (must state "stub/scaffold")
 
 ### 8. Public API hygiene
 **PASS when:** `src/index.ts` barrel exports are intentional (no accidental leakage
-of internals); public classes/functions carry JSDoc; no breaking changes to exported
-surface without a changeset-worthy commit.
-**Proof:** review `src/index.ts` · `pnpm --filter <pkg> build` (declaration emit)
+of internals); new packages, export subpaths, `_smrt_` tables, and `@smrt()` models
+are recorded in `surface-ledger.json`; built model package roots load cleanly under
+plain Node; public classes/functions carry JSDoc.
+**Proof:** `pnpm check:new-surface` · `pnpm check:node-roots` · `pnpm --filter <pkg> build` (declaration emit)
 **Tiers:** T1 ✅ · T2 ✅ · T3 ⚠️ · T4 ➖
 
 ### 9. Errors & logging
-**PASS when:** uses `@happyvertical/logger` rather than `console.*` in library code;
-JSON parsing is guarded (try/catch with graceful fallback); thrown errors are typed
-and actionable.
-**Proof:** `rg -n 'console\.' packages/<pkg>/src`
+**PASS when:** uses `@happyvertical/logger` rather than `console.*` in library code
+(enforced by Biome `suspicious.noConsole: "error"` in `biome.json`); JSON parsing is
+guarded (try/catch with graceful fallback); thrown errors are typed and actionable.
+**Proof:** `pnpm lint` (`biome ci` with `noConsole: "error"`)
 **Tiers:** T1 ✅ · T2 ✅ · T3 ⚠️ · T4 ⚠️
 
 ### 10. Security
@@ -210,9 +221,12 @@ cross-tenant leak via `loadRelated` without explicit `allowCrossTenant`); the us
 permission cascade is enforced on `@smrt()`-generated api/mcp/cli surfaces; no
 injection vectors (SQL / command / path / SSRF) in input handling; secret-bearing
 fields use the envelope-encryption/sanitization paths; logs & exports are redacted;
-no known-vuln dependencies.
-**Proof (current):** manual AppSec review pass (the per-package security-audit issues in epic #1354) · `npx biome check` · config sanitization in `@happyvertical/smrt-config`
-**Future ratchet (not yet wired):** gitleaks secret scanning (#1412), `pnpm audit` / osv-scanner dependency gate (#1413). `/security-review` is an optional local tool, not a repo-wired gate.
+no unreviewed high/critical dependency vulnerabilities or expired advisory waivers.
+**Wired CI & hook gates (active today):**
+- **Secret scanning (`gitleaks`, #1412):** `.github/workflows/on-pull-request.yml` runs `Secret Scan (gitleaks)` on PR commits against `.gitleaks.toml`, and `lefthook.yml` `pre-commit` scans staged diffs locally (`gitleaks git --staged --redact`).
+- **Dependency vulnerability & waiver policy (`pnpm audit` + `audit:policy`, #1413, #2028):** `.github/workflows/on-pull-request.yml` (`Dependency Vulnerability Audit`) runs `pnpm audit --audit-level=high` and `node scripts/check-audit-policy.mjs` (`pnpm audit:policy`), requiring a non-expired `audit-policy.json` assessment for every `auditConfig.ignoreGhsas` suppression.
+- **Static security & redaction gates (#1414, #5352):** Biome `security` rules (`noGlobalEval`, `noDangerouslySetInnerHtml`, `noDangerouslySetInnerHtmlWithChildren`, `noBlankTarget`) and `suspicious.noDocumentCookie` are pinned to `"error"` in `biome.json`, and `pnpm check:redaction-ledgers` enforces append-only redaction rules ledgers.
+**Manual complement:** per-package AppSec review passes (tenant isolation, permission cascades, SSRF/injection boundaries, and `@happyvertical/smrt-config` secret sanitization).
 **Tiers:** T1 ✅ · T2 ✅ · T3 ✅ · T4 ✅
 
 ## Scorecard template
@@ -246,38 +260,31 @@ no known-vuln dependencies.
 ## Enforcement ratchets
 
 Every closed gap ends by tightening a deterministic, fast gate (no model-assisted
-checks in hooks/CI — see AGENTS.md):
+checks in hooks/CI — see AGENTS.md). `pnpm validate` aggregates the root local
+validation suite:
 
-- **Packaging/scripts** → assert in `scripts/check-standards.mjs` (runs in CI).
-- **Typecheck presence** → require a per-package `typecheck` script in `check-standards.mjs`; run `turbo typecheck` as a PR gate.
-- **Lint/format** → root-level Biome only (no per-package `lint`/`format` scripts — `check-standards.mjs` should forbid them); `pnpm lint` (`biome ci`) + `pnpm format-check` as PR gates.
+- **Packaging, READMEs & DAG** → enforced by `pnpm check:standards` (`check-standards.mjs` + `check-readmes.mjs`), `pnpm check:package-dag`, `pnpm check:no-smrt-peers`, `pnpm check:agents-chain`, and `pnpm check:new-surface` in `lefthook.yml` `pre-push` and `Check Monorepo Standards` CI.
+- **Typecheck & Svelte a11y** → per-package `typecheck` required by `check-standards.mjs`; UI packages run `scripts/svelte-check-a11y.mjs` (#1417) so Svelte `a11y_*` compiler warnings fail `pnpm typecheck` in CI.
+- **Lint/format** → root-level Biome only (per-package `lint`/`format` scripts are forbidden by `check-standards.mjs`); `pnpm lint` (`biome ci` + invariant scripts) + `pnpm format-check` (`biome format .`).
 - **Type safety / lint rules** → flip the Biome `packages/*/src/**` overrides
   off → warn → error, package by package, until the blanket override is deleted.
-- **Design tokens** → add a Biome (root) lint rule banning raw color literals in
-  `.svelte`/`.css`, wired into root Biome + lefthook + CI (#1373).
-- **Coverage** → HARD floor: a package with an active floor must meet its effective floor when a PR touches covered source. Enforced by the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
-- **Secret scanning** → gitleaks in lefthook pre-commit + CI; blocks committed credentials.
-- **Dependency risk** → `pnpm audit` / osv-scanner as a CI check for known-vuln deps.
+- **Design tokens & UI primitives** → `--smrt-*` vocabulary (`check-smrt-token-vocabulary.mjs`) and emitted-token parity (`check-svelte-tokens.mjs`, #1431) are hard repo-wide gates; raw literal/primitive scripts (`check-color-literals.mjs`, `check-spacing.mjs`, `check-radius.mjs`, `check-elevation.mjs`, `check-typography.mjs`, `check-z-index.mjs`, `check-raw-primitives.mjs`, #1373/#1589) run in `lefthook.yml` `pre-push` and CI, ratcheting packages into `STRICT_PACKAGES`.
+- **Coverage & policy completeness** → `pnpm check:coverage-policy` (`scripts/coverage-policy.json`, #6529) and `node scripts/check-coverage.mjs --check-tiers` verify all 101 workspace dispositions; any touched package with an enforced floor must meet its effective floor in the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
+- **Secret scanning** → `gitleaks` enforced in `Secret Scan (gitleaks)` CI (`.github/workflows/on-pull-request.yml`, `.gitleaks.toml`, #1412) and `lefthook.yml` `pre-commit`.
+- **Dependency risk & waiver expiry** → `pnpm audit --audit-level=high` + `pnpm audit:policy` (`scripts/check-audit-policy.mjs`, `audit-policy.json`, #1413, #2028) enforced in `Dependency Vulnerability Audit` CI.
 - **Security/correctness lint** → the Biome `security` group (`noGlobalEval`,
   `noDangerouslySetInnerHtml`/`noDangerouslySetInnerHtmlWithChildren`,
   `noBlankTarget`) plus `suspicious.noDocumentCookie` are pinned to **error** in
-  the root `biome.json` and enforced repo-wide by `biome ci` (S9, #1414). These
-  are explicit (not just inherited from `recommended`) so they survive a future
-  `recommended` change or a new package-scoped override.
-  **Per-package rollout plan:** the heavier strictness rules — `noExplicitAny`
-  (~3.1k sites), `noUnusedVariables`, `noUnusedImports` — remain relaxed by the
+  the root `biome.json` and enforced repo-wide by `biome ci` (S9, #1414).
+  **Per-package rollout plan:** the heavier strictness rules — `noExplicitAny`,
+  `noUnusedVariables`, `noUnusedImports` — remain relaxed by the
   `packages/*/src/**` override and are flipped off → warn → error *package by
-  package* under the strictness ratchet (S4, two bullets up), not in one giant
-  breakage. S9 ships only the security/correctness rules that are already
-  repo-clean and can be enforced globally today.
-- **Logging (dim 9)** → enable Biome `suspicious.noConsole`
-  (`lint/suspicious/noConsole`) as an error in the root config for
-  `packages/*/src/**` library code, with scoped overrides for tests, scripts,
-  and CLI entrypoints. `@happyvertical/logger` is the sanctioned logger; the
-  rule gates all `console.*` calls, including `console.info` and
-  `console.debug`, instead of relying on the manual dim-9 `rg` proof. Migration
-  tracked in S14 #1432.
-- **Docs freshness** → `smrt dev:knowledge-check` as a PR gate.
+  package* under the strictness ratchet (S4, two bullets up).
+- **Logging (dim 9)** → Biome `suspicious.noConsole` (`lint/suspicious/noConsole`)
+  is pinned to **error** in `biome.json` for `packages/*/src/**` library code,
+  with scoped overrides for tests, scripts, and CLI entrypoints, enforcing
+  `@happyvertical/logger` (S14, #1432).
+- **Docs freshness & Node-loadable model roots** → `pnpm knowledge:check --strict --format markdown` (#1376) and `pnpm check:node-roots` (#4219) run as blocking PR gates.
 
 A fix that is not gated will rot back. Gating is the difference between a cleanup
 and a permanent standard.
