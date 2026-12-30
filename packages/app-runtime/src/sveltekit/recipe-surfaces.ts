@@ -25,7 +25,8 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   createRecipeTransactionHost,
   type RecipeSurfaceCompositionFor,
-} from './recipe-transactions.js';
+  type RecipeSurfaceProvider,
+} from '../recipe-transactions.js';
 import type { SmrtSvelteKitRuntime } from './runtime.js';
 
 /** The `locals` the mount reads, as the runtime `handle` fills them. */
@@ -51,18 +52,7 @@ export interface RecipeSurfaceRequestEvent {
   locals: object;
 }
 
-/** A package implementation statically admitted by the host. */
-export interface RecipeSurfaceProvider {
-  packageName: string;
-  packageVersion: string;
-  offerId: string;
-  contractId: string;
-  contractVersion: number;
-  operations: readonly string[];
-  surface: RecipeSurfaceDefinition;
-  /** Exact operation surface supplied to the installed relationship registry. */
-  registration?: OperationSurface<string>;
-}
+export type { RecipeSurfaceProvider };
 
 /** An operation ceiling from the tenant's current owner-approved definition. */
 export interface ApprovedRecipeSurface {

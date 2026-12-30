@@ -23,11 +23,9 @@ import {
   reverseMarketSale,
   shipWarehouseFulfillment,
 } from '../order-stock-recipes.js';
-import {
-  type CommerceStockRecipeId,
-  commerceStockRecipeSurface,
-} from '../order-stock-surface.js';
+import type { CommerceStockRecipeId } from '../order-stock-surface.js';
 import { ContractStatus, FulfillmentType } from '../types/index.js';
+import { commerceStockRecipeSurface } from './helpers/stock-surface.js';
 import {
   seedV2Tenant,
   tenantIt,

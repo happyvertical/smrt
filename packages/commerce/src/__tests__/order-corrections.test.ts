@@ -24,7 +24,6 @@ import type {
   CommerceRecipeStockMovement,
   CommerceRecipeStockScope,
 } from '../order-stock-recipes.js';
-import { commerceStockRecipeSurface } from '../order-stock-surface.js';
 import { reverseRecordedPayment } from '../payment-reversal.js';
 import { ensureTenantSettlementAccounts } from '../settlement-accounts.js';
 import {
@@ -35,6 +34,7 @@ import {
   PaymentMethod,
   PaymentStatus,
 } from '../types/index.js';
+import { commerceStockRecipeSurface } from './helpers/stock-surface.js';
 import {
   seedV2Tenant,
   tenantIt,

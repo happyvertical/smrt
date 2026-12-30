@@ -41,6 +41,7 @@ if (!isMainThread && workerData?.appWorker) {
   const { AppRuntime } = await import('./app-runtime.ts');
   const {
     AppError,
+    PackageRefusalError,
     EngineError,
     NoPrincipalError,
     PermissionDeniedError,
@@ -262,6 +263,9 @@ if (!isMainThread && workerData?.appWorker) {
           ? { code: 'forbidden' as const }
           : {}),
         ...(e instanceof AppLimitError ? { limit: limitOf(e) } : {}),
+        ...(e instanceof PackageRefusalError
+          ? { packageRefusal: e.refusal }
+          : {}),
         ...(op === 'createInvoiceDraft' &&
         e instanceof EngineError &&
         e.code === 'refused' &&

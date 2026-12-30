@@ -2,6 +2,7 @@
 // `PortableDb`. Nothing outside `engine/db/` may contain SQLite SQL.
 
 import { EngineError } from '../errors.ts';
+import { PACKAGE_BINDINGS_TABLE } from './package-bindings.ts';
 import { PACKAGE_OPERATIONS_TABLE } from './package-operations.ts';
 import {
   assertIdentifier,
@@ -172,6 +173,7 @@ export function sqlitePortable(h: Handle, tenantId: string): PortableDb {
       for (const statement of sqliteDialect.packageOperationsDDL)
         await h.query(statement);
       tenanted.delete(PACKAGE_OPERATIONS_TABLE);
+      tenanted.delete(PACKAGE_BINDINGS_TABLE);
     },
     async create(table, columns) {
       assertIdentifier(table, 'table');

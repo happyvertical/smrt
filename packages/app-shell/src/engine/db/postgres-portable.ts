@@ -7,6 +7,7 @@
 // may contain PostgreSQL SQL.
 
 import { EngineError } from '../errors.ts';
+import { PACKAGE_BINDINGS_TABLE } from './package-bindings.ts';
 import { PACKAGE_OPERATIONS_TABLE } from './package-operations.ts';
 import {
   assertIdentifier,
@@ -265,6 +266,7 @@ export function postgresPortable(tx: Tx, tenantId: string): PortableDb {
       for (const statement of postgresDialect.packageOperationsDDL)
         await tx.query(statement);
       attributes.delete(PACKAGE_OPERATIONS_TABLE);
+      attributes.delete(PACKAGE_BINDINGS_TABLE);
     },
     async create(table, columns) {
       assertIdentifier(table, 'table');

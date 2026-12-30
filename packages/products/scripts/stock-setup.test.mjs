@@ -10,7 +10,9 @@ import {
 } from '@happyvertical/smrt-products/stock-setup';
 
 test('plain Node mounts the built stock setup operation from the Products manifest', async (t) => {
-  const definition = productStockRecipeSurface();
+  const definition = productStockRecipeSurface({
+    resolveActorProfileId: () => null,
+  });
   const recipe = manifest.recipes.find(({ id }) => id === definition.recipeId);
   assert.equal(recipe.relationshipPackage, '@happyvertical/smrt-products');
   const offer = recipe.relationships.offers.find(
@@ -20,7 +22,11 @@ test('plain Node mounts the built stock setup operation from the Products manife
   assert.equal(offer.operations.setupStockProduct, operation);
   assert.deepEqual(
     definition.operations.map(({ name }) => name),
-    [operation, ...productStockCorrectionOperations.map((entry) => entry.operation)],
+    [
+      operation,
+      ...productStockCorrectionOperations.map((entry) => entry.operation),
+      'listStockProducts',
+    ],
   );
 
   const tenantId = '00000000-0000-4000-8000-000000000627';

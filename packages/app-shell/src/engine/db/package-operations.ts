@@ -20,6 +20,10 @@
 // package on. `profile_id` is empty until users are linked to Profiles.
 import { randomUUID } from 'node:crypto';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import {
+  PACKAGE_BINDINGS_INDEX,
+  PACKAGE_BINDINGS_TABLE,
+} from './package-bindings.ts';
 
 /** The table, also its name in a backup. */
 export const PACKAGE_OPERATIONS_TABLE = '_app_package_operations';
@@ -27,7 +31,9 @@ export const PACKAGE_OPERATIONS_TABLE = '_app_package_operations';
 const PACKAGE_OPERATIONS_INDEX = '_app_package_operations_once';
 
 /**
- * Are the table and its index both there? Boot asks before it makes them:
+ * Are the engine's package tables (this one and the approved bindings,
+ * `package-bindings.ts`) and their indexes all there? Boot asks before it
+ * makes them:
  * making an index needs the table's owner even when the index exists, and a
  * boot must not need more rights than the app's first one did.
  */
@@ -35,13 +41,18 @@ export async function packageOperationsPresent(
   db: Pick<DatabaseInterface, 'query'>,
   dialect: 'sqlite' | 'postgres',
 ): Promise<boolean> {
-  const names = [PACKAGE_OPERATIONS_TABLE, PACKAGE_OPERATIONS_INDEX];
+  const names = [
+    PACKAGE_OPERATIONS_TABLE,
+    PACKAGE_OPERATIONS_INDEX,
+    PACKAGE_BINDINGS_TABLE,
+    PACKAGE_BINDINGS_INDEX,
+  ];
   const { rows } = await db.query(
     dialect === 'sqlite'
-      ? `SELECT name FROM sqlite_schema WHERE name IN (?, ?)`
+      ? `SELECT name FROM sqlite_schema WHERE name IN (?, ?, ?, ?)`
       : `SELECT c.relname AS name FROM pg_class c
           WHERE c.relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
-            AND c.relname IN (?, ?)`,
+            AND c.relname IN (?, ?, ?, ?)`,
     names,
   );
   return rows.length === names.length;

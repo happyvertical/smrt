@@ -35,7 +35,6 @@ import {
   receiveStockedPurchaseLine,
   shipWarehouseFulfillment,
 } from '../order-stock-recipes.js';
-import { commerceStockRecipeSurface } from '../order-stock-surface.js';
 import {
   ContractStatus,
   CustomerStatus,
@@ -43,6 +42,7 @@ import {
   FulfillmentType,
 } from '../types/index.js';
 import { findOldMoneySchema } from '../upgrade/detect.js';
+import { commerceStockRecipeSurface } from './helpers/stock-surface.js';
 import {
   seedV2Tenant,
   tenantIt,
@@ -1163,13 +1163,12 @@ describe('Commerce order actions', () => {
   });
 
   it('refuses to start a native operation when the installed provider validator is missing', async () => {
-    const definition: ReturnType<typeof commerceStockRecipeSurface> =
-      Reflect.apply(commerceStockRecipeSurface, undefined, [
-        'commerce.market-stock',
-        async () => {
-          throw new Error('Unvalidated binding was loaded');
-        },
-      ]);
+    const definition = commerceStockRecipeSurface(
+      'commerce.market-stock',
+      async () => {
+        throw new Error('Unvalidated binding was loaded');
+      },
+    );
     const surface = await definition.create(
       {
         database: async () => db,

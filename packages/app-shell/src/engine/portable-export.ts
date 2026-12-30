@@ -36,6 +36,7 @@ import {
   SQLITE,
   withSchemaAdmin,
 } from './db/index.ts';
+import { PACKAGE_BINDINGS_TABLE } from './db/package-bindings.ts';
 import { PACKAGE_OPERATIONS_TABLE } from './db/package-operations.ts';
 import {
   assertIdentifier,
@@ -950,9 +951,14 @@ async function populate(db: PortableDb, bundle: PortableUserApp) {
     if (db.dialect === 'postgres' && isCoreSystemTable(t.name)) continue;
     if (!present.has(t.name)) {
       if (t.name === ARCHIVE_TABLE) await db.createArchive();
-      else if (t.name === PACKAGE_OPERATIONS_TABLE)
+      else if (
+        t.name === PACKAGE_OPERATIONS_TABLE ||
+        t.name === PACKAGE_BINDINGS_TABLE
+      ) {
+        // One call makes both of the engine's package tables.
         await db.createPackageOperations();
-      else await db.create(t.name, t.columns);
+        present.add(PACKAGE_OPERATIONS_TABLE).add(PACKAGE_BINDINGS_TABLE);
+      } else await db.create(t.name, t.columns);
     }
     const have = new Set((await db.columns(t.name)).map((c) => c.name));
     for (const c of t.columns)

@@ -157,6 +157,7 @@ export {
 } from './stock/operations.js';
 export {
   createInventoryStockSurface,
+  INVENTORY_STOCK_LOCATION_CHECK,
   type InventoryStockRecipeOptions,
   type InventoryStockSurfaceOptions,
   inventoryStockRecipeSurface,

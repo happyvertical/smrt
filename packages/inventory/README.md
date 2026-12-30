@@ -400,7 +400,10 @@ It maps `receive`, `correct`, `issue`, `reserve`, and `fulfill` to the shipped
 with individual `inventory.stock.*` permissions. It is a core
 `RecipeSurfaceFactory`: `StockRecipe` names it in `static operationSurface`, so
 a host finds it in the manifest and calls it with its own
-`RecipeSurfaceFactoryHost`. The host's
+`RecipeSurfaceFactoryHost`. Its definition answers the question
+`INVENTORY_STOCK_LOCATION_CHECK` (`'@happyvertical/smrt-inventory:stock-location'`,
+subject `{ locationId }`) for other packages: a reason when the location is not
+an active one of this tenant. The host's
 `resolveActorProfileId(context, database)` resolves a trusted Profile ID for
 the authenticated principal and active tenant. A caller the host has no
 Profile for (a `null` or blank answer) is refused and nothing is written. A

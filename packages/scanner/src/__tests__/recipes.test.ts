@@ -1354,6 +1354,88 @@ ${statics}
       }
     });
 
+    describe('an operationSurface of the package itself', () => {
+      const withFactory = (source: string) => {
+        write('package.json', JSON.stringify({ name: '@acme/shop' }));
+        write('src/server.ts', source);
+        write(
+          'src/recipes.ts',
+          RECIPE(`
+  static operationSurface = '@acme/shop/server#shopOperations';
+`),
+        );
+      };
+
+      it.each([
+        [
+          'a function of the host',
+          'export const shopOperations = (host: unknown) => ({ host });',
+        ],
+        ['a function of nothing', 'export function shopOperations() {}'],
+        [
+          'a value typed as the factory',
+          `import type { RecipeSurfaceFactory } from '${CORE}/operation-surface';
+const build = (id: string): RecipeSurfaceFactory => () => ({ id }) as never;
+export const shopOperations: RecipeSurfaceFactory = build('shop');`,
+        ],
+      ])('accepts %s', async (_name, source) => {
+        withFactory(source);
+        const { results } = await scan();
+        expect(results.errors).toEqual([]);
+        expect(results.recipes[0].operationSurface).toBe(
+          '@acme/shop/server#shopOperations',
+        );
+      });
+
+      it.each([
+        [
+          'a second parameter',
+          'export const shopOperations = (host: unknown, loadSettings: unknown) => ({ host, loadSettings });',
+          'shopOperations takes 2 parameters',
+        ],
+        [
+          'a function declaration with a second parameter',
+          'export function shopOperations(recipeId: string, host: unknown) { return { recipeId, host }; }',
+          'shopOperations takes 2 parameters',
+        ],
+        [
+          'a rest parameter',
+          'export const shopOperations = (...parts: unknown[]) => parts;',
+          'shopOperations takes a rest parameter',
+        ],
+        [
+          'a built value with no declared type',
+          `const build = (id: string) => (host: unknown, other: unknown) => ({ id, host, other });
+export const shopOperations = build('shop');`,
+          'is not written as a function, so declare its type',
+        ],
+        [
+          'an export nobody declares',
+          'export const somethingElse = () => ({});',
+          'no source file of @acme/shop declares',
+        ],
+      ])('refuses %s', async (_name, source, expected) => {
+        withFactory(source);
+        const { results } = await scan();
+        expect(messages(results).join('\n')).toContain(expected);
+        expect(messages(results).join('\n')).toContain(
+          'static.operationSurface `@acme/shop/server#shopOperations`',
+        );
+      });
+
+      it("leaves another package's export to that package's build", async () => {
+        write('package.json', JSON.stringify({ name: '@acme/other' }));
+        write(
+          'src/recipes.ts',
+          RECIPE(`
+  static operationSurface = '@acme/shop/server#shopOperations';
+`),
+        );
+        const { results } = await scan();
+        expect(results.errors).toEqual([]);
+      });
+    });
+
     it('emits them into manifest.json', async () => {
       write(
         'src/recipes.ts',

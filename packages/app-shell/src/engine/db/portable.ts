@@ -74,10 +74,11 @@ export interface PortableDb {
   /** The engine's `_archive` (undo data) with its own DDL and index, when the engine did not make it. */
   createArchive(): Promise<void>;
   /**
-   * The engine's record of package operations with its own statements, when
-   * the engine did not make it (the app had no package on at the backup): a
-   * table built from column descriptors would lack the unique index that
-   * keeps one row per request.
+   * The engine's package tables (its record of package operations and the
+   * approved bindings) with their own statements, when the engine did not
+   * make them (the app had no package on at the backup): a table built from
+   * column descriptors would lack the unique index that keeps one row per
+   * request, or per binding.
    */
   createPackageOperations(): Promise<void>;
   /** A table the definition does not describe (an archived one kept for undo). */

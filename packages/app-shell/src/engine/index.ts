@@ -182,7 +182,13 @@ export type {
 } from './publish.ts';
 export { installRecipePackages } from './recipe-catalog.ts';
 export type { AppReportResult, ReportDef, ReportOptions } from './reports.ts';
-export type { PackageOperationInfo } from './worker-protocol.ts';
+export type {
+  PackageBindingInfo,
+  PackageOperationForm,
+  PackageOperationInfo,
+  PackageRecipeInfo,
+  PackageRefusalCode,
+} from './worker-protocol.ts';
 export {
   bundledWorkerUrl,
   checkWorkerBundle,

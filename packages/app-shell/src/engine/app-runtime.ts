@@ -28,7 +28,6 @@ import { configureRouteLimits } from '@happyvertical/smrt-core/generators/route-
 import type {
   OperationContext,
   RecipeSurfaceDefinition,
-  RecipeSurfaceFactory,
 } from '@happyvertical/smrt-core/operation-surface';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
@@ -50,6 +49,11 @@ import {
   readOfficialBusinessIdentity,
 } from './db/document-issuance.ts';
 import { projectIssuedStatus } from './db/document-status.ts';
+import {
+  PACKAGE_BINDINGS_TABLE,
+  readPackageBinding,
+  savePackageBinding,
+} from './db/package-bindings.ts';
 import {
   PACKAGE_OPERATIONS_TABLE,
   packageOperationsPresent,
@@ -149,7 +153,12 @@ import {
   visible,
   type WorkbookSaleSeed,
 } from './definition.ts';
-import { AppError, EngineError, PermissionDeniedError } from './errors.ts';
+import {
+  AppError,
+  EngineError,
+  PackageRefusalError,
+  PermissionDeniedError,
+} from './errors.ts';
 import {
   applyExtract,
   assertCanUndoRows,
@@ -183,6 +192,7 @@ import {
   methodRunnerUnavailable,
 } from './method-executor.ts';
 import { validateWrites } from './method-writes.ts';
+import { PackageDoor } from './package-door.ts';
 import { importPackageModule } from './package-import.ts';
 import {
   appPermissionSlugs,
@@ -218,6 +228,8 @@ import {
   BOOT_OP,
   type MethodMode,
   type OpLane,
+  type PackageBindingInfo,
+  type PackageOperationForm,
   type PackageOperationInfo,
 } from './worker-protocol.ts';
 
@@ -719,9 +731,10 @@ export class AppRuntime {
           return t ? [t] : [];
         }),
       ),
-      // The engine's own record of package operations, where the file has
-      // one: a restore stamps it like the package's tables.
+      // The engine's own package tables, where the file has them: a restore
+      // stamps them like the package's tables.
       PACKAGE_OPERATIONS_TABLE,
+      PACKAGE_BINDINGS_TABLE,
     ]);
     for (const table of tables) {
       const columns = await tableColumns(h, table);
@@ -3391,7 +3404,13 @@ export class AppRuntime {
     if (problem) throw new AppError(problem);
   }
 
-  private surfaces = new Map<string, RecipeSurfaceDefinition>();
+  /** The door to what the app's package recipes publish (`package-door.ts`). */
+  private readonly door = new PackageDoor({
+    tenantId: () => this.tenantId,
+    recipes: () => this.def.recipes,
+    bindingSettings: (db, recipeId, bindingId) =>
+      readPackageBinding(db, recipeId, bindingId),
+  });
 
   /**
    * What a package recipe of this app publishes: its operations and how to
@@ -3406,37 +3425,11 @@ export class AppRuntime {
       : undefined;
     if (!recipe?.package || !this.def.recipes.includes(recipeId))
       throw new AppError(`'${recipeId}' is not on in this app.`);
-    const known = this.surfaces.get(recipeId);
-    if (known) return known;
     if (!recipe.operationSurface)
       throw new AppError(
         `${recipe.label ?? recipeId} has no actions of its own.`,
       );
-    const [module, exportName] = recipe.operationSurface;
-    const factory = (await importPackageModule(module))[exportName] as
-      | RecipeSurfaceFactory
-      | undefined;
-    if (typeof factory !== 'function')
-      throw new Error(`${recipe.package.name} does not export ${exportName}`);
-    const surface = factory({
-      // The engine keeps users, not a Profile row for each of them, and a
-      // user id is never a Profile id: the answer is none. `packageOperation`
-      // lets only a signed-in user this far, so none here means a person
-      // with no Profile row, never nobody.
-      resolveActorProfileId: () => null,
-      // A package refuses a caller with no Profile unless its host keeps its
-      // own record of who acted. This one does: `recordPackageOperation`
-      // names the user, in the operation's own transaction.
-      allowUnattributed: true,
-      // Every operation runs on its own open transaction (below).
-      requireTransaction: true,
-    });
-    if (surface.recipeId !== recipeId)
-      throw new Error(
-        `${recipe.package.name}: ${exportName} is the surface of '${surface.recipeId}', not '${recipeId}'`,
-      );
-    this.surfaces.set(recipeId, surface);
-    return surface;
+    return this.door.definition(recipeId);
   }
 
   private coreTablesReady = false;
@@ -3485,6 +3478,13 @@ export class AppRuntime {
     for (const recipeId of this.def.recipes) {
       if (!RECIPES[recipeId]?.operationSurface) continue;
       const surface = await this.packageSurface(recipeId);
+      // A form counts only for an operation the definition has, under the
+      // recipe it belongs to.
+      const forms = new Map(
+        (surface.forms ?? [])
+          .filter((form) => form.recipeId === recipeId)
+          .map((form) => [form.operation, form]),
+      );
       for (const o of surface.operations)
         if (this.mayRunPackageOperation(caller, o))
           out.push({
@@ -3498,6 +3498,17 @@ export class AppRuntime {
               string,
               unknown
             >,
+            ...(o.idempotent ? { idempotent: true } : {}),
+            ...(o.secretFields?.length
+              ? { secretFields: [...o.secretFields] }
+              : {}),
+            ...(forms.has(o.name)
+              ? {
+                  form: structuredClone(
+                    forms.get(o.name),
+                  ) as unknown as PackageOperationForm,
+                }
+              : {}),
           });
     }
     return out;
@@ -3548,20 +3559,16 @@ export class AppRuntime {
       return await this.locked(() =>
         this.tx(async (tx) => {
           const before = await this.caps?.counts(tx, true);
-          const surface = await definition.create(
+          // An operation that needs another recipe's (a sale that takes
+          // stock) runs it on this same transaction, through the door.
+          const surface = await this.door.surface(
+            recipeId,
             {
-              database: async () => tx,
-              permissions: () => caller.permissions,
-              secretMasterKey: async () => null,
-            },
-            {
-              // Decided here, never by the package: this app's tenant, this
-              // caller, and the permission of the operation asked for.
-              permit: ({ operation: asked, context: as }) =>
-                as.tenantId === context.tenantId &&
-                as.actor.type === 'user' &&
-                as.actor.id === context.actor.id &&
-                this.mayRunPackageOperation(caller, asked),
+              context,
+              permissions: caller.permissions,
+              // Decided here, never by the package: the permission of the
+              // operation asked for, the source and any it calls.
+              may: (asked) => this.mayRunPackageOperation(caller, asked),
               around: async (_call, run) => {
                 try {
                   return await run();
@@ -3569,11 +3576,12 @@ export class AppRuntime {
                   if (
                     (e as { name?: string } | null)?.name !== 'OperationError'
                   )
-                    unexpected = e;
+                    unexpected ??= e;
                   throw e;
                 }
               },
             },
+            tx,
           );
           const result = await surface
             .invoke(name, context, (input ?? {}) as Record<string, unknown>)
@@ -3614,11 +3622,84 @@ export class AppRuntime {
         throw unexpected;
       if (failure.code === 'forbidden' || failure.code === 'unauthenticated')
         throw new PermissionDeniedError(`permission denied: ${name}`);
-      // The package says its message is safe to show.
-      throw new AppError(String(failure.message));
+      // The package says its message is safe to show, and why in its code.
+      const why = (
+        ['conflict', 'invalid', 'not_found', 'unavailable'] as const
+      ).find((code) => code === failure.code);
+      throw why
+        ? new PackageRefusalError(String(failure.message), why)
+        : new AppError(String(failure.message));
     } finally {
       this.caps?.invalidate();
     }
+  }
+
+  /**
+   * The bindings the app's package recipes declare (a sale that takes stock
+   * binds `stock`), with the settings the owner approved for each. Owner only
+   * (`authorize.ts`).
+   */
+  async packageBindings(): Promise<PackageBindingInfo[]> {
+    await this.readyCoreTables();
+    return this.door.bindings(this.db);
+  }
+
+  /**
+   * Save the settings the owner approves for one binding of a package recipe
+   * (for a sale that takes stock: the location and the unit per product). The
+   * recipe's own package decides whether they are valid and whether they name
+   * things this app has; the engine only keeps them. Owner only.
+   */
+  async approvePackageBinding(
+    recipeId: unknown,
+    bindingId: unknown,
+    settings?: unknown,
+  ): Promise<PackageBindingInfo> {
+    if (typeof recipeId !== 'string' || typeof bindingId !== 'string')
+      throw new AppError('Name the feature and what it works with.');
+    const caller = currentOpPrincipal();
+    const userId = caller.userId;
+    if (caller.kind !== 'user' || !userId)
+      throw new PermissionDeniedError(
+        'permission denied: a signed-in user is needed',
+      );
+    if (!this.def.recipes.includes(recipeId))
+      throw new AppError(`'${recipeId}' is not on in this app.`);
+    await this.readyCoreTables();
+    return this.locked(() =>
+      this.tx(async (tx) => {
+        let accepted: unknown;
+        try {
+          accepted = await this.door.acceptBinding(
+            tx,
+            recipeId,
+            bindingId,
+            settings,
+            { tenantId: this.tenantId, actor: { type: 'user', id: userId } },
+          );
+        } catch {
+          throw new AppError(`'${recipeId}' has nothing like that to set up.`);
+        }
+        if (accepted === null)
+          throw new AppError(
+            'Those settings are not valid for this app. Check what they name.',
+          );
+        await savePackageBinding(tx, {
+          tenantId: this.tenantId,
+          appId: this.documentScope().appId,
+          recipeId,
+          bindingId,
+          settings: accepted,
+          userId,
+        });
+        return {
+          recipe: recipeId,
+          binding: bindingId,
+          needsSettings: true,
+          settings: accepted,
+        };
+      }),
+    );
   }
 
   /** The worker queue serializes all app calls, including ordinary record edits.

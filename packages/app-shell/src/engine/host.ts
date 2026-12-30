@@ -219,7 +219,9 @@ import {
 } from './worker-handle.ts';
 import type {
   BootInfo,
+  PackageBindingInfo,
   PackageOperationInfo,
+  PackageRecipeInfo,
   WorkerOp,
 } from './worker-protocol.ts';
 import {
@@ -687,6 +689,7 @@ const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
   'snapshot',
   'pruneSnapshots',
   'packageOperations',
+  'packageBindings',
 ]);
 
 /**
@@ -3895,7 +3898,10 @@ export class AppHost extends EventEmitter {
         );
       // A package's posting keeps its own receipts: like a sale, it is made
       // against the live app, never a draft's copy or one about to be swapped.
-      if (op === 'packageOperation' && (this.frozenNow || this.draft))
+      if (
+        (op === 'packageOperation' || op === 'approvePackageBinding') &&
+        (this.frozenNow || this.draft)
+      )
         throw new EngineError(
           'Apply or discard waiting changes before doing this.',
           'changes_waiting',
@@ -5191,6 +5197,74 @@ export class AppHost extends EventEmitter {
     // Which of the package's lists changed is the package's business.
     this.emit('records', { model: null });
     return result;
+  }
+
+  /**
+   * The package recipes this host offers, each with whether it is on in this
+   * app, what it needs first, and the record actions each of its lists allows
+   * (a package may keep a list to its own operations: Stock levels take no
+   * New, Edit or Delete). Read from the packages' manifests on the host: no
+   * package is loaded. For a starter, a "turn on" screen and the lists'
+   * buttons.
+   */
+  packageRecipes(): PackageRecipeInfo[] {
+    const on = new Set(this.def.recipes);
+    return Object.entries(RECIPES).flatMap(([id, recipe]) =>
+      recipe.package && this.offered.has(recipe.package.name)
+        ? [
+            {
+              id,
+              label: recipe.label ?? id,
+              package: recipe.package.name,
+              on: on.has(id),
+              requires: [...(recipe.requires ?? [])],
+              requiresAny: (recipe.requiresAny ?? []).map((any) => [...any]),
+              operations: !!recipe.operationSurface,
+              models: Object.entries(recipe.models).map(([name, model]) => ({
+                name,
+                actions: (
+                  model.actions ?? ['list', 'get', 'create', 'update', 'delete']
+                ).filter(
+                  (action): action is 'create' | 'update' | 'delete' =>
+                    action === 'create' ||
+                    action === 'update' ||
+                    action === 'delete',
+                ),
+              })),
+            },
+          ]
+        : [],
+    );
+  }
+
+  /**
+   * What the app's package recipes work through (a sale that takes stock
+   * binds `stock`) and the settings approved for each. Owner only.
+   */
+  async packageBindings(principal: EnginePrincipal) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<PackageBindingInfo[]>(principal, 'packageBindings');
+  }
+
+  /**
+   * Approve the settings one binding of a package recipe needs before it
+   * works (for a sale that takes stock: `{ locationId, skuUnits }`). The
+   * recipe's own package accepts or refuses them. Owner only.
+   */
+  async approvePackageBinding(
+    principal: EnginePrincipal,
+    recipe: string,
+    binding: string,
+    settings: unknown,
+  ): Promise<PackageBindingInfo> {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<PackageBindingInfo>(
+      principal,
+      'approvePackageBinding',
+      recipe,
+      binding,
+      settings,
+    );
   }
 
   async postSale(principal: EnginePrincipal, id: string) {

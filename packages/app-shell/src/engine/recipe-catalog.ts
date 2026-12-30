@@ -62,6 +62,25 @@ export interface Recipe {
   requiresAny?: string[][];
   /** The recipe's operations: `[module file URL, export name]`. */
   operationSurface?: [module: string, exportName: string];
+  /**
+   * The recipe as its package's manifest declares it: what it offers other
+   * recipes, what it needs from them and which of its operations call
+   * theirs. Core's resolver checks these against what is mounted before one
+   * recipe's operation may call another's.
+   */
+  declared?: DeclaredRecipe;
+}
+
+/** The part of a manifest recipe entry core's relationship resolver reads. */
+export interface DeclaredRecipe {
+  id: string;
+  label: string;
+  /** Qualified names of the recipe's models. */
+  models: string[];
+  requires: string[];
+  requiresAny?: string[][];
+  relationships?: unknown;
+  relationshipPackage?: string;
 }
 
 export const RECIPES: Record<string, Recipe> = {
@@ -112,6 +131,8 @@ interface ManifestRecipe {
   requires?: unknown;
   requiresAny?: unknown;
   operationSurface?: unknown;
+  relationships?: unknown;
+  relationshipPackage?: unknown;
   /** Per model (qualified name): the recipe's narrowing of what it exposes. */
   options?: Record<
     string,
@@ -362,6 +383,21 @@ export function installRecipePackages(
             : {}),
         };
       }
+      entry.declared = {
+        id: recipe.id,
+        label: entry.label ?? recipe.id,
+        models: strings(recipe.models),
+        requires: entry.requires ?? [],
+        ...(entry.requiresAny?.length
+          ? { requiresAny: entry.requiresAny }
+          : {}),
+        ...(recipe.relationships && typeof recipe.relationships === 'object'
+          ? { relationships: recipe.relationships }
+          : {}),
+        ...(typeof recipe.relationshipPackage === 'string'
+          ? { relationshipPackage: recipe.relationshipPackage }
+          : {}),
+      };
       if (typeof recipe.operationSurface === 'string') {
         const at = recipe.operationSurface.lastIndexOf('#');
         entry.operationSurface = [

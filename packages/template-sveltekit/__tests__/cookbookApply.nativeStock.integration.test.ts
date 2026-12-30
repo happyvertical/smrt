@@ -21,7 +21,7 @@ import {
   ContractLineItemCollection,
   ContractStatus,
   CustomerCollection,
-  commerceStockRecipeSurface,
+  commerceStockRecipeSurfaces,
   commerceStockRelationshipRegistrations,
   commerceVendorRecipeSurface,
   ensureCommerceTenant,
@@ -43,12 +43,15 @@ import {
   type RecipeRelationshipSelection,
   resolveRecipeRelationships,
 } from '@happyvertical/smrt-core/cookbook/engine';
-import type { RecipeSurfaceDefinition } from '@happyvertical/smrt-core/operation-surface';
+import {
+  type RecipeSurfaceDefinition,
+  type RecipeSurfaceFactoryHost,
+  runRecipeSurfaceChecks,
+} from '@happyvertical/smrt-core/operation-surface';
 import { createCookbookRuntimeExposure } from '@happyvertical/smrt-core/runtime-exposure';
 import {
   createStockService,
   inventoryStockRecipeSurface,
-  isActiveInventoryStockLocation,
   StockRecipe,
 } from '@happyvertical/smrt-inventory';
 import {
@@ -108,33 +111,35 @@ async function discovery() {
       manifest('inventory'),
       manifest('products', 'dist/lib'),
     ]);
-  const registered = new Map<string, RecipeSurfaceDefinition>(
-    Object.values(recipes).map((id) => [
-      id,
-      commerceStockRecipeSurface(
-        id,
-        async (context, transaction) => {
-          expect(isTransactionHandle(transaction)).toBe(true);
-          const approved = await saved(transaction, context.tenantId);
-          assert(approved, 'Commerce settings need the current owner approval');
-          return approved.settings;
-        },
-        isActiveInventoryStockLocation,
-      ),
-    ]),
-  );
-  registered.set(
-    StockRecipe.id,
-    inventoryStockRecipeSurface({
-      requireTransaction: true,
-      resolveActorProfileId: (context, transaction) => {
-        expect(isTransactionHandle(transaction)).toBe(true);
-        return context.tenantId === tenantId && context.actor.id === owner
-          ? profileId
-          : null;
-      },
-    }),
-  );
+  // One host for every package's factory, as a real host supplies it.
+  const registered = new Map<string, RecipeSurfaceDefinition>();
+  const surfaceHost: RecipeSurfaceFactoryHost = {
+    requireTransaction: true,
+    resolveActorProfileId: (context, transaction) => {
+      expect(isTransactionHandle(transaction)).toBe(true);
+      return context.tenantId === tenantId && context.actor.id === owner
+        ? profileId
+        : null;
+    },
+    bindingSettings: async ({ context, database }) => {
+      expect(isTransactionHandle(database)).toBe(true);
+      const approved = await saved(
+        database as DatabaseInterface,
+        context.tenantId,
+      );
+      assert(approved, 'Commerce settings need the current owner approval');
+      return approved.settings;
+    },
+    check: ({ name, subject, context, database }) =>
+      runRecipeSurfaceChecks(registered.values(), name, {
+        database,
+        tenantId: context.tenantId,
+        subject,
+      }),
+  };
+  for (const id of Object.values(recipes))
+    registered.set(id, commerceStockRecipeSurfaces[id](surfaceHost));
+  registered.set(StockRecipe.id, inventoryStockRecipeSurface(surfaceHost));
   const registryHost = {
     database: async () => {
       throw new Error('Discovery cannot access fixture data');
@@ -175,11 +180,11 @@ async function discovery() {
   };
   const vendorSetup = await registerSetup(
     commerceManifest,
-    commerceVendorRecipeSurface(),
+    commerceVendorRecipeSurface(surfaceHost),
   );
   const productSetup = await registerSetup(
     productsManifest,
-    productStockRecipeSurface(),
+    productStockRecipeSurface(surfaceHost),
   );
   const stockOffer = StockRecipe.relationships.offers[0];
   const installed: InstalledRecipeRelationships[] = [

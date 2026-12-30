@@ -158,7 +158,9 @@ export interface EngineDialect {
   storageFamily(declared: string): string;
   /**
    * `CREATE TABLE IF NOT EXISTS _app_package_operations …` and its unique
-   * index: who ran which package operation (`package-operations.ts`).
+   * index: who ran which package operation (`package-operations.ts`). Then
+   * `_app_package_bindings` and its index: what the owner approved for a
+   * recipe's binding (`package-bindings.ts`).
    */
   readonly packageOperationsDDL: readonly string[];
   /** `CREATE TABLE IF NOT EXISTS _archive …` */

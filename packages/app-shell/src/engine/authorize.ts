@@ -204,6 +204,12 @@ export function authorizeOp(
       if (typeof args[0] !== 'string' || !def.recipes.includes(args[0]))
         deny('that package is not on in this app');
       break;
+    case 'packageBindings':
+    case 'approvePackageBinding':
+      // How two packages work together is the owner's decision.
+      if (!holds(p, OWNER_SLUG))
+        deny('only the app owner sets up how features work together');
+      break;
     case 'describeInvoiceDraft':
     case 'createInvoiceDraft':
     case 'prepareDocumentIssue':

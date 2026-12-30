@@ -110,7 +110,8 @@ for that package.
   kept table and an excluded action is refused), `modules` (file URLs of the modules that register those
   classes, worked out from the package's own `exports`), `requires`,
   `requiresAny`, and `operationSurface` (`[module URL, export name]`, from the
-  recipe's `static operationSurface`).
+  recipe's `static operationSurface`), and `declared` (the manifest entry's
+  id, models, prerequisites and `relationships`, for core's resolver).
 - **Only the app that uses it loads it.** The handle passes the entries of the
   recipes a definition has on to its worker (`workerData.recipes`), and
   `AppRuntime.register` imports those modules through `package-import.ts`, the
@@ -166,6 +167,51 @@ for that package.
   waiting or in a draft (`changes_waiting`), like `postSale`. The package's own
   refusal message is passed on; an unexpected failure under it keeps the
   engine's own error.
+  A refusal of the package's keeps its code: the caller gets an `EngineError`
+  whose `details.code` is the package's `conflict`, `invalid`, `not_found` or
+  `unavailable` (`PackageRefusalError` in the worker). Each listed operation
+  also carries `idempotent`, `secretFields` and `form` (the form its package
+  wrote for it, from the definition's `forms`, kept only when it names an
+  operation of the same recipe).
+- **What the host offers.** `host.packageRecipes()` reads the catalog on the
+  host thread, with no worker call and no package loaded: every recipe of the
+  offered packages with `on`, `requires`, `requiresAny`, whether it publishes
+  operations, and for each of its lists the record changes it allows from
+  outside its operations (`actions`: none for a list its package keeps).
+- **One operation that needs another's** (`package-door.ts`). A sale takes
+  stock: Commerce's `postMarketSale` calls Inventory's `issue`. The engine
+  does not join them itself. It hands the source operation SMRT's own
+  coordinator (`@happyvertical/smrt-app-runtime/recipe-transactions`, the same
+  one the SvelteKit mount uses), on the engine's open `tx`, so both packages'
+  writes commit or roll back together. What the source may call is what
+  core's `resolveRecipeRelationships` verifies, inside the transaction of
+  every call, from three things: the manifests of the recipes that are on
+  (`Recipe.declared`: offers, bindings, emits, triggers), the surfaces the
+  door mounted, and the owner's approved settings. The door derives the
+  resolver's catalog and cookbook from those manifests and the definition's
+  recipe list; nothing is stored for it. A recipe being on is the approval of
+  which recipes work together (one provider per binding; two resolve to
+  nothing and the operation answers unavailable), and the consuming recipe's
+  declared `triggers` are all its operation may call. The called operation
+  needs its own permission too: a user who may post a sale but not issue
+  stock is refused. The engine's record of who ran it names the source
+  operation only. `factoryHost.check` asks every recipe that is on and
+  publishes operations, not only the one running.
+- **Approved binding settings** (`db/package-bindings.ts`, table
+  `_app_package_bindings`). What a binding needs before it works (for a sale
+  that takes stock: `{ locationId, skuUnits }`) is the business's own data,
+  changes as products are added and is read in the operation's transaction,
+  so it is rows, not part of the definition. `host.packageBindings(owner)`
+  lists the bindings of the recipes that are on with what is saved;
+  `host.approvePackageBinding(owner, recipe, binding, settings)` saves what
+  the consuming package's own `bindings[id].normalize` and `validate` accept
+  (checked on the app's records, in one `tx`), one row per recipe and
+  binding. Owner only (`authorize.ts` and the host), refused while changes
+  are waiting. The engine never reads inside the settings. Until they are
+  saved the operation answers that the owner has to finish setting up. The
+  table is made, restored and stamped with the engine's record of package
+  operations (same statements list, same presence check, same portable
+  call), and travels in a backup.
 - **Who ran it** (`db/package-operations.ts`, table `_app_package_operations`).
   A package's records name a Profile and the engine has none for a user
   (#6527), so the person is named here: one row per request that a package

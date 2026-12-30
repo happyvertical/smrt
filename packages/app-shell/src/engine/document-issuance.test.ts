@@ -516,6 +516,11 @@ describe.each(backends)('document ledger on %s', (backend) => {
       },
     };
     await transaction(async (tx) => {
+      // The test database may already hold a package's `invoices` (Commerce
+      // is a dev dependency since #6516); this test wants its own bare one.
+      await tx.query(
+        `DROP TABLE IF EXISTS invoices${backend === 'sqlite' ? '' : ' CASCADE'}`,
+      );
       await tx.query('CREATE TABLE invoices (id TEXT PRIMARY KEY)');
       await tx.query('INSERT INTO invoices (id) VALUES (?), (?)', [
         'old-draft',

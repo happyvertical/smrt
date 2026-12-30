@@ -129,6 +129,23 @@ export class AppError extends EngineError {
 }
 
 /**
+ * A package refused its own operation (#6516). The message is the package's,
+ * safe to show; `refusal` is its code (core's `OperationError`), which the
+ * host passes on as `details.code`.
+ */
+export class PackageRefusalError extends AppError {
+  readonly refusal: 'conflict' | 'invalid' | 'not_found' | 'unavailable';
+  constructor(
+    message: string,
+    refusal: 'conflict' | 'invalid' | 'not_found' | 'unavailable',
+  ) {
+    super(message);
+    this.name = 'PackageRefusalError';
+    this.refusal = refusal;
+  }
+}
+
+/**
  * This host (or one of its workers) no longer owns the app: the ownership
  * generation stored in the app's database moved on (another host opened the
  * app, or a publish or restore swapped its schema). Nothing was written.

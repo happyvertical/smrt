@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { commerceStockForms, commerceStockRecipeSurface } from '../../commerce/src/index.js';
+import { commerceStockForms, commerceStockRecipeSurfaces } from '../../commerce/src/index.js';
 import { scopeModels } from '../cookbook-template/src/lib/native-operations/profile-models.js';
 
 const fakes = vi.hoisted(() => ({ surface: {} as Record<string, unknown> }));
@@ -28,7 +28,7 @@ const rows: Record<string, Record<string, unknown>[]> = {
 beforeEach(() => {
   invoke.mockClear();
   fakes.surface = {
-    definitions: async () => [{ recipeId: recipe, operations: commerceStockRecipeSurface(recipe, async () => { throw new Error('unused'); }, () => true).operations }],
+    definitions: async () => [{ recipeId: recipe, operations: commerceStockRecipeSurfaces[recipe]({ resolveActorProfileId: () => null }).operations }],
     referenceLabelField: () => 'name',
     modelRowsByIds: async (model: string, _locals: object, ids: string[]) => (rows[model] ?? []).filter(({ id }) => ids.includes(String(id))),
     modelRecord: async (model: string, id: string) => (rows[model] ?? []).find((row) => row.id === id) ?? null,

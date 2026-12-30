@@ -31,6 +31,8 @@ export const sqliteDialect: EngineDialect = {
   packageOperationsDDL: [
     `CREATE TABLE IF NOT EXISTS _app_package_operations (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, app_id TEXT NOT NULL, recipe_id TEXT NOT NULL, operation TEXT NOT NULL, operation_id TEXT, user_id TEXT NOT NULL, profile_id TEXT, occurred_at TEXT NOT NULL)`,
     `CREATE UNIQUE INDEX IF NOT EXISTS _app_package_operations_once ON _app_package_operations (recipe_id, operation, operation_id, user_id)`,
+    `CREATE TABLE IF NOT EXISTS _app_package_bindings (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, app_id TEXT NOT NULL, recipe_id TEXT NOT NULL, binding_id TEXT NOT NULL, settings TEXT NOT NULL, user_id TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS _app_package_bindings_once ON _app_package_bindings (recipe_id, binding_id)`,
   ],
   archiveTableDDL: `CREATE TABLE IF NOT EXISTS _archive (id INTEGER PRIMARY KEY AUTOINCREMENT, version INTEGER NOT NULL, tbl TEXT NOT NULL, col TEXT NOT NULL, record_id TEXT NOT NULL, value TEXT, created_at TEXT NOT NULL)`,
   nonEmpty: (c) => `${c} IS NOT NULL AND ${c} <> ''`,

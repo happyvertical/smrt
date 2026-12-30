@@ -1102,6 +1102,7 @@ describe.skipIf(packed)('an app with simple products', () => {
       ).toEqual([
         'correctStockProduct',
         'hideStockProduct',
+        'listStockProducts',
         'setupStockProduct',
         'showStockProduct',
       ]);
