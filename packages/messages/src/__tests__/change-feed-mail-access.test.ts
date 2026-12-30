@@ -668,6 +668,49 @@ describe('mail account rules on change feed entries (#6675)', () => {
       expect(await deletesSeen(owner, all)).toEqual([keptId]);
     });
 
+    it('keeps the record of an account as long as deletes under it', async () => {
+      const old = await seed(owner);
+      const accountId = old.account.id as string;
+      const under = [old.attachment, old.email, old.folder];
+      for (const row of [...under, old.account]) await remove(row);
+      const name = randomUUID();
+      await store(EmailAccount, {
+        id: accountId,
+        name,
+        email: `${name}@example.com`,
+        providerType: 'imap',
+        ownerUserId: member,
+      });
+      const gone = under.map((row) => row.id as string).sort();
+      const later = new Date(Date.now() + 2 * 60 * 60 * 1000);
+
+      // The feed keeps the later entries, not those of the account.
+      await db.query('DELETE FROM _smrt_changes WHERE row_id = ?', accountId);
+      expect(await pruneMailDeletions(db, { now: later })).toBe(0);
+      expect(await deletesSeen(member, gone)).toEqual([]);
+
+      for (const id of gone)
+        await db.query('DELETE FROM _smrt_changes WHERE row_id = ?', id);
+      expect(await pruneMailDeletions(db, { now: later })).toBe(4);
+    });
+
+    it('lets the former owner of a removed account be deleted', async () => {
+      const user = await withSystemContext(async () => {
+        const users = await UserCollection.create(options);
+        const created = await users.create({
+          email: `${randomUUID()}@example.com`,
+        });
+        await created.save();
+        return created;
+      });
+      const mailbox = await seed(user.id as string);
+      const { attachment, email, folder, account } = mailbox;
+      for (const row of [attachment, email, folder, account]) await remove(row);
+      expect(await db.list('mail_deletions', {})).not.toEqual([]);
+      await withSystemContext(() => user.delete());
+      expect(await db.get('users', { id: user.id })).toBeFalsy();
+    });
+
     it('keeps the records out of the feed', async () => {
       const { attachment } = await seed(owner);
       await remove(attachment);

@@ -138,8 +138,16 @@ function deletionRecords(open: () => Promise<DatabaseInterface>) {
 
     const later = new Date(Date.now() + 2 * 60 * 60 * 1000);
     expect(await pruneMailDeletions(db, { now: later })).toBe(0);
-    for (const id of idsOf(first))
-      await db.query('DELETE FROM _smrt_changes WHERE row_id = ?', id);
+    const forget = (rows: SmrtObject[]) =>
+      Promise.all(
+        idsOf(rows).map((id) =>
+          db.query('DELETE FROM _smrt_changes WHERE row_id = ?', id),
+        ),
+      );
+    // An account's record stays while the feed keeps deletes under it.
+    await forget(first.slice(3));
+    expect(await pruneMailDeletions(db, { now: later })).toBe(0);
+    await forget(first);
     expect(await pruneMailDeletions(db)).toBe(0);
     expect(await pruneMailDeletions(db, { now: later, dryRun: true })).toBe(4);
     expect(await pruneMailDeletions(db, { now: later })).toBe(4);

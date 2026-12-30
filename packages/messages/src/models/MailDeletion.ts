@@ -2,12 +2,7 @@ import type { SmrtObjectOptions } from '@happyvertical/smrt-core';
 // Register the package manifest before this module's @smrt() decorator
 // runs, whichever chunk the library build places it in (#3098).
 import '../__smrt-register__.js';
-import {
-  crossPackageRef,
-  field,
-  SmrtObject,
-  smrt,
-} from '@happyvertical/smrt-core';
+import { field, SmrtObject, smrt } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
 
 export interface MailDeletionOptions extends SmrtObjectOptions {
@@ -56,8 +51,11 @@ export class MailDeletion extends SmrtObject {
   @field({ sqlType: 'UUID', nullable: true })
   accountId: string | null = null;
 
-  /** The owner a deleted account had. Null for any other row. */
-  @crossPackageRef('@happyvertical/smrt-users:User', { nullable: true })
+  /**
+   * The owner a deleted account had. Null for any other row. Not a reference:
+   * the record must not keep that user from being deleted.
+   */
+  @field({ sqlType: 'UUID', nullable: true })
   ownerUserId: string | null = null;
 
   constructor(options: MailDeletionOptions = {}) {

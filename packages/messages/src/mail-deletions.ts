@@ -167,27 +167,39 @@ export async function mailDeletionsOf(
 
 /**
  * Delete the records whose row has no change feed entry left, so they last as
- * long as the feed keeps the entries they decide.
+ * long as the feed keeps the entries they decide. The record of an account also
+ * decides the deletes under it, so it stays until their records can go.
  */
 export async function pruneMailDeletions(
   db: DatabaseInterface,
   options: { dryRun?: boolean; now?: Date } = {},
 ): Promise<number> {
-  const cutoff = new Date((options.now?.getTime() ?? Date.now()) - PRUNE_GRACE);
-  const unused = `created_at < ? AND id NOT IN (
-    SELECT record.id FROM ${MAIL_DELETIONS_TABLE} record
-      JOIN ${CHANGE_FEED_TABLE} entry
-        ON entry.table_name = record.deleted_table
-       AND entry.row_id = CAST(record.row_id AS TEXT))`;
+  const cutoff = new Date(
+    (options.now?.getTime() ?? Date.now()) - PRUNE_GRACE,
+  ).toISOString();
+  // Whether a record is new or has an entry of its own.
+  const used = (record: string) => `(${record}.created_at >= ? OR EXISTS (
+    SELECT 1 FROM ${CHANGE_FEED_TABLE} entry
+     WHERE entry.table_name = ${record}.deleted_table
+       AND entry.row_id = CAST(${record}.row_id AS TEXT)))`;
+  const unused = `id NOT IN (
+    SELECT own.id FROM ${MAIL_DELETIONS_TABLE} own WHERE ${used('own')}
+    UNION
+    SELECT account.id FROM ${MAIL_DELETIONS_TABLE} account
+      JOIN ${MAIL_DELETIONS_TABLE} under
+        ON under.account_id = account.row_id AND under.row_id <> account.row_id
+     WHERE ${used('under')})`;
   const { rows } = await db.query(
     `SELECT COUNT(*) AS total FROM ${MAIL_DELETIONS_TABLE} WHERE ${unused}`,
-    cutoff.toISOString(),
+    cutoff,
+    cutoff,
   );
   const total = Number(rows[0]?.total ?? 0);
   if (total > 0 && !options.dryRun) {
     await db.query(
       `DELETE FROM ${MAIL_DELETIONS_TABLE} WHERE ${unused}`,
-      cutoff.toISOString(),
+      cutoff,
+      cutoff,
     );
   }
   return total;
