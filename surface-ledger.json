@@ -2590,7 +2590,8 @@
     "nearest": [
       "@happyvertical/smrt-education#."
     ],
-    "reason": "Activity definitions, answer validation and local preview evaluation run in the browser. The main Education entry registers models and loads server dependencies."
+    "reason": "Activity definitions, answer validation and local preview evaluation run in the browser. The main Education entry registers models and loads server dependencies.",
+    "summary": "smrt-education ./activity: Browser-safe entry point for versioned activity definitions, validation, and local preview evaluation."
   },
   {
     "kind": "entry-point",
@@ -2646,7 +2647,8 @@
       "@happyvertical/smrt-ui#.",
       "@happyvertical/smrt-education#."
     ],
-    "reason": "Controls, the player, author preview and printable views share one Svelte barrel. Generic UI has no Education dependency and the Education server root has no Svelte imports."
+    "reason": "Controls, the player, author preview and printable views share one Svelte barrel. Generic UI has no Education dependency and the Education server root has no Svelte imports.",
+    "summary": "Primary root entry point for smrt-education-ui: Svelte activity controls, player, authoring preview, and printable lesson views."
   },
   {
     "kind": "entry-point",
@@ -2656,7 +2658,8 @@
       "@happyvertical/smrt-ui#./i18n/catalog",
       "@happyvertical/smrt-education-ui#."
     ],
-    "reason": "Education activity controls own interface labels that a host includes in its locale inventory. A data-only catalog lets the host load this copy during SSR independently of the Svelte components."
+    "reason": "Education activity controls own interface labels that a host includes in its locale inventory. A data-only catalog lets the host load this copy during SSR independently of the Svelte components.",
+    "summary": "smrt-education-ui ./i18n/catalog: SSR-safe data-only localization message catalog for Education activity controls."
   },
   {
     "kind": "entry-point",
@@ -7214,7 +7217,8 @@
       "@happyvertical/smrt-app-shell:AppDraft",
       "@happyvertical/smrt-app-shell:AppApprovedImport"
     ],
-    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication."
+    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication.",
+    "summary": "CloudWorkbookImport (smrt-app-shell): Tenant- and app-scoped import slot for hosted workbook rehearsals and expiring PostgreSQL sources."
   },
   {
     "kind": "model",
