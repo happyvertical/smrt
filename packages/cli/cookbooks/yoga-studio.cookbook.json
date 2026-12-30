@@ -132,7 +132,7 @@
     ],
     "items": {
       "item:events:Event": {
-        "label": "Classes",
+        "label": "Class schedule",
         "description": "Every class on your timetable, with who's teaching and where."
       },
       "item:events:EventSeries": {
@@ -144,7 +144,7 @@
         "description": "Your styles, like Vinyasa or Yin, with length and price."
       },
       "item:commerce:Customer": {
-        "label": "Members",
+        "label": "Students",
         "description": "Your students, with how to reach them and what they have booked."
       },
       "item:commerce:Agreement": {

@@ -24,6 +24,8 @@ export interface PlanData {
    */
   unavailableRecipes: string[];
   unavailableFeatures: string[];
+  /** Qualified refs declared by portable `cookbook.models` (`lists` + `fields`). */
+  customModelRefs?: string[];
 }
 
 export const emptyPlanData = (): PlanData => ({
@@ -33,14 +35,18 @@ export const emptyPlanData = (): PlanData => ({
   features: [],
   unavailableRecipes: [],
   unavailableFeatures: [],
+  customModelRefs: [],
 });
 
 /** Drop options for models no added recipe covers any more. */
 export function prunePlan(data: PlanData): PlanData {
-  // A feature model is covered too: a cookbook can set its options.
+  // A feature model (including preserved unavailable or custom app models) is
+  // covered too: a cookbook can set its options and round-trip them losslessly.
   const covered = new Set([
     ...data.ids.flatMap((id) => recipesById.get(id)?.models ?? []),
     ...data.features,
+    ...data.unavailableFeatures,
+    ...(data.customModelRefs ?? []),
   ]);
   return {
     ...data,
@@ -139,11 +145,22 @@ export function planFields(
 
 /** The plan a validated cookbook describes. */
 export function planFromCookbook(
-  cookbook: Pick<Cookbook, 'recipes' | 'features' | 'policies' | 'exposure'>,
+  cookbook: Pick<
+    Cookbook,
+    'recipes' | 'features' | 'policies' | 'exposure' | 'models'
+  >,
 ): PlanData {
   const features = [...new Set(cookbook.features)];
   const known = (name: string) =>
     Boolean(getModelByQualifiedName(name)?.model.exposed);
+  const customModelRefs = cookbook.models
+    ? [
+        ...Object.keys(cookbook.models.lists).map(
+          (name) => `${cookbook.models!.packageName}:${name}`,
+        ),
+        ...Object.keys(cookbook.models.fields),
+      ]
+    : [];
   return prunePlan({
     ids: withRequirements(cookbook.recipes, recipesById),
     rows: cookbook.policies.map((row) => ({ ...row })),
@@ -155,5 +172,6 @@ export function planFromCookbook(
       ...new Set(cookbook.recipes.filter((id) => !recipesById.has(id))),
     ].sort(),
     unavailableFeatures: features.filter((f) => !known(f)).sort(),
+    customModelRefs,
   });
 }

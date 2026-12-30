@@ -47,8 +47,14 @@ describe('portable host cookbook library', () => {
     }
   });
 
-  it('leaves generic hosts on the bundled CLI starter documents and their navigation labels', () => {
+  it('keeps Planner, CLI, and Core bundled starter cookbooks byte-for-byte in sync', async () => {
     expect(hostCookbookLibrary(undefined, stock)).toBeUndefined();
+    const { cookbooks } = JSON.parse(
+      await readFile(
+        new URL('../../planner/src/lib/library/library.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { cookbooks: Array<{ id: string; document: Cookbook }> };
     const bundled = BUNDLED_COOKBOOK_TEMPLATES;
     expect(bundled.map(({ id }) => id)).toEqual([
       'bakery',
@@ -57,12 +63,26 @@ describe('portable host cookbook library', () => {
       'yoga-studio',
     ]);
     for (const [id, item, label] of [
-      ['mechanic', 'item:products:Product', 'Parts'],
-      ['welder', 'item:commerce:Order', 'Jobs'],
-      ['yoga-studio', 'item:commerce:Customer', 'Members'],
+      ['mechanic', 'item:products:Product', 'Parts catalog'],
+      ['welder', 'item:commerce:Order', 'Work orders'],
+      ['yoga-studio', 'item:commerce:Customer', 'Students'],
     ]) {
       const template = bundled.find((entry) => entry.id === id);
       expect(template?.document.layout?.items?.[item]?.label).toBe(label);
+    }
+    for (const entry of bundled) {
+      const plannerEntry = cookbooks.find((item) => item.id === entry.id);
+      const cliDoc = JSON.parse(
+        await readFile(
+          new URL(
+            `../../cli/cookbooks/${entry.id}.cookbook.json`,
+            import.meta.url,
+          ),
+          'utf8',
+        ),
+      ) as Cookbook;
+      expect(entry.document).toEqual(plannerEntry?.document);
+      expect(cliDoc).toEqual(plannerEntry?.document);
     }
   });
 
