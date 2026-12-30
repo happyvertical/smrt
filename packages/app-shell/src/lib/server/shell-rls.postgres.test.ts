@@ -702,11 +702,19 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
   it.skipIf(backend !== 'postgres')(
     'stages, recovers, revises and applies the scoped workbook once',
     async () => {
-      const account = await h.newUser('bakery@example.test');
-      const owner = {
-        id: account.id,
-        tenantId: await ownerTenantFor(db, { id: account.id, name: 'Bakery' }),
+      // Vitest retries use the same suite database. Each attempt provisions
+      // both tenants from fresh accounts and touches only their app rows.
+      const attempt = randomUUID().replaceAll('-', '');
+      const provisionOwner = async (name: string) => {
+        const { id } = await h.newUser(
+          `${name.toLowerCase()}-${attempt}@example.test`,
+        );
+        return { id, tenantId: await ownerTenantFor(db, { id, name }) };
       };
+      const owner = await provisionOwner('Bakery');
+      const neighbor = await provisionOwner('Neighbor');
+      const denyCleanup = `deny_source_cleanup_${attempt}`;
+      const denyPublish = `deny_publish_${attempt}`;
       const pin = await runAs(owner, async () => ({
         appId: (await (await getLiveStore()).appRow()).id as string,
       }));
@@ -801,7 +809,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       expect(
         (await runAs(owner, changesState)).orphanWorkbookRevision,
       ).toBeUndefined();
-      const other = await runAs(h.b, async () => {
+      const other = await runAs(neighbor, async () => {
         const app = await (await getLiveStore()).appRow();
         const appId = app.id as string;
         const collection = await CloudWorkbookImportCollection.create({
@@ -809,8 +817,8 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         });
         const row = await collection.create({
           id: appId,
-          ownerId: h.b.id,
-          tenantId: h.b.tenantId,
+          ownerId: neighbor.id,
+          tenantId: neighbor.tenantId,
           importId: randomUUID(),
           status: 'pending',
           expiresMs: 0,
@@ -844,7 +852,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       ]);
       expect(
         await rawAs(
-          h.b,
+          neighbor,
           "SELECT workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
           [other],
         ),
@@ -855,10 +863,10 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         'unexpired',
       );
       await expect(
-        cleanupExpiredCloudWorkbookSource(h.b, pin),
+        cleanupExpiredCloudWorkbookSource(neighbor, pin),
       ).rejects.toMatchObject({ status: 404 });
       await expect(
-        cleanupExpiredCloudWorkbookSource({ ...owner, id: h.b.id }, pin),
+        cleanupExpiredCloudWorkbookSource({ ...owner, id: neighbor.id }, pin),
       ).rejects.toMatchObject({ status: 403 });
 
       await rawAs(
@@ -870,7 +878,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       await runAs(owner, closeOwnApp);
       expect(await runAs(owner, async () => openHost())).toBeNull();
       await db.query(
-        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT deny_source_cleanup CHECK (workbook <> '') NOT VALID`,
+        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT "${denyCleanup}" CHECK (id <> '${pin.appId}' OR workbook <> '') NOT VALID`,
       );
       try {
         await expect(
@@ -885,7 +893,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         ).toEqual([{ retained: true }]);
       } finally {
         await db.query(
-          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT deny_source_cleanup`,
+          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT "${denyCleanup}"`,
         );
       }
       expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
@@ -904,7 +912,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       expect(await runAs(owner, async () => openHost())).toBeNull();
       expect(
         await rawAs(
-          h.b,
+          neighbor,
           "SELECT workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
           [other],
         ),
@@ -993,15 +1001,17 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         ),
       ).toEqual([]);
       expect(
-        await rawAs(h.b, 'SELECT id FROM cloud_workbook_imports WHERE id = ?', [
-          pin.appId,
-        ]),
+        await rawAs(
+          neighbor,
+          'SELECT id FROM cloud_workbook_imports WHERE id = ?',
+          [pin.appId],
+        ),
       ).toEqual([]);
       await expect(
-        reviewCloudImport(h.b, staged.importId, pin),
+        reviewCloudImport(neighbor, staged.importId, pin),
       ).rejects.toMatchObject({ status: 404 });
       await expect(
-        reviewCloudImport({ ...owner, id: h.b.id }, staged.importId, pin),
+        reviewCloudImport({ ...owner, id: neighbor.id }, staged.importId, pin),
       ).rejects.toMatchObject({ status: 403 });
 
       const review = async () => {
@@ -1110,7 +1120,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       // reaches its publish transaction. A failed swap leaves no live data
       // and the source and reviewed draft stay available for the same Apply.
       await db.query(
-        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT deny_publish CHECK (status <> 'published')`,
+        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT "${denyPublish}" CHECK (id <> '${pin.appId}' OR status <> 'published')`,
       );
       try {
         const rejected = await send({
@@ -1128,7 +1138,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         ).toBe('review');
       } finally {
         await db.query(
-          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT deny_publish`,
+          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT "${denyPublish}"`,
         );
       }
       const applied = await send({
@@ -1200,8 +1210,10 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
           [expect.stringContaining('2026-11'), 'Bread', 5],
         ],
       });
-      expect(await readReport(h.b)).toMatchObject({ isError: true });
+      expect(await readReport(neighbor)).toMatchObject({ isError: true });
     },
-    180_000,
+    // Each staged revision and Apply rehearses a native PostgreSQL copy.
+    // CI timed out during the final Apply retry. Use the integration budget.
+    300_000,
   );
 });
