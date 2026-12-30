@@ -20,15 +20,6 @@ export function validAssetKey(tenantId: string, key: unknown): key is string {
   }
 }
 
-export async function createLocalAssetTables(executor: DatabaseInterface) {
-  await executor.query(`CREATE TABLE _smrt_mobile_assets (
-    tenantId TEXT NOT NULL, key TEXT NOT NULL, ordinal INTEGER NOT NULL,
-    byteLength INTEGER NOT NULL, payload TEXT NOT NULL,
-    PRIMARY KEY (tenantId, key, ordinal),
-    FOREIGN KEY (tenantId) REFERENCES _smrt_mobile_profile (tenantId)
-  )`);
-}
-
 function encodeBytes(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes));
 }

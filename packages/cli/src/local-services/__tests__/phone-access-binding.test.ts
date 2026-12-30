@@ -8,7 +8,14 @@ import {
 describe('adapter-node phone access handoff', () => {
   it('gives the exact handler to the matching installed server binding', async () => {
     const serve = vi.fn<PhoneAccessBinding['serve']>(async () => undefined);
-    const binding = { serve } as PhoneAccessBinding;
+    const binding: PhoneAccessBinding = {
+      serve,
+      open: vi.fn<PhoneAccessBinding['open']>(),
+      stop: vi.fn<PhoneAccessBinding['stop']>(),
+      set: vi.fn<PhoneAccessBinding['set']>(),
+      respond: vi.fn<PhoneAccessBinding['respond']>(),
+      runTool: vi.fn<PhoneAccessBinding['runTool']>(),
+    };
     const handler = vi.fn();
     expect(await serveBoundPhoneAccess('test-missing-app', handler)).toBe(
       false,

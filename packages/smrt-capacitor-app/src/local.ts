@@ -1,9 +1,5 @@
 import type { DatabaseInterface } from '@happyvertical/sql';
-import {
-  createLocalAssets,
-  createLocalAssetTables,
-  restoreAsset,
-} from './local-assets.js';
+import { createLocalAssets, restoreAsset } from './local-assets.js';
 import {
   isLocalIdentity,
   type LocalMigration,
@@ -25,6 +21,10 @@ import {
   readRecovery,
   readVerifiedAsset,
 } from './local-recovery.js';
+import {
+  createLocalSystemTables,
+  hasExistingData,
+} from './local-system-schema.js';
 import { type CapacitorSqliteDatabase, openCapacitorSqlite } from './sqlite.js';
 
 export { createLocalPrivateAssetDriver } from './local-assets.js';
@@ -80,16 +80,8 @@ async function existingProfile(
     '_smrt_mobile_assets',
   );
   if (schema.rows.length === 0) {
-    // Android creates its locale table even in a brand new database. Exempt
-    // only that system schema, never arbitrary data under the same name.
-    const existing = await executor.query(
-      `SELECT 1 FROM sqlite_master
-       WHERE type IN ('table', 'view') AND substr(name, 1, 7) != 'sqlite_'
-       AND NOT (type = 'table' AND name = 'android_metadata'
-                AND sql = 'CREATE TABLE android_metadata (locale TEXT)')
-       LIMIT 1`,
-    );
-    if (existing.rows.length) throw new LocalProfileError('occupied');
+    if (await hasExistingData(executor))
+      throw new LocalProfileError('occupied');
     return null;
   }
   if (
@@ -117,14 +109,7 @@ async function createProfileTables(
   application: string,
   identity: LocalProfileIdentity,
 ) {
-  await executor.query(`CREATE TABLE _smrt_mobile_profile (
-    singleton INTEGER PRIMARY KEY CHECK (singleton = 1), application TEXT NOT NULL,
-    datasetId TEXT NOT NULL, actorUserId TEXT NOT NULL, tenantId TEXT NOT NULL UNIQUE, ownerName TEXT NOT NULL
-  )`);
-  await executor.query(
-    `CREATE TABLE _smrt_mobile_migrations (version INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE)`,
-  );
-  await createLocalAssetTables(executor);
+  await createLocalSystemTables(executor);
   await executor.query(
     `INSERT INTO ${PROFILE_TABLE} VALUES (1, ?, ?, ?, ?, ?)`,
     application,

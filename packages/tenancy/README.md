@@ -1,6 +1,6 @@
 # @happyvertical/smrt-tenancy
 
-Multi-tenancy for SMRT with async context propagation on Node, a browser local-profile scope, automatic query filtering, and tenant ID population.
+Multi-tenancy for smrt with async context propagation on Node, a browser local-profile scope, automatic query filtering, and tenant ID population.
 
 ## Installation
 

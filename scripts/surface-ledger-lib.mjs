@@ -22,8 +22,7 @@ export const LEDGER_FILE = 'surface-ledger.json';
 
 const SCHEMA_FILES = [
   'packages/core/src/system/schema.ts',
-  'packages/smrt-capacitor-app/src/local.ts',
-  'packages/smrt-capacitor-app/src/local-assets.ts',
+  'packages/smrt-capacitor-app/src/local-system-schema.ts',
 ];
 export const itemKey = (kind, name) => `${kind}\u0000${name}`;
 
