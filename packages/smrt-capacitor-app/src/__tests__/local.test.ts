@@ -464,6 +464,35 @@ describe('local profile on SQLite', () => {
     ).toEqual(new Uint8Array([3, 4]));
   });
 
+  it('accepts Android locale metadata on a fresh device without ignoring other tables', async () => {
+    for (const schema of ['locale TEXT', 'work TEXT']) {
+      const id = schema.startsWith('locale') ? 'android' : 'unrelated';
+      const connection = await plugin.open({ profileId: id });
+      for (const sql of [
+        `CREATE TABLE android_metadata (${schema})`,
+        "INSERT INTO android_metadata VALUES ('en_US')",
+      ]) {
+        await plugin.query({
+          connectionId: connection.connectionId,
+          sql,
+          params: [],
+        });
+      }
+      await plugin.close(connection);
+      const profile = await open(id);
+      if (id === 'android') {
+        expect(await profile.getIdentity()).toBeNull();
+        const identity = await profile.setup('Owner');
+        expect(await profile.getIdentity()).toEqual(identity);
+      } else {
+        await expect(profile.setup('Owner')).rejects.toMatchObject({
+          code: 'occupied',
+        });
+      }
+      await close(profile);
+    }
+  });
+
   it('refuses to initialize over stray tables or a damaged profile', async () => {
     const external = await plugin.open({ profileId: 'external' });
     await plugin.query({

@@ -80,8 +80,14 @@ async function existingProfile(
     '_smrt_mobile_assets',
   );
   if (schema.rows.length === 0) {
+    // Android creates its locale table even in a brand new database. Exempt
+    // only that system schema, never arbitrary data under the same name.
     const existing = await executor.query(
-      "SELECT 1 FROM sqlite_master WHERE type IN ('table', 'view') AND substr(name, 1, 7) != 'sqlite_' LIMIT 1",
+      `SELECT 1 FROM sqlite_master
+       WHERE type IN ('table', 'view') AND substr(name, 1, 7) != 'sqlite_'
+       AND NOT (type = 'table' AND name = 'android_metadata'
+                AND sql = 'CREATE TABLE android_metadata (locale TEXT)')
+       LIMIT 1`,
     );
     if (existing.rows.length) throw new LocalProfileError('occupied');
     return null;
