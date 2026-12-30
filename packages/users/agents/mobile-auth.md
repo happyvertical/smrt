@@ -50,3 +50,33 @@ the package root).
 - Configure `redirectUris` in production — RFC 8252 scheme rules always
   apply, but the allow list is the defense against redirecting authorization
   responses to attacker-controlled URIs.
+
+## Password sign-in for bundled connections
+
+Hosts that already provision person passwords can pass `passwordSignIn` to
+`createMobileAuthHandlers` and mount `mobile.authPasswordSignIn` at `POST
+/api/mobile/auth/password/sign-in`. Add that exact path to the mobile CORS
+handle's `publicPaths`, along with any mounted OIDC sign-in routes. In an app
+that also serves browser sessions, set `refuseCookieSessions: true` on the
+users cookie handler or `session.refuseCookieSessions: true` on the app
+runtime. Skip the browser session hook for the mobile API prefix and use
+`mobile.guard` for authenticated app routes.
+
+Configure the same password policy, pepper and login budget as the browser
+password handler. `passwordSignIn.tenantId` accepts a fixed tenant id,
+`'unique-active-membership'`, or a host callback receiving the verified
+`{ userId }`. The callback must return an active direct membership's tenant
+id. Returning `null` or an unavailable tenant refuses sign-in.
+
+Send `application/json` with `{ identifier, password }`. `email` is also
+accepted as an identifier. Success is a no-store response containing
+`{ authenticated, accessToken, tokenType, userId, tenantId, expiresAt,
+mustChange }`. Send the token in `Authorization: Bearer …` and keep it in
+native secure storage for the verified connection and actor. An account
+that must change its password retains the empty permission ceiling.
+Missing or incorrect credentials return `401 invalid_credentials`, and
+exhausted login budgets return `429 rate_limited` with `Retry-After`.
+Set the mobile CORS `exposeHeaders` option to include `Retry-After` if the
+WebView reads that header.
+Logout uses `DELETE /api/mobile/session` with that same bearer. Device
+pairing, when required, remains a separate transport check.

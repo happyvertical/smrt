@@ -1096,7 +1096,10 @@ applies); otherwise the request is unauthenticated (no user, permissions,
 tenant, or tenant context). `database-rls` isolation always runs the request
 RLS transaction (`session.postgresRls` cannot disable it); a
 `session.skipPaths` prefix skips session loading only and still runs inside
-that transaction as an anonymous principal. During such a request
+that transaction as an anonymous principal. Enable
+`session.refuseCookieSessions: true` when the app issues bearer-only sessions.
+The check covers both the app-scoped cookie and legacy `sid` before the
+runtime loads the session. During an RLS request
 `runtime.classOptions()` / `runtime.databaseConfig()` return the
 transaction-bound request database (unless the class has its own `db`
 override), so call them per request and never retain the result. Downstream code runs
