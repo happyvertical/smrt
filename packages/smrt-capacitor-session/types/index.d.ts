@@ -5,7 +5,11 @@
  */
 
 export interface InstallUpdateOptions {
-  /** https URL on `server.url`'s origin, under a path in `plugins.SmrtSession.updates`. */
+  /**
+   * https URL on `server.url`'s origin (live-site shell) or
+   * `plugins.SmrtSession.updateOrigin` (bundled bearer-session shell), under a
+   * path in `plugins.SmrtSession.updates`.
+   */
   url: string;
   /** Lower- or upper-case hex SHA-256 of the APK (64 digits), e.g. from the release manifest. */
   sha256: string;
@@ -19,6 +23,39 @@ export interface InstallUpdateResult {
    * `needs-permission`: "Install unknown apps" for this app was opened; call again once allowed.
    */
   status: 'installing' | 'needs-permission';
+}
+
+/** Optional version manifest shape published beside a signed APK (#6569). */
+export interface ApkUpdateManifest {
+  appId: string;
+  versionName: string;
+  build: number;
+  apkFile: string;
+  url?: string;
+  sha256: string;
+  sizeBytes: number;
+  signerSha256?: string;
+  minSupportedBuild?: number;
+  releasedAt: string;
+}
+
+/** Configuration under `plugins.SmrtSession` in `capacitor.config.*`. */
+export interface SmrtSessionPluginConfig {
+  origins?: string[];
+  links?: string[];
+  exactLinks?: string[];
+  external?: string[];
+  updates?: string[];
+  /**
+   * HTTPS origin allowed to serve APK updates when `server.url` is unset
+   * (bundled bearer-session shells, #6569).
+   */
+  updateOrigin?: string;
+  /**
+   * Allowed local WebView page origins permitted to call `installUpdate` in a
+   * bundled shell (defaults to `['https://localhost', 'capacitor://localhost']`).
+   */
+  appOrigins?: string[];
 }
 
 export interface SmrtSessionPlugin {

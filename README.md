@@ -296,6 +296,7 @@ Status legend:
 | [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Kotlin Multiplatform offline, sync, auth, and platform seams. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
 | [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
+| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
 | [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |

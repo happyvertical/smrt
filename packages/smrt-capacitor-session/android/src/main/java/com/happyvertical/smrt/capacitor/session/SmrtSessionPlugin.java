@@ -212,14 +212,25 @@ public class SmrtSessionPlugin extends Plugin {
         }
     }
 
+    private List<String> appOrigins() {
+        try {
+            String[] origins = getConfig().getArray("appOrigins");
+            return origins == null ? null : Arrays.asList(origins);
+        } catch (ClassCastException e) {
+            return null;
+        }
+    }
+
     /**
-     * Installs a published APK (#5908). Resolves {@code {status: "installing"}}
+     * Installs a published APK (#5908, #6569). Resolves {@code {status: "installing"}}
      * once the system installer is open, or {@code {status: "needs-permission"}}
      * after opening "Install unknown apps" for this app (the caller asks again
      * once the person has allowed it); rejects, with a fixed message, when the
-     * page is not on {@code server.url}'s origin, the URL is not an allowed
-     * update URL, another install is running, the download fails, the checksum
-     * differs, or the archive is not a newer build of this app signed the same.
+     * page origin is not allowed ({@code server.url} for live-site shells, or
+     * {@code appOrigins} with {@code updateOrigin} for bundled shells), the URL
+     * is not an allowed update URL, another install is running, the download
+     * fails, the checksum differs, or the archive is not a newer build of this
+     * app signed the same.
      */
     @PluginMethod
     public void installUpdate(PluginCall call) {
@@ -231,11 +242,13 @@ public class SmrtSessionPlugin extends Plugin {
         getBridge().executeOnMainThread(() -> {
             String current = getBridge().getWebView().getUrl();
             String serverUrl = getBridge().getConfig() == null ? null : getBridge().getConfig().getServerUrl();
-            if (!UpdatePolicy.sameOrigin(current, serverUrl)) {
+            String configuredUpdateOrigin = getConfig().getString("updateOrigin");
+            if (!UpdatePolicy.pageAllowed(current, serverUrl, configuredUpdateOrigin, appOrigins())) {
                 call.reject("That is not an update this app may install.");
                 return;
             }
-            startUpdate(call, serverUrl);
+            String effectiveOrigin = UpdatePolicy.resolveUpdateOrigin(serverUrl, configuredUpdateOrigin);
+            startUpdate(call, effectiveOrigin);
         });
     }
 

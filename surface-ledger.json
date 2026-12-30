@@ -117,6 +117,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-capacitor-app",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session",
+      "@happyvertical/smrt-mobile"
+    ],
+    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-capacitor-session",
     "issue": 5077,
     "nearest": [
@@ -5257,6 +5267,69 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#.",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Web-safe root export for the bundled Capacitor app kit."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./bundle",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Static web-app bundle copier for bundled Capacitor shells."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./config",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Environment-validated Capacitor config builder for bundled apps."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./device",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Unified web-safe device features interface (photo-to-file, video-by-path, location permissions, file picker, SAF folder/USB import, share) with browser fallback and Android native plugin."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./release",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Signed APK release helpers (streaming SHA-256 checksum, version manifest JSON, and secret-safe apksigner wrapper) pairing with smrt-capacitor-session in-app APK updates."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./storage",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Web-safe bearer token storage interface with browser fallback and Android Keystore AES-256-GCM native plugin."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./validate",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Node-only CI validator for bundled Capacitor Android shells."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-web#.",
     "grandfathered": true
   },
@@ -5264,6 +5337,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-web#./ai",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-web#./bearer",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-web#."
+    ],
+    "reason": "Bundled Capacitor shells need a bearer-authenticated fetch wrapper with distinct 401/missing-token auth-pause errors for offlineCommandQueue without importing the client-data engine from the root entry."
   },
   {
     "kind": "entry-point",
