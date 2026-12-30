@@ -115,6 +115,22 @@ without automatic retry that would bypass application boundary checks. The
 adapter's public identity is exactly provider/model/version; credentials and raw
 provider errors are never provenance.
 
+The response schema lets a model leave any argument out. Under a decoding grammar
+some models then drop arguments the document plainly states, such as an invoice's
+lines (#6660). Pass `answerEveryArgument: true` beside `maxTokens` and `timeoutMs` to
+require an answer for each one, null meaning "not in the evidence". A short note
+saying so follows the system instruction, and those nulls are removed before
+validation, so `missingFields`, review and stored output work as without it.
+Candidate references are asked for last and may always be null; with no candidate
+offered, null is the only answer. Any other argument whose own schema may take null stays
+optional and keeps its null, and an object whose shape is fixed or related by
+`const`, `enum`, `allOf`, `anyOf` or `oneOf` is left as it is. That includes the
+arguments as a whole: a handler whose `argsSchema` has one of these at its root
+gets the usual response schema. An object declared through `$ref` must be answered,
+but the provider copy has no reference, so its own properties may still be left out. The setting is off by default, makes
+the request larger, and is not recorded in provenance: bump the host's
+`promptVersion` when changing it.
+
 For workflows that need complete suggestions, set `requireCompleteArguments: true`
 alongside `maxTokens` and `timeoutMs`. The generated response schema then preserves
 each offered handler's top-level `argsSchema.required` list. For nested objects
@@ -126,6 +142,10 @@ remain valid, so a model can abstain when evidence is insufficient. By default
 the grammar permits incomplete suggestions with `missingFields`. The setting
 affects generation only. Providers can ignore a grammar, so the host must
 continue to validate and review every suggestion before use.
+
+With both settings on, an argument in the handler's top-level `required` list needs a
+value and every other one may be answered null. Candidate references may be null
+either way.
 
 The fixed system instruction (`proposalInstructions`, extended per item by
 `proposalInstructionsFor` with the handler argument contract and split
