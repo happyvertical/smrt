@@ -162,7 +162,9 @@ export interface DraftForkContext {
   live: AppHost;
 }
 
-type DraftHold = string | { message: string; reason: 'workbook_import' };
+type DraftHold =
+  | string
+  | { message: string; reason: 'workbook_import' | 'cloud_workbook_import' };
 
 /**
  * Start a working copy with `fork` making the host (a plain `forkDraft`, or a
@@ -360,6 +362,7 @@ export function publishApproved(
     draftId: string;
     digest: string;
     importPublication?: ImportPublication;
+    cloudImport?: import('./version-store.ts').CloudImportPublication;
   },
   engine: (
     live: AppHost,
@@ -379,6 +382,7 @@ export function publishApproved(
     store.publishing = {
       draftId: slot.id,
       importPublication: action.importPublication,
+      cloudImport: action.cloudImport,
     };
     let result: PublishResult;
     try {

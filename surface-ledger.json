@@ -5807,6 +5807,17 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:CloudWorkbookImport",
+    "issue": 6663,
+    "nearest": [
+      "@happyvertical/smrt-app-shell:AppImport",
+      "@happyvertical/smrt-app-shell:AppDraft",
+      "@happyvertical/smrt-app-shell:AppApprovedImport"
+    ],
+    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-app-shell:GuestModelConfig",
     "issue": 5197,
     "nearest": [

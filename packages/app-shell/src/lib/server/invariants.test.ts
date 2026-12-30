@@ -778,19 +778,26 @@ describe('approval gate invariants', () => {
     const strip = (t: string) => t.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     const src = (f: string) => strip(files.find(([n]) => n === f)?.[1] ?? '');
     const forbidden =
-      /applyOwnBatch|undoOwnBatch|applyApproved|requestApply|requestApproval|decideApproval|publishApproved|publishDraft|undoBatch|approved\s*:\s*true|\.execute\(|getHost\(/;
+      /applyOwnBatch|undoOwnBatch|applyApproved|requestApply|requestApproval|decideApproval|publishApproved|publishDraft|undoBatch|approved\s*:\s*true|\.execute\(/;
+    for (const f of [
+      'lib/server/import-workflow.ts',
+      'lib/server/import-assistant.ts',
+      'lib/server/cloud-import.ts',
+    ])
+      expect(src(f), f).not.toMatch(forbidden);
     for (const f of [
       'lib/server/import-workflow.ts',
       'lib/server/import-assistant.ts',
     ])
-      expect(src(f), f).not.toMatch(forbidden);
-    // the recording function and its one caller
+      expect(src(f), f).not.toMatch(/getHost\(/);
+    // the recording function and its workbook callers
     const users = files
       .filter(([, t]) => /\brecordImportCommand\b/.test(strip(t)))
       .map(([f]) => f)
       .sort();
     expect(users).toEqual([
       'lib/server/changes.ts',
+      'lib/server/cloud-import.ts',
       'lib/server/import-workflow.ts',
     ]);
     // it refuses unless the import holds the copy, and it only records

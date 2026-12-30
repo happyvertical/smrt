@@ -342,7 +342,8 @@ export interface ChangesState {
     archivedTables: number;
   } | null;
   held: string | null;
-  heldReason?: 'workbook_import';
+  heldReason?: 'workbook_import' | 'cloud_workbook_import';
+  orphanWorkbookRevision?: string;
   liveVersion: number;
   baseVersion: number;
   cards: ChangeCardView[];

@@ -185,9 +185,9 @@ async function comment(id: string, text: string): Promise<boolean> {
 const answer = (id: string, questionId: string, choice: number) =>
   act(() => changesApi.answer(questionId, choice, gen()), id);
 
-async function discard() {
+async function discard(workbookRevision?: string) {
   const discarded = await act(
-    () => changesApi.discard(gen()),
+    () => changesApi.discard({ ...gen(), workbookRevision }),
     undefined,
     shellT(ShellM['app_shell.page.changes_discarded']),
   );
@@ -270,6 +270,10 @@ async function apply() {
     <div class="smrt-app-shell__empty" data-smrt-part="empty">
       <p><strong>{shellT(ShellM["app_shell.page.nothing_waiting"])}</strong></p>
       <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM["app_shell.page.your_app_is_as_you_left_it"])}</p>
+      {#if changes?.orphanWorkbookRevision}
+        {@const revision = changes.orphanWorkbookRevision}
+        <Button variant="secondary" size="sm" disabled={busy} onclick={() => discard(revision)}>{shellT(ShellM["app_shell.page.discard_import"])}</Button>
+      {/if}
       {#if changes?.discarded}
         <Button variant="secondary" size="sm" disabled={busy} onclick={() => act(() => changesApi.restoreDiscarded({ generation: changes?.discarded?.generation }), undefined, shellT(ShellM["app_shell.page.your_changes_are_back"]))}>{shellT(ShellM["app_shell.page.put_them_back"])}{plural(changes.discarded.count, 'change')})</Button>
       {/if}
@@ -277,7 +281,7 @@ async function apply() {
     {#if removed.length}
       <div class="smrt-changes__box">
         {@render removedList()}
-        <Button variant="ghost" size="sm" disabled={busy} onclick={discard}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
+        <Button variant="ghost" size="sm" disabled={busy} onclick={() => discard()}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
       </div>
     {/if}
   {:else}
@@ -359,7 +363,7 @@ async function apply() {
         {/if}
         <div class="smrt-changes__actions">
           <Button fullWidth disabled={busy || block !== null} onclick={apply}>{shellT(ShellM["app_shell.page.apply"])} {plural(changes.count, 'change')}</Button>
-          <Button variant="ghost" size="sm" disabled={busy} onclick={discard}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
+          <Button variant="ghost" size="sm" disabled={busy} onclick={() => discard()}>{shellT(ShellM["app_shell.page.discard_all"])}</Button>
         </div>
       </aside>
     </div>

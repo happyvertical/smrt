@@ -11,20 +11,45 @@
 // are removed: the last test shows what the same read returns without them.
 
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { postgresPrincipalSettings } from '@happyvertical/smrt-users/postgres-settings';
+import {
+  createSheet,
+  createWorkbook,
+  getSpreadsheets,
+  parseFormula,
+} from '@happyvertical/spreadsheets';
 import { getDatabase } from '@happyvertical/sql';
 import { importPGlite } from '@happyvertical/sql/pglite';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DatabaseConfig } from '../../engine/db/index.ts';
+import * as applyRoute from '../../routes/api/shell/changes/apply/+server.ts';
+import { POST as discardRoute } from '../../routes/api/shell/changes/discard/+server.ts';
+import { POST as createRecord } from '../../routes/api/shell/records/[model]/+server.ts';
 import { App } from '../objects/App.ts';
 import { ApprovalCollection } from '../objects/Approval.ts';
+import { CloudWorkbookImportCollection } from '../objects/CloudWorkbookImport.ts';
+import { ownerTenantFor } from './accounts.ts';
 import { applyOwnBatch } from './approvals.ts';
+import { reviewBatch } from './change-review.ts';
 import { changesState, flushChecks } from './changes.ts';
+import {
+  cleanupExpiredCloudWorkbookSource,
+  reviewCloudImport,
+  reviseCloudImport,
+  startCloudImport,
+} from './cloud-import.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
-import { getShellDb } from './host.ts';
-import { runAs } from './owner.ts';
+import {
+  closeOwnApp,
+  getHost,
+  getLiveStore,
+  getShellDb,
+  openHost,
+} from './host.ts';
+import { principalFor, runAs } from './owner.ts';
+import { REMOTE_MCP_SCOPE } from './remote-mcp-contract.ts';
+import { createRemoteMcpServer } from './remote-mcp-tools.ts';
 import {
   ALLOW_RLS_BYPASS_ENV,
   applyShellRls,
@@ -35,6 +60,7 @@ import {
   SHELL_TENANT_MODELS,
   shellPoliciesCurrent,
   shellPolicyDigest,
+  shellPolicyStatementDigest,
   shellPolicyStatus,
   shellRlsState,
 } from './shell-tenancy.ts';
@@ -67,7 +93,10 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
     const url = new URL(serverUrl as string);
     url.username = role;
     url.password = password;
-    url.searchParams.set('options', `-c search_path=${schema}`);
+    url.searchParams.set(
+      'options',
+      `-c search_path=${schema} -c timezone=America/Chicago`,
+    );
     return url.toString();
   };
   /** The role's own handle, pinned to the test schema. */
@@ -322,9 +351,31 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         4: 'd475765ddc6a39932034f67f0a52dbcba98e176513aede651884f3d696e209e5',
         // v5 adds tenant_guest_grants to mandatory forced shell RLS (#5197).
         5: 'e54827c2aae7f66823bbbbcba261fba65d1b2133bb4dccfda51238c281c1c9f1',
+        // v6 adds the hosted workbook store and hashes a canonical statement order.
+        6: 'e79f38e97b8937fa1713cf856059263521f25d847298267e4f667b9f4a248289',
       };
       expect(await shellPolicyDigest('public')).toBe(
         pinned[SHELL_RLS_POLICY_VERSION],
+      );
+    });
+
+    it('fingerprints the same v6 policy statements regardless of registration order', () => {
+      const first = [
+        'ALTER TABLE one ENABLE ROW LEVEL SECURITY',
+        'ALTER TABLE two FORCE ROW LEVEL SECURITY',
+      ];
+      const reversed = first.toReversed();
+      expect(shellPolicyStatementDigest(first, 6)).toBe(
+        shellPolicyStatementDigest(reversed, 6),
+      );
+      expect(shellPolicyStatementDigest(first, 5)).not.toBe(
+        shellPolicyStatementDigest(reversed, 5),
+      );
+      expect(shellPolicyStatementDigest(first, 6)).not.toBe(
+        shellPolicyStatementDigest(
+          [first[0], 'ALTER TABLE two NO FORCE ROW LEVEL SECURITY'],
+          6,
+        ),
       );
     });
 
@@ -646,4 +697,464 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       ]),
     ).toEqual([]);
   });
+  it.skipIf(backend !== 'postgres')(
+    'stages, recovers, revises and applies the scoped workbook once',
+    async () => {
+      const account = await h.newUser('bakery@example.test');
+      const owner = {
+        id: account.id,
+        tenantId: await ownerTenantFor(db, { id: account.id, name: 'Bakery' }),
+      };
+      const pin = await runAs(owner, async () => ({
+        appId: (await (await getLiveStore()).appRow()).id as string,
+      }));
+      const products = createSheet('Products');
+      const sales = createSheet('Sales');
+      const notes = createSheet('Production Notes');
+      const write = (
+        sheet: typeof sales,
+        rows: (string | number | Date | null)[][],
+      ) => {
+        for (const [i, row] of rows.entries()) {
+          for (const [j, value] of row.entries()) {
+            if (value === null) continue;
+            const type =
+              value instanceof Date
+                ? 'date'
+                : typeof value === 'string'
+                  ? 'text'
+                  : 'number';
+            sheet.cells.set(i + 1, j + 1, { value, type });
+          }
+        }
+      };
+      write(products, [
+        ['Product Code', 'Product Name'],
+        ['BRD', 'Bread'],
+        ['CAK', 'Cake'],
+      ]);
+      write(sales, [
+        ['Date', 'Product Code', 'Qty', 'Receipt'],
+        [new Date('2026-11-01'), 'BRD', 2, 'R-101'],
+        [new Date('2026-11-14'), 'CAK', 4, 'R-102'],
+        [new Date('2026-11-30'), 'BRD', 3, 'R-103'],
+        ['Subtotal', null, 9, null],
+      ]);
+      sales.cells.set(5, 3, {
+        value: 9,
+        type: 'number',
+        formula: parseFormula('SUBTOTAL(9,C2:C4)'),
+      });
+      notes.state = 'hidden';
+      write(notes, [['Private notes'], ['Not a record']]);
+      const workbookPath = process.env.SMRT_TEST_CLOUD_WORKBOOK_PATH;
+      const bytes = workbookPath
+        ? readFileSync(workbookPath)
+        : await (await getSpreadsheets({ type: 'xlsx' })).write(
+            createWorkbook([products, sales, notes]),
+          );
+      const orphanRevision = randomUUID();
+      await runAs(owner, async () => {
+        const uploads = await CloudWorkbookImportCollection.create({
+          db: await getShellDb(),
+        });
+        const orphan = await uploads.create({
+          id: pin.appId,
+          ownerId: owner.id,
+          tenantId: owner.tenantId,
+          importId: randomUUID(),
+          revision: orphanRevision,
+          status: 'failed',
+          expiresMs: Date.now() + 60_000,
+          workbook: Buffer.from(bytes).toString('base64'),
+        });
+        await orphan.save();
+      });
+      expect((await runAs(owner, changesState)).orphanWorkbookRevision).toBe(
+        orphanRevision,
+      );
+      const discardOrphan = (revision: string) => {
+        const url = new URL(
+          '/api/shell/changes/discard',
+          'https://shell.example.test',
+        );
+        return discardRoute({
+          url,
+          request: new Request(url, {
+            method: 'POST',
+            headers: { origin: url.origin, 'content-type': 'application/json' },
+            body: JSON.stringify({ workbookRevision: revision }),
+          }),
+          locals: { user: { id: owner.id }, tenantId: owner.tenantId },
+        } as never);
+      };
+      expect((await discardOrphan(randomUUID())).status).toBe(409);
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'unexpired',
+      );
+      expect((await discardOrphan(orphanRevision)).status).toBe(200);
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'absent',
+      );
+      expect(
+        (await runAs(owner, changesState)).orphanWorkbookRevision,
+      ).toBeUndefined();
+      const expired = await startCloudImport(owner, bytes, pin);
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'unexpired',
+      );
+      await expect(
+        cleanupExpiredCloudWorkbookSource(h.b, pin),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        cleanupExpiredCloudWorkbookSource({ ...owner, id: h.b.id }, pin),
+      ).rejects.toMatchObject({ status: 403 });
+
+      await rawAs(
+        owner,
+        'UPDATE cloud_workbook_imports SET expires_ms = 0 WHERE id = ?',
+        [pin.appId],
+      );
+      const other = await runAs(h.b, async () => {
+        const app = await (await getLiveStore()).appRow();
+        const appId = app.id as string;
+        const collection = await CloudWorkbookImportCollection.create({
+          db: await getShellDb(),
+        });
+        const row = await collection.create({
+          id: appId,
+          ownerId: h.b.id,
+          tenantId: h.b.tenantId,
+          importId: randomUUID(),
+          status: 'pending',
+          expiresMs: 0,
+          workbook: 'AQID',
+        });
+        await row.save();
+        return appId;
+      });
+      await flushChecks();
+      await runAs(owner, closeOwnApp);
+      expect(await runAs(owner, async () => openHost())).toBeNull();
+      await db.query(
+        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT deny_source_cleanup CHECK (workbook <> '') NOT VALID`,
+      );
+      try {
+        await expect(
+          cleanupExpiredCloudWorkbookSource(owner, pin),
+        ).rejects.toThrow();
+        expect(
+          await rawAs(
+            owner,
+            "SELECT workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
+            [pin.appId],
+          ),
+        ).toEqual([{ retained: true }]);
+      } finally {
+        await db.query(
+          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT deny_source_cleanup`,
+        );
+      }
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'cleared',
+      );
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'absent',
+      );
+      expect(
+        await rawAs(
+          owner,
+          "SELECT workbook = '' AS cleared FROM cloud_workbook_imports WHERE id = ?",
+          [pin.appId],
+        ),
+      ).toEqual([{ cleared: true }]);
+      expect(await runAs(owner, async () => openHost())).toBeNull();
+      expect(
+        await rawAs(
+          h.b,
+          "SELECT workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
+          [other],
+        ),
+      ).toEqual([{ retained: true }]);
+
+      expect(
+        (await reviewCloudImport(owner, expired.importId, pin)).status,
+      ).toBe('discarded');
+      expect((await runAs(owner, changesState)).status).toBe('none');
+      expect(
+        await rawAs(
+          owner,
+          'SELECT workbook FROM cloud_workbook_imports WHERE id = ?',
+          [pin.appId],
+        ),
+      ).toEqual([{ workbook: '' }]);
+      const origin = 'https://shell.example.test';
+      const remote = (
+        reader: typeof owner,
+        name: string,
+        args?: Record<string, unknown>,
+      ) =>
+        createRemoteMcpServer(() => true, origin).callTool({
+          name,
+          arguments: args,
+          principal: {
+            id: reader.id,
+            tenantId: reader.tenantId,
+            kind: 'human',
+            tenantBinding: 'direct',
+            identity: { issuer: origin, subject: reader.id },
+            scopes: [REMOTE_MCP_SCOPE],
+          },
+        });
+      const [staged, duplicate] = await Promise.all([
+        startCloudImport(owner, bytes, pin),
+        startCloudImport(owner, bytes, pin),
+      ]);
+      expect(duplicate).toEqual(staged);
+      expect(staged.importId).not.toBe(expired.importId);
+      expect(staged).toMatchObject({
+        status: 'review',
+        counts: { tables: 2, rows: 5 },
+        reviewPath: '/changes',
+        review: {
+          checkState: 'checking',
+          tables: [
+            {
+              sheet: 'Products',
+              sourceRows: 2,
+              loadedRows: 2,
+              excludedSubtotalRows: [],
+            },
+            {
+              sheet: 'Sales',
+              sourceRows: 4,
+              loadedRows: 3,
+              excludedSubtotalRows: [5],
+            },
+          ],
+          quantity: { sheet: 'Sales', heading: 'Qty', total: 9 },
+          excludedSheets: ['Production Notes'],
+          revisionChoices: expect.arrayContaining([
+            { sheet: 'Sales', heading: 'Qty' },
+          ]),
+        },
+      });
+      expect(
+        (await remote(owner, 'get_workspace')).structuredContent,
+      ).toMatchObject({
+        currentImport: {
+          importId: staged.importId,
+          revision: staged.revision,
+          status: 'review',
+        },
+      });
+      await flushChecks();
+      expect(
+        (await reviewCloudImport(owner, staged.importId, pin)).review
+          ?.checkState,
+      ).toBe('ready');
+      expect(await startCloudImport(owner, bytes, pin)).toEqual(staged);
+      expect(
+        await runAs(owner, async () =>
+          Object.keys((await getHost()).def.models),
+        ),
+      ).toEqual([]);
+      expect(
+        await rawAs(h.b, 'SELECT id FROM cloud_workbook_imports WHERE id = ?', [
+          pin.appId,
+        ]),
+      ).toEqual([]);
+      await expect(
+        reviewCloudImport(h.b, staged.importId, pin),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        reviewCloudImport({ ...owner, id: h.b.id }, staged.importId, pin),
+      ).rejects.toMatchObject({ status: 403 });
+
+      // Recreate a process stop just before the durable proof marker. No read
+      // may resume or publish it. Repeating the source resumes the same revision.
+      await runAs(owner, closeOwnApp);
+      await rawAs(
+        owner,
+        "UPDATE cloud_workbook_imports SET status = 'pending' WHERE id = ?",
+        [pin.appId],
+      );
+      expect(
+        (await reviewCloudImport(owner, staged.importId, pin)).status,
+      ).toBe('pending');
+      expect(await startCloudImport(owner, bytes, pin)).toEqual(staged);
+
+      const review = async () => {
+        await runAs(owner, changesState);
+        await flushChecks();
+        return runAs(owner, changesState);
+      };
+      const before = await review();
+      expect(before.canApply).toBe(true);
+      expect(before.applyNow).toBe(false);
+      const reviewer = vi.fn(async () => null);
+      await runAs(owner, () =>
+        reviewBatch(
+          {
+            batchId: before.batchId as string,
+            generation: before.generation,
+            owner,
+            ok: true,
+            isCurrent: async () => true,
+          },
+          reviewer,
+        ),
+      );
+      expect(reviewer).not.toHaveBeenCalled();
+
+      const revised = await reviseCloudImport(
+        owner,
+        staged.importId,
+        staged.revision,
+        'Rename column: Sales / Qty / Units sold',
+        pin,
+      );
+      expect(revised.revision).not.toBe(staged.revision);
+      expect(revised.counts).toEqual(staged.counts);
+      expect(revised.review?.quantity).toMatchObject({
+        heading: 'Units sold',
+        total: 9,
+      });
+      await expect(
+        reviseCloudImport(
+          owner,
+          staged.importId,
+          staged.revision,
+          'Rename column: Sales / Qty / Wrong',
+          pin,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+      const after = await review();
+      expect(after.canApply).toBe(true);
+
+      const send = (body: unknown) => {
+        const url = new URL(
+          '/api/shell/changes/apply',
+          'https://shell.example.test',
+        );
+        return applyRoute.POST({
+          url,
+          request: new Request(url, {
+            method: 'POST',
+            headers: { origin: url.origin, 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+          locals: { user: { id: owner.id }, tenantId: owner.tenantId },
+        } as never);
+      };
+      expect(
+        (await send({ expect: before.digest, generation: before.generation }))
+          .status,
+      ).toBe(409);
+      expect(
+        (
+          await send({
+            expect: after.digest,
+            generation: after.generation,
+            source: 'chat',
+          })
+        ).status,
+      ).toBe(409);
+      // Force the final workbook receipt write to fail after the version store
+      // reaches its publish transaction. A failed swap leaves no live data
+      // and the source and reviewed draft stay available for the same Apply.
+      await db.query(
+        `ALTER TABLE "${schema}".cloud_workbook_imports ADD CONSTRAINT deny_publish CHECK (status <> 'published')`,
+      );
+      try {
+        const rejected = await send({
+          expect: after.digest,
+          generation: after.generation,
+        });
+        expect(rejected.status).toBe(409);
+        expect(
+          await runAs(owner, async () =>
+            Object.keys((await getHost()).def.models),
+          ),
+        ).toEqual([]);
+        expect(
+          (await reviewCloudImport(owner, staged.importId, pin)).status,
+        ).toBe('review');
+      } finally {
+        await db.query(
+          `ALTER TABLE "${schema}".cloud_workbook_imports DROP CONSTRAINT deny_publish`,
+        );
+      }
+      const applied = await send({
+        expect: after.digest,
+        generation: after.generation,
+      });
+      expect(applied.status, await applied.clone().text()).toBe(200);
+      expect(
+        (await send({ expect: after.digest, generation: after.generation }))
+          .status,
+      ).toBe(404);
+      expect(await startCloudImport(owner, bytes, pin)).toMatchObject({
+        status: 'published',
+        revision: revised.revision,
+      });
+      expect(
+        await rawAs(
+          owner,
+          'SELECT workbook FROM cloud_workbook_imports WHERE id = ?',
+          [pin.appId],
+        ),
+      ).toEqual([{ workbook: '' }]);
+
+      const { reportId, productId } = await runAs(owner, async () => {
+        const live = await getHost();
+        const principal = principalFor(owner, live.def);
+        expect(await live.countRows(principal, 'Products')).toBe(2);
+        expect(await live.countRows(principal, 'Sales')).toBe(3);
+        expect(live.def.models.Sales.fields.qty.label).toBe('Units sold');
+        const products = await live.list(principal, 'Products');
+        return {
+          reportId: Object.keys(live.def.reports ?? {})[0],
+          productId: products.find((record) => record.productName === 'Cake')
+            ?.id,
+        };
+      });
+      expect(productId).toBeDefined();
+      const readReport = (reader: typeof owner) =>
+        remote(reader, 'run_report', { reportId });
+      const initial = await readReport(owner);
+      expect(initial.structuredContent).toMatchObject({
+        rows: [
+          [expect.stringContaining('2026-11'), 'Bread', 5],
+          [expect.stringContaining('2026-11'), 'Cake', 4],
+        ],
+      });
+      const url = new URL('/api/shell/records/Sales', origin);
+      const response = await runAs(owner, () =>
+        createRecord({
+          url,
+          params: { model: 'Sales' },
+          request: new Request(url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', origin },
+            body: JSON.stringify({
+              date: '2026-11-21T00:00:00.000Z',
+              productCode: productId,
+              qty: 2,
+            }),
+          }),
+          locals: { user: { id: owner.id }, tenantId: owner.tenantId },
+        } as never),
+      );
+      expect(response.status, await response.clone().text()).toBe(201);
+      expect((await readReport(owner)).structuredContent).toMatchObject({
+        rows: [
+          [expect.stringContaining('2026-11'), 'Cake', 6],
+          [expect.stringContaining('2026-11'), 'Bread', 5],
+        ],
+      });
+      expect(await readReport(h.b)).toMatchObject({ isError: true });
+    },
+    180_000,
+  );
 });
