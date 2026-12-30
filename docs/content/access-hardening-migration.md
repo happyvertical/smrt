@@ -544,6 +544,23 @@ while they own the installation. Phones paired before the upgrade have no such
 person and get 503 `app_not_ready`. In **Settings → Phone access**, revoke each
 one and pair it again. Do the same whenever a different person becomes the owner.
 
+### Mail deletions table
+
+For every application that uses `@happyvertical/smrt-messages`, also one that
+followed the steps above for an earlier version. The change feed check of that
+package keeps its records in a new table, `mail_deletions`. Create it **before
+the new version serves requests**: stop the old processes, run `db:migrate` with
+the new build (step 3), then start. Until the table exists:
+
+- deleting a message, folder, attachment or mail account is refused, with an
+  error that names the table and the command
+- a `_changes` page that covers such a delete answers 500 for every caller, and
+  `_events` closes at that point
+
+Both work as soon as the table exists; clients go on from the cursor they have.
+A delete made by a process of the previous version leaves no record, so its
+entry is not served.
+
 ## Checks
 
 - A cookie or bearer from before the upgrade is refused with 401.

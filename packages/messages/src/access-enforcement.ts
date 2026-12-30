@@ -37,9 +37,9 @@ import { Attachment } from './models/Attachment.js';
 import { EmailFolder } from './models/EmailFolder.js';
 import { Message } from './models/Message.js';
 
-type Kind = 'message' | 'folder' | 'attachment' | 'account';
+export type MailRowKind = 'message' | 'folder' | 'attachment' | 'account';
 
-const NAME_FALLBACK: Record<string, Kind> = {
+const NAME_FALLBACK: Record<string, MailRowKind> = {
   Message: 'message',
   Email: 'message',
   EmailFolder: 'folder',
@@ -58,19 +58,60 @@ function descends(ctor: unknown, base: unknown): boolean {
   );
 }
 
-function kindOf(className: string, context: InterceptorContext): Kind | null {
+function kindOf(
+  className: string,
+  context: InterceptorContext,
+): MailRowKind | null {
   const registered =
     ObjectRegistry.getClass(context.qualifiedClassName ?? className) ??
     ObjectRegistry.getClass(className);
   const ctor = registered?.constructor;
-  if (ctor) {
-    if (descends(ctor, Message)) return 'message';
-    if (descends(ctor, EmailFolder)) return 'folder';
-    if (descends(ctor, Attachment)) return 'attachment';
-    if (descends(ctor, Account)) return 'account';
-    return null;
+  return ctor ? kindOfConstructor(ctor) : (NAME_FALLBACK[className] ?? null);
+}
+
+function kindOfConstructor(ctor: unknown): MailRowKind | null {
+  if (descends(ctor, Message)) return 'message';
+  if (descends(ctor, EmailFolder)) return 'folder';
+  if (descends(ctor, Attachment)) return 'attachment';
+  if (descends(ctor, Account)) return 'account';
+  return null;
+}
+
+/** The kind of a class known from its manifest only, by its declared bases. */
+function kindOfDeclaration(model: string): MailRowKind | null {
+  for (const ancestor of ObjectRegistry.getInheritanceChain(model)) {
+    const kind = kindOfConstructor(
+      ObjectRegistry.getClass(ancestor)?.constructor,
+    );
+    if (kind) return kind;
   }
-  return NAME_FALLBACK[className] ?? null;
+  return null;
+}
+
+/** A table of governed rows, with the class its rows are looked up through. */
+export interface MailTable {
+  kind: MailRowKind;
+  /** Registry key of the least derived class stored in the table. */
+  model: string;
+}
+
+/**
+ * The tables whose rows the account rules govern, by table name: those of the
+ * four base models and of every registered subclass, shared or its own.
+ */
+export function governedMailTables(): Map<string, MailTable> {
+  const tables = new Map<string, MailTable & { ctor: unknown }>();
+  for (const [model, info] of ObjectRegistry.getAllClasses()) {
+    if (info.collectionOf) continue;
+    const ctor = info.constructor;
+    const kind = kindOfConstructor(ctor) ?? kindOfDeclaration(model);
+    const table = kind && ObjectRegistry.getTableName(model);
+    if (!kind || !table) continue;
+    const known = tables.get(table);
+    if (known && !descends(known.ctor, ctor)) continue;
+    tables.set(table, { kind, model, ctor });
+  }
+  return tables;
 }
 
 /** SQL parameter budget for one exclusion list; beyond it, fail closed. */
@@ -99,7 +140,7 @@ type Row = {
 };
 
 async function allowedInstance(
-  kind: Kind,
+  kind: MailRowKind,
   instance: SmrtObject,
 ): Promise<boolean> {
   const row = instance as unknown as Row;

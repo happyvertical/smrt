@@ -1577,6 +1577,16 @@ export class SmrtObject extends SmrtClass {
     }
   }
 
+  /**
+   * Called by {@link delete} right before the statement that removes this row,
+   * with the database that statement runs on, for a model that must write
+   * something with every delete of its rows. The two commit or roll back
+   * together where the adapter has transactions. The `beforeDelete` hook runs
+   * earlier, outside that transaction. The row may no longer be stored, and
+   * rows removed by a cascade are not reported. Call `super` in an override.
+   */
+  protected async beforeRowDelete(_db: DatabaseInterface): Promise<void> {}
+
   protected async verifyStorageReady(): Promise<void> {
     await verifyPersistenceTable(
       this.db,
@@ -7043,8 +7053,8 @@ export class SmrtObject extends SmrtClass {
    * Runs the full lifecycle in order:
    * 1. `beforeDelete` interceptors (e.g. tenant validation)
    * 2. `beforeDelete` lifecycle hook (defined in `@smrt({ hooks })`)
-   * 3. Referential cleanup and the row deletion (one transaction when there
-   *    is anything to clean up — see below)
+   * 3. Referential cleanup, {@link beforeRowDelete} and the row deletion (one
+   *    transaction when there is anything to clean up — see below)
    * 4. `afterDelete` lifecycle hook
    * 5. `afterDelete` interceptors
    *
@@ -7202,6 +7212,7 @@ export class SmrtObject extends SmrtClass {
               id: this.id,
             },
             async (db) => {
+              await this.beforeRowDelete(db);
               const filter = this.guardedWriteFilter(
                 {
                   id: this.id,

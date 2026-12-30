@@ -327,19 +327,19 @@ export function isPersonMailPrincipal(
   return principal?.kind === 'person' || principal?.kind === 'human';
 }
 
-async function hasGrant(
+/** The accounts, all of the principal's tenant, it holds a grant for. */
+async function grantedAccountIds(
   config: MailAccessConfig,
   principal: MailPrincipal,
-  account: MailAccessSubject,
+  accountIds: string[],
   scope: MailScope,
-): Promise<boolean> {
-  const { checkResourceOperationPermission } = await import(
+): Promise<Set<string>> {
+  const { checkResourceOperationPermissions } = await import(
     '@happyvertical/smrt-users'
   );
-  const accountId = account.id ?? '';
-  const tenantId = account.tenantId ?? '';
-  if (!accountId || !tenantId) return false;
-  const decision = await checkResourceOperationPermission({
+  const { tenantId } = principal;
+  const requested = new Set(accountIds);
+  const decisions = await checkResourceOperationPermissions({
     ...config.options,
     collection: 'messages',
     action: scope,
@@ -349,17 +349,19 @@ async function hasGrant(
     // ambient system context: only an exact grant opens a shared account.
     allowSuperAdminBypass: false,
     allowSystemContextBypass: false,
-    resource: {
+    resources: accountIds.map((resourceId) => ({
       tenantId,
       resourceType: MAIL_ACCOUNT_RESOURCE_TYPE,
-      resourceId: accountId,
-    },
+      resourceId,
+    })),
     verifyResource: (resource) =>
       resource.tenantId === tenantId &&
       resource.resourceType === MAIL_ACCOUNT_RESOURCE_TYPE &&
-      resource.resourceId === accountId,
+      requested.has(resource.resourceId),
   });
-  return decision.allowed;
+  const failed = decisions.find(({ error }) => error !== undefined);
+  if (failed) throw failed.error;
+  return new Set(accountIds.filter((_, index) => decisions[index].allowed));
 }
 
 /**
@@ -371,8 +373,70 @@ export async function decideMailAccess(
   scope: MailScope,
   principalOverride?: MailPrincipal | null,
 ): Promise<MailAccessDecision> {
-  if (inMailSystemAccess()) return { allowed: true, reason: 'system' };
+  const [decision] = await decideMailAccessForAll(
+    [account],
+    scope,
+    principalOverride,
+  );
+  return decision;
+}
+
+/**
+ * {@link decideMailAccess} for several accounts: one decision each, in order.
+ * The principal is resolved once and the grants are read together. A failed
+ * grant lookup denies, or is thrown for a caller that must tell the two apart
+ * (`onLookupFailure`).
+ */
+export async function decideMailAccessForAll(
+  accounts: readonly MailAccessSubject[],
+  scope: MailScope,
+  principalOverride?: MailPrincipal | null,
+  onLookupFailure: 'deny' | 'throw' = 'deny',
+): Promise<MailAccessDecision[]> {
+  if (accounts.length === 0) return [];
+  if (inMailSystemAccess())
+    return accounts.map(() => ({ allowed: true, reason: 'system' }));
   const config = getEffectiveMailAccessConfig();
+  const principal =
+    principalOverride !== undefined || !config
+      ? (principalOverride ?? null)
+      : await resolvePrincipal(config);
+  // Null: only a grant can open the account.
+  const decisions = accounts.map((account) =>
+    decideWithoutGrants(account, scope, config, principal),
+  );
+  const candidates = accounts.flatMap(({ id, tenantId }, index) =>
+    !decisions[index] && id && tenantId ? [id] : [],
+  );
+  let granted = new Set<string>();
+  if (config && principal && candidates.length) {
+    try {
+      granted = await grantedAccountIds(
+        config,
+        principal,
+        [...new Set(candidates)],
+        scope,
+      );
+    } catch (error) {
+      if (onLookupFailure === 'throw') throw error;
+    }
+  }
+  return decisions.map((decision, index) => {
+    if (decision) return decision;
+    const { id, tenantId } = accounts[index];
+    return id && tenantId && granted.has(id)
+      ? { allowed: true, reason: 'grant' }
+      : { allowed: false, reason: 'denied' };
+  });
+}
+
+/** Everything {@link decideMailAccess} settles before it looks for a grant. */
+function decideWithoutGrants(
+  account: MailAccessSubject,
+  scope: MailScope,
+  config: MailAccessConfig | null,
+  principal: MailPrincipal | null,
+): MailAccessDecision | null {
   const owned = Boolean(account.ownerUserId);
   if (!config) {
     // Nothing configured: unowned accounts keep the framework default
@@ -381,10 +445,6 @@ export async function decideMailAccess(
       ? { allowed: false, reason: 'not_configured' }
       : { allowed: true, reason: 'unowned' };
   }
-  const principal =
-    principalOverride !== undefined
-      ? principalOverride
-      : await resolvePrincipal(config);
   if (!principal) {
     return owned
       ? { allowed: false, reason: 'no_principal' }
@@ -410,13 +470,7 @@ export async function decideMailAccess(
   if (account.ownerUserId === principal.userId) {
     return { allowed: true, reason: 'owner' };
   }
-  try {
-    return (await hasGrant(config, principal, account, scope))
-      ? { allowed: true, reason: 'grant' }
-      : { allowed: false, reason: 'denied' };
-  } catch {
-    return { allowed: false, reason: 'denied' };
-  }
+  return null;
 }
 
 export async function canAccessMailAccount(
@@ -437,10 +491,12 @@ export async function assertMailAccess(
 /**
  * Ids of accounts in the current tenant context on which the current
  * principal lacks `scope`. Empty when nothing is configured or the call runs
- * in {@link runWithMailSystemAccess}.
+ * in {@link runWithMailSystemAccess}. `onLookupFailure`: see
+ * {@link decideMailAccessForAll}.
  */
 export async function deniedMailAccountIds(
   scope: MailScope,
+  onLookupFailure: 'deny' | 'throw' = 'deny',
 ): Promise<string[]> {
   if (inMailSystemAccess()) return [];
   const { AccountCollection } = await import(
@@ -466,20 +522,19 @@ export async function deniedMailAccountIds(
       }
       throw error;
     }
-    const principal = await resolvePrincipal(config);
-    for (const account of accounts) {
-      if (!account.id) continue;
-      const decision = await decideMailAccess(
-        {
-          id: account.id,
-          tenantId: account.tenantId,
-          ownerUserId: account.ownerUserId,
-        },
-        scope,
-        principal,
-      );
-      if (!decision.allowed) denied.add(account.id);
-    }
+    const decisions = await decideMailAccessForAll(
+      accounts.map(({ id, tenantId, ownerUserId }) => ({
+        id,
+        tenantId,
+        ownerUserId,
+      })),
+      scope,
+      await resolvePrincipal(config),
+      onLookupFailure,
+    );
+    accounts.forEach(({ id }, index) => {
+      if (id && !decisions[index].allowed) denied.add(id);
+    });
   }
   return [...denied];
 }

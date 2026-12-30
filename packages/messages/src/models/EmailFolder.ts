@@ -7,11 +7,17 @@
 import '../__smrt-register__.js';
 import { foreignKey, SmrtObject, smrt } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { assertHydratedMailAccess } from '../access.js';
+import { ensureMailChangeFeedCheckRegistered } from '../change-feed-visibility.js';
+import { recordMailDeletion } from '../mail-deletions.js';
 import type { EmailFolderOptions } from '../types';
+
+ensureMailChangeFeedCheckRegistered();
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
+  changeFeedCheck: 'smrt-messages:account-access',
   api: { include: ['list', 'get', 'create', 'update', 'delete'] },
   mcp: { include: ['list', 'get'] },
   cli: { skipApiCheck: true },
@@ -71,6 +77,14 @@ export class EmailFolder extends SmrtObject {
       accountId: this.accountId,
       options: this.options,
     });
+  }
+
+  /** @internal */
+  protected override async beforeRowDelete(
+    db: DatabaseInterface,
+  ): Promise<void> {
+    await super.beforeRowDelete(db);
+    await recordMailDeletion(this, 'folder', db);
   }
 
   /**
