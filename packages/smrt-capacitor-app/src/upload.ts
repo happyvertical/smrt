@@ -511,7 +511,8 @@ export function createBrowserUploadQueue(
   const allowInsecure = options.allowInsecure === true;
   const listeners = new Set<(upload: QueuedUpload) => void>();
   /** The upload being sent now; `stop` asks it to give up at its next step. */
-  let current: { id: string; stop: boolean } | null = null;
+  let current: { id: string; stop: boolean; abort: AbortController } | null =
+    null;
   let loading: Promise<BrowserUploadRecord[]> | null = null;
   let draining: Promise<void> | null = null;
 
@@ -525,7 +526,11 @@ export function createBrowserUploadQueue(
     return loading;
   };
   const stopCurrent = (id: string): void => {
-    if (current?.id === id) current.stop = true;
+    if (current?.id === id) {
+      current.stop = true;
+      // Cut the part in flight so the next upload is not kept waiting.
+      current.abort.abort();
+    }
   };
   const notify = (record: BrowserUploadRecord): void => {
     const view = publicView(record);
@@ -666,7 +671,7 @@ export function createBrowserUploadQueue(
 
   const send = async (
     start: BrowserUploadRecord,
-    run: { stop: boolean },
+    run: { stop: boolean; abort: AbortController },
   ): Promise<void> => {
     let record = start;
     const words = record.protocol.statuses;
@@ -832,6 +837,8 @@ export function createBrowserUploadQueue(
               });
             }
           }
+          // A cancel that arrived while the parts were being signed.
+          if (run.stop) return;
           const target = signed.get(part.partNumber);
           if (!target)
             throw new Error(`The server did not sign part ${part.partNumber}.`);
@@ -847,6 +854,7 @@ export function createBrowserUploadQueue(
             headers,
             body: part.slice,
             redirect: 'error',
+            signal: run.abort.signal,
           });
           if (!response.ok)
             throw new Error(
@@ -888,7 +896,7 @@ export function createBrowserUploadQueue(
       (record) => record.state === 'queued' || record.state === 'sending',
     );
     if (!next) return false;
-    const run = { id: next.id, stop: false };
+    const run = { id: next.id, stop: false, abort: new AbortController() };
     current = run;
     try {
       await send(next, run);

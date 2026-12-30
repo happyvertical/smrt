@@ -146,6 +146,7 @@ describe('validateBundledApp (#6569, slice U1)', () => {
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
   <application android:usesCleartextTraffic="false">
     <activity android:name=".MainActivity" android:exported="true" />
   </application>
@@ -367,6 +368,7 @@ describe('validateBundledApp (#6569, slice U1)', () => {
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
   <application />
 </manifest>`,

@@ -161,11 +161,11 @@ behaviour above was measured on one Android 15 phone with a prototype of the
 same job mechanism, and the foreground-service path has not been run at all.
 
 The package manifest now also declares `INTERNET`, `ACCESS_NETWORK_STATE`,
-`RUN_USER_INITIATED_JOBS`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE` and
-`FOREGROUND_SERVICE_DATA_SYNC`. A host that uses the queue adds them to
+`RUN_USER_INITIATED_JOBS`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
+`FOREGROUND_SERVICE_DATA_SYNC` and `WAKE_LOCK`. A host that uses the queue adds them to
 `allowedPermissions`; a host that does not strips them with
 `tools:node="remove"`, or `validate` reports them. A host whose `minSdk` is 34
-or higher can strip the two foreground-service permissions. The queue does not
+or higher can strip the two foreground-service permissions and `WAKE_LOCK`. The queue does not
 ask for the notification permission: without it the upload still runs, and
 Android lists it in its own task manager instead of showing progress.
 

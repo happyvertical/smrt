@@ -1065,6 +1065,52 @@ describe('browser upload queue (#6664)', () => {
     expect((await queue.list())[0].state).toBe('cancelled');
   });
 
+  it('sends no part when cancel arrives while parts are being signed', async () => {
+    const { server, queue, file } = setup(8);
+    let cancelling: Promise<void> | undefined;
+    server.intercept = (call) => {
+      if (call.url.endsWith('/sign')) cancelling = queue.cancel('cap-1');
+      return undefined;
+    };
+    await queue.enqueue(file, PROTOCOL, { captureId: 'cap-1' });
+    await until(queue, 'cap-1', 'cancelled');
+    await cancelling;
+    await settle();
+    expect(server.puts()).toHaveLength(0);
+  });
+
+  it('cuts the part in flight on cancel and goes on to the next upload', async () => {
+    const { server, queue, file } = setup(8);
+    const realFetch = server.fetch;
+    let signal: AbortSignal | undefined;
+    const fetch = ((input: RequestInfo | URL, init: RequestInit = {}) => {
+      if (init.method === 'PUT' && !signal) {
+        // A part that never finishes unless it is aborted.
+        signal = init.signal ?? undefined;
+        return new Promise<Response>((_, reject) => {
+          init.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        });
+      }
+      return realFetch(input, init);
+    }) as typeof globalThis.fetch;
+    const hung = createBrowserUploadQueue({
+      device: { readFile: async () => new Blob([bytesOf(8)]) },
+      tokens: { get: async () => server.token },
+      fetch,
+      sleep: async () => undefined,
+    });
+    void queue;
+    await hung.enqueue(file, PROTOCOL, { captureId: 'cap-1' });
+    for (let i = 0; i < 50 && !signal; i += 1) await tick();
+    expect(signal?.aborted).toBe(false);
+    await hung.cancel('cap-1');
+    expect(signal?.aborted).toBe(true);
+    await settle();
+    expect((await hung.list())[0].state).toBe('cancelled');
+  });
+
   it('stays cancelled whatever the request in flight answers', async () => {
     const stages: Array<[(call: Call) => boolean, Response | undefined]> = [
       // The status check fails after the cancel: no retry loop, no "waiting".

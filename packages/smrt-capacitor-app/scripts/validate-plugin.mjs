@@ -99,7 +99,7 @@ const SPEC = [
     path: `${JAVA}/SmrtUploadJobService.java`,
     mustContain: ['extends JobService', 'setNotification(', 'jobFinished('],
   },
-  { path: `${JAVA}/SmrtUploadForegroundService.java`, mustContain: ['FOREGROUND_SERVICE_TYPE_DATA_SYNC'] },
+  { path: `${JAVA}/SmrtUploadForegroundService.java`, mustContain: ['FOREGROUND_SERVICE_TYPE_DATA_SYNC', 'PARTIAL_WAKE_LOCK'] },
   { path: `${JAVA}/SmrtUploads.java`, mustContain: ['setUserInitiated(true)', 'startForegroundService'] },
   { path: `${JAVA}/UploadTokens.java`, mustContain: ['SecureStorageEnvelope.decrypt'] },
   {
