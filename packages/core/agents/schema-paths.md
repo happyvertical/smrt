@@ -1466,8 +1466,10 @@ is shared only by the same database handle. Distinct handles at the same URL
 retain database-level coordination: a caller-owned transaction may finish its
 initialization statements before its tables become visible to another handle.
 All same-handle waiters observe failure; the pending entry is removed so a fresh
-instance can retry. An embedded transaction caches its bootstrap success only
-on the transaction handle so a rollback leaves other handles free to retry.
+instance can retry. An embedded transaction can reuse a committed bootstrap
+cached by file URL without issuing a catalog read. Its own bootstrap success
+is cached only on the transaction handle so a rollback leaves other handles
+free to retry.
 Provision PostgreSQL system tables on a base connection before caller-owned transactions;
 constructor initialization still preserves PostgreSQL's transaction lock lifetime.
 

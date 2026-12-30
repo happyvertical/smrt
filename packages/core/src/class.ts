@@ -2727,28 +2727,25 @@ export class SmrtClass {
     // A PostgreSQL URL does not identify the app schema: distinct handles
     // can have distinct role defaults or transaction search paths. In-memory
     // and JSON databases can likewise share a URL across separate instances.
-    // A transaction can provision the schema provisionally and then roll back,
-    // so its success belongs only to the transaction handle.
     const dbConstructorName = this._db.constructor?.name || '';
     const isMemoryDb = isPerConnectionMemoryUrl(dbUrl);
     const isJsonDb = dbConstructorName.toLowerCase().includes('json');
-    const useInstanceTracking =
-      getDatabaseEngine(this._db, this._dbEngineHint) === 'postgres' ||
-      isDatabaseTransactionActive(this._db) ||
-      isMemoryDb ||
-      isJsonDb ||
-      !dbUrl;
+    const canReuseByUrl =
+      getDatabaseEngine(this._db, this._dbEngineHint) !== 'postgres' &&
+      !isMemoryDb &&
+      !isJsonDb &&
+      !!dbUrl;
 
-    if (useInstanceTracking) {
-      // Check WeakSet for databases that may share URLs (track by instance)
-      if (SmrtClass._systemTablesInitialized.has(this._db)) {
-        return;
-      }
-    } else {
-      // Check Set<string> for URL-based databases (track by URL)
-      if (SmrtClass._systemTablesInitializedByUrl.has(dbUrl)) {
-        return;
-      }
+    // A transaction may reuse committed bootstrap work, avoiding even a
+    // catalog read before its first write. Bootstrap performed inside a
+    // transaction is provisional and cannot mark the URL as initialized.
+    const canCacheByUrl =
+      canReuseByUrl && !isDatabaseTransactionActive(this._db);
+    if (canReuseByUrl && SmrtClass._systemTablesInitializedByUrl.has(dbUrl)) {
+      return;
+    }
+    if (!canCacheByUrl && SmrtClass._systemTablesInitialized.has(this._db)) {
+      return;
     }
 
     const db = this._db;
@@ -2766,10 +2763,10 @@ export class SmrtClass {
         await this.ensureNativeVectorStorage();
 
         if (!compatible) return;
-        if (useInstanceTracking) {
-          SmrtClass._systemTablesInitialized.add(db);
-        } else {
+        if (canCacheByUrl) {
           SmrtClass._systemTablesInitializedByUrl.add(dbUrl);
+        } else {
+          SmrtClass._systemTablesInitialized.add(db);
         }
       } catch (error) {
         const dbInfo = db.constructor?.name || 'unknown database';

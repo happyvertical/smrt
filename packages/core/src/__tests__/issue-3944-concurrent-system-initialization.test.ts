@@ -148,3 +148,18 @@ it('retries initialization after the caller rolls back an embedded bootstrap', a
     await db.get('_smrt_migrations', { version: SMRT_SCHEMA_VERSION }),
   ).toMatchObject({ version: SMRT_SCHEMA_VERSION });
 });
+
+it('reuses committed file bootstrap without taking a read lock in a new SQLite transaction', async () => {
+  const path = join(tmpdir(), `smrt-3944-warm-${randomUUID()}.db`);
+  paths.push(path);
+  const db = await getDatabase({ type: 'sqlite', url: path });
+  databases.push(db);
+  if (!db.transaction) throw new Error('SQLite transactions are required');
+  await new BootstrapProbe({ db }).ready();
+
+  await db.transaction(async (tx) => {
+    const query = vi.spyOn(tx, 'query');
+    await new BootstrapProbe({ db: tx }).ready();
+    expect(query).not.toHaveBeenCalled();
+  });
+});
