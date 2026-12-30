@@ -168,6 +168,7 @@ const hockey = example(
   ]),
 );
 hockey.draft.teachingMaterial = {
+  // biome-ignore lint/style/useNamingConvention: uppercase group IDs A/B/C match the hockey group configuration
   marking: { kind: 'group-counts', counts: { A: 4, B: 4, C: 4 } },
   hints: [
     'Give each group one minute. Repeat until no minutes are left.',
