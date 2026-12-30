@@ -1309,18 +1309,66 @@ function checkDirectModelConstruction(
   interface ScopeFrame {
     direct: Map<string, ImportBinding>;
     namespace: Map<string, ImportBinding>;
+    shadowed: Set<string>;
   }
 
-  const collectImmediateDynamicImports = (scopeNode: AstNode): ScopeFrame => {
+  const collectPatternIdentifiers = (node: unknown, out: Set<string>): void => {
+    if (!isAstNode(node)) return;
+    if (node.type === 'Identifier' && typeof node.name === 'string') {
+      out.add(node.name);
+      return;
+    }
+    if (node.type === 'RestElement') {
+      collectPatternIdentifiers(node.argument, out);
+      return;
+    }
+    if (node.type === 'AssignmentPattern') {
+      collectPatternIdentifiers(node.left, out);
+      return;
+    }
+    if (node.type === 'TSParameterProperty') {
+      collectPatternIdentifiers(node.parameter, out);
+      return;
+    }
+    if (node.type === 'ArrayPattern' && Array.isArray(node.elements)) {
+      for (const el of node.elements) collectPatternIdentifiers(el, out);
+      return;
+    }
+    if (node.type === 'ObjectPattern' && Array.isArray(node.properties)) {
+      for (const prop of node.properties) {
+        if (!isAstNode(prop)) continue;
+        if (prop.type === 'RestElement') {
+          collectPatternIdentifiers(prop.argument, out);
+        } else if (prop.type === 'Property') {
+          collectPatternIdentifiers(prop.value, out);
+        }
+      }
+    }
+  };
+
+  const collectScopeBindings = (scopeNode: AstNode): ScopeFrame => {
     const direct = new Map<string, ImportBinding>();
     const namespace = new Map<string, ImportBinding>();
+    const shadowed = new Set<string>();
 
-    const recordFromVarDecl = (stmt: unknown) => {
+    const recordStmtBindings = (stmt: unknown, isProgramScope: boolean) => {
       if (!isAstNode(stmt)) return;
       const declNode =
         stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt;
+      if (!isAstNode(declNode)) return;
+
       if (
-        !isAstNode(declNode) ||
+        !isProgramScope &&
+        (declNode.type === 'FunctionDeclaration' ||
+          declNode.type === 'ClassDeclaration') &&
+        isAstNode(declNode.id) &&
+        typeof declNode.id.name === 'string'
+      ) {
+        shadowed.add(declNode.id.name);
+        return;
+      }
+
+      if (
         declNode.type !== 'VariableDeclaration' ||
         !Array.isArray(declNode.declarations)
       ) {
@@ -1328,27 +1376,60 @@ function checkDirectModelConstruction(
       }
       for (const d of declNode.declarations) {
         if (!isAstNode(d)) continue;
-        for (const b of extractDynamicImportBindingsFromDeclarator(d)) {
-          if (b.imported === '*') namespace.set(b.local, b);
-          else direct.set(b.local, b);
+        const dynBindings = extractDynamicImportBindingsFromDeclarator(d);
+        if (dynBindings.length > 0) {
+          const dynLocals = new Set<string>();
+          for (const b of dynBindings) {
+            dynLocals.add(b.local);
+            if (b.imported === '*') namespace.set(b.local, b);
+            else direct.set(b.local, b);
+          }
+          const allBound = new Set<string>();
+          collectPatternIdentifiers(d.id, allBound);
+          for (const name of allBound) {
+            if (!dynLocals.has(name)) shadowed.add(name);
+          }
+        } else {
+          collectPatternIdentifiers(d.id, shadowed);
         }
       }
     };
 
     if (
-      (scopeNode.type === 'Program' ||
+      (scopeNode.type === 'FunctionDeclaration' ||
+        scopeNode.type === 'FunctionExpression' ||
+        scopeNode.type === 'ArrowFunctionExpression') &&
+      Array.isArray(scopeNode.params)
+    ) {
+      for (const param of scopeNode.params) {
+        collectPatternIdentifiers(param, shadowed);
+      }
+      if (
+        scopeNode.type === 'FunctionExpression' &&
+        isAstNode(scopeNode.id) &&
+        typeof scopeNode.id.name === 'string'
+      ) {
+        shadowed.add(scopeNode.id.name);
+      }
+    } else if (scopeNode.type === 'CatchClause') {
+      collectPatternIdentifiers(scopeNode.param, shadowed);
+    }
+
+    const isProgram = scopeNode.type === 'Program';
+    if (
+      (isProgram ||
         scopeNode.type === 'BlockStatement' ||
         scopeNode.type === 'StaticBlock') &&
       Array.isArray(scopeNode.body)
     ) {
-      for (const stmt of scopeNode.body) recordFromVarDecl(stmt);
+      for (const stmt of scopeNode.body) recordStmtBindings(stmt, isProgram);
     } else if (
       scopeNode.type === 'SwitchStatement' &&
       Array.isArray(scopeNode.cases)
     ) {
       for (const c of scopeNode.cases) {
         if (isAstNode(c) && Array.isArray(c.consequent)) {
-          for (const stmt of c.consequent) recordFromVarDecl(stmt);
+          for (const stmt of c.consequent) recordStmtBindings(stmt, false);
         }
       }
     } else if (
@@ -1356,10 +1437,45 @@ function checkDirectModelConstruction(
       scopeNode.type === 'ForInStatement' ||
       scopeNode.type === 'ForOfStatement'
     ) {
-      recordFromVarDecl(scopeNode.init ?? scopeNode.left);
+      recordStmtBindings(scopeNode.init ?? scopeNode.left, false);
     }
 
-    return { direct, namespace };
+    // Hoist `var` declarations within function / static-block / program scopes
+    if (
+      isProgram ||
+      scopeNode.type === 'StaticBlock' ||
+      scopeNode.type === 'FunctionDeclaration' ||
+      scopeNode.type === 'FunctionExpression' ||
+      scopeNode.type === 'ArrowFunctionExpression'
+    ) {
+      const hoistVars = (node: unknown, root: boolean) => {
+        if (!isAstNode(node) || TYPE_ONLY_AST_NODE_TYPES.has(node.type)) return;
+        if (
+          !root &&
+          (node.type === 'FunctionDeclaration' ||
+            node.type === 'FunctionExpression' ||
+            node.type === 'ArrowFunctionExpression' ||
+            node.type === 'ClassDeclaration' ||
+            node.type === 'ClassExpression' ||
+            node.type === 'StaticBlock')
+        ) {
+          return;
+        }
+        if (node.type === 'VariableDeclaration' && node.kind === 'var') {
+          recordStmtBindings(node, isProgram);
+        }
+        for (const val of Object.values(node)) {
+          if (Array.isArray(val)) {
+            for (const child of val) hoistVars(child, false);
+          } else if (isAstNode(val)) {
+            hoistVars(val, false);
+          }
+        }
+      };
+      hoistVars(scopeNode, true);
+    }
+
+    return { direct, namespace, shadowed };
   };
 
   for (const item of scanned) {
@@ -1375,21 +1491,24 @@ function checkDirectModelConstruction(
     }
 
     const scopeStack: ScopeFrame[] = [
-      { direct: moduleDirect, namespace: moduleNamespace },
+      { direct: moduleDirect, namespace: moduleNamespace, shadowed: new Set() },
     ];
 
-    const lookupDirect = (name: string): ImportBinding | undefined => {
-      for (let idx = scopeStack.length - 1; idx >= 0; idx--) {
-        const hit = scopeStack[idx].direct.get(name);
-        if (hit) return hit;
-      }
-      return undefined;
-    };
-
-    const lookupNamespace = (name: string): ImportBinding | undefined => {
-      for (let idx = scopeStack.length - 1; idx >= 0; idx--) {
-        const hit = scopeStack[idx].namespace.get(name);
-        if (hit) return hit;
+    const resolveScopedBinding = (
+      name: string,
+      minIdx = 0,
+    ):
+      | { kind: 'direct'; binding: ImportBinding }
+      | { kind: 'namespace'; binding: ImportBinding }
+      | { kind: 'shadowed' }
+      | undefined => {
+      for (let idx = scopeStack.length - 1; idx >= minIdx; idx--) {
+        const frame = scopeStack[idx];
+        const directHit = frame.direct.get(name);
+        if (directHit) return { kind: 'direct', binding: directHit };
+        const nsHit = frame.namespace.get(name);
+        if (nsHit) return { kind: 'namespace', binding: nsHit };
+        if (frame.shadowed.has(name)) return { kind: 'shadowed' };
       }
       return undefined;
     };
@@ -1398,16 +1517,24 @@ function checkDirectModelConstruction(
       if (chain.length === 1) {
         const localName = chain[0];
         if (NON_MODEL_SUFFIX_RE.test(localName)) return undefined;
-        if (item.declaredClasses.has(localName)) {
+        // Lexical scopes (idx >= 1) shadow file-level declared classes and static imports.
+        const innerHit = resolveScopedBinding(localName, 1);
+        let binding: ImportBinding | undefined;
+        if (innerHit) {
+          if (innerHit.kind !== 'direct') return undefined;
+          binding = innerHit.binding;
+        } else if (item.declaredClasses.has(localName)) {
           if (collectionFiles.get(localName)?.has(item.abs) === true) {
             return undefined;
           }
           return modelFiles.get(localName)?.has(item.abs) === true
             ? localName
             : undefined;
+        } else {
+          const moduleHit = resolveScopedBinding(localName, 0);
+          if (moduleHit?.kind !== 'direct') return undefined;
+          binding = moduleHit.binding;
         }
-        const binding = lookupDirect(localName);
-        if (!binding) return undefined;
         const resolved = resolver.resolveSpecifierSymbol(
           binding.specifier,
           binding.imported,
@@ -1423,8 +1550,11 @@ function checkDirectModelConstruction(
 
       // Namespace / property-access construction: `new ns.Model()` or `new ns.sub.Model()`
       const [rootName, ...props] = chain;
-      const nsBinding = lookupNamespace(rootName);
-      if (!nsBinding || props.length === 0) return undefined;
+      const rootHit = resolveScopedBinding(rootName, 0);
+      if (rootHit?.kind !== 'namespace' || props.length === 0) {
+        return undefined;
+      }
+      const nsBinding = rootHit.binding;
       const finalProp = props[props.length - 1];
       if (NON_MODEL_SUFFIX_RE.test(finalProp)) return undefined;
 
@@ -1472,7 +1602,7 @@ function checkDirectModelConstruction(
       if (!isAstNode(node) || TYPE_ONLY_AST_NODE_TYPES.has(node.type)) return;
       const pushedScope = LEXICAL_SCOPE_TYPES.has(node.type);
       if (pushedScope) {
-        scopeStack.push(collectImmediateDynamicImports(node));
+        scopeStack.push(collectScopeBindings(node));
       }
       try {
         if (node.type === 'NewExpression') {
@@ -2076,6 +2206,7 @@ function checkDecimalMoneyMember(
 
   const typeProp = member.props.find((p) => p.key === 'type');
   const explicitType = typeProp ? stringLiteral(typeProp.value) : undefined;
+  if (explicitType && explicitType !== 'decimal') return;
   const hasDecimalOption = explicitType === 'decimal';
   const hasDecimalInit = isDecimalLiteral(member.tail.initializer);
 
