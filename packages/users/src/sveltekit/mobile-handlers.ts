@@ -262,6 +262,19 @@ function resolveAllowedOriginForRequest(
   return allowedOrigins.includes(candidate) ? candidate : null;
 }
 
+function isLoopbackHttpOrigin(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol.toLowerCase() === 'http:' &&
+      isLoopbackHost(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isDisallowedCrossOriginWrite(
   request: Request,
   allowedOrigins: readonly string[],
@@ -274,7 +287,11 @@ function isDisallowedCrossOriginWrite(
     return false;
   }
   const candidate = parseMobileOrigin(originHeader);
-  return candidate === null || !allowedOrigins.includes(candidate);
+  if (candidate === null) return true;
+  if (isLoopbackHttpOrigin(requestOrigin) && isLoopbackHttpOrigin(candidate)) {
+    return false;
+  }
+  return !allowedOrigins.includes(candidate);
 }
 
 function parseSameOrigin(raw: string): string | null {

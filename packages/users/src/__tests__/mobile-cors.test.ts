@@ -323,4 +323,60 @@ describe('mobile CORS and cross-origin bearer guard (#6569)', () => {
     expect(evilWrite.status).toBe(403);
     expect(evilWrite.headers.get('access-control-allow-origin')).toBeNull();
   });
+
+  it('allows loopback-to-loopback http Origin on mobile auth writes without granting CORS', async () => {
+    const handlers = createMobileAuthHandlers({ db, providers: {} });
+
+    const evilOnLoopback = await handlers.session.DELETE({
+      request: new Request('http://127.0.0.1/api/mobile/session', {
+        method: 'DELETE',
+        headers: {
+          origin: 'https://evil.example',
+          authorization: `Bearer ${token}`,
+        },
+      }),
+      locals: {},
+    });
+    expect(evilOnLoopback.status).toBe(403);
+
+    const malformedLoopback = await handlers.session.DELETE({
+      request: new Request('http://127.0.0.1/api/mobile/session', {
+        method: 'DELETE',
+        headers: {
+          origin: 'http://localhost/evil',
+          authorization: `Bearer ${token}`,
+        },
+      }),
+      locals: {},
+    });
+    expect(malformedLoopback.status).toBe(403);
+
+    const loopbackOnHttps = await handlers.session.DELETE({
+      request: new Request('https://api.example.test/api/mobile/session', {
+        method: 'DELETE',
+        headers: {
+          origin: 'http://localhost',
+          authorization: `Bearer ${token}`,
+        },
+      }),
+      locals: {},
+    });
+    expect(loopbackOnHttps.status).toBe(403);
+
+    const localDelete = await handlers.session.DELETE({
+      request: new Request('http://127.0.0.1/api/mobile/session', {
+        method: 'DELETE',
+        headers: {
+          origin: 'http://localhost',
+          authorization: `Bearer ${token}`,
+        },
+      }),
+      locals: {},
+    });
+    expect(localDelete.status).toBe(200);
+    expect(localDelete.headers.get('access-control-allow-origin')).toBeNull();
+    expect(
+      localDelete.headers.get('access-control-allow-credentials'),
+    ).toBeNull();
+  });
 });
