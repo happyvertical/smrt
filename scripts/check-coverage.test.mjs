@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -262,5 +269,45 @@ test('buildVitestCoverageArgs supplies shipped-source coverage.include while pre
     );
   } finally {
     rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test('CLI --list-checked runs without pnpm on PATH (bare runner Node in coverage-gate-core)', () => {
+  const binDir = mkdtempSync(join(tmpdir(), 'smrt-no-pnpm-bin-'));
+  try {
+    const gitPath = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    symlinkSync(gitPath, join(binDir, 'git'));
+    symlinkSync(process.execPath, join(binDir, 'node'));
+
+    const run = spawnSync(
+      process.execPath,
+      [
+        CHECK_COVERAGE_SCRIPT,
+        '--only',
+        'core',
+        '--packages',
+        'core,cli',
+        '--list-checked',
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: binDir },
+      },
+    );
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.stdout.trim(), 'core');
+
+    const diffRun = spawnSync(
+      process.execPath,
+      [CHECK_COVERAGE_SCRIPT, '--only', 'core', '--list-checked'],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: binDir, BASE_REF: '' },
+      },
+    );
+    assert.equal(diffRun.status, 0, diffRun.stderr);
+    assert.equal(diffRun.stdout.trim(), '');
+  } finally {
+    rmSync(binDir, { recursive: true, force: true });
   }
 });

@@ -453,14 +453,22 @@ export function parseSummaryFlag(value) {
 
 async function main() {
   const checkTiers = process.argv.includes('--check-tiers');
+  const listChecked = process.argv.includes('--list-checked');
   const targetRoot = resolve(flagValue('--root') ?? ROOT);
-  const policyFailures = await checkCoveragePolicy(targetRoot);
-  if (policyFailures.length > 0) {
-    console.error('✗ coverage-gate: workspace coverage policy check failed:');
-    for (const failure of policyFailures) {
-      console.error(`  - ${failure}`);
+
+  // `--list-checked` runs on bare runner Node in `coverage-gate-core` before
+  // `setup-environment` installs `pnpm`, so defer `pnpm list` workspace
+  // discovery to modes where `pnpm` is installed (`--check-tiers` and full
+  // coverage measurement).
+  if (!listChecked) {
+    const policyFailures = await checkCoveragePolicy(targetRoot);
+    if (policyFailures.length > 0) {
+      console.error('✗ coverage-gate: workspace coverage policy check failed:');
+      for (const failure of policyFailures) {
+        console.error(`  - ${failure}`);
+      }
+      process.exit(1);
     }
-    process.exit(1);
   }
 
   if (checkTiers) {
@@ -478,7 +486,6 @@ async function main() {
   const only = csvFlag('--only');
   const exclude = new Set(csvFlag('--exclude') ?? []);
   const summaries = parseSummaryFlag(flagValue('--summary'));
-  const listChecked = process.argv.includes('--list-checked');
   // In CI we have the git diff, so we know WHICH files were touched — that lets
   // us tell a pre-existing shortfall apart from one this PR could have caused.
   // Explicit `--packages` mode has no diff, so it always enforces the floor.
