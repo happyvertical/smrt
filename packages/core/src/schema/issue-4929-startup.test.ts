@@ -188,14 +188,27 @@ describe.each([
     expect(unexpectedRead).not.toHaveBeenCalled();
   });
 
-  it('retries a refused record read rather than caching it as ready', async () => {
+  it('retries a refused catalog probe before admitting the database', async () => {
     await recordSuccessfulMigrate(db, { engineHint: engine });
-    vi.spyOn(db, 'query').mockRejectedValueOnce(
-      new Error('record probe unavailable'),
+    vi.spyOn(db, 'tableExists').mockRejectedValueOnce(
+      new Error('catalog unavailable'),
     );
     await expect(assertDatabaseMigratedForBuild(db)).rejects.toThrow(
       'smrt db:migrate',
     );
+    await expect(assertDatabaseMigratedForBuild(db)).resolves.toBeUndefined();
+  });
+
+  it('retries a refused record read rather than caching it as ready', async () => {
+    await recordSuccessfulMigrate(db, { engineHint: engine });
+    // Distinguish a failed ledger SELECT from a missing migration table.
+    vi.spyOn(db, 'tableExists').mockResolvedValueOnce(true);
+    vi.spyOn(db, 'query').mockRejectedValueOnce(
+      new Error('record probe unavailable'),
+    );
+    await expect(assertDatabaseMigratedForBuild(db)).rejects.toMatchObject({
+      phase: 'ledger-read',
+    });
     await expect(assertDatabaseMigratedForBuild(db)).resolves.toBeUndefined();
   });
 
