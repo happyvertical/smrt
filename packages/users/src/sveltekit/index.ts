@@ -128,11 +128,19 @@ export {
   type DeviceCredentialHandlers,
 } from './device-credential-handlers.js';
 export {
+  applyMobileCorsHeaders,
   type CreateMobileAuthHandlersOptions,
+  type CreateMobileCorsHandleOptions,
   createMobileAuthHandlers,
+  createMobileCorsHandle,
+  createMobileCorsPreflightHandler,
+  DEFAULT_MOBILE_ALLOWED_ORIGINS,
+  isAllowedMobileOrigin,
   type MobileAuthHandlers,
+  type MobileCorsOptions,
   type MobileRequestEvent,
   type MobileRequestHandler,
+  normalizeMobileAllowedOrigins,
   resolveMobileUploadDedupKey,
 } from './mobile-handlers.js';
 export {

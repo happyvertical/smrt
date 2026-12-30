@@ -57,6 +57,20 @@ import {
 // offline outbox #1762, persistence #1764, and live SSE invalidation
 // #1763-client slices).
 export type {
+  BearerAuthPauseReason,
+  BearerFetch,
+  BearerSignedOutEvent,
+  BearerTokenProvider,
+  CreateBearerFetchOptions,
+} from './bearer-fetch.js';
+export {
+  BearerAuthPausedError,
+  bearerErrorToOutboxResult,
+  createBearerFetch,
+  isBearerAuthPausedError,
+  isSignedOutResponse,
+} from './bearer-fetch.js';
+export type {
   MutationSettleOutcome,
   SmrtWebCapability,
   SmrtWebCapabilityContext,

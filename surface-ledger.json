@@ -5267,6 +5267,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-web#./bearer",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-web#."
+    ],
+    "reason": "Bundled Capacitor shells need a bearer-authenticated fetch wrapper with distinct 401/missing-token auth-pause errors for offlineCommandQueue without importing the client-data engine from the root entry."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-web#./intents",
     "grandfathered": true
   },
