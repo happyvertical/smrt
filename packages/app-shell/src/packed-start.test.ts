@@ -761,7 +761,7 @@ it('hands an embedding host the handler and the drain: the host listener stays o
   writeFileSync(
     script,
     `import http from 'node:http';
-const { handler, drain, enableDesktopSupportMenu, configureRemoteMcp, cleanupExpiredRemoteWorkbookSource } = await import('@happyvertical/smrt-app-shell/embed');
+const { handler, drain, enableDesktopSupportMenu, configureRemoteMcp, cleanupExpiredRemoteWorkbookSource, getVerifiedSessionId } = await import('@happyvertical/smrt-app-shell/embed');
 enableDesktopSupportMenu();
 let remoteConfigRefused = false;
 try {
@@ -778,9 +778,18 @@ try {
 } catch (error) {
   remoteCleanupRefused = error.message.includes('only in the cloud profile');
 }
-const server = http.createServer(handler);
+let anonymousSession;
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/host/session-check') {
+    anonymousSession = await getVerifiedSessionId(req);
+    res.writeHead(204).end();
+    return;
+  }
+  return handler(req, res);
+});
 await new Promise((resolve) => server.listen(${port}, '127.0.0.1', resolve));
 const url = 'http://127.0.0.1:${port}/api/_runtime/health';
+await fetch(new URL('/host/session-check', url));
 const served = await fetch(url);
 const body = await served.json();
 const remoteStatus = (await fetch(new URL('/mcp/remote', url), ${JSON.stringify(remoteMcpInitialize)})).status;
@@ -791,7 +800,7 @@ const same = drain() === first;
 const result = await first;
 const listening = server.listening;
 const after = await fetch(url);
-console.log('EMBED ' + JSON.stringify({ status: served.status, body, signalHandlers, same, result, listening, after: after.status, remoteConfigRefused, remoteCleanupRefused, remoteStatus, metadataStatus }));
+console.log('EMBED ' + JSON.stringify({ status: served.status, body, signalHandlers, same, result, listening, after: after.status, remoteConfigRefused, remoteCleanupRefused, remoteStatus, metadataStatus, anonymousSession }));
 server.close();
 server.closeAllConnections();
 `,
@@ -808,6 +817,7 @@ server.closeAllConnections();
   expect(r.status).toBe(200);
   expect(r.body).toMatchObject({ status: 'ready', profile: 'local' });
   expect(r).toMatchObject({
+    anonymousSession: null,
     remoteConfigRefused: true,
     remoteCleanupRefused: true,
     remoteStatus: 404,
@@ -831,7 +841,7 @@ server.closeAllConnections();
 const packedPostgresUrl = process.env.SMRT_TEST_POSTGRES_URL;
 
 it.skipIf(!packedPostgresUrl)(
-  'mounts the configured OAuth resource from the packed cloud embed (#6663)',
+  'mounts the configured OAuth resource and verifies browser sessions from the packed cloud listener (#6663, #6682)',
   async () => {
     const { getDatabase } = await import('@happyvertical/sql');
     const seedUrl = new URL(packedPostgresUrl as string);
@@ -856,7 +866,10 @@ it.skipIf(!packedPostgresUrl)(
       writeFileSync(probe, 'export default () => true;\n');
       const origin = 'https://workspace.example.test';
       const env = shellEnv(0, {
-        ORIGIN: origin,
+        TEST_ORIGIN: origin,
+        TENANT_BASE_DOMAIN: 'workspace.example.test',
+        HOST_HEADER: 'x-forwarded-host',
+        PROTOCOL_HEADER: 'x-forwarded-proto',
         NODE_ENV: 'production',
         SMRT_RUNTIME_PROFILE: 'cloud',
         DATABASE_URL: seedUrl.href,
@@ -878,9 +891,9 @@ it.skipIf(!packedPostgresUrl)(
         script,
         `import http from 'node:http';
 import { getDatabase } from '@happyvertical/sql';
-import { createCimdAuthorizationServer, SmrtOAuthAuthorizationService, SmrtOAuthAuthorizationStorage } from '@happyvertical/smrt-users';
-import { handler, drain, configureRemoteMcp } from '@happyvertical/smrt-app-shell/embed';
-const origin = process.env.ORIGIN;
+import { createCimdAuthorizationServer, SessionService, SmrtOAuthAuthorizationService, SmrtOAuthAuthorizationStorage, TenantService, UserCollection, UserStatus } from '@happyvertical/smrt-users';
+import { handler, drain, configureRemoteMcp, getVerifiedSessionId } from '@happyvertical/smrt-app-shell/embed';
+const origin = process.env.TEST_ORIGIN;
 const issuer = origin + '/oauth';
 const resource = origin + '/mcp/remote';
 const scope = 'app-shell.remote';
@@ -893,16 +906,92 @@ const oauth = createCimdAuthorizationServer({
   signingKey: { ...key, publicJwk: await crypto.subtle.exportKey('jwk', key.publicKey), algorithm: 'ES256', keyId: 'packed-test' },
   clientIdMetadataDocuments: { allowClientOrigin: (value) => value === 'https://client.example.com' },
 });
-const server = http.createServer(handler);
+const users = await UserCollection.create({ db });
+const tenants = await TenantService.create({ db });
+const sessions = await SessionService.create({ db });
+async function fixture(slug) {
+  const user = await users.create({ email: slug + '@example.test', status: UserStatus.ACTIVE });
+  const { tenant, membership } = await tenants.createTenantWithOwnership(user.id, slug, { slug });
+  const session = await sessions.createSession(user.id, tenant.id, { authMethod: 'oidc' });
+  return { user, tenant, membership, session, host: slug + '.workspace.example.test' };
+}
+const a = await fixture('studio');
+const b = await fixture('workshop');
+const handset = await sessions.createSession(a.user.id, a.tenant.id, { authMethod: 'mobile' });
+const callback = '/oauth/browser-session';
+let verified;
+let body;
+const server = http.createServer(async (req, res) => {
+  if (req.url !== callback && req.headers['x-session-probe'] !== 'true') {
+    return handler(req, res);
+  }
+  verified = await getVerifiedSessionId(req);
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  body = Buffer.concat(chunks).toString();
+  res.writeHead(204).end();
+});
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = 'http://127.0.0.1:' + server.address().port;
+const proxy = (host) => ({ 'x-forwarded-host': host, 'x-forwarded-proto': 'https' });
+const issuerHeaders = proxy(new URL(origin).host);
+const sid = (token) => 'sid=' + encodeURIComponent(token);
+async function probe(headers, path = callback) {
+  await fetch(base + path, { method: 'POST', headers, body: 'host-owned body' });
+  return verified;
+}
+const valid = await probe({ ...proxy(a.host), cookie: sid(a.session.token) });
+const readable = body === 'host-owned body';
+const ownB = await probe({ ...proxy(b.host), cookie: sid(b.session.token) });
+const mismatch = await probe({ ...proxy(b.host), host: a.host, cookie: sid(a.session.token) });
+const foreignAlias = await probe({ ...proxy(b.host + '.'), cookie: sid(a.session.token) });
+const health = await fetch(base + '/api/_runtime/health', {
+  headers: { ...proxy(a.host), cookie: sid(a.session.token) },
+});
+const scopedCookie = health.headers.getSetCookie().find((cookie) => cookie.startsWith('smrt_')).split(';')[0];
+const scoped = await probe({ ...proxy(a.host), cookie: scopedCookie + '; ' + sid(b.session.token) });
+const invalidScoped = await probe({ ...proxy(a.host), cookie: scopedCookie.split('=')[0] + '=stale; ' + sid(a.session.token) });
+const missing = await probe(proxy(a.host));
+const malformed = await probe({ ...proxy(a.host), cookie: 'sid=%E0%A4%A' });
+const rowAsCookie = await probe({ ...proxy(a.host), cookie: sid(a.session.sessionId) });
+const bearer = await probe({ ...proxy(a.host), authorization: 'Bearer ' + a.session.token });
+const mobile = await probe({ ...proxy(a.host), cookie: sid(handset.token) });
+const shortLived = await sessions.createSession(a.user.id, a.tenant.id, { authMethod: 'oidc' });
+await db.query("UPDATE sessions SET expires_at = '2000-01-01T00:00:00Z' WHERE id = ?", shortLived.sessionId);
+const expired = await probe({ ...proxy(a.host), cookie: sid(shortLived.token) });
+const unknownHost = await probe({ ...proxy('unknown.workspace.example.test'), cookie: sid(a.session.token) });
+const skipped = await probe({ ...proxy(a.host), cookie: sid(a.session.token), 'x-session-probe': 'true' }, '/mcp/remote');
+await new Promise((resolve, reject) => {
+  const req = http.request(base + callback, {
+    headers: { ...proxy(a.host), 'x-forwarded-host': [a.host, b.host], cookie: sid(a.session.token) },
+  }, (res) => { res.resume(); res.once('end', resolve); });
+  req.once('error', reject);
+  req.end();
+});
+const duplicate = verified;
+await db.query("UPDATE memberships SET status = 'suspended' WHERE id = ?", b.membership.id);
+const inactiveMember = await probe({ ...proxy(b.host), cookie: sid(b.session.token) });
+await db.query("UPDATE tenants SET status = 'suspended' WHERE id = ?", a.tenant.id);
+const inactiveTenant = await probe({ ...issuerHeaders, cookie: sid(a.session.token) });
+await db.query("UPDATE tenants SET status = 'active' WHERE id = ?", a.tenant.id);
+const signedOut = await fetch(base + '/sign-out', {
+  method: 'POST', headers: { ...proxy(a.host), origin: 'https://' + a.host, cookie: sid(a.session.token) },
+});
+const stale = await probe({ ...proxy(a.host), cookie: sid(a.session.token) });
 const metaPath = '/.well-known/oauth-protected-resource/mcp/remote';
-const absent = await fetch(base + metaPath);
+const absent = await fetch(base + metaPath, { headers: issuerHeaders });
 await configureRemoteMcp({ resource, server: oauth, authorization, isEligible: () => true });
-const metadata = await fetch(base + metaPath);
-const challenged = await fetch(base + '/mcp/remote', ${JSON.stringify(remoteMcpInitialize)});
+const metadata = await fetch(base + metaPath, { headers: issuerHeaders });
+const initialize = ${JSON.stringify(remoteMcpInitialize)};
+const challenged = await fetch(base + '/mcp/remote', { ...initialize, headers: { ...initialize.headers, ...issuerHeaders } });
 const discovery = await oauth.handle(new Request(origin + '/.well-known/oauth-authorization-server/oauth'));
 const record = {
+  browser: {
+    exactRow: valid === a.session.sessionId && scoped === a.session.sessionId && ownB === b.session.sessionId,
+    readable, signedOut: signedOut.status,
+    mismatch, foreignAlias, missing, malformed, invalidScoped, rowAsCookie, bearer, mobile, expired, unknownHost, skipped,
+    duplicate, inactiveMember, inactiveTenant, stale,
+  },
   before: absent.status, metadata: metadata.status, resource: await metadata.json(),
   post: challenged.status, challenge: challenged.headers.get('www-authenticate'),
   issuer: discovery.status, cimd: (await discovery.json()).client_id_metadata_document_supported,
@@ -927,6 +1016,26 @@ process.exit(0);
         .find((entry) => entry.startsWith('REMOTE EMBED '));
       expect(line, result.stdout).toBeDefined();
       expect(JSON.parse(line?.slice('REMOTE EMBED '.length) ?? '{}')).toEqual({
+        browser: {
+          exactRow: true,
+          readable: true,
+          signedOut: 204,
+          mismatch: null,
+          foreignAlias: null,
+          missing: null,
+          malformed: null,
+          invalidScoped: null,
+          rowAsCookie: null,
+          bearer: null,
+          mobile: null,
+          expired: null,
+          unknownHost: null,
+          skipped: null,
+          duplicate: null,
+          inactiveMember: null,
+          inactiveTenant: null,
+          stale: null,
+        },
         before: 404,
         metadata: 200,
         resource: {

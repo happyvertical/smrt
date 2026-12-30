@@ -33,6 +33,11 @@ export declare const handler: (
   next?: (error?: unknown) => void,
 ) => unknown;
 
+/** Resolve the browser's live session row ID for a trusted in-process host. */
+export declare function getVerifiedSessionId(
+  req: IncomingMessage,
+): Promise<string | null>;
+
 /**
  * Stop taking new work and close the shell: end event streams, wait for
  * running imports, close every open app. Does not close a listener, install a

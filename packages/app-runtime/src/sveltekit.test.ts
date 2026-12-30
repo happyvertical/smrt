@@ -3091,6 +3091,47 @@ describe('desktop owner link auto sign-in', () => {
 });
 
 describe('app-scoped session cookies', () => {
+  it('gives a trusted listener the same browser session row as the runtime handle', async () => {
+    const { runtime } = await localRuntime('browser-session-listener', {
+      session: { skipPaths: ['/mcp/remote'] },
+    });
+    await runtime.init();
+    const claim = testEvent(SETUP_URL, {
+      form: {
+        token: await bootstrapToken(runtime),
+        name: 'Owner',
+        email: 'owner@example.com',
+      },
+    });
+    await runAction(createOwnerSetupPage(runtime), claim);
+    const { name, value } = claim.setCookies[0];
+    const browser = testEvent('http://127.0.0.1:4960/oauth/authorize', {
+      cookies: { [name]: value },
+    });
+    const shell = await runHandle(runtime.handle, browser);
+    expect(shell.locals.sessionId).toEqual(expect.any(String));
+    expect(
+      await runtime.getVerifiedSessionId(browser, browser.cookies.get),
+    ).toBe(shell.locals.sessionId);
+    const skipped = testEvent('http://127.0.0.1:4960/mcp/remote', {
+      cookies: { [name]: value },
+    });
+    expect(
+      await runtime.getVerifiedSessionId(skipped, skipped.cookies.get),
+    ).toBeNull();
+
+    const storage = vi
+      .spyOn(SessionService.prototype, 'loadSessionContextByToken')
+      .mockRejectedValueOnce(new Error('session store unavailable'));
+    try {
+      expect(
+        await runtime.getVerifiedSessionId(browser, browser.cookies.get),
+      ).toBeNull();
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
   it('refuses bearer-only password sessions in both cookie slots and still migrates browser cookies', async () => {
     const { runtime } = await localRuntime('cookie-bearer-only', {
       session: { refuseCookieSessions: true },

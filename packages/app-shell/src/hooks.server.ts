@@ -119,6 +119,7 @@ export const init = async () => {
       // Desktop only: starts phone access again if the owner left it on (#6447).
       servePhones,
       {
+        getVerifiedSessionId: runtime.getVerifiedSessionId,
         // The embedding host opts in after the cloud shell has initialized.
         async configureRemoteMcp(options) {
           const { configureRemoteMcp } = await import(

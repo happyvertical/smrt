@@ -14,9 +14,73 @@ export interface OAuthHandlerEvent {
 export interface OAuthHandlerOptions<Event extends OAuthHandlerEvent> {
   server: OAuthAuthorizationServer;
   authorization: SmrtOAuthAuthorizationService;
+  /** Return validated explicit refusals to the OAuth client. Defaults to a local 403. */
+  redirectOnExplicitDenial?: boolean;
   /** The session's row id (`locals.sessionId`), not the cookie value. */
   getSessionId(event: Event): string | null | Promise<string | null>;
 }
+const authorizationParameters = [
+  'client_id',
+  'redirect_uri',
+  'response_type',
+  'response_mode',
+  'scope',
+  'code_challenge',
+  'code_challenge_method',
+  'resource',
+  'state',
+];
+const authorizationResponseParameters = [
+  'code',
+  'state',
+  'iss',
+  'error',
+  'error_description',
+  'error_uri',
+];
+
+async function explicitDenial(
+  server: OAuthAuthorizationServer,
+  params: URLSearchParams,
+): Promise<Response> {
+  // The SDK parser reads the first value. Only a single query response is safe.
+  const responseMode = params.get('response_mode');
+  if (
+    authorizationParameters.some((key) => params.getAll(key).length > 1) ||
+    (responseMode !== null && responseMode !== 'query')
+  ) {
+    throw new OAuthServerError(
+      'invalid_request',
+      'Invalid authorization parameters.',
+    );
+  }
+  const parsed = await server.parseAuthorizationRequest(params);
+  const callback = URL.parse(parsed.redirectUri);
+  if (
+    !callback ||
+    callback.href.includes('#') ||
+    callback.username ||
+    callback.password ||
+    authorizationResponseParameters.some((key) =>
+      callback.searchParams.has(key),
+    )
+  ) {
+    throw new OAuthServerError('invalid_request', 'Invalid redirect_uri.');
+  }
+  const response = new URLSearchParams({ error: 'access_denied' });
+  if (parsed.state !== undefined) response.set('state', parsed.state);
+  response.set('iss', server.discovery().issuer);
+  // Append without re-encoding the client's registered query string.
+  callback.search += `${callback.search ? '&' : '?'}${response}`;
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: callback.href,
+      'cache-control': 'private, no-store',
+    },
+  });
+}
+
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -76,7 +140,7 @@ export function createOAuthHandlers<Event extends OAuthHandlerEvent>(
             : { requestedScopes: requested }),
         });
       }),
-    /** A successful POST requires same-origin explicit approval and a fresh session. */
+    /** Same-origin consent POST for approval or an opt-in explicit denial. */
     consent: (event: Event) =>
       guarded(async () => {
         if (event.request.method !== 'POST')
@@ -84,7 +148,19 @@ export function createOAuthHandlers<Event extends OAuthHandlerEvent>(
         sameOrigin(event);
         const id = await session(event);
         const form = await event.request.formData();
-        if (form.get('decision') !== 'approve')
+        const decision = form.get('decision');
+        const ambiguous =
+          options.redirectOnExplicitDenial &&
+          form.getAll('decision').length !== 1;
+        if (
+          !ambiguous &&
+          decision === 'deny' &&
+          options.redirectOnExplicitDenial
+        ) {
+          await options.authorization.listGrants(id); // Prove the session is still live.
+          return explicitDenial(options.server, event.url.searchParams);
+        }
+        if (ambiguous || decision !== 'approve')
           throw new OAuthServerError(
             'access_denied',
             'Authorization denied.',

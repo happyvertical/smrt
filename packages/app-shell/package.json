@@ -125,6 +125,7 @@
     "@happyvertical/smrt-workflows": "workspace:*",
     "@happyvertical/smrt-jobs": "workspace:*",
     "ajv": "8.20.0",
+    "cookie": "2.0.2",
     "libsql": "0.5.29"
   },
   "peerDependencies": {
