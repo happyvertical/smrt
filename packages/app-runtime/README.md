@@ -1336,6 +1336,15 @@ never create key material.
   store where available. The password key and secrets master key are separate.
   Ordinary restarts load the item for that installation. A key-store failure
   before seed publication leaves first setup retryable.
+- **CLI-first setup.** For a host using `localPasswordPolicy` and a CLI
+  setup step before its first web start, set the application's package scripts
+  to `"app:setup": "smrt app setup --local-password-policy"` and, when it
+  offers an install script, `"app:install": "smrt app install --local-password-policy"`.
+  Families still run the application's ordinary setup or install command.
+  The flag tells the CLI to establish the same custody while creating the
+  installation. Custom password rules still come from the server option.
+  A desktop wrapper starting a fresh web runtime directly needs only the
+  server option.
 - **Existing installations.** Enable this mode for newly established
   installations. Existing credentials do not record whether an operator pepper
   was used, so startup cannot infer that it is safe to enroll them. Keep their
