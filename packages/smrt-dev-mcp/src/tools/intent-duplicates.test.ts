@@ -512,6 +512,55 @@ describe('table-driven behaviour', () => {
     expect(codes).not.toContain('hand-rolled-relationships-and-trees');
     expect(codes).not.toContain('hand-rolled-tabular-import-export');
   });
+
+  it('flags manual tenantId comparisons even when smrt-core is imported, while @tenantId decorator suppresses it (#6630)', async () => {
+    const rows = parseIntentIndex(
+      await (await import('node:fs/promises')).readFile(monorepoIndex, 'utf-8'),
+    );
+    const manualFindings = detectHandRolled(rows, [
+      {
+        name: '@acme/manual-tenant',
+        relativePath: '.',
+        installed: new Set(['@happyvertical/smrt-core']),
+        files: [
+          {
+            relativePath: 'src/guard.ts',
+            content:
+              "import { SmrtObject } from '@happyvertical/smrt-core';\nexport function check(row: { tenantId: string }, tenantId: string) {\n  if (row.tenantId !== tenantId) throw new Error('forbidden');\n  return SmrtObject;\n}\n",
+            imports: ['@happyvertical/smrt-core'],
+          },
+        ],
+      },
+    ]);
+    expect(manualFindings.map((f) => f.code)).toContain(
+      'hand-rolled-tenant-scoping',
+    );
+
+    const decoratedFindings = detectHandRolled(rows, [
+      {
+        name: '@acme/decorated-tenant',
+        relativePath: '.',
+        installed: new Set([
+          '@happyvertical/smrt-core',
+          '@happyvertical/smrt-tenancy',
+        ]),
+        files: [
+          {
+            relativePath: 'src/Model.ts',
+            content:
+              "import { SmrtObject } from '@happyvertical/smrt-core';\nimport { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';\n@TenantScoped()\nexport class Scoped extends SmrtObject {\n  @tenantId\n  tenantId = '';\n}\n",
+            imports: [
+              '@happyvertical/smrt-core',
+              '@happyvertical/smrt-tenancy',
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(decoratedFindings.map((f) => f.code)).not.toContain(
+      'hand-rolled-tenant-scoping',
+    );
+  });
 });
 
 it('flags tabular dependencies and reports the catalog-backed XLSX alternative', async () => {

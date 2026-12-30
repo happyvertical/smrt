@@ -315,45 +315,146 @@ export const devKnowledgeCommands: Record<string, CLICommand> = {
       },
     },
     handler: async (args: string[], options: KnowledgeFindOptions) => {
-      const query = args.join(' ').trim();
-      if (!query) {
-        console.error(
-          'Usage: smrt knowledge:find <query> [--json] [--kind intent,model,...] [--limit N]',
-        );
-        process.exit(1);
+      const code = await executeKnowledgeFind(args, options);
+      if (code !== 0) {
+        process.exit(code);
       }
-      let kinds: CapabilityEntityKind[] | undefined;
-      if (options.kind) {
-        const valid = new Set<string>(CAPABILITY_ENTITY_KINDS);
-        const requested = options.kind
-          .split(',')
-          .map((item) => item.trim())
-          .filter(Boolean);
-        const invalid = requested.filter((item) => !valid.has(item));
-        if (invalid.length > 0) {
-          console.error(
-            `Unknown --kind value(s): ${invalid.join(', ')}. Expected: ${CAPABILITY_ENTITY_KINDS.join(', ')}`,
-          );
-          process.exit(1);
-        }
-        kinds = requested as CapabilityEntityKind[];
-      }
-      const result = await findCapability({
-        query,
-        kinds,
-        package: options.package,
-        installedOnly: Boolean(options['installed-only']),
-        limit: options.limit,
-      });
-      const format = options.json ? 'json' : (options.format ?? 'markdown');
-      if (format === 'json') {
-        console.log(JSON.stringify(result, null, 2));
-        return;
-      }
-      console.log(renderFindCapabilityMarkdown(result));
     },
   },
 };
+
+async function executeKnowledgeFind(
+  args: string[],
+  options: KnowledgeFindOptions,
+): Promise<number> {
+  const query = args.join(' ').trim();
+  if (!query) {
+    console.error(
+      'Usage: smrt knowledge:find <query> [--json] [--kind intent,model,...] [--limit N]',
+    );
+    return 1;
+  }
+  let kinds: CapabilityEntityKind[] | undefined;
+  if (options.kind) {
+    const valid = new Set<string>(CAPABILITY_ENTITY_KINDS);
+    const requested = options.kind
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const invalid = requested.filter((item) => !valid.has(item));
+    if (invalid.length > 0) {
+      console.error(
+        `Unknown --kind value(s): ${invalid.join(', ')}. Expected: ${CAPABILITY_ENTITY_KINDS.join(', ')}`,
+      );
+      return 1;
+    }
+    kinds = requested as CapabilityEntityKind[];
+  }
+  const result = await findCapability({
+    query,
+    kinds,
+    package: options.package,
+    installedOnly: Boolean(options['installed-only']),
+    limit: options.limit,
+  });
+  const format = options.json ? 'json' : (options.format ?? 'markdown');
+  if (format === 'json') {
+    console.log(JSON.stringify(result, null, 2));
+    return 0;
+  }
+  console.log(renderFindCapabilityMarkdown(result));
+  return 0;
+}
+
+/**
+ * Direct read-only CLI entry for `smrt knowledge:find` / `smrt dev:knowledge-find`.
+ * Dispatched before `.env`, `smrt.config.*`, or `.smrt/register.js` loading so a
+ * capability search never executes project code (#6630).
+ */
+export async function runKnowledgeFindCommand(
+  rawArgs: readonly string[],
+): Promise<number> {
+  const positional: string[] = [];
+  const options: KnowledgeFindOptions = {};
+
+  for (let i = 0; i < rawArgs.length; i += 1) {
+    const token = rawArgs[i];
+    if (token === '--') {
+      positional.push(...rawArgs.slice(i + 1));
+      break;
+    }
+    if (token === '--help' || token === '-h') {
+      console.log(
+        [
+          'Usage: smrt knowledge:find <query> [options]',
+          '',
+          'Search smrt packages, @smrt() models, services, recipes, UI slots, CLI commands, MCP tools, and intents.',
+          '',
+          'Options:',
+          '  --json                 Output JSON (alias for --format json)',
+          '  -f, --format <format>  Output format: markdown or json (default: markdown)',
+          `  --kind <kinds>         Comma-separated entity kinds (${CAPABILITY_ENTITY_KINDS.join(', ')})`,
+          '  --package <pkg>        Filter by package name or substring',
+          '  --installed-only       Omit uninstalled upstream packages',
+          '  --limit <N>            Maximum ranked matches to return (1-100, default: 15)',
+        ].join('\n'),
+      );
+      return 0;
+    }
+    if (token === '--json') {
+      options.json = true;
+      continue;
+    }
+    if (token === '--installed-only') {
+      options['installed-only'] = true;
+      continue;
+    }
+    if (token === '--format' || token === '-f') {
+      options.format = rawArgs[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token.startsWith('--format=')) {
+      options.format = token.slice('--format='.length);
+      continue;
+    }
+    if (token === '--kind') {
+      options.kind = rawArgs[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token.startsWith('--kind=')) {
+      options.kind = token.slice('--kind='.length);
+      continue;
+    }
+    if (token === '--package') {
+      options.package = rawArgs[i + 1];
+      i += 1;
+      continue;
+    }
+    if (token.startsWith('--package=')) {
+      options.package = token.slice('--package='.length);
+      continue;
+    }
+    if (token === '--limit') {
+      const parsed = Number(rawArgs[i + 1]);
+      if (Number.isFinite(parsed)) options.limit = parsed;
+      i += 1;
+      continue;
+    }
+    if (token.startsWith('--limit=')) {
+      const parsed = Number(token.slice('--limit='.length));
+      if (Number.isFinite(parsed)) options.limit = parsed;
+      continue;
+    }
+    if (token === '--timing') {
+      continue;
+    }
+    positional.push(token);
+  }
+
+  return executeKnowledgeFind(positional, options);
+}
 
 function contextOptions(
   defaultFormat: 'markdown' | 'json',

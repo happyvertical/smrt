@@ -195,4 +195,180 @@ describe('findCapability in an isolated downstream consumer project', () => {
       await Promise.all([client.close(), server.close()]);
     }
   });
+
+  it('handles Object.prototype keys like "constructor" without throwing', async () => {
+    const result = await findCapability({
+      query: 'constructor',
+      rootDir: consumerDir,
+    });
+    expect(Array.isArray(result.matches)).toBe(true);
+  });
+
+  it('discovers @happyvertical/smrter and registered CLI commands like users:grant-installation-owner', async () => {
+    const smrterResult = await findCapability({
+      query: 'smrter',
+      rootDir: consumerDir,
+      kinds: ['package'],
+    });
+    expect(
+      smrterResult.matches.some(
+        (m) => m.packageName === '@happyvertical/smrter',
+      ),
+    ).toBe(true);
+
+    const cliCmdResult = await findCapability({
+      query: 'users:grant-installation-owner',
+      rootDir: consumerDir,
+      kinds: ['cli-command'],
+    });
+    expect(
+      cliCmdResult.matches.some((m) =>
+        m.name.includes('users:grant-installation-owner'),
+      ),
+    ).toBe(true);
+  });
+
+  it('never misclassifies domain models like Sku as services owned by another package', async () => {
+    const svcResult = await findCapability({
+      query: 'Sku',
+      rootDir: consumerDir,
+      kinds: ['service'],
+    });
+    expect(svcResult.matches.some((m) => m.name === 'Sku')).toBe(false);
+
+    const modelResult = await findCapability({
+      query: 'Sku',
+      rootDir: consumerDir,
+      kinds: ['model'],
+    });
+    expect(
+      modelResult.matches.some(
+        (m) =>
+          m.name === 'Sku' && m.packageName === '@happyvertical/smrt-products',
+      ),
+    ).toBe(true);
+  });
+
+  it('indexes single-package root-owned models and keeps newer release-only models marked available with their release version', async () => {
+    const appDir = mkdtempSync(join(tmpdir(), 'smrt-single-app-'));
+    try {
+      writeFileSync(
+        join(appDir, 'package.json'),
+        JSON.stringify({
+          name: '@acme/single-app',
+          version: '0.1.0',
+          dependencies: {
+            '@happyvertical/smrt-commerce': '0.77.9',
+          },
+        }),
+      );
+      mkdirSync(join(appDir, '.smrt'), { recursive: true });
+      writeFileSync(
+        join(appDir, '.smrt', 'smrt-knowledge.json'),
+        JSON.stringify({
+          schemaVersion: 1,
+          packageName: '@acme/single-app',
+          packageVersion: '0.1.0',
+          sensitiveFieldsExcluded: true,
+          prompts: [],
+          recipes: [],
+          relationships: { dependsOn: [], dependedOnBy: [], edges: [] },
+          sourceHashes: {},
+          objects: [
+            {
+              name: 'BakeryBatchTicket',
+              qualifiedName: '@acme/single-app:BakeryBatchTicket',
+              description: 'Custom downstream bakery batch model.',
+              fields: [],
+              relationships: [],
+              methods: [],
+              surfaces: [],
+            },
+          ],
+          surfaces: [],
+        }),
+      );
+
+      // Simulate an older installed @happyvertical/smrt-commerce@0.77.9 that
+      // predates ProcurementRfqRecord.
+      const oldCommerceDir = join(
+        appDir,
+        'node_modules',
+        '@happyvertical',
+        'smrt-commerce',
+      );
+      mkdirSync(join(oldCommerceDir, 'dist'), { recursive: true });
+      writeFileSync(
+        join(oldCommerceDir, 'package.json'),
+        JSON.stringify({
+          name: '@happyvertical/smrt-commerce',
+          version: '0.77.9',
+          description: 'Older commerce install',
+        }),
+      );
+      writeFileSync(
+        join(oldCommerceDir, 'dist', 'smrt-knowledge.json'),
+        JSON.stringify({
+          schemaVersion: 1,
+          packageName: '@happyvertical/smrt-commerce',
+          packageVersion: '0.77.9',
+          sensitiveFieldsExcluded: true,
+          prompts: [],
+          recipes: [],
+          relationships: { dependsOn: [], dependedOnBy: [], edges: [] },
+          sourceHashes: {},
+          objects: [
+            {
+              name: 'Invoice',
+              qualifiedName: '@happyvertical/smrt-commerce:Invoice',
+              description: 'Installed 0.77.9 Invoice model.',
+              fields: [],
+              relationships: [],
+              methods: [],
+              surfaces: [],
+            },
+          ],
+          surfaces: [],
+        }),
+      );
+
+      const rootModelSearch = await findCapability({
+        query: 'BakeryBatchTicket',
+        rootDir: appDir,
+        kinds: ['model'],
+      });
+      expect(rootModelSearch.matches[0]).toMatchObject({
+        name: 'BakeryBatchTicket',
+        packageName: '@acme/single-app',
+        installStatus: 'workspace',
+      });
+
+      const releaseOnlyModel = await findCapability({
+        query: 'ProcurementRfqRecord',
+        rootDir: appDir,
+        kinds: ['model'],
+      });
+      const rfqMatch = releaseOnlyModel.matches.find(
+        (m) => m.name === 'ProcurementRfqRecord',
+      );
+      expect(rfqMatch).toBeDefined();
+      expect(rfqMatch?.installStatus).toBe('available');
+      expect(rfqMatch?.version).not.toBe('0.77.9');
+      expect(rfqMatch?.installHint).toMatch(
+        /^pnpm up @happyvertical\/smrt-commerce@\^/,
+      );
+
+      const installedOnlyRfq = await findCapability({
+        query: 'ProcurementRfqRecord',
+        rootDir: appDir,
+        kinds: ['model'],
+        installedOnly: true,
+      });
+      expect(
+        installedOnlyRfq.matches.some((m) => m.name === 'ProcurementRfqRecord'),
+      ).toBe(false);
+    } finally {
+      rmSync(appDir, { recursive: true, force: true });
+    }
+  });
 });

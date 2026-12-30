@@ -410,6 +410,10 @@ test('enforces missing, malformed, and expired stale_after review dates on hand-
     '---\ntype: Capability\nstale_after: next-quarter\n---\nbody\n',
   );
   writeFileSync(
+    join(bundleDir, 'intents/impossible-calendar.md'),
+    '---\ntype: Capability\nstale_after: 2027-02-30T00:00:00Z\n---\nbody\n',
+  );
+  writeFileSync(
     join(bundleDir, 'intents/expired-stale.md'),
     '---\ntype: Capability\nstale_after: 2026-10-01T00:00:00Z\n---\nbody\n',
   );
@@ -423,25 +427,45 @@ test('enforces missing, malformed, and expired stale_after review dates on hand-
     .sort();
   assert.deepEqual(issues, [
     'okf-stale-after-expired docs/knowledge/intents/expired-stale.md',
+    'okf-stale-after-invalid docs/knowledge/intents/impossible-calendar.md',
     'okf-stale-after-invalid docs/knowledge/intents/invalid-stale.md',
     'okf-stale-after-missing docs/knowledge/intents/missing-stale.md',
   ]);
 });
 
-test('checkContextMapCompleteness detects workspace packages missing from CONTEXT-MAP.md (#6629)', (t) => {
+test('checkContextMapCompleteness requires CONTEXT-MAP.md in the SMRT monorepo and checks full workspace Packages column (#6629)', (t) => {
   const { root, jobs, core } = setup(t);
   const models = buildComponentModels(indexOf(jobs, core));
   assert.deepEqual(checkContextMapCompleteness(models, root), []);
 
-  writeFileSync(join(root, 'CONTEXT-MAP.md'), '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core` |\n');
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: '@happyvertical/smrt', private: true }),
+  );
+  const missingFile = checkContextMapCompleteness(models, root);
+  assert.equal(missingFile.length, 1);
+  assert.equal(missingFile[0].code, 'context-map-missing');
+
+  mkdirSync(join(root, 'packages', 'tool-only'), { recursive: true });
+  writeFileSync(
+    join(root, 'packages', 'tool-only', 'package.json'),
+    JSON.stringify({ name: '@happyvertical/smrt-tool-only', version: '0.81.0' }),
+  );
+
+  // Prose-only mention outside the Packages table column does not satisfy the gate.
+  writeFileSync(
+    join(root, 'CONTEXT-MAP.md'),
+    '# Map\n\nMentioning `jobs` and `tool-only` in prose is not enough.\n\n| Area | Packages |\n|---|---|\n| Core | `core` |\n',
+  );
   const missing = checkContextMapCompleteness(models, root);
   assert.equal(missing.length, 1);
   assert.equal(missing[0].code, 'context-map-package-missing');
   assert.match(missing[0].message, /@happyvertical\/smrt-jobs/);
+  assert.match(missing[0].message, /@happyvertical\/smrt-tool-only/);
 
   writeFileSync(
     join(root, 'CONTEXT-MAP.md'),
-    '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core`, `jobs` |\n',
+    '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core`, `jobs`, `tool-only` |\n',
   );
   assert.deepEqual(checkContextMapCompleteness(models, root), []);
 });

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { TOOLS } from '../tool-catalog.js';
 import {
@@ -95,6 +95,43 @@ interface ShippedCatalogEntry {
   entrypoint?: string;
 }
 
+interface ShippedUiSlotEntry {
+  id?: string;
+  slotId?: string;
+  label?: string;
+  title?: string;
+  packageName?: string;
+  version?: string;
+  summary?: string;
+  entrypoint?: string;
+  category?: string;
+  propsInterface?: string;
+}
+
+interface ShippedServiceEntry {
+  id?: string;
+  symbol?: string;
+  packageName?: string;
+  version?: string;
+  subpath?: string;
+  importPath?: string;
+  entrypoint?: string;
+  summary?: string;
+}
+
+interface ShippedCliCommandEntry {
+  command?: string;
+  name?: string;
+  aliases?: string[];
+  summary?: string;
+}
+
+interface ShippedCapabilitiesPayload {
+  uiSlots: ShippedUiSlotEntry[];
+  services: ShippedServiceEntry[];
+  cliCommands: ShippedCliCommandEntry[];
+}
+
 const DEFAULT_LIMIT = 15;
 const MAX_LIMIT = 100;
 
@@ -126,33 +163,28 @@ const STOP_WORDS = new Set([
 ]);
 
 /** Domain synonym expansion so natural-language planning queries hit framework terms. */
-const QUERY_SYNONYMS: Record<string, readonly string[]> = {
-  nightly: ['scheduled', 'schedule', 'cron', 'recurring'],
-  daily: ['scheduled', 'schedule', 'cron', 'recurring'],
-  hourly: ['scheduled', 'schedule', 'cron', 'recurring'],
-  cron: ['scheduled', 'schedule', 'recurring', 'agentschedule'],
-  queue: ['background', 'job', 'jobs', 'worker', 'taskrunner'],
-  retry: ['background', 'job', 'jobs', 'retries'],
-  signature: ['hmac', 'webhook', 'signing', 'security', 'signed'],
-  hmac: ['signature', 'webhook', 'signing', 'security'],
-  override: ['policy', 'policies', 'subclass', 'replaceparent', 'override'],
-  money: [
-    'minor',
-    'currency',
-    'cents',
-    'integer',
-    'price',
-    'amount',
-    'invoice',
+const QUERY_SYNONYMS = new Map<string, readonly string[]>([
+  ['nightly', ['scheduled', 'schedule', 'cron', 'recurring']],
+  ['daily', ['scheduled', 'schedule', 'cron', 'recurring']],
+  ['hourly', ['scheduled', 'schedule', 'cron', 'recurring']],
+  ['cron', ['scheduled', 'schedule', 'recurring', 'agentschedule']],
+  ['queue', ['background', 'job', 'jobs', 'worker', 'taskrunner']],
+  ['retry', ['background', 'job', 'jobs', 'retries']],
+  ['signature', ['hmac', 'webhook', 'signing', 'security', 'signed']],
+  ['hmac', ['signature', 'webhook', 'signing', 'security']],
+  ['override', ['policy', 'policies', 'subclass', 'replaceparent', 'override']],
+  [
+    'money',
+    ['minor', 'currency', 'cents', 'integer', 'price', 'amount', 'invoice'],
   ],
-  cents: ['money', 'minor', 'currency', 'integer'],
-  billing: ['invoice', 'invoicing', 'commerce', 'subscription', 'payment'],
-  appointment: ['booking', 'bookings', 'reservation', 'calendar'],
-  ticket: ['support', 'case', 'cases'],
-  accounting: ['ledger', 'ledgers', 'journal', 'bookkeeping'],
-  stock: ['inventory', 'sku', 'movement', 'warehouse'],
-  test: ['vitest', 'testing', 'minimal', 'smrtvitestplugin'],
-};
+  ['cents', ['money', 'minor', 'currency', 'integer']],
+  ['billing', ['invoice', 'invoicing', 'commerce', 'subscription', 'payment']],
+  ['appointment', ['booking', 'bookings', 'reservation', 'calendar']],
+  ['ticket', ['support', 'case', 'cases']],
+  ['accounting', ['ledger', 'ledgers', 'journal', 'bookkeeping']],
+  ['stock', ['inventory', 'sku', 'movement', 'warehouse']],
+  ['test', ['vitest', 'testing', 'minimal', 'smrtvitestplugin']],
+]);
 
 const BUILTIN_CLI_COMMANDS: ReadonlyArray<{
   command: string;
@@ -166,10 +198,10 @@ const BUILTIN_CLI_COMMANDS: ReadonlyArray<{
     keywords: 'install mount add package dependency consumer.packages',
   },
   {
-    command: 'smrt remove <package>',
+    command: 'smrt remove <package> [--plan|--apply]',
     summary:
-      'Unwire an @happyvertical/smrt-* package and prune stale manifest entries.',
-    keywords: 'uninstall remove package dependency prune manifest',
+      'Plan or apply (--apply) unwiring an @happyvertical/smrt-* package and pruning stale manifest entries.',
+    keywords: 'uninstall remove package dependency prune manifest apply',
   },
   {
     command: 'smrt doctor [--db|--ai|--packages]',
@@ -302,6 +334,40 @@ function installMeta(
   };
 }
 
+/**
+ * Release-catalog candidates that were not already discovered in the locally
+ * installed copy of `packageName` do not exist in the local version (for
+ * example, a 0.81.x model absent from a locally installed 0.77.x package).
+ * Keep their release version and `'available'` status so `--installed-only`
+ * and version reporting never misreport uninstalled release capabilities.
+ */
+function releaseCandidateMeta(
+  packageName: string,
+  localPackages: ReadonlyMap<string, KnowledgePackage>,
+  releaseVersion?: string,
+): {
+  installStatus: CapabilityInstallStatus;
+  installHint: string;
+  version?: string;
+} {
+  const local = localPackages.get(packageName);
+  const isSmrt =
+    packageName.startsWith('@happyvertical/smrt-') ||
+    packageName === '@happyvertical/smrter';
+  const installHint = local
+    ? releaseVersion
+      ? `pnpm up ${packageName}@^${releaseVersion}`
+      : `pnpm up ${packageName}`
+    : isSmrt
+      ? `smrt add ${packageName}`
+      : `pnpm add ${packageName}`;
+  return {
+    installStatus: 'available',
+    installHint,
+    ...(releaseVersion ? { version: releaseVersion } : {}),
+  };
+}
+
 function componentConceptPage(packageName: string): string | undefined {
   if (
     !packageName.startsWith('@happyvertical/smrt-') &&
@@ -377,25 +443,119 @@ function extractPackageUiSlots(
   return slots;
 }
 
-/** Extract exported service/helper/plugin symbols from package docs and index declarations. */
+function resolvePackageExportDeclaration(
+  pkgDir: string,
+  target: unknown,
+): string | undefined {
+  let targetStr = '';
+  if (typeof target === 'string') {
+    targetStr = target;
+  } else if (Array.isArray(target)) {
+    for (const item of target) {
+      const resolved = resolvePackageExportDeclaration(pkgDir, item);
+      if (resolved) return resolved;
+    }
+    return undefined;
+  } else if (target && typeof target === 'object') {
+    const map = target as Record<string, unknown>;
+    for (const key of ['types', 'import', 'default', 'node', 'browser']) {
+      if (map[key]) {
+        const resolved = resolvePackageExportDeclaration(pkgDir, map[key]);
+        if (resolved) return resolved;
+      }
+    }
+    return undefined;
+  }
+  if (!targetStr || targetStr.includes('*')) return undefined;
+  const rel = targetStr.replace(/^\.\//, '');
+  const stripped = rel
+    .replace(/^dist\/lib\//, '')
+    .replace(/^dist\//, '')
+    .replace(/\.(d\.mts|d\.cts|d\.ts|mjs|cjs|js)$/, '');
+  const candidates = [
+    join(pkgDir, rel),
+    join(pkgDir, 'dist', `${stripped}.d.ts`),
+    join(pkgDir, 'dist', 'lib', `${stripped}.d.ts`),
+    join(pkgDir, 'src', `${stripped}.ts`),
+    join(pkgDir, 'src', stripped, 'index.ts'),
+    join(pkgDir, `${stripped}.ts`),
+  ];
+  return candidates.find(
+    (file) => existsSync(file) && /\.(d\.ts|ts|mts|js|mjs)$/.test(file),
+  );
+}
+
+/**
+ * Extract verified exported service/helper/plugin symbols across all exported
+ * subpaths of `pkg`, excluding `@smrt()` model and collection class names so
+ * domain models are never misclassified as services.
+ */
 function extractPackageServiceSymbols(pkg: KnowledgePackage): Array<{
+  id: string;
   symbol: string;
   entrypoint: string;
   summary: string;
 }> {
   const found = new Map<
     string,
-    { symbol: string; entrypoint: string; summary: string }
+    { id: string; symbol: string; entrypoint: string; summary: string }
   >();
+  const excludedSymbols = new Set<string>();
+  for (const obj of pkg.objects) {
+    excludedSymbols.add(obj.className);
+    if (obj.collection) excludedSymbols.add(obj.collection);
+  }
   const serviceNamePattern =
-    /\b([A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate)|(?:create|register|resolve|open|mount|define|with|smrt)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window)?)\b/g;
+    /\b([A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate|Engine)|(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve|enable)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window|Host|Routes|Handler|Handlers|Tools|Turn)?)\b/g;
 
-  const indexCandidates = [
-    join(pkg.directory, 'dist', 'index.d.ts'),
-    join(pkg.directory, 'src', 'index.ts'),
-  ];
-  const exportFile = indexCandidates.find((file) => existsSync(file));
-  if (exportFile) {
+  let rawExports: unknown = { '.': './dist/index.d.ts' };
+  try {
+    const pkgJson = JSON.parse(
+      readFileSync(join(pkg.directory, 'package.json'), 'utf8'),
+    ) as { exports?: unknown };
+    if (pkgJson.exports !== undefined) {
+      rawExports = pkgJson.exports;
+    }
+  } catch {
+    // Fall back to root entry candidates.
+  }
+
+  const subpaths: Array<[string, unknown]> =
+    rawExports && typeof rawExports === 'object' && !Array.isArray(rawExports)
+      ? Object.keys(rawExports as Record<string, unknown>).every(
+          (k) => !k.startsWith('.'),
+        )
+        ? [['.', rawExports]]
+        : Object.entries(rawExports as Record<string, unknown>).filter(([k]) =>
+            k.startsWith('.'),
+          )
+      : [['.', rawExports]];
+
+  for (const [subpath, target] of subpaths) {
+    if (
+      subpath === './manifest' ||
+      subpath === './manifest.json' ||
+      subpath === './smrt-knowledge.json' ||
+      subpath === './package.json' ||
+      subpath.startsWith('./template/') ||
+      subpath.startsWith('./cookbook-template/') ||
+      subpath.startsWith('./i18n') ||
+      subpath.endsWith('.css') ||
+      subpath.endsWith('.json')
+    ) {
+      continue;
+    }
+    const exportFile =
+      resolvePackageExportDeclaration(pkg.directory, target) ??
+      (subpath === '.'
+        ? [
+            join(pkg.directory, 'dist', 'index.d.ts'),
+            join(pkg.directory, 'src', 'index.ts'),
+          ].find((file) => existsSync(file))
+        : undefined);
+    if (!exportFile) continue;
+    const importPath =
+      subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`;
     try {
       const content = readFileSync(exportFile, 'utf8');
       for (const line of content.split('\n')) {
@@ -404,14 +564,23 @@ function extractPackageServiceSymbols(pkg: KnowledgePackage): Array<{
         }
         for (const match of line.matchAll(serviceNamePattern)) {
           const symbol = match[1];
-          if (symbol.endsWith('Collection') || symbol.endsWith('Error')) {
+          if (
+            !symbol ||
+            symbol.endsWith('Collection') ||
+            symbol.endsWith('Error') ||
+            symbol.endsWith('Options') ||
+            symbol.endsWith('Props') ||
+            excludedSymbols.has(symbol)
+          ) {
             continue;
           }
-          if (!found.has(symbol)) {
-            found.set(symbol, {
+          const id = `${importPath}#${symbol}`;
+          if (!found.has(id)) {
+            found.set(id, {
+              id,
               symbol,
-              entrypoint: `${pkg.name} (${symbol})`,
-              summary: `Exported capability ${symbol} from ${pkg.name}.`,
+              entrypoint: `${importPath} (${symbol})`,
+              summary: `Exported capability ${symbol} from ${importPath}.`,
             });
           }
         }
@@ -540,6 +709,150 @@ function loadShippedReleaseCatalog(
     }
   }
   return [];
+}
+
+function scanMonorepoCliCommands(rootDir: string): ShippedCliCommandEntry[] {
+  const cliSrcDir = join(rootDir, 'packages', 'cli', 'src');
+  if (!existsSync(cliSrcDir)) return [];
+  const commandsDir = join(cliSrcDir, 'commands');
+  const files = [
+    join(cliSrcDir, 'cli-generator.ts'),
+    join(cliSrcDir, 'app', 'cli.ts'),
+    ...(existsSync(commandsDir)
+      ? readdirSync(commandsDir)
+          .filter(
+            (f) =>
+              f.endsWith('.ts') &&
+              !f.endsWith('.test.ts') &&
+              !f.endsWith('.spec.ts'),
+          )
+          .sort()
+          .map((f) => join(commandsDir, f))
+      : []),
+  ].filter((f) => existsSync(f));
+
+  const quoted =
+    '(?:\'((?:[^\'\\\\]|\\\\.)*)\'|"((?:[^"\\\\]|\\\\.)*)"|`((?:[^`\\\\$]|\\\\.|\\$(?!\\{))*)`)';
+  const pattern = new RegExp(
+    `name\\s*:\\s*['"]([a-z][a-z0-9:_-]*(?:\\s+[a-z0-9:_-]+)*)['"]\\s*,\\s*(?:aliases\\s*:\\s*\\[([^\\]]*)\\]\\s*,\\s*)?description\\s*:\\s*${quoted}(?:\\s*,\\s*aliases\\s*:\\s*\\[([^\\]]*)\\])?`,
+    'gms',
+  );
+  const seen = new Map<string, ShippedCliCommandEntry>();
+  for (const file of files) {
+    let text = '';
+    try {
+      text = readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    for (const m of text.matchAll(pattern)) {
+      const cmdName = m[1].trim();
+      if (cmdName === 'smrt' || cmdName.length < 2) continue;
+      const rawDesc = m[3] ?? m[4] ?? m[5] ?? '';
+      const summary = rawDesc
+        .replace(/\\(['"`\\])/g, '$1')
+        .replace(/\\n/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!summary) continue;
+      const aliasText = `${m[2] ?? ''} ${m[6] ?? ''}`;
+      const aliases = [
+        ...aliasText.matchAll(
+          /['"]([a-z][a-z0-9:_-]*(?:\s+[a-z0-9:_-]+)*)['"]/g,
+        ),
+      ].map((a) => a[1]);
+      if (!seen.has(cmdName)) {
+        seen.set(cmdName, {
+          command: `smrt ${cmdName}`,
+          name: cmdName,
+          aliases: [...new Set(aliases)],
+          summary,
+        });
+      }
+    }
+  }
+  return [...seen.values()];
+}
+
+function loadShippedCapabilities(
+  rootDir: string,
+  packageRoot?: string,
+): ShippedCapabilitiesPayload {
+  const resolvedPkgRoot = packageRoot ?? findIntentPackageRoot();
+  const candidates: string[] = [];
+  if (resolvedPkgRoot) {
+    candidates.push(
+      join(resolvedPkgRoot, 'dist', 'knowledge', 'capabilities.json'),
+    );
+    const maybePackagesDir = dirname(resolvedPkgRoot);
+    if (
+      existsSync(
+        join(maybePackagesDir, 'cli', 'dist', 'knowledge', 'capabilities.json'),
+      )
+    ) {
+      candidates.push(
+        join(maybePackagesDir, 'cli', 'dist', 'knowledge', 'capabilities.json'),
+      );
+    }
+  }
+  candidates.push(
+    join(
+      rootDir,
+      'node_modules',
+      '@happyvertical',
+      'smrt-cli',
+      'dist',
+      'knowledge',
+      'capabilities.json',
+    ),
+    join(
+      rootDir,
+      'node_modules',
+      '@happyvertical',
+      'smrt-dev-mcp',
+      'dist',
+      'knowledge',
+      'capabilities.json',
+    ),
+  );
+
+  for (const path of candidates) {
+    if (!existsSync(path)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
+        uiSlots?: unknown[];
+        services?: unknown[];
+        cliCommands?: unknown[];
+      };
+      return {
+        uiSlots: Array.isArray(parsed.uiSlots)
+          ? parsed.uiSlots.filter(
+              (item): item is ShippedUiSlotEntry =>
+                !!item && typeof item === 'object',
+            )
+          : [],
+        services: Array.isArray(parsed.services)
+          ? parsed.services.filter(
+              (item): item is ShippedServiceEntry =>
+                !!item && typeof item === 'object',
+            )
+          : [],
+        cliCommands: Array.isArray(parsed.cliCommands)
+          ? parsed.cliCommands.filter(
+              (item): item is ShippedCliCommandEntry =>
+                !!item && typeof item === 'object',
+            )
+          : [],
+      };
+    } catch {
+      // Try next candidate.
+    }
+  }
+  return {
+    uiSlots: [],
+    services: [],
+    cliCommands: scanMonorepoCliCommands(rootDir),
+  };
 }
 
 function readSurfaceLedgerSummaries(rootDir: string): Map<string, string> {
@@ -688,11 +1001,24 @@ export async function findCapability(
     options.index ??
     (await buildKnowledgeIndex({ rootDir, includeDocs: true }));
   const ledgerSummaries = readSurfaceLedgerSummaries(index.rootDir);
+  const hasAuthoredMemberPackages = index.packages.some(
+    (pkg) => !pkg.isWorkspaceRoot && !pkg.isInstalledDependency,
+  );
   const localPackages = new Map<string, KnowledgePackage>();
   for (const pkg of index.packages) {
-    if (!pkg.isWorkspaceRoot) {
-      localPackages.set(pkg.name, pkg);
+    const rootHasAuthoredSurface =
+      pkg.objects.length > 0 ||
+      (pkg.domainKnowledge?.recipes?.length ?? 0) > 0 ||
+      (pkg.domainKnowledge?.surfaces?.length ?? 0) > 0 ||
+      pkg.exportKeys.includes('./ui');
+    if (
+      pkg.isWorkspaceRoot &&
+      hasAuthoredMemberPackages &&
+      !rootHasAuthoredSurface
+    ) {
+      continue;
     }
+    localPackages.set(pkg.name, pkg);
   }
 
   const candidates = new Map<string, CandidateRecord>();
@@ -706,8 +1032,10 @@ export async function findCapability(
   // 1. Intents (from full packaged or monorepo intent index + intent pages)
   const intents = loadIntentCatalog(index.rootDir, options.packageRoot);
   for (const { row, pageDescription, pageBodyText } of intents) {
-    const primaryHome =
-      row.homePackages[0]?.packageName ?? '@happyvertical/smrt-core';
+    const matchedHome =
+      row.homePackages.find((h) => localPackages.has(h.packageName)) ??
+      row.homePackages[0];
+    const primaryHome = matchedHome?.packageName ?? '@happyvertical/smrt-core';
     const meta = installMeta(primaryHome, localPackages);
     const homeList = row.homePackages.map((h) => h.packageName).join(', ');
     addCandidate({
@@ -721,7 +1049,7 @@ export async function findCapability(
         pageDescription ??
         `${row.intent} — home package(s): ${homeList}. Entry point: ${row.entryPoint.replace(/\\\|/g, '|')}`,
       intentPage: row.intentPage,
-      componentPage: row.homePackages[0]?.componentPage,
+      componentPage: matchedHome?.componentPage,
       primaryTerms: [
         row.intent,
         row.intentPage.replace(/^\/intents\//, '').replace(/\.md$/, ''),
@@ -734,59 +1062,10 @@ export async function findCapability(
         ...row.signals.map((s) => s.value),
       ],
     });
-
-    // Also surface backticked service/helper symbols named in the intent row
-    // under their owning home package so uninstalled services are discoverable.
-    for (const match of row.entryPoint.matchAll(
-      /`([A-Za-z@./][A-Za-z0-9_./:-]*)`/g,
-    )) {
-      const token = match[1].replace(/\(\)$/, '');
-      if (
-        token.length < 3 ||
-        token.includes(' ') ||
-        token.startsWith('--') ||
-        token === 'true' ||
-        token === 'false'
-      ) {
-        continue;
-      }
-      if (
-        /^[A-Z][A-Za-z0-9]+$/.test(token) ||
-        /^(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve)[A-Z][A-Za-z0-9]+$/.test(
-          token,
-        ) ||
-        token.startsWith('@happyvertical/smrt-')
-      ) {
-        const ownerHome =
-          row.homePackages.find((h) => token.startsWith(`${h.packageName}/`))
-            ?.packageName ?? primaryHome;
-        const ownerMeta = installMeta(ownerHome, localPackages);
-        addCandidate({
-          kind: 'service',
-          id: `${ownerHome}#${token}`,
-          name: token,
-          packageName: ownerHome,
-          ...ownerMeta,
-          entrypoint: token.startsWith('@happyvertical/')
-            ? token
-            : `${ownerHome} (${token})`,
-          summary: pageDescription ?? `${row.intent} (${token})`,
-          intentPage: row.intentPage,
-          componentPage: componentConceptPage(ownerHome),
-          primaryTerms: [token, row.intent],
-          secondaryTerms: [
-            row.entryPoint,
-            pageDescription ?? '',
-            pageBodyText ?? '',
-          ],
-        });
-      }
-    }
   }
 
-  // 2. Discovered local / workspace / installed packages
-  for (const pkg of index.packages) {
-    if (pkg.isWorkspaceRoot) continue;
+  // 2. Discovered local / workspace / installed packages (including single-package root apps)
+  for (const pkg of localPackages.values()) {
     const meta = installMeta(pkg.name, localPackages, pkg.version);
     const compPage = componentConceptPage(pkg.name);
     const pkgSummary =
@@ -909,14 +1188,14 @@ export async function findCapability(
     for (const svc of extractPackageServiceSymbols(pkg)) {
       addCandidate({
         kind: 'service',
-        id: `${pkg.name}#${svc.symbol}`,
+        id: svc.id,
         name: svc.symbol,
         packageName: pkg.name,
         ...meta,
         entrypoint: svc.entrypoint,
         summary: `${svc.summary} ${pkgSummary}`,
         componentPage: compPage,
-        primaryTerms: [svc.symbol],
+        primaryTerms: [svc.symbol, svc.entrypoint],
         secondaryTerms: [pkg.name, pkgSummary, docHeadings],
       });
     }
@@ -957,15 +1236,15 @@ export async function findCapability(
     }
   }
 
-  // 3. Shipped release catalog fallback (discovers uninstalled packages, models,
-  //    recipes, surfaces, and UI slots in standalone downstream projects)
+  // 3. Shipped release catalog fallback (discovers uninstalled or newer-release
+  //    packages, models, recipes, and surfaces in standalone downstream projects)
   for (const entry of loadShippedReleaseCatalog(
     index.rootDir,
     options.packageRoot,
   )) {
     const pkgName = entry.packageName ?? entry.id;
     if (typeof pkgName !== 'string' || typeof entry.id !== 'string') continue;
-    const meta = installMeta(pkgName, localPackages, entry.version);
+    const meta = releaseCandidateMeta(pkgName, localPackages, entry.version);
     const compPage = componentConceptPage(pkgName);
     if (entry.category === 'package') {
       addCandidate({
@@ -1017,19 +1296,6 @@ export async function findCapability(
         ],
         secondaryTerms: [pkgName],
       });
-    } else if (entry.category === 'ui-slot') {
-      addCandidate({
-        kind: 'ui-slot',
-        id: entry.id,
-        name: entry.title ?? entry.id,
-        packageName: pkgName,
-        ...meta,
-        entrypoint: entry.entrypoint ?? `${pkgName}/ui`,
-        summary: entry.summary ?? `UI slot ${entry.id} in ${pkgName}/ui.`,
-        componentPage: compPage,
-        primaryTerms: [entry.title ?? '', entry.id, entry.summary ?? ''],
-        secondaryTerms: [pkgName, entry.keywords ?? '', 'ui slot svelte'],
-      });
     } else if (entry.category === 'surface') {
       const isCli = entry.id.startsWith('cli:');
       const isMcp = entry.id.startsWith('mcp:');
@@ -1053,19 +1319,117 @@ export async function findCapability(
     }
   }
 
-  // 4. Built-in CLI commands & Dev MCP tools
+  // 3b. Shipped UI slots, verified exported services, and registered CLI commands
+  const shippedCapabilities = loadShippedCapabilities(
+    index.rootDir,
+    options.packageRoot,
+  );
+  for (const slot of shippedCapabilities.uiSlots) {
+    if (typeof slot.packageName !== 'string' || typeof slot.id !== 'string') {
+      continue;
+    }
+    const meta = releaseCandidateMeta(
+      slot.packageName,
+      localPackages,
+      slot.version,
+    );
+    const compPage = componentConceptPage(slot.packageName);
+    addCandidate({
+      kind: 'ui-slot',
+      id: slot.id,
+      name: slot.title ?? slot.label ?? slot.id,
+      packageName: slot.packageName,
+      ...meta,
+      entrypoint: slot.entrypoint ?? `${slot.packageName}/ui`,
+      summary: slot.summary ?? `UI slot ${slot.id} in ${slot.packageName}/ui.`,
+      componentPage: compPage,
+      primaryTerms: [
+        slot.slotId ?? '',
+        slot.label ?? '',
+        slot.title ?? '',
+        slot.id,
+        slot.summary ?? '',
+        slot.propsInterface ?? '',
+      ],
+      secondaryTerms: [
+        slot.packageName,
+        slot.category ?? '',
+        'ui slot svelte component',
+      ],
+    });
+  }
+
+  for (const svc of shippedCapabilities.services) {
+    if (
+      typeof svc.packageName !== 'string' ||
+      typeof svc.id !== 'string' ||
+      typeof svc.symbol !== 'string'
+    ) {
+      continue;
+    }
+    const meta = releaseCandidateMeta(
+      svc.packageName,
+      localPackages,
+      svc.version,
+    );
+    const compPage = componentConceptPage(svc.packageName);
+    addCandidate({
+      kind: 'service',
+      id: svc.id,
+      name: svc.symbol,
+      packageName: svc.packageName,
+      ...meta,
+      entrypoint: svc.entrypoint ?? `${svc.packageName} (${svc.symbol})`,
+      summary:
+        svc.summary ??
+        `Exported capability ${svc.symbol} from ${svc.importPath ?? svc.packageName}.`,
+      componentPage: compPage,
+      primaryTerms: [svc.symbol, svc.entrypoint ?? '', svc.importPath ?? ''],
+      secondaryTerms: [svc.packageName],
+    });
+  }
+
+  // 4. Registered CLI commands (from shipped capabilities + built-in summary list) & Dev MCP tools
   const cliMeta = installMeta('@happyvertical/smrt-cli', localPackages);
-  for (const cmd of BUILTIN_CLI_COMMANDS) {
+  for (const cmd of shippedCapabilities.cliCommands) {
+    const commandStr =
+      cmd.command ?? (cmd.name ? `smrt ${cmd.name}` : undefined);
+    if (!commandStr || typeof cmd.summary !== 'string') continue;
+    const canonicalName = cmd.name ?? commandStr.replace(/^smrt\s+/, '');
     addCandidate({
       kind: 'cli-command',
-      id: `cli:${cmd.command}`,
+      id: `cli:${canonicalName}`,
+      name: commandStr,
+      packageName: '@happyvertical/smrt-cli',
+      ...cliMeta,
+      entrypoint: commandStr,
+      summary: cmd.summary,
+      componentPage: '/components/smrt-cli.md',
+      primaryTerms: [
+        commandStr,
+        canonicalName,
+        ...(cmd.aliases ?? []),
+        cmd.summary,
+      ],
+      secondaryTerms: ['cli command smrt'],
+    });
+  }
+  for (const cmd of BUILTIN_CLI_COMMANDS) {
+    const canonicalName = cmd.command
+      .replace(/^smrt\s+/, '')
+      .split(/\s+\[/)[0]
+      .split(/\s+</)[0]
+      .trim();
+    addCandidate({
+      kind: 'cli-command',
+      id: `cli:${canonicalName}`,
       name: cmd.command,
       packageName: '@happyvertical/smrt-cli',
       ...cliMeta,
       entrypoint: cmd.command,
       summary: cmd.summary,
       componentPage: '/components/smrt-cli.md',
-      primaryTerms: [cmd.command, cmd.summary],
+      primaryTerms: [cmd.command, canonicalName, cmd.summary],
       secondaryTerms: [cmd.keywords],
     });
   }
@@ -1123,11 +1487,11 @@ export async function findCapability(
   const directTokens = tokenizeCapabilityText(query);
   const synonymTokens = new Set<string>();
   for (const token of directTokens) {
-    for (const syn of QUERY_SYNONYMS[token] ?? []) {
+    for (const syn of QUERY_SYNONYMS.get(token) ?? []) {
       synonymTokens.add(syn);
     }
     const stemmed = stemToken(token);
-    for (const syn of QUERY_SYNONYMS[stemmed] ?? []) {
+    for (const syn of QUERY_SYNONYMS.get(stemmed) ?? []) {
       synonymTokens.add(syn);
     }
   }

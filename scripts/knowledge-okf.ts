@@ -687,7 +687,43 @@ export function extractAbsoluteLinks(markdown: string): string[] {
  * every generated page is fresh, complete and unedited.
  */
 const ISO_STALE_AFTER_RE =
-  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2})))?$/;
+
+function hasValidCalendarParts(match: RegExpExecArray): boolean {
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = Number(match[6]);
+    if (
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59 ||
+      second < 0 ||
+      second > 59
+    ) {
+      return false;
+    }
+    if (match[9] !== undefined) {
+      const tzHour = Number(match[9]);
+      const tzMin = Number(match[10]);
+      if (tzHour > 23 || tzMin > 59) return false;
+    }
+  }
+  return true;
+}
 
 function validateStaleAfter(
   raw: unknown,
@@ -706,10 +742,11 @@ function validateStaleAfter(
       : typeof raw === 'string'
         ? raw.trim()
         : '';
-  if (!value || !ISO_STALE_AFTER_RE.test(value)) {
+  const match = value ? ISO_STALE_AFTER_RE.exec(value) : null;
+  if (!match || !hasValidCalendarParts(match)) {
     return {
       code: 'okf-stale-after-invalid',
-      message: `Frontmatter \`stale_after\` (${String(raw)}) must be a valid ISO-8601 date or timestamp.`,
+      message: `Frontmatter \`stale_after\` (${String(raw)}) must be a valid ISO-8601 calendar date or timestamp.`,
     };
   }
   const deadlineMs = Date.parse(
@@ -730,28 +767,143 @@ function validateStaleAfter(
   return null;
 }
 
+function isSmrtMonorepoCheckout(rootDir: string): boolean {
+  const pkgPath = join(rootDir, 'package.json');
+  if (!existsSync(pkgPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      name?: unknown;
+    };
+    return parsed.name === '@happyvertical/smrt';
+  } catch {
+    return false;
+  }
+}
+
+function discoverWorkspacePackagesForContextMap(
+  models: readonly ComponentModel[],
+  rootDir: string,
+  explicit?: ReadonlyArray<{ packageName: string; directory: string }>,
+): Array<{ packageName: string; name: string; directory: string }> {
+  const byDir = new Map<
+    string,
+    { packageName: string; name: string; directory: string }
+  >();
+  const add = (packageName: string, directory: string) => {
+    if (!packageName || !directory) return;
+    // Skip nested host workspaces like `packages/smrt-playground/host` covered by their parent entry.
+    if (/^packages\/[^/]+\/.+/.test(directory)) return;
+    const name = packageName.replace(/^@[^/]+\//, '');
+    byDir.set(directory, { packageName, name, directory });
+  };
+
+  for (const model of models) {
+    add(model.packageName, model.directory);
+  }
+  for (const pkg of explicit ?? []) {
+    add(pkg.packageName, pkg.directory);
+  }
+  const packagesDir = join(rootDir, 'packages');
+  if (existsSync(packagesDir)) {
+    for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgJsonPath = join(packagesDir, entry.name, 'package.json');
+      if (!existsSync(pkgJsonPath)) continue;
+      try {
+        const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
+          name?: unknown;
+        };
+        if (typeof parsed.name === 'string' && parsed.name.trim()) {
+          add(parsed.name.trim(), `packages/${entry.name}`);
+        }
+      } catch {
+        // Malformed package.json is surfaced by other workspace gates.
+      }
+    }
+  }
+  return [...byDir.values()].sort((a, b) =>
+    a.directory.localeCompare(b.directory),
+  );
+}
+
+function extractContextMapPackageColumnText(markdown: string): string {
+  const cells: string[] = [];
+  const lines = markdown.split(/\r?\n/);
+  let packageColIndex = -1;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|') || !line.endsWith('|')) {
+      packageColIndex = -1;
+      continue;
+    }
+    const cols = line
+      .slice(1, -1)
+      .split(/(?<!\\)\|/)
+      .map((c) => c.trim());
+    if (cols.every((c) => /^:?-{2,}:?$/.test(c))) {
+      continue;
+    }
+    if (packageColIndex === -1) {
+      const idx = cols.findIndex((c) => /^packages?$/i.test(c));
+      if (idx !== -1) {
+        packageColIndex = idx;
+      }
+      continue;
+    }
+    if (packageColIndex < cols.length) {
+      cells.push(cols[packageColIndex]);
+    }
+  }
+  return cells.join('\n');
+}
+
 /**
- * Verify that `CONTEXT-MAP.md` (when present at `rootDir`) lists every
- * workspace package in `models` (#6629).
+ * Verify that `CONTEXT-MAP.md` exists in the SMRT monorepo and maps every
+ * `packages/*` workspace package in a table `Packages` / `Package` column (#6629).
  */
 export function checkContextMapCompleteness(
   models: readonly ComponentModel[],
   rootDir: string,
+  options: {
+    requireMap?: boolean;
+    workspacePackages?: ReadonlyArray<{
+      packageName: string;
+      directory: string;
+    }>;
+  } = {},
 ): OkfIssue[] {
   const contextMapPath = join(rootDir, 'CONTEXT-MAP.md');
-  if (!existsSync(contextMapPath)) return [];
+  const requireMap = options.requireMap ?? isSmrtMonorepoCheckout(rootDir);
+  if (!existsSync(contextMapPath)) {
+    if (!requireMap) return [];
+    return [
+      {
+        code: 'context-map-missing',
+        file: 'CONTEXT-MAP.md',
+        message:
+          'CONTEXT-MAP.md is missing from the repository root; every workspace package must be mapped to a bounded context.',
+      },
+    ];
+  }
   const markdown = readFileSync(contextMapPath, 'utf8');
+  const packageCells = extractContextMapPackageColumnText(markdown);
+  const roster = discoverWorkspacePackagesForContextMap(
+    models,
+    rootDir,
+    options.workspacePackages,
+  );
   const missing: string[] = [];
-  for (const model of models) {
-    const dirSlug = model.directory.startsWith('packages/')
-      ? model.directory.slice('packages/'.length)
-      : model.directory;
+  for (const pkg of roster) {
+    const dirSlug = pkg.directory.startsWith('packages/')
+      ? pkg.directory.slice('packages/'.length)
+      : pkg.directory;
     const covered =
-      markdown.includes(`\`${dirSlug}\``) ||
-      markdown.includes(`\`${model.name}\``) ||
-      markdown.includes(`\`${model.packageName}\``);
+      packageCells.includes(`\`${dirSlug}\``) ||
+      packageCells.includes(`\`${pkg.name}\``) ||
+      packageCells.includes(`\`${pkg.packageName}\``);
     if (!covered) {
-      missing.push(`${model.packageName} (${model.directory})`);
+      missing.push(`${pkg.packageName} (${pkg.directory})`);
     }
   }
   if (missing.length === 0) return [];
@@ -759,7 +911,7 @@ export function checkContextMapCompleteness(
     {
       code: 'context-map-package-missing',
       file: 'CONTEXT-MAP.md',
-      message: `CONTEXT-MAP.md is missing ${missing.length} workspace package(s): ${missing.join(', ')}. Add each package to its owning context row.`,
+      message: `CONTEXT-MAP.md is missing ${missing.length} workspace package(s) in its Packages column: ${missing.join(', ')}. Add each package to its owning context row.`,
     },
   ];
 }

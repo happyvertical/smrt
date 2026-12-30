@@ -25,7 +25,7 @@ sources:
 
 # Entry point
 
-Run `smrt add @happyvertical/smrt-<pkg>` (plan by default; `--apply` to install and wire `consumer.packages` in `smrt.config.ts`), `smrt remove @happyvertical/smrt-<pkg>` to unwire cleanly without leaving stale `.smrt/manifest.json` entries, and `smrt doctor --packages` to audit mounted SMRT dependencies.
+Run `smrt add @happyvertical/smrt-<pkg>` (plan by default; `--apply` to install and wire `consumer.packages` in `smrt.config.ts`), `smrt remove @happyvertical/smrt-<pkg> --apply` (plan by default without `--apply`) to unwire cleanly without leaving stale `.smrt/manifest.json` entries, and `smrt doctor --packages` to audit mounted SMRT dependencies.
 
 # Why not hand-roll it
 

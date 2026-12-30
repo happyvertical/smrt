@@ -67,11 +67,24 @@ async function main(): Promise<void> {
   // them, so a PR neither carries nor is failed by them. Like the other
   // stale-* findings these are errors under --strict, warnings otherwise.
   const componentModels = buildComponentModels(index);
+  const workspacePackages = index.packages
+    .filter(
+      (pkg) =>
+        !pkg.isWorkspaceRoot &&
+        !pkg.isInstalledDependency &&
+        pkg.relativeDirectory.startsWith('packages/'),
+    )
+    .map((pkg) => ({
+      packageName: pkg.name,
+      directory: pkg.relativeDirectory,
+    }));
   const okfIssues: KnowledgeIssue[] = [
     ...checkBundle(componentModels, bundleDirFor(index.rootDir), {
       generated: hasFlag('--generated'),
     }),
-    ...checkContextMapCompleteness(componentModels, index.rootDir),
+    ...checkContextMapCompleteness(componentModels, index.rootDir, {
+      workspacePackages,
+    }),
   ].map((issue) => ({
     severity: options.strict ? 'error' : 'warning',
     code: issue.code,

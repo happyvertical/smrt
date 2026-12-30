@@ -95,6 +95,7 @@ const BASELINE_FRAMEWORK_TOKENS = new Set([
   'rate',
   'price',
   'models',
+  'tenantId',
   'true',
   'false',
 ]);
@@ -127,7 +128,18 @@ function extractHomeMatchers(
     if (/\baudit\s*:\s*true\b/.test(rawSpan)) {
       configPatterns.push(/\baudit\s*:\s*true\b/);
     }
-    for (const idMatch of rawSpan.matchAll(/@?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+    for (const decMatch of rawSpan.matchAll(/@([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      const decName = decMatch[1];
+      if (decName.length < 3 || BASELINE_FRAMEWORK_TOKENS.has(decName)) {
+        if (decName !== 'tenantId') continue;
+      }
+      configPatterns.push(
+        new RegExp(`@\\s*${escapeRegExp(decName)}(?![\\w$])`),
+      );
+    }
+    for (const idMatch of rawSpan.matchAll(
+      /(?<![@\w$])([A-Za-z_][A-Za-z0-9_]*)/g,
+    )) {
       const ident = idMatch[1];
       if (ident.length < 3 || BASELINE_FRAMEWORK_TOKENS.has(ident)) continue;
       if (
@@ -137,8 +149,7 @@ function extractHomeMatchers(
         ) ||
         ident === 'bg' ||
         ident === 'background' ||
-        ident === 'semanticSearch' ||
-        ident === 'tenantId'
+        ident === 'semanticSearch'
       ) {
         symbols.add(ident);
       }
