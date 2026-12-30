@@ -6360,7 +6360,8 @@
       "@happyvertical/smrt-capacitor-app#./device",
       "@happyvertical/smrt-app-runtime"
     ],
-    "reason": "Paired Android transport for a bundled client. The Node desktop proxy serves pages and cannot run inside a WebView."
+    "reason": "Paired Android transport for a bundled client. The Node desktop proxy serves pages and cannot run inside a WebView.",
+    "summary": "Paired Android transport for bundled clients talking to a Node desktop proxy."
   },
   {
     "kind": "entry-point",
@@ -6380,7 +6381,8 @@
       "@happyvertical/smrt-capacitor-app#./device",
       "@happyvertical/smrt-app-runtime"
     ],
-    "reason": "Initialize and recover an isolated mobile profile without loading a desktop server or Node filesystem."
+    "reason": "Initialize and recover an isolated mobile profile without loading a desktop server or Node filesystem.",
+    "summary": "Initialize and recover an isolated mobile profile without Node runtime dependencies."
   },
   {
     "kind": "entry-point",
@@ -6400,7 +6402,8 @@
       "@happyvertical/smrt-capacitor-app#./device",
       "@happyvertical/smrt-app-runtime"
     ],
-    "reason": "Transactional native SQLite driver for app-private Android databases. The desktop driver requires Node."
+    "reason": "Transactional native SQLite driver for app-private Android databases. The desktop driver requires Node.",
+    "summary": "Transactional native SQLite driver for app-private Android databases."
   },
   {
     "kind": "entry-point",
@@ -6429,7 +6432,8 @@
     "nearest": [
       "@happyvertical/smrt-core#."
     ],
-    "reason": "Share model backfill state with installed applications without a dependency on Node filesystem migrations."
+    "reason": "Share model backfill state with installed applications without a dependency on Node filesystem migrations.",
+    "summary": "Shared model backfill state helpers usable without Node filesystem migrations."
   },
   {
     "kind": "entry-point",
@@ -6438,7 +6442,8 @@
     "nearest": [
       "@happyvertical/smrt-education#."
     ],
-    "reason": "Expose the authorized education services without importing the package-wide registration or Node ingestion entry in the bundled app."
+    "reason": "Expose the authorized education services without importing the package-wide registration or Node ingestion entry in the bundled app.",
+    "summary": "Browser-safe education service exports without Node ingestion or full registration."
   },
   {
     "kind": "entry-point",
@@ -6447,7 +6452,8 @@
     "nearest": [
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Load profile identity models separately from server provider registration."
+    "reason": "Load profile identity models separately from server provider registration.",
+    "summary": "Profile identity models separated from server provider registration."
   },
   {
     "kind": "entry-point",
@@ -6456,7 +6462,8 @@
     "nearest": [
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Reuse canonical email normalization in bundled applications before loading any identity provider."
+    "reason": "Reuse canonical email normalization in bundled applications before loading any identity provider.",
+    "summary": "Canonical email normalization helpers for bundled apps."
   },
   {
     "kind": "entry-point",
@@ -6465,7 +6472,8 @@
     "nearest": [
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Keep external provider operations on the server and exclude their Node dependencies from local app entry points."
+    "reason": "Keep external provider operations on the server and exclude their Node dependencies from local app entry points.",
+    "summary": "Server-only external auth provider operations for profiles."
   },
   {
     "kind": "entry-point",
@@ -6474,7 +6482,8 @@
     "nearest": [
       "@happyvertical/smrt-users#."
     ],
-    "reason": "Use the same password credential format on Android and Node while excluding Node-only runtime dependencies from the bundled UI."
+    "reason": "Use the same password credential format on Android and Node while excluding Node-only runtime dependencies from the bundled UI.",
+    "summary": "Cross-platform password credential crypto shared by Android and Node."
   },
   {
     "kind": "entry-point",
@@ -6483,7 +6492,8 @@
     "nearest": [
       "@happyvertical/smrt-users#."
     ],
-    "reason": "Create local app identities and check an active single-tenant membership without loading server authentication handlers."
+    "reason": "Create local app identities and check an active single-tenant membership without loading server authentication handlers.",
+    "summary": "Local app identity creation and single-tenant membership helpers for mobile."
   },
   {
     "kind": "entry-point",
