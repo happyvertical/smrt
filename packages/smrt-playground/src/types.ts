@@ -1,4 +1,4 @@
-export type PlaygroundComponentType = (...args: any[]) => any;
+export type PlaygroundComponentType = (...args: never[]) => unknown;
 export type PlaygroundComponentModule =
   | PlaygroundComponentType
   | {

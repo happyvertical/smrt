@@ -88,6 +88,62 @@ describe('generated project metadata', () => {
     );
   });
 
+  it('ships starter test, lint, and format-check scripts with pinned tooling', () => {
+    expect(packageJson.scripts.test).toBe('vitest run');
+    expect(packageJson.scripts.lint).toBe('biome check .');
+    expect(packageJson.scripts['format-check']).toBe('biome format .');
+    expect(packageJson.devDependencies['@happyvertical/smrt-vitest']).toBe(
+      packageJson.dependencies['@happyvertical/smrt-core'],
+    );
+    expect(packageJson.devDependencies.vitest).toBe('4.1.12');
+    expect(packageJson.devDependencies['@biomejs/biome']).toBe('2.5.3');
+
+    const vitestConfig = readFileSync(
+      join(__dirname, '..', 'template', 'vitest.config.ts'),
+      'utf8',
+    );
+    expect(vitestConfig).toContain('smrtVitestPlugin()');
+    expect(vitestConfig).toContain("'src/**/*.test.ts'");
+    expect(vitestConfig).toContain("'src/**/*.spec.ts'");
+    expect(vitestConfig).toContain('testTimeout: 30000');
+    expect(vitestConfig).toContain('hookTimeout: 30000');
+
+    const biomeConfig = JSON.parse(
+      readFileSync(join(__dirname, '..', 'template', 'biome.json'), 'utf8'),
+    ) as {
+      $schema: string;
+      linter: {
+        rules: {
+          suspicious: { noExplicitAny: string };
+          correctness: { noUnusedVariables: string };
+        };
+      };
+      overrides: Array<{
+        includes: string[];
+        linter?: { rules?: Record<string, Record<string, string>> };
+      }>;
+    };
+    expect(biomeConfig.$schema).toBe(
+      'https://biomejs.dev/schemas/2.5.3/schema.json',
+    );
+    expect(biomeConfig.linter.rules.suspicious.noExplicitAny).toBe('error');
+    expect(biomeConfig.linter.rules.correctness.noUnusedVariables).toBe(
+      'error',
+    );
+    expect(
+      biomeConfig.overrides.some((entry) =>
+        entry.includes.includes('**/*.svelte'),
+      ),
+    ).toBe(true);
+    expect(
+      biomeConfig.overrides.some(
+        (entry) =>
+          entry.includes.includes('**/*.test.ts') &&
+          entry.linter?.rules?.suspicious?.noConsole === 'off',
+      ),
+    ).toBe(true);
+  });
+
   it('keeps scanner-visible CRUD actions literal in the decorator', () => {
     expect(itemSource.match(/include: \['list', 'get', 'create', 'update', 'delete'\]/g)).toHaveLength(3);
     expect(itemSource).not.toContain('...CRUD_ACTIONS');

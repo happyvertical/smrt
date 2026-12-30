@@ -189,9 +189,13 @@ covers the opt-in transition and rollback for an existing runtime-composed app.
 
 ## Tests
 
-Tests live in package-level `__tests__/`, never under `template/`. Vitest's
-global setup creates a temporary `node_modules/$app/tsconfig.json` stub and removes it
-afterward; `copyTemplate()` filters dependencies and build output as defense in depth.
+Package tests live in package-level `__tests__/`; `template/` ships starter
+consumer quality files (`vitest.config.ts`, `biome.json`,
+`src/lib/objects/__tests__/objects.test.ts`, and `src/lib/modules/README.md`)
+rather than package test fixtures (`copyTemplate()` still skips any top-level
+`__tests__/`). Vitest's global setup creates a temporary
+`node_modules/$app/tsconfig.json` stub and removes it afterward;
+`copyTemplate()` filters dependencies and build output as defense in depth.
 
 `__tests__/support/` holds reusable, test-only helpers shared by the M5
 runtime-profile proofs:

@@ -412,6 +412,7 @@ interface DoctorOptions {
   db?: boolean;
   ai?: boolean;
   packages?: boolean;
+  check?: boolean;
   json?: boolean;
   probe?: boolean;
   verbose?: boolean;
@@ -3383,10 +3384,16 @@ export default testManifest;
           'Verify declarative package mounts, consumer.packages, smrt-package.json descriptors, and .smrt/manifest.json parity (ADR 0003)',
         default: false,
       },
+      check: {
+        type: 'boolean',
+        description:
+          'Run portable static source guardrails (DDL ban, direct model construction, requiredFor, integer money, module $app/$env leaks)',
+        default: false,
+      },
       json: {
         type: 'boolean',
         description:
-          'Output machine-readable JSON when combined with --packages',
+          'Output machine-readable JSON when combined with --packages or --check',
         default: false,
       },
       probe: {
@@ -3437,6 +3444,48 @@ export default testManifest;
         });
         console.log(JSON.stringify(report, null, 2));
         if (!report.ok) process.exit(1);
+        return;
+      }
+
+      if (options.check && options.json) {
+        const { runDoctorStaticCheck } = await import('./doctor-check.js');
+        const report = runDoctorStaticCheck(cwd);
+        console.log(JSON.stringify(report, null, 2));
+        if (!report.ok) process.exit(1);
+        return;
+      }
+
+      const snapshotOptionNames = [
+        'generation-snapshot',
+        'generation-snapshot-sha256',
+        'generation-snapshot-provenance',
+        'generation-snapshot-source-root',
+      ] as const;
+      const hasSnapshotOption = snapshotOptionNames.some(
+        (name) => options[name] !== undefined,
+      );
+
+      if (
+        options.check &&
+        !options.db &&
+        !options.ai &&
+        !options.packages &&
+        !options.fix &&
+        !options['update-permission-baseline'] &&
+        !hasSnapshotOption
+      ) {
+        const { formatDoctorStaticCheckReport, runDoctorStaticCheck } =
+          await import('./doctor-check.js');
+        console.log('\n🩺 SMRT Doctor - Static Source Guardrails\n');
+        console.log('🛡️  Static Source Guardrails (--check)\n');
+        const report = runDoctorStaticCheck(cwd);
+        for (const line of formatDoctorStaticCheckReport(report)) {
+          console.log(line);
+        }
+        console.log();
+        if (!report.ok) {
+          process.exit(1);
+        }
         return;
       }
 
@@ -3569,15 +3618,6 @@ export default testManifest;
         console.log();
       }
 
-      const snapshotOptionNames = [
-        'generation-snapshot',
-        'generation-snapshot-sha256',
-        'generation-snapshot-provenance',
-        'generation-snapshot-source-root',
-      ] as const;
-      const hasSnapshotOption = snapshotOptionNames.some(
-        (name) => options[name] !== undefined,
-      );
       if (hasSnapshotOption) {
         console.log('📸 Generation Snapshot\n');
         const missingOptions = snapshotOptionNames.filter(
@@ -4238,6 +4278,42 @@ export default testManifest;
             'Declarative package mounts & manifest parity',
             false,
             `package check failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        console.log();
+      }
+
+      // ========== Static Source Guardrails (opt-in, #6633) ==========
+      if (options.check) {
+        console.log('🛡️  Static Source Guardrails (--check)\n');
+        try {
+          const { formatDoctorStaticCheckReport, runDoctorStaticCheck } =
+            await import('./doctor-check.js');
+          const staticReport = runDoctorStaticCheck(cwd);
+          for (const line of formatDoctorStaticCheckReport(staticReport)) {
+            console.log(line);
+          }
+          for (const finding of staticReport.findings) {
+            const location = `${finding.file}:${finding.line}`;
+            if (finding.severity === 'error') {
+              issues.push(`[${finding.code}] ${location}: ${finding.message}`);
+            } else if (finding.severity === 'warning') {
+              warnings.push(
+                `[${finding.code}] ${location}: ${finding.message}`,
+              );
+            }
+          }
+          if (
+            staticReport.summary.errors === 0 &&
+            staticReport.summary.warnings === 0
+          ) {
+            passed.push('Static source guardrails');
+          }
+        } catch (error) {
+          check(
+            'Static source guardrails',
+            false,
+            `static source check failed: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
         console.log();

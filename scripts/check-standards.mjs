@@ -494,10 +494,12 @@ function checkPackage(name) {
       ) {
         violations.push('vitest.config.ts must use smrtVitestPlugin()');
       }
-          }
+      violations.push(...findVitestIncludeViolations(name, content));
+    }
   } else if (existsSync(vitestConfig)) {
     const content = readFileSync(vitestConfig, 'utf8');
-      }
+    violations.push(...findVitestIncludeViolations(name, content));
+  }
 
   // 6b. Single-app branding guardrail (#6632): domain packages must not ship
   //     single-application branded modules outside frozen @deprecated shims.
@@ -864,6 +866,10 @@ for (const [owner, files] of await findUnregisteredPostgresSuites()) {
   report.set(directory, violations);
 }
 
+const biomeViolations = checkBiomeRatchet();
+if (biomeViolations.length > 0) {
+  report.set('biome.json', biomeViolations);
+}
 
 if (report.size === 0) {
   console.log(

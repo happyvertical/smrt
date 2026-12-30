@@ -8,7 +8,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     setupFiles: ['@happyvertical/smrt-vitest/svelte-setup'],
     fileParallelism: false,
     pool: 'forks',

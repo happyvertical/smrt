@@ -67,29 +67,40 @@ export const shellSpanish: Record<string, string> = {
   'ui.shell_slot.short_sidebar_header': 'Encabezado',
   'ui.shell_slot.short_sidebar_footer': 'Pie de página',
   'ui.owner_setup.heading': 'Configura tu aplicación local',
-  'ui.owner_setup.unavailable': 'La configuración del propietario local no está disponible o ya se ha completado.',
-  'ui.owner_setup.intro': 'Crea la cuenta del propietario local. Esta invitación se puede usar una sola vez y permanece en este dispositivo.',
+  'ui.owner_setup.unavailable':
+    'La configuración del propietario local no está disponible o ya se ha completado.',
+  'ui.owner_setup.intro':
+    'Crea la cuenta del propietario local. Esta invitación se puede usar una sola vez y permanece en este dispositivo.',
   'ui.owner_setup.name': 'Nombre',
   'ui.owner_setup.email': 'Correo electrónico',
   'ui.owner_setup.tenant_name': 'Nombre del espacio de trabajo (opcional)',
   'ui.owner_setup.submit': 'Crear propietario',
-  'ui.owner_setup.link_missing_heading': 'Este enlace de configuración no existe o ha caducado',
-  'ui.owner_setup.link_missing_body': 'Los enlaces de configuración se pueden usar una sola vez y durante un tiempo limitado. Ejecuta estos comandos desde la carpeta de la aplicación. Para recuperarla, primero debes detener la aplicación.',
-  'ui.owner_setup.desktop_reopen': 'Vuelve a abrir la aplicación de escritorio para iniciar sesión con un enlace nuevo.',
+  'ui.owner_setup.link_missing_heading':
+    'Este enlace de configuración no existe o ha caducado',
+  'ui.owner_setup.link_missing_body':
+    'Los enlaces de configuración se pueden usar una sola vez y durante un tiempo limitado. Ejecuta estos comandos desde la carpeta de la aplicación. Para recuperarla, primero debes detener la aplicación.',
+  'ui.owner_setup.desktop_reopen':
+    'Vuelve a abrir la aplicación de escritorio para iniciar sesión con un enlace nuevo.',
   'ui.owner_setup.recovery_open': 'Abrir un enlace de configuración nuevo',
   'ui.owner_setup.recovery_recover': 'Recuperar la invitación de configuración',
   'ui.shell_settings_page.heading': 'Configuración',
-  'ui.shell_settings_page.description': 'Ajusta la apariencia, tu cuenta y el diseño del espacio de trabajo.',
+  'ui.shell_settings_page.description':
+    'Ajusta la apariencia, tu cuenta y el diseño del espacio de trabajo.',
   'ui.shell_settings_page.back': 'Toda la configuración',
   'ui.shell_settings_page.menu_label': 'Secciones de configuración',
-  'ui.shell_settings_page.appearance_description': 'Tema y esquema de colores claro u oscuro.',
-  'ui.shell_settings_page.account_description': 'Consulta tu cuenta y cierra la sesión.',
-  'ui.shell_settings_page.layout_description': 'Muestra u oculta áreas del espacio de trabajo y restablece el diseño.',
-  'ui.shell_settings_page.shortcuts_description': 'Atajos de teclado para las áreas del espacio de trabajo.',
+  'ui.shell_settings_page.appearance_description':
+    'Tema y esquema de colores claro u oscuro.',
+  'ui.shell_settings_page.account_description':
+    'Consulta tu cuenta y cierra la sesión.',
+  'ui.shell_settings_page.layout_description':
+    'Muestra u oculta áreas del espacio de trabajo y restablece el diseño.',
+  'ui.shell_settings_page.shortcuts_description':
+    'Atajos de teclado para las áreas del espacio de trabajo.',
   'ui.hotkey_input.capture_title': 'Pulsa una tecla para asignarla',
   'ui.hotkey_input.conflicts_with': 'En conflicto con',
   'ui.shell_settings_panel.shell_settings': 'Configuración de la interfaz',
-  'ui.shell_settings_panel.description': 'Muestra u oculta las áreas del espacio de trabajo y restablece el diseño.',
+  'ui.shell_settings_panel.description':
+    'Muestra u oculta las áreas del espacio de trabajo y restablece el diseño.',
   'ui.shell_settings_panel.disable_hotkeys': 'Desactivar atajos',
   'ui.shell_settings_panel.enable_hotkeys': 'Activar atajos',
   'ui.shell_settings_panel.collapse': 'Contraer',
@@ -102,7 +113,8 @@ export const shellSpanish: Record<string, string> = {
   'ui.shell_settings.account_email': 'Correo electrónico',
   'ui.shell_settings.account_signed_out': 'No has iniciado sesión.',
   'ui.shell_settings.sign_out': 'Cerrar sesión',
-  'ui.shell_settings.sign_out_failed': 'No se ha podido cerrar la sesión. Inténtalo de nuevo.',
+  'ui.shell_settings.sign_out_failed':
+    'No se ha podido cerrar la sesión. Inténtalo de nuevo.',
   'ui.shell_settings.layout': 'Diseño',
   'ui.shell_settings.hide': 'Ocultar',
   'ui.shell_settings.show': 'Mostrar',
@@ -116,12 +128,15 @@ export const shellSpanish: Record<string, string> = {
   'ui.shell_settings.region_hidden': 'Oculta',
   'ui.shell_settings.shortcuts': 'Atajos de teclado',
   'ui.shell_layout_editor.heading': 'Diseño de la interfaz',
-  'ui.shell_layout_editor.description': 'Elige los paneles visibles y organiza la navegación. Arrastra un control o selecciónalo, pulsa Espacio y usa las flechas.',
+  'ui.shell_layout_editor.description':
+    'Elige los paneles visibles y organiza la navegación. Arrastra un control o selecciónalo, pulsa Espacio y usa las flechas.',
   'ui.shell_layout_editor.reset': 'Restablecer valores predeterminados',
   'ui.shell_layout_editor.panels': 'Paneles',
   'ui.shell_layout_editor.show_panel': 'Mostrar el panel {panel}',
-  'ui.shell_layout_editor.start_expanded': 'Iniciar con el panel {panel} expandido',
-  'ui.shell_layout_editor.panel_unavailable': 'El panel {panel} no está disponible en esta aplicación.',
+  'ui.shell_layout_editor.start_expanded':
+    'Iniciar con el panel {panel} expandido',
+  'ui.shell_layout_editor.panel_unavailable':
+    'El panel {panel} no está disponible en esta aplicación.',
   'ui.shell_layout_editor.navigation': 'Navegación',
   'ui.shell_layout_editor.top_level': 'Nivel superior',
   'ui.shell_layout_editor.show_entry': 'Mostrar {label} en la navegación',
@@ -138,18 +153,22 @@ export const shellSpanish: Record<string, string> = {
   'ui.shell_layout_editor.show_title_for': 'Mostrar el título de {label}',
   'ui.shell_layout_editor.delete': 'Eliminar',
   'ui.shell_layout_editor.delete_section': 'Eliminar la sección {label}',
-  'ui.shell_layout_editor.delete_confirm': '¿Eliminar {label}? Sus elementos volverán a sus secciones predeterminadas.',
+  'ui.shell_layout_editor.delete_confirm':
+    '¿Eliminar {label}? Sus elementos volverán a sus secciones predeterminadas.',
   'ui.shell_layout_editor.preview': 'Vista previa',
   'ui.shell_layout_editor.preview_label': 'Vista previa de la navegación',
-  'ui.shell_layout_editor.sortable_label': 'Secciones y elementos de navegación',
+  'ui.shell_layout_editor.sortable_label':
+    'Secciones y elementos de navegación',
   'ui.layout_edit.toggle': 'Editar diseño',
-  'ui.layout_edit.announce_on': 'Edición del diseño activada. Arrastra los elementos entre las zonas o selecciona un control, pulsa Espacio y usa las flechas.',
+  'ui.layout_edit.announce_on':
+    'Edición del diseño activada. Arrastra los elementos entre las zonas o selecciona un control, pulsa Espacio y usa las flechas.',
   'ui.layout_edit.announce_off': 'Edición del diseño desactivada.',
   'ui.layout_edit.zone': '{region} · {slot}',
   'ui.layout_edit.region_hidden': '{region} · oculta',
   'ui.layout_edit.show_region': 'Mostrar {region}',
   'ui.layout_edit.hide_region': 'Ocultar {region}',
-  'ui.layout_edit.hide_last_region': 'No se puede ocultar {region}: al menos una región debe permanecer visible',
+  'ui.layout_edit.hide_last_region':
+    'No se puede ocultar {region}: al menos una región debe permanecer visible',
   'ui.layout_edit.section_options': 'Opciones de la sección {label}',
   'ui.layout_edit.edit_section': 'Editar la sección {label}',
   'ui.shell_region.header': 'Encabezado',

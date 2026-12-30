@@ -16,7 +16,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     // Component tests run under vitest.dom.config.ts (jsdom + Svelte).
     exclude: [
       '**/node_modules/**',

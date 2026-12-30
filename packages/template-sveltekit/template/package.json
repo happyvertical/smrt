@@ -15,6 +15,9 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
     "typecheck": "svelte-kit sync && tsc --noEmit -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format-check": "biome format .",
     "db:migrate": "vite build && smrt app migrate",
     "app:install": "smrt app install",
     "app:setup": "smrt app setup",
@@ -33,6 +36,9 @@
     "docs:agents": "smrt docs:agents"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.5.3",
+    "@happyvertical/smrt-cli": "^0.81.6",
+    "@happyvertical/smrt-vitest": "^0.81.6",
     "@sveltejs/adapter-node": "^6.0.6",
     "@sveltejs/kit": "3.4.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
@@ -41,7 +47,7 @@
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
     "vite": "8.3.7",
-    "@happyvertical/smrt-cli": "^0.81.6"
+    "vitest": "4.1.12"
   },
   "dependencies": {
     "@happyvertical/smrt-app-runtime": "^0.81.6",
