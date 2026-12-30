@@ -2831,6 +2831,20 @@ describe('desktop owner link auto sign-in', () => {
     const local = await runtime.localRuntime();
     const context = await local.restoreSession(cookie?.value as string);
     expect(context?.user?.id).toBe(rows.owners[0]?.user_id);
+    if (!context?.user.id || !context.tenantId)
+      throw new Error('Missing owner');
+    const userId = context.user.id;
+    const tenantId = context.tenantId;
+    const users = await UserCollection.create({ db: local.db });
+    await expect(
+      withTenant({ userId, tenantId }, () =>
+        users.requireTenantOwnedPerson(userId, tenantId),
+      ),
+    ).resolves.toMatchObject({
+      id: context.user.profileId,
+      tenantId,
+      name: 'Ada Lovelace',
+    });
     const person = (await local.db.query('SELECT name, email FROM profiles'))
       .rows as Array<{ name: string; email: string | null }>;
     expect(person.map((row) => row.name)).toContain('Ada Lovelace');
