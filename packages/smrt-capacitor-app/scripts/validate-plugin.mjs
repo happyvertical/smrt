@@ -26,8 +26,11 @@ const SPEC = [
   },
   {
     path: `${JAVA}/SmrtSecureStoragePlugin.java`,
+    mustContain: ['@CapacitorPlugin(name = "SmrtSecureStorage")', 'AndroidSecureStore'],
+  },
+  {
+    path: `${JAVA}/AndroidSecureStore.java`,
     mustContain: [
-      '@CapacitorPlugin(name = "SmrtSecureStorage")',
       'AndroidKeyStore',
       'SecureStorageEnvelope.encrypt',
       'SecureStorageEnvelope.decrypt',
@@ -70,6 +73,24 @@ const SPEC = [
   { path: `${JAVA}/SmrtDeviceFileProvider.java`, mustContain: ['extends FileProvider'] },
   { path: 'android/src/main/res/xml/smrt_device_paths.xml', mustContain: ['smrt-media/'] },
   { path: 'test/DevicePolicyTest.java' },
+  {
+    path: `${JAVA}/SmrtSqlitePlugin.java`,
+    mustContain: [
+      '@CapacitorPlugin(name = "SmrtSqlite")',
+      'getNoBackupFilesDir()',
+      'beginTransactionNonExclusive()',
+      'setTransactionSuccessful()',
+      'endTransaction()',
+    ],
+  },
+  { path: `${JAVA}/SqlitePolicy.java` },
+  { path: 'test/SqlitePolicyTest.java' },
+  {
+    path: `${JAVA}/SmrtDesktopPlugin.java`,
+    mustContain: ['@CapacitorPlugin(name = "SmrtDesktop")', 'x-smrt-mobile-device'],
+  },
+  { path: `${JAVA}/DesktopPolicy.java` },
+  { path: 'test/DesktopPolicyTest.java' },
   { path: 'scripts/sign-apk.sh', mustContain: ['--v2-signing-enabled true', '--v3-signing-enabled true', 'SMRT_APK_KEYSTORE'] },
   {
     path: 'android/src/main/AndroidManifest.xml',
@@ -128,13 +149,17 @@ if (process.argv.includes('--test')) {
         join(PKG, JAVA, 'SecureStoragePolicy.java'),
         join(PKG, JAVA, 'SecureStorageEnvelope.java'),
         join(PKG, JAVA, 'DevicePolicy.java'),
+        join(PKG, JAVA, 'SqlitePolicy.java'),
+        join(PKG, JAVA, 'DesktopPolicy.java'),
         join(PKG, 'test/SecureStoragePolicyTest.java'),
         join(PKG, 'test/SecureStorageEnvelopeTest.java'),
         join(PKG, 'test/DevicePolicyTest.java'),
+        join(PKG, 'test/SqlitePolicyTest.java'),
+        join(PKG, 'test/DesktopPolicyTest.java'),
       ],
       { stdio: 'inherit' },
     );
-    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest', 'DevicePolicyTest']) {
+    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest', 'DevicePolicyTest', 'SqlitePolicyTest', 'DesktopPolicyTest']) {
       execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.app.${test}`], {
         stdio: 'inherit',
       });
