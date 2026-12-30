@@ -14,8 +14,18 @@ const RECORD_ACTIONS = ['create', 'update', 'delete'] as const;
 export function keptByPackage(def: AppDefinition) {
   const kept: Record<string, (typeof RECORD_ACTIONS)[number][]> = {};
   for (const model of Object.keys(def.models)) {
+    // A field the app added to the list is the app's to change: with one,
+    // Edit stays (the form sends only what changed, and the engine takes an
+    // update that names app fields alone).
+    const own = Object.keys(def.models[model].fields);
     const actions = RECORD_ACTIONS.filter(
-      (action) => packageWriteProblem(def, model, action) !== null,
+      (action) =>
+        packageWriteProblem(
+          def,
+          model,
+          action,
+          action === 'update' ? own : undefined,
+        ) !== null,
     );
     if (actions.length) kept[model] = actions;
   }

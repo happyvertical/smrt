@@ -29,6 +29,7 @@ import { GET as describeApp } from './api/shell/describe/+server.ts';
 import { GET as operations } from './api/shell/package-operations/+server.ts';
 import { POST as run } from './api/shell/package-operations/[recipe]/[operation]/+server.ts';
 import { GET as records } from './api/shell/records/[model]/+server.ts';
+import { PUT as updateRecord } from './api/shell/records/[model]/[id]/+server.ts';
 
 const PACKAGES = [
   '@happyvertical/smrt-products',
@@ -245,4 +246,43 @@ it('keeps a package’s list from staff too, whatever they were granted', async 
   expect(seen.access?.StockLevel?.create).toBe(true);
   expect(can(seen, 'StockLevel', 'create')).toBe(false);
   expect(can(seen, 'StockLevel', 'update')).toBe(false);
+});
+
+it('leaves Edit on a kept list for a field the app added to it', async () => {
+  const host = await getHost();
+  await host.execute(
+    hostOwner(host, h.owner.id),
+    {
+      type: 'addField',
+      model: 'StockLevel',
+      field: 'shelf',
+      definition: { type: 'text' },
+    },
+    { author: h.owner.id, approved: true },
+  );
+  const description = await describe(h.owner);
+  expect(description.packageKept?.StockLevel).toEqual(['create', 'delete']);
+  expect(can(description, 'StockLevel', 'update')).toBe(true);
+  // What the page offers is what the engine takes: the app's field saves,
+  // the package's own does not.
+  const [row] = await levels();
+  const put = (body: object) =>
+    updateRecord({
+      ...request(`/api/shell/records/StockLevel/${row.id}`, h.owner),
+      request: new Request(
+        `http://localhost/api/shell/records/StockLevel/${row.id}`,
+        {
+          method: 'PUT',
+          headers: {
+            origin: 'http://localhost',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(body),
+        },
+      ),
+      params: { model: 'StockLevel', id: String(row.id) },
+    } as never);
+  expect((await put({ shelf: 'B2' })).status).toBe(200);
+  expect((await put({ qty: 500 })).status).toBe(400);
+  expect((await levels())[0]).toMatchObject({ shelf: 'B2', qty: 5 });
 });
