@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.81.3
+
+### Patch Changes
+
+- ### Features
+  
+  - add standalone and connected modes to bundled Android apps (#6674) (mobile)
+  - ratify smrt standards and enforce phase-0 foundation gates (#6642) (ci)
+- @happyvertical/smrt-config@0.81.3
+  - @happyvertical/smrt-scanner@0.81.3
+  - @happyvertical/smrt-types@0.81.3
+
 ## 0.81.2
 
 ### Patch Changes

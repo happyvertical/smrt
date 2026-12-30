@@ -1,5 +1,34 @@
 # @happyvertical/smrt-template-sveltekit
 
+## 0.81.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.3
+  - @happyvertical/smrt-agents@0.81.3
+  - @happyvertical/smrt-app-cli@0.81.3
+  - @happyvertical/smrt-app-runtime@0.81.3
+  - @happyvertical/smrt-assets@0.81.3
+  - @happyvertical/smrt-chat@0.81.3
+  - @happyvertical/smrt-inference@0.81.3
+  - @happyvertical/smrt-ingestion@0.81.3
+  - @happyvertical/smrt-jobs@0.81.3
+  - @happyvertical/smrt-preferences@0.81.3
+  - @happyvertical/smrt-projects@0.81.3
+  - @happyvertical/smrt-prompts@0.81.3
+  - @happyvertical/smrt-app-mcp@0.81.3
+  - @happyvertical/smrt-desktop@0.81.3
+  - @happyvertical/smrt-svelte@0.81.3
+  - @happyvertical/smrt-tags@0.81.3
+  - @happyvertical/smrt-tenancy@0.81.3
+  - @happyvertical/smrt-users@0.81.3
+  - @happyvertical/smrt-workflows@0.81.3
+  - @happyvertical/smrt-attention@0.81.3
+  - @happyvertical/smrt-manual@0.81.3
+  - @happyvertical/smrt-ui@0.81.3
+  - @happyvertical/smrt-types@0.81.3
+
 ## 0.81.2
 
 ### Patch Changes

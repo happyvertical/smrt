@@ -1,5 +1,16 @@
 # @happyvertical/smrt-preferences
 
+## 0.81.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.3
+  - @happyvertical/smrt-inference@0.81.3
+  - @happyvertical/smrt-svelte@0.81.3
+  - @happyvertical/smrt-tenancy@0.81.3
+  - @happyvertical/smrt-users@0.81.3
+
 ## 0.81.2
 
 ### Patch Changes
