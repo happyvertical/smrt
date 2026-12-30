@@ -58,6 +58,11 @@ beforeAll(async () => {
             source: 'Order',
             dimensions: [],
             measures: [{ fn: 'sum', field: 'units', as: 'total' }],
+            filters: [],
+            having: [],
+            sort: [],
+            limit: 100,
+            chart: { type: 'table' },
           },
         },
       },
@@ -98,7 +103,7 @@ it('discovers granted tools and reads the current live report after a browser wr
   const previous = await freshRead(a);
   expect(previous.isError).toBeUndefined();
   const url = new URL('/api/shell/records/Order', origin);
-  const response = await runAs(a, () =>
+  const response = await runAs(a, async () =>
     createRecord({
       url,
       params: { model: 'Order' },

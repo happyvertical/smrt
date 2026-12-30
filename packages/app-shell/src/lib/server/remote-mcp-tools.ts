@@ -151,6 +151,7 @@ async function existingApp(owner: Principal) {
   });
   if (
     !app?.id ||
+    !('tenantId' in app) ||
     app.tenantId !== owner.tenantId ||
     Number(app.currentVersion) < 0
   )
