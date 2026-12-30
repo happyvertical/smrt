@@ -9,7 +9,7 @@
  * - `package`      every `packages/*\/package.json` name
  * - `entry-point`  every key of a package `exports` map, `<package>#<key>`
  * - `system-table` every `_smrt_*` table CREATEd in
- *                  `packages/core/src/system/schema.ts`
+ *                  the core schema or the bundled mobile profile schema
  * - `model`        every `@smrt()`-decorated class in package sources,
  *                  `<package>:<Class>`
  */
@@ -20,7 +20,11 @@ import { modelsInSource, sourceFiles } from './smrt-model-scan.mjs';
 export const KINDS = ['package', 'entry-point', 'system-table', 'model'];
 export const LEDGER_FILE = 'surface-ledger.json';
 
-const SCHEMA_FILE = join('packages', 'core', 'src', 'system', 'schema.ts');
+const SCHEMA_FILES = [
+  'packages/core/src/system/schema.ts',
+  'packages/smrt-capacitor-app/src/local.ts',
+  'packages/smrt-capacitor-app/src/local-assets.ts',
+];
 export const itemKey = (kind, name) => `${kind}\u0000${name}`;
 
 function readPackages(root) {
@@ -43,13 +47,12 @@ function readPackages(root) {
   return found.sort((a, b) => a.json.name.localeCompare(b.json.name));
 }
 
-/** `_smrt_*` tables declared by `CREATE TABLE` statements in core's schema.ts. */
+/** `_smrt_*` tables declared by `CREATE TABLE` statements in runtime schemas. */
 export function systemTables(root) {
-  const file = join(root, SCHEMA_FILE);
-  if (!existsSync(file)) return [];
+  const files = SCHEMA_FILES.map((path) => join(root, path)).filter((path) => existsSync(path));
   // Comments blanked so prose that mentions a CREATE TABLE is not a declaration;
   // the statement may start anywhere on a line (e.g. right after the backtick).
-  const text = readFileSync(file, 'utf8')
+  const text = files.map((file) => readFileSync(file, 'utf8')).join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '))
     .replace(/(^|[^:\\])(\/\/|--)[^\n]*/gm, (m, p) => p + ' '.repeat(m.length - p.length));
   const names = new Set();

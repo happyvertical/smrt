@@ -82,3 +82,26 @@ smrt-capacitor-app manifest \
   --out manifest.json \
   --checksum-out app-release.apk.sha256
 ```
+
+## Choosing where data lives
+
+The bundled UI can open an [on-device profile](local.md) or use a
+[saved server connection](connections.md). Keep the choice separate from the
+data. Changing connections never copies local records, changes the recipient of
+a queued upload or transfers a signed-in session. If a selected server goes
+offline, show its connection status and let the user reconnect.
+
+Use `createAndroidDesktopTransport()` from `@happyvertical/smrt-capacitor-app/desktop`
+to connect an installed Android app to the desktop's approved bundled mobile
+routes. Add `SmrtDesktop` to the shell's release plugin allowlist. Pair with the
+existing desktop connection ticket while on a network that can reach one of its
+direct HTTPS addresses. The bridge keeps the device credential in Android
+Keystore-backed storage. The app signs in separately using the desktop's app
+session endpoint. Use `MAX_ANDROID_DESKTOP_BODY_BYTES` for the bridge's 16 MiB
+request and response limits. The relay path is currently available to the
+standalone Android host's page mode.
+
+The [Android SQLite driver](sqlite.md) owns the local database. Use the local
+transaction executor for each authorized application operation and its private
+files. Keep backups separate from connection settings and device credentials.
+Use the desktop transport only for paired, explicitly supported operations.

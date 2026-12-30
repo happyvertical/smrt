@@ -3,6 +3,7 @@ export {
   GeneratedFieldError,
   rejectGeneratedInput,
 } from './generated-fields.js';
+
 /**
  * @smrt/core - Browser-safe entry point
  *
@@ -591,6 +592,9 @@ export {
   type LearningRecallOptions,
   type LearningSemanticSearch,
 } from './learning/index';
+// Bundled callers read only registered manifests. No REST request is bound
+// to a standalone app, so the shared principal accessor returns undefined.
+export { findManifestEntryByQualifiedName } from './manifest/manifest-loader.js';
 export type { DiffOptions } from './migrations/differ';
 // Schema comparison and migration utilities
 export {
@@ -726,6 +730,10 @@ export {
   prepareWriteInput,
   updateInputRulesFor,
 } from './request-input';
+export {
+  getRequestPrincipal,
+  RequestPrincipalScopeError,
+} from './request-principal-scope.js';
 // The request tenancy policy source and bound member policy smrt-tenancy's
 // interceptor reads (#5375); the resolver and decisions stay server-only.
 export {
