@@ -45,6 +45,23 @@ import { readTicketUnverified } from '../../smrt-connection-ticket/src/index.ts'
 import { connectPinned } from '../../smrt-connection-ticket/src/node.ts';
 
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
+const remoteMcpInitialize = {
+  method: 'POST',
+  headers: {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+  },
+  body: JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'packed-smoke', version: '1' },
+    },
+  }),
+};
 let work = '';
 let installed = '';
 let dataRoot = '';
@@ -766,7 +783,7 @@ await new Promise((resolve) => server.listen(${port}, '127.0.0.1', resolve));
 const url = 'http://127.0.0.1:${port}/api/_runtime/health';
 const served = await fetch(url);
 const body = await served.json();
-const remoteStatus = (await fetch(new URL('/mcp/remote', url), { method: 'POST' })).status;
+const remoteStatus = (await fetch(new URL('/mcp/remote', url), ${JSON.stringify(remoteMcpInitialize)})).status;
 const metadataStatus = (await fetch(new URL('/.well-known/oauth-protected-resource/mcp/remote', url))).status;
 const signalHandlers = process.listenerCount('SIGTERM') + process.listenerCount('SIGINT');
 const first = drain();
@@ -883,7 +900,7 @@ const metaPath = '/.well-known/oauth-protected-resource/mcp/remote';
 const absent = await fetch(base + metaPath);
 await configureRemoteMcp({ resource, server: oauth, authorization, isEligible: () => true });
 const metadata = await fetch(base + metaPath);
-const challenged = await fetch(base + '/mcp/remote', { method: 'POST' });
+const challenged = await fetch(base + '/mcp/remote', ${JSON.stringify(remoteMcpInitialize)});
 const discovery = await oauth.handle(new Request(origin + '/.well-known/oauth-authorization-server/oauth'));
 const record = {
   before: absent.status, metadata: metadata.status, resource: await metadata.json(),
