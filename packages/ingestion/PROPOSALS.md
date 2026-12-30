@@ -115,6 +115,19 @@ without automatic retry that would bypass application boundary checks. The
 adapter's public identity is exactly provider/model/version; credentials and raw
 provider errors are never provenance.
 
+The response schema lets a model leave any argument out. Under a decoding grammar
+some models then drop arguments the document plainly states, such as an invoice's
+lines (#6660). Pass `answerEveryArgument: true` beside `maxTokens` and `timeoutMs` to
+require an answer for each one, null meaning "not in the evidence". A short note
+saying so follows the system instruction, and those nulls are removed before
+validation, so `missingFields`, review and stored output work as without it.
+Candidate references are asked for last and may always be null; with no candidate
+offered, null is the only answer. An argument whose own schema may take null stays
+optional and keeps its null, and an object that relates its properties with
+`allOf`, `anyOf` or `oneOf` is left as it is. The setting is off by default, makes
+the request larger, and is not recorded in provenance: bump the host's
+`promptVersion` when changing it.
+
 The fixed system instruction (`proposalInstructions`, extended per item by
 `proposalInstructionsFor` with the handler argument contract and split
 eligibility) is generic and value-free. It treats evidence as untrusted data,

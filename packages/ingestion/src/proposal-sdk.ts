@@ -5,6 +5,11 @@ import type {
 } from '@happyvertical/ai';
 import type { DecisionClient } from '@happyvertical/smrt-core';
 import { type ProviderIdentity, providerIdentity } from './extraction-types.js';
+import {
+  answerEveryArgument,
+  answerEveryArgumentInstructions,
+  dropNullAnswers,
+} from './proposal-answers.js';
 import type {
   GenerativeProposalInput,
   ProposalGenerator,
@@ -447,9 +452,18 @@ function closedResponseSchema(input: GenerativeProposalInput) {
 export function createSDKProposalGenerator(
   client: Pick<AIInterface, 'chat'>,
   configuredIdentity: ProviderIdentity,
-  limits: { maxTokens: number; timeoutMs: number },
+  limits: {
+    maxTokens: number;
+    timeoutMs: number;
+    /**
+     * Have the model answer every handler argument, null for one the evidence
+     * does not state, instead of letting it leave arguments out (#6660).
+     */
+    answerEveryArgument?: boolean;
+  },
 ): ProposalGenerator {
   const identity = Object.freeze(providerIdentity(configuredIdentity));
+  const answerEvery = limits.answerEveryArgument === true;
   if (
     ![limits.maxTokens, limits.timeoutMs].every(
       (value) => Number.isSafeInteger(value) && value > 0,
@@ -459,10 +473,17 @@ export function createSDKProposalGenerator(
   return {
     identity,
     async generate(input, options) {
-      const responseSchema = proposalResponseSchema(input);
+      const responseSchema = answerEvery
+        ? answerEveryArgument(proposalResponseSchema(input), input)
+        : proposalResponseSchema(input);
       const response = await client.chat(
         [
-          { role: 'system', content: input.instructions },
+          {
+            role: 'system',
+            content: answerEvery
+              ? input.instructions + answerEveryArgumentInstructions
+              : input.instructions,
+          },
           {
             role: 'user',
             content: JSON.stringify({
@@ -534,7 +555,7 @@ export function createSDKProposalGenerator(
         throw refusal('invalid_json', 'Proposal response was not valid JSON');
       }
       return {
-        output,
+        output: answerEvery ? dropNullAnswers(output, input) : output,
         // `stop` means the reply finished normally (#4452): `length` and every
         // other named reason were refused above. An `other` reason the server
         // did not explain as a cut-off is accepted but never confirmed.
