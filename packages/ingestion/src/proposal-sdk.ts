@@ -143,7 +143,12 @@ const SCHEMA_SINGLE_KEYWORDS = new Set([
  * conjunct. Omitting a whole enum/const constraint also widens. The validator
  * still checks the original.
  */
-export function portableResponseSchema<T>(schema: T): T {
+export function portableResponseSchema<T>(
+  schema: T,
+  requireCompleteArguments = false,
+): T {
+  const project = (subschema: unknown) =>
+    portableResponseSchema(subschema, requireCompleteArguments);
   if (!schema || typeof schema !== 'object' || Array.isArray(schema))
     return structuredClone(schema);
   const portable: Record<string, unknown> = {};
@@ -171,23 +176,41 @@ export function portableResponseSchema<T>(schema: T): T {
     )
       portable[key] = Object.fromEntries(
         Object.entries(value as Record<string, unknown>).map(
-          ([name, subschema]) => [name, portableResponseSchema(subschema)],
+          ([name, subschema]) => [name, project(subschema)],
         ),
       );
     else if (SCHEMA_LIST_KEYWORDS.has(key) && Array.isArray(value))
-      portable[key] = value.map((subschema) =>
-        portableResponseSchema(subschema),
-      );
+      portable[key] = value.map(project);
     else if (SCHEMA_SINGLE_KEYWORDS.has(key))
       portable[key] = Array.isArray(value)
-        ? value.map((subschema) => portableResponseSchema(subschema))
-        : portableResponseSchema(value);
+        ? value.map(project)
+        : project(value);
     else portable[key] = structuredClone(value);
+  }
+  // Some grammar compilers select a union branch instead of combining it
+  // with its siblings. A partial object branch would then drop required
+  // fields. In complete mode keep the full object shape and let the server
+  // enforce cross-field constraints on the original handler schema.
+  const required = portable.required;
+  if (
+    requireCompleteArguments &&
+    portable.type === 'object' &&
+    portable.properties &&
+    Array.isArray(required) &&
+    Array.isArray(portable.oneOf) &&
+    portable.oneOf.some(
+      (branch) =>
+        branch?.properties &&
+        typeof branch.properties === 'object' &&
+        required.some((key) => !Object.hasOwn(branch.properties, key)),
+    )
+  ) {
+    delete portable.oneOf;
   }
   // `oneOf` means "exactly one branch matches". Loosening its branches can
   // make a value match two, so an originally valid value would be rejected
   // (#4261 review: `oneOf` of `multipleOf: 2` / `multipleOf: 3` integers
-  // rejects `2` once both become `{type: 'integer'}`). Every `oneOf` becomes
+  // rejects `2` once both become `{type: 'integer'}`). Each remaining `oneOf` becomes
   // `anyOf`, which only ever loosens; the validator keeps the original
   // `oneOf`, so exclusivity is still enforced after decoding. If the object
   // already has an `anyOf`, the rewritten branches go into `allOf`.
@@ -276,6 +299,7 @@ export function proposalResponseSchema(
 ) {
   return portableResponseSchema(
     closedResponseSchema(input, requireCompleteArguments),
+    requireCompleteArguments,
   );
 }
 

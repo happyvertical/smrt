@@ -523,6 +523,63 @@ describe('real AI SDK transport against local HTTP fixture (not model quality)',
     ]);
   });
 
+  it('keeps the complete nested object shape instead of partial union branches in complete mode', () => {
+    const question = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'result', 'reason'],
+      properties: {
+        id: { type: 'string' },
+        result: { enum: ['graded', 'unknown'] },
+        reason: { enum: ['none', 'missing'] },
+      },
+      oneOf: [
+        {
+          properties: {
+            result: { const: 'graded' },
+            reason: { const: 'none' },
+          },
+        },
+        {
+          properties: {
+            result: { const: 'unknown' },
+            reason: { const: 'missing' },
+          },
+        },
+      ],
+    };
+    const schema = {
+      type: 'object',
+      required: ['questions'],
+      properties: { questions: { type: 'array', items: question } },
+    };
+    const normal = portableResponseSchema(schema);
+    const complete = portableResponseSchema(schema, true);
+    expect(normal.properties.questions.items).toHaveProperty(
+      'anyOf',
+      question.oneOf,
+    );
+    expect(complete.properties.questions.items).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: question.required,
+      properties: question.properties,
+    });
+    const ajv = new Ajv({ strict: false });
+    expect(
+      ajv.validate(complete, {
+        questions: [{ result: 'graded', reason: 'none' }],
+      }),
+    ).toBe(false);
+    const full = { questions: [{ id: '1', result: 'graded', reason: 'none' }] };
+    expect(ajv.validate(complete, full)).toBe(true);
+    const inconsistent = {
+      questions: [{ ...full.questions[0], reason: 'missing' }],
+    };
+    expect(ajv.validate(complete, inconsistent)).toBe(true);
+    expect(ajv.validate(schema, inconsistent)).toBe(false);
+  });
+
   it('orders the fields before a bounded explanation, equal to the validator bound (#4331)', () => {
     const schema = proposalResponseSchema(offeredInput) as {
       properties: Record<string, unknown>;
