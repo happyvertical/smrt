@@ -541,7 +541,8 @@ describe('smrt add / smrt remove / smrt doctor --packages (#6625)', () => {
     expect(codes).toContain('package-not-consumed');
     expect(codes).toContain('lockstep-version-drift');
 
-    // Verify CLI handler `--check` exitCode 3 on pending add
+    // Verify CLI handler `--check` exitCode 3 on pending add (stage local fake package so the test never hits npm)
+    writeFakeWiringOnlyPackage(join(appDir, 'node_modules'), 'facts');
     const prevExit = process.exitCode;
     const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const origCwd = process.cwd();
