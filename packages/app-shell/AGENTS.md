@@ -124,10 +124,9 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   `openDraftHost`. Table changes here are new tables only (`prepareShellSchema`
   cannot ALTER). Details: README "Changes waiting".
 - **Decorator configs are literals** (`@smrt({...})` on `App`, `Approval`). The
-  scanner reads them statically; a shared constant silently falls back to full
-  CRUD routes. Collections are undecorated. The shell models expose only their
-  custom operations (no generated list/get/create/update/delete); keep
-  `mcp.test.ts` asserting that.
+  scanner rejects unresolved non-literal configs; collections stay undecorated
+  unless overriding exposure. Shell models expose only custom operations (no
+  generated CRUD); keep `mcp.test.ts` asserting that.
 - **One policy.** `toolsFor(principal)` / `authorizeCall(principal, name)` /
   `callTool(...)` in `policy.ts` are the only entry for MCP tools (the `/mcp`
   route and the assistant). Non-owner: empty list, 403. A key (a principal with

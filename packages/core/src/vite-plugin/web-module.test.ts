@@ -66,7 +66,7 @@ export class Widget extends SmrtObject {
   // FK to an API-exposed sibling: the runtime module must emit a manifest-
   // derived relationship edge to that model's REST collection (#1761).
   @foreignKey('Category')
-  categoryId: string = '';
+  categoryId: string | null = null;
 }
 
 @smrt({ api: { include: ['list', 'get'] } })

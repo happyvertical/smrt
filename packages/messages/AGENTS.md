@@ -59,6 +59,26 @@ owners and call `configureMailAccess({ options, resolvePrincipal })` at startup
   `beforeSave` interceptor, never caller-supplied) so lists, projections and counts filter in SQL; run
   `AttachmentCollection.backfillAccountIds()` once after upgrading (legacy rows
   without it are hidden from every read until then).
+- Change feed (#6675): `change-feed-visibility.ts` is loaded by every governed
+  model's module and registers a check for its tables (messages with all
+  subtypes, folders, attachments, accounts), using the `read` decision.
+  Deletes, and the history of a deleted row, are decided by the account in its
+  `MailDeletion` record (`mail_deletions`; migrate [before serving a new
+  version](../../docs/content/access-hardening-migration.md#mail-deletions-table)),
+  which the model's `beforeRowDelete()` writes in the transaction of the
+  delete; a removed account is decided by the owner in its own record. An
+  entry with neither row nor record is withheld, so delete mail rows through
+  the models: smrt-web refetches a table only when it receives an entry for
+  it. The `messages-mail-deletions` retention task drops records the feed no
+  longer needs. Each delete has its own record, so deletes of an id used again
+  are served only to callers whom all its records allow. The same holds for
+  the account: under an account id that was removed and stored again, deletes
+  need the removed and the stored account to allow the caller. An attachment
+  without a recorded account is decided as its list decides it. A lookup that
+  fails fails the feed read, so a client loses no entry. New governed models:
+  name the check (`changeFeedCheck`) and call `recordMailDeletion()` from
+  `beforeRowDelete()`, not from a `delete()` override, which the CLI would
+  list as a command.
 - `connectMailbox` refuses by default: give the service `allowedMailHosts`
   (and optionally `allowedMailPorts`) or your own `validateMailbox`. The
   built-in validator never connects to private, loopback or link-local

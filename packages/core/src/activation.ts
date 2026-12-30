@@ -5,6 +5,7 @@ import {
   type ActivationManifest,
   activationClosure,
 } from './activation/manifest.js';
+import { requireChangeFeedVisibilityCheck } from './change-feed-required-checks.js';
 import { journalListTables } from './cookbook/app-model-claims.js';
 import { registeredBuildSchema } from './migrations/build-schema.js';
 import { resolveMigrationEngine } from './migrations/differ.js';
@@ -124,6 +125,14 @@ export function createActivationCoordinator(
     slots: new Map(),
   };
   const process = globalThis.__smrtActivation;
+  // The models that bring these checks load on demand; the tables may hold rows
+  // from an earlier activation already.
+  for (const [table, { changeFeedChecks }] of Object.entries(
+    options.manifest.tables,
+  )) {
+    for (const check of changeFeedChecks ?? [])
+      requireChangeFeedVisibilityCheck(table, check);
+  }
   const signature = JSON.stringify([
     options.manifest,
     options.alwaysOn ?? [],

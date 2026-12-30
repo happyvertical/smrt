@@ -1212,14 +1212,9 @@ export class Payment extends SmrtObject {
   async getJournal(): Promise<Journal | null> {
     if (!this.journalId) return null;
 
-    try {
-      const { JournalCollection } = await import('@happyvertical/smrt-ledgers');
-      const collection = await JournalCollection.create(this.options);
-      return await collection.get({ id: this.journalId });
-    } catch {
-      // smrt-ledgers not available
-      return null;
-    }
+    const { JournalCollection } = await import('@happyvertical/smrt-ledgers');
+    const collection = await JournalCollection.create(this.options);
+    return await collection.get({ id: this.journalId });
   }
 
   /**

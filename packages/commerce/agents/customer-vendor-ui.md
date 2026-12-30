@@ -162,19 +162,21 @@ a failed `onCreate` leaves the field as it was. Text comes from the
 are emitted into the manifest's `uiSelectors`; keep `selects` a string literal
 so the scanner can read it.
 
-Widget hints (`@field({ ui: { widget } })`, #3599) are presentation-only and
-the build rejects them on non-text fields; `currency` is a currency-code
-picker for ISO 4217 strings and is never applied to minor-unit amounts;
-amounts take `ui: { format: 'money' }` instead (#3718).
+Widget hints (`@field({ ui: { widget } })`, #3599, #6627) are presentation-only
+and validated against field types at build time: `currency` on `text` is an ISO
+4217 currency-code picker, while `currency` on `integer` is the canonical
+minor-unit monetary amount hint (replacing deprecated `ui: { format: 'money' }`,
+which remains accepted as a compatibility alias).
 Behaviour tests run under jsdom: `pnpm exec vitest run --config
 vitest.selects.config.ts` (also part of `pnpm test:ui`).
 
 ## Record page hints (#3718)
 
 Minor-unit amounts on Contract, Invoice, their line items, Payment,
-PaymentAllocation, `Customer.creditLimit` and `Vendor.minimumOrderAmount`
-carry `ui: { format: 'money' }` (#3718; `widget: 'currency'` stays the
-currency-code picker on the text `currency` field). That includes the
+PaymentAllocation, `Customer.creditLimit` (`ui: { widget: 'currency' }`, #6627)
+and `Vendor.minimumOrderAmount` carry money hints (`ui: { widget: 'currency' }`
+or legacy `ui: { format: 'money' }` on `integer`; `widget: 'currency'` on the
+`text` `currency` field renders the ISO 4217 picker). That includes the
 money-v2 fields (#4011): line `taxAmount`, `discountTotal` on Invoice and
 Contract, `Invoice.creditedAmount`, and `DocumentTax` `taxableMinor` /
 `taxMinor` / `recoverableMinor`; the test asserts every integer named

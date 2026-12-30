@@ -63,7 +63,6 @@ import {
   },
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'create', 'update'] },
-  cli: { skipApiCheck: true },
 })
 export class Customer extends SmrtObject {
   /**
@@ -96,7 +95,7 @@ export class Customer extends SmrtObject {
     description:
       'The most this customer may owe you at one time. Leave it at zero if you do not set limits.',
     descriptionKey: 'commerce.fields.customer.creditlimit.description',
-    ui: { format: 'money' },
+    ui: { widget: 'currency' },
   })
   creditLimit: number = 0;
 

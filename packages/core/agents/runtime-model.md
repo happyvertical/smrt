@@ -125,7 +125,7 @@ entry does not rewrite an already-generated web module or mounted route.
 | --- | --- |
 | Text / long text | `text` / `text` with `ui.widget: 'textarea'` |
 | Whole number / decimal | `integer` / `decimal` |
-| Money and currency | `integer` with `ui.format: 'money'`, plus a `text` currency-code field with `ui.widget: 'currency'` |
+| Money and currency | `integer` with `ui.widget: 'currency'` (or deprecated `ui.format: 'money'`), plus a `text` currency-code field with `ui.widget: 'currency'` |
 | Date / date-time | `datetime` with `ui.format: 'date'` / `'datetime'` |
 | Yes/no / single choice | `boolean` / `text` with `enum` |
 | Reference | `foreignKey` or `crossPackageRef` with `related` |

@@ -34,7 +34,15 @@ export interface ActivationManifest {
       dependencies: string[];
     }
   >;
-  tables: Record<string, { owners: string[]; dependencies: string[] }>;
+  tables: Record<
+    string,
+    {
+      owners: string[];
+      dependencies: string[];
+      /** Change feed checks its owners declare (`@smrt({ changeFeedCheck })`). */
+      changeFeedChecks?: string[];
+    }
+  >;
 }
 
 /** Module side effects, effective replacements and ALL table owners form one closure. */

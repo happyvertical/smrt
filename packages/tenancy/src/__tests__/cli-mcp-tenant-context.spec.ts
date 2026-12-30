@@ -32,6 +32,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { MCPGenerator } from '@happyvertical/smrt-core/generators/mcp';
+import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -39,24 +40,28 @@ import { withTenant } from '../context.js';
 import { TenantScoped, tenantId } from '../decorators.js';
 import { disableTenancy, enableTenancy } from '../interceptor.js';
 
-@smrt()
 @TenantScoped({ mode: 'optional' })
+@smrt({ tableStrategy: 'sti' })
 class TenantDoc extends SmrtObject {
   @field({ type: 'text' })
   name = '';
 
   @tenantId({ nullable: true })
   tenantId: string | null = null;
+}
 
-  constructor(options: any = {}) {
-    super(options);
-    if (options.name !== undefined) this.name = options.name;
-    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
-  }
+@smrt()
+class TenantDocSubtype extends TenantDoc {
+  @field({ type: 'text' })
+  category = '';
 }
 
 class TenantDocCollection extends SmrtCollection<TenantDoc> {
   static readonly _itemClass = TenantDoc;
+}
+
+class TenantDocSubtypeCollection extends SmrtCollection<TenantDocSubtype> {
+  static readonly _itemClass = TenantDocSubtype;
 }
 
 describe('Generated MCP fail-closed tenant context (#1554)', () => {
@@ -65,10 +70,14 @@ describe('Generated MCP fail-closed tenant context (#1554)', () => {
 
   beforeAll(async () => {
     ObjectRegistry.registerCollection('TenantDoc', TenantDocCollection);
+    ObjectRegistry.registerCollection(
+      'TenantDocSubtype',
+      TenantDocSubtypeCollection,
+    );
     db = await getTestDatabase({
       type: 'sqlite',
       url: ':memory:',
-      classes: ['TenantDoc'],
+      classes: ['TenantDoc', 'TenantDocSubtype'],
     });
 
     enableTenancy();
@@ -118,12 +127,18 @@ describe('Generated MCP fail-closed tenant context (#1554)', () => {
       });
     }
 
-    it('fails closed: list with no tenant context returns an error', async () => {
+    it('fails closed: list with no tenant context returns a structured TENANT_CONTEXT_REQUIRED error', async () => {
       const res = await listViaMcp({});
       const text = res.content.map((c) => c.text).join('\n');
+      expect(res.isError).toBe(true);
       expect(text).toMatch(/tenant context required/i);
       expect(text).not.toContain('A-One');
       expect(text).not.toContain('B-One');
+      expect(res.structuredContent).toMatchObject({
+        error: {
+          code: 'TENANT_CONTEXT_REQUIRED',
+        },
+      });
     });
 
     it('context.tenantId scopes the list to that tenant only', async () => {
@@ -139,6 +154,81 @@ describe('Generated MCP fail-closed tenant context (#1554)', () => {
       const text = res.content.map((c) => c.text).join('\n');
       expect(text).toContain('A-One');
       expect(text).toContain('B-One');
+    });
+  });
+
+  describe('REST & STI tenancy parity (#6627)', () => {
+    it('REST APIGenerator refuses unauthenticated callers (401), refuses tenantless writes (403), and scopes reads to principal tenant', async () => {
+      const anonymousApi = new APIGenerator({ basePath: '/api/v1' }, { db });
+      const anonRes = await anonymousApi.generateHandler()(
+        new Request('http://localhost/api/v1/tenantdocs'),
+      );
+      expect(anonRes.status).toBe(401);
+
+      const tenantlessWriteApi = new APIGenerator(
+        {
+          basePath: '/api/v1',
+          authMiddleware: () => async (req) => req,
+          resolveTenant: () => ({ tenantId: undefined }),
+        },
+        { db },
+      );
+      const deniedWriteRes = await tenantlessWriteApi.generateHandler()(
+        new Request('http://localhost/api/v1/tenantdocs', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name: 'Should-Fail' }),
+        }),
+      );
+      expect(deniedWriteRes.status).toBe(403);
+      const deniedJson = (await deniedWriteRes.json()) as Record<
+        string,
+        unknown
+      >;
+      expect(deniedJson.error || deniedJson.code).toBeTruthy();
+
+      const tenantAApi = new APIGenerator(
+        {
+          basePath: '/api/v1',
+          authMiddleware: () => async (req) => req,
+          resolveTenant: () => ({ tenantId: 'tenant-a' }),
+        },
+        { db },
+      );
+      const allowedRes = await tenantAApi.generateHandler()(
+        new Request('http://localhost/api/v1/tenantdocs'),
+      );
+      expect(allowedRes.status).toBe(200);
+      const allowedText = await allowedRes.text();
+      expect(allowedText).toContain('A-One');
+      expect(allowedText).toContain('A-Two');
+      expect(allowedText).not.toContain('B-One');
+    });
+
+    it('inherits @TenantScoped deterministically onto STI subtypes in both core ObjectRegistry and MCP gate', async () => {
+      expect(ObjectRegistry.isTenantScoped('TenantDocSubtype')).toBe(true);
+      expect(
+        ObjectRegistry.getTenantScopedConfig('TenantDocSubtype')?.mode,
+      ).toBe('optional');
+
+      const genDenied = new MCPGenerator(
+        {},
+        {
+          db,
+          user: { id: 'op' },
+          permissions: ['tenantdocsubtypes.read', 'tenantdocs.read'],
+        },
+      );
+      const denied = await genDenied.handleToolCall({
+        method: 'tools/call',
+        params: { name: 'tenantdocsubtype_list', arguments: {} },
+      });
+      expect(denied.isError).toBe(true);
+      expect(denied.structuredContent).toMatchObject({
+        error: {
+          code: 'TENANT_CONTEXT_REQUIRED',
+        },
+      });
     });
   });
 

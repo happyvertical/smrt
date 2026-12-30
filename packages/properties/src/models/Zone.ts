@@ -5,7 +5,12 @@
  * They can be nested arbitrarily using the parentId self-reference.
  */
 
-import { foreignKey, SmrtHierarchical, smrt } from '@happyvertical/smrt-core';
+import {
+  field,
+  foreignKey,
+  SmrtHierarchical,
+  smrt,
+} from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import type { ZoneOptions, ZoneTreeNode } from '../types';
 
@@ -59,11 +64,13 @@ export class Zone extends SmrtHierarchical {
   /**
    * Width in pixels (null = fluid)
    */
+  @field({ type: 'integer', nullable: true })
   width: number | null = null;
 
   /**
    * Height in pixels (null = fluid)
    */
+  @field({ type: 'integer', nullable: true })
   height: number | null = null;
 
   /**

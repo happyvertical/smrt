@@ -240,6 +240,275 @@ export default defineConfig({
     // while lowering decorators, so it must be inside the worker artifact.
     expect(compiled).not.toContain('@oxc-project/runtime');
   }, 150_000);
+
+  it('compiles direct TypeScript-source providers into .smrt/runtime/register.js so plain Node workers load their constructors (#6628)', async () => {
+    mkdirSync(join(projectRoot, 'src/routes'), { recursive: true });
+    mkdirSync(join(projectRoot, 'src/lib/objects'), { recursive: true });
+    mkdirSync(join(projectRoot, 'node_modules/@happyvertical'), {
+      recursive: true,
+    });
+    symlinkSync(
+      resolve(import.meta.dirname, '../..'),
+      join(projectRoot, 'node_modules/@happyvertical/smrt-core'),
+      'dir',
+    );
+
+    // Linked workspace-style TypeScript-source provider (`"import": "./src/index.ts"`)
+    // using `@smrt()` decorators AND a `.js` relative import to a `.ts` sibling.
+    const tsProviderDir = join(projectRoot, 'node_modules/@test/ts-provider');
+    const nestedJsDepDir = join(
+      tsProviderDir,
+      'node_modules/@nested/js-helper',
+    );
+    mkdirSync(join(tsProviderDir, 'src'), { recursive: true });
+    mkdirSync(join(tsProviderDir, 'dist'), { recursive: true });
+    mkdirSync(nestedJsDepDir, { recursive: true });
+    writeFileSync(
+      join(nestedJsDepDir, 'package.json'),
+      JSON.stringify({
+        name: '@nested/js-helper',
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': './index.js' },
+      }),
+    );
+    writeFileSync(
+      join(nestedJsDepDir, 'index.js'),
+      "export const NESTED_SUFFIX = 'isolated-js';\n",
+    );
+    writeFileSync(
+      join(tsProviderDir, 'package.json'),
+      JSON.stringify({
+        name: '@test/ts-provider',
+        version: '0.1.0',
+        type: 'module',
+        dependencies: {
+          '@happyvertical/smrt-core': '0.81.0',
+        },
+        exports: {
+          '.': { import: './src/index.ts' },
+          './manifest': './dist/manifest.json',
+          './manifest.json': './dist/manifest.json',
+        },
+      }),
+    );
+    writeFileSync(
+      join(tsProviderDir, 'src/constants.ts'),
+      "export const PROVIDER_TAG = 'from-ts-provider';\n",
+    );
+    writeFileSync(
+      join(tsProviderDir, 'src/index.ts'),
+      [
+        "import { SmrtCollection, SmrtObject, smrt } from '@happyvertical/smrt-core';",
+        "import { NESTED_SUFFIX } from '@nested/js-helper';",
+        "import { PROVIDER_TAG } from './constants.js';",
+        '@smrt()',
+        'export class ProviderJob extends SmrtObject {',
+        "  title: string = '';",
+        '  describeJob(): string {',
+        '    return PROVIDER_TAG + ":" + this.title + ":" + NESTED_SUFFIX;',
+        '  }',
+        '}',
+        'export class ProviderJobCollection extends SmrtCollection<ProviderJob> {',
+        '  static readonly _itemClass = ProviderJob;',
+        '}',
+      ].join('\n'),
+    );
+    writeFileSync(
+      join(tsProviderDir, 'dist/manifest.json'),
+      JSON.stringify({
+        version: '1.0.0',
+        timestamp: 0,
+        moduleType: 'smrt',
+        packageName: '@test/ts-provider',
+        objects: {
+          '@test/ts-provider:ProviderJob': {
+            name: 'providerjob',
+            className: 'ProviderJob',
+            collection: 'provider_jobs',
+            packageName: '@test/ts-provider',
+            importPath: '@test/ts-provider',
+            exportName: 'ProviderJob',
+            collectionExportName: 'ProviderJobCollection',
+            hasCollection: true,
+            fields: {
+              title: { type: 'text', required: false, default: '' },
+            },
+            methods: {},
+            decoratorConfig: {},
+          },
+        },
+      }),
+    );
+
+    writeFileSync(
+      join(projectRoot, 'package.json'),
+      JSON.stringify({
+        name: '@test/worker-ts-consumer',
+        private: true,
+        type: 'module',
+        imports: { '#lib/*': './src/lib/*' },
+        dependencies: {
+          '@test/ts-provider': '0.1.0',
+        },
+      }),
+    );
+    writeFileSync(
+      join(projectRoot, 'tsconfig.json'),
+      JSON.stringify({ extends: '$app/tsconfig' }),
+    );
+    writeFileSync(
+      join(projectRoot, 'src/app.html'),
+      '<!doctype html><html><head>%sveltekit.head%</head><body><div style="display: contents">%sveltekit.body%</div></body></html>',
+    );
+    writeFileSync(
+      join(projectRoot, 'src/routes/+page.svelte'),
+      '<h1>app</h1>\n',
+    );
+    writeFileSync(
+      join(projectRoot, 'src/lib/objects/LocalJob.ts'),
+      [
+        "import { SmrtObject, smrt } from '@happyvertical/smrt-core';",
+        '@smrt()',
+        'export class LocalJob extends SmrtObject {',
+        "  name: string = '';",
+        '}',
+      ].join('\n'),
+    );
+
+    const coreSourceUrl = pathToFileURL(
+      resolve(import.meta.dirname, '../index.ts'),
+    ).href;
+    const producerPluginUrl = pathToFileURL(
+      resolve(import.meta.dirname, 'index.ts'),
+    ).href;
+    const consumerPluginUrl = pathToFileURL(
+      resolve(import.meta.dirname, '../consumer-plugin/index.ts'),
+    ).href;
+
+    writeFileSync(
+      join(projectRoot, 'vite.config.ts'),
+      `import { sveltekit } from '@sveltejs/kit/vite';
+import { smrtPlugin } from ${JSON.stringify(producerPluginUrl)};
+import { smrtConsumer } from ${JSON.stringify(consumerPluginUrl)};
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  oxc: { decorator: { legacy: true, emitDecoratorMetadata: true } },
+  resolve: { alias: { '@happyvertical/smrt-core': ${JSON.stringify(coreSourceUrl)} } },
+  plugins: [
+    sveltekit(),
+    smrtPlugin({
+      projectRoot: ${JSON.stringify(projectRoot)},
+      include: ['src/lib/objects/**/*.ts'],
+      generateTypes: false,
+      svelteKit: {
+        enabled: true,
+        routesDir: 'src/routes/api',
+        objectsDir: 'src/lib/objects',
+        configPath: 'src/lib/server',
+        configFileName: 'smrt.ts',
+      },
+    }),
+    smrtConsumer({
+      projectRoot: ${JSON.stringify(projectRoot)},
+      packages: ['@test/ts-provider'],
+      generateTypes: false,
+      disableScanning: true,
+    }),
+  ],
+});
+`,
+    );
+
+    const viteCli = resolve(
+      import.meta.dirname,
+      '../../../../node_modules/vite/bin/vite.js',
+    );
+    await execFileAsync(
+      process.execPath,
+      [viteCli, 'build', '--config', join(projectRoot, 'vite.config.ts')],
+      { cwd: projectRoot, maxBuffer: 32 * 1024 * 1024, timeout: 110_000 },
+    );
+
+    const output = join(projectRoot, WORKER_REGISTRATION_PATH);
+    expect(existsSync(output)).toBe(true);
+
+    const probe = join(projectRoot, 'probe-ts-provider.mjs');
+    writeFileSync(
+      probe,
+      [
+        "const { ObjectRegistry } = await import('@happyvertical/smrt-core');",
+        `await import(${JSON.stringify(pathToFileURL(output).href)});`,
+        "const providerEntry = ObjectRegistry.getClass('@test/ts-provider:ProviderJob');",
+        "const localEntry = ObjectRegistry.getClass('@test/worker-ts-consumer:LocalJob');",
+        "const instance = providerEntry && new providerEntry.constructor({ title: 'nightly' });",
+        'console.log(JSON.stringify({',
+        '  hasProvider: Boolean(providerEntry),',
+        '  hasProviderCollection: Boolean(providerEntry?.collectionConstructor),',
+        '  hasLocal: Boolean(localEntry),',
+        '  described: instance?.describeJob(),',
+        '}));',
+      ].join('\n'),
+    );
+
+    const { stdout } = await execFileAsync(process.execPath, [probe], {
+      cwd: projectRoot,
+      timeout: 30_000,
+    });
+    expect(JSON.parse(stdout.trim().split('\n').at(-1) ?? '{}')).toEqual({
+      hasProvider: true,
+      hasProviderCollection: true,
+      hasLocal: true,
+      described: 'from-ts-provider:nightly:isolated-js',
+    });
+  }, 150_000);
+
+  it('fails fast with an actionable error when a transitive-only importSmrtDependency target resolves to TypeScript source (#6628)', async () => {
+    const providerDir = join(projectRoot, 'node_modules/@test/js-host');
+    const nestedTsDir = join(providerDir, 'node_modules/@nested/ts-only-model');
+    mkdirSync(join(nestedTsDir, 'src'), { recursive: true });
+    mkdirSync(join(projectRoot, '.smrt'), { recursive: true });
+    writeFileSync(
+      join(providerDir, 'package.json'),
+      JSON.stringify({
+        name: '@test/js-host',
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': './index.js' },
+      }),
+    );
+    writeFileSync(join(providerDir, 'index.js'), 'export {};\n');
+    writeFileSync(
+      join(nestedTsDir, 'package.json'),
+      JSON.stringify({
+        name: '@nested/ts-only-model',
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': { import: './src/index.ts' } },
+      }),
+    );
+    writeFileSync(
+      join(nestedTsDir, 'src/index.ts'),
+      'export class NestedTsModel {}\n',
+    );
+    writeFileSync(
+      join(projectRoot, '.smrt/register.js'),
+      'const m = await importSmrtDependency("@nested/ts-only-model", "@test/js-host");\nexport default m;\n',
+    );
+    const entry = join(projectRoot, 'smrt-register.ts');
+    writeFileSync(entry, "import './.smrt/register.js';\n");
+
+    await expect(
+      buildWorkerRegistration({
+        projectRoot,
+        registrationFile: entry,
+        resolvedConfig: { mode: 'production', resolve: { alias: [] } },
+      }),
+    ).rejects.toThrow(
+      /Cannot compile worker registration.*@nested\/ts-only-model.*@test\/js-host/,
+    );
+  });
 });
 
 describe('Node import-map selection matches bundled workers', () => {

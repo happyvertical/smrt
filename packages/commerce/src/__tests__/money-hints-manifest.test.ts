@@ -9,6 +9,7 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { isMoneyFieldUI } from '@happyvertical/smrt-core/ui-metadata';
 import { getTestManifestPath } from '@happyvertical/smrt-vitest';
 import { describe, expect, it } from 'vitest';
 
@@ -54,8 +55,17 @@ describe('commerce manifest money hints', () => {
     for (const name of names) {
       const field = fieldsOf(cls)[name];
       expect(field?.type, `${cls}.${name}`).toBe('integer');
-      expect(field?._meta?.ui?.format, `${cls}.${name}`).toBe('money');
+      expect(
+        isMoneyFieldUI(field?.type, field?._meta?.ui),
+        `${cls}.${name}`,
+      ).toBe(true);
     }
+  });
+
+  it('migrates Customer.creditLimit to ratified ui.widget currency (#6627)', () => {
+    expect(fieldsOf('Customer').creditLimit._meta?.ui).toEqual({
+      widget: 'currency',
+    });
   });
 
   // #4011: every money-named integer on the document-money models (and the
@@ -93,7 +103,9 @@ describe('commerce manifest money hints', () => {
           continue;
         }
         checked++;
-        if (field._meta?.ui?.format !== 'money') missing.push(`${cls}.${name}`);
+        if (!isMoneyFieldUI(field.type, field._meta?.ui)) {
+          missing.push(`${cls}.${name}`);
+        }
       }
     }
     expect(missing).toEqual([]);

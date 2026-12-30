@@ -32,6 +32,7 @@ import {
   withEmbeddedWriteQueue,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   assertHydratedMailAccess,
   assertMailScopeOn,
@@ -46,6 +47,8 @@ import {
   mailFlag,
   resolveMailPrincipal,
 } from '../access.js';
+import { ensureMailChangeFeedCheckRegistered } from '../change-feed-visibility.js';
+import { recordMailDeletion } from '../mail-deletions.js';
 import {
   approvedDraftChanged,
   auditMailAction,
@@ -264,9 +267,12 @@ const DRAFT_RESET_FIELDS = [
   'headers',
 ];
 
+ensureMailChangeFeedCheckRegistered();
+
 @TenantScoped({ mode: 'optional' })
 @smrt({
   tableStrategy: 'sti',
+  changeFeedCheck: 'smrt-messages:account-access',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { skipApiCheck: true },
@@ -509,6 +515,14 @@ export class Message extends SmrtObject {
       await assertProtectedNotificationDelete(this);
       return super.delete(options);
     });
+  }
+
+  /** @internal */
+  protected override async beforeRowDelete(
+    db: DatabaseInterface,
+  ): Promise<void> {
+    await super.beforeRowDelete(db);
+    await recordMailDeletion(this, 'message', db);
   }
 
   /**

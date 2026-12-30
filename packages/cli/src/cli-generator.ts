@@ -19,12 +19,17 @@ import {
   applyUpdateInput,
   assertCreateInput,
   assertCreateTargetSurface,
+  importOptionalDependency,
   isCreateOpenOnSurface,
   isCrudOperation,
   isFrameworkBaseClass,
   ObjectRegistry,
   prepareWriteInput,
 } from '@happyvertical/smrt-core';
+import {
+  runWithTenantGate,
+  toTransportErrorEnvelope,
+} from '@happyvertical/smrt-core/generators';
 import { loadLocalTestManifestSync } from '@happyvertical/smrt-core/manifest';
 import {
   hasRuntimeExposureGate,
@@ -40,6 +45,7 @@ import {
 } from '@happyvertical/utils';
 import { VAULT_EXIT_CODES } from './app/vault-exit-codes.js';
 import { resolveManifestEntryPackageName } from './discovery/manifest-identity.js';
+import { importConsumerPackage } from './loaders/consumer-package.js';
 
 // Read version from package.json (ESM-compatible)
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -190,8 +196,10 @@ export interface CLIConfig {
 }
 
 export interface CLIContext {
-  /** Trusted host-selected tenant; never inferred from command arguments. */
+  /** Trusted host-selected tenant; may be overridden explicitly by `--tenant` on local admin CLI invocations. */
   tenantId?: string;
+  /** Trusted host opt-in to cross-tenant local admin CLI execution (`--all-tenants`). */
+  allowCrossTenant?: boolean;
   db?: DatabaseInterface;
   /**
    * Opaque AI client passed through to collection/instance configs. The
@@ -773,6 +781,172 @@ export class CLIGenerator {
    */
   private vaultRefusal?: { code: string; publicMessage: string };
 
+  private isJsonOutputMode(options?: CliOptions): boolean {
+    return options?.json === true || options?.format === 'json';
+  }
+
+  private isStructuredJsonErrorMessage(message: string): boolean {
+    if (!message.startsWith('{')) return false;
+    try {
+      const parsed = JSON.parse(message) as { ok?: unknown; code?: unknown };
+      return parsed.ok === false && typeof parsed.code === 'string';
+    } catch {
+      return false;
+    }
+  }
+
+  private formatCommandFailure(error: unknown, options?: CliOptions): string {
+    if (
+      error instanceof Error &&
+      this.isStructuredJsonErrorMessage(error.message)
+    ) {
+      return error.message;
+    }
+    if (this.isJsonOutputMode(options)) {
+      return JSON.stringify(toTransportErrorEnvelope(error));
+    }
+    return error instanceof Error ? error.message : 'Unknown error';
+  }
+
+  private createOutputSpinner(
+    text: string,
+    options?: CliOptions,
+  ): {
+    succeed: (text?: string) => void;
+    fail: (text?: string) => void;
+  } {
+    if (this.isJsonOutputMode(options)) {
+      return {
+        succeed: () => {},
+        fail: () => {},
+      };
+    }
+    return this.createSpinner(text);
+  }
+
+  private inspectArgvTenantAndJson(argv: string[]): {
+    explicitTenant: string | undefined;
+    effectiveTenantId: string | undefined;
+    invalidTenant: boolean;
+    jsonRequested: boolean;
+  } {
+    let explicitTenant: string | undefined;
+    let invalidTenant = false;
+    let jsonRequested = false;
+
+    for (let i = 0; i < argv.length; i++) {
+      const token = argv[i];
+      if (token === '--') break;
+      if (token === '--json' || token === '--format=json') {
+        jsonRequested = true;
+        continue;
+      }
+      if (token === '--format') {
+        if (argv[i + 1] === 'json') {
+          jsonRequested = true;
+          i++;
+        }
+        continue;
+      }
+      if (token === '--tenant') {
+        const next = argv[i + 1];
+        if (
+          typeof next !== 'string' ||
+          next === '--' ||
+          next.startsWith('-') ||
+          next.trim().length === 0
+        ) {
+          invalidTenant = true;
+        } else {
+          explicitTenant = next.trim();
+          invalidTenant = false;
+          i++;
+        }
+      } else if (token.startsWith('--tenant=')) {
+        const value = token.slice('--tenant='.length).trim();
+        if (value.length === 0) {
+          invalidTenant = true;
+        } else {
+          explicitTenant = value;
+          invalidTenant = false;
+        }
+      }
+    }
+
+    return {
+      explicitTenant,
+      effectiveTenantId: explicitTenant ?? this.context.tenantId,
+      invalidTenant,
+      jsonRequested,
+    };
+  }
+
+  private isModelOrAncestorTenantScoped(targetClassName: string): boolean {
+    if (ObjectRegistry.isTenantScoped(targetClassName)) {
+      return true;
+    }
+    const chain = ObjectRegistry.getInheritanceChain(targetClassName);
+    return chain.some((ancestor) => ObjectRegistry.isTenantScoped(ancestor));
+  }
+
+  private async ensureTenancyRunnerForCommand(
+    targetClassName: string,
+    explicitTenant: string | undefined,
+    allowCrossTenant: boolean,
+  ): Promise<void> {
+    const globalRunner = globalThis as {
+      __smrtTenantEntryPointRunner?: unknown;
+    };
+    if (globalRunner.__smrtTenantEntryPointRunner === undefined) {
+      let tenancy:
+        | {
+            enableTenancy?: () => void;
+            isTenancyEnabled?: () => boolean;
+          }
+        | undefined;
+      try {
+        tenancy = await importConsumerPackage(
+          '@happyvertical/smrt-tenancy',
+          process.cwd(),
+        );
+      } catch {
+        try {
+          tenancy = (await importOptionalDependency(
+            '@happyvertical/smrt-tenancy',
+            'Install @happyvertical/smrt-tenancy to enforce CLI tenant scoping.',
+          )) as typeof tenancy;
+        } catch {
+          // Handled fail-closed below when the model or flags require tenancy.
+        }
+      }
+      if (
+        typeof tenancy?.enableTenancy === 'function' &&
+        tenancy.isTenancyEnabled?.() !== true
+      ) {
+        tenancy.enableTenancy();
+      }
+    }
+    if (globalRunner.__smrtTenantEntryPointRunner === undefined) {
+      const requiresTenancy =
+        explicitTenant !== undefined ||
+        allowCrossTenant ||
+        this.isModelOrAncestorTenantScoped(targetClassName);
+      if (requiresTenancy) {
+        throw Object.assign(
+          new Error(
+            `Tenant context required for ${targetClassName}. Install @happyvertical/smrt-tenancy and pass --tenant <id> or --all-tenants.`,
+          ),
+          {
+            code: 'TENANT_CONTEXT_REQUIRED',
+            status: 403,
+            publicMessage:
+              'Tenant context required. Install @happyvertical/smrt-tenancy and pass --tenant <id> or --all-tenants.',
+          },
+        );
+      }
+    }
+  }
+
   private exitWithError(message: string, code = 1): void {
     // A refused write is reported structured, with its own exit code.
     if (this.vaultRefusal) {
@@ -952,8 +1126,10 @@ export class CLIGenerator {
    */
   private async getObjectCommandsLazy(
     objectName: string,
+    effectiveTenantId: string | undefined = this.context.tenantId,
   ): Promise<CLICommand[]> {
     const lowerName = objectName.toLowerCase();
+    const cacheKey = `${lowerName}\0${effectiveTenantId ?? ''}`;
     const generation = ObjectRegistry.getGeneration();
     if (this.objectCommandsGeneration !== generation) {
       this.objectCommandsCache.clear();
@@ -961,7 +1137,7 @@ export class CLIGenerator {
     }
 
     // Return cached commands if available
-    const cachedCommands = this.objectCommandsCache.get(lowerName);
+    const cachedCommands = this.objectCommandsCache.get(cacheKey);
     // Live create choices can change without a registry generation change.
     if (cachedCommands && !hasRuntimeExposureGate()) return cachedCommands;
 
@@ -984,12 +1160,16 @@ export class CLIGenerator {
 
     // Generate commands for this object using simple name
     const classInfo = registeredClasses.get(matchedKey);
-    const commands = await this.generateObjectCommands(actualName, classInfo);
+    const commands = await this.generateObjectCommands(
+      actualName,
+      classInfo,
+      effectiveTenantId,
+    );
 
     // Metadata loading during generation can itself advance the registry.
     this.objectCommandsGeneration = ObjectRegistry.getGeneration();
     // Cache the commands
-    this.objectCommandsCache.set(lowerName, commands);
+    this.objectCommandsCache.set(cacheKey, commands);
 
     if (!hasRuntimeExposureGate()) return commands;
     return commands.filter((command) =>
@@ -999,7 +1179,7 @@ export class CLIGenerator {
         ),
         {
           surface: 'cli',
-          tenantId: this.context.tenantId,
+          tenantId: effectiveTenantId,
         },
       ),
     );
@@ -1010,6 +1190,7 @@ export class CLIGenerator {
    */
   private async findObjectCommand(
     commandName: string,
+    effectiveTenantId: string | undefined = this.context.tenantId,
   ): Promise<CLICommand | undefined> {
     // Parse command name to extract object name
     // Format: objectname:action (e.g., council:list, event:get)
@@ -1024,7 +1205,10 @@ export class CLIGenerator {
     await this.ensureManifestLoaded();
 
     // Get commands for this object (lazy generation)
-    const objectCommands = await this.getObjectCommandsLazy(objectName);
+    const objectCommands = await this.getObjectCommandsLazy(
+      objectName,
+      effectiveTenantId,
+    );
 
     // Find the specific command
     return objectCommands.find(
@@ -1144,6 +1328,7 @@ export class CLIGenerator {
   private async generateObjectCommands(
     objectName: string,
     _classInfo: ReturnType<typeof ObjectRegistry.getClass>,
+    effectiveTenantId: string | undefined = this.context.tenantId,
   ): Promise<CLICommand[]> {
     const commands: CLICommand[] = [];
     const lowerName = objectName.toLowerCase();
@@ -1242,7 +1427,7 @@ export class CLIGenerator {
 
       const targets = ObjectRegistry.getCreateTargets(objectName, {
         surface: 'cli',
-        tenantId: this.context.tenantId,
+        tenantId: effectiveTenantId,
       });
       // Only subtypes whose own `cli` surface opens create are offered.
       const subtypes = targets.subtypes.filter((target) =>
@@ -1501,27 +1686,119 @@ export class CLIGenerator {
     }
 
     const runtimeModel = _classInfo;
-    return commands.map((command) => ({
-      ...command,
-      runtimeModel,
-      handler: async (...args) => {
-        if (
-          hasRuntimeExposureGate() &&
-          !isRuntimeModelEnabled(
-            ObjectRegistry.getExposureModel(
-              runtimeModel?.qualifiedName ?? objectName,
-            ),
-            {
-              surface: 'cli',
-              tenantId: this.context.tenantId,
-            },
-          )
-        ) {
-          throw new Error('Unknown command');
-        }
-        return command.handler?.(...args);
-      },
-    }));
+    return commands.map((command) => {
+      const commandOptions: Record<string, CLIOptionConfig> = {
+        ...(command.options ?? {}),
+      };
+      if (!('tenant' in commandOptions)) {
+        commandOptions.tenant = {
+          type: 'string',
+          description: 'tenant ID scope for tenant-scoped models',
+        };
+      }
+      if (!('all-tenants' in commandOptions)) {
+        commandOptions['all-tenants'] = {
+          type: 'boolean',
+          description:
+            'explicit local-admin opt-in for cross-tenant CLI access',
+        };
+      }
+      if (!('json' in commandOptions)) {
+        commandOptions.json = {
+          type: 'boolean',
+          description: 'output structured JSON response and error envelope',
+        };
+      }
+
+      return {
+        ...command,
+        options: commandOptions,
+        runtimeModel,
+        handler: async (args, options = {}) => {
+          const rawTenant = options.tenant;
+          if (
+            rawTenant !== undefined &&
+            (typeof rawTenant !== 'string' || rawTenant.trim().length === 0)
+          ) {
+            const invalidTenantError = Object.assign(
+              new Error('--tenant must be a non-empty tenant ID.'),
+              {
+                code: 'CLI_INVALID_TENANT_FLAG',
+                status: 400,
+                publicMessage: '--tenant must be a non-empty tenant ID.',
+              },
+            );
+            this.exitWithError(
+              this.formatCommandFailure(invalidTenantError, options),
+            );
+            return;
+          }
+          const explicitTenant =
+            typeof rawTenant === 'string' ? rawTenant.trim() : undefined;
+          const explicitAllTenants =
+            options['all-tenants'] === true || options.allTenants === true;
+          if (explicitTenant !== undefined && explicitAllTenants) {
+            const conflictError = Object.assign(
+              new Error('Cannot combine --tenant and --all-tenants.'),
+              {
+                code: 'CLI_CONFLICTING_TENANT_FLAGS',
+                status: 400,
+                publicMessage: 'Cannot combine --tenant and --all-tenants.',
+              },
+            );
+            this.exitWithError(
+              this.formatCommandFailure(conflictError, options),
+            );
+            return;
+          }
+
+          const effectiveTenantId = explicitTenant ?? this.context.tenantId;
+          const allowCrossTenant =
+            explicitAllTenants || this.context.allowCrossTenant === true;
+
+          if (
+            hasRuntimeExposureGate() &&
+            !isRuntimeModelEnabled(
+              ObjectRegistry.getExposureModel(
+                runtimeModel?.qualifiedName ?? objectName,
+              ),
+              {
+                surface: 'cli',
+                tenantId: effectiveTenantId,
+              },
+            )
+          ) {
+            throw new Error('Unknown command');
+          }
+
+          const targetClassName =
+            runtimeModel?.qualifiedName ??
+            ObjectRegistry.getClass(objectName)?.qualifiedName ??
+            objectName;
+
+          try {
+            await this.ensureTenancyRunnerForCommand(
+              targetClassName,
+              explicitTenant,
+              allowCrossTenant,
+            );
+            return await runWithTenantGate(
+              {
+                className: targetClassName,
+                tenantId: effectiveTenantId,
+                allowCrossTenant,
+                surface: 'CLI',
+              },
+              async () => {
+                await command.handler?.(args, options);
+              },
+            );
+          } catch (error) {
+            this.exitWithError(this.formatCommandFailure(error, options));
+          }
+        },
+      };
+    });
   }
 
   /**
@@ -1571,12 +1848,31 @@ export class CLIGenerator {
       'gnode list-templates',
       'gnode ls',
     ]);
+    const argvTenantInfo = this.inspectArgvTenantAndJson(processedArgv);
+    const lookupTenantId = argvTenantInfo.effectiveTenantId;
     if (
       !command &&
       parsed.command &&
       !builtInScaffoldCommands.has(parsed.command)
     ) {
-      command = await this.findObjectCommand(parsed.command);
+      if (argvTenantInfo.invalidTenant && parsed.command.includes(':')) {
+        const invalidTenantError = Object.assign(
+          new Error('--tenant must be a non-empty tenant ID.'),
+          {
+            code: 'CLI_INVALID_TENANT_FLAG',
+            status: 400,
+            publicMessage: '--tenant must be a non-empty tenant ID.',
+          },
+        );
+        this.exitWithError(
+          this.formatCommandFailure(invalidTenantError, {
+            ...parsed.options,
+            ...(argvTenantInfo.jsonRequested ? { json: true } : {}),
+          }),
+        );
+        return;
+      }
+      command = await this.findObjectCommand(parsed.command, lookupTenantId);
       if (
         command &&
         matchLeadingCommand(processedArgv, [command], {}).command
@@ -1606,9 +1902,22 @@ export class CLIGenerator {
         const missingArgs = command.args
           ?.slice(parsed.args.length)
           .filter((arg) => !arg.startsWith('[') || !arg.endsWith(']'));
-        this.exitWithError(
-          `Missing required arguments: ${missingArgs?.join(', ') || ''}`,
-        );
+        const missingMessage = `Missing required arguments: ${missingArgs?.join(', ') || ''}`;
+        if (
+          !commands.includes(command) &&
+          this.isJsonOutputMode(parsed.options)
+        ) {
+          const missingError = Object.assign(new Error(missingMessage), {
+            code: 'CLI_MISSING_ARGUMENTS',
+            status: 400,
+            publicMessage: missingMessage,
+          });
+          this.exitWithError(
+            this.formatCommandFailure(missingError, parsed.options),
+          );
+          return;
+        }
+        this.exitWithError(missingMessage);
         return;
       }
 
@@ -1640,6 +1949,20 @@ export class CLIGenerator {
         await command.handler(parsed.args, parsed.options);
         return;
       } catch (error) {
+        if (
+          error instanceof Error &&
+          this.isStructuredJsonErrorMessage(error.message)
+        ) {
+          this.exitWithError(error.message);
+          return;
+        }
+        if (
+          !commands.includes(command) &&
+          this.isJsonOutputMode(parsed.options)
+        ) {
+          this.exitWithError(this.formatCommandFailure(error, parsed.options));
+          return;
+        }
         this.exitWithError(
           `Error: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
@@ -1776,7 +2099,10 @@ export class CLIGenerator {
 
     if (matchingObject) {
       // Lazy load just this object's commands for help
-      const objectCommands = await this.getObjectCommandsLazy(matchingObject);
+      const objectCommands = await this.getObjectCommandsLazy(
+        matchingObject,
+        lookupTenantId,
+      );
       await this.showObjectHelp(matchingObject, objectCommands);
       return;
     }
@@ -2284,7 +2610,10 @@ export class CLIGenerator {
     objectName: string,
     options: CliOptions,
   ): Promise<void> {
-    const spinner = this.createSpinner(`Listing ${objectName} objects...`);
+    const spinner = this.createOutputSpinner(
+      `Listing ${objectName} objects...`,
+      options,
+    );
 
     try {
       const collection = await this.getCollection(objectName);
@@ -2311,16 +2640,14 @@ export class CLIGenerator {
 
       spinner.succeed(`Found ${results.length} ${objectName} objects`);
 
-      if (options.format === 'json') {
+      if (this.isJsonOutputMode(options)) {
         console.log(JSON.stringify(results, null, 2));
       } else {
         this.displayTable(results, objectName);
       }
     } catch (error) {
       spinner.fail(`Failed to list ${objectName} objects`);
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 
@@ -2332,7 +2659,10 @@ export class CLIGenerator {
     id: string,
     options: CliOptions,
   ): Promise<void> {
-    const spinner = this.createSpinner(`Getting ${objectName}...`);
+    const spinner = this.createOutputSpinner(
+      `Getting ${objectName}...`,
+      options,
+    );
 
     try {
       const collection = await this.getCollection(objectName);
@@ -2340,13 +2670,21 @@ export class CLIGenerator {
 
       if (!result) {
         spinner.fail(`${objectName} not found`);
-        this.exitWithError(`${objectName} not found`);
+        const notFoundError = Object.assign(
+          new Error(`${objectName} not found`),
+          {
+            code: 'not_found',
+            status: 404,
+            publicMessage: `${objectName} not found`,
+          },
+        );
+        this.exitWithError(this.formatCommandFailure(notFoundError, options));
         return;
       }
 
       spinner.succeed(`Found ${objectName}`);
 
-      if (options.format === 'yaml') {
+      if (options.format === 'yaml' && options.json !== true) {
         // Simple YAML-like output
         console.log(this.toYamlString(result));
       } else {
@@ -2354,9 +2692,7 @@ export class CLIGenerator {
       }
     } catch (error) {
       spinner.fail(`Failed to get ${objectName}`);
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 
@@ -2369,9 +2705,13 @@ export class CLIGenerator {
   ): Promise<void> {
     try {
       let data: Record<string, unknown> = {};
+      const effectiveTenantId =
+        (typeof options.tenant === 'string' && options.tenant.trim().length > 0
+          ? options.tenant.trim()
+          : undefined) ?? this.context.tenantId;
       const context = {
         surface: 'cli' as const,
-        tenantId: this.context.tenantId,
+        tenantId: effectiveTenantId,
       };
       const initialTarget = ObjectRegistry.resolveCreateTarget(
         objectName,
@@ -2421,7 +2761,10 @@ export class CLIGenerator {
       // keys are skipped, a protected field with a value is refused (#5195),
       // whichever input mode supplied it.
       data = prepareWriteInput(target.collectionName, target.data);
-      const spinner = this.createSpinner(`Creating ${objectName}...`);
+      const spinner = this.createOutputSpinner(
+        `Creating ${objectName}...`,
+        options,
+      );
 
       const collection = await this.getCollection(target.collectionName);
       // Create input names declared fields and settable accessors only.
@@ -2434,9 +2777,7 @@ export class CLIGenerator {
         console.log(JSON.stringify(result, null, 2));
       }
     } catch (error) {
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 
@@ -2453,7 +2794,15 @@ export class CLIGenerator {
       const existing = await collection.get(id);
 
       if (!existing) {
-        this.exitWithError(`${objectName} not found`);
+        const notFoundError = Object.assign(
+          new Error(`${objectName} not found`),
+          {
+            code: 'not_found',
+            status: 404,
+            publicMessage: `${objectName} not found`,
+          },
+        );
+        this.exitWithError(this.formatCommandFailure(notFoundError, options));
         return;
       }
 
@@ -2491,7 +2840,10 @@ export class CLIGenerator {
       // A protected field is compared with the loaded row: an unchanged value
       // is accepted, a changed one refused (#5195).
       data = prepareWriteInput(objectName, data, existing);
-      const spinner = this.createSpinner(`Updating ${objectName}...`);
+      const spinner = this.createOutputSpinner(
+        `Updating ${objectName}...`,
+        options,
+      );
 
       await collection.withAuditMutation(existing, 'updated', async (bound) => {
         // Input sets declared fields and settable accessors, nothing else:
@@ -2506,9 +2858,7 @@ export class CLIGenerator {
         console.log(JSON.stringify(existing, null, 2));
       }
     } catch (error) {
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 
@@ -2525,7 +2875,15 @@ export class CLIGenerator {
       const existing = await collection.get(id);
 
       if (!existing) {
-        this.exitWithError(`${objectName} not found`);
+        const notFoundError = Object.assign(
+          new Error(`${objectName} not found`),
+          {
+            code: 'not_found',
+            status: 404,
+            publicMessage: `${objectName} not found`,
+          },
+        );
+        this.exitWithError(this.formatCommandFailure(notFoundError, options));
         return;
       }
 
@@ -2544,15 +2902,19 @@ export class CLIGenerator {
         }
       }
 
-      const spinner = this.createSpinner(`Deleting ${objectName}...`);
+      const spinner = this.createOutputSpinner(
+        `Deleting ${objectName}...`,
+        options,
+      );
 
       await collection.delete(id);
 
       spinner.succeed(`Deleted ${objectName}`);
+      if (this.isJsonOutputMode(options)) {
+        console.log(JSON.stringify({ ok: true, id }, null, 2));
+      }
     } catch (error) {
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 
@@ -2570,7 +2932,15 @@ export class CLIGenerator {
       const obj = await collection.get(id);
 
       if (!obj) {
-        this.exitWithError(`${objectName} not found`);
+        const notFoundError = Object.assign(
+          new Error(`${objectName} not found`),
+          {
+            code: 'not_found',
+            status: 404,
+            publicMessage: `${objectName} not found`,
+          },
+        );
+        this.exitWithError(this.formatCommandFailure(notFoundError, options));
         return;
       }
 
@@ -2580,7 +2950,17 @@ export class CLIGenerator {
         methods.get(methodName);
 
       if (!methodDef) {
-        this.exitWithError(`Method ${methodName} not found on ${objectName}`);
+        const methodNotFoundError = Object.assign(
+          new Error(`Method ${methodName} not found on ${objectName}`),
+          {
+            code: 'not_found',
+            status: 404,
+            publicMessage: `Method ${methodName} not found on ${objectName}`,
+          },
+        );
+        this.exitWithError(
+          this.formatCommandFailure(methodNotFoundError, options),
+        );
         return;
       }
 
@@ -2679,9 +3059,7 @@ export class CLIGenerator {
       // Output result in JSON format
       console.log(JSON.stringify(result, null, 2));
     } catch (error) {
-      this.exitWithError(
-        error instanceof Error ? error.message : 'Unknown error',
-      );
+      this.exitWithError(this.formatCommandFailure(error, options));
     }
   }
 

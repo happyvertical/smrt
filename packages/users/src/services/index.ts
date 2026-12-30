@@ -343,12 +343,14 @@ export * from './RecipientActionLinkService.js';
 export {
   type CreateResourceGrantOptions,
   checkResourceOperationPermission,
+  checkResourceOperationPermissions,
   MAX_RESOURCE_GRANT_DELEGATION_DEPTH,
   type ResourceGrantDecision,
   ResourceGrantService,
   type ResourceIdentity,
   type ResourceIdentityVerifier,
   type ResourceOperationPermissionOptions,
+  type ResourceOperationPermissionsOptions,
   type RevokeResourceGrantOptions,
 } from './ResourceGrantService.js';
 export {
