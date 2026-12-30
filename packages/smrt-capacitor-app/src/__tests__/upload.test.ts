@@ -513,10 +513,10 @@ describe('browser upload queue (#6664)', () => {
     // The bearer goes to the API and never to a part URL.
     for (const call of server.calls) {
       if (call.method === 'PUT') {
-        expect(call.url.startsWith(BUCKET)).toBe(true);
+        expect(new URL(call.url).origin).toBe(BUCKET);
         expect(call.headers).toEqual({ 'x-checksum': 'keep-me' });
       } else {
-        expect(call.url.startsWith(API)).toBe(true);
+        expect(new URL(call.url).origin).toBe(API);
         expect(call.headers.authorization).toBe('Bearer tok-1');
       }
     }
