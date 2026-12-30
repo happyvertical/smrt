@@ -4,7 +4,7 @@
 // SMRT's coordinator. Nothing in the engine is written for these packages:
 // it reads their manifests. Runs on SQLite (the default config) and on
 // brokered PGlite (`pnpm test:pglite`).
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +22,7 @@ import {
   MemoryVersionStore,
 } from './index.ts';
 import { onPglite } from './pglite-env.ts';
+import { digestVersionHistory } from './portable-export.ts';
 import { OWNER_SLUG } from './principal.ts';
 
 const PACKAGES = [
@@ -445,6 +446,33 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     expect(
       await importUserApp({ dataDir: target, bundle, packages: PACKAGES }),
     ).toMatchObject({ status: 'imported' });
+    // A backup from before approvals existed carries no table for them: it
+    // still restores, with nothing approved.
+    const tables = bundle.tables.filter(
+      (t: { name: string }) => t.name !== PACKAGE_BINDINGS_TABLE,
+    ) as Array<{ name: string; rows: unknown[]; digest: string }>;
+    // Sealed again as an export of that time would be.
+    const older = {
+      ...bundle,
+      tables,
+      digest: createHash('sha256')
+        .update(
+          `${digestVersionHistory(bundle.versions)}\n${tables
+            .filter((t) => !t.name.startsWith('_smrt_'))
+            .map((t) => `${t.name}:${t.rows.length}:${t.digest}`)
+            .sort()
+            .join('\n')}`,
+        )
+        .digest('hex'),
+    };
+    expect(older.tables).toHaveLength(bundle.tables.length - 1);
+    expect(
+      await importUserApp({
+        dataDir: tmp('engine-sale-restore-older-'),
+        bundle: older,
+        packages: PACKAGES,
+      }),
+    ).toMatchObject({ status: 'imported' });
     const restored = await AppHost.open(target, {
       store,
       tenantId: TENANT,
@@ -474,5 +502,31 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     } finally {
       await restored.close();
     }
+  });
+
+  it('keeps selling while another stock feature waits for its approval', async () => {
+    // Purchase receipts ask for an approval of their own. Until the owner
+    // gives it, they are refused; the approved sale is not held up.
+    for (const recipe of [
+      'commerce.vendors',
+      'commerce.purchases',
+      'commerce.purchase-stock',
+    ])
+      await run({ type: 'enableRecipe', recipe });
+    expect(await host.packageBindings(owner())).toMatchObject([
+      { recipe: SALE, binding: 'stock', needsSettings: true },
+      {
+        recipe: 'commerce.purchase-stock',
+        binding: 'stock',
+        needsSettings: true,
+        settings: null,
+      },
+    ]);
+    const before = await onHand(carrots);
+    const order = await draft([
+      { skuId: carrots, quantity: 1, unitPrice: 350 },
+    ]);
+    await post(order.contractId);
+    expect(await onHand(carrots)).toBe(before - 1);
   });
 });

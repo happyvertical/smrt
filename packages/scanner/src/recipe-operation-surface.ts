@@ -36,9 +36,9 @@ export function packageNameAt(directory: string): string | null {
       const manifest = JSON.parse(
         readFileSync(join(current, 'package.json'), 'utf8'),
       ) as { name?: unknown };
-      return typeof manifest.name === 'string' && manifest.name
-        ? manifest.name
-        : null;
+      if (typeof manifest.name === 'string' && manifest.name)
+        return manifest.name;
+      // A marker with no name (`{ "type": "module" }`): look further up.
     } catch {
       // No package.json here, or one nobody can read: look further up.
     }

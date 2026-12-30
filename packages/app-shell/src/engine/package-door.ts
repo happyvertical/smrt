@@ -339,12 +339,16 @@ export class PackageDoor {
   }
 
   /**
-   * What the coordinator may join, as the app stands on `db`: null when the
-   * recipes that are on do not resolve (a binding with no provider, with two,
-   * or with no approved settings).
+   * What the coordinator may join for `sourceId`, as the app stands on `db`:
+   * null when its recipes do not resolve (a binding with no provider, with
+   * two, or with no approved settings). Another recipe that still waits for
+   * its own approval does not hold this one up: when the whole app does not
+   * resolve, the recipes that ask for a binding of their own are left out,
+   * all but `sourceId`.
    */
   private async composition(
     db: DatabaseInterface,
+    sourceId: string,
   ): Promise<RecipeSurfaceComposition | null> {
     const s = await this.mounted();
     const saved = new Map<string, unknown>();
@@ -366,19 +370,29 @@ export class PackageDoor {
         return settings != null && contract.normalize(settings) !== null;
       },
     };
-    const resolved = resolveRecipeRelationships({
-      ...s.relationships,
-      scope: { ...scope, tenantId: this.app.tenantId() },
-    });
-    if (!resolved.ok) return null;
-    return {
-      relationships: {
+    const all = s.relationships.cookbook.recipes;
+    const asking = new Set(s.bindings.map((b) => b.recipeId));
+    const own = all.filter((id) => id === sourceId || !asking.has(id));
+    for (const recipes of own.length < all.length ? [all, own] : [all]) {
+      const relationships = {
         ...s.relationships,
-        scope,
-        selections: resolved.plan.selections,
-      },
-      delegations: recipeTransactionDelegations(resolved.plan),
-    };
+        cookbook: { ...s.relationships.cookbook, recipes },
+      };
+      const resolved = resolveRecipeRelationships({
+        ...relationships,
+        scope: { ...scope, tenantId: this.app.tenantId() },
+      });
+      if (resolved.ok)
+        return {
+          relationships: {
+            ...relationships,
+            scope,
+            selections: resolved.plan.selections,
+          },
+          delegations: recipeTransactionDelegations(resolved.plan),
+        };
+    }
+    return null;
   }
 
   /**
@@ -414,7 +428,10 @@ export class PackageDoor {
             source: provider,
             providers: (await this.mounted()).providers,
             compositionFor: async (_tenantId, transaction) => {
-              const composition = await this.composition(transaction);
+              const composition = await this.composition(
+                transaction,
+                definition.recipeId,
+              );
               if (!composition) throw notReady();
               return composition;
             },
@@ -501,16 +518,20 @@ export class PackageDoor {
     bindingId: string,
     settings: unknown,
     context: OperationContext,
-  ): Promise<unknown | null> {
+  ): Promise<
+    | { status: 'missing' }
+    | { status: 'invalid' }
+    | { status: 'accepted'; settings: unknown }
+  > {
     const s = await this.mounted();
     const contract = s.bindings.some(
       (b) => b.recipeId === recipeId && b.bindingId === bindingId,
     )
       ? s.definitions.get(recipeId)?.bindings?.[bindingId]
       : undefined;
-    if (!contract) throw new Error('no such binding');
+    if (!contract) return { status: 'missing' };
     const normalized = contract.normalize(settings);
-    if (normalized === null) return null;
+    if (normalized === null) return { status: 'invalid' };
     const ask = this.factoryHost.check as NonNullable<
       RecipeSurfaceFactoryHost['check']
     >;
@@ -520,6 +541,8 @@ export class PackageDoor {
       settings: normalized,
       check: (name, subject) => ask({ name, subject, context, database: db }),
     });
-    return valid === true ? normalized : null;
+    return valid === true
+      ? { status: 'accepted', settings: normalized }
+      : { status: 'invalid' };
   }
 }

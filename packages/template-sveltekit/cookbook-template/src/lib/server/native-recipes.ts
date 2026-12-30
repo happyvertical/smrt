@@ -87,31 +87,35 @@ export const nativeStorageModels = profile ? [
   ...profile.inventory.inventoryStockActivationModelIds,
   ...profile.products.productStockActivationModelIds,
 ] : [];
-// Every package's factory gets this one host. What one package asks of another
-// (`check`) is answered by the definitions mounted here, so no package is wired
-// to a sibling by hand.
-const mountedDefinitions: RecipeSurfaceDefinition[] = [];
-let readApprovedBinding: ((tenantId: string, recipeId: string, bindingId: string, tx: DatabaseInterface) => Promise<unknown>) | undefined;
-const surfaceHost: RecipeSurfaceFactoryHost = {
-  async resolveActorProfileId(context, db) {
-    if (context.actor.type === 'system') return null;
-    const user = await (await UserCollection.create({ db: db as DatabaseConfig })).get(context.actor.id);
-    return user?.profileId || null;
-  },
-  async bindingSettings({ recipeId, bindingId, context, database }) {
-    if (!readApprovedBinding) return null;
-    return readApprovedBinding(context.tenantId, recipeId, bindingId, database as DatabaseInterface);
-  },
-  check: ({ name, subject, context, database }) =>
-    runRecipeSurfaceChecks(mountedDefinitions, name, { database, tenantId: context.tenantId, subject }),
-};
-function mountSurface(factory: RecipeSurfaceFactory): RecipeSurfaceDefinition {
-  const definition = factory(surfaceHost);
-  mountedDefinitions.push(definition);
-  return definition;
+// Every package's factory gets one host per mount. What one package asks of
+// another (`check`) is answered by the definitions of that mount, so no package
+// is wired to a sibling by hand, and two mounts never share a binding reader.
+type ApprovedBindingReader = (tenantId: string, recipeId: string, bindingId: string, tx: DatabaseInterface) => Promise<unknown>;
+function surfaceMount(readApprovedBinding?: ApprovedBindingReader) {
+  const definitions: RecipeSurfaceDefinition[] = [];
+  const host: RecipeSurfaceFactoryHost = {
+    async resolveActorProfileId(context, db) {
+      if (context.actor.type === 'system') return null;
+      const user = await (await UserCollection.create({ db: db as DatabaseConfig })).get(context.actor.id);
+      return user?.profileId || null;
+    },
+    async bindingSettings({ recipeId, bindingId, context, database }) {
+      if (!readApprovedBinding) return null;
+      return readApprovedBinding(context.tenantId, recipeId, bindingId, database as DatabaseInterface);
+    },
+    check: ({ name, subject, context, database }) =>
+      runRecipeSurfaceChecks(definitions, name, { database, tenantId: context.tenantId, subject }),
+  };
+  return (factory: RecipeSurfaceFactory): RecipeSurfaceDefinition => {
+    const definition = factory(host);
+    definitions.push(definition);
+    return definition;
+  };
 }
-const productSetup = profile ? mountSurface(profile.products.productStockRecipeSurface) : undefined;
-const vendorSetup = profile ? mountSurface(profile.commerce.commerceVendorRecipeSurface) : undefined;
+// Mounted once for what a page reads without a host: forms and setup links.
+const describeSurface = surfaceMount();
+const productSetup = profile ? describeSurface(profile.products.productStockRecipeSurface) : undefined;
+const vendorSetup = profile ? describeSurface(profile.commerce.commerceVendorRecipeSurface) : undefined;
 const recordSetup = profile && productSetup && vendorSetup ? [
   { definition: productSetup, authored: profile.products.productStockForms, setups: [profile.products.productStockSetupOperation, ...profile.products.productStockCorrectionOperations] },
   { definition: vendorSetup, authored: profile.commerce.commerceVendorSetupForms, setups: [profile.commerce.commerceVendorSetupOperation] },
@@ -181,7 +185,9 @@ export async function createNativeRecipes(
 ): Promise<NativeCookbookRecipeOptions | undefined> {
   if (!profile || !reports || !productSetup || !vendorSetup) return undefined;
   const { installed, inventory, commerce, products } = profile;
-  readApprovedBinding = readBinding;
+  const mountSurface = surfaceMount(readBinding);
+  const mountedProducts = mountSurface(products.productStockRecipeSurface);
+  const mountedVendors = mountSurface(commerce.commerceVendorRecipeSurface);
   const inventoryDefinition = mountSurface(inventory.inventoryStockRecipeSurface);
   const providers: RecipeSurfaceProvider[] = [];
   const mounted: InstalledRecipeRelationships[] = [];
@@ -220,9 +226,9 @@ export async function createNativeRecipes(
 
   await register(installed.inventory, [inventoryDefinition]);
   await register({ ...installed.commerce, ...commerce.commerceStockRelationshipRegistrations },
-    [vendorSetup, ...stockSelections.map(({ recipeId }) => mountSurface(commerce.commerceStockRecipeSurfaces[recipeId]))],
+    [mountedVendors, ...stockSelections.map(({ recipeId }) => mountSurface(commerce.commerceStockRecipeSurfaces[recipeId]))],
   );
-  await register(installed.products, [productSetup]);
+  await register(installed.products, [mountedProducts]);
   await register(installed.reports, [reports]);
 
   const openingOffer = declaredSurfaceOffer(installed.inventory, inventoryDefinition);

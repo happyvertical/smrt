@@ -864,8 +864,19 @@ async function compare(
     });
   }
   const carried = new Set(bundle.tables.map((t) => t.name));
+  // A backup from before approved binding settings existed carries the
+  // who-ran-it table alone; the engine makes both together. The newer one is
+  // no extra there, as long as nothing is in it.
+  const bindingsMadeHere =
+    present.has(PACKAGE_BINDINGS_TABLE) &&
+    !carried.has(PACKAGE_BINDINGS_TABLE) &&
+    carried.has(PACKAGE_OPERATIONS_TABLE) &&
+    (await db.count(PACKAGE_BINDINGS_TABLE)) === 0;
   const extraTables = [...present].filter(
-    (n) => !carried.has(n) && !isCoreSystemTable(n),
+    (n) =>
+      !carried.has(n) &&
+      !isCoreSystemTable(n) &&
+      !(bindingsMadeHere && n === PACKAGE_BINDINGS_TABLE),
   );
   const metaMatches =
     meta !== null &&

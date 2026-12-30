@@ -3668,19 +3668,16 @@ export class AppRuntime {
     await this.readyCoreTables();
     return this.locked(() =>
       this.tx(async (tx) => {
-        let accepted: unknown;
-        try {
-          accepted = await this.door.acceptBinding(
-            tx,
-            recipeId,
-            bindingId,
-            settings,
-            { tenantId: this.tenantId, actor: { type: 'user', id: userId } },
-          );
-        } catch {
+        const answer = await this.door.acceptBinding(
+          tx,
+          recipeId,
+          bindingId,
+          settings,
+          { tenantId: this.tenantId, actor: { type: 'user', id: userId } },
+        );
+        if (answer.status === 'missing')
           throw new AppError(`'${recipeId}' has nothing like that to set up.`);
-        }
-        if (accepted === null)
+        if (answer.status !== 'accepted')
           throw new AppError(
             'Those settings are not valid for this app. Check what they name.',
           );
@@ -3689,14 +3686,14 @@ export class AppRuntime {
           appId: this.documentScope().appId,
           recipeId,
           bindingId,
-          settings: accepted,
+          settings: answer.settings,
           userId,
         });
         return {
           recipe: recipeId,
           binding: bindingId,
           needsSettings: true,
-          settings: accepted,
+          settings: answer.settings,
         };
       }),
     );
