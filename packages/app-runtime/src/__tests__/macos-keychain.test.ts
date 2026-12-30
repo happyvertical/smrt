@@ -4,7 +4,7 @@ import {
   createMacOsKeychain,
   createPlatformKeychain,
   KeychainOperationError,
-} from './keychain-vault-key-store.js';
+} from '../keychain-vault-key-store.js';
 
 // Block the CLI too, so a regression never touches the operator's Keychain.
 const fake = vi.hoisted(() => ({
@@ -20,7 +20,7 @@ vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof import('node:child_process')>()),
   spawn: fake.spawn,
 }));
-vi.mock('./macos-keyring.js', () => ({
+vi.mock('../macos-keyring.js', () => ({
   macOsKeyring: () => ({
     AsyncEntry: class {
       constructor(service: string, account: string) {

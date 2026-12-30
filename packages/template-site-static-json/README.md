@@ -7,9 +7,9 @@ running smrt server or an ingestion SDK.
 
 ## Prerequisites
 
-- Node.js 26 or newer
-- pnpm 11.25.0 (the generated project's pinned package manager)
-- The smrt CLI with the `site-static-json` template
+- Node.js `>=26.0.0`
+- pnpm `>=11.13.1` (`pnpm@11.25.0` pinned in the generated project)
+- The smrt CLI (`@happyvertical/smrt-cli`)
 
 The scaffolder injects dependencies from `template.config.js`: Svelte 5,
 SvelteKit 3, Vite 8, TypeScript 6, the static adapter, and the required smrt
@@ -19,8 +19,10 @@ tesseract.js.
 
 ## Usage
 
+> **Bootstrap note:** `smrt gnode create` is deprecated along with the unimplemented `@happyvertical/smrt-gnode` federation stubs. For standard smrt SvelteKit applications, initialize an existing SvelteKit app with `smrt init` or scaffold from a starter blueprint with `smrt cookbook apply`. To generate this static JSON reader template directly, use `smrt app:create`:
+
 ```bash
-smrt gnode create my-town-site --template site-static-json \
+smrt app:create my-town-site --template site-static-json \
   --location "My Town, AB" \
   --lat 53.5 --lon -113.5
 
@@ -114,10 +116,10 @@ template/
     └── routes/               # Home, About, Contact and layout loaders
 ```
 
-During `smrt gnode create`, placeholders such as `{{SITE_NAME}}`,
-`{{LOCATION_NAME}}`, `{{LATITUDE}}`, `{{LONGITUDE}}`, and `{{TIMEZONE}}` are
-replaced from CLI context. See `template.config.js` for the full mapping.
-The starter uses its `#lib/*` import map and SvelteKit 3 hook types.
+During `smrt app:create` (`smrt gnode create` is deprecated), placeholders such as
+`{{SITE_NAME}}`, `{{LOCATION_NAME}}`, `{{LATITUDE}}`, `{{LONGITUDE}}`, and
+`{{TIMEZONE}}` are replaced from CLI context. See `template.config.js` for the full
+mapping. The starter uses its `#lib/*` import map and SvelteKit 3 hook types.
 
 ## Build and Deployment
 

@@ -14,4 +14,4 @@ otherwise `secretMasterKey()` uses the file store.
   development types to the same version. The all-platform loader references
   a missing relative WASI file and cannot be shipped by the desktop bundler.
 - Tests use fakes only (`keychain-vault-key-store.test.ts` and
-  `macos-keychain.test.ts`). Never touch the real keychain.
+  `__tests__/macos-keychain.test.ts`). Never touch the real keychain.

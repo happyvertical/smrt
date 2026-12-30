@@ -1,6 +1,6 @@
 # Knowledge artifacts
 
-Before adding a helper, read the [intent index](docs/knowledge/intents/index.md) and run
+Before adding a helper, read the [intent index](../docs/knowledge/intents/index.md) and run
 `smrt-dev-mcp review --directory <pkg> --format summary`. Capabilities belong in
 the owning package or SDK, never a downstream helper: add it there or file a framework issue.
 
@@ -30,8 +30,9 @@ ordering because root `pnpm build` ends with graph generation and shipping.
 
 Knowledge freshness is enforced by CI/hooks and artifact consumers; `smrt doctor`
 is diagnostic, not an enforcement prerequisite. See
-[standards](docs/content/standards.md) for artifact vocabulary, including
-**generation snapshot** for the proposed immutable provenance bundle.
+[standards](../docs/content/standards.md) for artifact vocabulary, including
+**generation snapshot** for the immutable provenance bundle implemented in
+[`generation-snapshot.ts`](../packages/core/src/generation-snapshot.ts).
 
 ## SDK catalog data pin and advisory
 

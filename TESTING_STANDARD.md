@@ -160,8 +160,9 @@ package-local and deterministic:
 
 ### Test Naming Conventions
 
-- **Unit and component tests**: `*.test.ts`
-- **Integration tests**: `*.spec.ts`
+- **Unit and component tests**: `*.test.ts` (under `src/__tests__/`)
+- **Integration tests**: `*.spec.ts` (under `src/__tests__/`)
+- **Vitest `include` requirement**: Package and consumer `vitest.config.ts` files MUST include **both** `'src/**/*.test.ts'` and `'src/**/*.spec.ts'` (or `'src/**/*.{test,spec}.ts'`, excluding spawned child-runner fixtures and `*.integration.test.ts` process-level suites) so in-process integration specs are never silently skipped during `vitest run` (all packages currently shipping `src/**/*.spec.ts` suites execute them; automated `check-standards.mjs` enforcement across remaining `.test.ts`-only configs is tracked as Progressive ratchet `#6633`)
 - **Process-level integration tests**: `*.integration.test.ts`. Use this suffix
   for a test that boots a real worker, server or dev server, runs a real
   `pnpm install` or build, or replays a whole pipeline, and so takes seconds
@@ -209,6 +210,11 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    testTimeout: 30000,
+    hookTimeout: 30000,
+    fileParallelism: false,
+    pool: 'forks',
   },
 });
 ```
@@ -733,8 +739,12 @@ describe('README examples', () => {
 ## Coverage Requirements
 
 - **Coverage is required for active packages**: package `vitest.config.ts` files should enable coverage reporting so feature work can produce a report without extra setup
-- **Minimum coverage**: 80% line coverage
-- **Critical paths**: 100% coverage for core ORM operations
+- **Ratified per-tier line-coverage floors (`pnpm check:coverage`)**: `scripts/coverage-policy.json` (validated by `scripts/check-coverage-policy.mjs` and enforced on touched packages by `scripts/check-coverage.mjs`, mirrored in [`docs/content/PRODUCTION_READINESS.md`](./docs/content/PRODUCTION_READINESS.md)) defines the hard per-tier line-coverage floors:
+  - **T1 Foundation (`80%` lines)**: `core`, `cli`, `config`, `scanner`, `tenancy`, `vitest`
+  - **T2 Mature domain (`70%` lines)**: shared multi-consumer domain packages, plus any new package handling money, authentication, or tenancy
+  - **T3 Light domain & adapters (`50%` lines)**: admission floor for new domain and adapter packages
+  - Zero-runtime packages (`status: "waived"`, e.g. `types`), native/non-Vitest verification lanes (`status: "alternate"`), explicit measurement carve-outs (`status: "exempt"`), pending uplifts (`status: "pending"`), and temporary `interimFloor` ratchets are governed exclusively by `scripts/coverage-policy.json`
+- **Critical paths**: target near-100% coverage for core ORM invariants, tenant boundaries, and financial mutations
 - **Error paths**: Test both success and failure cases
 - **Edge cases**: Empty inputs, null values, boundary conditions
 - **Document exclusions**: exclude generated files or non-product test harnesses deliberately, not by accident
@@ -746,11 +756,15 @@ npm run test:coverage
 
 # Or run coverage for a specific touched package
 pnpm --filter @happyvertical/smrt-<package> exec vitest run --coverage
+
+# Run the per-tier coverage gate across touched packages (or --packages a,b)
+pnpm check:coverage
 ```
 
 ## Additional Resources
 
 - [Vitest Documentation](https://vitest.dev/)
-- [SMRT Testing Philosophy](./CLAUDE.md#testing-requirements)
-- [packages/core/CLAUDE.md](./packages/core/CLAUDE.md) - Framework internals
+- [Repository Validation & Invariants](./AGENTS.md#validation)
+- [Production Readiness & Coverage Tiers](./docs/content/PRODUCTION_READINESS.md)
+- [packages/core/AGENTS.md](./packages/core/AGENTS.md) - Framework internals
 - [WORKFLOW.md](./WORKFLOW.md) - Development workflows
