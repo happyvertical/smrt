@@ -168,6 +168,62 @@ suite('runtime bundler end to end', () => {
     expect(report.measurements?.coldStart.warm.medianMs).toBeGreaterThan(0);
   }, 300_000);
 
+  it('starts a bundled server importing Sentry SvelteKit', async () => {
+    const sentryApp = join(root, 'sentry');
+    const sentryOut = join(root, 'dist', 'sentry');
+    mkdirSync(join(sentryApp, 'build'), { recursive: true });
+    writeFileSync(
+      join(sentryApp, 'smrt-desktop.json'),
+      readFileSync(join(app, 'smrt-desktop.json')),
+    );
+    const manifest = JSON.parse(
+      readFileSync(join(app, 'package.json'), 'utf8'),
+    );
+    manifest.dependencies['@sentry/sveltekit'] = '10.78.0';
+    writeFileSync(join(sentryApp, 'package.json'), JSON.stringify(manifest));
+    writeFileSync(
+      join(sentryApp, 'pnpm-workspace.yaml'),
+      [
+        'packages: []',
+        'overrides:',
+        "  '@sentry/bundler-plugins': 10.78.0",
+        "  '@sentry/cli': 2.58.6",
+        '',
+      ].join('\n'),
+    );
+    writeFileSync(
+      join(sentryApp, 'build', 'index.js'),
+      [
+        "import { sentryHandle } from '@sentry/sveltekit';",
+        "if (typeof sentryHandle !== 'function') throw new Error('Missing Sentry server hook');",
+        readFileSync(join(app, 'build', 'index.js'), 'utf8'),
+      ].join('\n'),
+    );
+
+    const pnpm = createPnpmRunner();
+    const locked = await pnpm.run({
+      cwd: sentryApp,
+      args: ['install', '--lockfile-only', '--ignore-scripts'],
+      env: { ...buildChildEnv(process.env, {}), ...testHomeEnvironment() },
+    });
+    expect(locked.exitCode, locked.output).toBe(0);
+
+    const plan = await createBundlePlan({
+      appDir: sentryApp,
+      outDir: sentryOut,
+      bridgeFile: bridge,
+      measure: true,
+      maxSizeMB: 400,
+    });
+    const { report } = await runBundle(plan, seams);
+    expect(report.packages).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: '@sentry/cli', version: '2.58.6' }),
+      ]),
+    );
+    expect(report.measurements?.coldStart.firstRun.runs).toBeGreaterThan(0);
+  }, 300_000);
+
   it('ignores pnpm configuration in an ancestor of --out', async () => {
     // The app, --out and the staging directory all sit below `hostile`, which
     // carries a workspace file that would claim them as projects, a pnpmfile

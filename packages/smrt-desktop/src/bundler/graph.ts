@@ -1,5 +1,10 @@
 import { asciiLower } from '../internal/grammar.js';
 import {
+  HARMLESS_INSTALL_SCRIPT_PACKAGES,
+  INSTALL_HOOKS,
+  requiresInstallStep,
+} from './install-args.js';
+import {
   isSafeName,
   nodeTreeFs,
   readRegularText,
@@ -46,8 +51,8 @@ export interface InstalledPackage {
   readonly peerDependenciesMeta?: Readonly<
     Record<string, { readonly optional?: boolean }>
   >;
-  /** Install-time script names present (`preinstall`, `install`, `postinstall`). */
-  readonly installScripts: readonly string[];
+  /** Commands for install-time lifecycle hooks present in the manifest. */
+  readonly installScripts: Readonly<Record<string, string>>;
   readonly gypfile: boolean;
   /** The C libraries `package.json` declares support for (`libc`). */
   readonly libc?: readonly string[];
@@ -133,6 +138,11 @@ function parseManifest(
       !Array.isArray(record.scripts)
         ? (record.scripts as Record<string, unknown>)
         : {};
+    const installScripts: Record<string, string> = {};
+    for (const hook of INSTALL_HOOKS) {
+      const command = scripts[hook];
+      if (typeof command === 'string') installScripts[hook] = command;
+    }
     return {
       id,
       dir,
@@ -143,9 +153,7 @@ function parseManifest(
       optionalDependencies: stringMap(record.optionalDependencies),
       peerDependencies: stringMap(record.peerDependencies),
       peerDependenciesMeta: peerMetadata(record.peerDependenciesMeta),
-      installScripts: ['preinstall', 'install', 'postinstall'].filter(
-        (script) => typeof scripts[script] === 'string',
-      ),
+      installScripts,
       gypfile: record.gypfile === true,
       libc: stringList(record.libc),
       entryPaths: collectEntryPaths(record),
@@ -711,19 +719,16 @@ export function entryPathsByDir(
 }
 
 /**
- * Kept packages that need a build step (install script or `binding.gyp`)
- * and are not on `allowed`. Scripts never run in a bundle, so these cannot
- * be bundled unless they ship prebuilt binaries (checked elsewhere).
+ * Packages whose manifests indicate a required install step. The final
+ * audit also checks on-disk `binding.gyp` files and retained prebuilt addons.
  */
 export function packagesNeedingBuild(
   packages: Iterable<InstalledPackage>,
-  allowed: ReadonlySet<string> = new Set(['protobufjs', 'esbuild', 'fsevents']),
+  allowed: ReadonlySet<string> = new Set(HARMLESS_INSTALL_SCRIPT_PACKAGES),
 ): InstalledPackage[] {
   return [...packages]
-    .filter(
-      (pkg) =>
-        (pkg.installScripts.length > 0 || pkg.gypfile) &&
-        !allowed.has(pkg.name),
+    .filter((pkg) =>
+      requiresInstallStep({ ...pkg, scripts: pkg.installScripts }, allowed),
     )
     .sort((a, b) => byId(a.id, b.id));
 }

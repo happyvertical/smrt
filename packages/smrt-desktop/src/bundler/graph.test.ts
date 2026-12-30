@@ -576,7 +576,7 @@ describe('registry-only resolutions', () => {
     dependencies,
     optionalDependencies: {},
     peerDependencies: {},
-    installScripts: [],
+    installScripts: {},
     gypfile: false,
     entryPaths: [],
   });

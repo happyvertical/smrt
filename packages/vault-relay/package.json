@@ -1,9 +1,8 @@
 {
   "name": "@happyvertical/smrt-vault-relay",
-  "version": "0.80.12",
+  "version": "0.81.0",
   "description": "Blind snapshot relay: device-signed, per-account encrypted blob store gated by backup.vault",
   "type": "module",
-  "private": true,
   "author": "HappyVertical",
   "license": "MIT",
   "main": "./dist/index.js",
@@ -51,5 +50,9 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/vault-relay"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   }
 }
