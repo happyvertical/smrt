@@ -14,8 +14,50 @@ final class DevicePolicy {
 
     static final String MEDIA_DIR_NAME = "smrt-media";
     static final int STREAM_BUFFER_BYTES = 64 * 1024;
+    static final long DEFAULT_LOCATION_TIMEOUT_MS = 15_000L;
+    static final long MIN_LOCATION_TIMEOUT_MS = 1_000L;
+    static final long MAX_LOCATION_TIMEOUT_MS = 60_000L;
+    static final long MAX_CACHED_LOCATION_AGE_MS = 60_000L;
 
     private DevicePolicy() {}
+
+    /** Clamp caller-supplied location timeout into {@code [1000, 60000]} ms. */
+    static long clampLocationTimeoutMs(Long requested) {
+        if (requested == null || requested <= 0) {
+            return DEFAULT_LOCATION_TIMEOUT_MS;
+        }
+        return Math.max(MIN_LOCATION_TIMEOUT_MS, Math.min(MAX_LOCATION_TIMEOUT_MS, requested));
+    }
+
+    /** True only when a location fix timestamp is valid, not unreasonably future, and within {@code maxAgeMs}. */
+    static boolean isFreshLocation(long fixTimeMs, long nowMs, long maxAgeMs) {
+        if (fixTimeMs <= 0 || maxAgeMs < 0) {
+            return false;
+        }
+        long ageMs = nowMs - fixTimeMs;
+        return ageMs >= -30_000L && ageMs <= maxAgeMs;
+    }
+
+    /** Prefer the fresher fix first; break ties within 10s by better (smaller) accuracy. */
+    static boolean isBetterLocation(
+            long candidateTimeMs,
+            float candidateAccuracy,
+            boolean candidateHasAccuracy,
+            long currentTimeMs,
+            float currentAccuracy,
+            boolean currentHasAccuracy) {
+        long timeDelta = candidateTimeMs - currentTimeMs;
+        if (timeDelta > 10_000L) {
+            return true;
+        }
+        if (timeDelta < -10_000L) {
+            return false;
+        }
+        if (candidateHasAccuracy && currentHasAccuracy) {
+            return candidateAccuracy < currentAccuracy;
+        }
+        return candidateHasAccuracy && !currentHasAccuracy;
+    }
 
     /** Strip path separators and control characters from a file name. */
     static String sanitizeFileName(String raw, String fallback) {

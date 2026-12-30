@@ -27,7 +27,12 @@ Copy a built static web app into the Capacitor shell:
 smrt-capacitor-app bundle --source ../web/build --target ./www
 ```
 
-Validate the synced shell project in CI without the Android SDK or Gradle:
+Validate the synced shell project in CI without the Android SDK or Gradle.
+The validator checks the Gradle merged manifest when present (or unions the
+host manifest with synced plugin manifests, including this package's own
+`android/src/main/AndroidManifest.xml`), honoring host `tools:node="remove"`
+entries. Strip unused `CAMERA`, `RECORD_AUDIO`, `ACCESS_COARSE_LOCATION`, or
+`ACCESS_FINE_LOCATION` permissions if they are not in `allowedPermissions`:
 
 ```bash
 smrt-capacitor-app validate \

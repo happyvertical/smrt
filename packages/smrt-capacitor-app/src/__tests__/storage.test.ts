@@ -99,6 +99,25 @@ describe('secure token storage (#6569, slice U4)', () => {
     expect(await store.get()).toBeNull();
   });
 
+  it('reads back the in-memory fallback token when setItem fails on a readable storage with a stale value', async () => {
+    const backed = createFakeStorage();
+    backed.setItem('smrt.secure.session_token', 'stale-tok');
+    const writeFailing = {
+      length: backed.length,
+      key: (i: number) => backed.key(i),
+      getItem: (k: string) => backed.getItem(k),
+      removeItem: (k: string) => backed.removeItem(k),
+      setItem: () => {
+        throw new Error('quota exceeded');
+      },
+    };
+    const store = createBrowserTokenStore({ storage: writeFailing });
+    await store.set('fresh-tok');
+    expect(await store.get()).toBe('fresh-tok');
+    await store.remove();
+    expect(await store.get()).toBeNull();
+  });
+
   it('delegates to the native Capacitor plugin and clears on sign-out', async () => {
     const backing = new Map<string, string>();
     const plugin: SmrtSecureStoragePlugin = {

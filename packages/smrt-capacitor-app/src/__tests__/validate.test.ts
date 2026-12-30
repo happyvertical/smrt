@@ -126,13 +126,68 @@ afterEach(async () => {
 
 describe('validateBundledApp (#6569, slice U1)', () => {
   it('passes a valid production bundled shell with zero errors', async () => {
-    const dir = await createShellFixture();
+    const dir = await createShellFixture({
+      pluginsJson: [
+        {
+          pkg: 'SmrtSecureStorage',
+          classpath:
+            'com.happyvertical.smrt.capacitor.app.SmrtSecureStoragePlugin',
+        },
+      ],
+      manifestXml: `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
+  <application android:usesCleartextTraffic="false">
+    <activity android:name=".MainActivity" android:exported="true" />
+  </application>
+</manifest>`,
+    });
     const result = validateBundledApp({
       projectDir: dir,
       expectedAppId: 'com.example.fieldapp',
       environment: 'production',
     });
     expect(result).toEqual({ ok: true, errors: [] });
+  });
+
+  it('fails permissions contributed by plugin manifests or mergedManifestPath unless removed or allowed', async () => {
+    const dir = await createShellFixture();
+    const fromPlugin = validateBundledApp({
+      projectDir: dir,
+      expectedAppId: 'com.example.fieldapp',
+      environment: 'production',
+    });
+    expect(fromPlugin.ok).toBe(false);
+    const missingPerms = fromPlugin.errors
+      .filter((e) => e.code === 'DISALLOWED_PERMISSION')
+      .map((e) => e.message);
+    expect(missingPerms.some((m) => m.includes('CAMERA'))).toBe(true);
+    expect(missingPerms.some((m) => m.includes('RECORD_AUDIO'))).toBe(true);
+    expect(missingPerms.some((m) => m.includes('ACCESS_FINE_LOCATION'))).toBe(
+      true,
+    );
+
+    const mergedPath = join(dir, 'merged-AndroidManifest.xml');
+    await writeFile(
+      mergedPath,
+      VALID_MANIFEST.replace(
+        '<uses-permission android:name="android.permission.INTERNET" />',
+        '<uses-permission android:name="android.permission.INTERNET" />\n  <uses-permission android:name="android.permission.CAMERA" />',
+      ),
+    );
+    const fromMerged = validateBundledApp({
+      projectDir: dir,
+      expectedAppId: 'com.example.fieldapp',
+      mergedManifestPath: mergedPath,
+    });
+    expect(fromMerged.ok).toBe(false);
+    expect(fromMerged.errors.map((e) => e.code)).toContain(
+      'DISALLOWED_PERMISSION',
+    );
   });
 
   it('fails wrong app ID in capacitor.config.json and build.gradle', async () => {
@@ -260,6 +315,10 @@ describe('validateBundledApp (#6569, slice U1)', () => {
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.READ_CONTACTS" />
+  <uses-permission android:name="android.permission.CAMERA" tools:node="remove" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" tools:node="remove" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" tools:node="remove" />
   <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
   <application />
 </manifest>`,

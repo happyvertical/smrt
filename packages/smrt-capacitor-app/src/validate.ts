@@ -8,7 +8,8 @@
  */
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { BundledAppEnvironment } from './config.js';
 
 /** Machine-readable validation error codes emitted by {@link validateBundledApp}. */
@@ -58,6 +59,10 @@ export interface ValidateBundledAppOptions {
   configPath?: string;
   pluginsJsonPath?: string;
   manifestPath?: string;
+  /** Optional Gradle merged manifest path (takes precedence over source manifest union for permission checks). */
+  mergedManifestPath?: string;
+  /** Additional plugin/library manifests whose permissions should be unioned before checking `allowedPermissions`. */
+  extraManifestPaths?: readonly string[];
   networkSecurityConfigPath?: string;
   gradlePath?: string;
   packageJsonPath?: string;
@@ -115,7 +120,10 @@ function stripXmlComments(source: string): string {
   return source.replace(/<!--[\s\S]*?-->/gu, '');
 }
 
-function parseManifestPermissions(xml: string): string[] {
+function parseManifestPermissionEntries(xml: string): {
+  declared: string[];
+  removed: string[];
+} {
   const clean = stripXmlComments(xml);
   const perms = new Set<string>();
   const removed = new Set<string>();
@@ -131,8 +139,67 @@ function parseManifestPermissions(xml: string): string[] {
       perms.add(name);
     }
   }
-  for (const name of removed) perms.delete(name);
-  return [...perms].sort();
+  return { declared: [...perms], removed: [...removed] };
+}
+
+function ownAndroidManifestPath(): string | undefined {
+  const candidate = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    '../android/src/main/AndroidManifest.xml',
+  );
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+function discoverPluginManifestPaths(
+  projectDir: string,
+  pluginsJsonPath: string | undefined,
+  extraManifestPaths: readonly string[] | undefined,
+): Array<{ file: string; xml: string }> {
+  const seen = new Set<string>();
+  const results: Array<{ file: string; xml: string }> = [];
+  const add = (filePath: string | undefined) => {
+    if (!filePath || seen.has(filePath) || !existsSync(filePath)) return;
+    seen.add(filePath);
+    results.push({ file: filePath, xml: readFileSync(filePath, 'utf8') });
+  };
+  for (const extra of extraManifestPaths ?? []) {
+    add(resolve(projectDir, extra));
+  }
+  if (pluginsJsonPath && existsSync(pluginsJsonPath)) {
+    try {
+      const list = readJson(pluginsJsonPath);
+      if (Array.isArray(list)) {
+        for (const item of list) {
+          if (!item || typeof item !== 'object') continue;
+          const entry = item as Record<string, unknown>;
+          const pkg = typeof entry.pkg === 'string' ? entry.pkg.trim() : '';
+          const classpath =
+            typeof entry.classpath === 'string' ? entry.classpath.trim() : '';
+          // This package ships SmrtDevicePlugin with CAMERA/RECORD_AUDIO/location permissions.
+          if (
+            classpath.startsWith('com.happyvertical.smrt.capacitor.app.') ||
+            pkg === 'SmrtDevice' ||
+            pkg === '@happyvertical/smrt-capacitor-app'
+          ) {
+            add(ownAndroidManifestPath());
+          }
+          if (pkg.startsWith('@') || /^[a-z0-9][a-z0-9._-]*$/iu.test(pkg)) {
+            add(
+              join(
+                projectDir,
+                'node_modules',
+                pkg,
+                'android/src/main/AndroidManifest.xml',
+              ),
+            );
+          }
+        }
+      }
+    } catch {
+      // Malformed capacitor.plugins.json is reported by the plugin allow-list check.
+    }
+  }
+  return results;
 }
 
 function normalizePluginId(raw: string): string {
@@ -418,16 +485,35 @@ export function validateBundledApp(
     }
   }
 
-  // 6. AndroidManifest.xml checks (cleartext, debuggable, permissions)
+  // 6. AndroidManifest.xml checks (cleartext, debuggable, effective permissions)
+  const resolvedPluginsJsonPath = resolveFile(
+    projectDir,
+    options.pluginsJsonPath,
+    [
+      'android/app/src/main/assets/capacitor.plugins.json',
+      'capacitor.plugins.json',
+    ],
+  );
+  const mergedManifestPath = resolveFile(
+    projectDir,
+    options.mergedManifestPath,
+    [
+      'android/app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml',
+      'android/app/build/intermediates/merged_manifests/release/processReleaseManifest/AndroidManifest.xml',
+    ],
+  );
   const manifestPath = resolveFile(projectDir, options.manifestPath, [
     'android/app/src/main/AndroidManifest.xml',
   ]);
-  if (manifestPath) {
-    const manifestXml = stripXmlComments(readFileSync(manifestPath, 'utf8'));
+  const primaryManifestPath = mergedManifestPath ?? manifestPath;
+  if (primaryManifestPath) {
+    const manifestXml = stripXmlComments(
+      readFileSync(primaryManifestPath, 'utf8'),
+    );
     if (/android:usesCleartextTraffic\s*=\s*["']true["']/iu.test(manifestXml)) {
       errors.push({
         code: 'CLEARTEXT_TRAFFIC',
-        file: manifestPath,
+        file: primaryManifestPath,
         message:
           'AndroidManifest.xml enables android:usesCleartextTraffic="true".',
       });
@@ -438,16 +524,42 @@ export function validateBundledApp(
     ) {
       errors.push({
         code: 'DEBUGGABLE_BUILD',
-        file: manifestPath,
+        file: primaryManifestPath,
         message: `AndroidManifest.xml enables android:debuggable="true" in a ${environment} build.`,
       });
     }
     if (allowedPermissions) {
-      for (const perm of parseManifestPermissions(manifestXml)) {
+      const hostEntries = parseManifestPermissionEntries(manifestXml);
+      const removedByHost = new Set(hostEntries.removed);
+      const effectiveByPermission = new Map<string, string>();
+      for (const perm of hostEntries.declared) {
+        if (!removedByHost.has(perm)) {
+          effectiveByPermission.set(perm, primaryManifestPath);
+        }
+      }
+      if (!mergedManifestPath) {
+        for (const pluginManifest of discoverPluginManifestPaths(
+          projectDir,
+          resolvedPluginsJsonPath,
+          options.extraManifestPaths,
+        )) {
+          const pluginEntries = parseManifestPermissionEntries(
+            pluginManifest.xml,
+          );
+          for (const perm of pluginEntries.declared) {
+            if (!removedByHost.has(perm) && !effectiveByPermission.has(perm)) {
+              effectiveByPermission.set(perm, pluginManifest.file);
+            }
+          }
+        }
+      }
+      for (const [perm, sourceFile] of [
+        ...effectiveByPermission.entries(),
+      ].sort((a, b) => a[0].localeCompare(b[0]))) {
         if (!allowedPermissions.has(perm)) {
           errors.push({
             code: 'DISALLOWED_PERMISSION',
-            file: manifestPath,
+            file: sourceFile,
             message: `Android permission ${JSON.stringify(perm)} is not on the declared allow-list.`,
           });
         }

@@ -47,6 +47,16 @@ public final class DevicePolicyTest {
 
         String name = DevicePolicy.createCaptureFileName("video", "mp4");
         check(name.startsWith("video-") && name.endsWith(".mp4"), "capture filename format");
+
+        long now = 1_700_000_000_000L;
+        check(DevicePolicy.isFreshLocation(now - 5_000L, now, 60_000L), "recent fix is fresh");
+        check(!DevicePolicy.isFreshLocation(now - 120_000L, now, 60_000L), "old cached fix is stale");
+        check(!DevicePolicy.isFreshLocation(0L, now, 60_000L), "zero timestamp is stale");
+        check(DevicePolicy.isBetterLocation(now - 2_000L, 50f, true, now - 40_000L, 5f, true), "recent fix beats older accurate fix");
+        check(DevicePolicy.isBetterLocation(now - 2_000L, 5f, true, now - 4_000L, 50f, true), "more accurate fix wins within 10s");
+        check(DevicePolicy.clampLocationTimeoutMs(null) == 15_000L, "default location timeout");
+        check(DevicePolicy.clampLocationTimeoutMs(100L) == 1_000L, "min location timeout");
+        check(DevicePolicy.clampLocationTimeoutMs(999_999L) == 60_000L, "max location timeout");
         System.out.println("DevicePolicyTest: ok");
     }
 }

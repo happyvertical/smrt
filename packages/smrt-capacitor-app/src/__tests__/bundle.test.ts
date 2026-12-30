@@ -80,7 +80,22 @@ describe('bundleWebApp (#6569, slice U1)', () => {
     await writeFile(join(source, 'index.html'), '<html><head></head></html>');
     await expect(
       bundleWebApp({ sourceDir: source, targetDir: join(source, 'nested') }),
-    ).rejects.toThrow(/inside sourceDir/iu);
+    ).rejects.toThrow(/inside, or enclose/iu);
+
+    // Enclosing targetDir (parent containing sourceDir) must also be rejected without deleting source.
+    const parentTarget = await makeTempDir('smrt-cap-parent-');
+    const nestedSource = join(parentTarget, 'web', 'build');
+    await mkdir(nestedSource, { recursive: true });
+    await writeFile(
+      join(nestedSource, 'index.html'),
+      '<html><head></head></html>',
+    );
+    await expect(
+      bundleWebApp({ sourceDir: nestedSource, targetDir: parentTarget }),
+    ).rejects.toThrow(/enclose sourceDir/iu);
+    expect(await readFile(join(nestedSource, 'index.html'), 'utf8')).toContain(
+      '<html>',
+    );
 
     const outside = await makeTempDir('smrt-cap-out-');
     const secretFile = join(outside, 'secret.txt');

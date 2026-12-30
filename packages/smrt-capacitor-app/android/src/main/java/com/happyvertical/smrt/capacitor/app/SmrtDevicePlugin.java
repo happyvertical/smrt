@@ -6,9 +6,14 @@ import android.content.ContentResolver;
 import android.content.Intent;
 import android.database.Cursor;
 import android.location.Location;
+import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
@@ -38,6 +43,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.json.JSONException;
 
 /**
@@ -83,9 +89,13 @@ public class SmrtDevicePlugin extends Plugin {
     }
 
     private String isoNow() {
+        return formatIso(System.currentTimeMillis());
+    }
+
+    private String formatIso(long epochMs) {
         SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
-        return fmt.format(new Date());
+        return fmt.format(new Date(epochMs));
     }
 
     private String sha256Of(File file) throws Exception {
@@ -233,38 +243,164 @@ public class SmrtDevicePlugin extends Plugin {
 
     @SuppressWarnings("MissingPermission")
     private void resolveLocation(PluginCall call, String permissionState) {
-        JSObject response = new JSObject();
+        JSObject deniedResponse = new JSObject();
         if ("denied".equals(permissionState)) {
-            response.put("status", "denied");
-            response.put("permission", "denied");
-            call.resolve(response);
+            deniedResponse.put("status", "denied");
+            deniedResponse.put("permission", "denied");
+            call.resolve(deniedResponse);
             return;
         }
         LocationManager manager = (LocationManager) getContext().getSystemService(android.content.Context.LOCATION_SERVICE);
         if (manager == null) {
-            response.put("status", "denied");
-            response.put("permission", "denied");
-            call.resolve(response);
+            deniedResponse.put("status", "denied");
+            deniedResponse.put("permission", "denied");
+            call.resolve(deniedResponse);
             return;
         }
+        boolean highAccuracy = Boolean.TRUE.equals(call.getBoolean("highAccuracy", true))
+                && "granted".equals(permissionState);
+        Integer rawTimeout = call.getInt("timeoutMs");
+        long timeoutMs = DevicePolicy.clampLocationTimeoutMs(rawTimeout == null ? null : rawTimeout.longValue());
+
+        String provider = selectLocationProvider(manager, highAccuracy);
+        if (provider == null) {
+            Location cached = findFreshCachedLocation(manager);
+            if (cached != null) {
+                call.resolve(locationResponse(cached, permissionState));
+            } else {
+                call.reject("Location unavailable.");
+            }
+            return;
+        }
+
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        AtomicBoolean settled = new AtomicBoolean(false);
+        Runnable resolveFallback = () -> {
+            if (!settled.compareAndSet(false, true)) {
+                return;
+            }
+            Location cached = findFreshCachedLocation(manager);
+            if (cached != null) {
+                call.resolve(locationResponse(cached, permissionState));
+            } else {
+                call.reject("Location unavailable.");
+            }
+        };
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            CancellationSignal cancellation = new CancellationSignal();
+            Runnable timeout = () -> {
+                cancellation.cancel();
+                resolveFallback.run();
+            };
+            mainHandler.postDelayed(timeout, timeoutMs);
+            try {
+                manager.getCurrentLocation(provider, cancellation, getContext().getMainExecutor(), (location) -> {
+                    mainHandler.removeCallbacks(timeout);
+                    if (location != null) {
+                        if (settled.compareAndSet(false, true)) {
+                            call.resolve(locationResponse(location, permissionState));
+                        }
+                    } else {
+                        resolveFallback.run();
+                    }
+                });
+            } catch (Exception e) {
+                mainHandler.removeCallbacks(timeout);
+                resolveFallback.run();
+            }
+            return;
+        }
+
+        LocationListener[] listenerRef = new LocationListener[1];
+        Runnable timeout = () -> {
+            if (listenerRef[0] != null) {
+                manager.removeUpdates(listenerRef[0]);
+            }
+            resolveFallback.run();
+        };
+        LocationListener listener = new LocationListener() {
+            @Override
+            public void onLocationChanged(Location location) {
+                mainHandler.removeCallbacks(timeout);
+                manager.removeUpdates(this);
+                if (location != null && settled.compareAndSet(false, true)) {
+                    call.resolve(locationResponse(location, permissionState));
+                } else {
+                    resolveFallback.run();
+                }
+            }
+
+            @Override
+            public void onStatusChanged(String p, int status, Bundle extras) {}
+
+            @Override
+            public void onProviderEnabled(String p) {}
+
+            @Override
+            public void onProviderDisabled(String p) {}
+        };
+        listenerRef[0] = listener;
+        mainHandler.postDelayed(timeout, timeoutMs);
+        try {
+            requestLegacySingleUpdate(manager, provider, listener);
+        } catch (Exception e) {
+            mainHandler.removeCallbacks(timeout);
+            resolveFallback.run();
+        }
+    }
+
+    @SuppressWarnings({"MissingPermission", "deprecation"})
+    private void requestLegacySingleUpdate(LocationManager manager, String provider, LocationListener listener) {
+        manager.requestSingleUpdate(provider, listener, Looper.getMainLooper());
+    }
+
+    private String selectLocationProvider(LocationManager manager, boolean highAccuracy) {
+        List<String> enabled = manager.getProviders(true);
+        if (highAccuracy && enabled.contains(LocationManager.GPS_PROVIDER)) {
+            return LocationManager.GPS_PROVIDER;
+        }
+        if (enabled.contains(LocationManager.NETWORK_PROVIDER)) {
+            return LocationManager.NETWORK_PROVIDER;
+        }
+        if (enabled.contains(LocationManager.GPS_PROVIDER)) {
+            return LocationManager.GPS_PROVIDER;
+        }
+        return enabled.isEmpty() ? null : enabled.get(0);
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private Location findFreshCachedLocation(LocationManager manager) {
+        long now = System.currentTimeMillis();
         Location best = null;
         for (String provider : manager.getProviders(true)) {
-            Location loc = manager.getLastKnownLocation(provider);
-            if (loc != null && (best == null || loc.getAccuracy() < best.getAccuracy())) {
-                best = loc;
+            Location candidate = manager.getLastKnownLocation(provider);
+            if (candidate == null
+                    || !DevicePolicy.isFreshLocation(candidate.getTime(), now, DevicePolicy.MAX_CACHED_LOCATION_AGE_MS)) {
+                continue;
+            }
+            if (best == null || DevicePolicy.isBetterLocation(
+                    candidate.getTime(),
+                    candidate.getAccuracy(),
+                    candidate.hasAccuracy(),
+                    best.getTime(),
+                    best.getAccuracy(),
+                    best.hasAccuracy())) {
+                best = candidate;
             }
         }
-        if (best == null) {
-            call.reject("Location unavailable.");
-            return;
-        }
+        return best;
+    }
+
+    private JSObject locationResponse(Location location, String permissionState) {
+        JSObject response = new JSObject();
         response.put("status", "ok");
         response.put("permission", permissionState);
-        response.put("latitude", best.getLatitude());
-        response.put("longitude", best.getLongitude());
-        response.put("accuracyMeters", best.hasAccuracy() ? best.getAccuracy() : JSObject.NULL);
-        response.put("timestamp", isoNow());
-        call.resolve(response);
+        response.put("latitude", location.getLatitude());
+        response.put("longitude", location.getLongitude());
+        response.put("accuracyMeters", location.hasAccuracy() ? location.getAccuracy() : JSObject.NULL);
+        response.put("timestamp", formatIso(location.getTime()));
+        return response;
     }
 
     @PluginMethod

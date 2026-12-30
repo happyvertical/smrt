@@ -36,6 +36,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+secret_file_path=""
 make_secret_file() {
   local value="$1"
   local tmp
@@ -43,13 +44,14 @@ make_secret_file() {
   chmod 600 "$tmp"
   printf '%s' "$value" > "$tmp"
   tmp_files+=("$tmp")
-  printf '%s' "$tmp"
+  secret_file_path="$tmp"
 }
 
 ks_pass_file="${SMRT_APK_KEYSTORE_PASSWORD_FILE:-}"
 if [ -z "$ks_pass_file" ]; then
   [ -n "${SMRT_APK_KEYSTORE_PASSWORD:-}" ] || die "set SMRT_APK_KEYSTORE_PASSWORD_FILE or SMRT_APK_KEYSTORE_PASSWORD"
-  ks_pass_file="$(make_secret_file "$SMRT_APK_KEYSTORE_PASSWORD")"
+  make_secret_file "$SMRT_APK_KEYSTORE_PASSWORD"
+  ks_pass_file="$secret_file_path"
 else
   [ -r "$ks_pass_file" ] || die "SMRT_APK_KEYSTORE_PASSWORD_FILE is not readable"
 fi
@@ -59,8 +61,8 @@ if [ -n "${SMRT_APK_KEY_PASSWORD_FILE:-}" ]; then
   [ -r "$SMRT_APK_KEY_PASSWORD_FILE" ] || die "SMRT_APK_KEY_PASSWORD_FILE is not readable"
   key_pass_args=(--key-pass "file:$SMRT_APK_KEY_PASSWORD_FILE")
 elif [ -n "${SMRT_APK_KEY_PASSWORD:-}" ]; then
-  key_tmp="$(make_secret_file "$SMRT_APK_KEY_PASSWORD")"
-  key_pass_args=(--key-pass "file:$key_tmp")
+  make_secret_file "$SMRT_APK_KEY_PASSWORD"
+  key_pass_args=(--key-pass "file:$secret_file_path")
 fi
 
 apksigner="${APKSIGNER:-}"

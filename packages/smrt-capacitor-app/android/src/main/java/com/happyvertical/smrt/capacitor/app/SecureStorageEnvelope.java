@@ -2,7 +2,6 @@ package com.happyvertical.smrt.capacitor.app;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.SecureRandom;
 import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -18,7 +17,6 @@ final class SecureStorageEnvelope {
     static final int IV_BYTES = 12;
     static final int TAG_BITS = 128;
     private static final String VERSION_PREFIX = "v1:";
-    private static final SecureRandom RANDOM = new SecureRandom();
 
     private SecureStorageEnvelope() {}
 
@@ -26,10 +24,14 @@ final class SecureStorageEnvelope {
         if (key == null || !SecureStoragePolicy.isValidValue(plaintext)) {
             throw new IllegalArgumentException("Invalid encryption key or value.");
         }
-        byte[] iv = new byte[IV_BYTES];
-        RANDOM.nextBytes(iv);
         Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-        cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, iv));
+        // Do not supply a caller-generated IV: Android Keystore keys require
+        // randomized encryption and reject caller-provided IVs on ENCRYPT_MODE.
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        byte[] iv = cipher.getIV();
+        if (iv == null || iv.length != IV_BYTES) {
+            throw new GeneralSecurityException("Cipher did not generate a 12-byte GCM IV.");
+        }
         byte[] ciphertext = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
         Base64.Encoder encoder = Base64.getEncoder();
         return VERSION_PREFIX + encoder.encodeToString(iv) + ":" + encoder.encodeToString(ciphertext);

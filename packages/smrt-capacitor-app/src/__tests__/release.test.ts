@@ -154,5 +154,25 @@ describe('APK release tooling (#6569, slice U7)', () => {
     })();
     expect(err).not.toContain('top-secret-password');
     expect(err).toContain('[REDACTED]');
+
+    // Verify temporary password files are cleaned up in the parent shell on exit.
+    const { readdir } = await import('node:fs/promises');
+    const tempDir = await mkdtemp(join(tmpdir(), 'smrt-cap-sign-tmp-'));
+    temps.push(tempDir);
+    expect(() =>
+      signApk({
+        unsignedApkPath: unsigned,
+        signedApkPath: signed,
+        env: {
+          TMPDIR: tempDir,
+          SMRT_APK_KEYSTORE: unsigned,
+          SMRT_APK_KEY_ALIAS: 'release',
+          SMRT_APK_KEYSTORE_PASSWORD: 'ephemeral-ks-password',
+          SMRT_APK_KEY_PASSWORD: 'ephemeral-key-password',
+          APKSIGNER: join(dir, 'missing-apksigner'),
+        },
+      }),
+    ).toThrow();
+    expect(await readdir(tempDir)).toEqual([]);
   });
 });

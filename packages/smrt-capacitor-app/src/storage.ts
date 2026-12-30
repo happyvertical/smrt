@@ -95,6 +95,9 @@ export function createBrowserTokenStore(
 ): SecureTokenStore {
   const prefix = options.prefix ?? 'smrt.secure.';
   const fallback = createMemoryTokenStore();
+  // Tracks keys stored in the in-memory fallback after a Web Storage write error
+  // so subsequent get() calls never return null or a stale persisted value.
+  const fallbackKeys = new Set<string>();
 
   const resolveStorage = () => {
     if (options.storage) return options.storage;
@@ -111,6 +114,7 @@ export function createBrowserTokenStore(
     backend: 'browser',
     async get(key = DEFAULT_SESSION_TOKEN_KEY) {
       const validKey = assertValidStorageKey(key);
+      if (fallbackKeys.has(validKey)) return fallback.get(validKey);
       const storage = resolveStorage();
       if (!storage) return fallback.get(validKey);
       try {
@@ -124,17 +128,22 @@ export function createBrowserTokenStore(
       const validValue = assertValidStorageValue(token);
       const storage = resolveStorage();
       if (!storage) {
+        fallbackKeys.add(validKey);
         await fallback.set(validValue, validKey);
         return;
       }
       try {
         storage.setItem(`${prefix}${validKey}`, validValue);
+        fallbackKeys.delete(validKey);
+        await fallback.remove(validKey);
       } catch {
+        fallbackKeys.add(validKey);
         await fallback.set(validValue, validKey);
       }
     },
     async remove(key = DEFAULT_SESSION_TOKEN_KEY) {
       const validKey = assertValidStorageKey(key);
+      fallbackKeys.delete(validKey);
       await fallback.remove(validKey);
       const storage = resolveStorage();
       if (!storage) return;
@@ -145,6 +154,7 @@ export function createBrowserTokenStore(
       }
     },
     async clear() {
+      fallbackKeys.clear();
       await fallback.clear();
       const storage = resolveStorage();
       if (!storage) return;

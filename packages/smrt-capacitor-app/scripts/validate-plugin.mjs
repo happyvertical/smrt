@@ -35,7 +35,10 @@ const SPEC = [
     ],
   },
   { path: `${JAVA}/SecureStoragePolicy.java`, mustContain: ['isValidKey', 'isValidValue'] },
-  { path: `${JAVA}/SecureStorageEnvelope.java`, mustContain: ['AES/GCM/NoPadding', 'GCMParameterSpec'] },
+  {
+    path: `${JAVA}/SecureStorageEnvelope.java`,
+    mustContain: ['AES/GCM/NoPadding', 'GCMParameterSpec', 'cipher.getIV()'],
+  },
   { path: 'test/SecureStoragePolicyTest.java' },
   { path: 'test/SecureStorageEnvelopeTest.java' },
   {
@@ -49,6 +52,8 @@ const SPEC = [
       'ACTION_OPEN_DOCUMENT_TREE',
       'DevicePolicy.classifyLocationPermission',
       'DevicePolicy.isWithinDirectory',
+      'DevicePolicy.isFreshLocation',
+      'getCurrentLocation',
     ],
   },
   {

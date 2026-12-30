@@ -22,6 +22,24 @@ import {
 } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
+async function resolveCanonicalTargetPath(targetPath: string): Promise<string> {
+  const abs = resolve(targetPath);
+  const missing: string[] = [];
+  let cursor = abs;
+  for (;;) {
+    try {
+      const real = await realpath(cursor);
+      return missing.length === 0 ? real : join(real, ...missing.reverse());
+    } catch {
+      const parent = resolve(cursor, '..');
+      if (parent === cursor) return abs;
+      const tail = relative(parent, cursor);
+      if (tail) missing.push(tail);
+      cursor = parent;
+    }
+  }
+}
+
 /** Options for {@link bundleWebApp}. */
 export interface BundleWebAppOptions {
   /** Directory containing the built static web app (must contain `index.html`). */
@@ -95,9 +113,6 @@ export async function bundleWebApp(
   const targetDir = resolve(options.targetDir);
   const basePath = normalizeBasePath(options.basePath);
 
-  if (sourceDir === targetDir || isInside(sourceDir, targetDir)) {
-    throw new Error('targetDir must not equal or lie inside sourceDir.');
-  }
   const indexPath = join(sourceDir, 'index.html');
   try {
     const indexStat = await stat(indexPath);
@@ -111,6 +126,16 @@ export async function bundleWebApp(
   }
 
   const sourceReal = await realpath(sourceDir);
+  const targetReal = await resolveCanonicalTargetPath(targetDir);
+  if (
+    sourceReal === targetReal ||
+    isInside(sourceReal, targetReal) ||
+    isInside(targetReal, sourceReal)
+  ) {
+    throw new Error(
+      'targetDir must not equal, lie inside, or enclose sourceDir.',
+    );
+  }
   const fileCount = await inspectTree(sourceReal, sourceReal);
 
   const appDir = basePath
