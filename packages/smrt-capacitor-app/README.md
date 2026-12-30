@@ -155,6 +155,13 @@ call `resume()` every time the app opens. On Android 13 and earlier a
 `dataSync` foreground service sends the queue; if Android kills the process the
 upload continues when the app is next opened.
 
+On some devices (seen on a Samsung phone running Android 15) a user-initiated
+transfer that Android stops for lost connectivity while the app is hidden and
+the screen is off can stay stopped after the network returns, until the app is
+next opened. The queue keeps the upload resumable and, when the app comes to
+the front, resumes it from the parts the server holds. Tell people to open the
+app to continue an upload that has stopped.
+
 The native code is covered by plain-Java tests against a local HTTP server and
 compiles and lints under Gradle. It has not yet been run on a device: the
 behaviour above was measured on one Android 15 phone with a prototype of the
@@ -174,7 +181,9 @@ The notification text comes from the string resources
 `smrt_upload_notification_waiting`; declare strings with the same names in the
 host app to translate or reword them.
 
-Plain `http:` API and part URLs are accepted only in a debuggable build.
+Plain `http:` API and part URLs are accepted only in a debuggable build. Such
+a build also needs the host app's network security config to permit cleartext
+traffic for that host.
 
 Retrying a failed upload calls `create` again for the same capture, so the
 server must start a new attempt there (see the contract above).
