@@ -71,6 +71,402 @@ const NO_STORE_HEADERS: Record<string, string> = {
 };
 
 /**
+ * Default bundled-app origins permitted to call `/api/mobile` routes across
+ * origins (#6569). Wildcard (`*`) is always rejected.
+ */
+export const DEFAULT_MOBILE_ALLOWED_ORIGINS: readonly string[] = Object.freeze([
+  'https://localhost',
+  'capacitor://localhost',
+]);
+
+const DEFAULT_MOBILE_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
+const DEFAULT_MOBILE_CORS_HEADERS =
+  'Authorization, Content-Type, Idempotency-Key';
+const DEFAULT_MOBILE_CORS_MAX_AGE_SECONDS = 600;
+const STATE_CHANGING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** CORS settings for bundled-app mobile API routes (#6569). */
+export interface MobileCorsOptions {
+  /**
+   * Exact allow-list of bundled-app origins. Defaults to
+   * {@link DEFAULT_MOBILE_ALLOWED_ORIGINS}. `*` and `null` are rejected.
+   */
+  allowedOrigins?: readonly string[];
+  /** Allowed HTTP methods for `OPTIONS` preflight responses. */
+  allowMethods?: string;
+  /** Allowed request headers for `OPTIONS` preflight responses. */
+  allowHeaders?: string;
+  /** Optional `Access-Control-Expose-Headers` value for allowed origins. */
+  exposeHeaders?: string;
+  /** Preflight cache lifetime in seconds (default: `600`). */
+  maxAgeSeconds?: number;
+}
+
+/** Options for {@link createMobileCorsHandle}. */
+export interface CreateMobileCorsHandleOptions extends MobileCorsOptions {
+  /** Mobile API route prefix (default: `'/api/mobile'`). */
+  basePath?: string;
+  /**
+   * Paths under `basePath` that do not require an `Authorization: Bearer`
+   * header on cross-origin writes (defaults to `<basePath>/auth/start` and
+   * `<basePath>/auth/complete`).
+   */
+  publicPaths?: readonly string[];
+}
+
+type MobileCorsHandle = (input: {
+  event: MobileRequestEvent & { url: { pathname: string } };
+  resolve: (event: unknown) => Promise<Response>;
+}) => Promise<Response>;
+
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '[::1]'
+  );
+}
+
+/**
+ * Parse and normalize a single origin string (`https://`, `capacitor://`, or
+ * loopback `http://`) without relying on `URL.origin`, which returns `'null'`
+ * for non-special schemes such as `capacitor:`.
+ */
+function parseMobileOrigin(raw: string | null | undefined): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (
+    trimmed.length === 0 ||
+    trimmed === '*' ||
+    trimmed.toLowerCase() === 'null'
+  ) {
+    return null;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  const scheme = parsed.protocol.toLowerCase();
+  if (scheme !== 'https:' && scheme !== 'capacitor:' && scheme !== 'http:') {
+    return null;
+  }
+  if (scheme === 'http:' && !isLoopbackHost(parsed.hostname)) {
+    return null;
+  }
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    return null;
+  }
+  if (parsed.pathname !== '' && parsed.pathname !== '/') {
+    return null;
+  }
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname) return null;
+  const port = parsed.port;
+  const defaultPort =
+    port === '' ||
+    (scheme === 'https:' && port === '443') ||
+    (scheme === 'http:' && port === '80');
+  return `${scheme}//${hostname}${defaultPort ? '' : `:${port}`}`;
+}
+
+function parseRequestOrigin(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const scheme = parsed.protocol.toLowerCase();
+    if (scheme !== 'https:' && scheme !== 'http:') return null;
+    const hostname = parsed.hostname.toLowerCase();
+    const port = parsed.port;
+    const defaultPort =
+      port === '' ||
+      (scheme === 'https:' && port === '443') ||
+      (scheme === 'http:' && port === '80');
+    return `${scheme}//${hostname}${defaultPort ? '' : `:${port}`}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validate and normalize a bundled-app origin allow-list (#6569).
+ * Throws `TypeError` for `*`, `null`, non-loopback `http://`, or malformed
+ * entries so unsafe configurations fail closed at startup.
+ */
+export function normalizeMobileAllowedOrigins(
+  origins?: readonly string[],
+): readonly string[] {
+  const source =
+    origins === undefined ? DEFAULT_MOBILE_ALLOWED_ORIGINS : origins;
+  if (!Array.isArray(source)) {
+    throw new TypeError('allowedOrigins must be an array of exact origins.');
+  }
+  const normalized = new Set<string>();
+  for (const entry of source) {
+    const parsed = parseMobileOrigin(entry);
+    if (!parsed) {
+      throw new TypeError(
+        `Invalid mobile allowed origin: ${JSON.stringify(entry)}. Wildcards, "null", paths, credentials, and non-loopback http origins are forbidden.`,
+      );
+    }
+    normalized.add(parsed);
+  }
+  return Object.freeze([...normalized]);
+}
+
+/** Return `true` when `origin` exactly matches an entry in `allowedOrigins`. */
+export function isAllowedMobileOrigin(
+  origin: string | null | undefined,
+  allowedOrigins: readonly string[] = DEFAULT_MOBILE_ALLOWED_ORIGINS,
+): boolean {
+  const normalizedCandidate = parseMobileOrigin(origin);
+  if (!normalizedCandidate) return false;
+  return normalizeMobileAllowedOrigins(allowedOrigins).includes(
+    normalizedCandidate,
+  );
+}
+
+function appendVaryOrigin(headers: Headers): void {
+  const existing = headers.get('vary');
+  if (!existing) {
+    headers.set('vary', 'Origin');
+    return;
+  }
+  const parts = existing
+    .split(',')
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (!parts.includes('origin')) {
+    headers.set('vary', `${existing}, Origin`);
+  }
+}
+
+function clearCorsHeaders(headers: Headers): void {
+  headers.delete('access-control-allow-origin');
+  headers.delete('access-control-allow-credentials');
+  headers.delete('access-control-allow-methods');
+  headers.delete('access-control-allow-headers');
+  headers.delete('access-control-expose-headers');
+  headers.delete('access-control-max-age');
+}
+
+function resolveAllowedOriginForRequest(
+  request: Request,
+  allowedOrigins: readonly string[],
+): string | null {
+  const originHeader = request.headers.get('origin');
+  const candidate = parseMobileOrigin(originHeader);
+  if (!candidate) return null;
+  return allowedOrigins.includes(candidate) ? candidate : null;
+}
+
+function isLoopbackHttpOrigin(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw);
+    return (
+      parsed.protocol.toLowerCase() === 'http:' &&
+      isLoopbackHost(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+function isDisallowedCrossOriginWrite(
+  request: Request,
+  allowedOrigins: readonly string[],
+): boolean {
+  if (!STATE_CHANGING_METHODS.has(request.method.toUpperCase())) return false;
+  const originHeader = request.headers.get('origin');
+  if (originHeader === null) return false;
+  const requestOrigin = parseRequestOrigin(request.url);
+  if (requestOrigin && parseSameOrigin(originHeader) === requestOrigin) {
+    return false;
+  }
+  const candidate = parseMobileOrigin(originHeader);
+  if (candidate === null) return true;
+  if (isLoopbackHttpOrigin(requestOrigin) && isLoopbackHttpOrigin(candidate)) {
+    return false;
+  }
+  return !allowedOrigins.includes(candidate);
+}
+
+function parseSameOrigin(raw: string): string | null {
+  return parseRequestOrigin(raw.trim());
+}
+
+/**
+ * Apply strict mobile-route CORS headers to a response (#6569):
+ * - Always removes `Access-Control-Allow-Credentials`.
+ * - Adds `Vary: Origin`.
+ * - Sets `Access-Control-Allow-Origin` only for an exact match in
+ *   `allowedOrigins` (never `*`, never reflected for unlisted origins).
+ */
+export function applyMobileCorsHeaders(
+  response: Response,
+  request: Request,
+  options: MobileCorsOptions = {},
+): Response {
+  const allowedOrigins = normalizeMobileAllowedOrigins(options.allowedOrigins);
+  const headers = new Headers(response.headers);
+  clearCorsHeaders(headers);
+  appendVaryOrigin(headers);
+  const matchedOrigin = resolveAllowedOriginForRequest(request, allowedOrigins);
+  if (matchedOrigin) {
+    headers.set('access-control-allow-origin', matchedOrigin);
+    if (options.exposeHeaders) {
+      headers.set('access-control-expose-headers', options.exposeHeaders);
+    }
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function originNotAllowedResponse(): Response {
+  const headers = new Headers({
+    'content-type': 'application/json',
+    ...NO_STORE_HEADERS,
+  });
+  appendVaryOrigin(headers);
+  return new Response(
+    JSON.stringify({
+      error: 'Origin is not allowed.',
+      code: 'origin_not_allowed',
+    }),
+    { status: 403, headers },
+  );
+}
+
+/**
+ * Build an `OPTIONS` preflight handler for bundled-app mobile routes (#6569).
+ * Allowed origins receive `204` with exact origin echoing and no credentials;
+ * missing or unlisted origins receive `403` with no CORS headers.
+ */
+export function createMobileCorsPreflightHandler(
+  options: MobileCorsOptions = {},
+): MobileRequestHandler {
+  const allowedOrigins = normalizeMobileAllowedOrigins(options.allowedOrigins);
+  const allowMethods = options.allowMethods ?? DEFAULT_MOBILE_CORS_METHODS;
+  const allowHeaders = options.allowHeaders ?? DEFAULT_MOBILE_CORS_HEADERS;
+  const maxAge = String(
+    options.maxAgeSeconds ?? DEFAULT_MOBILE_CORS_MAX_AGE_SECONDS,
+  );
+  return async (event) => {
+    const matchedOrigin = resolveAllowedOriginForRequest(
+      event.request,
+      allowedOrigins,
+    );
+    if (!matchedOrigin) {
+      return originNotAllowedResponse();
+    }
+    const headers = new Headers({
+      'access-control-allow-origin': matchedOrigin,
+      'access-control-allow-methods': allowMethods,
+      'access-control-allow-headers': allowHeaders,
+      'access-control-max-age': maxAge,
+      ...NO_STORE_HEADERS,
+    });
+    appendVaryOrigin(headers);
+    return new Response(null, { status: 204, headers });
+  };
+}
+
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
+function normalizeBasePath(raw: string | undefined): string {
+  const value = (raw ?? '/api/mobile').trim();
+  if (!value.startsWith('/')) {
+    throw new TypeError(`mobile CORS basePath must start with '/': ${value}`);
+  }
+  const trimmed = trimTrailingSlashes(value);
+  return trimmed || '/api/mobile';
+}
+
+function matchesMobilePath(pathname: string, basePath: string): boolean {
+  return pathname === basePath || pathname.startsWith(`${basePath}/`);
+}
+
+/**
+ * SvelteKit handle scoped strictly to mobile API routes (`basePath`, default
+ * `/api/mobile`) (#6569):
+ * - Leaves all non-mobile routes untouched.
+ * - Answers `OPTIONS` preflight requests using the configured origin allow-list
+ *   with no credentials allowed.
+ * - Refuses cross-origin writes (`POST`/`PUT`/`PATCH`/`DELETE`) from unlisted
+ *   origins (`403 origin_not_allowed`, no CORS headers).
+ * - Requires `Authorization: Bearer` on cross-origin writes from allowed app
+ *   origins outside `publicPaths` (`401 missing_bearer_token`), allowing
+ *   bearer-authenticated JSON and multipart uploads while blocking ambient
+ *   cookie-only cross-origin writes.
+ */
+export function createMobileCorsHandle(
+  options: CreateMobileCorsHandleOptions = {},
+): MobileCorsHandle {
+  const allowedOrigins = normalizeMobileAllowedOrigins(options.allowedOrigins);
+  const corsOptions: MobileCorsOptions = { ...options, allowedOrigins };
+  const basePath = normalizeBasePath(options.basePath);
+  const publicPaths = new Set(
+    (
+      options.publicPaths ?? [
+        `${basePath}/auth/start`,
+        `${basePath}/auth/complete`,
+      ]
+    ).map((path) => trimTrailingSlashes(path)),
+  );
+  const preflight = createMobileCorsPreflightHandler(corsOptions);
+
+  return async ({ event, resolve }) => {
+    const pathname = event.url.pathname;
+    if (!matchesMobilePath(pathname, basePath)) {
+      return resolve(event);
+    }
+    if (event.request.method.toUpperCase() === 'OPTIONS') {
+      return preflight(event);
+    }
+    if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
+      return originNotAllowedResponse();
+    }
+    const normalizedPath = trimTrailingSlashes(pathname);
+    const originHeader = event.request.headers.get('origin');
+    const requestOrigin = parseRequestOrigin(event.request.url);
+    const isCrossOriginAllowed =
+      originHeader !== null &&
+      !(requestOrigin && parseSameOrigin(originHeader) === requestOrigin) &&
+      resolveAllowedOriginForRequest(event.request, allowedOrigins) !== null;
+    if (
+      isCrossOriginAllowed &&
+      STATE_CHANGING_METHODS.has(event.request.method.toUpperCase()) &&
+      !publicPaths.has(normalizedPath) &&
+      !readMobileBearerToken(event.request.headers.get('authorization'))
+    ) {
+      return applyMobileCorsHeaders(
+        jsonResponse(
+          {
+            error: 'Missing mobile bearer token.',
+            code: 'missing_bearer_token',
+          },
+          401,
+        ),
+        event.request,
+        corsOptions,
+      );
+    }
+    const response = await resolve(event);
+    return applyMobileCorsHeaders(response, event.request, corsOptions);
+  };
+}
+
+/**
  * Minimal structural slice of SvelteKit's `RequestEvent` these handlers
  * touch (kept structural so `@sveltejs/kit` stays out of the dependency
  * tree, like the rest of this package's SvelteKit integration).
@@ -95,6 +491,14 @@ export interface CreateMobileAuthHandlersOptions
   enterTenantContext?: boolean;
   /** Enforce Postgres RLS via request-scoped transactions in guarded routes. */
   postgresRls?: boolean;
+  /**
+   * Exact allow-list of bundled-app origins permitted to access these mobile
+   * routes across origins (#6569). Defaults to
+   * {@link DEFAULT_MOBILE_ALLOWED_ORIGINS}. `*` and `null` are rejected.
+   */
+  allowedOrigins?: readonly string[];
+  /** Additional CORS header/preflight settings (credentials are never allowed). */
+  cors?: Omit<MobileCorsOptions, 'allowedOrigins'>;
 }
 
 /** The mounted `/api/mobile` handler set. */
@@ -105,6 +509,8 @@ export interface MobileAuthHandlers {
   authComplete: MobileRequestHandler;
   /** `GET /api/mobile/session` + `DELETE /api/mobile/session` */
   session: { GET: MobileRequestHandler; DELETE: MobileRequestHandler };
+  /** `OPTIONS` preflight handler for `/api/mobile` routes (#6569). */
+  OPTIONS: MobileRequestHandler;
   /**
    * Bearer-auth middleware for app-owned mobile routes: resolves the
    * `Authorization: Bearer` session, establishes the request permission
@@ -280,6 +686,13 @@ function populateLocals(
 export function createMobileAuthHandlers(
   options: CreateMobileAuthHandlersOptions,
 ): MobileAuthHandlers {
+  const allowedOrigins = normalizeMobileAllowedOrigins(options.allowedOrigins);
+  const corsOptions: MobileCorsOptions = { ...options.cors, allowedOrigins };
+  const preflight = createMobileCorsPreflightHandler(corsOptions);
+
+  const finalize = (request: Request, response: Response): Response =>
+    applyMobileCorsHeaders(response, request, corsOptions);
+
   let servicePromise: Promise<MobileAuthService> | null = null;
   const getService = (): Promise<MobileAuthService> => {
     servicePromise ??= MobileAuthService.create(options).catch((error) => {
@@ -291,17 +704,23 @@ export function createMobileAuthHandlers(
   };
 
   const authStart: MobileRequestHandler = async (event) => {
+    if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
+      return originNotAllowedResponse();
+    }
     try {
       const service = await getService();
       const body = await readJsonBody(event);
       const response = await service.start(parseStartRequest(body));
-      return jsonResponse(response);
+      return finalize(event.request, jsonResponse(response));
     } catch (error) {
-      return errorResponse(error);
+      return finalize(event.request, errorResponse(error));
     }
   };
 
   const authComplete: MobileRequestHandler = async (event) => {
+    if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
+      return originNotAllowedResponse();
+    }
     try {
       const service = await getService();
       const body = await readJsonBody(event);
@@ -309,9 +728,9 @@ export function createMobileAuthHandlers(
         userAgent: event.request.headers.get('user-agent') ?? undefined,
         ipAddress: clientAddress(event),
       });
-      return jsonResponse(session);
+      return finalize(event.request, jsonResponse(session));
     } catch (error) {
-      return errorResponse(error);
+      return finalize(event.request, errorResponse(error));
     }
   };
 
@@ -321,25 +740,31 @@ export function createMobileAuthHandlers(
       const bootstrap = await service.bootstrap(
         event.request.headers.get('authorization'),
       );
-      return jsonResponse(bootstrap);
+      return finalize(event.request, jsonResponse(bootstrap));
     } catch (error) {
-      return errorResponse(error);
+      return finalize(event.request, errorResponse(error));
     }
   };
 
   const sessionDelete: MobileRequestHandler = async (event) => {
+    if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
+      return originNotAllowedResponse();
+    }
     try {
       const service = await getService();
       const result = await service.logout(
         event.request.headers.get('authorization'),
       );
-      return jsonResponse(result);
+      return finalize(event.request, jsonResponse(result));
     } catch (error) {
-      return errorResponse(error);
+      return finalize(event.request, errorResponse(error));
     }
   };
 
   const withSession: MobileAuthHandlers['withSession'] = async (event, fn) => {
+    if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
+      return originNotAllowedResponse();
+    }
     try {
       const service = await getService();
       const token = readMobileBearerToken(
@@ -352,7 +777,7 @@ export function createMobileAuthHandlers(
           'Missing mobile bearer token.',
         );
       }
-      return await withSessionPermissionContext(
+      const response = await withSessionPermissionContext(
         {
           ...options,
           sessionToken: token,
@@ -369,18 +794,19 @@ export function createMobileAuthHandlers(
             );
           }
           populateLocals(event, context);
-          const response = await fn(event, context);
+          const inner = await fn(event, context);
           // Guarded routes serve per-user authenticated data. Default it to
           // non-cacheable — matching the built-in auth/session responses — so
           // an app handler that forgets cache headers can't leave a user's
           // data cacheable by a browser or intermediary. An app that sets its
           // own Cache-Control (e.g. a deliberately public sub-resource) keeps
           // it.
-          return withNoStoreDefault(response);
+          return withNoStoreDefault(inner);
         },
       );
+      return finalize(event.request, response);
     } catch (error) {
-      return errorResponse(error);
+      return finalize(event.request, errorResponse(error));
     }
   };
 
@@ -388,6 +814,7 @@ export function createMobileAuthHandlers(
     authStart,
     authComplete,
     session: { GET: sessionGet, DELETE: sessionDelete },
+    OPTIONS: preflight,
     withSession,
     guard: (fn) => (event) => withSession(event, fn),
     getService,

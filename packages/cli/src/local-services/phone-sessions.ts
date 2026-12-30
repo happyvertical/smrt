@@ -214,6 +214,17 @@ export function createPhoneRoute(
     const db = await database();
     if (mounted?.db !== db)
       mounted = { db, handlers: createMobileAuthHandlers({ db }) };
-    return pick(mounted.handlers)({ request: event.request });
+    // The LAN gate sets a synthetic Origin solely to satisfy SvelteKit's
+    // cookie-CSRF check after stripping cookies and authenticating the paired
+    // phone. Once isPhoneRequest(event) passes, drop that header so
+    // createMobileAuthHandlers does not reject it as a cross-origin browser
+    // write (for example when Host differs from the internal request URL).
+    let request = event.request;
+    if (request.headers.has('origin')) {
+      const headers = new Headers(request.headers);
+      headers.delete('origin');
+      request = new Request(request, { headers });
+    }
+    return pick(mounted.handlers)({ request });
   };
 }

@@ -41,6 +41,12 @@ the package root).
   `docs/content/architecture/mobile-upload-contract.md` (`clientCaptureId`
   field, `Idempotency-Key` header fallback); domain ingestion stays
   app-side. Framework-model writes ride `sync/apply`, not this path.
+- **Bundled-app CORS** (#6569): `allowedOrigins` defaults to
+  `DEFAULT_MOBILE_ALLOWED_ORIGINS` (`https://localhost`,
+  `capacitor://localhost`), never `*` or `null`, and never emits
+  `Access-Control-Allow-Credentials`. `mobile.OPTIONS` and
+  `createMobileCorsHandle` handle preflight and cross-origin write/multipart
+  bearer checks strictly under the mobile route prefix.
 - Configure `redirectUris` in production — RFC 8252 scheme rules always
   apply, but the allow list is the defense against redirecting authorization
   responses to attacker-controlled URIs.

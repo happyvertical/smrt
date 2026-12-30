@@ -395,6 +395,11 @@
     "rationale": "Scaffolding and transport adapters for host-provided MCP routes."
   },
   {
+    "path": "packages/smrt-capacitor-app",
+    "tier": "T1",
+    "status": "enforced"
+  },
+  {
     "path": "packages/smrt-capacitor-session",
     "status": "alternate",
     "private": false,
