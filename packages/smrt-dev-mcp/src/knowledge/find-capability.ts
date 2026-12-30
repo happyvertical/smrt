@@ -1730,16 +1730,25 @@ export async function findCapability(
     const pkgName = match.capability.binding.packageName;
     const isInstalled =
       match.local.status === 'binding-available' ||
-      match.local.status === 'version-unverified' ||
-      localPackages.has(pkgName);
+      match.local.status === 'version-unverified';
+    const installHint = isInstalled
+      ? undefined
+      : match.local.status === 'export-missing'
+        ? match.catalogVersion
+          ? `pnpm up ${pkgName}@^${match.catalogVersion}`
+          : `pnpm up ${pkgName}`
+        : `pnpm add ${pkgName}`;
+    const version = isInstalled
+      ? (match.local.version ?? match.catalogVersion)
+      : match.catalogVersion;
     addCandidate({
       kind: 'sdk-capability',
       id: `sdk:${match.capability.id}`,
       name: match.capability.title,
       packageName: pkgName,
       installStatus: isInstalled ? 'installed' : 'available',
-      ...(isInstalled ? {} : { installHint: `pnpm add ${pkgName}` }),
-      version: match.local.version ?? match.catalogVersion,
+      ...(installHint ? { installHint } : {}),
+      version,
       entrypoint: `${match.capability.binding.importPath} (${match.capability.binding.symbol})`,
       summary: `${match.capability.title} — ${match.capability.binding.importPath} (${match.capability.binding.symbol}).`,
       primaryTerms: [

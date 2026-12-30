@@ -300,6 +300,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
           dependencies: {
             '@happyvertical/smrt-commerce': '0.77.9',
             '@happyvertical/smrt-cli': '0.77.9',
+            '@happyvertical/spreadsheets': '0.40.0',
           },
         }),
       );
@@ -468,6 +469,55 @@ describe('findCapability in an isolated downstream consumer project', () => {
       expect(
         installedOnlyGrant.matches.some((m) =>
           m.name.includes('users:grant-installation-owner'),
+        ),
+      ).toBe(false);
+
+      // Simulate an installed SDK package (@happyvertical/spreadsheets@0.40.0)
+      // that lacks the required public export (`export-missing`): must stay
+      // `available` with an upgrade hint rather than being promoted by
+      // `localPackages.has(pkgName)` to `installed @0.40.0`.
+      const oldSpreadsheetsDir = join(
+        appDir,
+        'node_modules',
+        '@happyvertical',
+        'spreadsheets',
+      );
+      mkdirSync(oldSpreadsheetsDir, { recursive: true });
+      writeFileSync(
+        join(oldSpreadsheetsDir, 'package.json'),
+        JSON.stringify({
+          name: '@happyvertical/spreadsheets',
+          version: '0.40.0',
+          exports: {
+            './other': './dist/other.js',
+          },
+        }),
+      );
+
+      const sdkExportMissing = await findCapability({
+        query: 'getSpreadsheets',
+        rootDir: appDir,
+        kinds: ['sdk-capability'],
+      });
+      const sdkMatch = sdkExportMissing.matches.find(
+        (m) => m.packageName === '@happyvertical/spreadsheets',
+      );
+      expect(sdkMatch).toBeDefined();
+      expect(sdkMatch?.installStatus).toBe('available');
+      expect(sdkMatch?.version).not.toBe('0.40.0');
+      expect(sdkMatch?.installHint).toMatch(
+        /^pnpm up @happyvertical\/spreadsheets@\^/,
+      );
+
+      const sdkInstalledOnly = await findCapability({
+        query: 'getSpreadsheets',
+        rootDir: appDir,
+        kinds: ['sdk-capability'],
+        installedOnly: true,
+      });
+      expect(
+        sdkInstalledOnly.matches.some(
+          (m) => m.packageName === '@happyvertical/spreadsheets',
         ),
       ).toBe(false);
     } finally {
