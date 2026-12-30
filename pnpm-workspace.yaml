@@ -44,7 +44,7 @@ overrides:
   '@happyvertical/signatures': ^0.126.5
   '@happyvertical/speech': ^0.126.5
   '@happyvertical/spreadsheets': ^0.126.5
-  '@happyvertical/spider': ^1.1.13
+  '@happyvertical/spider': ^1.1.15
   # Temporary runtime major upgrade for GHSA-834v-8h66-3h79; published Spider
   # still requests vulnerable happy-dom 20.x. Remove after an upstream release:
   # https://github.com/happyvertical/spider/issues/103
@@ -273,7 +273,7 @@ catalog:
   '@happyvertical/signatures': ^0.126.5
   '@happyvertical/speech': ^0.126.5
   '@happyvertical/spreadsheets': ^0.126.5
-  '@happyvertical/spider': ^1.1.13
+  '@happyvertical/spider': ^1.1.15
   '@happyvertical/sql': ^0.126.5
   '@happyvertical/utils': ^0.126.5
   '@sentry/node': ^10.75.0
