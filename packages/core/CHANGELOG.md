@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.81.4
+
+### Patch Changes
+
+- ### Features
+  
+  - decouple cookbook preset and add declarative smrt add (#6648) (core,cli)
+  - add owner-scoped remote reports and workbook review (#6677) (app-shell)
+  
+  ### Bug Fixes
+  
+  - use native macOS Keychain for desktop installation keys (#6676) (app-runtime)
+- @happyvertical/smrt-config@0.81.4
+  - @happyvertical/smrt-scanner@0.81.4
+  - @happyvertical/smrt-types@0.81.4
+
 ## 0.81.3
 
 ### Patch Changes
