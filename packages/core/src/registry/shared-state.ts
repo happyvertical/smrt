@@ -87,6 +87,10 @@ declare global {
     | WeakMap<SmrtObjectConstructor, string>
     | undefined;
   // eslint-disable-next-line no-var
+  var __smrtWrappedToRawConstructors: WeakMap<Function, Function> | undefined;
+  // eslint-disable-next-line no-var
+  var __smrtRawToWrappedConstructors: WeakMap<Function, Function> | undefined;
+  // eslint-disable-next-line no-var
   var __smrtRegistryDiscoveryAttemptCache: Map<string, boolean> | undefined;
 }
 
@@ -264,6 +268,87 @@ export function getFieldDecorators(): Map<
   return globalThis.__smrtRegistryFieldDecorators;
 }
 
+function getWrappedToRawConstructors(): WeakMap<Function, Function> {
+  if (!globalThis.__smrtWrappedToRawConstructors) {
+    globalThis.__smrtWrappedToRawConstructors = new WeakMap();
+  }
+  return globalThis.__smrtWrappedToRawConstructors;
+}
+
+function getRawToWrappedConstructors(): WeakMap<Function, Function> {
+  if (!globalThis.__smrtRawToWrappedConstructors) {
+    globalThis.__smrtRawToWrappedConstructors = new WeakMap();
+  }
+  return globalThis.__smrtRawToWrappedConstructors;
+}
+
+/**
+ * Record a `@smrt()` constructor wrapper pair (`rawCtor <-> wrappedCtor`) so
+ * constructor-keyed registry maps resolve both identities to one canonical slot.
+ */
+export function registerSmrtConstructorWrapper(
+  rawCtor: Function,
+  wrappedCtor: Function,
+): void {
+  if (rawCtor === wrappedCtor) return;
+  const root = unwrapSmrtConstructor(rawCtor);
+  getWrappedToRawConstructors().set(wrappedCtor, root);
+  getRawToWrappedConstructors().set(root, wrappedCtor);
+}
+
+/** Unwrap a `@smrt()` constructor proxy to its underlying class constructor. */
+export function unwrapSmrtConstructor<T extends Function>(ctor: T): T {
+  if (typeof ctor !== 'function') return ctor;
+  return (getWrappedToRawConstructors().get(ctor) as T | undefined) ?? ctor;
+}
+
+/** Return the `@smrt()` constructor proxy for `ctor`, if one was registered. */
+export function getWrappedSmrtConstructor<T extends Function>(
+  ctor: T,
+): T | undefined {
+  if (typeof ctor !== 'function') return undefined;
+  if (getWrappedToRawConstructors().has(ctor)) return ctor;
+  return getRawToWrappedConstructors().get(ctor) as T | undefined;
+}
+
+/** True when `ctor` is a `@smrt()` constructor wrapper proxy. */
+export function isWrappedSmrtConstructor(ctor: unknown): boolean {
+  return typeof ctor === 'function' && getWrappedToRawConstructors().has(ctor);
+}
+
+class ConstructorAliasMap<V> extends Map<Function, V> {
+  override get(key: Function): V | undefined {
+    return super.get(unwrapSmrtConstructor(key));
+  }
+  override has(key: Function): boolean {
+    return super.has(unwrapSmrtConstructor(key));
+  }
+  override set(key: Function, value: V): this {
+    return super.set(unwrapSmrtConstructor(key), value);
+  }
+  override delete(key: Function): boolean {
+    return super.delete(unwrapSmrtConstructor(key));
+  }
+}
+
+class ConstructorAliasWeakMap<K extends Function, V> extends WeakMap<K, V> {
+  override get(key: K): V | undefined {
+    if (typeof key !== 'function') return undefined;
+    return super.get(unwrapSmrtConstructor(key));
+  }
+  override has(key: K): boolean {
+    if (typeof key !== 'function') return false;
+    return super.has(unwrapSmrtConstructor(key));
+  }
+  override set(key: K, value: V): this {
+    return super.set(unwrapSmrtConstructor(key), value);
+  }
+  override delete(key: K): boolean {
+    if (typeof key !== 'function') return false;
+    return super.delete(unwrapSmrtConstructor(key));
+  }
+}
+
 /**
  * Field-decorator metadata keyed by the exact runtime constructor. This is
  * used for identity-sensitive declarations while the string-keyed map remains
@@ -274,7 +359,8 @@ export function getConstructorFieldDecorators(): Map<
   Map<string, Record<string, unknown>>
 > {
   if (!globalThis.__smrtRegistryConstructorFieldDecorators) {
-    globalThis.__smrtRegistryConstructorFieldDecorators = new Map();
+    globalThis.__smrtRegistryConstructorFieldDecorators =
+      new ConstructorAliasMap();
   }
   return globalThis.__smrtRegistryConstructorFieldDecorators;
 }
@@ -301,7 +387,8 @@ export function getConstructorTenantScopedDeclarations(): Map<
   Record<string, unknown>
 > {
   if (!globalThis.__smrtRegistryConstructorTenantScopedDeclarations) {
-    globalThis.__smrtRegistryConstructorTenantScopedDeclarations = new Map();
+    globalThis.__smrtRegistryConstructorTenantScopedDeclarations =
+      new ConstructorAliasMap();
   }
   return globalThis.__smrtRegistryConstructorTenantScopedDeclarations;
 }
@@ -322,7 +409,7 @@ export function getMethodDecorators(): WeakMap<
   Map<string, { options: Record<string, unknown>; isStatic: boolean }>
 > {
   if (!globalThis.__smrtRegistryMethodDecorators) {
-    globalThis.__smrtRegistryMethodDecorators = new WeakMap<
+    globalThis.__smrtRegistryMethodDecorators = new ConstructorAliasWeakMap<
       Function,
       Map<string, { options: Record<string, unknown>; isStatic: boolean }>
     >();
@@ -352,7 +439,7 @@ export function getSchemasInitialized(): WeakSet<object> {
 
 export function getConstructorIndex(): WeakMap<SmrtObjectConstructor, string> {
   if (!globalThis.__smrtRegistryConstructorIndex) {
-    globalThis.__smrtRegistryConstructorIndex = new WeakMap<
+    globalThis.__smrtRegistryConstructorIndex = new ConstructorAliasWeakMap<
       SmrtObjectConstructor,
       string
     >();

@@ -1,0 +1,511 @@
+import { isReservedInstanceField } from '../reserved-field-names';
+import { getRowValues, isServiceOptionKey } from '../service-options';
+import { isDecoratorRuntimeFramePath } from '../utils/stack-frames';
+import { getClassByConstructor } from './name-resolver';
+import {
+  getClasses,
+  isWrappedSmrtConstructor,
+  registerSmrtConstructorWrapper,
+  unwrapSmrtConstructor,
+} from './shared-state';
+import type { RegisteredClass, SmrtObjectConstructor } from './types';
+
+const FRAMEWORK_BASE_SYMBOL = Symbol.for('smrt.frameworkBase');
+const PROBING_CONSTRUCTOR_DEFAULTS = Symbol.for(
+  '@happyvertical/smrt-core/probing-constructor-defaults',
+);
+
+const classInitializerDefaultsCache = new WeakMap<
+  Function,
+  ReadonlyMap<string, unknown> | null
+>();
+const constructorNormalizedSnapshots = new WeakMap<
+  object,
+  Map<string, unknown>
+>();
+const baseInternalKeysCache = new WeakMap<Function, ReadonlySet<string>>();
+
+function findSmrtObjectBaseConstructor(ctor: Function): Function | undefined {
+  if (Object.hasOwn(ctor, FRAMEWORK_BASE_SYMBOL)) {
+    return undefined;
+  }
+  let proto = Object.getPrototypeOf(ctor);
+  while (typeof proto === 'function' && proto !== Function.prototype) {
+    if (
+      Object.hasOwn(proto, FRAMEWORK_BASE_SYMBOL) ||
+      proto.name === 'SmrtObject'
+    ) {
+      return proto;
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+  return undefined;
+}
+
+function getBaseInternalKeys(baseCtor: Function): ReadonlySet<string> {
+  const cached = baseInternalKeysCache.get(baseCtor);
+  if (cached) return cached;
+  try {
+    const probe = Reflect.construct(baseCtor, [
+      {
+        _extractingFields: true,
+        _skipRegistration: true,
+        _skipLoad: true,
+        [PROBING_CONSTRUCTOR_DEFAULTS]: true,
+      },
+    ]) as object;
+    const keys = new Set(Object.getOwnPropertyNames(probe));
+    keys.delete('created_at');
+    keys.delete('updated_at');
+    baseInternalKeysCache.set(baseCtor, keys);
+    return keys;
+  } catch {
+    return new Set([
+      'options',
+      '_id',
+      '_slug',
+      '_context',
+      '_tableName',
+      '_loadedRelationships',
+      '_persisted',
+      '_explicitId',
+      '_insertOnly',
+      '_insertOnlyPreserveDerivedSlug',
+      '_derivedSlug',
+      '_derivedSlugBase',
+      '_adoptNaturalKey',
+      '_mayReplaceRow',
+      '_replaceableRows',
+      '_settlingReplacement',
+      '_syncMetadata',
+      '_displayLabel',
+      '_writeThroughDraft',
+      '_writeThroughRead',
+      '_writingThrough',
+      '_writeThroughOriginalLinks',
+      '_db',
+      '_ai',
+      '_fs',
+      '_className',
+    ]);
+  }
+}
+
+function isPlainHydrationObject(
+  value: unknown,
+): value is Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function cloneHydrationValue(value: unknown): unknown {
+  if (value === null || value === undefined || typeof value !== 'object') {
+    return value;
+  }
+  if (value instanceof Date) return value;
+  if (Array.isArray(value)) return [...value];
+  if (isPlainHydrationObject(value)) return { ...value };
+  return value;
+}
+
+function valuesMatchInitializerDefault(
+  current: unknown,
+  defaultVal: unknown,
+  tBefore: number,
+  tAfter: number,
+): boolean {
+  if (Object.is(current, defaultVal)) return true;
+  if (current instanceof Date && defaultVal instanceof Date) {
+    const ms = current.getTime();
+    return (
+      ms === defaultVal.getTime() || (ms >= tBefore - 15 && ms <= tAfter + 15)
+    );
+  }
+  if (Array.isArray(current) && Array.isArray(defaultVal)) {
+    return (
+      current.length === defaultVal.length &&
+      current.every((item, idx) => Object.is(item, defaultVal[idx]))
+    );
+  }
+  if (isPlainHydrationObject(current) && isPlainHydrationObject(defaultVal)) {
+    const currentKeys = Object.keys(current);
+    const defaultKeys = Object.keys(defaultVal);
+    return (
+      currentKeys.length === defaultKeys.length &&
+      currentKeys.every(
+        (k) =>
+          Object.hasOwn(defaultVal, k) && Object.is(current[k], defaultVal[k]),
+      )
+    );
+  }
+  return false;
+}
+
+export function findHydrationPropertyDescriptor(
+  target: object,
+  key: string,
+): PropertyDescriptor | undefined {
+  let current: object | null = target;
+  while (current) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, key);
+    if (descriptor) return descriptor;
+    current = Object.getPrototypeOf(current);
+  }
+  return undefined;
+}
+
+function findSubclassSetterDescriptor(
+  instance: object,
+  key: string,
+  basePrototype: object | undefined,
+): PropertyDescriptor | undefined {
+  let proto = Object.getPrototypeOf(instance);
+  while (
+    proto &&
+    proto !== basePrototype &&
+    proto !== Object.prototype &&
+    proto !== Function.prototype
+  ) {
+    const descriptor = Object.getOwnPropertyDescriptor(proto, key);
+    if (descriptor) {
+      return typeof descriptor.set === 'function' ? descriptor : undefined;
+    }
+    proto = Object.getPrototypeOf(proto);
+  }
+  return undefined;
+}
+
+function isDeclaredModelFieldSync(
+  registered: RegisteredClass | undefined,
+  key: string,
+): boolean {
+  if (!registered) return false;
+  if (registered.fields?.has(key) || registered.inheritedFields?.has(key)) {
+    return true;
+  }
+  // Walk registered ancestors when `inheritedFields` has not been materialized yet.
+  // Note: `writeThrough` virtual/delegated fields are intentionally excluded here
+  // so `SmrtObject.initialize()` installs their `_writeThroughDraft` accessors
+  // without an own data property shadowing line 883 of `object.ts`.
+  const classes = getClasses();
+  let parentName = registered.extends;
+  const visited = new Set<string>();
+  while (parentName && !visited.has(parentName)) {
+    visited.add(parentName);
+    const parent = classes.get(parentName);
+    if (!parent) break;
+    if (parent.fields?.has(key) || parent.inheritedFields?.has(key)) {
+      return true;
+    }
+    parentName = parent.extends;
+  }
+  return false;
+}
+
+/**
+ * Probe and cache the declared own class-field defaults for a `SmrtObject`
+ * subclass constructor. Returns `null` if the constructor cannot be probed
+ * with a default options bag.
+ */
+export function getSmrtClassInitializerDefaults(
+  rawTarget: Function,
+  newTarget: Function = rawTarget,
+): ReadonlyMap<string, unknown> | null {
+  if (classInitializerDefaultsCache.has(newTarget)) {
+    return classInitializerDefaultsCache.get(newTarget) ?? null;
+  }
+  const baseCtor = findSmrtObjectBaseConstructor(rawTarget);
+  if (!baseCtor || rawTarget.length > 1) {
+    classInitializerDefaultsCache.set(newTarget, null);
+    return null;
+  }
+
+  try {
+    const baseInternalKeys = getBaseInternalKeys(baseCtor);
+    const probe = Reflect.construct(
+      rawTarget,
+      [
+        {
+          _extractingFields: true,
+          _skipRegistration: true,
+          _skipLoad: true,
+          [PROBING_CONSTRUCTOR_DEFAULTS]: true,
+        },
+      ],
+      newTarget,
+    ) as Record<string, unknown>;
+
+    const defaults = new Map<string, unknown>();
+    for (const key of Object.getOwnPropertyNames(probe)) {
+      if (
+        baseInternalKeys.has(key) ||
+        isReservedInstanceField(key) ||
+        key.startsWith('_') ||
+        key === '__proto__' ||
+        key === 'constructor' ||
+        key === 'prototype'
+      ) {
+        continue;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(probe, key);
+      if (!descriptor || typeof descriptor.value === 'function') {
+        continue;
+      }
+      defaults.set(key, descriptor.value);
+    }
+    classInitializerDefaultsCache.set(newTarget, defaults);
+    return defaults;
+  } catch {
+    classInitializerDefaultsCache.set(newTarget, null);
+    return null;
+  }
+}
+
+/**
+ * Return any fields normalized into a distinct representation by a custom
+ * model constructor so `SmrtObject.initialize()` does not overwrite them with
+ * the unnormalized raw option input.
+ */
+export function getConstructorNormalizedSnapshot(
+  instance: object,
+): ReadonlyMap<string, unknown> | undefined {
+  return constructorNormalizedSnapshots.get(instance);
+}
+
+const BLOCKED_OPTION_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'id',
+  'slug',
+  'context',
+  'created_at',
+  'updated_at',
+]);
+
+function hydrateConstructorOptions(
+  instance: Record<string, unknown>,
+  rawOptions: Record<string, unknown>,
+  rawTarget: Function,
+  newTarget: Function,
+  baseCtor: Function,
+  tBefore: number,
+  tAfter: number,
+): void {
+  if (rawOptions._extractingFields === true) {
+    return;
+  }
+
+  if (rawOptions.created_at !== undefined && instance.created_at === null) {
+    instance.created_at = rawOptions.created_at;
+  }
+  if (rawOptions.updated_at !== undefined && instance.updated_at === null) {
+    instance.updated_at = rawOptions.updated_at;
+  }
+  if (typeof rawOptions._meta_type === 'string') {
+    instance._meta_type = rawOptions._meta_type;
+  }
+
+  const defaults = getSmrtClassInitializerDefaults(rawTarget, newTarget);
+  const registered = getClassByConstructor(
+    newTarget as unknown as SmrtObjectConstructor,
+  );
+  const rowValues = getRowValues(rawOptions);
+  const basePrototype = baseCtor.prototype as object | undefined;
+
+  for (const key of Object.keys(rawOptions)) {
+    if (
+      BLOCKED_OPTION_KEYS.has(key) ||
+      isReservedInstanceField(key) ||
+      key.startsWith('_')
+    ) {
+      continue;
+    }
+
+    const inDefaults = defaults?.has(key) === true;
+    const inRegistry = isDeclaredModelFieldSync(registered, key);
+    const setterDescriptor =
+      !inDefaults && !inRegistry
+        ? findSubclassSetterDescriptor(instance, key, basePrototype)
+        : undefined;
+
+    // Never copy undeclared keys onto the instance (prevents prototype or
+    // internal property injection from untrusted option bags).
+    if (!inDefaults && !inRegistry && !setterDescriptor) {
+      continue;
+    }
+
+    if (isServiceOptionKey(key) && !inDefaults && !inRegistry) {
+      continue;
+    }
+
+    const optionValue =
+      rowValues && isServiceOptionKey(key) ? rowValues[key] : rawOptions[key];
+    if (optionValue === undefined) {
+      continue;
+    }
+
+    if (inDefaults && defaults) {
+      const current = instance[key];
+      const defaultVal = defaults.get(key);
+      if (
+        !Object.is(current, optionValue) &&
+        !valuesMatchInitializerDefault(current, defaultVal, tBefore, tAfter)
+      ) {
+        // A custom constructor body explicitly normalized `this[key]` away
+        // from its initializer default (for example serializing an object into
+        // a JSON string column). Preserve that normalized value.
+        let snapshot = constructorNormalizedSnapshots.get(instance);
+        if (!snapshot) {
+          snapshot = new Map();
+          constructorNormalizedSnapshots.set(instance, snapshot);
+        }
+        snapshot.set(key, current);
+        continue;
+      }
+    }
+
+    const descriptor =
+      setterDescriptor ?? findHydrationPropertyDescriptor(instance, key);
+    if (!descriptor || descriptor.set || descriptor.writable === true) {
+      instance[key] = cloneHydrationValue(optionValue);
+    }
+  }
+}
+
+function hasWrappedDescendant(
+  newTarget: Function,
+  currentWrapped: Function,
+): boolean {
+  let cursor: unknown = newTarget;
+  while (typeof cursor === 'function' && cursor !== currentWrapped) {
+    if (isWrappedSmrtConstructor(cursor)) {
+      return true;
+    }
+    cursor = Object.getPrototypeOf(cursor);
+  }
+  return false;
+}
+
+const DECORATOR_HELPER_FN_RE =
+  /(?:^|[.\s(])(?:__decorate(?:Class)?|_ts_decorate|__esDecorate|_applyDecs\w*|Reflect\.decorate|DecorateConstructor)(?:\$\d+)?\b/;
+
+/**
+ * True when `smrt(config)(ctor, decoratorContext)` is invoked by `@smrt()`
+ * decorator syntax (Stage-3 `ClassDecoratorContext` or a legacy decorator
+ * runtime helper such as `__decorate` / `@oxc-project/runtime` / `tslib`),
+ * where the compiler reassigns the class binding to the returned constructor.
+ *
+ * Returns `false` for direct imperative calls (`smrt(config)(MyClass);`) where
+ * callers discard the return value and expect `MyClass` reference identity to
+ * remain untouched (#4931, #6626).
+ */
+export function isInvokedThroughClassDecorator(
+  decoratorContext?: unknown,
+): boolean {
+  if (
+    decoratorContext &&
+    typeof decoratorContext === 'object' &&
+    (decoratorContext as { kind?: unknown }).kind === 'class'
+  ) {
+    return true;
+  }
+  const stack = new Error().stack;
+  if (!stack) return false;
+  // lines[0] = "Error"
+  // lines[1] = isInvokedThroughClassDecorator
+  // lines[2] = smrt(config) returned decorator closure
+  // lines[3..4] = immediate caller (__decorate / Reflect.decorate vs direct call site)
+  const callerFrames = stack.split('\n').slice(3, 5);
+  return callerFrames.some((frame) => {
+    const normalized = frame.replace(/\\/g, '/');
+    return (
+      isDecoratorRuntimeFramePath(normalized) ||
+      DECORATOR_HELPER_FN_RE.test(frame)
+    );
+  });
+}
+
+/**
+ * Wrap a `@smrt()` `SmrtObject` subclass constructor so `options` values
+ * automatically survive ES2022 class field initializers (`useDefineForClassFields`)
+ * without requiring per-subclass `if (options.x !== undefined)` boilerplate.
+ *
+ * Returns `ctor` unchanged for `SmrtCollection` or non-`SmrtObject` classes,
+ * and is idempotent if `ctor` is already wrapped.
+ */
+export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
+  if (isWrappedSmrtConstructor(ctor)) {
+    return ctor;
+  }
+  const rawCtor = unwrapSmrtConstructor(ctor);
+  const baseCtor = findSmrtObjectBaseConstructor(rawCtor);
+  if (!baseCtor) {
+    return ctor;
+  }
+
+  const proxy = new Proxy(rawCtor, {
+    construct(target, args, newTarget) {
+      const firstArg = args[0];
+      if (
+        firstArg &&
+        typeof firstArg === 'object' &&
+        PROBING_CONSTRUCTOR_DEFAULTS in (firstArg as object)
+      ) {
+        return Reflect.construct(target, args, newTarget);
+      }
+
+      const tBefore = Date.now();
+      const instance = Reflect.construct(target, args, newTarget) as Record<
+        string,
+        unknown
+      >;
+      const tAfter = Date.now();
+
+      // Only run option hydration once at the outermost `@smrt()` constructor
+      // after all subclass field initializers and constructor bodies complete.
+      if (
+        !hasWrappedDescendant(newTarget, proxy) &&
+        firstArg &&
+        typeof firstArg === 'object' &&
+        !Array.isArray(firstArg)
+      ) {
+        hydrateConstructorOptions(
+          instance,
+          firstArg as Record<string, unknown>,
+          target,
+          newTarget,
+          baseCtor,
+          tBefore,
+          tAfter,
+        );
+      }
+
+      return instance;
+    },
+    get(target, prop, receiver) {
+      if (prop === 'toString') {
+        const fn = Reflect.get(target, prop, target);
+        if (fn === Function.prototype.toString) {
+          return Function.prototype.toString.bind(target);
+        }
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  }) as unknown as T;
+
+  registerSmrtConstructorWrapper(rawCtor, proxy);
+  const protoHolder = rawCtor as { prototype?: unknown };
+  if (protoHolder.prototype && typeof protoHolder.prototype === 'object') {
+    Object.defineProperty(protoHolder.prototype, 'constructor', {
+      value: proxy,
+      writable: true,
+      configurable: true,
+    });
+  }
+
+  return proxy;
+}

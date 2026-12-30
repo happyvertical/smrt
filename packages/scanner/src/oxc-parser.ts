@@ -13,6 +13,7 @@ import {
   extractAgentSurface,
   sourceMayDeclareAgentSurface,
 } from './agent-surface.js';
+import { isLegacyEmptyFkDefaultAllowed } from './legacy-fk-empty-default-baseline.js';
 import {
   extractRecipes,
   type RawRecipe,
@@ -601,6 +602,7 @@ export function parseFile(filePath: string): FileScanResult {
       resolveReplacementExports(classes, program.body);
       resolveLocalParameterAliases(classes, typeAliases);
       reportUnresolvedSpreads(ctx.unresolved, filePath, sourceText, errors);
+      reportModelAuthoringDiagnostics(classes, filePath, errors);
       agentSurface = maybeExtractAgentSurface(program, sourceText, filePath);
       if (sourceMayDeclareRecipe(sourceText)) {
         const found = extractRecipes({
@@ -845,6 +847,7 @@ export function parseSource(
       resolveReplacementExports(classes, program.body);
       resolveLocalParameterAliases(classes, typeAliases);
       reportUnresolvedSpreads(ctx.unresolved, filename, sourceText, errors);
+      reportModelAuthoringDiagnostics(classes, filename, errors);
       agentSurface = maybeExtractAgentSurface(program, sourceText, filename);
       if (sourceMayDeclareRecipe(sourceText)) {
         const found = extractRecipes({
@@ -1848,6 +1851,128 @@ function reportUnresolvedSpreads(
   }
 }
 
+const EXEMPT_NUMERIC_DECORATORS = new Set([
+  'meta',
+  'sum',
+  'avg',
+  'min',
+  'max',
+  'count',
+  'aggregate',
+]);
+
+function isNullableNumberTypeAnnotation(
+  typeAnnotation: string | null,
+): boolean {
+  if (!typeAnnotation) return false;
+  const parts = typeAnnotation.split('|').map((segment) => segment.trim());
+  return (
+    parts.includes('number') &&
+    (parts.includes('null') || parts.includes('undefined')) &&
+    parts.every(
+      (part) => part === 'number' || part === 'null' || part === 'undefined',
+    )
+  );
+}
+
+function isEmptyStringLiteralInitializer(initializer: string | null): boolean {
+  return initializer === "''" || initializer === '""' || initializer === '``';
+}
+
+/**
+ * Emit build-time scan errors for high-risk model authoring traps (#6626):
+ * 1. Untyped nullable numeric fields (`foo: number | null = null`) lacking
+ *    explicit `@field({ type: 'integer' | 'decimal', nullable: true })`.
+ * 2. Nullable `@foreignKey` / `@crossPackageRef` fields initialized to `''`
+ *    instead of `null` (outside the shrink-only legacy baseline).
+ */
+function reportModelAuthoringDiagnostics(
+  classes: RawClassDefinition[],
+  filePath: string,
+  errors: ScanError[],
+): void {
+  for (const cls of classes) {
+    if (!cls.hasSmartDecorator) continue;
+    if (
+      cls.extendsClause === 'SmrtCollection' ||
+      cls.extendsClause === 'SmrtReportCollection' ||
+      cls.extendsTypeArg !== null
+    ) {
+      continue;
+    }
+
+    for (const field of cls.fields) {
+      if (field.isStatic || field.accessibility !== 'public') continue;
+
+      if (
+        isNullableNumberTypeAnnotation(field.typeAnnotation) &&
+        field.numericValue === null
+      ) {
+        const hasExemptDecorator = field.decorators.some((dec) =>
+          EXEMPT_NUMERIC_DECORATORS.has(dec.name),
+        );
+        const fieldDecText = field.decorators
+          .filter((dec) => dec.name === 'field')
+          .map((dec) => dec.arguments[0] ?? '')
+          .join(' ');
+        const isTransient = /\btransient\s*:\s*true\b/.test(fieldDecText);
+        const hasExplicitNumericType =
+          /\btype\s*:\s*['"](?:integer|decimal)['"]/.test(fieldDecText);
+        const hasExplicitNullable = /\bnullable\s*:\s*true\b/.test(
+          fieldDecText,
+        );
+
+        if (
+          !hasExemptDecorator &&
+          !isTransient &&
+          (!hasExplicitNumericType || !hasExplicitNullable)
+        ) {
+          errors.push({
+            message:
+              `Nullable numeric field \`${cls.className}.${field.name}\` cannot infer integer vs decimal precision from \`null\`; ` +
+              `declare \`@field({ type: 'integer' | 'decimal', nullable: true })\` explicitly.`,
+            filePath,
+            line: field.line || cls.startLine,
+            severity: 'error',
+          });
+        }
+      }
+
+      const relationshipDec = field.decorators.find(
+        (dec) => dec.name === 'foreignKey' || dec.name === 'crossPackageRef',
+      );
+      if (
+        relationshipDec &&
+        isEmptyStringLiteralInitializer(field.initializer)
+      ) {
+        const optionSources = [
+          relationshipDec.arguments[1] ?? '',
+          ...field.decorators
+            .filter((dec) => dec.name === 'field')
+            .map((dec) => dec.arguments[0] ?? ''),
+        ].join(' ');
+        const isRequired = /\brequired\s*:\s*true\b/.test(optionSources);
+        const isTextId = /\bidType\s*:\s*['"]text['"]/.test(optionSources);
+        if (
+          !isRequired &&
+          !isTextId &&
+          !isLegacyEmptyFkDefaultAllowed(filePath, cls.className, field.name)
+        ) {
+          errors.push({
+            message:
+              `Nullable \`@${relationshipDec.name}()\` field \`${cls.className}.${field.name}\` defaults to \`''\`; ` +
+              `initialize nullable UUID references to \`null\` (\`${field.name}: string | null = null\`) ` +
+              `or mark required references \`{ required: true, requiredFor: '...' }\`.`,
+            filePath,
+            line: field.line || cls.startLine,
+            severity: 'error',
+          });
+        }
+      }
+    }
+  }
+}
+
 /**
  * Extract class definition from an AST node
  */
@@ -2180,9 +2305,28 @@ function extractDecoratorConfig(
   const expr = decorator.expression;
 
   if (expr.type === 'CallExpression' && expr.arguments.length > 0) {
+    if (expr.arguments.length > 1 && ctx?.requireLiteralValues) {
+      for (const extraArg of expr.arguments.slice(1)) {
+        ctx.unresolved.push({
+          expression: sliceSource(extraArg, sourceText) ?? '<extra argument>',
+          start: extraArg.start,
+        });
+      }
+    }
     const arg = unwrapTypeAssertion(expr.arguments[0]);
     if (arg?.type === 'ObjectExpression') {
       return extractObjectLiteral(arg, sourceText, ctx) as RawDecoratorConfig;
+    }
+    if (
+      arg &&
+      !(arg.type === 'Identifier' && arg.name === 'undefined') &&
+      ctx?.requireLiteralValues
+    ) {
+      ctx.unresolved.push({
+        expression:
+          sliceSource(expr.arguments[0], sourceText) ?? '<non-literal config>',
+        start: expr.arguments[0].start,
+      });
     }
   }
 

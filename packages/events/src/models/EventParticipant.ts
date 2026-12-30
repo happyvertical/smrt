@@ -39,6 +39,7 @@ export class EventParticipant extends SmrtObject {
     description: 'What they do there, for example speaker or attendee.',
   })
   role: string = ''; // Participant role (ParticipantRole or custom)
+  @field({ type: 'integer', nullable: true })
   placement: number | null = null; // Numeric position/placement
   groupId = ''; // Optional grouping (e.g., team ID for individual players)
   metadata = ''; // JSON metadata (stored as text)

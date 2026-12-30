@@ -14,11 +14,14 @@ import {
   crossPackageRef,
   field,
   foreignKey,
+  guardedJsonRecord,
   SmrtHierarchical,
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import type { EventOptions, EventStatus } from '../types';
+
+const eventMetadataJson = guardedJsonRecord({ fieldName: 'metadata' });
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
@@ -35,9 +38,10 @@ export class Event extends SmrtHierarchical {
   name: string = '';
   @field({ description: 'The series this event is part of, if any.' })
   @foreignKey('EventSeries', {
+    nullable: true,
     constraint: { engines: ['postgres', 'sqlite'] },
   })
-  seriesId = ''; // FK to EventSeries (nullable for standalone events)
+  seriesId: string | null = null; // FK to EventSeries (nullable for standalone events)
   // DuckDB cannot enforce a self-FK; PostgreSQL/SQLite retain the physical
   // constraint while every engine retains UUID relationship semantics and
   // application-side delete enforcement.
@@ -48,12 +52,13 @@ export class Event extends SmrtHierarchical {
   override parentId: string | null = null;
   @field({ description: 'The kind of event.' })
   @foreignKey('EventType', {
+    nullable: true,
     constraint: { engines: ['postgres', 'sqlite'] },
   })
-  typeId = ''; // FK to EventType
+  typeId: string | null = null; // FK to EventType
   @field({ description: 'Where it takes place.' })
-  @crossPackageRef('@happyvertical/smrt-places:Place')
-  placeId = ''; // FK to Place (from @happyvertical/smrt-places)
+  @crossPackageRef('@happyvertical/smrt-places:Place', { nullable: true })
+  placeId: string | null = null; // FK to Place (from @happyvertical/smrt-places)
   @field({ description: 'What the event is about.' })
   description = '';
   @field({ description: 'When it starts.' })
@@ -77,6 +82,7 @@ export class Event extends SmrtHierarchical {
     description: 'scheduled, in progress, completed, cancelled or postponed.',
   })
   status: EventStatus = 'scheduled';
+  @field({ type: 'integer', nullable: true })
   round: number | null = null; // Sequence/round number in series
   metadata = ''; // JSON metadata (stored as text)
   externalId = ''; // External system identifier
@@ -89,34 +95,21 @@ export class Event extends SmrtHierarchical {
   constructor(options: EventOptions = {}) {
     super(options);
 
-    if (options.seriesId !== undefined) this.seriesId = options.seriesId;
-    if (options.parentId !== undefined)
-      this.parentId = options.parentId ?? null;
-    if (options.typeId) this.typeId = options.typeId;
-    if (options.placeId !== undefined) this.placeId = options.placeId;
-    if (options.description !== undefined)
-      this.description = options.description;
+    // `@smrt()` hydrates plain scalar fields from `options` automatically (#6626);
+    // only custom empty-to-null date/FK coercions and JSON record encoding stay here.
+    if (options.seriesId !== undefined)
+      this.seriesId = options.seriesId || null;
+    if (options.typeId !== undefined) this.typeId = options.typeId || null;
+    if (options.placeId !== undefined) this.placeId = options.placeId || null;
     if (options.startDate !== undefined)
       this.startDate = options.startDate || null;
     if (options.endDate !== undefined) this.endDate = options.endDate || null;
-    if (options.allDay !== undefined) this.allDay = options.allDay;
-    if (options.timeZone !== undefined) this.timeZone = options.timeZone;
-    if (options.status !== undefined) this.status = options.status;
-    if (options.round !== undefined) this.round = options.round;
-    if (options.externalId !== undefined) this.externalId = options.externalId;
-    if (options.source !== undefined) this.source = options.source;
-
-    // Handle metadata - can be object or JSON string
     if (options.metadata !== undefined) {
-      if (typeof options.metadata === 'string') {
-        this.metadata = options.metadata;
-      } else {
-        this.metadata = JSON.stringify(options.metadata);
-      }
+      this.metadata =
+        typeof options.metadata === 'string'
+          ? options.metadata
+          : eventMetadataJson.serialize(options.metadata);
     }
-
-    if (options.createdAt) this.createdAt = options.createdAt;
-    if (options.updatedAt) this.updatedAt = options.updatedAt;
   }
 
   /**
@@ -125,12 +118,7 @@ export class Event extends SmrtHierarchical {
    * @returns Parsed metadata object or empty object
    */
   getMetadata(): Record<string, unknown> {
-    if (!this.metadata) return {};
-    try {
-      return JSON.parse(this.metadata);
-    } catch {
-      return {};
-    }
+    return eventMetadataJson.parse(this.metadata);
   }
 
   /**
@@ -139,7 +127,7 @@ export class Event extends SmrtHierarchical {
    * @param data - Metadata object to store
    */
   setMetadata(data: Record<string, unknown>): void {
-    this.metadata = JSON.stringify(data);
+    this.metadata = eventMetadataJson.serialize(data);
   }
 
   /**

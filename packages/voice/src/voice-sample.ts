@@ -172,11 +172,13 @@ export class VoiceSample extends SmrtObject {
   /**
    * Sample rate in Hz
    */
+  @field({ type: 'integer', nullable: true })
   sampleRate: number | null = null;
 
   /**
    * Number of audio channels
    */
+  @field({ type: 'integer', nullable: true })
   channels: number | null = null;
 
   /**

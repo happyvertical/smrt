@@ -102,6 +102,13 @@ import {
   validateManifestEntry,
 } from './registry/class-registration';
 import {
+  isInvokedThroughClassDecorator,
+  wrapSmrtObjectConstructor,
+} from './registry/constructor-hydration';
+
+export { unwrapSmrtConstructor } from './registry/shared-state';
+
+import {
   applyRuntimeOverrides,
   checkpointRuntimeOverrides,
   clearRuntimeOverrides,
@@ -5282,29 +5289,34 @@ function extendsStiClass(ctor: unknown): boolean {
  * 5. Configures AI-callable methods exposed to `is()` / `do()` via function calling (`ai`).
  * 6. Enables automatic vector embedding generation (`embeddings`).
  *
- * Apply to `SmrtCollection` subclasses as well — the decorator uses `_itemClass` to
- * register the collection under the correct table name and creates a collection-to-table
- * lookup used by the CLI and introspection tools.
+ * `SmrtCollection` subclasses do **not** require `@smrt()` for `Collection.create()`
+ * or build-time scanner discovery (`SmrtCollection` auto-registers on first
+ * construction and the scanner discovers undecorated collection subclasses
+ * automatically). Add `@smrt()` to a `SmrtCollection` subclass only when you
+ * need eager module-load registration (so `ObjectRegistry.getCollection('Item')`
+ * resolves your subclass before `MyCollection.create()` runs) or collection-level
+ * surface/action overrides.
  *
  * For Single Table Inheritance (STI), set `tableStrategy: 'sti'` on the base class only.
  * Child classes inherit the strategy automatically.
  *
  * @param config - Optional configuration for the class. All fields are optional; defaults
  *   are derived from the class name and framework conventions.
- * @returns A class decorator that registers the class and returns the original constructor
+ * @returns A class decorator that registers the class (wrapping `SmrtObject`
+ *   subclasses so constructor `options` survive ES2022 field initializers)
  *
  * @example
  * ```typescript
  * // Basic usage — convention-based defaults
  * @smrt()
  * class Product extends SmrtObject {
- *   @field({ required: true })
+ *   @field({ required: true, requiredFor: 'identity' })
  *   name: string = '';
- *   price: number = 0.0; // 0.0 → DECIMAL column
+ *   priceMinor: number = 0; // 0 → INTEGER column (minor units)
+ *   taxRate: number = 0.0; // 0.0 → DECIMAL column
  * }
  *
- * // Paired collection (required for collection.create())
- * @smrt()
+ * // Paired collection (`@smrt()` is optional; add only for eager registration or surface config)
  * class Products extends SmrtCollection<Product> {
  *   static readonly _itemClass = Product;
  * }
@@ -5655,10 +5667,18 @@ export function smrt(config: SmartObjectConfig = {}) {
         }
       }
 
+      // Wrap `@smrt()`-decorated SmrtObject subclass constructors so constructor
+      // `options` survive ES2022 class field initializers without per-model
+      // boilerplate (#6626), while leaving imperative `smrt(cfg)(Ctor)` calls
+      // unwrapped when no decorator helper reassigns the class binding (#4931).
+      const effectiveCtor = isInvokedThroughClassDecorator(decoratorContext)
+        ? wrapSmrtObjectConstructor(ctor)
+        : ctor;
+
       // The decorator target is typed as an abstract constructor; coerce it
       // through `unknown` to the concrete `SmrtObject` constructor `register`
       // expects.
-      ObjectRegistry.register(ctor as unknown as typeof SmrtObject, {
+      ObjectRegistry.register(effectiveCtor as unknown as typeof SmrtObject, {
         ...config,
         ...(declaredIdentity.disambiguated &&
         !config.name &&
@@ -5675,14 +5695,16 @@ export function smrt(config: SmartObjectConfig = {}) {
       // target's abstract constructor type does not surface `.prototype`
       // structurally, so it is passed through a documented prototype view.
       const registeredSelf = ObjectRegistry.getClassByConstructor(
-        ctor as unknown as SmrtObjectConstructor,
+        effectiveCtor as unknown as SmrtObjectConstructor,
       );
       applyOneToManyChildAccessors(
-        ctor as unknown as { prototype?: unknown },
+        effectiveCtor as unknown as { prototype?: unknown },
         ObjectRegistry.getRelationships(
           registeredSelf?.qualifiedName ?? registeredSelf?.name ?? declaredName,
         ),
       );
+
+      return effectiveCtor;
     }
 
     return ctor;
