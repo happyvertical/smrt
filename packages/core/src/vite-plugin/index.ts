@@ -65,6 +65,10 @@ import {
   warnObjectDeclarationCollisions,
 } from '../manifest/object-declarations.js';
 import {
+  groupPackageSpecs,
+  parsePackageSpec,
+} from '../manifest/package-entry.js';
+import {
   canonicalManifestObjects,
   consumedRecipes,
   localKnowledgeRecipes,
@@ -814,56 +818,67 @@ function readManifestDependencies(
  * admit a zero-local-object project, so dropping it reintroduces the
  * `missing_local_manifest` failure this change fixes.
  */
-function parseConsumedPackageName(spec: string): string {
-  if (spec.startsWith('@')) {
-    return spec.split('/').slice(0, 2).join('/');
-  }
-  return spec.split('/')[0] ?? spec;
-}
-
 /**
  * Expand `consumedPackages` through each installed provider's transitive
  * `smrtDependencies` (and SMRT `dependencies` / `optionalDependencies`),
  * resolving each dependency from its declaring package's directory so pnpm
- * virtual-store transitive providers resolve too (#5027, #6625).
+ * virtual-store transitive providers and subpath manifest entries resolve
+ * accurately (#5027, #6625).
  */
 function expandConsumedPackageClosure(
   consumedPackages: readonly string[],
   projectRoot: string,
 ): {
-  direct: Set<string>;
+  directWhole: Set<string>;
+  directEntries: Map<string, Set<string>>;
   closure: Set<string>;
   searchRoots: string[];
 } {
-  const direct = new Set<string>();
+  const groups = groupPackageSpecs(consumedPackages);
+  const directWhole = new Set<string>();
+  const directEntries = new Map<string, Set<string>>();
   const closure = new Set<string>();
   const searchRoots: string[] = [];
   const seenRoots = new Set<string>();
-  const queue: Array<{ packageName: string; searchFrom: string }> = [];
+  const attempted = new Set<string>();
+  const expandedTargets = new Set<string>();
+  const queue: Array<{ spec: string; searchFrom: string }> = [];
 
-  for (const spec of consumedPackages) {
-    const pkgName = parseConsumedPackageName(spec);
+  const enqueue = (spec: string, searchFrom: string) => {
+    const attemptKey = `${searchFrom}\0${spec}`;
+    if (attempted.has(attemptKey)) return;
+    attempted.add(attemptKey);
+    queue.push({ spec, searchFrom });
+  };
+
+  for (const [pkgName, entries] of groups) {
     if (!pkgName) continue;
-    direct.add(pkgName);
-    if (!closure.has(pkgName)) {
-      closure.add(pkgName);
-      queue.push({ packageName: pkgName, searchFrom: projectRoot });
+    closure.add(pkgName);
+    if (entries.length === 0) {
+      directWhole.add(pkgName);
+      enqueue(pkgName, projectRoot);
+    } else {
+      directEntries.set(pkgName, new Set(entries));
+      for (const entry of entries) {
+        enqueue(`${pkgName}/${entry}`, projectRoot);
+      }
     }
   }
 
   for (let idx = 0; idx < queue.length; idx++) {
     const item = queue[idx];
     if (!item) continue;
+    const parsed = parsePackageSpec(item.spec);
     const installed =
       readInstalledPackageManifest<{
         smrtDependencies?: unknown;
         objects?: unknown;
-      }>(item.packageName, item.searchFrom) ??
+      }>(item.spec, item.searchFrom) ??
       (item.searchFrom !== projectRoot
         ? readInstalledPackageManifest<{
             smrtDependencies?: unknown;
             objects?: unknown;
-          }>(item.packageName, projectRoot)
+          }>(item.spec, projectRoot)
         : null);
     if (!installed) continue;
 
@@ -872,43 +887,52 @@ function expandConsumedPackageClosure(
       searchRoots.push(installed.packageDir);
     }
 
+    const targetKey = `${installed.packageDir}\0${item.spec}`;
+    if (expandedTargets.has(targetKey)) continue;
+    expandedTargets.add(targetKey);
+
     const transitive = new Set<string>();
     if (Array.isArray(installed.manifest?.smrtDependencies)) {
       for (const dep of installed.manifest.smrtDependencies) {
         if (typeof dep === 'string' && dep) transitive.add(dep);
       }
     }
-    try {
-      const pkgJson = JSON.parse(
-        readFileSync(join(installed.packageDir, 'package.json'), 'utf-8'),
-      ) as {
-        dependencies?: Record<string, string>;
-        optionalDependencies?: Record<string, string>;
-      };
-      for (const dep of Object.keys({
-        ...pkgJson.dependencies,
-        ...pkgJson.optionalDependencies,
-      })) {
-        if (
-          dep.startsWith('@happyvertical/smrt-') ||
-          dep === '@happyvertical/smrter'
-        ) {
-          transitive.add(dep);
+    // Only follow package.json dependencies when consuming the whole package;
+    // a subpath entry (`@scope/pkg/entry`) owns its own manifest dependencies.
+    if (!parsed.entry) {
+      try {
+        const pkgJson = JSON.parse(
+          readFileSync(join(installed.packageDir, 'package.json'), 'utf-8'),
+        ) as {
+          dependencies?: Record<string, string>;
+          optionalDependencies?: Record<string, string>;
+        };
+        for (const dep of Object.keys({
+          ...pkgJson.dependencies,
+          ...pkgJson.optionalDependencies,
+        })) {
+          if (
+            dep.startsWith('@happyvertical/smrt-') ||
+            dep === '@happyvertical/smrter'
+          ) {
+            transitive.add(dep);
+          }
         }
+      } catch {
+        // Ignore unreadable package.json; manifest smrtDependencies still apply.
       }
-    } catch {
-      // Ignore unreadable package.json; manifest smrtDependencies still apply.
     }
 
-    for (const dep of transitive) {
-      if (!closure.has(dep)) {
-        closure.add(dep);
-        queue.push({ packageName: dep, searchFrom: installed.packageDir });
-      }
+    for (const depSpec of transitive) {
+      const depPkg = parsePackageSpec(depSpec).packageName;
+      if (depPkg) closure.add(depPkg);
+      // Always enqueue from `installed.packageDir` even if `depPkg` was already
+      // added to `closure` by another parent that could not resolve it directly.
+      enqueue(depSpec, installed.packageDir);
     }
   }
 
-  return { direct, closure, searchRoots };
+  return { directWhole, directEntries, closure, searchRoots };
 }
 
 function mergeExternalManifestEntries(
@@ -964,18 +988,35 @@ function mergeExternalManifestEntries(
         const record = (entry ?? {}) as {
           packageName?: unknown;
           providerPackageName?: unknown;
+          manifestEntry?: unknown;
         };
         const directProvider =
           typeof record.providerPackageName === 'string' &&
           record.providerPackageName
             ? record.providerPackageName
             : '';
+        const manifestEntry =
+          typeof record.manifestEntry === 'string' && record.manifestEntry
+            ? record.manifestEntry
+            : '';
         const ownerPackage =
           typeof record.packageName === 'string' && record.packageName
             ? record.packageName
             : '';
         if (directProvider) {
-          if (!consumedClosure.direct.has(directProvider)) continue;
+          if (consumedClosure.directWhole.has(directProvider)) {
+            // Whole package consumed — keep entry regardless of subpath.
+          } else {
+            const allowedEntries =
+              consumedClosure.directEntries.get(directProvider);
+            if (
+              !allowedEntries ||
+              !manifestEntry ||
+              !allowedEntries.has(manifestEntry)
+            ) {
+              continue;
+            }
+          }
         } else if (ownerPackage && !consumedClosure.closure.has(ownerPackage)) {
           continue;
         }

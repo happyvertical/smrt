@@ -976,6 +976,182 @@ describe('smrt() Vite preset', () => {
         Object.keys(prunedManifest.objects).some((k) => k.includes('Keeper')),
       ).toBe(true);
     });
+
+    it('handles nested pnpm virtual-store resolution, version shadowing, and subpath manifest entries', async () => {
+      const writeCustomProvider = (
+        baseDir: string,
+        name: string,
+        version: string,
+        className: string,
+        smrtDependencies: string[] = [],
+      ) => {
+        const dir = join(baseDir, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version,
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            packageVersion: version,
+            ...(smrtDependencies.length > 0 ? { smrtDependencies } : {}),
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                packageVersion: version,
+                collection: `${className.toLowerCase()}s`,
+                fields: {},
+                methods: {},
+              },
+            },
+          }),
+        );
+        return dir;
+      };
+
+      // Root has `@test/deep@1.0.0`, while `@test/parent` lists `[@test/mid, @test/hidden]`
+      // and `@test/hidden` (only installed inside `@test/mid`) depends on `@test/deep@2.0.0`.
+      writeCustomProvider(root, '@test/deep', '1.0.0', 'Deep');
+      writeCustomProvider(root, '@test/parent', '1.0.0', 'Parent', [
+        '@test/mid',
+        '@test/hidden',
+      ]);
+      const midDir = writeCustomProvider(root, '@test/mid', '1.0.0', 'Mid', [
+        '@test/hidden',
+      ]);
+      const hiddenDir = writeCustomProvider(
+        midDir,
+        '@test/hidden',
+        '1.0.0',
+        'Hidden',
+        ['@test/deep'],
+      );
+      writeCustomProvider(hiddenDir, '@test/deep', '2.0.0', 'Deep');
+
+      // Subpath package `@test/multi/lite` whose root manifest lists `@test/rootonly`
+      // while `./lite/manifest.json` lists `@test/liteonly`.
+      writeCustomProvider(root, '@test/rootonly', '1.0.0', 'RootOnly');
+      writeCustomProvider(root, '@test/liteonly', '1.0.0', 'LiteOnly');
+      const multiDir = join(root, 'node_modules/@test/multi');
+      mkdirSync(join(multiDir, 'dist/lite'), { recursive: true });
+      writeFileSync(
+        join(multiDir, 'package.json'),
+        JSON.stringify({
+          name: '@test/multi',
+          version: '1.0.0',
+          exports: {
+            '.': './dist/index.js',
+            './manifest.json': './dist/manifest.json',
+            './lite': './dist/lite/index.js',
+            './lite/manifest.json': './dist/lite/manifest.json',
+          },
+        }),
+      );
+      writeFileSync(join(multiDir, 'dist/index.js'), 'export {};\n');
+      writeFileSync(join(multiDir, 'dist/lite/index.js'), 'export {};\n');
+      writeFileSync(
+        join(multiDir, 'dist/manifest.json'),
+        JSON.stringify({
+          moduleType: 'smrt',
+          packageName: '@test/multi',
+          packageVersion: '1.0.0',
+          smrtDependencies: ['@test/rootonly'],
+          objects: {},
+        }),
+      );
+      writeFileSync(
+        join(multiDir, 'dist/lite/manifest.json'),
+        JSON.stringify({
+          moduleType: 'smrt',
+          packageName: '@test/multi',
+          packageVersion: '1.0.0',
+          smrtDependencies: ['@test/liteonly'],
+          objects: {
+            '@test/multi:LiteItem': {
+              className: 'LiteItem',
+              qualifiedName: '@test/multi:LiteItem',
+              packageName: '@test/multi',
+              packageVersion: '1.0.0',
+              collection: 'lite_items',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      mkdirSync(join(root, '.smrt'), { recursive: true });
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify({
+          version: '1.0.0',
+          moduleType: 'smrt',
+          packageName: 'fixture-app',
+          smrtDependencies: [
+            '@test/parent',
+            '@test/deep',
+            '@test/rootonly',
+            '@test/liteonly',
+          ],
+          objects: {
+            '@test/deep:Deep': {
+              className: 'Deep',
+              qualifiedName: '@test/deep:Deep',
+              packageName: '@test/deep',
+              packageVersion: '2.0.0',
+              collection: 'deeps',
+              fields: {},
+              methods: {},
+            },
+            '@test/rootonly:RootOnly': {
+              className: 'RootOnly',
+              qualifiedName: '@test/rootonly:RootOnly',
+              packageName: '@test/rootonly',
+              packageVersion: '1.0.0',
+              collection: 'rootonlys',
+              fields: {},
+              methods: {},
+            },
+            '@test/liteonly:LiteOnly': {
+              className: 'LiteOnly',
+              qualifiedName: '@test/liteonly:LiteOnly',
+              packageName: '@test/liteonly',
+              packageVersion: '1.0.0',
+              collection: 'liteonlys',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      writeConfig(['@test/parent', '@test/multi/lite']);
+      const plugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      for (const p of plugins) {
+        await callHook(p, 'configResolved', { root, build: {}, plugins });
+      }
+      const producer = plugins.find((p) => p.name === 'smrt-auto-service');
+      if (producer) await callHook(producer, 'buildStart', {});
+
+      const result = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      // `@test/deep@2.0.0` survived despite `@test/deep@1.0.0` at root and `@test/hidden` nested under `@test/mid`
+      expect(result.objects['@test/deep:Deep']?.packageVersion).toBe('2.0.0');
+      // `@test/liteonly` from `./lite/manifest.json` survived, while `@test/rootonly` from unselected root manifest was pruned
+      expect(result.objects['@test/liteonly:LiteOnly']).toBeDefined();
+      expect(result.objects['@test/rootonly:RootOnly']).toBeUndefined();
+    });
   });
 
   describe('existing call sites', () => {
