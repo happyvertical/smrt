@@ -2066,4 +2066,22 @@ export const spanishMessages = {
     'Usa la aplicación desde tu teléfono, en casa o fuera.',
   'app_shell.phone_access.intro':
     'Permite que tu teléfono acceda a la aplicación de este equipo. Un teléfono vinculado sigue vinculado hasta que lo revoques.',
+  'app_shell.menu.actions': 'Acciones',
+  'app_shell.actions.title': 'Acciones',
+  'app_shell.actions.none':
+    'Los paquetes de esta aplicación aún no tienen acciones para ejecutar aquí.',
+  'app_shell.actions.all': 'Todas las acciones',
+  'app_shell.actions.done': 'Hecho.',
+  'app_shell.actions.check_field': 'Revisa {field}.',
+  'app_shell.actions.empty_list': 'Rellena al menos una fila.',
+  'app_shell.actions.could_not': 'No se pudo ejecutar esta acción.',
+  'app_shell.actions.missing': 'Aún no hay nada que elegir para {label}.',
+  'app_shell.actions.add_first': 'Añade uno primero',
+  'app_shell.actions.add_row': 'Añadir otra fila',
+  'app_shell.actions.needs_approval':
+    'Esto no se puede deshacer, así que espera tu aprobación antes de ejecutarse.',
+  'app_shell.actions.price_for_one': 'Precio por unidad',
+  'app_shell.actions.currency': 'Moneda',
+  'app_shell.actions.date': 'Fecha',
+  'app_shell.actions.request': 'Solicitud',
 };

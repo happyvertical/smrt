@@ -40,6 +40,82 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'https://example.com',
     },
     {
+      key: 'app_shell.actions.add_first',
+      locale: 'en',
+      template: 'Add one first',
+    },
+    {
+      key: 'app_shell.actions.add_row',
+      locale: 'en',
+      template: 'Add another row',
+    },
+    {
+      key: 'app_shell.actions.all',
+      locale: 'en',
+      template: 'All actions',
+    },
+    {
+      key: 'app_shell.actions.check_field',
+      locale: 'en',
+      template: 'Check {field}.',
+    },
+    {
+      key: 'app_shell.actions.could_not',
+      locale: 'en',
+      template: 'Could not run this action.',
+    },
+    {
+      key: 'app_shell.actions.currency',
+      locale: 'en',
+      template: 'Currency',
+    },
+    {
+      key: 'app_shell.actions.date',
+      locale: 'en',
+      template: 'Date',
+    },
+    {
+      key: 'app_shell.actions.done',
+      locale: 'en',
+      template: 'Done.',
+    },
+    {
+      key: 'app_shell.actions.empty_list',
+      locale: 'en',
+      template: 'Fill in at least one row.',
+    },
+    {
+      key: 'app_shell.actions.missing',
+      locale: 'en',
+      template: 'There is nothing to choose for {label} yet.',
+    },
+    {
+      key: 'app_shell.actions.needs_approval',
+      locale: 'en',
+      template:
+        'This cannot be undone, so it waits for your approval before it runs.',
+    },
+    {
+      key: 'app_shell.actions.none',
+      locale: 'en',
+      template: 'The packages in this app have no actions to run here yet.',
+    },
+    {
+      key: 'app_shell.actions.price_for_one',
+      locale: 'en',
+      template: 'Price for one',
+    },
+    {
+      key: 'app_shell.actions.request',
+      locale: 'en',
+      template: 'Request',
+    },
+    {
+      key: 'app_shell.actions.title',
+      locale: 'en',
+      template: 'Actions',
+    },
+    {
       key: 'app_shell.appearance.colour',
       locale: 'en',
       template: 'Colour',
@@ -3631,6 +3707,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.limitnotices.times_0dffdd',
       locale: 'en',
       template: '{n} times',
+    },
+    {
+      key: 'app_shell.menu.actions',
+      locale: 'en',
+      template: 'Actions',
     },
     {
       key: 'app_shell.menu.approvals_2bfc34',

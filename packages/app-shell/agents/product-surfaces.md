@@ -154,6 +154,55 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   uses the contract's `guard`.
 - `src/lib/ui/qr.ts` draws the code; the ticket is never sent anywhere to be drawn.
 
+## Package actions (#6693)
+
+A product offers smrt packages; an app turns their recipes on; the shell shows
+what the packages declare. No file here names a package.
+
+- **What a product sets.** `SMRT_APP_SHELL_PACKAGES` (package names, comma
+  separated) and, when the packages are installed beside the product and not
+  beside the shell, `SMRT_APP_SHELL_PACKAGES_FROM` (an absolute path or
+  `file:` URL to resolve them from; a directory means its `package.json`). An
+  embedder passes the same as `configureShell({ packages, packagesFrom })`.
+  `offered-packages.ts` reads them once and every `AppHost.open`, receive,
+  backup and restore path spreads `offeredPackages()`, so a stored app whose
+  recipes are on always opens with its packages. A bad name stops the start.
+- **One way in.** `package-operations.ts` (`listPackageOperations`,
+  `runPackageOperation`) is what the REST routes
+  (`GET /api/shell/package-operations`,
+  `POST /api/shell/package-operations/<recipe>/<operation>`), the tool catalog
+  (`catalog.ts` adds each operation under the package's own tool name, live
+  only) and the pages all call, so the three cannot differ. Owner only. The
+  engine checks the caller and keeps the write in one transaction; the
+  package's refusal ("Insufficient stock…") is passed on word for word.
+- **Cannot be undone means approval.** An operation whose `effect` is
+  `destructive` is never run by a route or a tool: it becomes an Approval
+  (`kind: 'package-operation'`) and only `decideApproval` runs it. Asked while
+  changes wait, it is refused before an approval exists.
+- **Forms** (`/actions`, `/actions/<recipe>/<operation>`). The form parts are
+  smrt-svelte's (`@happyvertical/smrt-svelte/operations`: `OperationForm`,
+  `RecordPager`; pure rules in `/operations/forms`), shared with the cookbook
+  host. `operation-forms.ts` picks the form: the one the package wrote when
+  the operation carries it (`form`), else one made from the input schema
+  (needed fields first; `<thing>Id` picks from the app's list of that thing
+  when exactly one list fits; `<when>At` is a date). An input a form cannot
+  hold (a needed nested object, a secret) has no form and stays an API and
+  assistant operation. A picker whose model the app has no list for is a plain
+  id box: `operationChoices` is the one place to change when the engine can
+  list a package's records.
+- **The request key.** An operation that takes `operationId` gets one made by
+  the page's load, sent hidden, kept across a failed send and replaced after
+  a success, so pressing twice records once. It is never a box.
+- **The page sends to the REST route**, not a form action: one caller check,
+  one set of error words. `describe` carries `packageActions` (a count) so the
+  menu offers Actions only when there are some. `/actions` and the two API
+  paths are in `PHONE_PAGES`.
+- **Not here yet** (needs the engine, smrt#6516 follow-ups): the form a
+  package wrote reaching the shell, which actions a package list allows (so
+  New, Edit and Delete can be hidden on a list the package owns), a list's
+  label from its recipe, and choices for a package model the app has no list
+  for.
+
 ## Product accent
 
 - `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from

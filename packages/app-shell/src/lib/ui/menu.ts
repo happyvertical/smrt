@@ -75,7 +75,12 @@ export function createLocalizedMenu(
   function buildMenu(
     description: Pick<
       Description,
-      'models' | 'reports' | 'experience' | 'salePosting' | 'transactions'
+      | 'models'
+      | 'reports'
+      | 'experience'
+      | 'salePosting'
+      | 'transactions'
+      | 'packageActions'
     > | null,
   ): MenuItem[] {
     const items: MenuItem[] = [
@@ -100,6 +105,14 @@ export function createLocalizedMenu(
         href: modelHref(name),
         label: description?.models[name]?.label || name,
         icon: icons[name],
+      });
+    // What the packages that are on let a person do (#6693).
+    if (description?.packageActions)
+      items.push({
+        id: 'actions',
+        href: '/actions',
+        label: shellTranslate('app_shell.menu.actions'),
+        icon: 'clipboard',
       });
     if (Object.keys(description?.reports ?? {}).length)
       items.push({

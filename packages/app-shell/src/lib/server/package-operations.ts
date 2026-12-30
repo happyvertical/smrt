@@ -102,3 +102,31 @@ export async function runPackageOperation(
   );
   return { status: 'done', recipe, operation, result };
 }
+
+/** A record list this long is offered whole; a longer one is cut here. */
+const CHOICES = 500;
+
+/**
+ * The records a form's field picks from: those of the app's own list for the
+ * package model (`<package>:<Class>`), or null when the app has no such list.
+ * This is the one place that changes when the engine can read a package's
+ * records the app has no list for.
+ */
+export async function operationChoices(
+  owner: Principal,
+  packageModel: string,
+  among?: { field: string; values: readonly string[] },
+): Promise<{ model: string; rows: Record<string, unknown>[] } | null> {
+  const host = await hostFor('live');
+  const model = Object.keys(host.def.models).find(
+    (name) => host.def.models[name].extends === packageModel,
+  );
+  if (!model) return null;
+  const rows = await host.list(principalFor(owner, host.def), model, CHOICES);
+  return {
+    model,
+    rows: among
+      ? rows.filter((row) => among.values.includes(String(row[among.field])))
+      : rows,
+  };
+}

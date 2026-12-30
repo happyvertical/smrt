@@ -172,6 +172,8 @@ export interface Description {
   transactions?: TransactionBinding[];
   experience?: AppExperience;
   pendingApprovals: number;
+  /** How many package operations the owner may run (#6693); absent with none. */
+  packageActions?: number;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;
   /** Staff only: what this member may do with each listed model. Absent for the owner (everything). */
