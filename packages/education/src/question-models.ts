@@ -8,7 +8,11 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
-import { normalizeQuestionContent } from './question-content.js';
+import { CourseAuthoringValidationError } from './course-authoring-contracts.js';
+import {
+  type NormalizedQuestionContent,
+  normalizeQuestionContent,
+} from './question-content.js';
 import {
   GENERATED_PRINTABLE_AUDIENCES,
   GENERATED_PRINTABLE_RELATIONSHIPS,
@@ -246,6 +250,9 @@ export class QuestionRevision extends SmrtObject {
   @field({ type: 'text' }) conceptIdsJson = '[]';
   @field({ type: 'text', nullable: true }) answerKeyJson: string | null = null;
   @field({ type: 'text', nullable: true }) rubricJson: string | null = null;
+  @field({ type: 'text', nullable: true }) activityJson: string | null = null;
+  @field({ type: 'text', nullable: true }) teachingMaterialJson: string | null =
+    null;
   @field({ type: 'decimal', nullable: true }) pointsPossible: number | null =
     null;
   provenance = 'supplied';
@@ -287,6 +294,12 @@ export class QuestionRevision extends SmrtObject {
         ? json(this.answerKeyJson, 'Answer key')
         : null,
       rubric: this.rubricJson ? json(this.rubricJson, 'Rubric') : null,
+      activity:
+        this.activityJson === null ? null : json(this.activityJson, 'Activity'),
+      teachingMaterial:
+        this.teachingMaterialJson === null
+          ? null
+          : json(this.teachingMaterialJson, 'Activity teaching material'),
       pointsPossible: this.pointsPossible,
       provenance: this.provenance as QuestionProvenance,
       fieldProvenance: json(this.fieldProvenanceJson, 'Field provenance'),
@@ -297,9 +310,55 @@ export class QuestionRevision extends SmrtObject {
       await requireOwned(this, 'learning_objectives', id);
     for (const media of content.media)
       await requireOwned(this, 'assets', media.assetId);
+    const figure = content.activity?.context?.figure;
+    if (figure) await requireOwned(this, 'assets', figure.assetId);
+    await this.requireActivityFollowUps(content);
+    this.activityJson = content.activity
+      ? JSON.stringify(content.activity)
+      : null;
+    this.teachingMaterialJson = content.teachingMaterial
+      ? JSON.stringify(content.teachingMaterial)
+      : null;
     validDate(this.recordedAt);
     this.requireInsertOnSave();
     return super.save(options);
+  }
+
+  private async requireActivityFollowUps(content: NormalizedQuestionContent) {
+    const followUps = content.teachingMaterial?.followUps;
+    if (!followUps) return;
+    const identities = new Set<string>([this.questionId]);
+    let objectives = content.objectiveIds;
+    const entries = [
+      ['sameLessonQuestionRevisionId', followUps.sameLessonQuestionRevisionId],
+      ['laterQuestionRevisionId', followUps.laterQuestionRevisionId],
+    ];
+    for (const [field, id] of entries) {
+      const row = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)
+        ? await this.db.get('question_revisions', {
+            id,
+            tenant_id: this.tenantId,
+          })
+        : null;
+      if (
+        row?.response_type !== 'activity' ||
+        !row.activity_json ||
+        identities.has(String(row.question_id))
+      )
+        throw new CourseAuthoringValidationError(
+          `teachingMaterial.followUps.${field} must name a distinct activity question revision`,
+        );
+      identities.add(String(row.question_id));
+      const targetObjectives = json(
+        String(row.objective_ids_json),
+        'Objectives',
+      );
+      objectives = objectives.filter((id) => targetObjectives.includes(id));
+    }
+    if (!objectives.length)
+      throw new CourseAuthoringValidationError(
+        'teachingMaterial.followUps must share a learning objective with the question',
+      );
   }
 }
 export class QuestionRevisionCollection extends SmrtCollection<QuestionRevision> {
@@ -339,6 +398,9 @@ export class QuestionResponse extends SmrtObject {
   completionMode = 'online';
   assistance = 'unknown';
   @field({ type: 'text' }) responseJson = '{}';
+  /** Public result, presentation and issued assistance for a structured Check. */
+  @field({ type: 'text', nullable: true })
+  activityCheckJson: string | null = null;
   /** 1-based attempt (episode) number per learner and question revision. */
   attemptNumber = 1;
   actorUserId = '';
@@ -387,6 +449,11 @@ export class QuestionResponse extends SmrtObject {
     const response = json(this.responseJson, 'Response');
     if (!response || typeof response !== 'object' || Array.isArray(response))
       throw new Error('Response must be a JSON object');
+    if (this.activityCheckJson !== null) {
+      const receipt = json(this.activityCheckJson, 'Activity Check receipt');
+      if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt))
+        throw new Error('Activity Check receipt must be a JSON object');
+    }
     validDate(this.recordedAt);
     this.requireInsertOnSave();
     return super.save(options);
