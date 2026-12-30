@@ -435,6 +435,9 @@ config passed; if files turn order-dependent, split by config only.
 script is run by no unit, when the `--shard` units do not cover `1..n`, or when
 a unit is missing from `turbo.json` or the weight table. A unit with no test
 files fails (`passWithNoTests` stays off).
+The units run side by side and each begins with `svelte-kit sync`, so
+`packages/app-shell/turbo.json` makes every one depend on `sync:kit`: one sync
+writes `.svelte-kit` first and the units' own syncs find it unchanged (#6645).
 
 `balanceShards` keeps units of one package on different shards while a shard
 without a sibling exists. With fewer shards than units (a narrow affected

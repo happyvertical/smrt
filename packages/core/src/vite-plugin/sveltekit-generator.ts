@@ -11,12 +11,14 @@ import {
   readdirSync,
   readFileSync,
   statSync,
-  writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DomainKnowledgeConfig } from '@happyvertical/smrt-types';
 import { generateActivationRegistration } from '../activation/generate.js';
-import { publishArtifactFiles } from '../consumer-plugin/artifact-publication.js';
+import {
+  publishArtifactFiles,
+  publishArtifactIfChanged,
+} from '../consumer-plugin/artifact-publication.js';
 import { generateConditionalGetRouteHelper } from '../generators/conditional-get.js';
 import {
   type ApiMethodExposure,
@@ -263,10 +265,9 @@ function buildSchemaImportFor(
   );
   if (!existsSync(buildSchemaFile)) {
     mkdirSync(join(projectRoot, '.smrt'), { recursive: true });
-    writeFileSync(
+    publishArtifactIfChanged(
       buildSchemaFile,
       generateBuildSchemaModule(manifest),
-      'utf-8',
     );
   }
   return `import '${buildSchemaPath.startsWith('.') ? buildSchemaPath : `./${buildSchemaPath}`}';`;
@@ -1724,6 +1725,9 @@ export async function generateSvelteKitRoutes(
     routesRoot,
     utilityManifests.protectedRoutePaths,
     utilityManifests.protectedRouteRoots,
+    new Set(),
+    // Files about to be written again stay in place (#6645).
+    (routeDir) => plan.writes(routeDir),
   );
   if (utilityManifests.clearKnowledgeRoute !== false) {
     clearGeneratedKnowledgeRoute(projectRoot, options, plan);
@@ -1757,6 +1761,7 @@ export function clearGeneratedSvelteKitRouteFiles(
   excludedPaths: ReadonlySet<string> = new Set(),
   protectedRouteRoots: ReadonlySet<string> = new Set(),
   visitedRoots: Set<string> = new Set(),
+  keepRouteDir: (routeDir: string) => boolean = () => false,
 ): void {
   const canonicalRoot = canonicalSvelteKitPath(routesRoot);
   if (
@@ -1779,6 +1784,7 @@ export function clearGeneratedSvelteKitRouteFiles(
         excludedPaths,
         protectedRouteRoots,
         visitedRoots,
+        keepRouteDir,
       );
       continue;
     }
@@ -1787,6 +1793,7 @@ export function clearGeneratedSvelteKitRouteFiles(
       continue;
     }
     if (excludedPaths.has(canonicalSvelteKitPath(entryPath))) continue;
+    if (keepRouteDir(routesRoot)) continue;
 
     // Re-checked immediately before the unlink: only a file that is generated
     // at this moment is removed.
@@ -1862,7 +1869,8 @@ function clearGeneratedKnowledgeRoute(
   // Another producer in this build owns the handler at this path; compared
   // as emission compares it (a case-only alias counts on a volume that is
   // not known to be case-sensitive).
-  if (plan.protects(knowledgeRouteDir(projectRoot, options))) return;
+  const routeDir = knowledgeRouteDir(projectRoot, options);
+  if (plan.protects(routeDir) || plan.writes(routeDir)) return;
   removeGeneratedRouteFile(knowledgeRoutePath(projectRoot, options));
 }
 
@@ -2341,7 +2349,7 @@ ${collectionRegistrations}
     mkdirSync(configDir, { recursive: true });
   }
 
-  writeFileSync(registrationFilePath, registrationContent, 'utf-8');
+  publishArtifactIfChanged(registrationFilePath, registrationContent);
   console.log(`[smrt] Generated registration file: ${registrationFilePath}`);
 }
 
@@ -2491,7 +2499,7 @@ async function generateSmrtConfigFile(
   // Apps that install the SMRT application runtime get a runtime-shaped
   // config: generated routes resolve collections through `runtime`.
   if (consumerHasSmrtAppRuntime(projectRoot)) {
-    writeFileSync(configFilePath, RUNTIME_CONFIG_FILE_CONTENT, 'utf-8');
+    publishArtifactIfChanged(configFilePath, RUNTIME_CONFIG_FILE_CONTENT);
     console.log(`[smrt] Generated configuration file: ${configFilePath}`);
     return;
   }
@@ -2633,7 +2641,7 @@ export async function getCollection<
     mkdirSync(configDir, { recursive: true });
   }
 
-  writeFileSync(configFilePath, configContent, 'utf-8');
+  publishArtifactIfChanged(configFilePath, configContent);
   console.log(`[smrt] Generated configuration file: ${configFilePath}`);
 }
 
@@ -4508,7 +4516,7 @@ function updateGitignore(
   );
 
   if (updatedContent !== gitignoreContent) {
-    writeFileSync(gitignorePath, updatedContent, 'utf-8');
+    publishArtifactIfChanged(gitignorePath, updatedContent);
     console.log('[smrt] Updated .gitignore with generated route paths');
   }
 }

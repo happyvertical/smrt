@@ -187,3 +187,18 @@ test('sibling units avoid sharing a shard while a free shard exists', () => {
   const two = [1, 2].map((index) => selectShard(units, { index, count: 3 }, weights));
   assert.deepEqual(two.flat().sort(), units);
 });
+
+// Units run side by side and each starts with `svelte-kit sync`; on a cold tree
+// they would write `.svelte-kit` and `.smrt` at once (#6645). One shared sync
+// runs first, so the units' own syncs find identical files.
+test('turbo syncs app-shell once before any unit', () => {
+  assert.equal(manifest.scripts['sync:kit'], 'svelte-kit sync');
+  const local = JSON.parse(
+    readFileSync(new URL('packages/app-shell/turbo.json', root), 'utf8'),
+  ).tasks;
+  assert.equal(local['sync:kit']?.cache, false);
+  assert.deepEqual(local['sync:kit'].dependsOn, ['build']);
+  for (const task of SPLIT_TEST_UNITS[APP_SHELL]) {
+    assert.deepEqual(local[task]?.dependsOn, ['$TURBO_EXTENDS$', 'sync:kit'], task);
+  }
+});
