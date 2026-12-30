@@ -8,7 +8,7 @@ import {
   LearnerValidationError,
 } from './learner-service.js';
 import type { LessonQuestionRefInput } from './question-contracts.js';
-import { canonical } from './question-render.js';
+import { canonical, worksheetVersionId } from './question-render.js';
 import { QuestionResponseScopeError } from './question-response-contracts.js';
 import {
   QuestionResponseService,
@@ -110,6 +110,7 @@ export class TutorContextService extends QuestionResponseService {
     let objectives: string[] = [];
     let answerKeyAvailable = false;
     let focus: string | null = null;
+    let practice: TutorContext['practice'];
     let submissions: TutorContext['submissions'] = {
       count: 0,
       latestStatus: null,
@@ -213,6 +214,16 @@ export class TutorContextService extends QuestionResponseService {
         if (!wanted) throw new LearnerAuthorizationError();
         focus = wanted.questionRevisionId;
       }
+      if (released && items.some((item) => item.responseType === 'activity')) {
+        practice = {
+          worksheetVersionId: released.worksheetVersionId,
+          focusIsActivity: items.some(
+            (item) =>
+              item.questionRevisionId === focus &&
+              item.responseType === 'activity',
+          ),
+        };
+      }
       if (items.length > MAX_TUTOR_QUESTIONS) {
         truncated = true;
         const keep = new Set(
@@ -307,6 +318,7 @@ export class TutorContextService extends QuestionResponseService {
       objectives,
       progress: progressView,
       focusQuestionRevisionId: focus,
+      ...(practice ? { practice } : {}),
       submissions,
       feedback,
       answerKeyAvailable,
@@ -397,7 +409,11 @@ export class TutorContextService extends QuestionResponseService {
   private async releasedLesson(
     request: TutorContextRequest,
     enrollment: { id: unknown; learnerId: string },
-  ): Promise<{ lesson: Row; refs: LessonQuestionRefInput[] } | null> {
+  ): Promise<{
+    lesson: Row;
+    refs: LessonQuestionRefInput[];
+    worksheetVersionId: string;
+  } | null> {
     for (const table of [
       'enrollment_release_pins',
       'released_lessons',
@@ -411,7 +427,11 @@ export class TutorContextService extends QuestionResponseService {
         enrollment,
         request.lessonId as string,
       );
-      return { lesson: found.row, refs: found.refs };
+      return {
+        lesson: found.row,
+        refs: found.refs.filter((ref) => ref.purpose !== 'practice'),
+        worksheetVersionId: worksheetVersionId(found.refs, found.layoutParams),
+      };
     } catch (error) {
       if (error instanceof QuestionResponseScopeError) return null;
       throw error;

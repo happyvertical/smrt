@@ -34,6 +34,7 @@
       "@happyvertical/smrt-desktop",
       "@happyvertical/smrt-dev-mcp",
       "@happyvertical/smrt-education",
+      "@happyvertical/smrt-education-ui",
       "@happyvertical/smrt-events",
       "@happyvertical/smrt-expenses",
       "@happyvertical/smrt-facts",

@@ -250,9 +250,10 @@ export class QuestionRevision extends SmrtObject {
   @field({ type: 'text' }) conceptIdsJson = '[]';
   @field({ type: 'text', nullable: true }) answerKeyJson: string | null = null;
   @field({ type: 'text', nullable: true }) rubricJson: string | null = null;
-  @field({ type: 'text', nullable: true }) activityJson: string | null = null;
-  @field({ type: 'text', nullable: true }) teachingMaterialJson: string | null =
-    null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  activityJson: string | null = null;
+  @field({ type: 'text', nullable: true, sensitive: true })
+  teachingMaterialJson: string | null = null;
   @field({ type: 'decimal', nullable: true }) pointsPossible: number | null =
     null;
   provenance = 'supplied';
@@ -398,8 +399,8 @@ export class QuestionResponse extends SmrtObject {
   completionMode = 'online';
   assistance = 'unknown';
   @field({ type: 'text' }) responseJson = '{}';
-  /** Public result, presentation and issued assistance for a structured Check. */
-  @field({ type: 'text', nullable: true })
+  /** Result, presentation and issued assistance for an actor-authorized Check. */
+  @field({ type: 'text', nullable: true, sensitive: true })
   activityCheckJson: string | null = null;
   /** 1-based attempt (episode) number per learner and question revision. */
   attemptNumber = 1;

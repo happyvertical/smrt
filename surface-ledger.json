@@ -188,6 +188,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-education-ui",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-education",
+      "@happyvertical/smrt-ui"
+    ],
+    "reason": "Activity controls reuse SMRT UI primitives, but depend on Education contracts. The component package keeps those dependencies out of the generic UI layer and keeps Svelte out of the Education runtime."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-events",
     "grandfathered": true
   },
@@ -2045,6 +2055,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./activity",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Activity definitions, answer validation and local preview evaluation run in the browser. The main Education entry registers models and loads server dependencies."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-education#./i18n/catalog",
     "issue": 5813,
     "nearest": [
@@ -2082,6 +2101,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-education#./node",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education-ui#.",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-ui#.",
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Controls, the player, author preview and printable views share one Svelte barrel. Generic UI has no Education dependency and the Education server root has no Svelte imports."
   },
   {
     "kind": "entry-point",

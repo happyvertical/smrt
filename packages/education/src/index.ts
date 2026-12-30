@@ -1,5 +1,6 @@
 import './__smrt-register__.js';
 
+export * from './activity.js';
 export type {
   CourseLicenseKind,
   CourseModality,
@@ -419,7 +420,9 @@ export {
 } from './question-render.js';
 export * from './question-response-contracts.js';
 export type {
+  CheckActivityRequest,
   GuardianCorrectionRequest,
+  PreparedActivityRequest,
   RecordQuestionResponseRequest,
 } from './question-response-service.js';
 export { QuestionResponseService } from './question-response-service.js';

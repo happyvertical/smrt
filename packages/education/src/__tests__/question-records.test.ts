@@ -363,7 +363,7 @@ describe('structured activity authoring', () => {
     if (learner.audience !== 'learner' || guardian.audience !== 'guardian')
       throw new Error('Worksheet audience mismatch');
     expect(learner.worksheetVersionId).toBe(guardian.worksheetVersionId);
-    expect(worksheetVersionId(refs.filter((ref) => !ref.purpose))).not.toBe(
+    expect(worksheetVersionId(refs.filter((ref) => !ref.purpose))).toBe(
       learner.worksheetVersionId,
     );
     expect(

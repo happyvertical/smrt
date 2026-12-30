@@ -19,9 +19,9 @@ export const canonical = (value: unknown): string =>
   );
 
 /**
- * Deterministic id of one worksheet layout: the ordered question revisions with
- * their placement plus the layout params. Printable and online renders of the
- * same inputs share it, so a later scan can be matched to the exact revisions.
+ * Deterministic id of the visible worksheet layout. Printable and online
+ * renders use the same required question revisions, placements, and layout
+ * params. Held practice is bound separately by the immutable lesson revision.
  */
 export function worksheetVersionId(
   refs: readonly LessonQuestionRefInput[],
@@ -29,12 +29,13 @@ export function worksheetVersionId(
 ): string {
   return `wsv1-${groupSharingDigest(
     canonical({
-      refs: refs.map((r) => [
-        r.questionRevisionId,
-        r.section ?? '',
-        r.column ?? 1,
-        ...(r.purpose ? [r.purpose] : []),
-      ]),
+      refs: refs
+        .filter((ref) => ref.purpose !== 'practice')
+        .map((ref) => [
+          ref.questionRevisionId,
+          ref.section ?? '',
+          ref.column ?? 1,
+        ]),
       layoutParams,
     }),
   ).slice(0, 40)}`;

@@ -11,6 +11,7 @@ SMRT is a multi-context monorepo. Use this map to find the package-level contrac
 | Content and media | `content`, `assets`, `images`, `video`, `voice`, `social` | Package `AGENTS.md` files |
 | Business capabilities | `bookings`, `commerce`, `expenses`, `budgets` (90-day Experimental triage), `timesheets`, `human-resources`, `products`, `ads`, `affiliates` (Deprecated shim over `sales`, `1.0.0` removal `#6532`), `ledgers`, `analytics` (web analytics connectors), `reports`, `subscriptions` | Package `AGENTS.md` files |
 | Domain capabilities | `events`, `places`, `facts`, `sites`, `properties`, `tags`, `roadmaps` (90-day Experimental triage) | Package `AGENTS.md` files |
+| Education | `education`, `education-ui` | [Question records](packages/education/agents/question-records.md), [activity views](packages/education-ui/README.md) |
 | Mobile | `smrt-mobile`, `smrt-android`, `smrt-ios`, `smrt-mobile-contract`, `smrt-connection-ticket` | Package `AGENTS.md` files |
 | Product kit | `smrt-product-kit`, `smrt-support-contract`, `smrt-manual` | Package `AGENTS.md` files |
 | Desktop | `smrt-desktop`, `access-relay` (published companion relay for `smrt-desktop`) | [Sidecar manifest, runtime bundler and plugin launcher](packages/smrt-desktop/README.md), [phone relay](packages/access-relay/README.md) |

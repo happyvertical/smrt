@@ -253,6 +253,7 @@ Status legend:
 | [`smrt-subscriptions`](./packages/subscriptions/README.md) | Preview | Plans, entitlements, usage, pricing, and spending policies. |
 | [`smrt-ledgers`](./packages/ledgers/README.md) | Stable | Double-entry accounting and journal lifecycle. |
 | [`smrt-education`](./packages/education/README.md) | Preview | Tenant-aware course catalog, learner curricula, and enrollment progress with authorized private learning materials. |
+| [`smrt-education-ui`](./packages/education-ui/README.md) | Preview | Accessible activity controls, lesson views, printable instructions, and local authoring previews in Svelte. |
 | [`smrt-expenses`](./packages/expenses/README.md) | Preview | Reviewed expenses against a cost object, deduplicated receipts, and commitment drawdown. |
 | [`smrt-budgets`](./packages/budgets/README.md) | Experimental | Planned money per subject, bound to a person's approval of an exact revision, with a deny-by-default `maySpend` check for agents. |
 | [`smrt-ads`](./packages/ads/README.md) | Stable | Ad selection, variation testing, and immutable delivery events. |

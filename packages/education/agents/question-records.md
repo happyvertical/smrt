@@ -48,8 +48,9 @@ questions. Practice targets cannot schedule further practice.
 
 Both worksheet audiences keep the required question order and numbering.
 The learner bundle includes only the public activity. The guardian bundle
-can also include private teaching material. Practice references contribute
-to the worksheet version, and older layouts keep their previous version IDs.
+can also include private teaching material. The worksheet version covers the
+visible questions and layout. The immutable lesson revision binds separate
+practice references. Older layouts keep their previous version IDs.
 The learner PDF prints the authored paper reference, instructions and context.
 The guardian PDF also prints the worked solution when supplied.
 
