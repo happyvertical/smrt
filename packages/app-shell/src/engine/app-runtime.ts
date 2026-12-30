@@ -354,9 +354,12 @@ function packageFailure(e: unknown, call: PackageCall): unknown {
   return new AppError(String(failure.message));
 }
 
-/** A plain object, not a list. */
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** A plain object: not a list, a Map, a Date or any other kind of thing. */
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  if (typeof value !== 'object' || value === null) return false;
+  const kind = Object.getPrototypeOf(value);
+  return kind === Object.prototype || kind === null;
+};
 
 /**
  * The input of one step of a batch: its own `input`, with each name in

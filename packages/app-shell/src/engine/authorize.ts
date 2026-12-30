@@ -18,7 +18,7 @@ import { PermissionDeniedError } from './errors.ts';
 import { modelOfTable, slugFor, toolTarget } from './permissions.ts';
 import { type EnginePrincipal, holds, OWNER_SLUG } from './principal.ts';
 import { relatedParentModel } from './transaction-document.ts';
-import type { WorkerOp } from './worker-protocol.ts';
+import { MAX_PACKAGE_BATCH, type WorkerOp } from './worker-protocol.ts';
 
 const SYSTEM_ONLY = new Set<WorkerOp>([
   'previewMerge',
@@ -204,21 +204,26 @@ export function authorizeOp(
       if (typeof args[0] !== 'string' || !def.recipes.includes(args[0]))
         deny('that package is not on in this app');
       break;
-    case 'packageOperationBatch':
+    case 'packageOperationBatch': {
       // The same rule for every step: its recipe must be on in this app, and
       // the runtime checks each operation's own permission as it runs it.
+      const steps: unknown = args[0];
       if (
-        !Array.isArray(args[0]) ||
-        !args[0].length ||
-        // `Array.from` so a gap in the list is looked at too.
-        Array.from(args[0]).some(
-          (step) =>
-            typeof step?.recipe !== 'string' ||
-            !def.recipes.includes(step.recipe),
-        )
+        !Array.isArray(steps) ||
+        !steps.length ||
+        steps.length > MAX_PACKAGE_BATCH
       )
         deny('that package is not on in this app');
+      // By place, so a gap in the list is looked at too.
+      else
+        for (let at = 0; at < steps.length; at++)
+          if (
+            typeof steps[at]?.recipe !== 'string' ||
+            !def.recipes.includes(steps[at].recipe)
+          )
+            deny('that package is not on in this app');
       break;
+    }
     case 'describeInvoiceDraft':
     case 'createInvoiceDraft':
     case 'prepareDocumentIssue':

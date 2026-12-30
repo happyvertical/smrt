@@ -15,6 +15,7 @@ import {
   type Command,
   enginePrincipal,
   exportUserApp,
+  MAX_PACKAGE_BATCH,
   MemoryVersionStore,
   type PackageOperationStep,
 } from './index.ts';
@@ -229,6 +230,8 @@ describe.skipIf(packed)('a batch of package operations', () => {
       { from: { skuId: { step: 0 } } },
       { from: { skuId: null } },
       { from: [{ step: 0, result: 'skuId' }] },
+      { from: new Map([['skuId', { step: 0, result: 'skuId' }]]) },
+      { input: new Map(), from: { skuId: { step: 0, result: 'skuId' } } },
       { input: [], from: { skuId: { step: 0, result: 'skuId' } } },
     ])
       expect(
@@ -272,6 +275,10 @@ describe.skipIf(packed)('a batch of package operations', () => {
     gapped.length = 5;
     await expect(
       host.packageOperationBatch(owner(), gapped),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    // A list longer than a batch may be, however little it holds.
+    await expect(
+      host.packageOperationBatch(owner(), new Array(MAX_PACKAGE_BATCH + 1)),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     expect(await counts()).toEqual(before);
   }, 120_000);
