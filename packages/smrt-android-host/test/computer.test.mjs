@@ -321,7 +321,8 @@ describe('a phone and its computer', () => {
       if (expected === 'relay') {
         // The relay carried it all and could read none of it.
         assert.ok(target.relay.relayed().length > 3_000_000);
-        assert.ok(!/Eggs|smrt_phone|Home/.test(target.relay.relayed()));
+        // Long markers: four letters turn up in 3 MB of ciphertext by chance.
+        assert.ok(!/"Eggs"|smrt_phone|<h1>Home/.test(target.relay.relayed()));
       }
 
       const ended = new Promise((done) => stream.once('close', done));

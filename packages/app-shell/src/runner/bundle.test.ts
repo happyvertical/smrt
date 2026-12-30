@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -207,12 +208,19 @@ describe('the runner bundle', () => {
 
   it.each([
     ['has a child that opens no inspector on SIGUSR1', false],
-    [
-      'detects the child inspector when SIGUSR1 and inspection are allowed',
-      true,
-    ],
+    ['would see one: SIGUSR1 opens it in an idle process that allows it', true],
   ] as const)('%s', async (_name, allowInspector) => {
-    const flags = childFlags(dir);
+    // Not the child itself: the signal interrupts its blocking read, and it
+    // mostly exits before it can say that its inspector listens.
+    const folder = allowInspector ? join(dir, '..', 'idle') : dir;
+    if (allowInspector) {
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(
+        join(folder, 'child.mjs'),
+        `setInterval(() => {}, 1000); process.stdout.write(Buffer.from([${READY}]));`,
+      );
+    }
+    const flags = childFlags(folder);
     const proc = spawn(
       process.execPath,
       [
@@ -224,7 +232,7 @@ describe('the runner bundle', () => {
           : flags),
         // Let Node choose a free inspector port if SIGUSR1 opens one.
         '--inspect-port=127.0.0.1:0',
-        join(dir, 'child.mjs'),
+        join(folder, 'child.mjs'),
       ],
       { env: {}, cwd: '/', stdio: ['pipe', 'pipe', 'pipe'] },
     );
@@ -248,12 +256,17 @@ describe('the runner bundle', () => {
       if (allowInspector) {
         const listening = /Debugger listening on ws:\/\/127\.0\.0\.1:\d+\//;
         await until(
-          'the child inspector to listen',
+          'the inspector to listen',
           () => listening.test(stderr),
           BOOT_MS,
         );
       } else {
-        await delay(500);
+        // Again, as one signal can go unnoticed while the child is blocked.
+        for (let sent = 1; sent < 10; sent++) {
+          await delay(50);
+          proc.kill('SIGUSR1');
+        }
+        await delay(50);
         expect(stderr).not.toMatch(/Debugger/);
       }
       expect(proc.exitCode).toBeNull();
