@@ -4,6 +4,18 @@ export interface ActivityItem {
   label: string;
 }
 
+/** Optional position within the diagram, measured in percentages from its top left. */
+export interface ActivityLocatedItem extends ActivityItem {
+  point?: { x: number; y: number };
+}
+
+/** A non-empty range in the immutable passage, with an exclusive end. */
+export interface ActivityPassageRange extends ActivityItem {
+  /** UTF-16 offsets into ActivityDefinition.context.text. */
+  start: number;
+  end: number;
+}
+
 export interface ActivityGroup extends ActivityItem {
   capacity?: number;
 }
@@ -58,7 +70,7 @@ interface ActivitySettings {
   sentence: { items: ActivityItem[] };
   spelling: { items: ActivityItem[] };
   punctuation: { items: ActivityItem[]; targets: ActivityItem[] };
-  highlight: ActivityChoiceSettings;
+  highlight: { options: ActivityPassageRange[] };
   'number-line': ActivityRangeSettings;
   'fraction-bar': { segments: number };
   counters: ActivityPlacementSettings;
@@ -66,22 +78,27 @@ interface ActivitySettings {
   'bundles-of-ten': ActivityPlacementSettings;
   clock: ActivityRangeSettings;
   'time-strip': ActivityRangeSettings;
-  'shape-placement': { items: ActivityItem[]; targets: ActivityItem[] };
-  'diagram-labels': { items: ActivityItem[]; targets: ActivityItem[] };
+  'shape-placement': { items: ActivityItem[]; targets: ActivityLocatedItem[] };
+  'diagram-labels': { items: ActivityItem[]; targets: ActivityLocatedItem[] };
   classification: ActivityPlacementSettings;
   'process-order': { items: ActivityItem[] };
-  'map-regions': ActivityChoiceSettings;
+  'map-regions': { options: ActivityLocatedItem[] };
   'map-point': { step?: number };
 }
 
 export type ActivityComponent = keyof ActivitySettings;
+
+interface ActivityContext {
+  text?: string;
+  figure?: { assetId: string; alt: string };
+}
 
 interface ActivityPresentation {
   version: 1;
   componentVersion: 1;
   instructions: string;
   theme?: { id: string; revision: string };
-  context?: { text?: string; figure?: { assetId: string; alt: string } };
+  context?: ActivityContext;
   paper: { reference: string; instructions: string };
 }
 
@@ -89,7 +106,9 @@ export type ActivityDefinition = {
   [Component in ActivityComponent]: ActivityPresentation & {
     component: Component;
     settings: ActivitySettings[Component];
-  };
+  } & (Component extends 'highlight'
+      ? { context: ActivityContext & { text: string } }
+      : unknown);
 }[ActivityComponent];
 
 export type ActivityPartAnswer =

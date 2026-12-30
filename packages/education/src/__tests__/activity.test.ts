@@ -21,6 +21,12 @@ const items = ['a', 'b'].map((id) => ({ id, label: id.toUpperCase() }));
 const groups = [{ id: 'one', label: 'Group one' }];
 const targets = [{ id: 'one', label: 'First slot' }];
 const choiceSettings = { options: items };
+const passage = 'A 🏒 A';
+const passageOptions = [
+  { id: 'a', label: 'Last A', start: 5, end: 6 },
+  { id: 'b', label: 'Hockey stick', start: 2, end: 4 },
+  { id: 'c', label: 'First A', start: 0, end: 1 },
+];
 const matchSettings = { items, targets };
 const placementSettings = { items, groups };
 const sequenceSettings = { items };
@@ -59,7 +65,7 @@ const examples: {
   sentence: [sequenceSettings, sequence],
   spelling: [sequenceSettings, sequence],
   punctuation: [matchSettings, matches],
-  highlight: [choiceSettings, selection],
+  highlight: [{ options: passageOptions }, selection],
   'number-line': [rangeSettings, numeric],
   'fraction-bar': [{ segments: 3 }, { kind: 'segments', indices: [0, 2] }],
   counters: [placementSettings, placement],
@@ -82,6 +88,7 @@ function example(component: ActivityComponent) {
   return normalizeActivityDefinition({
     ...basic,
     component,
+    ...(component === 'highlight' ? { context: { text: passage } } : {}),
     settings: examples[component][0],
   });
 }
@@ -132,6 +139,87 @@ describe('browser-safe activity contracts', () => {
       marking: { kind: 'accepted', answers: [answer] },
     });
     expect(evaluateActivityAnswer(definition, answer, key)).toBe('correct');
+  });
+
+  it('reconstructs chosen highlight ranges from the original passage and preserves authored order', () => {
+    const definition = example('highlight');
+    if (definition.component !== 'highlight')
+      throw new Error('Expected highlight fixture');
+    expect(definition.settings.options).toEqual(passageOptions);
+    const submitted = normalizeActivityAnswer(definition, {
+      kind: 'selection',
+      ids: ['c', 'b'],
+    });
+    if (submitted.kind !== 'selection')
+      throw new Error('Expected selection answer');
+    expect(submitted.ids).toEqual(['b', 'c']);
+    expect(
+      definition.settings.options
+        .filter(({ id }) => submitted.ids.includes(id))
+        .map(({ start, end }) => definition.context.text.slice(start, end)),
+    ).toEqual(['🏒', 'A']);
+  });
+
+  it('requires a passage and rejects overlapping, out-of-bounds, and split-character ranges', () => {
+    const definition = {
+      ...basic,
+      component: 'highlight',
+      settings: { options: passageOptions },
+    };
+    expect(() => normalizeActivityDefinition(definition)).toThrowError(
+      'activity.context.text',
+    );
+    const withRange = (start: number, end: number) => ({
+      ...definition,
+      context: { text: passage },
+      settings: {
+        options: [
+          ...passageOptions,
+          { id: 'extra', label: 'Extra range', start, end },
+        ],
+      },
+    });
+    expect(() => normalizeActivityDefinition(withRange(6, 7))).toThrowError(
+      'activity.settings.options[3].start',
+    );
+    expect(() => normalizeActivityDefinition(withRange(5, 7))).toThrowError(
+      'activity.settings.options[3].end',
+    );
+    expect(() => normalizeActivityDefinition(withRange(1, 3))).toThrowError(
+      'activity.settings.options[3].end: must fall on a Unicode character boundary',
+    );
+    expect(() => normalizeActivityDefinition(withRange(2, 4))).toThrowError(
+      'activity.settings.options[3].start: must not overlap',
+    );
+  });
+
+  it.each([
+    'map-regions',
+    'shape-placement',
+    'diagram-labels',
+  ] as const)('validates optional locations on %s choices or targets', (component) => {
+    const markers = [{ ...items[0], point: { x: 12.5, y: 100 } }, items[1]];
+    const settings = (values: unknown) =>
+      component === 'map-regions'
+        ? { options: values }
+        : { items, targets: values };
+    const expectedPath = component === 'map-regions' ? 'options' : 'targets';
+    const candidate = { ...basic, component, settings: settings(markers) };
+    expect(normalizeActivityDefinition(candidate).settings).toEqual(
+      candidate.settings,
+    );
+    expect(() =>
+      normalizeActivityDefinition({
+        ...candidate,
+        settings: settings([{ ...markers[0], point: { x: 12.5, y: 100.1 } }]),
+      }),
+    ).toThrowError(`activity.settings.${expectedPath}[0].point.y`);
+    expect(() =>
+      normalizeActivityDefinition({
+        ...candidate,
+        settings: settings([{ ...markers[0], point: { x: Infinity, y: 50 } }]),
+      }),
+    ).toThrowError(`activity.settings.${expectedPath}[0].point.x`);
   });
 
   it('rejects unsupported versions, undeclared fields, and duplicate identifiers', () => {

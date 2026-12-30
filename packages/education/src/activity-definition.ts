@@ -3,8 +3,10 @@ import type {
   ActivityDefinition,
   ActivityGroup,
   ActivityItem,
+  ActivityLocatedItem,
   ActivityNumericSettings,
   ActivityPart,
+  ActivityPassageRange,
   ActivityRangeSettings,
   ActivityTextSettings,
 } from './activity-types.js';
@@ -65,6 +67,27 @@ function item(value: unknown, path: string): ActivityItem {
   };
 }
 
+function locatedItem(value: unknown, path: string): ActivityLocatedItem {
+  const data = record(value, path, ['id', 'label', 'point']);
+  return {
+    ...item({ id: data.id, label: data.label }, path),
+    ...optional(data, 'point', path, (value, at) => {
+      const point = record(value, at, ['x', 'y']);
+      return {
+        x: percentage(point.x, `${at}.x`),
+        y: percentage(point.y, `${at}.y`),
+      };
+    }),
+  };
+}
+
+function percentage(value: unknown, path: string) {
+  const coordinate = number(value, path);
+  if (coordinate < 0 || coordinate > 100)
+    invalid(path, 'expected a percentage from 0 to 100');
+  return coordinate;
+}
+
 function group(value: unknown, path: string): ActivityGroup {
   const data = record(value, path, ['id', 'label', 'capacity']);
   return {
@@ -87,6 +110,40 @@ function items<T extends ActivityItem>(
     seen.add(id);
   });
   return entries;
+}
+
+function passageOptions(value: unknown, path: string, passage: string) {
+  const options = items(value, path, (value, at): ActivityPassageRange => {
+    const data = record(value, at, ['id', 'label', 'start', 'end']);
+    const start = integer(data.start, `${at}.start`, 0, passage.length - 1);
+    const end = integer(data.end, `${at}.end`, start + 1, passage.length);
+    for (const [key, offset] of Object.entries({ start, end })) {
+      const previous = passage.charCodeAt(offset - 1);
+      const next = passage.charCodeAt(offset);
+      if (
+        previous >= 0xd800 &&
+        previous <= 0xdbff &&
+        next >= 0xdc00 &&
+        next <= 0xdfff
+      ) {
+        invalid(`${at}.${key}`, 'must fall on a Unicode character boundary');
+      }
+    }
+    return { ...item({ id: data.id, label: data.label }, at), start, end };
+  });
+  const inPassageOrder = options
+    .map((option, index) => ({ ...option, index }))
+    .sort((a, b) => a.start - b.start);
+  let previousEnd = 0;
+  for (const range of inPassageOrder) {
+    if (range.start < previousEnd)
+      invalid(
+        `${path}[${range.index}].start`,
+        'must not overlap another passage range',
+      );
+    previousEnd = range.end;
+  }
+  return options;
 }
 
 function textSettings(
@@ -183,6 +240,7 @@ function settings(
   component: ActivityComponent,
   value: unknown,
   path: string,
+  passage?: string,
 ): ActivityDefinition['settings'] {
   switch (component) {
     case 'short-text':
@@ -192,11 +250,24 @@ function settings(
       return numericSettings(record(value, path, numericFields), path);
     case 'symbol':
     case 'single-choice':
-    case 'multi-choice':
-    case 'highlight':
-    case 'map-regions': {
+    case 'multi-choice': {
       const data = record(value, path, ['options']);
       return { options: items(data.options, `${path}.options`, item) };
+    }
+    case 'map-regions': {
+      const data = record(value, path, ['options']);
+      return { options: items(data.options, `${path}.options`, locatedItem) };
+    }
+    case 'highlight': {
+      if (passage === undefined)
+        invalid(
+          'activity.context.text',
+          'a passage is required for highlight activities',
+        );
+      const data = record(value, path, ['options']);
+      return {
+        options: passageOptions(data.options, `${path}.options`, passage),
+      };
     }
     case 'true-false':
       record(value, path, []);
@@ -208,13 +279,19 @@ function settings(
     case 'matching':
     case 'word-bank':
     case 'blanks':
-    case 'punctuation':
+    case 'punctuation': {
+      const data = record(value, path, ['items', 'targets']);
+      return {
+        items: items(data.items, `${path}.items`, item),
+        targets: items(data.targets, `${path}.targets`, item),
+      };
+    }
     case 'shape-placement':
     case 'diagram-labels': {
       const data = record(value, path, ['items', 'targets']);
       return {
         items: items(data.items, `${path}.items`, item),
-        targets: items(data.targets, `${path}.targets`, item),
+        targets: items(data.targets, `${path}.targets`, locatedItem),
       };
     }
     case 'sorting':
@@ -305,6 +382,7 @@ export function normalizeActivityDefinition(
     'reference',
     'instructions',
   ]);
+  const activityContext = optional(data, 'context', path, context);
   return {
     version: 1,
     component,
@@ -317,11 +395,16 @@ export function normalizeActivityDefinition(
         revision: id(theme.revision, `${at}.revision`),
       };
     }),
-    ...optional(data, 'context', path, context),
+    ...activityContext,
     paper: {
       reference: text(paper.reference, `${path}.paper.reference`, 1000),
       instructions: text(paper.instructions, `${path}.paper.instructions`),
     },
-    settings: settings(component, data.settings, `${path}.settings`),
+    settings: settings(
+      component,
+      data.settings,
+      `${path}.settings`,
+      activityContext.context?.text,
+    ),
   } as ActivityDefinition;
 }
