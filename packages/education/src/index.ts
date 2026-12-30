@@ -422,6 +422,7 @@ export * from './question-response-contracts.js';
 export type {
   CheckActivityRequest,
   GuardianCorrectionRequest,
+  ListActivityResponseLessonsRequest,
   PreparedActivityRequest,
   RecordQuestionResponseRequest,
 } from './question-response-service.js';
