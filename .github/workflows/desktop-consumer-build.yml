@@ -742,18 +742,6 @@ jobs:
           SMOKE: ${{ matrix.smoke }}
           RELEASE: ${{ inputs.release }}
         run: |
-          # A disposable hosted runner has no interactive login to unlock
-          # Keychain. Exercise native first launch with its own empty store.
-          if [ "${{ runner.os == 'macOS' && runner.environment == 'github-hosted' }}" = "true" ] && [ "$SMOKE" = "true" ]; then
-            smoke_keychain="$(mktemp -d "$RUNNER_TEMP/smoke.XXXXXXXX")/launch.keychain-db"
-            smoke_password="$(openssl rand -hex 32)"
-            security create-keychain -p "$smoke_password" "$smoke_keychain"
-            trap 'security delete-keychain "$smoke_keychain"' EXIT
-            security unlock-keychain -p "$smoke_password" "$smoke_keychain"
-            unset smoke_password
-            security list-keychains -d user -s "$smoke_keychain"
-            security default-keychain -d user -s "$smoke_keychain"
-          fi
           # The macos-15 arm64 image defaults to Xcode 16.4 and also carries 26.2.
           if [ "$TARGET" = "aarch64-apple-darwin" ] &&
              node -e '

@@ -554,6 +554,28 @@ describe('runBuild', () => {
     expect(await code(runBuild(plan(), fixture.seams))).toBe('output_exists');
   });
 
+  it.each([
+    ['github-hosted', 'true', '1'],
+    ['self-hosted', 'true', undefined],
+    ['github-hosted', undefined, undefined],
+  ])('limits the isolated Keychain to the hosted Mac smoke (%s, %s)', async (runner, actions, expected) => {
+    const { seams, calls } = createFixture();
+    await runBuild(plan({ smoke: true }), {
+      ...seams,
+      env: {
+        ...seams.env,
+        GITHUB_ACTIONS: actions,
+        RUNNER_ENVIRONMENT: runner,
+        SMRT_SMOKE_MACOS_KEYCHAIN: 'untrusted',
+      },
+    });
+    for (const call of calls) {
+      expect(call.env.SMRT_SMOKE_MACOS_KEYCHAIN).toBe(
+        call.args[0] === 'scripts/launch-smoke.mjs' ? expected : undefined,
+      );
+    }
+  });
+
   it('runs the launch smoke after tauri and before collecting, for the host target only', async () => {
     const fixture = createFixture();
     await runBuild(plan({ smoke: true }), fixture.seams);

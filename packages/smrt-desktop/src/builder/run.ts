@@ -1057,7 +1057,14 @@ export async function runBuild(
               ]),
         ],
         cwd: scratch,
-        env: childEnv,
+        // The smoke changes HOME. Its disposable login Keychain must be
+        // created there, never in the runner's normal home or a signing job.
+        env:
+          seams.platform === 'darwin' &&
+          seams.env.GITHUB_ACTIONS === 'true' &&
+          seams.env.RUNNER_ENVIRONMENT === 'github-hosted'
+            ? { ...childEnv, SMRT_SMOKE_MACOS_KEYCHAIN: '1' }
+            : childEnv,
       });
       if (smokeCode !== 0)
         throw new BuildError('smoke_failed', { stage: current });

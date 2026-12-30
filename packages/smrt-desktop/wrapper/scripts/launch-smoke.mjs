@@ -1230,7 +1230,9 @@ if (isEntryPoint()) {
   // Even --keep never retains the temporary home or one-time owner links.
   let disposeTestHome;
   withSmokeCleanup(async () => {
-    disposeTestHome = installIsolatedHome();
+    const macKeychain = process.platform === 'darwin' && process.env.SMRT_SMOKE_MACOS_KEYCHAIN === '1';
+    delete process.env.SMRT_SMOKE_MACOS_KEYCHAIN;
+    disposeTestHome = installIsolatedHome({ macKeychain });
     return main();
   }, [['isolated home', () => disposeTestHome?.()]]).then((result) => {
     if (typeof result === 'string') console.log(`launch-smoke: ok (${result})`);

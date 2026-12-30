@@ -382,31 +382,6 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(job('build').body).not.toMatch(/\bGH_TOKEN\b|github\.token/);
   });
 
-  it('isolates native launch in a disposable hosted Mac Keychain', () => {
-    const installer = job('build').steps.find(
-      (step) =>
-        step.name === 'Build the unsigned installer and run the launch smoke',
-    )?.body;
-    expect(installer).toContain(
-      "runner.os == 'macOS' && runner.environment == 'github-hosted'",
-    );
-    expect(installer).toContain('[ "$SMOKE" = "true" ]; then');
-    expect(installer).toContain('mktemp -d "$RUNNER_TEMP/smoke.XXXXXXXX"');
-    expect(installer).toMatch(
-      /security create-keychain[^\n]+\n +trap 'security delete-keychain "\$smoke_keychain"' EXIT/,
-    );
-    expect(installer).toContain(
-      'security unlock-keychain -p "$smoke_password" "$smoke_keychain"',
-    );
-    expect(installer).toContain(
-      'security list-keychains -d user -s "$smoke_keychain"',
-    );
-    expect(installer).toContain(
-      'security default-keychain -d user -s "$smoke_keychain"',
-    );
-    expect(installer).not.toContain('SMRT_DESKTOP_KEYCHAIN');
-  });
-
   it('pins an SDK with Foundation Models in only the opt-in Apple silicon installer step', () => {
     const installer = job('build').steps.find(
       (step) =>
