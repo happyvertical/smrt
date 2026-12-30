@@ -343,7 +343,7 @@ export class PackageDoor {
    * null when its recipes do not resolve (a binding with no provider, with
    * two, or with no approved settings). Another recipe that still waits for
    * its own approval does not hold this one up: when the whole app does not
-   * resolve, the recipes that ask for a binding of their own are left out,
+   * resolve, the recipes whose own binding is not approved yet are left out,
    * all but `sourceId`.
    */
   private async composition(
@@ -371,8 +371,21 @@ export class PackageDoor {
       },
     };
     const all = s.relationships.cookbook.recipes;
-    const asking = new Set(s.bindings.map((b) => b.recipeId));
-    const own = all.filter((id) => id === sourceId || !asking.has(id));
+    // Only a recipe whose own approval is still missing is left out. Two
+    // approved recipes that cannot work together stay refused, both.
+    const waiting = new Set(
+      s.bindings
+        .filter(({ recipeId, bindingId }) => {
+          const contract = s.definitions.get(recipeId)?.bindings?.[bindingId];
+          const settings = saved.get(settingsKey(recipeId, bindingId));
+          return (
+            !!contract &&
+            (settings == null || contract.normalize(settings) === null)
+          );
+        })
+        .map((b) => b.recipeId),
+    );
+    const own = all.filter((id) => id === sourceId || !waiting.has(id));
     for (const recipes of own.length < all.length ? [all, own] : [all]) {
       const relationships = {
         ...s.relationships,

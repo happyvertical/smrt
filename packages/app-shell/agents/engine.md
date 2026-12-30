@@ -191,8 +191,8 @@ for that package.
   resolver's catalog and cookbook from those manifests and the definition's
   recipe list; nothing is stored for it. A recipe that still waits for its own
   approval does not hold another up: when the whole app does not resolve, the
-  door resolves the source with the other recipes that ask for a binding left
-  out. A recipe being on is the approval of
+  door resolves the source with the recipes whose own binding is not approved
+  yet left out. A recipe being on is the approval of
   which recipes work together (one provider per binding; two resolve to
   nothing and the operation answers unavailable), and the consuming recipe's
   declared `triggers` are all its operation may call. The called operation

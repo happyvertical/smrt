@@ -504,7 +504,14 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     }
   });
 
-  it('keeps selling while another stock feature waits for its approval', async () => {
+  it('keeps selling while another stock feature waits for its approval', {
+    // On PostgreSQL an app cannot yet have Sales and Purchases on together:
+    // their orders share one table, and the engine writes no row policy for
+    // a shared table (smrt#6699). What the door joins does not depend on the
+    // database.
+    skip: onPglite,
+    timeout: 240_000,
+  }, async () => {
     // Purchase receipts ask for an approval of their own. Until the owner
     // gives it, they are refused; the approved sale is not held up.
     for (const recipe of [
@@ -527,6 +534,26 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
       { skuId: carrots, quantity: 1, unitPrice: 350 },
     ]);
     await post(order.contractId);
+    expect(await onHand(carrots)).toBe(before - 1);
+
+    const next = await draft([{ skuId: carrots, quantity: 1, unitPrice: 350 }]);
+    // Two approved features that both take stock for a posted sale cannot
+    // work together. Leaving one out is only for a missing approval: here
+    // both are refused until the owner turns one off.
+    for (const recipe of ['commerce.fulfillment', 'commerce.warehouse-stock'])
+      await run({ type: 'enableRecipe', recipe });
+    const approved = (await host.packageBindings(owner())).find(
+      (b) => b.recipe === SALE,
+    )?.settings;
+    await host.approvePackageBinding(
+      owner(),
+      'commerce.warehouse-stock',
+      'stock',
+      approved,
+    );
+    await expect(post(next.contractId)).rejects.toMatchObject({
+      details: { code: 'unavailable' },
+    });
     expect(await onHand(carrots)).toBe(before - 1);
   });
 });
