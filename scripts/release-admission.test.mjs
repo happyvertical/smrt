@@ -878,3 +878,65 @@ test('stacked group whose parent is not main is not admitted', async () => {
   await assert.rejects(f.controller.admit(20), /Stale/);
   assert.deepEqual(f.state.admitted, []);
 });
+
+// GitHub's ref read can lag behind the ref write this run just made. `reads`
+// lists what the next reads after the `close` write return instead.
+function lagAfterClose(f, reads) {
+  const delays = [];
+  let before;
+  const { read, compareAndSwap } = f.store;
+  const pendingReads = [];
+  f.store.compareAndSwap = async (revision, next) => {
+    const previous = await read();
+    const swapped = await compareAndSwap(revision, next);
+    if (before === undefined && next.phase === 'draining') { before = previous; pendingReads.push(...reads); }
+    return swapped;
+  };
+  f.store.read = async () => {
+    const stale = pendingReads.shift();
+    return stale ? stale(structuredClone(before), await read()) : read();
+  };
+  const controller = createController({ store: f.store, forge: f.forge, grantOwner: { runId: 300, runAttempt: 1 }, now: () => 100, sleep: async (ms) => { delays.push(ms); } });
+  return { controller, delays };
+}
+const older = (before) => before;
+const otherOwner = (revisionOffset) => (_before, latest) => {
+  const state = { ...latest.state, owner: { runId: 31, runAttempt: 1 }, revision: latest.state.revision + revisionOffset };
+  return { revision: String(state.revision), state };
+};
+
+test('a stale read after this run closed the window is retried, not treated as another owner', async () => {
+  const f = fixture(); await f.controller.admit(20); f.refs = [];
+  const { controller, delays } = lagAfterClose(f, [older, older]);
+  const current = await controller.close(owner);
+  assert.equal(current.phase, 'qualifying');
+  assert.equal(delays.length, 2);
+});
+
+test('a stale read before a state write is retried during drain', async () => {
+  const f = fixture(); await f.controller.admit(20); f.refs = [];
+  // The first read after close is current; the read inside the next write lags.
+  const { controller, delays } = lagAfterClose(f, [(_before, latest) => latest, older]);
+  const current = await controller.close(owner);
+  assert.equal(current.phase, 'qualifying');
+  assert.equal(delays.length, 1);
+});
+
+test('a same-or-newer revision owned by another run fails without retrying', async () => {
+  for (const offset of [0, 1]) {
+    const f = fixture(); await f.controller.admit(20); f.refs = [];
+    const { controller, delays } = lagAfterClose(f, [otherOwner(offset)]);
+    await assert.rejects(controller.close(owner), /owner mismatch during drain/);
+    assert.deepEqual(delays, []);
+    assert.equal(f.state.snapshotSha, null);
+  }
+});
+
+test('a read that never catches up fails closed after a bounded wait', async () => {
+  const f = fixture(); await f.controller.admit(20); f.refs = [];
+  const { controller, delays } = lagAfterClose(f, Array(20).fill(older));
+  await assert.rejects(controller.close(owner), /stayed stale/);
+  assert.deepEqual(delays, [500, 1000, 2000, 4000]);
+  assert.equal(f.state.phase, 'draining');
+  assert.equal(f.state.snapshotSha, null);
+});

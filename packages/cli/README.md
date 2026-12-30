@@ -365,8 +365,8 @@ app's `package.json` scripts are one-liners:
 
 | Command | Description |
 |---------|------------|
-| `smrt app install` | Local: setup, start, and open owner onboarding under one operation lock |
-| `smrt app setup` | Build, run `smrt db:migrate` explicitly, and prepare the private owner-onboarding handoff |
+| `smrt app install [--local-password-policy]` | Local: setup, start, and open owner onboarding under one operation lock |
+| `smrt app setup [--local-password-policy]` | Build, run `smrt db:migrate` explicitly, and prepare the private owner-onboarding handoff |
 | `smrt app recover [--user-id <id>] [--owner-tenant <slug>]` | Local: issue a single-use link for the owner: setup while unclaimed, sign-in once an owner exists. `--user-id` names one of several owners |
 | `smrt app start` / `stop` | Local: run the production build on loopback; readiness is proven by app id, process instance, and configuration fingerprint |
 | `smrt app doctor` | Secret-free findings (`invalid-runtime-profile`, `unsafe-local-bind`, `runtime-path-unavailable`, `migration-required`, …); exits 1 on any error (default operation) |
@@ -448,6 +448,12 @@ later app commands and the running app. Select a canonical `SMRT_DATA_DIR` too
 if overriding data storage. The directories must still meet ownership,
 permissions, and source-tree separation checks; resolving a link is not proof
 that its target is trusted. The runtime never automatically trusts symlinks.
+
+Apps with the runtime's [installation password policy](../app-runtime/README.md#password-policy-for-a-new-local-installation)
+should add `--local-password-policy` to their existing `app:setup` and
+`app:install` scripts. This establishes custody during CLI-first installation.
+The flag takes no password material. Running it against an existing root
+whose password key is unavailable does not generate a replacement.
 
 ### Auto-Generated Object Commands
 

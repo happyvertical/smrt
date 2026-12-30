@@ -101,6 +101,11 @@ import {
   ensureLocalMcpTokenTable,
   type LocalMcpTokenStore,
 } from './local-mcp-tokens.js';
+import {
+  type LocalPasswordPolicyOptions,
+  prepareFreshInstallationPasswordKey,
+  readLocalPasswordPolicy,
+} from './local-password-policy.js';
 import { LocalRuntimeError } from './local-runtime-error.js';
 import {
   databaseFileExists,
@@ -222,6 +227,8 @@ export interface ResolveLocalRuntimePathsOptions {
   env?: NodeJS.ProcessEnv;
 }
 
+export type { LocalPasswordPolicyOptions } from './local-password-policy.js';
+
 export interface LocalApplicationRuntimeOptions
   extends ResolveLocalRuntimePathsOptions {
   /** Actual HTTP bind host. Owner bootstrap refuses non-loopback values. */
@@ -281,7 +288,12 @@ export interface LocalApplicationRuntimeOptions
    */
   passwordPolicy?: PasswordPolicyOptions;
   /**
-   * Custody for the secrets master key (see
+   * Use a password key issued to this local installation at fresh setup.
+   * Mutually exclusive with an operator-supplied passwordPolicy.
+   */
+  localPasswordPolicy?: LocalPasswordPolicyOptions;
+  /**
+   * Custody for the password key and the secrets master key (see
    * {@link LocalApplicationRuntime.secretMasterKey}). Defaults to an
    * owner-only file store beside the data root; the desktop wrapper injects an
    * OS keychain provider through this seam.
@@ -865,6 +877,21 @@ export async function initializeLocalApplicationRuntime(
     options.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
   );
   const ownerTenant = resolveOwnerTenant(options.ownerTenant);
+  const localPasswordPolicy = options.localPasswordPolicy;
+  if (
+    localPasswordPolicy !== undefined &&
+    (options.passwordPolicy !== undefined ||
+      localPasswordPolicy === null ||
+      typeof localPasswordPolicy !== 'object' ||
+      Array.isArray(localPasswordPolicy) ||
+      'pepper' in localPasswordPolicy ||
+      'allowUnpepperedPasswords' in localPasswordPolicy)
+  ) {
+    throw new LocalRuntimeError(
+      'invalid_configuration',
+      'Choose either a locally stored password key or an operator-supplied password policy.',
+    );
+  }
   if (options.passwordPolicy !== undefined) {
     assertPasswordPolicyConfigured(options.passwordPolicy);
   }
@@ -892,12 +919,32 @@ export async function initializeLocalApplicationRuntime(
     const acquired = await acquireLocalDatabase(paths, sourceRoot, appId);
     db = acquired.db;
     const { canonicalSourceRoot } = acquired;
+    const passwordKeyStore =
+      localPasswordPolicy === undefined
+        ? undefined
+        : localVaultKeyStore(paths.root, options.vaultKeyStore, { appId });
     const identity = await prepareLocalFilesystem(
       paths,
       canonicalSourceRoot,
       db,
       options,
+      passwordKeyStore
+        ? ({ deviceId }) =>
+            prepareFreshInstallationPasswordKey(
+              acquired.db,
+              passwordKeyStore,
+              deviceId,
+            )
+        : undefined,
     );
+    const passwordPolicy =
+      localPasswordPolicy && passwordKeyStore
+        ? await readLocalPasswordPolicy(
+            passwordKeyStore,
+            identity.deviceId,
+            localPasswordPolicy,
+          )
+        : options.passwordPolicy;
     setDatabaseSyncDeviceId(db, identity.deviceId);
     await tuneLocalSqlite(db);
     try {
@@ -936,7 +983,7 @@ export async function initializeLocalApplicationRuntime(
       backgroundJobs: options.backgroundJobs === true,
       paidCapabilities: options.paidCapabilities === true,
       ownerTenant,
-      passwordPolicy: options.passwordPolicy,
+      passwordPolicy,
       vaultKeyStore: options.vaultKeyStore,
       appId,
       identity,
@@ -1088,6 +1135,8 @@ export interface LocalApplicationRuntime {
    * structural test doubles stay valid.
    */
   secretMasterKey?(): Promise<string>;
+  /** The effective server-only password policy. Pass directly to smrt-users. */
+  getPasswordPolicy?(): PasswordPolicyOptions | null;
 }
 
 class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
@@ -1101,7 +1150,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   private readonly bootstrapTtlSeconds: number;
   private readonly sessionTtlSeconds: number;
   private readonly ownerTenant: ResolvedOwnerTenant;
-  private readonly passwordPolicy?: PasswordPolicyOptions;
+  readonly #passwordPolicy?: PasswordPolicyOptions;
   private readonly now: () => Date;
   private readonly canonicalSourceRoot: string;
   private readonly identity: LocalInstallationIdentity;
@@ -1124,7 +1173,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     this.bootstrapTtlSeconds = state.bootstrapTtlSeconds;
     this.sessionTtlSeconds = state.sessionTtlSeconds;
     this.ownerTenant = state.ownerTenant;
-    this.passwordPolicy = state.passwordPolicy;
+    this.#passwordPolicy = state.passwordPolicy;
     this.backgroundJobsEnabled = state.backgroundJobs;
     this.paidCapabilitiesEnabled = state.paidCapabilities;
     this.now = state.now;
@@ -1159,6 +1208,10 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         : secretMasterKeyUnavailable();
     });
     return this.masterKey;
+  }
+
+  getPasswordPolicy(): PasswordPolicyOptions | null {
+    return this.#passwordPolicy ?? null;
   }
 
   async ensureBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation | null> {
@@ -1402,7 +1455,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     }
 
     // Before the token is touched, so it stays usable once this is configured.
-    if (input.password) assertPasswordPolicyConfigured(this.passwordPolicy);
+    if (input.password) assertPasswordPolicyConfigured(this.#passwordPolicy);
 
     const tokenHash = await this.hashBootstrapToken(input.token);
     const now = this.now();
@@ -1453,7 +1506,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         this.sessionTtlSeconds,
         this.ownerTenant,
         this.identity,
-        this.passwordPolicy,
+        this.#passwordPolicy,
         allowNoEmail,
       );
     });

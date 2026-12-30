@@ -389,7 +389,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function get(origin, path, headers = {}, timeout = 10_000) {
+export function get(origin, path, headers = {}, timeout = 10_000) {
   return new Promise((resolveGet, rejectGet) => {
     const url = new URL(path, origin);
     const request = http.request(
@@ -400,6 +400,9 @@ function get(origin, path, headers = {}, timeout = 10_000) {
         method: 'GET',
         headers: { host: url.host, ...headers },
         timeout,
+        // A reused keep-alive connection can be closed by a busy server's idle
+        // timer before this request is read (ECONNRESET).
+        agent: false,
       },
       (response) => {
         const chunks = [];

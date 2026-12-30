@@ -34,6 +34,13 @@
   `SecretService.create({ masterKeyProvider })` only; errors carry no key,
   path or cause. Deployed profiles return `null` (env var only); never add a
   generated or default key outside the local profile.
+- `localPasswordPolicy` is a fresh-install opt-in. Before a fresh seed is
+  published under the initialization lock, the runtime creates a separate
+  `VaultKeyStore` item named by its prospective installation ID. Existing
+  installations only read the matching item after custody checks and fail
+  closed if it is unavailable. The DB and data-root backup carry no key.
+  `getPasswordPolicy()` is server-only and shares the effective policy with
+  smrt-users; hosted profiles still take the operator's policy.
 - Filesystem custody (preflight, data-root and lease construction, markers, the
   application secret, no-follow opens) lives in `src/local-custody.ts`; it is
   internal (not exported from the package). `index.ts` only composes it into the
