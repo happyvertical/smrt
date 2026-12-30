@@ -2197,7 +2197,8 @@
       "@happyvertical/smrt-core#./app-models",
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
+    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package.",
+    "summary": "smrt-core ./metadata: Typed, effective-dated metadata observation resolution over authorized slices of existing owner data."
   },
   {
     "kind": "entry-point",
