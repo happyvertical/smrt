@@ -6,7 +6,7 @@ sidebar_label: AI & inference
 
 # AI calls, prompts, inference, telemetry and learning
 
-> **Readiness**: **`Stable`** (`smrt-core`, `smrt-prompts`, `smrt-cli`) · **`Preview`** (`smrt-inference`, `smrt-personas`, `smrt-fields`) · **`Roadmap / External`** (`#6185` `smrt-learning` open; `smrt-training-studio` private)
+> **Readiness**: **`Stable`** (`smrt-core`, `smrt-prompts`, `smrt-cli`) · **`Preview`** (`smrt-inference`, `smrt-personas`, `smrt-fields`) · **`Experimental`** (`smrter`) · **`Roadmap / External`** (`smrt-training-studio` external GPU workshop)
 
 Every AI call in smrt writes to your application database—recording cost, latency, prompt version, fallback path, and human evaluation labels—so you can route across providers safely, compare prompt changes on real traffic, and govern instruction updates without losing control.
 
@@ -44,6 +44,13 @@ Every AI call in smrt writes to your application database—recording cost, late
 - **Persona reflection (`@happyvertical/smrt-personas`)**: `ReflectionRunner` synthesizes `Feedback` signals into pending `DirectiveProposal` rows reviewed by a person in `DirectiveReviewQueue`.
 - **Field usage (`@happyvertical/smrt-fields`)**: `FieldUsageCounter` tracks tenant-scoped field activity (`YYYY-MM-DD` buckets).
 
+### Periodic introspection, 4-rung triage, dataset export & multi-track canaries (`Experimental`)
+
+- **Zero-token-when-green daily logs (`@happyvertical/smrter`)**: `DailyLogService` advances monotonic `SmrterWatermark` cursors across runs, usage, outcomes, questions, jobs, and feedback with **0 LLM and 0 embedding calls** when a window is green. Anomalous windows can generate one tracked narrative summary, rendered with live viewer permission scoping in `SmrterDailyLogView` (`@happyvertical/smrter/svelte`).
+- **4-rung triage ladder**: `TriageService` buckets recurring anomalies cheapest-fix-first (`bug` → `instruction` → `tier-drift` → `model-gap`), redacting platform-level `smrt-internals` through a zero-PII `StructuralEnvelope`, drafting unprivileged Rung-2 proposals, and recording side-effect-free `QuickCheckService` evaluation receipts.
+- **Audited evidence & Training Studio v1 export**: `EvidenceEngine` reads transcripts exclusively through audited core readers, rejects raw PII/secrets and cross-split near-duplicates, locks `sourceGroup -> split` permanently across tracks and tombstones, and exports deterministic Training Studio v1 UTF-8 bundles (`full` or `training-only`) via `TrainingStudioExporter`.
+- **Artifact-gated multi-track promotion & canary rollback**: `ArtifactVerifier`, `LearningTrackService`, and `CanaryMonitor` enforce separate RBAC permissions (`smrter.evidence.review`, `smrter.evidence.export`, `smrter.tracks.manage`), held-out evaluation gates (`pairedRegressions === 0`, `permissionViolations === 0`), separate `generation` and `decision` track bindings, and canary watch alerts (`autoRollback: false` by default, or atomic single-track revert when `autoRollback: true`) via `smrt smrter logs | triage | dataset | tracks`.
+
 ## Verified CLI workflow
 
 ```bash
@@ -56,15 +63,18 @@ smrt ai:compare hash:a1b2c3 hash:d4e5f6 --transcripts 5
 
 # Verify configured inference bindings offline, or probe live
 smrt doctor --ai
+
+# Inspect daily introspection windows, 4-rung triage, datasets, and learning tracks
+smrt smrter logs --tenant acme --project support-ops --limit 5
+smrt smrter triage --tenant acme --project support-ops --status open
 ```
 
 ## Boundaries, caveats & roadmap
 
-:::warning No weight or adapter tuning workshop in this repository
+:::warning Boundary between `@happyvertical/smrter` (`Experimental`) and external GPU training
 
-- **No LoRA, fine-tuning runner, dataset curation studio, or adapter promotion UI ships in `happyvertical/smrt`.** Existing inference guides cover tier selection, fallback chains, and key bindings—not model weight training.
-- **Open repository contract (`#6185`, `OPEN`)**: [Issue `#6185`](https://github.com/happyvertical/smrt/issues/6185) (`smrt-learning`) tracks project-scoped contracts for capturing reviewed examples, PII/secret redaction, dataset export, and adapter promotion/rollback. It is not yet merged.
-- **External private studio**: Weight and adapter tuning lives in a separate private desktop repository (`happyvertical/smrt-training-studio`) external to this monorepo.
+- **In-repository orchestration (`@happyvertical/smrter`, `Experimental`)**: Daily introspection, 4-rung triage, audited evidence curation, deterministic Training Studio v1 dataset export, artifact verification, and canary-guarded multi-track promotion/rollback ship in `happyvertical/smrt` today.
+- **External GPU tuning workshop**: Actual GPU weight and LoRA adapter training runs externally in the companion `happyvertical/smrt-training-studio` repository consuming `smrter`'s Training Studio v1 bundles.
 
 :::
 
@@ -80,10 +90,11 @@ smrt doctor --ai
 | --- | --- | --- |
 | [`@happyvertical/smrt-core`](../packages/core.md) | `Stable` | `_smrt_ai_*` ledgers, runs, checkpoints, `recordAiEvaluation()` |
 | [`@happyvertical/smrt-prompts`](../packages/prompts.md) | `Stable` | `definePrompt()`, `resolvePrompt()`, `PromptSettingsPanel`, `PromptArenaPanel` |
-| [`@happyvertical/smrt-cli`](../packages/cli.md) | `Stable` | `ai:usage`, `ai:compare`, `ai:transcript`, `prompts:history`, `doctor --ai` |
+| [`@happyvertical/smrt-cli`](../packages/cli.md) | `Stable` | `ai:usage`, `ai:compare`, `ai:transcript`, `prompts:history`, `doctor --ai`, `smrter` |
 | [`@happyvertical/smrt-inference`](../packages/inference.md) | `Preview` | Tier chains, 6-class recovery, fusions, `./gate`, `./local-apple`, settings UI |
 | [`@happyvertical/smrt-personas`](../packages/personas.md) | `Preview` | `Feedback`, `DirectiveProposal`, `DirectiveReviewQueue`, `ReflectionRunner` |
 | [`@happyvertical/smrt-fields`](../packages/fields.md) | `Preview` | `FieldUsageCounter` tenant usage tracking |
+| [`@happyvertical/smrter`](../packages/smrter.md) | `Experimental` | `DailyLogService`, `SmrterDailyLogView`, 4-rung `TriageService`, `EvidenceEngine`, `TrainingStudioExporter`, `ArtifactVerifier`, `LearningTrackService`, `CanaryMonitor` |
 
 ## Next steps
 

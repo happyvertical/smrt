@@ -14,7 +14,7 @@ smrt organizes its capabilities into **7 horizontal domains** grouped into two l
 | Domain | Focus | Readiness |
 | --- | --- | --- |
 | [Core model, tenancy & storage](./core-data.md) | `SmrtObject`, STI (`@scope/pkg:Class`), `@crossPackageRef`, row-level tenancy, secrets, and local-to-Postgres parity | `Stable` · `Preview` |
-| [AI calls, prompts & inference](./ai-inference.md) | `_smrt_ai_*` ledgers, `smrt ai:compare`, layered prompt overrides, tier fallback chains, fusions, and persona reflection | `Stable` · `Preview` · `Roadmap / External` |
+| [AI calls, prompts & inference](./ai-inference.md) | `_smrt_ai_*` ledgers, `smrt ai:compare`, layered prompt overrides, tier fallback chains, persona reflection, and `smrter` daily logs, 4-rung triage, dataset export & canaries | `Stable` · `Preview` · `Experimental` · `Roadmap / External` |
 | [Agent integration](./agent-integration.md) | Read-only dev MCP, principal-bound server MCP & CLI, allowlist REST, and human-supervised browser WebMCP | `Stable` · `Preview` · `Internal` |
 
 ## Optional capability domains
