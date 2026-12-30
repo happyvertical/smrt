@@ -9,7 +9,10 @@ import { describe, expect, it, vi } from 'vitest';
 import ActivityAuthoring from '../ActivityAuthoring.svelte';
 import ActivityPlayer from '../ActivityPlayer.svelte';
 import { normalizeActivityDraft } from '../activity-draft.js';
-import type { ActivityEffectContext } from '../activity-ui-types.js';
+import type {
+  ActivityEffectContext,
+  ActivityFigure,
+} from '../activity-ui-types.js';
 import { activityExamples, createActivityExample } from '../examples.js';
 
 describe('activity examples', () => {
@@ -127,6 +130,36 @@ describe('activity views', () => {
     expect(screen.getByText('Minute 5', { exact: false })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Check' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+  });
+
+  it('mounts the supplied spatial figure once and keeps a textual fallback', async () => {
+    const { draft, sample } = createActivityExample('map-regions');
+    draft.definition.context = {
+      ...draft.definition.context,
+      figure: {
+        assetId: 'river-map',
+        alt: 'A river divides a forest and a field.',
+      },
+    };
+    const renderAsset = createRawSnippet<[ActivityFigure]>(() => ({
+      render: () => '<div>Host map visual</div>',
+    }));
+    const player = render(ActivityPlayer, {
+      definition: draft.definition,
+      prompt: draft.prompt,
+      answer: sample,
+      mode: 'review',
+      renderAsset,
+    });
+    expect(screen.getAllByText('Host map visual')).toHaveLength(1);
+    expect(
+      screen.getByText('A river divides a forest and a field.'),
+    ).toBeVisible();
+    await player.rerender({ visualUnavailable: true });
+    expect(screen.queryByText('Host map visual')).toBeNull();
+    expect(
+      screen.getByText('A river divides a forest and a field.'),
+    ).toBeVisible();
   });
 
   it('round-trips host drafts and previews all three local outcomes without draft writes', async () => {

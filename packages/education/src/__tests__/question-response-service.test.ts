@@ -847,6 +847,12 @@ async function setupActivity(type: 'sqlite' | 'postgres') {
     input,
     check,
     prepare,
+    attemptRows: () =>
+      s.db.list('question_responses', {
+        tenant_id: input.tenantId,
+        learner_id: input.learnerId,
+        enrollment_id: input.enrollmentId,
+      }),
   };
 }
 
@@ -1099,7 +1105,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
             ),
           ).rejects.toBeInstanceOf(LearnerAuthorizationError);
         }
-        expect(await s.db.list('question_responses', {})).toHaveLength(0);
+        expect(await s.attemptRows()).toHaveLength(0);
         const original = await s.check({ questionRevisionId: s.manual });
         expect(original.activityCheck).toMatchObject({
           outcome: 'ungraded',
@@ -1124,7 +1130,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
             response: { text: 'skip evaluation' },
           }),
         ).rejects.toBeInstanceOf(QuestionResponseValidationError);
-        expect(await s.db.list('question_responses', {})).toHaveLength(1);
+        expect(await s.attemptRows()).toHaveLength(1);
       });
 
       it('rolls back attempts and prepared assistance together and replays the original after an edition upgrade', async () => {
@@ -1138,7 +1144,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
             }),
           ),
         ).rejects.toThrow('roll back the first hint');
-        expect(await s.db.list('question_responses', {})).toHaveLength(0);
+        expect(await s.attemptRows()).toHaveLength(0);
         const first = await s.check({ requestKey });
         expect(first.activityCheck?.assistanceShown).toMatchObject({
           type: 'hint',
@@ -1192,7 +1198,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
         });
         expect(newer.activityCheck?.definition.theme?.revision).toBe('rink-v2');
         expect(first.activityCheck?.definition.theme?.revision).toBe('rink-v1');
-        expect(await s.db.list('question_responses', {})).toHaveLength(3);
+        expect(await s.attemptRows()).toHaveLength(3);
       });
     },
   );

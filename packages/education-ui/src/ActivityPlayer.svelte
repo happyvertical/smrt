@@ -40,6 +40,16 @@ let heading = $state<HTMLHeadingElement>();
 let systemReducedMotion = $state(true);
 const activeQuestion = $derived(activityKey ?? prompt);
 const effectKey = $derived(JSON.stringify(definition.theme ?? null));
+const figure = $derived(definition.context?.figure);
+const useActivityFigure = $derived(
+  !visualUnavailable &&
+    figure &&
+    renderAsset &&
+    (definition.component === 'map-point' ||
+      definition.component === 'map-regions' ||
+      definition.component === 'shape-placement' ||
+      definition.component === 'diagram-labels'),
+);
 const status = $derived(
   pending
     ? 'Checking…'
@@ -73,6 +83,10 @@ onMount(() => {
 });
 </script>
 
+{#snippet activityFigure()}
+  {#if figure && renderAsset}{@render renderAsset(figure)}{/if}
+{/snippet}
+
 {#key activeQuestion}
   <section data-smrt-component="ActivityPlayer" data-theme-id={definition.theme?.id}
     data-theme-revision={definition.theme?.revision} aria-labelledby={id + '-prompt'}>
@@ -83,13 +97,15 @@ onMount(() => {
       </div>
     {/if}
     <h2 id={id + '-prompt'} bind:this={heading} tabindex="-1">{prompt}</h2>
-    <ActivityContext {definition} renderAsset={visualUnavailable ? undefined : renderAsset} />
+    <ActivityContext {definition} showPassage={definition.component !== 'highlight'}
+      renderAsset={visualUnavailable || useActivityFigure ? undefined : renderAsset} />
     <p id={id + '-instructions'}>{definition.instructions}</p>
     {#if visualUnavailable}
       <p>The visual is unavailable. The written instructions and answer are shown here.</p>
     {/if}
     <div role="group" aria-labelledby={id + '-prompt'} aria-describedby={id + '-instructions'}>
-      <ActivityControl {definition} {answer} {mode} disabled={pending} {onanswer} />
+      <ActivityControl {definition} {answer} {mode} disabled={pending} {onanswer}
+        renderFigure={useActivityFigure ? activityFigure : undefined} />
     </div>
     <div role="status" aria-live="polite" aria-atomic="true" data-smrt-part="status">{status}</div>
     {#if hints.length}

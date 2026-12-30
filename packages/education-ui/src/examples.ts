@@ -105,8 +105,8 @@ const weather = [
 const groups = [item('liquid', 'Liquid'), item('solid', 'Solid')];
 const shapes = [item('square', 'Square'), item('circle', 'Circle')];
 const locations = [
-  item('top', 'Top of page'),
-  item('bottom', 'Bottom of page'),
+  { ...item('top', 'Top of page'), point: { x: 50, y: 23 } },
+  { ...item('bottom', 'Bottom of page'), point: { x: 50, y: 77 } },
 ];
 const mice = pieceList(16, 'Mouse');
 const minutes = pieceList(12, 'Minute');
@@ -490,10 +490,10 @@ const examples: ActivityExample[] = [
       context: { text: 'Two gray kittens chased a ball.' },
       settings: {
         options: [
-          item('two', 'Two'),
-          item('gray', 'gray'),
-          item('kittens', 'kittens'),
-          item('ball', 'ball'),
+          { ...item('two', 'Two'), start: 0, end: 3 },
+          { ...item('gray', 'gray'), start: 4, end: 8 },
+          { ...item('kittens', 'kittens'), start: 9, end: 16 },
+          { ...item('ball', 'ball'), start: 26, end: 30 },
         ],
       },
     },
@@ -672,7 +672,12 @@ const examples: ActivityExample[] = [
       context: {
         text: 'The river separates a forest to the north from a field to the south.',
       },
-      settings: { options: [item('forest', 'Forest'), item('field', 'Field')] },
+      settings: {
+        options: [
+          { ...item('forest', 'Forest'), point: { x: 33, y: 28 } },
+          { ...item('field', 'Field'), point: { x: 67, y: 72 } },
+        ],
+      },
     },
     choice('forest'),
     choice('field'),

@@ -4,10 +4,13 @@ import type { ActivityPaperProps } from './activity-ui-types.js';
 let {
   definition,
   renderAsset,
-}: Pick<ActivityPaperProps, 'definition' | 'renderAsset'> = $props();
+  showPassage = true,
+}: Pick<ActivityPaperProps, 'definition' | 'renderAsset'> & {
+  showPassage?: boolean;
+} = $props();
 </script>
 
-{#if definition.context?.text}
+{#if showPassage && definition.context?.text}
   <p data-smrt-part="passage">{definition.context.text}</p>
 {/if}
 {#if definition.context?.figure}

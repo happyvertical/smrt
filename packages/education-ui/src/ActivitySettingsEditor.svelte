@@ -44,6 +44,10 @@ function nextId(rows: Row[]) {
 function scalar(value: unknown) {
   return typeof value === 'number' || typeof value === 'string' ? value : '';
 }
+
+function marker(value: unknown): { x?: number; y?: number } {
+  return typeof value === 'object' && value !== null ? value : {};
+}
 </script>
 
 {#snippet scalarField(label: string, current: unknown, numeric: boolean, update: (value: string | number | undefined) => void)}
@@ -74,6 +78,20 @@ function scalar(value: unknown) {
         {@render scalarField('Label', row.label, false, (value) => change('label', value ?? ''))}
         {#if field === 'groups'}
           {@render scalarField('Capacity', row.capacity, true, (value) => change('capacity', value))}
+        {:else if component === 'highlight' && field === 'options'}
+          {@render scalarField('Passage start offset', row.start, true, (value) => change('start', value))}
+          {@render scalarField('Passage end offset', row.end, true, (value) => change('end', value))}
+        {:else if (component === 'map-regions' && field === 'options') ||
+          ((component === 'shape-placement' || component === 'diagram-labels') && field === 'targets')}
+          {@const point = marker(row.point)}
+          {#each ['x', 'y'] as axis (axis)}
+            {@const coordinate = axis as 'x' | 'y'}
+            {@render scalarField(coordinate === 'x' ? 'Horizontal position (%)' : 'Vertical position (%)',
+              point[coordinate], true, (value) => {
+                const next = { ...point, [coordinate]: value };
+                change('point', next.x === undefined && next.y === undefined ? undefined : next);
+              })}
+          {/each}
         {:else if field === 'parts'}
           <FormGroup label="Answer type">
             <Select value={typeof row.kind === 'string' ? row.kind : 'text'} onchange={(event) => {

@@ -53,7 +53,11 @@ history, and progression live in the host and Education services.
 Pass `quiet` and `reducedMotion` from host preferences. The player also follows
 the user's system motion preference. Supply `renderAsset` to render an
 authorized figure. The alternative text is available when the visual cannot
-load. Styling uses smrt UI tokens and component root/part hooks. Grouping controls expose
+load. Spatial controls use an injected figure when available and offer
+labelled controls beside the visual. Passage highlighting keeps the original
+text intact and marks the saved ranges in review.
+
+Styling uses smrt UI tokens and component root/part hooks. Grouping controls expose
 `data-activity-component` and the `placement-board`, `group`, `unplaced`,
 `pieces`, `piece`, and `ten-frame` parts. Host-provided effects mount only
 when effects are enabled and should clean up when they unmount.
