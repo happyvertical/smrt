@@ -2,7 +2,7 @@ import type { UserConfig } from 'vite';
 import { createPackageConfig } from '../../vite.config.base.js';
 
 const baseConfig = createPackageConfig('users', {
-  entries: ['i18n/catalog', 'app-contract', 'oidc-readiness', 'operator', 'sveltekit', 'ui', 'playground', 'permission-registry', 'step-up', 'postgres-settings', 'postgres-policies', 'i18n/catalogs'],
+  entries: ['credential-crypto', 'credential-crypto-browser', 'mobile-local', 'i18n/catalog', 'app-contract', 'oidc-readiness', 'operator', 'sveltekit', 'ui', 'playground', 'permission-registry', 'step-up', 'postgres-settings', 'postgres-policies', 'i18n/catalogs'],
   svelte: 'svelte',
 });
 

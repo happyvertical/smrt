@@ -13,12 +13,14 @@ import { MembershipCollection } from '../collections/MembershipCollection.js';
 import {
   type CreateSessionOptions,
   SessionCollection,
+  SessionMembershipError,
 } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { Membership } from '../models/Membership.js';
 import {
   assertSessionTtlConfig,
+  DEFAULT_BEARER_ONLY_AUTH_METHODS,
   DEFAULT_SESSION_TTL,
   SESSION_DATA_KEYS,
   SESSION_NEVER_EXPIRES,
@@ -112,6 +114,52 @@ export interface SessionParentContext {
 }
 
 /**
+ * Stored parent-row attributes surfaced to cookie-session refusal predicates
+ * (#6488). Excludes credential material (`tokenHash`, `deviceEnrollmentBinding`).
+ */
+export interface SessionCookieParentInspection {
+  sessionId: string;
+  authMethod: SessionAuthMethod | null;
+  data: Record<string, unknown>;
+}
+
+/**
+ * Stored session-row attributes surfaced to cookie-session refusal predicates
+ * (#6488). Excludes credential material (`tokenHash`, `deviceEnrollmentBinding`).
+ */
+export interface SessionCookieInspection {
+  sessionId: string;
+  authMethod: SessionAuthMethod | null;
+  data: Record<string, unknown>;
+  parentSessionId: string | null;
+  parent: SessionCookieParentInspection | null;
+}
+
+function isBearerOnlyRow(row: {
+  authMethod: SessionAuthMethod | null;
+  data: Record<string, unknown>;
+}): boolean {
+  return (
+    (typeof row.authMethod === 'string' &&
+      DEFAULT_BEARER_ONLY_AUTH_METHODS.includes(row.authMethod)) ||
+    row.data?.[SESSION_DATA_KEYS.bearerOnly] === true
+  );
+}
+
+/**
+ * Default cookie-session refusal check (#6488): refuses sessions whose stored
+ * `authMethod` is in {@link DEFAULT_BEARER_ONLY_AUTH_METHODS}, whose
+ * `data.bearerOnly` is `true`, or (for layered sessions) whose parent row
+ * matches either condition.
+ */
+export function isBearerOnlySession(session: SessionCookieInspection): boolean {
+  return (
+    isBearerOnlyRow(session) ||
+    (session.parent !== null && isBearerOnlyRow(session.parent))
+  );
+}
+
+/**
  * Result of {@link SessionService.switchTenant}.
  *
  * A successful switch into a non-null tenant ROTATES the session (#1354
@@ -155,6 +203,8 @@ function withoutStepUpIntent(
  * Options for SessionService
  */
 export interface SessionServiceOptions extends SmrtClassOptions {
+  /** Trusted local dataset scope, never a browser-supplied tenant selector. */
+  localTenantId?: string;
   /**
    * Lifetime of sessions this service mints and renews, in seconds, or the
    * explicit `'never'` (default: 7 days).
@@ -222,7 +272,9 @@ export class SessionService {
     this.userCollection = await UserCollection.create(this.options);
     this.membershipCollection = await MembershipCollection.create(this.options);
     this.tenantCollection = await TenantCollection.create(this.options);
-    this.permissionResolver = await PermissionResolver.create(this.options);
+    this.permissionResolver = await PermissionResolver.create(this.options, {
+      localTenantId: this.options.localTenantId,
+    });
   }
 
   /**
@@ -238,6 +290,17 @@ export class SessionService {
     tenantId?: string,
     options?: Partial<CreateSessionOptions>,
   ): Promise<IssuedSession> {
+    if (this.options.localTenantId !== undefined) {
+      if (!tenantId || tenantId !== this.options.localTenantId)
+        throw new SessionMembershipError();
+      const tenant = await this.tenantCollection.get({ id: tenantId });
+      if (
+        tenant?.status !== 'active' ||
+        tenant.parentTenantId ||
+        tenant.hierarchyPath
+      )
+        throw new SessionMembershipError();
+    }
     const { session, token } = await this.sessionCollection.createSession({
       userId,
       tenantId,
@@ -531,6 +594,40 @@ export class SessionService {
   async findLiveSessionIdByToken(token: string): Promise<string | null> {
     const id = await this.sessionCollection.findIdByToken(token);
     return id !== null && (await this.isSessionLive(id)) ? id : null;
+  }
+
+  /**
+   * Read the stored session row (and its parent row for a layered session) for
+   * a cookie or bearer token without recording activity or mutating the row
+   * (#6488). Returns `null` when no live session matches the token.
+   */
+  async inspectSessionByToken(
+    token: string,
+  ): Promise<SessionCookieInspection | null> {
+    const id = await this.sessionCollection.findIdByToken(token);
+    if (id === null) return null;
+    const session = await this.sessionCollection.findValidSession(id);
+    if (!session) return null;
+    let parent: SessionCookieParentInspection | null = null;
+    if (session.isLayered()) {
+      const parentSession = await this.sessionCollection.findValidSession(
+        session.parentSessionId as string,
+      );
+      if (parentSession) {
+        parent = {
+          sessionId: parentSession.id as string,
+          authMethod: parentSession.authMethod,
+          data: { ...(parentSession.data ?? {}) },
+        };
+      }
+    }
+    return {
+      sessionId: session.id as string,
+      authMethod: session.authMethod,
+      data: { ...(session.data ?? {}) },
+      parentSessionId: session.parentSessionId ?? null,
+      parent,
+    };
   }
 
   /** Sign out the session a cookie or bearer value belongs to. */

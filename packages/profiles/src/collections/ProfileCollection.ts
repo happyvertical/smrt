@@ -16,7 +16,7 @@ import {
   SmrtCollection,
   ValidationError,
 } from '@happyvertical/smrt-core';
-import { BackfillTracker } from '@happyvertical/smrt-core/migrations';
+import { BackfillTracker } from '@happyvertical/smrt-core/backfills';
 import {
   queryGlobal,
   queryWithGlobals,

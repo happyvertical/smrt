@@ -104,6 +104,10 @@ Safeguards beyond the checksum:
 
 - `installUpdate` rejects unless the WebView's current top-level page is on `server.url`'s origin
   (it does not see frames); the URL/path allow-list is the load-bearing control.
+- For bundled bearer-session shells where `server.url` is unset, configure
+  `plugins.SmrtSession.updateOrigin` (an `https://` origin) and optionally
+  `plugins.SmrtSession.appOrigins` (defaults to `['https://localhost', 'capacitor://localhost']`).
+  The same path allow-list, SHA-256, package, version, and signer checks apply.
 - A `/` entry in `updates` is ignored; list real prefixes. Redirects are not followed (any 3xx
   fails), the download is capped at 300 MB (also by `Content-Length`) and 10 minutes, and only
   one install runs at a time.

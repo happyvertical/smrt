@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-web",
-  "version": "0.81.0",
+  "version": "0.81.3",
   "description": "smrt browser client data runtime: typed collection factory wrapping the client-data engine over generated REST clients",
   "author": "HappyVertical",
   "type": "module",
@@ -16,6 +16,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./bearer": {
+      "types": "./dist/bearer-fetch.d.ts",
+      "import": "./dist/bearer-fetch.js"
     },
     "./webmcp": {
       "types": "./dist/webmcp.d.ts",

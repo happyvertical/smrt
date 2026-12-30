@@ -29,8 +29,10 @@
  * @see https://github.com/happyvertical/smrt/issues/675
  */
 
-import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { isTenancyEnabled } from './enabled-state.js';
+import { sharedAsyncContext } from './shared-async-context.js';
+import type { TenantHierarchyReadScope } from './tenant-hierarchy-read-scope.js';
 
 /**
  * Full data stored in tenant context for the current async execution scope.
@@ -96,25 +98,159 @@ const SYSTEM_CONTEXT_MARKER = Symbol.for('smrt:system-context');
 // Storage type includes the marker for system context
 type ContextStoreValue = TenantContextData | typeof SYSTEM_CONTEXT_MARKER;
 
-// globalThis key for the shared AsyncLocalStorage. Vite/vitest/SvelteKit
-// server pipelines can evaluate this module more than once from a single copy
-// on disk (separate SSR/node module graphs, CJS/ESM interop); a module-local
-// storage would make context entered through one instance invisible to guards
-// reading from another (e.g. smrt-profiles' isSystemContext() check missing an
-// app's withSystemContext()). Symbol.for() resolves to the same symbol in
-// every instance, so all of them share the one storage below.
-const TENANT_STORAGE_KEY = Symbol.for('smrt:tenant-context-storage');
+const tenantStorage = sharedAsyncContext<ContextStoreValue | undefined>(
+  'smrt:tenant-async-context',
+);
 
-// AsyncLocalStorage instance for tenant context, shared across module instances
-function resolveTenantStorage(): AsyncLocalStorage<ContextStoreValue> {
-  const root = globalThis as typeof globalThis & {
-    [TENANT_STORAGE_KEY]?: AsyncLocalStorage<ContextStoreValue>;
+const LOCAL_KEY = Symbol.for('smrt:local-tenant-binding');
+const root = globalThis as typeof globalThis & {
+  [LOCAL_KEY]?: {
+    datasetId: string;
+    identity: TenantContextData;
+    active: boolean;
+    readScope?: TenantHierarchyReadScope;
   };
-  root[TENANT_STORAGE_KEY] ??= new AsyncLocalStorage<ContextStoreValue>();
-  return root[TENANT_STORAGE_KEY];
+};
+
+/** @internal Browser hosts use an explicit local profile instead of request scopes. */
+export function requiresLocalTenantContext(): boolean {
+  return !tenantStorage.propagatesAcrossAwait;
 }
 
-const tenantStorage = resolveTenantStorage();
+/** @internal A local profile's tenant enforcement lasts for the life of the realm. */
+export function hasLocalTenantBinding(): boolean {
+  return requiresLocalTenantContext() && root[LOCAL_KEY] !== undefined;
+}
+
+function assertAsyncTenantContext(): void {
+  if (requiresLocalTenantContext()) {
+    throw new TenantContextError(
+      'Request and elevated tenant contexts require async-local storage.',
+    );
+  }
+}
+
+function getStore(): ContextStoreValue | undefined {
+  if (!requiresLocalTenantContext()) return tenantStorage.getStore();
+  const local = root[LOCAL_KEY];
+  return local?.active ? local.identity : undefined;
+}
+
+/**
+ * Run an awaited local-profile operation as the host-verified tenant and user.
+ *
+ * Call after enableTenancy(). The host must resolve the identity from its
+ * authoritative local profile and authenticated user before invoking this
+ * function. In a browser the first operation binds the realm to that identity.
+ * A different actor or dataset requires a fresh realm. Concurrent or nested
+ * operations reject, even for the same identity, and callbacks must await all
+ * work they start. Keep the local profile in a realm dedicated to that actor:
+ * any code in the realm can observe the active identity while it is running.
+ * Node hosts use their existing async-local isolation.
+ *
+ * @param identity - Trusted local dataset, tenant, and signed-in user identifiers.
+ * @param fn - The complete local operation, including its database work.
+ * @returns The operation's result.
+ */
+export async function runInLocalTenant<T>(
+  identity: { datasetId: string; tenantId: string; userId: string },
+  fn: () => Promise<T>,
+): Promise<T> {
+  const { datasetId, tenantId, userId } = identity;
+  if (
+    typeof datasetId !== 'string' ||
+    !datasetId.trim() ||
+    typeof tenantId !== 'string' ||
+    !tenantId.trim() ||
+    typeof userId !== 'string' ||
+    !userId.trim()
+  ) {
+    throw new TenantContextError(
+      'Local tenancy requires a nonempty dataset ID, tenant ID, and user ID.',
+    );
+  }
+  if (!isTenancyEnabled()) {
+    throw new TenantContextError('Local tenancy requires enableTenancy().');
+  }
+  if (!requiresLocalTenantContext()) {
+    return withTenant({ tenantId, userId, permissions: new Set() }, fn);
+  }
+
+  const local = root[LOCAL_KEY] ?? {
+    datasetId,
+    identity: Object.freeze({
+      tenantId,
+      userId,
+      // No ambient permissions can be installed or accumulated.
+      get permissions() {
+        return new Set<string>();
+      },
+    }),
+    active: false,
+    readScope: undefined,
+  };
+  root[LOCAL_KEY] = local;
+  if (
+    local.datasetId !== datasetId ||
+    local.identity.tenantId !== tenantId ||
+    local.identity.userId !== userId
+  ) {
+    throw new TenantContextError(
+      'This realm is already bound to a different local dataset, tenant, or user.',
+    );
+  }
+  if (local.active || local.readScope) {
+    throw new TenantContextError('A local tenant operation is already active.');
+  }
+  local.active = true;
+  try {
+    return await fn();
+  } finally {
+    local.active = false;
+  }
+}
+
+/** @internal A local read scope can only narrow the default tenant authority. */
+export function getLocalTenantReadScope():
+  | TenantHierarchyReadScope
+  | undefined {
+  return root[LOCAL_KEY]?.readScope;
+}
+
+/** @internal Keep the local operation locked until a bounded read completes. */
+export async function runInLocalTenantReadScope<T>(
+  scope: TenantHierarchyReadScope,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const local = root[LOCAL_KEY];
+  if (!local?.active || local.readScope) {
+    throw new TenantContextError(
+      'A local tenant read scope requires an active operation and cannot overlap.',
+    );
+  }
+  if (
+    scope.actorTenantId !== local.identity.tenantId ||
+    scope.actorUserId !== local.identity.userId ||
+    scope.includeGlobal !== false ||
+    scope.tenantIds.length !== 1 ||
+    scope.tenantIds[0] !== local.identity.tenantId
+  ) {
+    throw new TenantIsolationError(
+      'A local tenant read scope can only include the active tenant and user.',
+    );
+  }
+
+  local.readScope = Object.freeze({
+    ...scope,
+    collections: Object.freeze(scope.collections),
+    tenantIds: Object.freeze(scope.tenantIds),
+  });
+  try {
+    return await fn();
+  } finally {
+    delete local.readScope;
+  }
+}
 
 /**
  * Get the current tenant context for this async execution scope.
@@ -137,7 +273,7 @@ const tenantStorage = resolveTenantStorage();
  * @see hasTenantContext
  */
 export function getCurrentTenant(): TenantContextData | undefined {
-  const store = tenantStorage.getStore();
+  const store = getStore();
   // Return undefined for system context marker (no tenant data available)
   if (store === SYSTEM_CONTEXT_MARKER) {
     return undefined;
@@ -164,7 +300,7 @@ export function getCurrentTenant(): TenantContextData | undefined {
  * @see requireTenantId
  */
 export function requireTenant(): TenantContextData {
-  const ctx = tenantStorage.getStore();
+  const ctx = getStore();
   if (!ctx || ctx === SYSTEM_CONTEXT_MARKER) {
     throw new TenantContextError(
       'No tenant context available. ' +
@@ -216,7 +352,7 @@ export function requireTenantId(): string {
  * @see hasTenantContext
  */
 export function getTenantId(): string | undefined {
-  const store = tenantStorage.getStore();
+  const store = getStore();
   if (store === SYSTEM_CONTEXT_MARKER) {
     return undefined;
   }
@@ -242,7 +378,7 @@ export function getTenantId(): string | undefined {
  * @see isSystemContext
  */
 export function hasTenantContext(): boolean {
-  const store = tenantStorage.getStore();
+  const store = getStore();
   // System context marker means no tenant context (even though storage is set)
   return store !== undefined && store !== SYSTEM_CONTEXT_MARKER;
 }
@@ -261,7 +397,7 @@ export function hasTenantContext(): boolean {
  * @see hasTenantContext
  */
 export function isSystemContext(): boolean {
-  return tenantStorage.getStore() === SYSTEM_CONTEXT_MARKER;
+  return getStore() === SYSTEM_CONTEXT_MARKER;
 }
 
 /**
@@ -277,7 +413,7 @@ export function isSystemContext(): boolean {
  * @see TenantScopedOptions.allowSuperAdminBypass
  */
 export function isSuperAdminBypass(): boolean {
-  const store = tenantStorage.getStore();
+  const store = getStore();
   if (store === SYSTEM_CONTEXT_MARKER) {
     return false;
   }
@@ -303,6 +439,7 @@ export async function withTenant<T>(
   context: TenantContextData | MinimalTenantContext,
   fn: () => Promise<T>,
 ): Promise<T> {
+  assertAsyncTenantContext();
   const fullContext: TenantContextData = {
     permissions: new Set(),
     ...context,
@@ -334,6 +471,7 @@ export function withTenantSync<T>(
   context: TenantContextData | MinimalTenantContext,
   fn: () => T,
 ): T {
+  assertAsyncTenantContext();
   const fullContext: TenantContextData = {
     permissions: new Set(),
     ...context,
@@ -362,11 +500,12 @@ export function withTenantSync<T>(
 export function enterTenantContext(
   context: TenantContextData | MinimalTenantContext,
 ): void {
+  assertAsyncTenantContext();
   const fullContext: TenantContextData = {
     permissions: new Set(),
     ...context,
   };
-  tenantStorage.enterWith(fullContext);
+  tenantStorage.enter(fullContext);
 }
 
 /**
@@ -380,7 +519,7 @@ export function enterTenantContext(
  *
  * @internal
  */
-export function runInPrincipalContext<T>(
+export async function runInPrincipalContext<T>(
   context: {
     tenantId: string;
     userId?: string;
@@ -388,8 +527,9 @@ export function runInPrincipalContext<T>(
   } | null,
   fn: () => Promise<T>,
 ): Promise<T> {
+  assertAsyncTenantContext();
   if (!context) {
-    return tenantStorage.run(undefined as unknown as ContextStoreValue, fn);
+    return tenantStorage.run(undefined, fn);
   }
   const projected = Object.freeze({
     tenantId: context.tenantId,
@@ -425,6 +565,7 @@ export function runInPrincipalContext<T>(
  * ```
  */
 export async function withSystemContext<T>(fn: () => Promise<T>): Promise<T> {
+  assertAsyncTenantContext();
   // Run with system context marker (distinct from undefined/no context)
   return tenantStorage.run(SYSTEM_CONTEXT_MARKER, fn);
 }
@@ -462,7 +603,8 @@ export async function withSystemContext<T>(fn: () => Promise<T>): Promise<T> {
 export async function withSuperAdminBypass<T>(
   fn: () => Promise<T>,
 ): Promise<T> {
-  const current = tenantStorage.getStore();
+  assertAsyncTenantContext();
+  const current = getStore();
   if (!current || current === SYSTEM_CONTEXT_MARKER) {
     throw new TenantContextError(
       'Cannot enable super admin bypass without a tenant context. ' +
@@ -526,7 +668,8 @@ export const TenantContext = {
    * ```
    */
   bind<T extends (...args: unknown[]) => unknown>(fn: T): T {
-    const store = tenantStorage.getStore();
+    assertAsyncTenantContext();
+    const store = getStore();
     if (!store) {
       // No context to bind, return function as-is
       return fn;

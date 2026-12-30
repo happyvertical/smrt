@@ -505,6 +505,76 @@ describe('smrt app setup', () => {
     expectNoLocks(fixture);
   });
 
+  it.each([
+    true,
+    false,
+  ])('requires explicit CLI-first enrollment for managed web startup (%s)', async (enroll) => {
+    const fixture = makeFixture();
+    const real = await import('@happyvertical/smrt-app-runtime');
+    const { createFileVaultKeyStore } = await import(
+      '@happyvertical/smrt-app-runtime/vault-key-store'
+    );
+    const vaultKeyStore = createFileVaultKeyStore(
+      join(fixture.root, 'test-keys'),
+    );
+    let setupPepper: string | undefined;
+    const runtime: AppCommandDependencies['runtime'] = {
+      ...real,
+      initializeLocalApplicationRuntime: async (options) => {
+        const initialized = await real.initializeLocalApplicationRuntime({
+          ...options,
+          createSchema: true,
+          vaultKeyStore,
+        });
+        setupPepper = initialized.runtime.getPasswordPolicy?.()?.pepper;
+        return initialized;
+      },
+    };
+    expect(
+      await fixture.run(
+        enroll ? ['setup', '--local-password-policy'] : ['setup'],
+        { runtime },
+      ),
+    ).toBe(0);
+    const reopen = () =>
+      real.initializeLocalApplicationRuntime({
+        appId: fixture.appId,
+        dataDirectory: fixture.data,
+        sourceRoot: fixture.app,
+        localPasswordPolicy: { minLength: 20 },
+        vaultKeyStore,
+      });
+    if (!enroll) {
+      await expect(reopen()).rejects.toMatchObject({
+        code: 'local_password_policy_unavailable',
+      });
+      expect(
+        await fixture.run(['setup', '--local-password-policy'], { runtime }),
+      ).toBe(1);
+      expect(fixture.stderrJson().runtimeCode).toBe(
+        'local_password_policy_unavailable',
+      );
+      return;
+    }
+    expect(Boolean(setupPepper)).toBe(true);
+    expect(allOutput(fixture).includes(setupPepper ?? '')).toBe(false);
+    const { runtime: web } = await reopen();
+    try {
+      expect(web.getPasswordPolicy?.()?.pepper === setupPepper).toBe(true);
+      expect(web.getPasswordPolicy?.()?.minLength).toBe(20);
+    } finally {
+      await web.db.close?.();
+    }
+  });
+
+  it('rejects a mistyped password opt-in before publishing an unconfigured seed', async () => {
+    const fixture = makeFixture();
+    expect(await fixture.run(['setup', '--local-password-polcy'])).toBe(1);
+    expect(fixture.stderrJson().message).toContain('Usage: smrt app setup');
+    expect(fixture.calls.pm).toHaveLength(0);
+    expect(existsSync(fixture.data)).toBe(false);
+  });
+
   it('prints the one-time URL to an interactive operator terminal only', async () => {
     const fixture = makeFixture();
     fixture.interactive = true;
@@ -1234,7 +1304,7 @@ describe('smrt app start / stop', () => {
     expect(await fixture.run(['stop'])).toBe(0);
   });
 
-  it('install runs setup, start, and open under one operation lock', async () => {
+  it('install forwards the local password opt-in and runs setup, start, and open under one operation lock', async () => {
     const fixture = makeFixture();
     const port = await freePort();
     process.env.PORT = port;
@@ -1243,7 +1313,19 @@ describe('smrt app start / stop', () => {
       configuration: expectedFingerprint(fixture, port),
     });
     const openBrowser = vi.fn();
-    expect(await fixture.run(['install'], { openBrowser })).toBe(0);
+    const initialize = vi.fn(fakeInitialize(fixture.bootstrapStatus));
+    expect(
+      await fixture.run(['install', '--local-password-policy'], {
+        openBrowser,
+        runtime: {
+          ...(await import('@happyvertical/smrt-app-runtime')),
+          initializeLocalApplicationRuntime: initialize as never,
+        },
+      }),
+    ).toBe(0);
+    expect(initialize).toHaveBeenCalledWith(
+      expect.objectContaining({ localPasswordPolicy: {} }),
+    );
     const lines = fixture.output.stdout.join('');
     expect(lines).toContain('"status": "ready"');
     const startedLine = lines.trim().split('\n').at(-1) as string;

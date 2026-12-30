@@ -285,6 +285,7 @@ export {
   type PasswordRecoveryProofContext,
   type PasswordSignInInput,
   type PasswordSignInResult,
+  type PasswordSignInTenantResolver,
   type PasswordStepUpInput,
   type PasswordStepUpResult,
   type ReplaceForgottenPasswordInput,
@@ -369,7 +370,10 @@ export {
 } from './SessionPermissionContext.js';
 export {
   type IssuedSession,
+  isBearerOnlySession,
   type SessionContext,
+  type SessionCookieInspection,
+  type SessionCookieParentInspection,
   type SessionParentContext,
   SessionService,
   type SessionServiceOptions,

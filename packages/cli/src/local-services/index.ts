@@ -13,6 +13,7 @@ export * from './backup-vault.js';
 export * from './copy-tree.js';
 export * from './feature-grants.js';
 export * from './phone-access.js';
+export * from './phone-access-binding.js';
 export * from './phone-sessions.js';
 export * from './refusal.js';
 export * from './service-account.js';

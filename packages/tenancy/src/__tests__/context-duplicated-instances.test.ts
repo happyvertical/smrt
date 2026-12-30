@@ -58,6 +58,33 @@ describe('tenant context across duplicated module instances', () => {
     expect(second.getTenantId()).toBeUndefined();
   });
 
+  it('keeps overlapping Node elevated scopes isolated across await', async () => {
+    const [first, second] = await importIsolatedCopies();
+    let releaseSystem!: () => void;
+    const systemCanClose = new Promise<void>((resolve) => {
+      releaseSystem = resolve;
+    });
+    const system = first.withSystemContext(async () => {
+      await systemCanClose;
+      expect(second.isSystemContext()).toBe(true);
+      expect(second.isSuperAdminBypass()).toBe(false);
+      expect(second.getTenantId()).toBeUndefined();
+    });
+    await second.withTenant({ tenantId: 'ordinary' }, async () => {
+      expect(first.isSystemContext()).toBe(false);
+      await second.withSuperAdminBypass(async () => {
+        releaseSystem();
+        await system;
+        expect(first.isSystemContext()).toBe(false);
+        expect(first.isSuperAdminBypass()).toBe(true);
+        expect(first.getTenantId()).toBe('ordinary');
+      });
+      expect(first.isSuperAdminBypass()).toBe(false);
+    });
+    expect(first.isSystemContext()).toBe(false);
+    expect(first.isSuperAdminBypass()).toBe(false);
+  });
+
   it('nested scopes interleave correctly across instances', async () => {
     const [first, second] = await importIsolatedCopies();
     await first.withTenant({ tenantId: 'outer' }, async () => {

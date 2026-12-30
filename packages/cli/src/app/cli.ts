@@ -48,8 +48,10 @@ export const APP_RECOVERY =
 
 /** Every `smrt app` command with a one-line description (for help output). */
 export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
-  install: 'Local: set up, start, and open owner onboarding in one step',
-  setup: 'Build, apply migrations explicitly, and prepare owner onboarding',
+  install:
+    'Local: set up, start, and open owner onboarding [--local-password-policy]',
+  setup:
+    'Build, apply migrations explicitly, and prepare owner onboarding [--local-password-policy]',
   'recover [--user-id <id>] [--owner-tenant <slug>]':
     'Local: issue a fresh single-use owner setup or sign-in link',
   start: 'Local: start the production build on loopback and prove readiness',

@@ -84,6 +84,8 @@ export interface LocalChatTool {
 }
 
 export interface LocalChatRequest {
+  /** One prepared image, at most 512 KiB, attached to the final user message. */
+  image?: { mimeType: 'image/jpeg' | 'image/png'; bytes: Uint8Array };
   messages: readonly LocalChatMessage[];
   tools: readonly LocalChatTool[];
   maxOutputTokens: number;
@@ -117,6 +119,8 @@ export class LocalIncompleteReplyError extends Error {
 }
 
 export interface LocalTextProvider extends LocalInferenceProvider {
+  /** True when this provider accepts an image in chat. Check before sending. */
+  readonly vision?: boolean;
   complete(input: LocalTextRequest): Promise<{ text: string }>;
   /** Tokens the model holds at once on this computer, once that is known. */
   contextTokens?(): number | undefined;

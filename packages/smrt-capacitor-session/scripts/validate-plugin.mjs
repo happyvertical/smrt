@@ -50,8 +50,9 @@ const SPEC = [
       // Opt-in in-app APK install (#5908).
       'public void installUpdate(PluginCall call)',
       'UpdatePolicy.accept',
+      'UpdatePolicy.pageAllowed',
+      'UpdatePolicy.resolveUpdateOrigin',
       'UpdateInstaller.ensureMayInstall',
-      'UpdatePolicy.sameOrigin',
       'UPDATE_IN_FLIGHT',
     ],
   },

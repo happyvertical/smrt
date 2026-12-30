@@ -1,4 +1,4 @@
-import { BackfillTracker } from '@happyvertical/smrt-core/migrations';
+import { BackfillTracker } from '@happyvertical/smrt-core/backfills';
 import type { getDatabase } from '@happyvertical/sql';
 import { normalizeIdentityEmail } from '../auth/normalizeIdentityEmail.js';
 

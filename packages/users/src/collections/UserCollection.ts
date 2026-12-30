@@ -4,7 +4,7 @@
  */
 
 import { isPostgresDatabase, SmrtCollection } from '@happyvertical/smrt-core';
-import { BackfillTracker } from '@happyvertical/smrt-core/migrations';
+import { BackfillTracker } from '@happyvertical/smrt-core/backfills';
 import {
   AmbiguousOidcIdentityError,
   CanonicalPersonProfileError,
@@ -13,7 +13,7 @@ import {
   OidcIdentityCollection,
   type Profile,
   ProfileCollection,
-} from '@happyvertical/smrt-profiles';
+} from '@happyvertical/smrt-profiles/identity';
 import {
   coordinateOidcProvisioning,
   createOidcProvisioningPerson,
@@ -721,7 +721,9 @@ export class UserCollection extends SmrtCollection<User> {
     options: GetOrCreateFromOidcOptions | undefined,
     db: DatabaseInterface,
   ): Promise<OidcIdentityResult> {
-    const { ProfileCollection } = await import('@happyvertical/smrt-profiles');
+    const { ProfileCollection } = await import(
+      '@happyvertical/smrt-profiles/identity'
+    );
     const profileCollection = await ProfileCollection.create({ db });
     const identityCollection = await OidcIdentityCollection.create({ db });
     const existingIdentity = await this.findUniqueOidcIdentity(
@@ -1086,7 +1088,7 @@ export class UserCollection extends SmrtCollection<User> {
     const userId = requireId(result.user.id, 'OIDC User');
     return withSystemContext(async () => {
       const { ProfileCollection } = await import(
-        '@happyvertical/smrt-profiles'
+        '@happyvertical/smrt-profiles/identity'
       );
       const users = await UserCollection.create({ db: rootDb });
       const profiles = await ProfileCollection.create({ db: rootDb });

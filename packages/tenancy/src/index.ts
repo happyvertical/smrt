@@ -76,6 +76,7 @@ export {
   type MinimalTenantContext,
   requireTenant,
   requireTenantId,
+  runInLocalTenant,
   // Advanced context utilities
   TenantContext,
   // Types

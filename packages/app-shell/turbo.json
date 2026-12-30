@@ -1,8 +1,6 @@
 {
   "$schema": "https://turborepo.com/schema.json",
-  "extends": [
-    "//"
-  ],
+  "extends": ["//"],
   "tasks": {
     "build": {
       "outputs": [
@@ -13,6 +11,42 @@
         "src/lib/server/smrt-register.ts",
         "tsconfig.*.tsbuildinfo",
         "src/types/virtual-modules.d.ts"
+      ]
+    },
+    "sync:kit": {
+      "dependsOn": [
+        "build"
+      ],
+      "cache": false
+    },
+    "test:unit:1of2": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "sync:kit"
+      ]
+    },
+    "test:unit:2of2": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "sync:kit"
+      ]
+    },
+    "test:configs": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "sync:kit"
+      ]
+    },
+    "test:integration": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "sync:kit"
+      ]
+    },
+    "test:bundled-worker": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "sync:kit"
       ]
     }
   }

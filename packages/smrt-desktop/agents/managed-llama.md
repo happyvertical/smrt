@@ -138,7 +138,7 @@ The subprocess uses a private Unix-domain socket with no network listener,
 a per-run bearer key passed by file, a minimal environment, and explicit
 offline/local-model flags. The host checks the health response, exact model
 alias and local path, configured context length, one slot, awake state and
-text-only modalities. A successful completion probe completes startup.
+the requested image capability. A successful completion probe completes startup.
 Consumer calls use the existing OpenAI-compatible chat message, token-limit,
 content and finish-reason mapping over `node:http` on the private socket.
 The general SDK provider targets TCP URLs and cannot take a Unix-domain
@@ -167,8 +167,8 @@ verdict  = too-large    if required > total memory
 Every constant is an estimate. It is calibrated against the one measured
 configuration (Qwen3.5-4B Q4_K_M, context 8192, peak RSS 3.43 GB text-only;
 the estimate is 4.90 GB) and against Qwen4-35B, which sat at warning memory
-pressure on 64 GiB and comes out `tight` there. Weight bytes exclude a
-`mmproj-*` projector because the runtime passes `--no-mmproj`. Each pin's
+pressure on 64 GiB and comes out `tight` there. Weight bytes include the pinned
+`mmproj-*` projector only for image requests. Each pin's
 `minimumMemoryBytes` is the pack's `required` at the default context of
 8192, so the bank refuses a too-large pack as `incompatible` /
 `insufficient-memory`. Only `too-large` and insufficient disk block an
@@ -216,9 +216,23 @@ Apache-2.0. Its pinned publisher LFS objects are **2,740,937,888 bytes** for the
 model and **672,423,616 bytes** for its F16 image projector. The complete pack
 is 3,413,361,504 bytes. The fit estimate above decides which machines are
 offered it. Keep the 35.2 GB Qwen4 pack as a
-separate optional choice. Text Help still launches with `--no-mmproj`; the
-projector is available for later vision qualification and no image requests
-are enabled by the local text contract.
+separate optional choice. Text Help launches with `--no-mmproj`. The managed
+Qwen3.5 packs can load their own pinned projector for image chat.
+
+Check `provider.vision === true` on the selected provider. Pass one prepared
+JPEG or PNG of at most 512 KiB as `image: { mimeType, bytes }` to `chat()`.
+Use a final user message and supply the image as a `Uint8Array`. The sidecar
+encodes the bytes as an inline image for the private socket. Validate and
+resize the image in the host before calling this API. A URL or path cannot
+stand in for the bytes.
+
+The on-demand provider switches modes between answers. For a manually
+started provider, call `start(signal, true)` before an image request. Starting
+in image mode checks memory including projector weights and verifies the
+ordered pack files again. The text-only measurement badge never qualifies
+an image run. Missing vision capability, insufficient memory or a failed
+startup refuses the request without retrying with just the text. A response
+cut at the output limit raises `LocalIncompleteReplyError`.
 
 Trusted setup code can call `selectLlamaRuntimeArchive(process.platform,
 process.arch, accelerator)` to select one exact portable runtime archive pack.

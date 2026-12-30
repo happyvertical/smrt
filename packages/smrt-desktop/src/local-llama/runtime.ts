@@ -67,7 +67,10 @@ export interface ManagedLlamaOptions extends ManagedLlamaSelection {
 
 export interface ManagedLlamaProvider extends LocalTextProvider {
   chat(input: LocalChatRequest): Promise<LocalChatReply>;
-  start(signal?: AbortSignal): Promise<LocalInferenceAvailability>;
+  start(
+    signal?: AbortSignal,
+    vision?: boolean,
+  ): Promise<LocalInferenceAvailability>;
   stop(): Promise<void>;
 }
 
@@ -78,11 +81,13 @@ interface RuntimeConfig {
   /** Without a scope, the strict `start` check (available-memory floor). */
   qualify: (
     scope?: QualificationScope,
+    vision?: boolean,
   ) => LlamaHostSettings | LocalInferenceReason;
   startupMs: number;
 }
 
 interface Run {
+  vision: boolean;
   controller: AbortController;
   starting: Promise<LocalInferenceAvailability>;
   endpoint?: LlamaEndpoint;
@@ -101,7 +106,8 @@ export function configuredLlamaRuntime(
     return {
       pack,
       release: LLAMA_DARWIN_ARM64_RELEASE,
-      qualify: (scope = 'start') => qualifiedLlamaSettings(pack, scope),
+      qualify: (scope = 'start', vision) =>
+        qualifiedLlamaSettings(pack, scope, vision),
       startupMs: 180_000,
     };
   }
@@ -168,6 +174,7 @@ let activeRuntime: LlamaRuntime | undefined;
 export class LlamaRuntime implements ManagedLlamaProvider {
   readonly target;
   private run?: Run;
+  private stops = 0;
   private readiness: LocalInferenceReadiness = UNAVAILABLE;
 
   constructor(
@@ -175,6 +182,19 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     private readonly config: RuntimeConfig = configuredLlamaRuntime(options),
   ) {
     this.target = config.pack.target;
+  }
+
+  private get projectorIndex(): number {
+    return this.config.pack.files.findIndex(
+      (file) => file.name === 'mmproj-F16.gguf',
+    );
+  }
+
+  get vision(): boolean {
+    return (
+      this.projectorIndex > 0 &&
+      typeof this.qualification('host', true) !== 'string'
+    );
   }
 
   /** What the model is, or would be, started with on this computer. */
@@ -191,9 +211,10 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   private qualification(
     scope: QualificationScope,
+    vision = false,
   ): LlamaHostSettings | LocalInferenceReason {
     try {
-      return this.config.qualify(scope);
+      return this.config.qualify(scope, vision);
     } catch {
       return 'runtime-unavailable';
     }
@@ -213,28 +234,44 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     return this.availability(this.readiness);
   }
 
-  async start(signal?: AbortSignal): Promise<LocalInferenceAvailability> {
+  async start(
+    signal?: AbortSignal,
+    vision = false,
+  ): Promise<LocalInferenceAvailability> {
     if (signal?.aborted) {
       return this.availability({ state: 'cancelled', reason: 'interrupted' });
     }
+    if (vision && this.projectorIndex <= 0)
+      return this.availability({
+        state: 'incompatible',
+        reason: 'unsupported-backend',
+      });
     if (this.run) {
-      if (!this.run.stopping) return this.run.starting;
-      await this.stop();
-      return this.start(signal);
+      if (!this.run.stopping) {
+        if (this.run.vision === vision) return this.run.starting;
+        // Change modes only between answers and never hold two allocations.
+        if (this.run.completing || !this.run.endpoint)
+          return this.availability(UNAVAILABLE);
+      }
+      const stops = this.stops;
+      await this.stopRun();
+      if (stops !== this.stops) return this.availability(UNAVAILABLE);
+      return this.start(signal, vision);
     }
-    const host = this.qualification('host');
+    const host = this.qualification('host', vision);
     if (typeof host === 'string') {
       return this.availability(blockedReadiness(host));
     }
     // Starting allocates the model, so the available-memory floor applies
     // here; past the static check it is the only one that can still refuse.
-    const qualification = this.qualification('start');
+    const qualification = this.qualification('start', vision);
     if (typeof qualification === 'string') {
       return this.availability(blockedReadiness(qualification, true));
     }
     if (activeRuntime) return this.availability(UNAVAILABLE);
 
     const active: Run = {
+      vision,
       controller: new AbortController(),
       stopping: false,
       completing: false,
@@ -282,7 +319,10 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         installed,
         pack.files.map((file) => file.name),
       );
-      if (!model) throw new Error('Invalid local inference shard paths.');
+      // verifiedFirstShard checks every path against the ordered manifest.
+      const projector = run.vision ? installed[this.projectorIndex] : undefined;
+      if (!model || (run.vision && !projector))
+        throw new Error('Invalid local inference shard paths.');
 
       directory = await mkdtemp(join(tmpdir(), 'smrt-llama-'));
       const socketPath = join(directory, 'server.sock');
@@ -309,7 +349,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         '--offline',
         '--no-webui',
         '--no-ui-mcp-proxy',
-        '--no-mmproj',
+        ...(projector ? ['--mmproj', projector] : ['--no-mmproj']),
         '--no-slots',
         // Without a measured device, llama.cpp picks one (Metal on Apple silicon).
         ...(qualification.device ? ['--device', qualification.device] : []),
@@ -345,6 +385,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         model,
         qualification.contextTokens,
         signal,
+        run.vision,
       );
       signal.throwIfAborted();
       run.endpoint = endpoint;
@@ -380,6 +421,11 @@ export class LlamaRuntime implements ManagedLlamaProvider {
   }
 
   async stop(): Promise<void> {
+    this.stops++;
+    await this.stopRun();
+  }
+
+  private async stopRun(): Promise<void> {
     const run = this.run;
     if (!run) return;
     run.stopping = true;
@@ -403,9 +449,17 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   /** The model's context is the real limit; this only bounds the request. */
   async chat(input: LocalChatRequest): Promise<LocalChatReply> {
+    if (
+      input.image !== undefined &&
+      (!this.run?.vision || input.messages.at(-1)?.role !== 'user')
+    )
+      throw new Error('Local inference cannot accept this image.');
     this.assertRequest(
       input,
       input.messages.length > 0 &&
+        input.messages.every(
+          (message) => typeof message.content === 'string',
+        ) &&
         input.tools.length <= 128 &&
         Buffer.byteLength(JSON.stringify([input.messages, input.tools])) <=
           256 * 1024,

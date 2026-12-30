@@ -449,6 +449,7 @@ export async function prepareLocalFilesystem(
   canonicalSourceRoot: string,
   db: DatabaseInterface,
   options: ResolveLocalRuntimePathsOptions,
+  beforeNewSeed?: (identity: LocalInstallationIdentity) => Promise<void>,
 ): Promise<LocalInstallationIdentity> {
   if (isWindowsCustody()) {
     // Same private-tree rule as the data root: existing directories are
@@ -483,6 +484,7 @@ export async function prepareLocalFilesystem(
   const seedIsNew = await ensureApplicationSecret(
     paths.applicationSecret,
     canonicalSourceRoot,
+    seedPresent ? undefined : beforeNewSeed,
   );
   const identity = deriveLocalInstallationIdentity(
     await validateApplicationSecret(
@@ -1308,13 +1310,17 @@ async function renameIfAbsent(from: string, to: string): Promise<void> {
 
 /**
  * Publish the application secret if none exists; `true` only when this call
- * created it. Call it only while holding the initialization lock. `@internal`: exported for the tests.
+ * created it. A pre-publication hook may first secure material bound to the
+ * prospective identity. Call only under the initialization lock.
+ * `@internal`: exported for the tests.
  */
 export async function ensureApplicationSecret(
   path: string,
   canonicalSourceRoot: string,
+  beforePublish?: (identity: LocalInstallationIdentity) => Promise<void>,
 ): Promise<boolean> {
-  if (isWindowsCustody()) return ensureWindowsApplicationSecret(path);
+  if (isWindowsCustody())
+    return ensureWindowsApplicationSecret(path, beforePublish);
   const directoryPath = resolve(path, '..');
   const temporaryPath = resolve(
     directoryPath,
@@ -1331,13 +1337,13 @@ export async function ensureApplicationSecret(
       'Temporary application secret',
       canonicalSourceRoot,
     );
-    await temporary.writeFile(
-      `${randomBytes(32).toString('base64url')}\n`,
-      'utf8',
-    );
+    const secret = `${randomBytes(32).toString('base64url')}\n`;
+    await temporary.writeFile(secret, 'utf8');
     await temporary.sync();
     await temporary.close();
     temporary = undefined;
+    if (beforePublish)
+      await beforePublish(deriveLocalInstallationIdentity(secret));
 
     try {
       if (appPrivateRoot() === undefined) await link(temporaryPath, path);
@@ -1887,7 +1893,10 @@ function validateWindowsApplicationSecret(path: string): string {
  * in a temporary file, then an exclusive hard link to the final name, so a
  * crash leaves no partial secret and a secret that appeared meanwhile wins.
  */
-function ensureWindowsApplicationSecret(path: string): boolean {
+async function ensureWindowsApplicationSecret(
+  path: string,
+  beforePublish?: (identity: LocalInstallationIdentity) => Promise<void>,
+): Promise<boolean> {
   const rt = custodyContext().windows;
   const directory = win32.dirname(path);
   const temporaryPath = win32.join(
@@ -1896,12 +1905,15 @@ function ensureWindowsApplicationSecret(path: string): boolean {
   );
   let created = false;
   try {
+    const secret = `${randomBytes(32).toString('base64url')}\n`;
     const handle = rt.openFile(temporaryPath, 'create');
     try {
-      handle.writeUtf8(`${randomBytes(32).toString('base64url')}\n`);
+      handle.writeUtf8(secret);
     } finally {
       handle.close();
     }
+    if (beforePublish)
+      await beforePublish(deriveLocalInstallationIdentity(secret));
     try {
       rt.link(temporaryPath, path);
       created = true;

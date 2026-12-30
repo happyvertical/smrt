@@ -40,8 +40,19 @@ export type SessionAuthMethod =
   | 'magic-link'
   | 'terminal'
   | 'mobile'
+  | 'device-enrollment'
   | 'pin'
   | (string & {});
+
+/**
+ * Auth methods this package issues to non-browser clients (CLI, mobile app,
+ * device enrollment). Hosts passing `refuseCookieSessions: true` to
+ * `createSessionHandler` refuse these sessions (and any layered session whose
+ * parent uses one) when presented as a cookie, while keeping them valid via
+ * `Authorization: Bearer`.
+ */
+export const DEFAULT_BEARER_ONLY_AUTH_METHODS: readonly string[] =
+  Object.freeze(['terminal', 'mobile', 'device-enrollment']);
 
 /**
  * Sign-in methods whose mint counts as a fresh authentication for step-up
@@ -184,6 +195,12 @@ export const SESSION_DATA_KEYS = {
    * `setSessionData` refuses it.
    */
   passkeyCredentialId: 'passkeyCredentialId',
+  /**
+   * When `true`, marks a session as bearer-only so cookie session handlers
+   * configured with `refuseCookieSessions: true` ignore it when presented in a
+   * cookie while leaving `Authorization: Bearer` loading untouched (#6488).
+   */
+  bearerOnly: 'bearerOnly',
 } as const;
 
 /**

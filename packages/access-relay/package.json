@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-access-relay",
-  "version": "0.81.0",
+  "version": "0.81.3",
   "description": "Blind relay between a paired phone and a desktop app: matches the two and forwards bytes it cannot read",
   "type": "module",
   "author": "HappyVertical",
@@ -42,8 +42,8 @@
     "@types/ws": "8.18.1",
     "reflect-metadata": "0.2.2",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

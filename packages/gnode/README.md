@@ -1,30 +1,37 @@
 # @happyvertical/smrt-gnode
 
-Federation library for inter-gnode peer-to-peer discovery and communication.
+Federation library placeholder for inter-gnode peer-to-peer discovery and communication.
 
-**Status: `Internal` (`private: true`, stubs only — not implemented and not published to npm).**
+**Status: `Internal` (`private: true`, unimplemented `0.1.0` stubs — not implemented and not published to npm).**
 
-Use `smrt app:create` in `@happyvertical/smrt-cli` for application scaffolding (`smrt gnode create` is a deprecated alias).
+All runtime exports (`Federation`, `WebFingerProtocol`, `PeerExchangeProtocol`, `version = '0.1.0'`) are unimplemented stubs returning `[]` or `null`, and `smrt gnode` creation commands (`smrt gnode create`, `smrt gnode list-templates`) are deprecated legacy aliases rather than supported federation workflows.
 
-## Installation
+## Recommended Project Bootstrap
 
-```bash
-pnpm add @happyvertical/smrt-gnode
-```
+Builders starting or configuring an smrt application should use the supported CLI workflows in `@happyvertical/smrt-cli` instead of `gnode`:
+
+- **`smrt init`** — initialize smrt configuration (`smrt.config.ts`), runtime wiring, and dependencies in an existing SvelteKit project.
+- **`smrt cookbook apply`** — scaffold an application from a starter cookbook blueprint (`*.cookbook.json`).
+- **`smrt app:create`** — create a project from a standalone template package (`smrt gnode create` is a deprecated alias).
+
+## Prerequisites
+
+- Node.js `>=26.0.0`
+- pnpm `>=11.13.1`
 
 ## Intent
 
-Gnodes are federated local knowledge bases. This package will provide the federation protocols needed for P2P discovery and cross-gnode communication. No smrt models are present -- this is a library-stage package.
+Gnodes were proposed as federated local knowledge bases. This internal workspace package reserves protocol types for future P2P discovery and cross-gnode communication. No smrt models are present — this is a private stub package and is not published to npm.
 
-## Exports
+## Exports (Unimplemented `0.1.0` Stubs)
 
 ### Classes
 
 | Export | Status | Description |
 |--------|--------|------------|
-| `Federation` | Stub | Peer discovery and exchange. `discoverPeers()` and `exchangePeers()` return `[]` |
-| `WebFingerProtocol` | Stub | `.well-known/gnode` discovery. `discover()` returns `null` |
-| `PeerExchangeProtocol` | Stub | `/api/federation/peers` peer list exchange. `exchange()` returns `[]` |
+| `Federation` | Unimplemented stub | Peer discovery and exchange placeholder. `discoverPeers()` and `exchangePeers()` return `[]` |
+| `WebFingerProtocol` | Unimplemented stub | `.well-known/gnode` discovery placeholder. `discover()` returns `null` |
+| `PeerExchangeProtocol` | Unimplemented stub | `/api/federation/peers` peer list exchange placeholder. `exchange()` returns `[]` |
 
 ### Types
 
@@ -36,11 +43,11 @@ Gnodes are federated local knowledge bases. This package will provide the federa
 
 ### Constants
 
-| Export | Description |
-|--------|------------|
-| `version` | Package version string (`'0.1.0'`) |
+| Export | Status | Description |
+|--------|--------|------------|
+| `version` | Stub constant | Hardcoded stub version string (`'0.1.0'`) |
 
-## Planned Architecture
+## Planned Architecture (Not Implemented)
 
 - WebFinger-based peer discovery via `GET /.well-known/gnode`
 - Peer exchange protocol via `GET /api/federation/peers`
@@ -48,4 +55,4 @@ Gnodes are federated local knowledge bases. This package will provide the federa
 
 ## Dependencies
 
-None. Standalone stub package.
+Workspace-only stub package requiring Node.js `>=26.0.0`.

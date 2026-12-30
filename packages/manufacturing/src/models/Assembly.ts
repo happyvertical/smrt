@@ -48,11 +48,12 @@ export interface AssemblyOptions extends ProductOptions {
   partReference?: string;
 }
 
-// `@TenantScoped` and the generation config are registered per concrete
-// class and are not inherited from the STI parent (see `Material`): repeat
-// both so assembly reads are tenant-filtered and the REST/MCP surface
-// matches `Product` (CRUD without delete over REST, read-only over MCP)
-// instead of falling open.
+// `@TenantScoped` is registered per concrete STI subclass and must be
+// repeated from `Product` (see `Material`) so assembly reads stay
+// tenant-filtered. Unset `api`/`mcp`/`cli`/`sensitive` exposure does inherit
+// from `Product` via `inheritSubclassExposure`, and is stated explicitly here
+// as clear surface documentation (CRUD without delete over REST, read-only
+// over MCP).
 @TenantScoped({ mode: 'optional' })
 @smrt({
   api: {

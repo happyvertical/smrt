@@ -96,17 +96,20 @@ export function checkHostProfile(
   getHostKey: () => string,
   verified: ReadonlyMap<string, VerifiedLlamaConfiguration>,
   pack: ModelPackManifest = QWEN4_MODEL_PACK,
+  vision = false,
 ): LlamaHostSettings | LocalInferenceReason {
   if (!llamaRuntimeSupported(platform, arch)) return 'unsupported-platform';
   let measured: VerifiedLlamaConfiguration | undefined;
   try {
-    measured = verified.size ? verified.get(getHostKey()) : undefined;
+    // The measured configurations cover text-only runs.
+    measured =
+      !vision && verified.size ? verified.get(getHostKey()) : undefined;
   } catch {
     // An unreadable hardware model only loses the badge.
   }
   if (measured && measured.memoryBytes !== memoryBytes) measured = undefined;
   // ESTIMATE unless `measured` matched.
-  const weightBytes = loadedWeightBytes(pack.files);
+  const weightBytes = loadedWeightBytes(pack.files, vision);
   const bytesPerToken = pack.requirements.contextBytesPerToken;
   const contextTokens =
     measured?.contextTokens ??
@@ -195,6 +198,7 @@ function hostKey(pack: ModelPackManifest): string {
 export function qualifiedLlamaSettings(
   pack: ModelPackManifest = QWEN4_MODEL_PACK,
   scope: QualificationScope = 'start',
+  vision = false,
 ): LlamaHostSettings | LocalInferenceReason {
   const profile = checkHostProfile(
     process.platform,
@@ -203,6 +207,7 @@ export function qualifiedLlamaSettings(
     () => hostKey(pack),
     VERIFIED_CONFIGURATIONS,
     pack,
+    vision,
   );
   if (typeof profile === 'string' || scope === 'host') return profile;
   return availableMemoryShortfall(profile, readAvailableMemory()) ?? profile;

@@ -17,54 +17,6 @@
   ],
   "accepted": [
     {
-      "ghsa": "GHSA-528h-pc64-c93x",
-      "package": "stream-json",
-      "severity": "moderate",
-      "presentVersions": [
-        "1.9.1"
-      ],
-      "firstPatchedVersion": "3.5.0",
-      "reachability": "prod",
-      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
-      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). The affected pick/ignore/filter/replace filters are not used. Advisory: https://github.com/advisories/GHSA-528h-pc64-c93x",
-      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
-      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
-      "suppressed": false,
-      "recheckBy": "2027-01-21"
-    },
-    {
-      "ghsa": "GHSA-hqr4-qq8f-hg3x",
-      "package": "stream-json",
-      "severity": "moderate",
-      "presentVersions": [
-        "1.9.1"
-      ],
-      "firstPatchedVersion": "3.6.0",
-      "reachability": "prod",
-      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
-      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). The affected JSONC parser and verifier are not used. Advisory: https://github.com/advisories/GHSA-hqr4-qq8f-hg3x",
-      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
-      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
-      "suppressed": false,
-      "recheckBy": "2027-01-21"
-    },
-    {
-      "ghsa": "GHSA-mjw6-4jj6-33hc",
-      "package": "stream-json",
-      "severity": "moderate",
-      "presentVersions": [
-        "1.9.1"
-      ],
-      "firstPatchedVersion": "3.6.0",
-      "reachability": "prod",
-      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
-      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). Its Assembler is affected, so exposure needs a consumer that persists attacker-shaped request data and reloads it; @happyvertical/spider sets up no persisted RequestList. Advisory: https://github.com/advisories/GHSA-mjw6-4jj6-33hc",
-      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
-      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
-      "suppressed": false,
-      "recheckBy": "2027-01-21"
-    },
-    {
       "ghsa": "GHSA-42h4-gpjh-8xhf",
       "package": "domutils",
       "severity": "high",

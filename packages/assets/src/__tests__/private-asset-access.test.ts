@@ -25,8 +25,13 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Asset } from '../asset';
 import { type AssetRuntime, createAssetRuntime } from '../asset-runtime';
+import type { PrivateAssetByteDriver } from '../asset-store';
 import { AssetCollection } from '../assets';
-import { withPrivateAssetAccess } from '../private-asset-access';
+import { parsePrivateAssetLocator } from '../locator';
+import {
+  withPrivateAssetAccess,
+  withPrivateAssetAccessOnDatabase,
+} from '../private-asset-access';
 
 const TENANT_ID = '00000000-0000-4000-8000-000000000101';
 const OTHER_TENANT_ID = '00000000-0000-4000-8000-000000000102';
@@ -157,6 +162,143 @@ describe('private Asset access capability', () => {
         expect(await assets.get(OTHER_PRIVATE_ID)).toBeNull();
       }),
     );
+  });
+
+  it('keeps exact database-scoped authorization isolated from concurrent callers', async () => {
+    await asActor(async () => {
+      const access = {
+        tenantId: TENANT_ID,
+        actorUserId: ACTOR_ID,
+        ownerProfileId: OWNER_ID,
+        assetIds: [PRIVATE_ID],
+      };
+      const scoped = await withPrivateAssetAccessOnDatabase(
+        db,
+        access,
+        async (executor) => {
+          const collection = await AssetCollection.create({ db: executor });
+          const [direct, ordinary] = await Promise.all([
+            collection.get(PRIVATE_ID),
+            assets.get(PRIVATE_ID),
+          ]);
+          expect(direct?.id).toBe(PRIVATE_ID);
+          expect(ordinary).toBeNull();
+          expect(await collection.list({ select: ['id'] })).toEqual([
+            { id: PRIVATE_ID },
+          ]);
+          expect(await collection.count({})).toBe(1);
+          expect(await collection.get(PUBLIC_ID)).toBeNull();
+          expect(await collection.get(OTHER_PRIVATE_ID)).toBeNull();
+          await expect(
+            withPrivateAssetAccessOnDatabase(
+              executor,
+              { ...access, assetIds: [OTHER_PRIVATE_ID] },
+              async () => {},
+            ),
+          ).rejects.toThrow(/cannot widen/i);
+          await withTenant(
+            { tenantId: TENANT_ID, userId: OTHER_ACTOR_ID },
+            () =>
+              expect(collection.get(PRIVATE_ID)).rejects.toThrow(
+                /identity changed/i,
+              ),
+          );
+          return collection;
+        },
+      );
+      await expect(scoped.get(PRIVATE_ID)).rejects.toThrow(
+        /capability is closed/i,
+      );
+      expect(await assets.get(PRIVATE_ID)).toBeNull();
+    });
+  });
+
+  it('retains portable bytes on the current transaction and rejects crossed locators', async () => {
+    await db.query(
+      'CREATE TABLE test_asset_bytes (key TEXT PRIMARY KEY, bytes TEXT NOT NULL)',
+    );
+    const driver: PrivateAssetByteDriver = {
+      async read(executor, key) {
+        const row = await executor.get('test_asset_bytes', { key });
+        return typeof row?.bytes === 'string'
+          ? Uint8Array.from(JSON.parse(row.bytes))
+          : null;
+      },
+      async write(executor, key, data) {
+        await executor.query(
+          'INSERT INTO test_asset_bytes (key, bytes) VALUES (?, ?)',
+          [key, JSON.stringify(Array.from(data))],
+        );
+      },
+      async remove(executor, key) {
+        await executor.query('DELETE FROM test_asset_bytes WHERE key = ?', [
+          key,
+        ]);
+      },
+    };
+    const assetId = crypto.randomUUID();
+    const access = {
+      tenantId: TENANT_ID,
+      actorUserId: ACTOR_ID,
+      ownerProfileId: OWNER_ID,
+      assetIds: [assetId],
+    };
+    const bytes = new Uint8Array([255, 0, 12, 255]).subarray(1, 3);
+    const options = { mimeType: 'application/pdf', typeSlug: 'worksheet' };
+    let key = '';
+    const transaction = db.transaction?.bind(db);
+    if (!transaction) throw new Error('SQLite transaction support is required');
+    await asActor(() =>
+      expect(
+        transaction((tx) =>
+          withPrivateAssetAccessOnDatabase(tx, access, async (executor) => {
+            const runtime = await createAssetRuntime({
+              db: executor,
+              storage: { type: 'private-bytes', driver },
+            });
+            const asset = await runtime.collection.create({
+              ...options,
+              id: assetId,
+              name: 'Private worksheet',
+              tenantId: TENANT_ID,
+              ownerProfileId: OWNER_ID,
+              accessMode: 'private',
+            });
+            key = await runtime.store.planFile(asset, options);
+            expect(parsePrivateAssetLocator(key)).toEqual({
+              tenantId: TENANT_ID,
+              ownerProfileId: OWNER_ID,
+              typeSlug: options.typeSlug,
+              assetId,
+            });
+            asset.sourceUri = key;
+            await expect(
+              runtime.store.preserveFile(asset, bytes, options),
+            ).rejects.toThrow(/persisted plan/i);
+            await asset.save();
+            await runtime.store.preserveFile(asset, bytes, options);
+            await runtime.store.preserveFile(asset, bytes, options);
+            await expect(
+              runtime.store.preserveFile(asset, Uint8Array.of(1), options),
+            ).rejects.toThrow(/integrity conflict/i);
+            expect(await runtime.store.readBytes(asset)).toEqual(bytes);
+            asset.sourceUri = key.replace(OWNER_ID, OTHER_OWNER_ID);
+            await expect(runtime.store.readBytes(asset)).rejects.toThrow(
+              /locator does not match/i,
+            );
+            await expect(asset.save()).rejects.toMatchObject({
+              cause: expect.objectContaining({
+                message: expect.stringMatching(/locator does not match/i),
+              }),
+            });
+            throw new Error('rollback requested');
+          }),
+        ),
+      ).rejects.toThrow(/rollback requested/i),
+    );
+    expect(key).toBeTruthy();
+    expect(await db.get('test_asset_bytes', { key })).toBeNull();
+    expect(await db.get('assets', { id: assetId })).toBeNull();
   });
 
   it('blocks raw collection queries because their SQL cannot carry the capability predicate', async () => {

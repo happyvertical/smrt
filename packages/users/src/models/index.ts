@@ -72,6 +72,7 @@ export { Role } from './Role.js';
 export { RolePermission } from './RolePermission.js';
 // Sessions
 export {
+  DEFAULT_BEARER_ONLY_AUTH_METHODS,
   DEFAULT_SESSION_TTL,
   generateSessionId,
   MAX_SESSION_COOKIE_MAX_AGE,

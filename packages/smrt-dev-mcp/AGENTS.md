@@ -135,10 +135,9 @@ Consumer bundle (#4689): `okf-bundle.ts` defines the `.agents/smrt-knowledge/` c
 
 ## Agent Skills
 
-Bundled skills live under `skills/`, the Agent Plugins fixed discovery
-location. They are plain Markdown procedures
-with YAML frontmatter (`name` and `description`) and harness-neutral body text.
-Skill-aware harnesses can parse the frontmatter; other harnesses can ignore it.
+Bundled skills live under `skills/` (Agent Plugins fixed discovery location) as
+plain Markdown procedures with YAML frontmatter (`name`, `description`) and
+harness-neutral body text.
 
 - `skills/smrt-code-review/SKILL.md` — downstream SMRT code review workflow.
   Agents should fetch it with `get-agent-skill`, then call `build-context` (`task: review`) for
@@ -154,7 +153,7 @@ Trigger evals, the registry and install contract, and the drift rule: [agents/ag
 ## Project runtime prerequisite
 
 The standalone MCP installation includes static tooling and the scanner, not
-SMRT core, SQL drivers, AI, or filesystem providers. All 21 tools remain listed.
+SMRT core, SQL drivers, AI, or filesystem providers. All 22 tools remain listed.
 Code generation, knowledge/context tools, agent skills, and introspection of a
 built manifest work without an installed runtime.
 
@@ -222,7 +221,7 @@ when `dist` is missing or older, so rebuild `dist` after server edits. Guarded b
 
 ## Gotchas
 
-- **Read-only**: never writes files or executes generated code
+- **Read-only by default**: only `harden-smrt-class` opts into `write: true` (new file only); all other 21 tools are read-only and never execute code
 - **Model-agnostic**: review and architecture tools return deterministic
   findings/context and prompt bundles; they do not call model providers
 - **Domain artifacts first**: discovery must prefer `.smrt/smrt-knowledge.json`,
@@ -330,6 +329,6 @@ Run package `test`, `typecheck`, and `build`, then
 `pnpm --filter @happyvertical/smrt-dev-mcp verify:pack`. The packaging gate packs
 MCP/scanner/types, installs only their production dependencies into a fresh
 external npm consumer/cache, rejects a core/SQL/files/AI closure, and exercises
-stdio initialization, all 21 tool declarations, static calls, and missing-runtime
+stdio initialization, all 22 tool declarations, static calls, and missing-runtime
 setup. It requires registry access. Core knowledge compatibility tests cover the
 scanner-owned discovery/graph algorithms through the existing core entrypoints.

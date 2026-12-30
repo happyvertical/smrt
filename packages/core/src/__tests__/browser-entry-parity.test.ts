@@ -47,11 +47,6 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
   },
   {
     reason:
-      'The principal a host resolved for the current REST request (#5195): read from the request execution scope of the server handler; a browser serves no request',
-    names: ['RequestPrincipalScopeError', 'getRequestPrincipal'],
-  },
-  {
-    reason:
       'Request tenancy of server request paths (#5375): the actor rule, the resolver, its decisions and the execution-scope binding every server transport uses; a browser serves no request to resolve',
     names: [
       'RequestTenancyError',
@@ -188,13 +183,12 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
   },
   {
     reason:
-      'Manifest discovery and static-manifest loading read the filesystem at call or module scope (node:fs, node:module, node:url); belongs behind `@happyvertical/smrt-core/manifest`. findManifestEntryByQualifiedName is imported by smrt-fields/smrt-users: tracked by #3618',
+      'Manifest discovery and static-manifest loading read the filesystem at call or module scope (node:fs, node:module, node:url); belongs behind `@happyvertical/smrt-core/manifest`',
     names: [
       'ManifestBuilder',
       'ManifestGenerator',
       'ManifestManager',
       'discoverManifestEntry',
-      'findManifestEntryByQualifiedName',
       'getManifest',
       'loadExternalManifest',
       'loadExternalManifestSync',

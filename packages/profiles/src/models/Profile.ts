@@ -12,7 +12,6 @@ import {
   assertValidOwnedAssetSortOrder,
   resolveOwnedAssetsById,
 } from '@happyvertical/smrt-assets';
-
 import {
   field,
   foreignKey,
@@ -22,6 +21,7 @@ import {
   type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
+import { loadProfileServerAuth } from '@happyvertical/smrt-profiles/server-auth';
 import { resolvePrompt } from '@happyvertical/smrt-prompts';
 import {
   getTenantId,
@@ -788,9 +788,7 @@ export class Profile extends SmrtObject {
    * @returns Array of API keys
    */
   async getApiKeys(): Promise<ApiKey[]> {
-    const { ApiKeyCollection } = await import(
-      '../collections/ApiKeyCollection'
-    );
+    const { ApiKeyCollection } = await loadProfileServerAuth();
     const collection = await ApiKeyCollection.create(this.options);
     return await collection.findByProfile(this.id as string);
   }
@@ -801,9 +799,7 @@ export class Profile extends SmrtObject {
    * @returns Array of active API keys
    */
   async getActiveApiKeys(): Promise<ApiKey[]> {
-    const { ApiKeyCollection } = await import(
-      '../collections/ApiKeyCollection'
-    );
+    const { ApiKeyCollection } = await loadProfileServerAuth();
     const collection = await ApiKeyCollection.create(this.options);
     return await collection.findActiveByProfile(this.id as string);
   }
@@ -819,7 +815,7 @@ export class Profile extends SmrtObject {
     scopes?: string[];
     expiresAt?: Date | null;
   }): Promise<GenerateKeyResult> {
-    const { ApiKey } = await import('./ApiKey');
+    const { ApiKey } = await loadProfileServerAuth();
     return await ApiKey.generate(this, {
       ...options,
       db: this.options?.db,
@@ -867,9 +863,7 @@ export class Profile extends SmrtObject {
    * @returns Array of Nostr identity records
    */
   async getNostrIdentities(): Promise<NostrIdentity[]> {
-    const { NostrIdentityCollection } = await import(
-      '../collections/NostrIdentityCollection'
-    );
+    const { NostrIdentityCollection } = await loadProfileServerAuth();
     const collection = await NostrIdentityCollection.create(this.options);
     return await collection.findByProfile(this.id as string);
   }
@@ -888,9 +882,7 @@ export class Profile extends SmrtObject {
     email: string;
     nip05Username?: string;
   }): Promise<NostrIdentity> {
-    const { NostrIdentityCollection } = await import(
-      '../collections/NostrIdentityCollection'
-    );
+    const { NostrIdentityCollection } = await loadProfileServerAuth();
     const collection = await NostrIdentityCollection.create(this.options);
     return await collection.linkToProfile(this, nostrData);
   }

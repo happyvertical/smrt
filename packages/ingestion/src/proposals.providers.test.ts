@@ -457,6 +457,152 @@ describe('real AI SDK transport against local HTTP fixture (not model quality)',
       ajv.validate(portableResponseSchema(schemas.oneOfBesideAnyOf), 2),
     ).toBe(false);
   });
+  it.each([
+    undefined,
+    false,
+    true,
+  ])('preserves required arguments only on opt-in (%s), without forcing a suggestion', async (mode) => {
+    const abstain = { outcome: 'unknown', suggestions: [], splits: [] };
+    const generator = createSDKProposalGenerator(
+      {
+        async chat(_messages, options) {
+          const schema = options?.responseSchema;
+          if (!schema || typeof schema !== 'object')
+            throw new Error('No response schema');
+          expect(options?.responseFormat).toMatchObject({
+            type: 'json_schema',
+            json_schema: { schema },
+          });
+          const validate = new Ajv({
+            strict: false,
+            validateFormats: false,
+          }).compile(schema);
+          const proposal = (
+            args: Record<string, string>,
+            missingFields: string[],
+          ) => ({
+            outcome: 'needs_review',
+            suggestions: [
+              {
+                handlerId: 'identify-assignment',
+                handlerVersion: '1',
+                args,
+                evidence: [
+                  { evidenceId: 'evidence-1', location: { kind: 'source' } },
+                ],
+                alternatives: [],
+                missingFields,
+                explanation: 'Visible worksheet',
+              },
+            ],
+            splits: [],
+          });
+          expect(validate(abstain)).toBe(true);
+          expect(validate(proposal({}, ['lessonId']))).toBe(mode !== true);
+          expect(validate(proposal({ lessonId: 'lesson-id' }, []))).toBe(true);
+          expect(validate(proposal({ lessonId: 'not-offered' }, []))).toBe(
+            false,
+          );
+          return { content: JSON.stringify(abstain), finishReason: 'stop' };
+        },
+      },
+      identity,
+      {
+        maxTokens: 300,
+        timeoutMs: 1000,
+        ...(mode === undefined ? {} : { requireCompleteArguments: mode }),
+      },
+    );
+    const result = await generator.generate(offeredInput, {
+      signal: new AbortController().signal,
+      maxOutputBytes: 10000,
+    });
+    expect(result.output).toEqual(abstain);
+    expect(offeredInput.offered[0].handler.argsSchema.required).toEqual([
+      'lessonId',
+    ]);
+  });
+
+  it('keeps the complete nested object shape instead of partial union branches in complete mode', () => {
+    const question = {
+      type: 'object',
+      additionalProperties: false,
+      required: ['id', 'result', 'reason'],
+      properties: {
+        id: { type: 'string' },
+        result: { enum: ['graded', 'unknown'] },
+        reason: { enum: ['none', 'missing'] },
+      },
+      oneOf: [
+        {
+          properties: {
+            result: { const: 'graded' },
+            reason: { const: 'none' },
+          },
+        },
+        {
+          properties: {
+            result: { const: 'unknown' },
+            reason: { const: 'missing' },
+          },
+        },
+      ],
+    };
+    const schema = {
+      type: 'object',
+      required: ['questions'],
+      properties: { questions: { type: 'array', items: question } },
+    };
+    const normal = portableResponseSchema(schema);
+    const complete = portableResponseSchema(schema, true);
+    expect(normal.properties.questions.items).toHaveProperty(
+      'anyOf',
+      question.oneOf,
+    );
+    expect(complete.properties.questions.items).toEqual({
+      type: 'object',
+      additionalProperties: false,
+      required: question.required,
+      properties: question.properties,
+    });
+    const ajv = new Ajv({ strict: false });
+    expect(
+      ajv.validate(complete, {
+        questions: [{ result: 'graded', reason: 'none' }],
+      }),
+    ).toBe(false);
+    const full = { questions: [{ id: '1', result: 'graded', reason: 'none' }] };
+    expect(ajv.validate(complete, full)).toBe(true);
+    const inconsistent = {
+      questions: [{ ...full.questions[0], reason: 'missing' }],
+    };
+    expect(ajv.validate(complete, inconsistent)).toBe(true);
+    expect(ajv.validate(schema, inconsistent)).toBe(false);
+  });
+
+  it('drops unions that declare but do not require sibling-required fields', () => {
+    const properties = { id: { type: 'string' }, status: { type: 'string' } };
+    const schema = {
+      type: 'object',
+      properties,
+      required: ['id', 'status'],
+      oneOf: ['yes', 'no'].map((status) => ({
+        properties: { ...properties, status: { const: status } },
+        required: ['status'],
+      })),
+    };
+    expect(portableResponseSchema(schema, true)).not.toHaveProperty('anyOf');
+    expect(portableResponseSchema(schema)).toHaveProperty(
+      'anyOf',
+      schema.oneOf,
+    );
+    for (const branch of schema.oneOf) branch.required.push('id');
+    expect(portableResponseSchema(schema, true)).toHaveProperty(
+      'anyOf',
+      schema.oneOf,
+    );
+  });
+
   it('orders the fields before a bounded explanation, equal to the validator bound (#4331)', () => {
     const schema = proposalResponseSchema(offeredInput) as {
       properties: Record<string, unknown>;

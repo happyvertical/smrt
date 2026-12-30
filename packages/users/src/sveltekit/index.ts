@@ -58,7 +58,11 @@ import {
   resolveOidcProviderConfig,
 } from '../services/OidcLoginService.js';
 import { withSessionPermissionContext } from '../services/SessionPermissionContext.js';
-import { SessionService } from '../services/SessionService.js';
+import {
+  isBearerOnlySession,
+  type SessionCookieInspection,
+  SessionService,
+} from '../services/SessionService.js';
 import {
   type ApproveCliAuthRequestInput,
   TerminalAuthError,
@@ -99,6 +103,7 @@ export type {
   OidcProfileResolver,
   OidcProfileResolverContext,
 } from '../collections/UserCollection.js';
+export { DEFAULT_BEARER_ONLY_AUTH_METHODS } from '../models/Session.js';
 export {
   MobileAuthError,
   type MobileAuthErrorCode,
@@ -114,15 +119,29 @@ export {
   validateMobileRedirectUri,
 } from '../services/MobileAuthService.js';
 export {
+  isBearerOnlySession,
+  type SessionCookieInspection,
+  type SessionCookieParentInspection,
+} from '../services/SessionService.js';
+export {
   createDeviceCredentialHandlers,
   type DeviceCredentialHandlers,
 } from './device-credential-handlers.js';
 export {
+  applyMobileCorsHeaders,
   type CreateMobileAuthHandlersOptions,
+  type CreateMobileCorsHandleOptions,
   createMobileAuthHandlers,
+  createMobileCorsHandle,
+  createMobileCorsPreflightHandler,
+  DEFAULT_MOBILE_ALLOWED_ORIGINS,
+  isAllowedMobileOrigin,
   type MobileAuthHandlers,
+  type MobileCorsOptions,
+  type MobilePasswordSignInOptions,
   type MobileRequestEvent,
   type MobileRequestHandler,
+  normalizeMobileAllowedOrigins,
   resolveMobileUploadDedupKey,
 } from './mobile-handlers.js';
 export {
@@ -189,6 +208,42 @@ export interface SessionHandlerOptions extends SmrtClassOptions {
   enterTenantContext?: boolean;
   /** Whether to enforce Postgres RLS via request-scoped transactions */
   postgresRls?: boolean;
+  /**
+   * Refuse bearer-only sessions when presented as a cookie (#6488):
+   * - `true`: uses {@link isBearerOnlySession} (refuses `terminal`, `mobile`,
+   *   `device-enrollment`, `data.bearerOnly === true`, and layered sessions
+   *   whose parent matches).
+   * - predicate: called with the stored session row (and parent row for a
+   *   layered session) without recording activity; returning `true` or
+   *   throwing ignores the cookie for this request.
+   *
+   * Refused cookies load as signed out while leaving both the stored session
+   * row and the browser cookie untouched. `Authorization: Bearer` loading is
+   * unaffected.
+   */
+  refuseCookieSessions?:
+    | boolean
+    | ((session: SessionCookieInspection) => boolean);
+}
+
+/** Apply the browser cookie policy before using a token to load a session. */
+export async function shouldRefuseSessionCookie(
+  service: Pick<SessionService, 'inspectSessionByToken'>,
+  token: string,
+  policy: SessionHandlerOptions['refuseCookieSessions'],
+): Promise<boolean> {
+  if (!policy) return false;
+  const inspection = await service.inspectSessionByToken(token);
+  if (!inspection) return false;
+  if (policy === true) return isBearerOnlySession(inspection);
+  try {
+    return policy(inspection) === true;
+  } catch (error) {
+    logger.error('refuseCookieSessions predicate threw; refusing cookie', {
+      error,
+    });
+    return true;
+  }
 }
 
 /**
@@ -444,12 +499,28 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
     let resolveStarted = false;
     try {
       const service = await getSessionService();
+      let effectiveSessionToken = sessionToken;
+      if (
+        effectiveSessionToken &&
+        options.refuseCookieSessions &&
+        (await shouldRefuseSessionCookie(
+          service,
+          effectiveSessionToken,
+          options.refuseCookieSessions,
+        ))
+      ) {
+        if (!options.postgresRls) {
+          resolveStarted = true;
+          return resolve(event);
+        }
+        effectiveSessionToken = undefined;
+      }
       return await withSessionPermissionContext(
         {
           ...options,
           enterTenantContext: options.enterTenantContext,
           postgresRls: options.postgresRls,
-          sessionToken,
+          sessionToken: effectiveSessionToken,
           sessionService: service,
         },
         async (context) => {
@@ -468,13 +539,13 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
           const { expiresAt, idleSeconds, parent } = context.session ?? {};
           if (
             options.renewOnUse === true &&
-            sessionToken &&
+            effectiveSessionToken &&
             context.sessionId &&
             expiresAt &&
             !parent &&
             cookieDue(context.sessionId, idleSeconds)
           ) {
-            event.cookies.set(cookieName, sessionToken, {
+            event.cookies.set(cookieName, effectiveSessionToken, {
               path: options.cookiePath ?? '/',
               domain: options.cookieDomain,
               httpOnly: true,
@@ -496,7 +567,10 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
             .catch(() => false);
           return live
             ? response
-            : withoutSetCookie(response, `${cookieName}=${sessionToken};`);
+            : withoutSetCookie(
+                response,
+                `${cookieName}=${effectiveSessionToken};`,
+              );
         },
       );
     } catch (error) {

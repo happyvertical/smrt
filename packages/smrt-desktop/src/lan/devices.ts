@@ -19,6 +19,7 @@ import {
 export const LAN_DEVICES_FILENAME = 'lan-devices.json';
 /** Prefix of every phone credential (aids secret scanning). */
 export const LAN_DEVICE_CREDENTIAL_PREFIX = 'smrt_phone_';
+const BUNDLED_DEVICE_CREDENTIAL_PREFIX = 'smrt_bundled_phone_';
 /** Most phones paired at once. */
 export const MAX_LAN_DEVICES = 100;
 
@@ -27,6 +28,7 @@ const MAX_FILE_BYTES = 256 * 1024;
 /** "Last seen" reaches the disk at most this often per phone. */
 const LAST_SEEN_WRITE_INTERVAL_MS = 5 * 60_000;
 const CREDENTIAL = /^smrt_phone_[A-Za-z0-9_-]{43}$/;
+const BUNDLED_CREDENTIAL = /^smrt_bundled_phone_[A-Za-z0-9_-]{43}$/;
 const DEVICE_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -205,8 +207,9 @@ export class LanDeviceRegistry {
   }
 
   /** The phone holding this credential, or undefined if none or revoked. */
-  authenticate(credential: string): PairedDevice | undefined {
-    if (!CREDENTIAL.test(credential)) return undefined;
+  authenticate(credential: string, bundled = false): PairedDevice | undefined {
+    if (!(bundled ? BUNDLED_CREDENTIAL : CREDENTIAL).test(credential))
+      return undefined;
     const presented = hash(credential);
     for (const device of this.#devices.values()) {
       if (device.credentialHash === presented) return publicDevice(device);
@@ -239,8 +242,12 @@ export class LanDeviceRegistry {
   async add(
     name: unknown,
     pairedBy: PairedBy | null = null,
+    bundled = false,
   ): Promise<{ device: PairedDevice; credential: string }> {
-    const credential = `${LAN_DEVICE_CREDENTIAL_PREFIX}${randomBytes(32).toString('base64url')}`;
+    const prefix = bundled
+      ? BUNDLED_DEVICE_CREDENTIAL_PREFIX
+      : LAN_DEVICE_CREDENTIAL_PREFIX;
+    const credential = `${prefix}${randomBytes(32).toString('base64url')}`;
     const device: StoredDevice = {
       id: randomUUID(),
       name: deviceName(name),

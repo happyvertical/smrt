@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  linkSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -20,8 +21,10 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -1037,5 +1040,66 @@ export class Lantern extends SmrtObject {
     await expectOwnershipRefusal(generateDirect(), [file]);
 
     expect(readFileSync(file, 'utf-8')).toBe(APPLICATION_HANDLER);
+  });
+});
+
+describe('regeneration beside another process (#6645)', () => {
+  const past = new Date('2001-01-01T00:00:00Z');
+  const routes = () => [
+    api('lanterns', '+server.ts'),
+    api('kites', '+server.ts'),
+    api('_events', '+server.ts'),
+    knowledgeRoute(),
+  ];
+
+  it('an identical regeneration leaves every generated file in place', async () => {
+    await generate();
+    const files = [
+      ...routes(),
+      join(projectRoot, 'src/lib/server/smrt-register.ts'),
+      join(projectRoot, '.gitignore'),
+    ];
+    for (const file of files) utimesSync(file, past, past);
+
+    await generate();
+
+    for (const file of files) {
+      expect(statSync(file).mtime, file).toEqual(past);
+    }
+  });
+
+  it('a changed route is replaced, never rewritten in place', async () => {
+    await generate();
+    const file = api('lanterns', '+server.ts');
+    const current = readFileSync(file, 'utf-8');
+    const stale = `${current}// stale\n`;
+    writeFileSync(file, stale);
+    // A second name for the old file: an in-place write would change it.
+    const probe = join(outsideRoot, 'probe.ts');
+    linkSync(file, probe);
+
+    await generate(manifest(lantern(), kite()), baseOptions(), {
+      beforeCleanup: () => {
+        expect(existsSync(file)).toBe(true);
+      },
+    });
+
+    expect(readFileSync(file, 'utf-8')).toBe(current);
+    expect(readFileSync(probe, 'utf-8')).toBe(stale);
+    expect(readdirSync(api('lanterns'))).not.toContainEqual(
+      expect.stringContaining('.tmp'),
+    );
+  });
+
+  it('still removes a removed model and keeps a hand-written handler', async () => {
+    await generate();
+    const handWritten = api('custom', '+server.ts');
+    writeFile(handWritten, APPLICATION_HANDLER);
+
+    await generate(manifest(lantern()));
+
+    expect(existsSync(api('kites', '+server.ts'))).toBe(false);
+    expect(isGeneratedText(api('lanterns', '+server.ts'))).toBe(true);
+    expect(readFileSync(handWritten, 'utf-8')).toBe(APPLICATION_HANDLER);
   });
 });

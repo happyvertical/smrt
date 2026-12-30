@@ -62,9 +62,10 @@ import {
   withPrincipalPermissionContext,
   withSessionPermissionContext,
 } from '@happyvertical/smrt-users';
-import type {
-  SessionHandlerOptions,
-  SessionLocals,
+import {
+  type SessionHandlerOptions,
+  type SessionLocals,
+  shouldRefuseSessionCookie,
 } from '@happyvertical/smrt-users/sveltekit';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
@@ -91,6 +92,7 @@ import {
   type LocalOwnerBootstrapInvitation,
   type LocalOwnerSignInResult,
   type LocalOwnerTenantOptions,
+  type LocalPasswordPolicyOptions,
   resolveLocalRuntimePaths,
   type SignInLocalOwnerInput,
   validateApplicationId,
@@ -331,7 +333,12 @@ export interface SmrtSvelteKitRuntimeOptions {
    */
   readonly passwordPolicy?: PasswordPolicyOptions;
   /**
-   * Custody for the local secrets master key ({@link
+   * Opt in to the local installation's password key. Applies only to the
+   * local profile, which accepts either this or an operator passwordPolicy.
+   */
+  readonly localPasswordPolicy?: LocalPasswordPolicyOptions;
+  /**
+   * Custody for the local password key and secrets master key ({@link
    * SmrtSvelteKitRuntime.secretMasterKey}). An injected store always wins.
    * Else the OS-keychain-wrapped store when the desktop wrapper started the
    * process (`SMRT_DESKTOP_KEYCHAIN=1`), else an owner-only file store beside
@@ -657,6 +664,12 @@ export interface SmrtSvelteKitRuntime {
    * when the environment variable is unset, so the variable wins.
    */
   secretMasterKey(): Promise<string | null>;
+  /**
+   * Server-only policy for smrt-users password handlers and service. Do not
+   * spread, return from a route, or serialize it. Returns null when no policy
+   * is configured. Deployed profiles use the operator-supplied policy only.
+   */
+  getPasswordPolicy(): Promise<PasswordPolicyOptions | null>;
   /**
    * Where the desktop wrapper sends the owner: `/setup?token=<one-time token>`
    * while the local owner is unclaimed, `/` otherwise (claimed, deployed, or no
@@ -987,6 +1000,7 @@ export function composeSmrtSvelteKitRuntime(
       sessionTtlSeconds: options.sessionTtlSeconds,
       ownerTenant: options.ownerTenant,
       passwordPolicy: options.passwordPolicy,
+      localPasswordPolicy: options.localPasswordPolicy,
       vaultKeyStore: options.vaultKeyStore,
       createSchema: options.createSchema ?? true,
       prepareDatabase: options.prepareDatabase,
@@ -1026,6 +1040,14 @@ export function composeSmrtSvelteKitRuntime(
     if ((await resolvedRuntime()).profile !== 'local') return null;
     const local = await localRuntime();
     return local.secretMasterKey ? local.secretMasterKey() : null;
+  };
+
+  const getPasswordPolicy = async (): Promise<PasswordPolicyOptions | null> => {
+    if ((await resolvedRuntime()).profile !== 'local') {
+      return options.passwordPolicy ?? null;
+    }
+    const local = await localRuntime();
+    return local.getPasswordPolicy?.() ?? null;
   };
 
   const ownerSetupLocation = async (): Promise<string> => {
@@ -1736,13 +1758,23 @@ export function composeSmrtSvelteKitRuntime(
       !skipped && !scopedSession && !options.session?.cookieName
         ? event.cookies.get('sid')
         : undefined;
-    const sessionToken = scopedSession ?? legacySession;
-    if (!sessionToken && !rls) return resolve(event);
+    const cookieToken = scopedSession ?? legacySession;
+    if (!cookieToken && !rls) return resolve(event);
 
     let resolveEntered = false;
     let downstream: { error: unknown } | undefined;
     try {
       const service = await sessionService();
+      const sessionToken =
+        cookieToken &&
+        options.session?.refuseCookieSessions &&
+        (await shouldRefuseSessionCookie(
+          service,
+          cookieToken,
+          options.session.refuseCookieSessions,
+        ))
+          ? undefined
+          : cookieToken;
       // Guests (#5196) apply only when there is NO valid session. A session
       // the tenant check rejected belongs to a signed-in caller and keeps
       // today's behaviour (no guest fallback); a skipped path never loads a
@@ -1925,6 +1957,7 @@ export function composeSmrtSvelteKitRuntime(
     localRuntime,
     hasApplicationPermission,
     secretMasterKey,
+    getPasswordPolicy,
     ownerSetupLocation,
     signInLocalOwner,
     vaultWriterStatus,

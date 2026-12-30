@@ -18,8 +18,10 @@ tenant-aware relationships, AI operations, and reusable domain packages.
 It is designed for systems where the difficult part is keeping data,
 permissions, tools, background work, user interfaces, and automation aligned as
 the domain grows—not merely implementing one endpoint or agent prompt. The
-repository contains 61 top-level platform packages published primarily under
-`@happyvertical/smrt-*`, plus a private playground test-host workspace.
+repository contains 99 workspace packages under `packages/*` (92 published to
+npm primarily under `@happyvertical/*` and 7 private gate, stub, or native
+packages), plus 2 internal host workspaces (`packages/smrt-playground/host` and
+`packages/smrt-workbench/host`).
 
 [Start here for smrt app work](agents/start-app.md) for new apps, UI rebuilds,
 the CLI-bundled SvelteKit starter, and Cookbook composition.
@@ -72,7 +74,8 @@ ObjectRegistry.registerPackageManifest(
 @smrt({ api: true, cli: true, mcp: true })
 export class Product extends SmrtObject {
   name: string = '';
-  price: number = 0.0; // decimal schema field
+  priceMinor: number = 0; // integer minor units (cents) for money
+  taxRate: number = 0.0; // decimal schema field for rates
   quantity: number = 0; // integer schema field
 }
 
@@ -85,12 +88,14 @@ const database = {
   url: process.env.DATABASE_URL ?? 'products.db',
 };
 const products = await ProductCollection.create({ db: database, persistence: database });
+// `create()` persists the new record immediately; call `await product.save()` after later edits.
 const product = await products.create({
   name: 'Field Recorder',
-  price: 299.99,
+  priceMinor: 29999,
+  taxRate: 0.0825,
   quantity: 4,
 });
-await product.save();
+void product;
 ```
 <!-- quickstart:end -->
 
@@ -106,8 +111,10 @@ export default defineConfig({
 });
 ```
 
-Configure the CLI database in `smrt.config.ts` (the `db:*` commands read
-`packages.cli.database`; they do not read `DATABASE_*` directly):
+Configure the CLI database in `smrt.config.ts` (`DATABASE_URL` and optional
+`DATABASE_TYPE` are also read automatically by the CLI database environment
+loader whenever `packages.cli.database` is omitted; an explicit
+`packages.cli.database` setting takes precedence):
 
 ```typescript
 import { defineConfig } from '@happyvertical/smrt-config';
@@ -296,6 +303,7 @@ Status legend:
 | [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Kotlin Multiplatform offline, sync, auth, and platform seams. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
 | [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
+| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
 | [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |

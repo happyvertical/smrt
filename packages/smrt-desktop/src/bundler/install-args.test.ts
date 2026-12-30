@@ -731,6 +731,26 @@ describe('post-install checks', () => {
     ).toEqual(['flag', 'gyp-only', 'needs-build', 'pre']);
   });
 
+  it('allows the audited Sentry CLI postinstall for the published JS entrypoint', () => {
+    const sentryCli = {
+      name: '@sentry/cli',
+      version: '2.58.6',
+      scripts: { postinstall: 'node ./scripts/install.js' },
+    };
+    expect(findBuildStepPackages([sentryCli])).toEqual([]);
+    for (const pkg of [
+      { ...sentryCli, version: '2.59.0' },
+      { ...sentryCli, scripts: { postinstall: 'node generate-runtime.js' } },
+      { ...sentryCli, scripts: { ...sentryCli.scripts, preinstall: 'build' } },
+      { ...sentryCli, scripts: { ...sentryCli.scripts, install: 'build' } },
+      { ...sentryCli, gypfile: true },
+      { ...sentryCli, hasBindingGyp: true },
+      { ...sentryCli, name: '@sentry/cli-extra' },
+    ]) {
+      expect(findBuildStepPackages([pkg])).toEqual([pkg.name]);
+    }
+  });
+
   it('allows the closed list of harmless postinstall packages', () => {
     expect(
       findBuildStepPackages([

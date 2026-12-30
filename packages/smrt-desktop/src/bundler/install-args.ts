@@ -603,6 +603,7 @@ export const HARMLESS_INSTALL_SCRIPT_PACKAGES: readonly string[] =
 
 export interface InstalledPackageFacts {
   readonly name: string;
+  readonly version?: string;
   readonly scripts?: Readonly<Record<string, unknown>>;
   /** `package.json` `gypfile: true`. */
   readonly gypfile?: boolean;
@@ -612,16 +613,34 @@ export interface InstalledPackageFacts {
   readonly hasPrebuiltNode?: boolean;
 }
 
-const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall'] as const;
+export const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall'] as const;
+
+export function requiresInstallStep(
+  pkg: InstalledPackageFacts,
+  harmless: ReadonlySet<string>,
+): boolean {
+  if (harmless.has(pkg.name) || pkg.hasPrebuiltNode) return false;
+  if (pkg.gypfile || pkg.hasBindingGyp) return true;
+  const hooks = INSTALL_HOOKS.filter(
+    (hook) => typeof pkg.scripts?.[hook] === 'string',
+  );
+  // The published JS entrypoint is usable as-is. This particular hook only
+  // provisions the standalone executable used by build-time tooling.
+  if (
+    pkg.name === '@sentry/cli' &&
+    pkg.version === '2.58.6' &&
+    hooks.length === 1 &&
+    pkg.scripts?.postinstall === 'node ./scripts/install.js'
+  ) {
+    return false;
+  }
+  return hooks.length > 0;
+}
 
 /**
- * Names of installed packages that would have needed an install step to work:
- * they declare `preinstall`/`install`/`postinstall` or build via node-gyp (a
- * `gypfile`, or a root `binding.gyp`, which npm builds without any script), are
- * not in the harmless list, and ship no prebuilt `.node` for the target. The
- * orchestrator sets `hasPrebuiltNode` from the pruned copy, so an addon for
- * another platform does not count. Scripts were not run (`--ignore-scripts`),
- * so these cannot be bundled.
+ * Names of installed packages that need an install step. The orchestrator
+ * checks for prebuilt addons in the pruned copy, so an addon for another
+ * platform does not count. Lifecycle scripts never run.
  */
 export function findBuildStepPackages(
   packages: readonly InstalledPackageFacts[],
@@ -630,13 +649,7 @@ export function findBuildStepPackages(
   const allowed = new Set(harmless);
   const names = new Set<string>();
   for (const pkg of packages) {
-    if (allowed.has(pkg.name) || pkg.hasPrebuiltNode) continue;
-    const hasHook =
-      pkg.scripts !== undefined &&
-      INSTALL_HOOKS.some((hook) => typeof pkg.scripts?.[hook] === 'string');
-    if (hasHook || pkg.gypfile === true || pkg.hasBindingGyp === true) {
-      names.add(pkg.name);
-    }
+    if (requiresInstallStep(pkg, allowed)) names.add(pkg.name);
   }
   return [...names].sort();
 }

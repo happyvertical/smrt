@@ -48,17 +48,18 @@ overrides:
   '@happyvertical/signatures': ^0.126.5
   '@happyvertical/speech': ^0.126.5
   '@happyvertical/spreadsheets': ^0.126.5
-  '@happyvertical/spider': ^1.1.13
+  '@happyvertical/spider': ^1.1.15
   '@happyvertical/spider>happy-dom@>=17.0.0 <=21.0.3': 21.0.4
   '@happyvertical/sql': ^0.126.5
   '@happyvertical/utils': ^0.126.5
   '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.5
-  minimatch@>=7.4.0 <11.0.8: 11.0.13
+  minimatch@>=7.4.0 <11.0.25: 11.0.28
   undici@>=7.18.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.2: 8.12.2
   nodemailer@<10.1.4: 10.1.7
-  tar@>=7.0.0 <7.5.21: 8.0.4
-  tar@>=7.5.22 <8.0.0: 8.0.4
+  tar@>=7.0.0 <7.5.21: 8.2.3
+  tar@>=7.5.22 <8.0.0: 8.2.3
+  tar@>=8.0.0 <8.1.9: 8.2.3
   protobufjs@<7.6.6: 7.6.6
   picomatch@>=2.0.0 <2.3.2: 2.3.2
   picomatch@>=4.0.0 <4.0.5: 4.0.5
@@ -109,7 +110,7 @@ overrides:
   fflate@>=0.7.0 <0.7.5: 0.7.5
   gaxios@>=7.0.0 <7.1.5: 7.1.5
   domutils@>=4.0.0 <4.1.0: 4.1.0
-  axios@>=1.7.6 <1.21.0: 1.21.1
+  axios@>=1.0.0 <1.22.0: 1.22.0
   es-toolkit@>=1.26.0 <1.53.1: 1.53.2
 
 patchedDependencies:
@@ -224,8 +225,8 @@ importers:
         specifier: 8.1.7
         version: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
       vitest:
-        specifier: 4.1.11
-        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12(vitest@4.1.12))(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
 
   packages/ads:
     dependencies:
@@ -1310,8 +1311,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       tar:
-        specifier: ^8.0.4
-        version: 8.0.4
+        specifier: ^8.2.3
+        version: 8.2.3
       tinyglobby:
         specifier: 0.2.17
         version: 0.2.17
@@ -1569,8 +1570,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/spider':
-        specifier: ^1.1.13
-        version: 1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
+        specifier: ^1.1.15
+        version: 1.1.15(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
       '@happyvertical/sql':
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
@@ -1675,8 +1676,8 @@ importers:
         specifier: 4.2.0
         version: 4.2.0
       minimatch:
-        specifier: 11.0.13
-        version: 11.0.13
+        specifier: 11.0.28
+        version: 11.0.28
       oxc-transform:
         specifier: 0.150.0
         version: 0.150.0
@@ -1762,6 +1763,9 @@ importers:
       '@happyvertical/sql':
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -4016,6 +4020,46 @@ importers:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
 
+  packages/smrt-capacitor-app:
+    dependencies:
+      '@capacitor/core':
+        specifier: '>=8.0.0'
+        version: 8.6.2
+      '@happyvertical/smrt-assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
+      '@happyvertical/smrt-mobile-contract':
+        specifier: workspace:*
+        version: link:../smrt-mobile-contract
+      '@happyvertical/smrt-web':
+        specifier: workspace:*
+        version: link:../smrt-web
+      '@happyvertical/sql':
+        specifier: ^0.126.5
+        version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      openpgp:
+        specifier: 6.3.2
+        version: 6.3.2(@openpgp/web-stream-tools@0.3.1(@types/node@24.13.2)(typescript@6.0.3))
+    devDependencies:
+      '@types/node':
+        specifier: 24.13.2
+        version: 24.13.2
+      '@vitest/coverage-v8':
+        specifier: 4.1.12
+        version: 4.1.12(vitest@4.1.12)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.1.7
+        version: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
+      vitest:
+        specifier: 4.1.12
+        version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/smrt-capacitor-session:
     dependencies:
       '@capacitor/core':
@@ -5222,6 +5266,9 @@ importers:
       '@happyvertical/sql':
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
@@ -5573,8 +5620,8 @@ packages:
   '@apify/pseudo_url@2.0.82':
     resolution: {integrity: sha512-xvxh66eNGzwY3OrWGOJevUdiFsNOTzRzRC/jVbiFA5755aUZkS1U+j9c/a3TAVRZDG6/XGVtPOUMXylKICqweQ==}
 
-  '@apify/timeout@0.3.5':
-    resolution: {integrity: sha512-3nuQXwxh2sKxBo5tgDoZWuZHiSpqrKg1+sJHjFSk8blhyX6I2FZzpfW7UaCELeYLZiSjWUPh2rXNrc3zLmJGJg==}
+  '@apify/timeout@0.4.14':
+    resolution: {integrity: sha512-Wn3Y49JfbwwlNSzOlQ9PIux3DeMKHhkQSEppaoPGxoZFq1YZQWx+Td9BCWNXyYmM2K+WUa1iHQtNPgqewbNYGw==}
 
   '@apify/utilities@2.32.2':
     resolution: {integrity: sha512-2K2FBE7Ov8AdzAyEC9CR2ZeA7tSA8Dc6OUO42l9kIWgY2J2pO9rDTndyFwOQ+dWMUJKEyhk1/GKF+Ick/VFoMg==}
@@ -6056,24 +6103,12 @@ packages:
     resolution: {integrity: sha512-aalGyl7dbB5PArRebDIX43ZvBlXrYm9uWzGJ26t+4SzJVPsOuvfILGGbw5X4yX7i50YEmJ8zvbiWnqH/AAnZqg==}
     engines: {node: '>=22'}
 
-  '@crawlee/basic@3.17.0':
-    resolution: {integrity: sha512-0DVwt4BLBgiR8X5I2lopvUqxJjaHxCpnFawIKcHts0PxFp+ApTZ02LN+31wgnRSOa45JnjfMJLTvHLsWj4XhyQ==}
+  '@crawlee/basic@3.18.4':
+    resolution: {integrity: sha512-yD7xRhnS7O3135EtWXuTqYqL4O0WV9GCaEIEeT40lW2s+hAT7Ew7dsMjqvOTBDnlQg/ZLqqFkSOtw11axIJAXw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/browser-pool@3.17.0':
-    resolution: {integrity: sha512-LG5TFkv+PdLSw0TcosqJ9KEKOvBWha+7JP4Tu+Hk1M/QBdRdF2AVlCDIOUV3rO0F0UYOBhLQDWfAZjBW9Bc21w==}
-    engines: {node: '>=16.0.0'}
-    peerDependencies:
-      playwright: '*'
-      puppeteer: '*'
-    peerDependenciesMeta:
-      playwright:
-        optional: true
-      puppeteer:
-        optional: true
-
-  '@crawlee/browser@3.17.0':
-    resolution: {integrity: sha512-FtmPvxD6TpVN3vOzW8+QMpqNXnTjjUD4eysFR2OmJYmLnhBf4kv8yhAzjIFHxFbWG3sP6G27ntIGUihcRRDPHw==}
+  '@crawlee/browser-pool@3.18.4':
+    resolution: {integrity: sha512-mAaPcq6FAQo4QZVUEs62MzWq00NkcOFO0/Z/L9IDoYS3G+oWF9MEHI00HUxuKa57C1/hswFcmWvQQ6iloh3IpA==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       playwright: '*'
@@ -6084,37 +6119,49 @@ packages:
       puppeteer:
         optional: true
 
-  '@crawlee/cheerio@3.17.0':
-    resolution: {integrity: sha512-7GdOv44B5MrDBGQoab2KaRlnoODvzQ656RkG6PDqK/X97t9fRVS3qS9uc+76jtctMFW5jPAsGsREfDcP8hXumw==}
+  '@crawlee/browser@3.18.4':
+    resolution: {integrity: sha512-gjuNZM2O/JmBe62L1yOacY7NsGjF1I5j/ziuyTjLPtUyBnD91xFjvQBEvTToeNc1+sEtnNQqxkp2DAPpZw2Gnw==}
+    engines: {node: '>=16.0.0'}
+    peerDependencies:
+      playwright: '*'
+      puppeteer: '*'
+    peerDependenciesMeta:
+      playwright:
+        optional: true
+      puppeteer:
+        optional: true
+
+  '@crawlee/cheerio@3.18.4':
+    resolution: {integrity: sha512-nBiOBOKx1TjxqOmwPsU6t967xaPdyW6UpW++ZxFuWKLTFJ1ikqSXU/izzNbfrx2rXoPPb269NMFCN3tq69p1Nw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/cli@3.17.0':
-    resolution: {integrity: sha512-uOFYpFxLy0SyonNEPqVPU6FzJSl2s0FqoW+/3NsjliI/GpGpz61pfQbhBiM3E+oxXAo1S5Oamil2tmifXc7UiA==}
+  '@crawlee/cli@3.18.4':
+    resolution: {integrity: sha512-hiic5L2D9w586wcMYuAZ5zNKSFcdeF6PwLzZFnKhGBkOuo35EBqHMNjn0JdTFYBgCyAHYt7YxVXQy8iE4u1bsQ==}
     engines: {node: '>=16.0.0'}
     hasBin: true
 
-  '@crawlee/core@3.17.0':
-    resolution: {integrity: sha512-LPsD5+zzLF+0QFGCcZcUKMULJAkjnL7YVWhCp58zYupbmLjVHW9YJoECEF9awf5lbvPwoxoChxzEIl/lRNU0TQ==}
+  '@crawlee/core@3.18.4':
+    resolution: {integrity: sha512-9InVJof/bDJRXlGZy0fTK7HGdhY3m2UMZyQXrlAEE/o1IIeQx8HrTVKYRaJqFWahOqHyImdfkLRJ4U53OrLfzw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/http@3.17.0':
-    resolution: {integrity: sha512-DJARnv7pHUxkzKkQyM05UVaYa10IoVifWmPNp9X/WS4acCEEQ3aMq0cZeYEGH0XR0nVu7wZut5nBfRVfprVbYA==}
+  '@crawlee/http@3.18.4':
+    resolution: {integrity: sha512-cWmZqbFN+5tbTbOpufMTH60vVCHY6v6sbNVRKfaAd8P5Zgb9fZZg1NMUBffGm5YJg2Sa2Lishq2/vY/weCbEuw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/jsdom@3.17.0':
-    resolution: {integrity: sha512-aRvJ/JScHZ/53tt+3BhHPZQkTdBvaNg8fPkQIPP7C9jkkxUedFD1o1hW/8a3Y6k1b+f9qaNYy1AYFVubAS7p+w==}
+  '@crawlee/jsdom@3.18.4':
+    resolution: {integrity: sha512-ggHHMGzFffIkN67hZu+NV+7zj4aM0WTGk1cxkDQm9t9wRbtAXF4Tpxk142DAijH3yLu4ADc6Gkhltx224wAU6Q==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/linkedom@3.17.0':
-    resolution: {integrity: sha512-1GYbWDTGU42I4IsfSToBXkBank2cWXJ8NG+G3xySIFlX4/l5ogWzsRYkNvSJb+vJDJ72cfuhSsWalWSrpHIvLg==}
+  '@crawlee/linkedom@3.18.4':
+    resolution: {integrity: sha512-LMPl+9EIRLtVMlJEwsyipXJbyqc4gJ1/Ais16nCsXPm36+FCBsZAqaM3cyYS9yb2EgGStvL7oycGNjgFhXAmPw==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/memory-storage@3.17.0':
-    resolution: {integrity: sha512-3dT2eY9oqfl7LTO+aqQYCKmLGRDK8j9J64h/eVQwXVSqRyGBhTraZxE4ABKF0kQrMJd1/N7u9dRcAacESIEqBg==}
+  '@crawlee/memory-storage@3.18.4':
+    resolution: {integrity: sha512-Gyl5am9AmEpfjJgaXxo1KhWEQUmhWaXvXH7ktGwWcfeU5ozXm22ZgG7GwT8H5oyfoPBONTf7vh42+ltH6i5cqg==}
     engines: {node: '>= 16'}
 
-  '@crawlee/playwright@3.17.0':
-    resolution: {integrity: sha512-uN+rmUDhanQJ/iP2bmy8BzPqO0reISMMv0P5WojM0YtSh3R0aVIKV/5qe+CkbqauZwQc9NOSzR50S20qsM+nuw==}
+  '@crawlee/playwright@3.18.4':
+    resolution: {integrity: sha512-rX9rz2UYr/CshHrjR2X8rz1mBi449plfGtNh1WgekVYuLzvPjYFCxelU2d9QYiIWYx0c8R5Iz8XMpo6cRna5EA==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       idcac-playwright: ^0.2.0
@@ -6125,8 +6172,8 @@ packages:
       playwright:
         optional: true
 
-  '@crawlee/puppeteer@3.17.0':
-    resolution: {integrity: sha512-FC+rzmyWICv2oF5d1NgLsu2m28+zLpz/AGcvV1pO9a6i1wFHDlDUOzcumM4niHWH+TeWhp12nwxDHtTHWjDrmA==}
+  '@crawlee/puppeteer@3.18.4':
+    resolution: {integrity: sha512-hhJfpCUaSplx+Ol2FCx2awUv8xXqz3tokjrkrTj9zuQino8dJ9JBheKUycuL9F7BGboaN3/vP7iK3gvW09X3GQ==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       idcac-playwright: ^0.2.0
@@ -6137,16 +6184,16 @@ packages:
       puppeteer:
         optional: true
 
-  '@crawlee/templates@3.17.0':
-    resolution: {integrity: sha512-QHeTwaIyebFjWF06QiUcMBK4i3siU4SHlv50uch+8t9lnGzNUY2+PDaIbWRLVh8VlYcuMKYb3XLJNezNvzcYhg==}
+  '@crawlee/templates@3.18.4':
+    resolution: {integrity: sha512-m/UydwwXo614K6nFFKcSNWw0myCyguxZ40tpFs6g/WjpSb16x9ep7LGDtVp8n7nvfNK4+0wqd04TWmZqeP8xfg==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/types@3.17.0':
-    resolution: {integrity: sha512-y67RHnM+b8eoaTRoouB0jbqpwpUE+4ZTxeEgvnLx+ABkdtkLNYlXQOx3FybEWzFVp6MnmBtmsez2tQjRCmIopQ==}
+  '@crawlee/types@3.18.4':
+    resolution: {integrity: sha512-soha2lCfsEKrVIiVWNfwQ6zhOXnllXHQIsyporVXEqZ3GI2f1g4439jQumGsQEWf3BhjC4MtsogeSW2hTXPMDg==}
     engines: {node: '>=16.0.0'}
 
-  '@crawlee/utils@3.17.0':
-    resolution: {integrity: sha512-pKpBzI6knmkgbcHACpIGNDhsQvuFPavVJ+43ehEw3EqV13ThKR0sP/vBTjdDicTrAbRl3fhi6CaokOTymOZwGw==}
+  '@crawlee/utils@3.18.4':
+    resolution: {integrity: sha512-48+3FKuil23rcQYMzk6rRiCJ7zF+CVgZR2GMUxfgcpmw3+cqVjCgYXWagPPpknqiqfj7TVCSnWIdsX4M77Ifng==}
     engines: {node: '>=16.0.0'}
 
   '@csstools/color-helpers@5.1.0':
@@ -6770,8 +6817,8 @@ packages:
       '@huggingface/transformers':
         optional: true
 
-  '@happyvertical/spider@1.1.13':
-    resolution: {integrity: sha512-mu3HpvszT3K/4eusiZHxCI5oYCVqofE59f6rGIc4WBuyqFiqHQcGAfVsgeVSXbAD5pHPVhuRUB5abrOVO8nAaQ==}
+  '@happyvertical/spider@1.1.15':
+    resolution: {integrity: sha512-+jA7+5z6nM/ykGPtxXwDCY8zY6pwm1vQsPYjHxvRungyDnC9vUgtmU5jUpPE6R3wm/X+crPREvMuNjqy6GHnTg==}
     engines: {node: '>=24', pnpm: '>=11.13.0'}
     peerDependencies:
       cloakbrowser: ^0.4.10
@@ -6999,8 +7046,8 @@ packages:
     resolution: {integrity: sha512-t2IEY+unGHOzAaVM5Xx6DEWKeXlDDcNPeDyUpsRc6CUhBfU3VQOEl+Vssh7VNp1dR8MdUJBWhuObjXCsVpjN5g==}
     engines: {node: '>=18'}
 
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+  '@isaacs/nonrecursive-glob-match@1.1.14':
+    resolution: {integrity: sha512-eqjzNmPw1AyLqUOgS+CPLPCYk05vmZ1yXZeUg+Mv0Fg2YTCtPWVT87/Mf9Ybmhdvp4MSpUQofsme45w6pj+p9Q==}
 
   '@jitl/quickjs-ffi-types@0.31.0':
     resolution: {integrity: sha512-1yrgvXlmXH2oNj3eFTrkwacGJbmM0crwipA3ohCrjv52gBeDaD7PsTvFYinlAnqU8iPME3LGP437yk05a2oejw==}
@@ -8964,22 +9011,8 @@ packages:
       '@vitest/browser':
         optional: true
 
-  '@vitest/expect@4.1.11':
-    resolution: {integrity: sha512-VX2x5vNJXET47KAFzwERI+KRMtTTCSWTfSMKsW7JsUsXV4psq++e3DvZpuTDOpHcxytiDs6p2nhVb2tVDiiUYw==}
-
   '@vitest/expect@4.1.12':
     resolution: {integrity: sha512-vFlTt+YEu9WBpNjdGayNmlMVzrWPi1+sv853/7t2FU7hpO5gAFBKHzQmkCq5Xjpr+evegF2994LQT3hF3mRlqQ==}
-
-  '@vitest/mocker@4.1.11':
-    resolution: {integrity: sha512-2XJVD55d1o5AZous5CCGKS74g/riOj9odEt2bQpCVZeblHyHdnMeFl4jl0XjU21stf4mbjUkew2eXQZt65g5CQ==}
-    peerDependencies:
-      msw: ^2.4.9
-      vite: 8.1.7
-    peerDependenciesMeta:
-      msw:
-        optional: true
-      vite:
-        optional: true
 
   '@vitest/mocker@4.1.12':
     resolution: {integrity: sha512-fKShNpKZzupWZuY0z7egydvL0sqW4INEZBEExMBMAa6izlENEVHwoXgdaTCaBZ5fwlr4xf2o1wXC83n9RpO+NA==}
@@ -8992,32 +9025,17 @@ packages:
       vite:
         optional: true
 
-  '@vitest/pretty-format@4.1.11':
-    resolution: {integrity: sha512-yiZzPbGTS9Sr/JpFl8zHrcIkAofNbFV6k21vIgQN/cY/oxZeXhJv5sc/MBJ5jFKWmWs+oJHw0UXLZjmf931+Vw==}
-
   '@vitest/pretty-format@4.1.12':
     resolution: {integrity: sha512-XW9O8+Mxx4VpCtkYdMJLZQQwsVryP9wk7cPKDxtXFfwSak6yRh5+2fep/Y0XF/ElBvJHq8bcYdi6aeuai0opZA==}
-
-  '@vitest/runner@4.1.11':
-    resolution: {integrity: sha512-LztvUgdwMNJMIkj3hQnnxiC2Xy1zNxq928W/xhjCLaNCzqTZOudjwbQf6v9IntZGPw132i2Lq2rgTRZHD3JHNw==}
 
   '@vitest/runner@4.1.12':
     resolution: {integrity: sha512-NKlVKCr5QnCe8jijdMnmkpHHU+WTqiLFR6G0pHji9uRjXK9xJl1k1nTw6F3pOOj2PDcsDt2GKQMI7wIsaT491w==}
 
-  '@vitest/snapshot@4.1.11':
-    resolution: {integrity: sha512-pN7ikn1ON7h8ee4gIAp4AzyK+zBtJPzVbqOgu5LCEh4VaJVbPQcgYQYJIMGQPXVeJJq1fnfazis7a5pFNPahog==}
-
   '@vitest/snapshot@4.1.12':
     resolution: {integrity: sha512-ko1y1Qgb/slzQ9mr+b89Cuqud8WG1TKtsPD8r7ZUBdvVOGt85Af2HwCqHujrhwJq95hs/9RM7fcAPg57o1vlzw==}
 
-  '@vitest/spy@4.1.11':
-    resolution: {integrity: sha512-apNa/prQy2qCeywhnixOHPRCgGNhvg7T4Dapfl1GahLp/R+uhBm5cPyFoNVyqsNd2h1nJxL6BqqdIjiABL60YA==}
-
   '@vitest/spy@4.1.12':
     resolution: {integrity: sha512-RGq9x4JNGNTZHEJxvN0oSiJjeSCExm0n2gZKKJZHY9cX5AVA6M7VJILBT3ZJ/tJ/0J9uWT7fETV9/btoi//vSg==}
-
-  '@vitest/utils@4.1.11':
-    resolution: {integrity: sha512-zTCVGpyFsGWBhllOyKlTw/vnr6D9qxsfSDyfbyZmTyjHw5N/VuvzHpHoQjm2ZJzn4RJgx5w4r7V0er69CmLgPQ==}
 
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
@@ -9176,8 +9194,8 @@ packages:
     resolution: {integrity: sha512-UzGt8zg7Ny8djbYMhxl2zuEevVa7r2gJjYY5Lwr1xM7+XU2nd6CkIWFTVcCIbAP63vSz71NaVyyuSk9lHKcy0A==}
     engines: {node: '>=4'}
 
-  axios@1.21.1:
-    resolution: {integrity: sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==}
+  axios@1.22.0:
+    resolution: {integrity: sha512-lVasoE0YvI6ep7jo1dAsukB7lV6VO7uqQZv03ylIc4g7Y2Vamnl0Fim+EBPgp24gUPgqbDXRAMvynAW4KK119g==}
 
   axobject-query@4.1.0:
     resolution: {integrity: sha512-qIj0G9wZbMGNLjLmg1PT6v2mE9AH2zlnADJD/2tC6E00hgmhUOfEB6greHPAfLRSufHqROIUTkw6E+M3lH0PTQ==}
@@ -9233,8 +9251,8 @@ packages:
   bowser@2.14.1:
     resolution: {integrity: sha512-tzPjzCxygAKWFOJP011oxFHs57HzIhOEracIgAePE4pqB3LikALKnSzUyU4MGs9/iCEUuHlAJTjTc5M+u7YEGg==}
 
-  brace-expansion@5.0.12:
-    resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   browserslist@4.28.7:
@@ -9494,8 +9512,8 @@ packages:
       typescript:
         optional: true
 
-  crawlee@3.17.0:
-    resolution: {integrity: sha512-PRekRgz6WSgcxx8wcT1NAwV4fRfBXuPxDD0MZNCbcHNKORL7m7m6yvi1UNPblbIFkWP3NyngW4J96gKlkb97Wg==}
+  crawlee@3.18.4:
+    resolution: {integrity: sha512-3kj9NpL24GjayBVZfmh87xArhQMpS48nbKXr3raUJPoNmvCgIt3KO9t3RPxv5EDjjx22WKQSrdrfsvN8j3iEiA==}
     engines: {node: '>=16.0.0'}
     hasBin: true
     peerDependencies:
@@ -10848,8 +10866,8 @@ packages:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
 
-  minimatch@11.0.13:
-    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
+  minimatch@11.0.28:
+    resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
 
   minimist@1.2.8:
@@ -11042,6 +11060,15 @@ packages:
   openpgp@6.3.0:
     resolution: {integrity: sha512-pLzCU8IgyKXPSO11eeharQkQ4GzOKNWhXq79pQarIRZEMt1/ssyr+MIuWBv1mNoenJLg04gvPx+fi4gcKZ4bag==}
     engines: {node: '>= 18.0.0'}
+
+  openpgp@6.3.2:
+    resolution: {integrity: sha512-wcZTzHz41LV8Y48zH/JlD1JT8YdNmpWOuMAjQ/podvvCwsjBEU37K3znJh4UQcj3hksE5z9TzvhbUbwzsGvlLQ==}
+    engines: {node: '>= 18.0.0', typescript: '>= 5.0.0'}
+    peerDependencies:
+      '@openpgp/web-stream-tools': ~0.3.0
+    peerDependenciesMeta:
+      '@openpgp/web-stream-tools':
+        optional: true
 
   opts@2.0.2:
     resolution: {integrity: sha512-k41FwbcLnlgnFh69f4qdUfvDQ+5vaSDnVPFI/y5XuhKRq97EnVVneO9F1ESVCdiVu4fCS2L8usX3mU331hB7pg==}
@@ -11333,10 +11360,6 @@ packages:
     resolution: {integrity: sha512-LtXu0miohJYrHWJxv8wA6EoGreRcX1hxKb7qlE1pMFH+BXE7bqMvpyhzR/JvR6M5SzYKzyHFpvfmYJrZeMtwAg==}
     engines: {node: '>=14'}
 
-  proxy-from-env@2.1.0:
-    resolution: {integrity: sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA==}
-    engines: {node: '>=10'}
-
   publint@0.3.25:
     resolution: {integrity: sha512-WMMbn/d7JqRlfXQL/JUI4n5skC8cJ5WVr8/wT5mmiYWkUdENkZr1I5rgs2+dQPVRgoJd+JRYtB46MTsuDylw9g==}
     engines: {node: '>=18'}
@@ -11495,7 +11518,7 @@ packages:
     resolution: {integrity: sha512-pOLi+Gdll3JekwuFjXO3fTq+L9lzMQGcSq7M5gIjExcl3Gu1hd4XXuf5o3+LuSBsaULQH7DiNbsqPd1chVpQGQ==}
     engines: {node: '>=10.7.0'}
     peerDependencies:
-      axios: 1.21.1
+      axios: 1.22.0
 
   retry@0.12.0:
     resolution: {integrity: sha512-9LkiTwjUh6rT555DtE9rTX+BKByPfrMzEAtnlEtdEwr3Nkffwiihqe2bWADg+OQRjt9gl6ICdmB/ZFDCGAtSow==}
@@ -11717,14 +11740,14 @@ packages:
   std-env@4.1.0:
     resolution: {integrity: sha512-Rq7ybcX2RuC55r9oaPVEW7/xu3tj8u4GeBYHBWCychFtzMIr86A7e3PPEBPT37sHStKX3+TiX/Fr/ACmJLVlLQ==}
 
-  stream-chain@2.2.5:
-    resolution: {integrity: sha512-1TJmBx6aSWqZ4tx7aTpBDXK0/e2hhcNSTV8+CbFJtDjbb+I1mZ8lHit0Grw9GRT+6JbIrrDd8esncgBi8aBXGA==}
+  stream-chain@4.4.3:
+    resolution: {integrity: sha512-bVeANBrBws1IZ+sTJssaQFaUaXjxVAj36gK8rS9eqxR2ibf4+BXcbQ/MuRIjSOXyZlcJXRUharTpNKoF9/JmZA==}
 
   stream-combiner@0.0.4:
     resolution: {integrity: sha512-rT00SPnTVyRsaSz5zgSPma/aHSOic5U1prhYdRy5HS2kTZviFpmDgzilbtsJsxiroqACmayynDN/9VzIbX5DOw==}
 
-  stream-json@1.9.1:
-    resolution: {integrity: sha512-uWkjJ+2Nt/LO9Z/JyKZbMusL8Dkh97uUBTv3AJQ74y07lVahLY4eEFsPsE97pxYBwr8nnjMAIch5eqI0gPShyw==}
+  stream-json@3.7.0:
+    resolution: {integrity: sha512-rCSBdcBP/bPk6T8QFcxAj1MSzAuc5i49cYW6IE7sYObNEPccBJIUiL6fU9c9BWt40aJK0siVynLX7lWaW8alXw==}
 
   strict-uri-encode@2.0.0:
     resolution: {integrity: sha512-QwiXZgpRcKkhTj2Scnn++4PKtWsH0kpzZ62L2R6c/LUVYv7hVnZqcg2+sMuT6R7Jusu1vviK/MFsu6kNJfWlEQ==}
@@ -11820,8 +11843,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.0.4:
-    resolution: {integrity: sha512-efl2GHJOnqAV5jVrxbM8T3KrLyCAdcwtqF7tJOEJAe1S8rUJSkGrPu6nSZLJP6/KE7U2hDpMcktnKLx3iPwcZQ==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   tesseract.js-core@7.0.0:
@@ -12157,47 +12180,6 @@ packages:
       vite:
         optional: true
 
-  vitest@4.1.11:
-    resolution: {integrity: sha512-fhACrNXUidIbGSBr5FlbuBkO7VWC1ZyLl0DO4CU2DrQoAPxX84Ysxs+HeGQpii5lZWV1Q4gBZTTu49mF+A6Edw==}
-    engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
-    hasBin: true
-    peerDependencies:
-      '@edge-runtime/vm': '*'
-      '@opentelemetry/api': ^1.9.0
-      '@types/node': 24.13.2
-      '@vitest/browser-playwright': 4.1.11
-      '@vitest/browser-preview': 4.1.11
-      '@vitest/browser-webdriverio': 4.1.11
-      '@vitest/coverage-istanbul': 4.1.11
-      '@vitest/coverage-v8': 4.1.11
-      '@vitest/ui': 4.1.11
-      happy-dom: '*'
-      jsdom: '*'
-      vite: 8.1.7
-    peerDependenciesMeta:
-      '@edge-runtime/vm':
-        optional: true
-      '@opentelemetry/api':
-        optional: true
-      '@types/node':
-        optional: true
-      '@vitest/browser-playwright':
-        optional: true
-      '@vitest/browser-preview':
-        optional: true
-      '@vitest/browser-webdriverio':
-        optional: true
-      '@vitest/coverage-istanbul':
-        optional: true
-      '@vitest/coverage-v8':
-        optional: true
-      '@vitest/ui':
-        optional: true
-      happy-dom:
-        optional: true
-      jsdom:
-        optional: true
-
   vitest@4.1.12:
     resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
     engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
@@ -12455,7 +12437,7 @@ snapshots:
     dependencies:
       '@apify/log': 2.5.41
 
-  '@apify/timeout@0.3.5': {}
+  '@apify/timeout@0.4.14': {}
 
   '@apify/utilities@2.32.2':
     dependencies:
@@ -13368,14 +13350,15 @@ snapshots:
 
   '@conventional-changelog/template@1.4.0': {}
 
-  '@crawlee/basic@3.17.0(supports-color@10.2.2)':
+  '@crawlee/basic@3.18.4(supports-color@10.2.2)':
     dependencies:
+      '@apify/datastructures': 2.0.6
       '@apify/log': 2.5.41
-      '@apify/timeout': 0.3.5
+      '@apify/timeout': 0.4.14
       '@apify/utilities': 2.32.2
-      '@crawlee/core': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/core': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       csv-stringify: 6.7.0
       fs-extra: 11.3.5
       got-scraping: 4.2.1
@@ -13386,12 +13369,12 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/browser-pool@3.17.0(playwright@1.61.1)(supports-color@10.2.2)':
+  '@crawlee/browser-pool@3.18.4(playwright@1.61.1)(supports-color@10.2.2)':
     dependencies:
       '@apify/log': 2.5.41
-      '@apify/timeout': 0.3.5
-      '@crawlee/core': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
+      '@apify/timeout': 0.4.14
+      '@crawlee/core': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
       fingerprint-generator: 2.1.82
       fingerprint-injector: 2.1.82(playwright@1.61.1)
       lodash.merge: 4.6.2
@@ -13407,13 +13390,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/browser@3.17.0(playwright@1.61.1)(supports-color@10.2.2)':
+  '@crawlee/browser@3.18.4(playwright@1.61.1)(supports-color@10.2.2)':
     dependencies:
-      '@apify/timeout': 0.3.5
-      '@crawlee/basic': 3.17.0(supports-color@10.2.2)
-      '@crawlee/browser-pool': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@apify/timeout': 0.4.14
+      '@crawlee/basic': 3.18.4(supports-color@10.2.2)
+      '@crawlee/browser-pool': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       ow: 0.28.2
       tslib: 2.8.1
       type-fest: 4.41.0
@@ -13422,20 +13405,20 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/cheerio@3.17.0(supports-color@10.2.2)':
+  '@crawlee/cheerio@3.18.4(supports-color@10.2.2)':
     dependencies:
-      '@crawlee/http': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/http': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       cheerio: 1.0.0-rc.12
       htmlparser2: 9.1.0
       tslib: 2.8.1
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/cli@3.17.0(@types/node@24.13.2)':
+  '@crawlee/cli@3.18.4(@types/node@24.13.2)':
     dependencies:
-      '@crawlee/templates': 3.17.0(@types/node@24.13.2)
+      '@crawlee/templates': 3.18.4(@types/node@24.13.2)
       ansi-colors: 4.1.3
       fs-extra: 11.3.5
       inquirer: 8.2.7(@types/node@24.13.2)
@@ -13445,26 +13428,27 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@crawlee/core@3.17.0(supports-color@10.2.2)':
+  '@crawlee/core@3.18.4(supports-color@10.2.2)':
     dependencies:
       '@apify/consts': 2.53.3
       '@apify/datastructures': 2.0.6
       '@apify/log': 2.5.41
       '@apify/pseudo_url': 2.0.82
-      '@apify/timeout': 0.3.5
+      '@apify/timeout': 0.4.14
       '@apify/utilities': 2.32.2
-      '@crawlee/memory-storage': 3.17.0
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/memory-storage': 3.18.4
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       '@sapphire/async-queue': 1.5.5
+      '@standard-schema/spec': 1.1.0
       '@vladfrangu/async_event_emitter': 2.4.7
       csv-stringify: 6.7.0
       fs-extra: 11.3.5
       got-scraping: 4.2.1
       json5: 2.2.3
-      minimatch: 11.0.13
+      minimatch: 11.0.28
       ow: 0.28.2
-      stream-json: 1.9.1
+      stream-json: 3.7.0
       tldts: 7.4.2
       tough-cookie: 6.0.2
       tslib: 2.8.1
@@ -13472,13 +13456,14 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/http@3.17.0(supports-color@10.2.2)':
+  '@crawlee/http@3.18.4(supports-color@10.2.2)':
     dependencies:
-      '@apify/timeout': 0.3.5
+      '@apify/timeout': 0.4.14
       '@apify/utilities': 2.32.2
-      '@crawlee/basic': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/basic': 3.18.4(supports-color@10.2.2)
+      '@crawlee/core': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       '@types/content-type': 1.1.9
       cheerio: 1.0.0-rc.12
       content-type: 1.0.5
@@ -13491,13 +13476,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@crawlee/jsdom@3.17.0(supports-color@10.2.2)':
+  '@crawlee/jsdom@3.18.4(supports-color@10.2.2)':
     dependencies:
-      '@apify/timeout': 0.3.5
+      '@apify/timeout': 0.4.14
       '@apify/utilities': 2.32.2
-      '@crawlee/http': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/http': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       '@types/jsdom': 21.1.7
       cheerio: 1.0.0-rc.12
       jsdom: 26.1.0(supports-color@10.2.2)
@@ -13509,12 +13494,14 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@crawlee/linkedom@3.17.0(supports-color@10.2.2)':
+  '@crawlee/linkedom@3.18.4(supports-color@10.2.2)':
     dependencies:
-      '@apify/timeout': 0.3.5
+      '@apify/timeout': 0.4.14
       '@apify/utilities': 2.32.2
-      '@crawlee/http': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
+      '@crawlee/http': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
+      cheerio: 1.0.0-rc.12
       linkedom: 0.18.12
       ow: 0.28.2
       tslib: 2.8.1
@@ -13522,10 +13509,10 @@ snapshots:
       - canvas
       - supports-color
 
-  '@crawlee/memory-storage@3.17.0':
+  '@crawlee/memory-storage@3.18.4':
     dependencies:
       '@apify/log': 2.5.41
-      '@crawlee/types': 3.17.0
+      '@crawlee/types': 3.18.4
       '@sapphire/async-queue': 1.5.5
       '@sapphire/shapeshift': 3.9.7
       content-type: 1.0.5
@@ -13536,16 +13523,16 @@ snapshots:
       proper-lockfile: 4.1.2
       tslib: 2.8.1
 
-  '@crawlee/playwright@3.17.0(playwright@1.61.1)(supports-color@10.2.2)':
+  '@crawlee/playwright@3.18.4(playwright@1.61.1)(supports-color@10.2.2)':
     dependencies:
       '@apify/datastructures': 2.0.6
       '@apify/log': 2.5.41
-      '@apify/timeout': 0.3.5
-      '@crawlee/browser': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/browser-pool': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/core': 3.17.0(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@apify/timeout': 0.4.14
+      '@crawlee/browser': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/browser-pool': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/core': 3.18.4(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       cheerio: 1.0.0-rc.12
       jquery: 3.7.1
       lodash.isequal: 4.5.0
@@ -13554,20 +13541,21 @@ snapshots:
       ow: 0.28.2
       string-comparison: 1.3.0
       tslib: 2.8.1
+      type-fest: 4.41.0
     optionalDependencies:
       playwright: 1.61.1
     transitivePeerDependencies:
       - puppeteer
       - supports-color
 
-  '@crawlee/puppeteer@3.17.0(playwright@1.61.1)(supports-color@10.2.2)':
+  '@crawlee/puppeteer@3.18.4(playwright@1.61.1)(supports-color@10.2.2)':
     dependencies:
       '@apify/datastructures': 2.0.6
       '@apify/log': 2.5.41
-      '@crawlee/browser': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/browser-pool': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/types': 3.17.0
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/browser': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/browser-pool': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/types': 3.18.4
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       cheerio: 1.0.0-rc.12
       devtools-protocol: 0.0.1704951
       jquery: 3.7.1
@@ -13577,7 +13565,7 @@ snapshots:
       - playwright
       - supports-color
 
-  '@crawlee/templates@3.17.0(@types/node@24.13.2)':
+  '@crawlee/templates@3.18.4(@types/node@24.13.2)':
     dependencies:
       ansi-colors: 4.1.3
       inquirer: 9.3.8(@types/node@24.13.2)
@@ -13587,15 +13575,15 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
 
-  '@crawlee/types@3.17.0':
+  '@crawlee/types@3.18.4':
     dependencies:
       tslib: 2.8.1
 
-  '@crawlee/utils@3.17.0(supports-color@10.2.2)':
+  '@crawlee/utils@3.18.4(supports-color@10.2.2)':
     dependencies:
       '@apify/log': 2.5.41
       '@apify/ps-tree': 1.2.0
-      '@crawlee/types': 3.17.0
+      '@crawlee/types': 3.18.4
       '@types/sax': 1.2.7
       cheerio: 1.0.0-rc.12
       file-type: 21.3.4(supports-color@10.2.2)
@@ -13603,6 +13591,7 @@ snapshots:
       ow: 0.28.2
       robots-parser: 3.0.1
       sax: 1.6.0
+      tldts: 7.4.2
       tslib: 2.8.1
       whatwg-mimetype: 4.0.0
     transitivePeerDependencies:
@@ -13925,9 +13914,9 @@ snapshots:
     dependencies:
       '@googlemaps/url-signature': 1.0.40
       agentkeepalive: 4.6.0
-      axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       query-string: 7.1.3(patch_hash=fe47b885269a14c517ab79b9f7e5d0b46666cf13e5a80856685262c20aa00da5)
-      retry-axios: 2.6.0(axios@1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
+      retry-axios: 2.6.0(axios@1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))
     transitivePeerDependencies:
       - debug
       - supports-color
@@ -13998,7 +13987,7 @@ snapshots:
       '@happyvertical/files': 0.126.5(supports-color@10.2.2)
       '@happyvertical/ocr': 0.62.1(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/pdf': 0.67.2(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
-      '@happyvertical/spider': 1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
+      '@happyvertical/spider': 1.1.15(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
       '@happyvertical/utils': 0.126.5
     optionalDependencies:
       '@kreuzberg/node': 4.10.2
@@ -14204,13 +14193,13 @@ snapshots:
     optionalDependencies:
       '@huggingface/transformers': 4.3.0(@types/node@24.13.2)
 
-  '@happyvertical/spider@1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)':
+  '@happyvertical/spider@1.1.15(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)':
     dependencies:
       '@happyvertical/cache': 0.126.5(@opentelemetry/api@1.9.1)
       '@happyvertical/utils': 0.126.5
-      cheerio: 1.2.0
-      crawlee: 3.17.0(@types/node@24.13.2)(playwright@1.61.1)(supports-color@10.2.2)
+      crawlee: 3.18.4(@types/node@24.13.2)(playwright@1.61.1)(supports-color@10.2.2)
       happy-dom: 21.0.4
+      parse5: 8.1.1
       playwright: 1.61.1
       undici: 8.12.2
     transitivePeerDependencies:
@@ -14393,7 +14382,7 @@ snapshots:
 
   '@inquirer/figures@1.0.15': {}
 
-  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+  '@isaacs/nonrecursive-glob-match@1.1.14': {}
 
   '@jitl/quickjs-ffi-types@0.31.0': {}
 
@@ -15581,7 +15570,7 @@ snapshots:
       '@slack/types': 2.21.1
       '@types/node': 24.13.2
       '@types/retry': 0.12.0
-      axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       eventemitter3: 5.0.4
       form-data: 4.0.6
       is-electron: 2.2.2
@@ -16173,15 +16162,6 @@ snapshots:
       tinyrainbow: 3.1.0
       vitest: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
 
-  '@vitest/expect@4.1.11':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@types/chai': 5.2.3
-      '@vitest/spy': 4.1.11
-      '@vitest/utils': 4.1.11
-      chai: 6.2.2
-      tinyrainbow: 3.1.0
-
   '@vitest/expect@4.1.12':
     dependencies:
       '@standard-schema/spec': 1.1.0
@@ -16190,14 +16170,6 @@ snapshots:
       '@vitest/utils': 4.1.12
       chai: 6.2.2
       tinyrainbow: 3.1.0
-
-  '@vitest/mocker@4.1.11(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))':
-    dependencies:
-      '@vitest/spy': 4.1.11
-      estree-walker: 3.0.3
-      magic-string: 0.30.21
-    optionalDependencies:
-      vite: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
 
   '@vitest/mocker@4.1.12(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))':
     dependencies:
@@ -16215,29 +16187,13 @@ snapshots:
     optionalDependencies:
       vite: 8.3.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
 
-  '@vitest/pretty-format@4.1.11':
-    dependencies:
-      tinyrainbow: 3.1.0
-
   '@vitest/pretty-format@4.1.12':
     dependencies:
       tinyrainbow: 3.1.0
 
-  '@vitest/runner@4.1.11':
-    dependencies:
-      '@vitest/utils': 4.1.11
-      pathe: 2.0.3
-
   '@vitest/runner@4.1.12':
     dependencies:
       '@vitest/utils': 4.1.12
-      pathe: 2.0.3
-
-  '@vitest/snapshot@4.1.11':
-    dependencies:
-      '@vitest/pretty-format': 4.1.11
-      '@vitest/utils': 4.1.11
-      magic-string: 0.30.21
       pathe: 2.0.3
 
   '@vitest/snapshot@4.1.12':
@@ -16247,15 +16203,7 @@ snapshots:
       magic-string: 0.30.21
       pathe: 2.0.3
 
-  '@vitest/spy@4.1.11': {}
-
   '@vitest/spy@4.1.12': {}
-
-  '@vitest/utils@4.1.11':
-    dependencies:
-      '@vitest/pretty-format': 4.1.11
-      convert-source-map: 2.0.0
-      tinyrainbow: 3.1.0
 
   '@vitest/utils@4.1.12':
     dependencies:
@@ -16395,12 +16343,11 @@ snapshots:
 
   axe-core@4.13.0: {}
 
-  axios@1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
+  axios@1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       follow-redirects: 1.16.2(debug@4.4.3(supports-color@10.2.2))
       form-data: 4.0.6
       https-proxy-agent: 5.0.1(supports-color@10.2.2)
-      proxy-from-env: 2.1.0
     transitivePeerDependencies:
       - debug
       - supports-color
@@ -16455,7 +16402,7 @@ snapshots:
 
   bowser@2.14.1: {}
 
-  brace-expansion@5.0.12:
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -16709,20 +16656,21 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  crawlee@3.17.0(@types/node@24.13.2)(playwright@1.61.1)(supports-color@10.2.2):
+  crawlee@3.18.4(@types/node@24.13.2)(playwright@1.61.1)(supports-color@10.2.2):
     dependencies:
-      '@crawlee/basic': 3.17.0(supports-color@10.2.2)
-      '@crawlee/browser': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/browser-pool': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/cheerio': 3.17.0(supports-color@10.2.2)
-      '@crawlee/cli': 3.17.0(@types/node@24.13.2)
-      '@crawlee/core': 3.17.0(supports-color@10.2.2)
-      '@crawlee/http': 3.17.0(supports-color@10.2.2)
-      '@crawlee/jsdom': 3.17.0(supports-color@10.2.2)
-      '@crawlee/linkedom': 3.17.0(supports-color@10.2.2)
-      '@crawlee/playwright': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/puppeteer': 3.17.0(playwright@1.61.1)(supports-color@10.2.2)
-      '@crawlee/utils': 3.17.0(supports-color@10.2.2)
+      '@crawlee/basic': 3.18.4(supports-color@10.2.2)
+      '@crawlee/browser': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/browser-pool': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/cheerio': 3.18.4(supports-color@10.2.2)
+      '@crawlee/cli': 3.18.4(@types/node@24.13.2)
+      '@crawlee/core': 3.18.4(supports-color@10.2.2)
+      '@crawlee/http': 3.18.4(supports-color@10.2.2)
+      '@crawlee/jsdom': 3.18.4(supports-color@10.2.2)
+      '@crawlee/linkedom': 3.18.4(supports-color@10.2.2)
+      '@crawlee/memory-storage': 3.18.4
+      '@crawlee/playwright': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/puppeteer': 3.18.4(playwright@1.61.1)(supports-color@10.2.2)
+      '@crawlee/utils': 3.18.4(supports-color@10.2.2)
       import-local: 3.2.0
       tslib: 2.8.1
     optionalDependencies:
@@ -17697,7 +17645,7 @@ snapshots:
   intuit-oauth@4.2.5(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       atob: 2.1.2
-      axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       csrf: 3.1.0
       jsonwebtoken: 9.0.3
       query-string: 6.14.1(patch_hash=bfcb0bfa7a0ee3d431bd41af72e4e1114a358f87ddb1ac3398bbe20f2f62afac)
@@ -18247,10 +18195,10 @@ snapshots:
 
   min-indent@1.0.1: {}
 
-  minimatch@11.0.13:
+  minimatch@11.0.28:
     dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.0.12
+      '@isaacs/nonrecursive-glob-match': 1.1.14
+      brace-expansion: 5.1.6
 
   minimist@1.2.8: {}
 
@@ -18412,6 +18360,10 @@ snapshots:
   opencollective-postinstall@2.0.3: {}
 
   openpgp@6.3.0: {}
+
+  openpgp@6.3.2(@openpgp/web-stream-tools@0.3.1(@types/node@24.13.2)(typescript@6.0.3)):
+    optionalDependencies:
+      '@openpgp/web-stream-tools': 0.3.1(@types/node@24.13.2)(typescript@6.0.3)
 
   opts@2.0.2: {}
 
@@ -18777,8 +18729,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  proxy-from-env@2.1.0: {}
-
   publint@0.3.25:
     dependencies:
       '@publint/pack': 0.1.7
@@ -18938,9 +18888,9 @@ snapshots:
       onetime: 5.1.2
       signal-exit: 3.0.7
 
-  retry-axios@2.6.0(axios@1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)):
+  retry-axios@2.6.0(axios@1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)):
     dependencies:
-      axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+      axios: 1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
 
   retry@0.12.0: {}
 
@@ -19234,15 +19184,15 @@ snapshots:
 
   std-env@4.1.0: {}
 
-  stream-chain@2.2.5: {}
+  stream-chain@4.4.3: {}
 
   stream-combiner@0.0.4:
     dependencies:
       duplexer: 0.1.2
 
-  stream-json@1.9.1:
+  stream-json@3.7.0:
     dependencies:
-      stream-chain: 2.2.5
+      stream-chain: 4.4.3
 
   strict-uri-encode@2.0.0: {}
 
@@ -19351,7 +19301,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.0.4: {}
+  tar@8.2.3: {}
 
   tesseract.js-core@7.0.0: {}
 
@@ -19588,37 +19538,6 @@ snapshots:
   vitefu@1.1.2(vite@8.3.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)):
     optionalDependencies:
       vite: 8.3.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
-
-  vitest@4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12(vitest@4.1.12))(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)):
-    dependencies:
-      '@vitest/expect': 4.1.11
-      '@vitest/mocker': 4.1.11(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
-      '@vitest/pretty-format': 4.1.11
-      '@vitest/runner': 4.1.11
-      '@vitest/snapshot': 4.1.11
-      '@vitest/spy': 4.1.11
-      '@vitest/utils': 4.1.11
-      es-module-lexer: 2.1.0
-      expect-type: 1.3.0
-      magic-string: 0.30.21
-      obug: 2.1.1
-      pathe: 2.0.3
-      picomatch: 4.0.5
-      std-env: 4.1.0
-      tinybench: 2.9.0
-      tinyexec: 1.3.1
-      tinyglobby: 0.2.17
-      tinyrainbow: 3.1.0
-      vite: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
-      why-is-node-running: 2.3.0
-    optionalDependencies:
-      '@opentelemetry/api': 1.9.1
-      '@types/node': 24.13.2
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
-      happy-dom: 21.0.4
-      jsdom: 29.1.1(@noble/hashes@2.4.0)
-    transitivePeerDependencies:
-      - msw
 
   vitest@4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.0.1))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)):
     dependencies:

@@ -11,7 +11,7 @@ import {
   type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
-import { normalizeIdentityEmail } from '@happyvertical/smrt-profiles';
+import { normalizeIdentityEmail } from '@happyvertical/smrt-profiles/identity-normalization';
 import type { User as UserContract } from '@happyvertical/smrt-types';
 import { UserStatus } from '../types/index.js';
 

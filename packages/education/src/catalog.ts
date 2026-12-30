@@ -282,6 +282,22 @@ export class Exercise extends Lesson {}
 // natural-key adoption and races after pre-save validation. Content remains mutable.
 GlobalInterceptors.register({
   name: 'education-catalog-identity',
+  bulkMutation: {
+    compatible(className) {
+      // Local owner setup batches these canonical, unrelated authorization
+      // records. Keep catalog classes, descendants and unknown identities on
+      // the guarded per-row path; never infer consent from an unknown name.
+      try {
+        const identity = ObjectRegistry.getClass(className)?.qualifiedName;
+        return (
+          identity === '@happyvertical/smrt-users:Permission' ||
+          identity === '@happyvertical/smrt-users:RolePermission'
+        );
+      } catch {
+        return false;
+      }
+    },
+  },
   writeGuard(instance, context) {
     // Module reloads may replace this interceptor while older instances remain
     // live. Registry identity, not constructor identity, owns the invariant.

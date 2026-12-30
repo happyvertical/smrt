@@ -43,6 +43,10 @@ are not prerequisites for unrelated user-package work.
 - Role with `tenantId = null` is available to all tenants; `isSystem` prevents
   deletion. `inheritsToDescendants` is opt-in. Seed owner/admin/member/viewer
   through `RoleCollection.seedSystemRoles()` at application initialization.
+- `TenantCollection.withTenantLocalReadScope()` is the explicit local catalog
+  policy: it requires an active tenant and actor plus an affirmative live host
+  authorizer (`mode: 'local'`), and includes only that exact tenant, never global
+  or ancestor rows. It does not authenticate a local principal or grant roles.
 - Group roles apply only in their own tenant. Use `getGroupIdsForTenant()`,
   never cross-tenant `getGroupIds()`, for authorization.
 - Upward visibility is opt-in and read-only: `permissions.ancestorRead`
@@ -209,6 +213,12 @@ are not prerequisites for unrelated user-package work.
   identifiers, claim-source email verification, unique global Person ownership,
   and transaction-bound reconciliation. Read the OIDC module and canonical
   scenario matrix before changing any provisioning path.
+
+## Local mobile identity
+
+The `./mobile-local` entry composes canonical identity and password contracts for
+a trusted local dataset. Read [the local identity contract](agents/mobile-local.md)
+before changing setup, credential portability or local permission resolution.
 
 ## Entry points and validation
 

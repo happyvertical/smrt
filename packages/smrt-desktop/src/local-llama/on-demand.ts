@@ -18,13 +18,18 @@ export function withOnDemandStart(
   // A catalog or Help screen can poll while verification is in progress.
   // Concurrent callers can share verification without caching file readiness.
   let checking: Promise<LocalInferenceReadiness> | undefined;
-  const started = async (signal?: AbortSignal) => {
-    const { readiness } = await runtime.start(signal);
+  const started = async (signal?: AbortSignal, vision = false) => {
+    if (vision && !runtime.vision)
+      throw new Error('This local model cannot accept an image.');
+    const { readiness } = await runtime.start(signal, vision);
     if (readiness.state !== 'ready')
       throw new Error('Local inference is unavailable.');
   };
   return {
     target: runtime.target,
+    get vision() {
+      return runtime.vision === true;
+    },
     async status() {
       const current = await runtime.status();
       if (
@@ -44,7 +49,7 @@ export function withOnDemandStart(
     },
     contextTokens: () => runtime.contextTokens?.(),
     async chat(input) {
-      await started(input.signal);
+      await started(input.signal, input.image !== undefined);
       return runtime.chat(input);
     },
     stop: () => runtime.stop(),
