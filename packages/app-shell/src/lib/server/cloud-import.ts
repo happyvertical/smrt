@@ -321,9 +321,7 @@ async function target(owner: Principal, pin: ImportTargetPin) {
   const state = posture.find(
     (entry) => entry.table === 'cloud_workbook_imports',
   );
-  const login = (
-    role as { rows?: { rolsuper: boolean; rolbypassrls: boolean }[] }
-  ).rows?.[0];
+  const [login] = role.rows;
   if (
     !state?.rls ||
     !state.forced ||

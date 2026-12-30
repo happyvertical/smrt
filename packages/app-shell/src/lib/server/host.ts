@@ -334,6 +334,26 @@ export async function getShellDb(): Promise<DatabaseInterface> {
   return db;
 }
 
+async function hasCloudWorkbookStorage(
+  db: DatabaseInterface,
+  database: DatabaseConfig | null,
+): Promise<boolean> {
+  return (
+    database?.kind === 'postgres' &&
+    (db as { engine?: string }).engine === 'postgres' &&
+    (await db.tableExists('cloud_workbook_imports'))
+  );
+}
+
+/** Optional workbook state on the currently open cloud app. */
+export async function getCloudWorkbookDb(): Promise<DatabaseInterface | null> {
+  if ((await shellProfile()) !== 'cloud') return null;
+  await getHost();
+  const db = await getShellDb();
+  const { database } = await currentHolder();
+  return (await hasCloudWorkbookStorage(db, database)) ? db : null;
+}
+
 /**
  * The database for the sign-in flow, which runs before any tenant context
  * exists. Cloud profile only, and only `accounts.ts` / `cloud-auth.ts` (the
@@ -794,7 +814,7 @@ async function adoptDraft(
   };
   const cloud = (await shellProfile()) === 'cloud';
   const pending = cloud
-    ? database?.kind === 'postgres'
+    ? (await hasCloudWorkbookStorage(db, database))
       ? (
           await (
             await CloudWorkbookImportCollection.create({ db })

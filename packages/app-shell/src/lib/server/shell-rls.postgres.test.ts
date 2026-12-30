@@ -1177,7 +1177,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         ],
       });
       const url = new URL('/api/shell/records/Sales', origin);
-      const response = await runAs(owner, () =>
+      const response = await runAs(owner, async () =>
         createRecord({
           url,
           params: { model: 'Sales' },

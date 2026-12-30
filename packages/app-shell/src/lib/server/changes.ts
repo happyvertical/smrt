@@ -88,6 +88,7 @@ import {
 } from './drafts.ts';
 import { publish } from './events.ts';
 import {
+  getCloudWorkbookDb,
   getDraftSlot,
   getHost,
   getLiveStore,
@@ -1006,12 +1007,12 @@ async function recoverWorkingCopy(
 
 /** Scope the private workbook by the browser owner's active app and exact draft. */
 async function cloudWorkbookForBatch(owner: Principal, batch: ChangeBatch) {
-  if (!batch.draftId || (await shellProfile()) !== 'cloud') return null;
+  if (!batch.draftId) return null;
+  const db = await getCloudWorkbookDb();
+  if (!db) return null;
   const app = await (await getLiveStore()).appRow();
   if (typeof app.id !== 'string') return null;
-  const imports = await CloudWorkbookImportCollection.create({
-    db: await getShellDb(),
-  });
+  const imports = await CloudWorkbookImportCollection.create({ db });
   const [row] = await imports.list({
     where: {
       id: app.id,
@@ -1061,12 +1062,11 @@ async function discardCloudWorkbookSource(row: CloudWorkbookImport) {
 
 /** Finish the source clear if the draft discard was persisted before an interruption. */
 async function reconcileDiscardedCloudWorkbook(owner: Principal) {
-  if ((await shellProfile()) !== 'cloud') return;
+  const db = await getCloudWorkbookDb();
+  if (!db) return;
   const app = await (await getLiveStore()).appRow();
   if (typeof app.id !== 'string') return;
-  const collection = await CloudWorkbookImportCollection.create({
-    db: await getShellDb(),
-  });
+  const collection = await CloudWorkbookImportCollection.create({ db });
   const [candidate] = await collection.list({
     where: {
       id: app.id,
@@ -1100,12 +1100,11 @@ async function reconcileDiscardedCloudWorkbook(owner: Principal) {
 }
 
 async function orphanCloudWorkbook(owner: Principal) {
-  if ((await shellProfile()) !== 'cloud') return null;
+  const db = await getCloudWorkbookDb();
+  if (!db) return null;
   const app = await (await getLiveStore()).appRow();
   if (typeof app.id !== 'string') return null;
-  const collection = await CloudWorkbookImportCollection.create({
-    db: await getShellDb(),
-  });
+  const collection = await CloudWorkbookImportCollection.create({ db });
   const [row] = await collection.list({
     where: {
       id: app.id,
