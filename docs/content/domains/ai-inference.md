@@ -49,7 +49,7 @@ Every AI call in smrt writes to your application database—recording cost, late
 - **Zero-token-when-green daily logs (`@happyvertical/smrter`)**: `DailyLogService` advances monotonic `SmrterWatermark` cursors across runs, usage, outcomes, questions, jobs, and feedback with **0 LLM and 0 embedding calls** when a window is green. Anomalous windows can generate one tracked narrative summary, rendered with live viewer permission scoping in `SmrterDailyLogView` (`@happyvertical/smrter/svelte`).
 - **4-rung triage ladder**: `TriageService` buckets recurring anomalies cheapest-fix-first (`bug` → `instruction` → `tier-drift` → `model-gap`), redacting platform-level `smrt-internals` through a zero-PII `StructuralEnvelope`, drafting unprivileged Rung-2 proposals, and recording side-effect-free `QuickCheckService` evaluation receipts.
 - **Audited evidence & Training Studio v1 export**: `EvidenceEngine` reads transcripts exclusively through audited core readers, rejects raw PII/secrets and cross-split near-duplicates, locks `sourceGroup -> split` permanently across tracks and tombstones, and exports deterministic Training Studio v1 UTF-8 bundles (`full` or `training-only`) via `TrainingStudioExporter`.
-- **Artifact-gated multi-track promotion & canary rollback**: `ArtifactVerifier`, `LearningTrackService`, and `CanaryMonitor` enforce separate RBAC permissions (`smrter.evidence.review`, `smrter.evidence.export`, `smrter.tracks.manage`), held-out evaluation gates (`pairedRegressions === 0`, `permissionViolations === 0`), separate `generation` and `decision` track bindings, and atomic single-track canary rollback (`smrt smrter logs | triage | dataset | tracks`).
+- **Artifact-gated multi-track promotion & canary rollback**: `ArtifactVerifier`, `LearningTrackService`, and `CanaryMonitor` enforce separate RBAC permissions (`smrter.evidence.review`, `smrter.evidence.export`, `smrter.tracks.manage`), held-out evaluation gates (`pairedRegressions === 0`, `permissionViolations === 0`), separate `generation` and `decision` track bindings, and canary watch alerts (`autoRollback: false` by default, or atomic single-track revert when `autoRollback: true`) via `smrt smrter logs | triage | dataset | tracks`.
 
 ## Verified CLI workflow
 
@@ -65,8 +65,8 @@ smrt ai:compare hash:a1b2c3 hash:d4e5f6 --transcripts 5
 smrt doctor --ai
 
 # Inspect daily introspection windows, 4-rung triage, datasets, and learning tracks
-smrt smrter logs --limit 5
-smrt smrter triage --status open
+smrt smrter logs --tenant acme --project support-ops --limit 5
+smrt smrter triage --tenant acme --project support-ops --status open
 ```
 
 ## Boundaries, caveats & roadmap
