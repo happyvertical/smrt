@@ -1,7 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -99,12 +105,133 @@ describe('findCapability benchmark queries (#6630)', () => {
     expect(md).toContain('# SMRT Capability Search: form customization');
     expect(md).toContain('fields.form-customization');
   });
+  it('discovers recipes via OxcScanner fallback when a package has no built artifacts', async () => {
+    const tempPkgRoot = mkdtempSync(join(tmpdir(), 'smrt-recipe-fallback-'));
+    try {
+      mkdirSync(join(tempPkgRoot, 'src'), { recursive: true });
+      writeFileSync(
+        join(tempPkgRoot, 'package.json'),
+        JSON.stringify({
+          name: '@acme/unbuilt-recipes',
+          version: '0.1.0',
+          exports: { '.': './dist/index.js' },
+          dependencies: { '@happyvertical/smrt-core': '0.81.6' },
+        }),
+      );
+      writeFileSync(
+        join(tempPkgRoot, 'src', 'recipes.ts'),
+        `import { SmrtRecipe } from '@happyvertical/smrt-core';
+export class UnbuiltCustomizationRecipe extends SmrtRecipe {
+  static id = 'unbuilt.form-customization';
+  static label = 'Unbuilt form customization';
+  static summary = 'Customize unbuilt forms without prior dist artifacts.';
+  static synonyms = ['form defaults'];
+}
+`,
+      );
+      const fallbackIndex = await buildKnowledgeIndex({
+        rootDir: tempPkgRoot,
+        includeDocs: false,
+      });
+      const result = await findCapability({
+        query: 'unbuilt form customization',
+        rootDir: tempPkgRoot,
+        index: fallbackIndex,
+        kinds: ['recipe'],
+      });
+      expect(result.matches[0]).toMatchObject({
+        kind: 'recipe',
+        id: 'unbuilt.form-customization',
+        packageName: '@acme/unbuilt-recipes',
+      });
+    } finally {
+      rmSync(tempPkgRoot, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('findCapability in an isolated downstream consumer project', () => {
   let consumerDir: string;
+  let shippedPkgRoot: string;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    shippedPkgRoot = mkdtempSync(join(tmpdir(), 'smrt-find-cap-shipped-'));
+    mkdirSync(join(shippedPkgRoot, 'dist'), { recursive: true });
+    const mcpPkgJson = JSON.parse(
+      readFileSync(
+        join(repoRoot, 'packages', 'smrt-dev-mcp', 'package.json'),
+        'utf8',
+      ),
+    ) as { name: string; version: string };
+    writeFileSync(
+      join(shippedPkgRoot, 'package.json'),
+      JSON.stringify({ name: mcpPkgJson.name, version: mcpPkgJson.version }),
+    );
+    const { shipPackageKnowledge } = (await import(
+      pathToFileURL(join(repoRoot, 'scripts', 'ship-knowledge-pages.mjs')).href
+    )) as {
+      shipPackageKnowledge: (pkgDir: string, rootDir: string) => string[];
+    };
+    shipPackageKnowledge(shippedPkgRoot, repoRoot);
+
+    // In isolated CI test shards, sibling packages (e.g. products/commerce)
+    // have not been built yet, so catalog.json lacks their dist-only
+    // component entries. Backfill missing component/recipe entries from the
+    // source-scanned monorepo index so downstream discovery tests remain
+    // self-contained without a full workspace build.
+    const catalogPath = join(
+      shippedPkgRoot,
+      'dist',
+      'knowledge',
+      'catalog.json',
+    );
+    const catalog = JSON.parse(readFileSync(catalogPath, 'utf8')) as {
+      schemaVersion: number;
+      cliVersion?: string;
+      entries: Array<Record<string, unknown>>;
+      diagnostics: string[];
+    };
+    const seenIds = new Set(
+      catalog.entries.map((entry) => `${entry.category}:${entry.id}`),
+    );
+    for (const pkg of sharedIndex.packages) {
+      if (pkg.isWorkspaceRoot || pkg.isPrivate || pkg.kind === 'sdk') continue;
+      for (const obj of pkg.objects) {
+        const id = obj.qualifiedName ?? obj.className;
+        if (seenIds.has(`component:${id}`)) continue;
+        seenIds.add(`component:${id}`);
+        catalog.entries.push({
+          layer: 'smrt',
+          packageName: pkg.name,
+          version: pkg.version,
+          origin: 'release-catalog',
+          category: 'component',
+          id,
+          title: obj.className,
+          source: `${pkg.relativeDirectory}/src`,
+          summary: `@smrt() model ${obj.className} in ${pkg.name}.`,
+        });
+      }
+      for (const recipe of pkg.recipes ?? pkg.domainKnowledge?.recipes ?? []) {
+        if (seenIds.has(`recipe:${recipe.id}`)) continue;
+        seenIds.add(`recipe:${recipe.id}`);
+        catalog.entries.push({
+          layer: 'smrt',
+          packageName: pkg.name,
+          version: pkg.version,
+          origin: 'release-catalog',
+          category: 'recipe',
+          id: recipe.id,
+          title: recipe.label,
+          source: `${pkg.relativeDirectory}/src`,
+          summary: recipe.summary,
+          keywords: recipe.synonyms?.join(' '),
+          next: 'smrt kitchen',
+        });
+      }
+    }
+    writeFileSync(catalogPath, `${JSON.stringify(catalog)}\n`);
+
     consumerDir = mkdtempSync(join(tmpdir(), 'smrt-find-cap-consumer-'));
     writeFileSync(
       join(consumerDir, 'package.json'),
@@ -132,13 +259,16 @@ describe('findCapability in an isolated downstream consumer project', () => {
   });
 
   afterAll(() => {
-    rmSync(consumerDir, { recursive: true, force: true });
+    if (consumerDir) rmSync(consumerDir, { recursive: true, force: true });
+    if (shippedPkgRoot)
+      rmSync(shippedPkgRoot, { recursive: true, force: true });
   });
 
   it('discovers uninstalled upstream packages with available status and smrt add hint', async () => {
     const result = await findCapability({
       query: 'webhook signature',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
     });
     const webhookMatch = result.matches
       .slice(0, 3)
@@ -152,6 +282,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const installedOnly = await findCapability({
       query: 'webhook signature',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       installedOnly: true,
     });
     expect(
@@ -200,6 +331,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const result = await findCapability({
       query: 'constructor',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
     });
     expect(Array.isArray(result.matches)).toBe(true);
   });
@@ -208,6 +340,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const smrterResult = await findCapability({
       query: 'smrter',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['package'],
     });
     expect(
@@ -219,6 +352,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const cliCmdResult = await findCapability({
       query: 'users:grant-installation-owner',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['cli-command'],
     });
     expect(
@@ -232,6 +366,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const svcResult = await findCapability({
       query: 'Sku',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['service'],
     });
     expect(svcResult.matches.some((m) => m.name === 'Sku')).toBe(false);
@@ -239,6 +374,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const workerRunnerSvc = await findCapability({
       query: 'WorkerRunner',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['service'],
     });
     expect(workerRunnerSvc.matches.some((m) => m.name === 'WorkerRunner')).toBe(
@@ -248,6 +384,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const dispatchBusSvc = await findCapability({
       query: 'createDispatchBus',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['service'],
     });
     expect(
@@ -261,6 +398,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const appStartCli = await findCapability({
       query: 'smrt app start',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['cli-command'],
     });
     expect(
@@ -270,6 +408,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const appDoctorCli = await findCapability({
       query: 'smrt app doctor',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['cli-command'],
     });
     expect(
@@ -279,6 +418,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
     const modelResult = await findCapability({
       query: 'Sku',
       rootDir: consumerDir,
+      packageRoot: shippedPkgRoot,
       kinds: ['model'],
     });
     expect(
@@ -377,6 +517,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const rootModelSearch = await findCapability({
         query: 'BakeryBatchTicket',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['model'],
       });
       expect(rootModelSearch.matches[0]).toMatchObject({
@@ -388,6 +529,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const releaseOnlyModel = await findCapability({
         query: 'ProcurementRfqRecord',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['model'],
       });
       const rfqMatch = releaseOnlyModel.matches.find(
@@ -403,6 +545,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const installedOnlyRfq = await findCapability({
         query: 'ProcurementRfqRecord',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['model'],
         installedOnly: true,
       });
@@ -435,6 +578,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const oldCliExistingCmd = await findCapability({
         query: 'db:migrate',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['cli-command'],
       });
       const migrateMatch = oldCliExistingCmd.matches.find((m) =>
@@ -448,6 +592,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const newerCliCmd = await findCapability({
         query: 'users:grant-installation-owner',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['cli-command'],
       });
       const grantMatch = newerCliCmd.matches.find((m) =>
@@ -463,6 +608,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const installedOnlyGrant = await findCapability({
         query: 'users:grant-installation-owner',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['cli-command'],
         installedOnly: true,
       });
@@ -497,6 +643,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const sdkExportMissing = await findCapability({
         query: 'getSpreadsheets',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['sdk-capability'],
       });
       const sdkMatch = sdkExportMissing.matches.find(
@@ -512,6 +659,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
       const sdkInstalledOnly = await findCapability({
         query: 'getSpreadsheets',
         rootDir: appDir,
+        packageRoot: shippedPkgRoot,
         kinds: ['sdk-capability'],
         installedOnly: true,
       });

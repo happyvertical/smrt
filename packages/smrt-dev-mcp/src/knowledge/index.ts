@@ -53,6 +53,7 @@ import type {
   DomainKnowledgeModuleDoc,
   DomainKnowledgeObject,
   DomainKnowledgeTenant,
+  RecipeDefinition,
 } from '@happyvertical/smrt-types';
 import { TOOLS } from '../tool-catalog.js';
 import {
@@ -192,6 +193,7 @@ export interface KnowledgePackage {
   agentSurface?: DomainKnowledgeAgentSurface;
   manifestPath?: string;
   manifestVersion?: string;
+  recipes?: RecipeDefinition[];
   objects: KnowledgeObject[];
   prompts: KnowledgePrompt[];
   mcpTools: KnowledgeMcpTool[];
@@ -2412,6 +2414,9 @@ function readKnowledgePackage(
       typeof manifest?.content.version === 'string'
         ? manifest.content.version
         : undefined,
+    recipes:
+      domainKnowledge?.content.recipes ??
+      readManifestRecipes(manifest?.content),
     objects,
     prompts,
     mcpTools: domainKnowledge
@@ -2566,20 +2571,23 @@ async function applyScannerFallback(
   }
 
   try {
-    const objects = await scanPackageObjects(
+    const scanned = await scanPackageObjects(
       pkg.directory,
       pkg.name,
       extraExcludes,
     );
-    if (objects.length === 0) {
+    if (scanned.recipes?.length && !pkg.recipes?.length) {
+      pkg.recipes = scanned.recipes;
+    }
+    if (scanned.objects.length === 0) {
       pkg.objectSourceReason = 'no-smrt-objects-in-sources';
       return;
     }
-    pkg.objects = objects;
+    pkg.objects = scanned.objects;
     pkg.objectSource = 'scanner';
     pkg.objectSourceReason = undefined;
-    pkg.mcpTools = mcpTools(objects);
-    pkg.relationshipFeatures = relationshipFeatures(objects);
+    pkg.mcpTools = mcpTools(scanned.objects);
+    pkg.relationshipFeatures = relationshipFeatures(scanned.objects);
   } catch (error) {
     pkg.objectSourceReason = `scanner-failed: ${messageFromError(error)}`;
   }
@@ -2645,7 +2653,7 @@ async function scanPackageObjects(
   directory: string,
   packageName: string,
   extraExcludes: string[] = [],
-): Promise<KnowledgeObject[]> {
+): Promise<{ objects: KnowledgeObject[]; recipes?: RecipeDefinition[] }> {
   const scanner = new OxcScanner({
     cwd: directory,
     include: SCAN_INCLUDE,
@@ -2653,12 +2661,16 @@ async function scanPackageObjects(
   });
   const { results, resolved } = await scanner.scanAndResolve();
   const decorated = resolved.filter((classDef) => classDef.hasSmartDecorator);
-  if (decorated.length === 0) return [];
+  const rawRecipes = results.recipes ?? [];
+  if (decorated.length === 0 && rawRecipes.length === 0) {
+    return { objects: [] };
+  }
 
   const adapter = new ManifestAdapter();
   const manifest = adapter.toManifest(decorated, {
     packageName,
     typeAliases: results.typeAliases,
+    recipes: rawRecipes,
   }) as unknown as Record<string, unknown>;
 
   // Deliberately no ManifestGenerator schema enrichment here. Fields and
@@ -2667,7 +2679,23 @@ async function scanPackageObjects(
   // JSON-RPC channel, so invoking it here would corrupt the protocol stream.
   // Consequence: scanner-provenance packages report no `columnType`, so they
   // contribute 0 to the `uuidColumns` fact. `objectSource` makes that visible.
-  return readManifestObjects(manifest);
+  return {
+    objects: readManifestObjects(manifest),
+    recipes: readManifestRecipes(manifest),
+  };
+}
+
+function readManifestRecipes(
+  manifest: Record<string, unknown> | undefined,
+): RecipeDefinition[] | undefined {
+  if (
+    !manifest ||
+    !Array.isArray(manifest.recipes) ||
+    manifest.recipes.length === 0
+  ) {
+    return undefined;
+  }
+  return manifest.recipes as RecipeDefinition[];
 }
 
 function messageFromError(error: unknown): string {

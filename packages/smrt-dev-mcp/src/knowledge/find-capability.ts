@@ -1258,7 +1258,7 @@ export async function findCapability(
   for (const pkg of index.packages) {
     const rootHasAuthoredSurface =
       pkg.objects.length > 0 ||
-      (pkg.domainKnowledge?.recipes?.length ?? 0) > 0 ||
+      (pkg.recipes?.length ?? pkg.domainKnowledge?.recipes?.length ?? 0) > 0 ||
       (pkg.domainKnowledge?.surfaces?.length ?? 0) > 0 ||
       pkg.exportKeys.includes('./ui');
     if (
@@ -1388,7 +1388,7 @@ export async function findCapability(
     }
 
     // Recipes
-    for (const recipe of pkg.domainKnowledge?.recipes ?? []) {
+    for (const recipe of pkg.recipes ?? pkg.domainKnowledge?.recipes ?? []) {
       addCandidate({
         kind: 'recipe',
         id: recipe.id,
