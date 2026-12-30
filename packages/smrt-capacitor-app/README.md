@@ -149,9 +149,9 @@ device, so no file bytes cross the Capacitor bridge, and it keeps sending with
 the app in the background or the screen off.
 
 On Android 14 and later the native side runs the queue as a user-initiated
-data transfer job, which Android restarts after a dropped connection or a
-killed process. Android does not reliably restart that job after a reboot, so
-call `resume()` every time the app opens. On Android 13 and earlier a
+data transfer job, which Android restarts after a failed attempt or a killed
+process. Android does not reliably restart that job after a reboot, so call
+`resume()` every time the app opens. On Android 13 and earlier a
 `dataSync` foreground service sends the queue; if Android kills the process the
 upload continues when the app is next opened.
 
@@ -163,9 +163,10 @@ the front, resumes it from the parts the server holds. Tell people to open the
 app to continue an upload that has stopped.
 
 The native code is covered by plain-Java tests against a local HTTP server and
-compiles and lints under Gradle. It has not yet been run on a device: the
-behaviour above was measured on one Android 15 phone with a prototype of the
-same job mechanism, and the foreground-service path has not been run at all.
+compiles and lints under Gradle. The job path has been run on one Android 15
+phone: uploads of up to 1 GiB survived a server outage and a killed process
+with no part sent twice. The foreground-service path has not been run on a
+device.
 
 The package manifest now also declares `INTERNET`, `ACCESS_NETWORK_STATE`,
 `RUN_USER_INITIATED_JOBS`, `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE`,
