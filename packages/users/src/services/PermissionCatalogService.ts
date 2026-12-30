@@ -1001,7 +1001,9 @@ export class PermissionCatalogService {
     );
   }
 
-  async syncPermissionCatalog(): Promise<PermissionCatalogSyncResult> {
+  async syncPermissionCatalog(
+    options: { bulkCreates?: boolean } = {},
+  ): Promise<PermissionCatalogSyncResult> {
     const catalog = this.getCatalog();
     const permissions = await PermissionCollection.create(
       withoutListBounds(this.options),
@@ -1047,25 +1049,40 @@ export class PermissionCatalogService {
           ...this.options,
           db: database,
         });
-        for (const definition of batch) {
+        for (let index = 0; index < batch.length; index++) {
+          const definition = batch[index];
           const existing = existingBySlug.get(definition.slug) ?? null;
           if (!existing) {
-            // `collection.create()` already persists (it calls `save()`), so a
-            // second `save()` here was a redundant UPDATE plus a second
-            // change-feed append for every seeded row (#3022).
-            const permission = await batchPermissions.create({
+            const missing = [definition];
+            const missingSlugs = new Set([definition.slug]);
+            // A duplicate must observe the row just written by the prior
+            // iteration, preserving the per-row update/unchanged decision.
+            while (
+              options.bulkCreates &&
+              index + 1 < batch.length &&
+              !existingBySlug.has(batch[index + 1].slug) &&
+              !missingSlugs.has(batch[index + 1].slug)
+            ) {
+              const next = batch[++index];
+              missing.push(next);
+              missingSlugs.add(next.slug);
+            }
+            const inputs = missing.map((entry) => ({
               category:
-                definition.category ??
-                parsePermissionSlug(definition.slug).resource,
-              description: definition.description ?? '',
-              name: definition.name ?? definition.slug,
-              slug: definition.slug,
-            });
-            // Keep the in-memory view authoritative: the removed per-slug read
-            // used to see a row this same loop had just written, so a catalog
-            // carrying the same slug twice must still resolve to one row.
-            existingBySlug.set(definition.slug, permission);
-            created.push(definition.slug);
+                entry.category ?? parsePermissionSlug(entry.slug).resource,
+              description: entry.description ?? '',
+              name: entry.name ?? entry.slug,
+              slug: entry.slug,
+            }));
+            // createMany owns validation, lifecycle/audit fallback, and one
+            // change-feed record per row. Only opt-in local setup batches it.
+            const inserted = options.bulkCreates
+              ? await batchPermissions.createMany(inputs)
+              : [await batchPermissions.create(inputs[0])];
+            for (let row = 0; row < inserted.length; row++) {
+              existingBySlug.set(missing[row].slug, inserted[row]);
+              created.push(missing[row].slug);
+            }
             continue;
           }
 

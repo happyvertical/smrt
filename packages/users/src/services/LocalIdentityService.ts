@@ -90,7 +90,7 @@ export async function provisionLocalPasswordOwner(
     input.passwordPolicy,
   );
   const roles = await RoleCollection.create({ db });
-  await roles.seedSystemRoles({ seedPermissions: true });
+  await roles.seedSystemRoles({ seedPermissions: true, bulkCreates: true });
   const ownerRole = await roles.findSystemRoleBySlug('owner');
   if (!ownerRole?.id) throw new Error('Local owner role is unavailable');
   await tenants.create({

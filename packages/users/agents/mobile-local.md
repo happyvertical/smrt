@@ -15,6 +15,21 @@ first password credential only. Any failure must roll back the entire caller
 transaction. It returns identity references, not a bearer or an impersonation
 capability. Retrying after a committed setup fails closed.
 
+First-owner setup opts into `bulkCreates` on ordinary role/catalog seeding.
+The same complete catalog and default role matrix are planned before writing;
+contiguous new rows are passed to canonical `createMany` in the existing bounded
+batches. Updates, removals, transaction ownership and retry behavior are unchanged.
+Core retains validation, interceptors, per-row change records, and per-record
+fallback for lifecycle overrides or auditing. Other seeding callers retain their
+existing default path.
+
+The real Capacitor query contract backed by SQLite is exercised in
+`mobile-local-seeding.test.ts`: a 555-permission/1,189-grant fixture used 5,415 query
+calls before batching and 288 after (94.7% fewer), with 22 on an unchanged retry.
+This is a bridge-call measurement, not a physical-device latency claim. The test
+compares the full stored catalog and role grants, verifies each change record,
+and covers caller rollback/retry and lifecycle fallback.
+
 The owner signs in through `PasswordCredentialService.signIn({ identifier,
 password, tenantId })`. Construct both password and session services with the
 trusted `localTenantId`. It comes from the opened dataset, never form input.
@@ -49,6 +64,7 @@ explicitly select that policy. Global and ancestor content is not available.
 
 Run `pnpm --filter @happyvertical/smrt-users test --
 src/__tests__/mobile-local-identity.test.ts
+src/__tests__/mobile-local-seeding.test.ts
 src/__tests__/credential-crypto-portable.test.ts
 src/__tests__/hierarchical-tenants.test.ts` and package typecheck/build.
 Real WebView memory, startup, durability and platform qualification remain host
