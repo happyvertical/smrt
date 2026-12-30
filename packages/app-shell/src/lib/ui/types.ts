@@ -220,6 +220,12 @@ export type ApprovalAction =
   | { kind: 'rest'; method: string; url: string; body?: string }
   | { kind: 'record-delete'; model: string; id: string }
   | {
+      kind: 'package-operation';
+      recipe: string;
+      operation: string;
+      input: Record<string, unknown>;
+    }
+  | {
       kind: 'restore-backup';
       choice: {
         source: 'folder' | 'vault';

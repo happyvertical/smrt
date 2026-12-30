@@ -655,6 +655,23 @@ export function createLocalizedApprovals(
             ),
           ],
         };
+      case 'package-operation':
+        // The package's own words for what runs are the approval's summary;
+        // the details are what the person filled in.
+        return {
+          ...empty,
+          destructive: true,
+          lines: [
+            ...Object.entries(action.input)
+              .filter(
+                ([name, value]) =>
+                  name !== 'operationId' &&
+                  (typeof value === 'string' || typeof value === 'number'),
+              )
+              .map(([name, value]) => `${humanize(name)}: ${String(value)}`),
+            shellTranslate('app_shell.page.cannot_be_undone'),
+          ],
+        };
       case 'restore-backup': {
         const { choice } = action;
         return {
