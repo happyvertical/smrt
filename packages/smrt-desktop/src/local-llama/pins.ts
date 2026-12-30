@@ -2,15 +2,13 @@ import { deepFreeze } from '../internal/freeze.js';
 import type { ModelPackManifest } from '../model-bank/index.js';
 import { DEFAULT_CONTEXT_TOKENS, estimateLocalModelMemory } from './fit.js';
 
-/**
- * Weight bytes the runtime loads: the runtime passes `--no-mmproj`, so a
- * vision projector file (`mmproj-*`) is stored but never resident.
- */
+/** Count the pinned projector only when the runtime loads it. */
 export function loadedWeightBytes(
   files: readonly { name: string; bytes: number }[],
+  vision = false,
 ): number {
   return files
-    .filter((file) => !file.name.startsWith('mmproj-'))
+    .filter((file) => vision || !file.name.startsWith('mmproj-'))
     .reduce((sum, file) => sum + file.bytes, 0);
 }
 
