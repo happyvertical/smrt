@@ -668,6 +668,44 @@ describe('smrt() Vite preset', () => {
     });
   });
 
+  describe('code-first cookbook isolation (#6623)', () => {
+    it('builds local routes identically with or without smrt.cookbook.json on disk', async () => {
+      const withoutCookbook = await smrt({
+        projectRoot: root,
+        packages: ['@test/pkg'],
+      });
+      await runBuild(withoutCookbook as AnyPlugin[], root);
+      expect(
+        existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+
+      rmSync(join(root, '.smrt'), { recursive: true, force: true });
+      rmSync(join(root, 'src/routes'), { recursive: true, force: true });
+      writeFileSync(
+        join(root, 'smrt.cookbook.json'),
+        JSON.stringify({
+          $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
+          version: 1,
+          recipes: [],
+          features: ['@test/pkg:Widget'],
+          policies: [],
+        }),
+      );
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const withCookbook = await smrt({
+        projectRoot: root,
+        packages: ['@test/pkg'],
+      });
+      await runBuild(withCookbook as AnyPlugin[], root);
+      expect(
+        existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+      expect(warn).toHaveBeenCalled();
+    });
+  });
+
   describe('existing call sites', () => {
     it('keeps smrtConsumer and smrtPlugin working on their own subpaths', async () => {
       const consumer = await import('../consumer-plugin.js');

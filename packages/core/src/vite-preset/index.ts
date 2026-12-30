@@ -40,12 +40,24 @@ export interface SmrtPresetOptions {
    * Consumed package models to host over generated REST routes, as
    * provider-qualified refs (`@scope/pkg:Model`). This is an HTTP exposure
    * boundary: each model's own `api` config still applies, so an `api: false`
-   * model stays closed. Omit to derive it from `smrt.cookbook.json` (the models
-   * of its recipes and `features`, minus those its `exposure` turns off for
-   * `api`); without a cookbook nothing is hosted. `[]` hosts nothing.
+   * model stays closed. Omit to host no consumed-package REST routes unless
+   * {@link cookbookExposure} is explicitly opted into (`true`). `[]` hosts
+   * nothing and suppresses any legacy `smrt.cookbook.json` migration warning.
    */
   expose?: readonly string[];
-  /** Fail when neither an explicit allowlist (including []) nor a cookbook is supplied. */
+  /**
+   * Opt in to deriving `expose` from `smrt.cookbook.json` on every build
+   * (runtime-composed cookbook hosts only; prefer `cookbookHostVite()` for
+   * hosted applications or explicit `smrt({ expose: [...] })` for code-first
+   * apps). Default `false`: ordinary code-first apps ignore
+   * `smrt.cookbook.json` so a starter blueprint left on disk never overrides
+   * REST exposure (#6623).
+   */
+  cookbookExposure?: boolean;
+  /**
+   * Fail when neither an explicit allowlist (including `[]`) nor an opted-in
+   * `cookbookExposure: true` cookbook is supplied.
+   */
   requireExposure?: boolean;
   /**
    * Project root. Omit to follow the root Vite/SvelteKit resolve (the launch
@@ -251,11 +263,19 @@ export async function smrt(
   // would otherwise trigger dependency discovery.
   const projectRoot = options.projectRoot ?? process.cwd();
   const explicit = options.expose !== undefined;
+  const hasCookbookFile = existsSync(join(projectRoot, COOKBOOK_FILE));
   const fromCookbook =
-    !explicit && existsSync(join(projectRoot, COOKBOOK_FILE));
+    !explicit && options.cookbookExposure === true && hasCookbookFile;
+  if (!explicit && options.cookbookExposure !== true && hasCookbookFile) {
+    createLogger({ level: 'info' }).warn(
+      `[smrt] Ignoring ${COOKBOOK_FILE} for REST route exposure in code-first smrt() mode (#6623). ` +
+        'Pass smrt({ expose: [...] }) (or [] to host no dependency routes), ' +
+        'or opt into hosted cookbook mode via cookbookHostVite() / smrt({ cookbookExposure: true }).',
+    );
+  }
   if (options.requireExposure && !explicit && !fromCookbook) {
     throw new Error(
-      `[smrt] No hosted model exposure configured. Set smrt({ expose: [...] }) (or [] for no hosted models), or restore ${COOKBOOK_FILE} to use cookbook composition.`,
+      `[smrt] No hosted model exposure configured. Set smrt({ expose: [...] }) (or [] for no hosted models), or pass smrt({ cookbookExposure: true }) with ${COOKBOOK_FILE} for hosted cookbook composition.`,
     );
   }
   const hosted = explicit
