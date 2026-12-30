@@ -103,6 +103,12 @@ export interface LessonQuestionResponses {
   preparedActivities?: PreparedActivityAssignment[];
 }
 
+/** The effective lesson assignments with structured response history. */
+export interface ActivityResponseLessonPage {
+  lessons: Array<{ enrollmentId: string; lessonId: string }>;
+  nextCursor: string | null;
+}
+
 export class QuestionResponseValidationError extends CourseAuthoringError {
   constructor(message: string) {
     super('question-response-invalid', message);

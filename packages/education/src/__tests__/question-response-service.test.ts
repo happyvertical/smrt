@@ -284,6 +284,7 @@ async function setup(type: 'sqlite' | 'postgres' = 'sqlite') {
     calls,
     responses,
     authoring,
+    courseId: course.courseId,
     guardian,
     as,
     key,
@@ -866,7 +867,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
         const first = await s.check({ requestKey });
         expect(first).toMatchObject({
           completionMode: 'interactive',
-          assistance: 'independent',
+          assistance: 'unknown',
           attemptNumber: 1,
           response: { activity: placement(5, 4) },
           activityCheck: {
@@ -916,6 +917,7 @@ function activityChecks(type: 'sqlite' | 'postgres') {
         expect(
           await s.check({
             requestKey,
+            assistance: 'independent',
             practice: { hintsEnabled: false, reviewFlagsEnabled: false },
           }),
         ).toEqual(first);
@@ -1131,6 +1133,102 @@ function activityChecks(type: 'sqlite' | 'postgres') {
           }),
         ).rejects.toBeInstanceOf(QuestionResponseValidationError);
         expect(await s.attemptRows()).toHaveLength(1);
+      });
+
+      it('paginates only effective assigned lessons with activity Checks for an authorized guardian', async () => {
+        const s = await setupActivity(type);
+        const { f } = s;
+        const list = (over: { cursor?: string; limit?: number } = {}) =>
+          f.as(f.parent, () =>
+            s.responses.listActivityResponseLessons({
+              ...f.parent,
+              enrollmentId: s.enrollmentId,
+              ...over,
+            }),
+          );
+        const empty = { lessons: [], nextCursor: null };
+        const lesson = (lessonId: string) => ({
+          enrollmentId: s.enrollmentId,
+          lessonId,
+        });
+        expect(await list()).toEqual(empty);
+        await s.record({
+          lessonId: s.lessons.b,
+          questionRevisionId: s.q3,
+        });
+        expect(await list()).toEqual(empty);
+        await f.as(f.own, () =>
+          f.service.startLesson(s.learnerCall(s.lessons.a)),
+        );
+        const first = await s.check({
+          assistance: 'independent',
+          answer: placement(4, 4),
+        });
+        expect(first.assistance).toBe('independent');
+        await s.check({ answer: placement(4, 4) });
+        await s.correct({
+          lessonId: s.lessons.a,
+          questionRevisionId: s.activity,
+          correctsResponseId: first.id,
+          assistance: 'assisted',
+        });
+        await s.check({
+          lessonId: s.lessons.c,
+          worksheetVersionId: s.c.worksheet.worksheetVersionId,
+          questionRevisionId: s.manual,
+        });
+
+        const [firstId, secondId] = [s.lessons.a, s.lessons.c].sort();
+        const page = await list({ limit: 1 });
+        expect(page).toEqual({
+          lessons: [lesson(firstId)],
+          nextCursor: firstId,
+        });
+        expect(
+          await list({ limit: 1, cursor: page.nextCursor ?? undefined }),
+        ).toEqual({
+          lessons: [lesson(secondId)],
+          nextCursor: null,
+        });
+        expect(await list({ cursor: secondId })).toEqual(empty);
+        await expect(list({ limit: 101 })).rejects.toBeInstanceOf(
+          QuestionResponseValidationError,
+        );
+        await expect(list({ cursor: 'bad cursor' })).rejects.toBeInstanceOf(
+          QuestionResponseValidationError,
+        );
+
+        for (const actor of [
+          f.own,
+          { ...f.parent, guardianRelationshipId: randomUUID() },
+          { ...f.parent, learnerId: String(f.sibling.id) },
+          { ...f.parent, tenantId: String(f.foreign.tenantId) },
+        ]) {
+          await expect(
+            f.as(actor, () =>
+              s.responses.listActivityResponseLessons({
+                ...actor,
+                enrollmentId: s.enrollmentId,
+              }),
+            ),
+          ).rejects.toBeInstanceOf(LearnerAuthorizationError);
+        }
+        const next = await s.publish([
+          ['a', [s.q1]],
+          ['b', [s.q3]],
+        ]);
+        await s.upgrade(next.id);
+        await s.as(s.guardian, () =>
+          s.authoring.archive({
+            ...s.guardian,
+            courseId: s.courseId,
+            requestKey: s.key('archive'),
+          }),
+        );
+        expect(await list()).toEqual({
+          lessons: [lesson(s.lessons.a)],
+          nextCursor: null,
+        });
       });
 
       it('rolls back attempts and prepared assistance together and replays the original after an edition upgrade', async () => {

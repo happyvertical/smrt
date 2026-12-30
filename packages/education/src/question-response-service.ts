@@ -43,6 +43,7 @@ import {
 } from './question-render.js';
 import {
   type ActivityCheckReceipt,
+  type ActivityResponseLessonPage,
   type LessonQuestionResponses,
   type PreparedActivityAssignment,
   type PreparedActivityFollowUps,
@@ -63,6 +64,13 @@ const ASSISTANCE: readonly QuestionAssistance[] = [
   'unknown',
 ];
 const MAX_TEXT = 20000;
+const MAX_ACTIVITY_LESSON_PAGE_SIZE = 100;
+const DEFAULT_ACTIVITY_LESSON_PAGE_SIZE = 25;
+const ORIGINAL_ACTIVITY_SCOPE = `
+  response.tenant_id = ? AND response.learner_id = ? AND response.enrollment_id = ?
+  AND response.completion_mode = 'interactive'
+  AND response.activity_check_json IS NOT NULL
+  AND response.previous_response_id IS NULL`;
 const bad = (message: string) => new QuestionResponseValidationError(message);
 
 type AtomContent = {
@@ -205,13 +213,21 @@ export type CheckActivityRequest = ResponseWriteRequest & {
   sourceResponseId?: string;
   /** Host-owned learner settings. Never copy these from the response body. */
   practice?: { hintsEnabled?: boolean; reviewFlagsEnabled?: boolean };
-  /** Trusted help that took place before Check, such as allowed tutor help. */
+  /** Trusted assistance observed before Check. Omit if unknown. */
   assistance?: QuestionAssistance;
 };
 
 export type PreparedActivityRequest = LessonRequest & {
   questionRevisionId: string;
   sourceResponseId: string;
+};
+
+export type ListActivityResponseLessonsRequest = LearnerRequest & {
+  enrollmentId: string;
+  /** Opaque position from the previous page in this enrollment. */
+  cursor?: string;
+  /** From 1 through 100. Defaults to 25. */
+  limit?: number;
 };
 
 type WriteOperation =
@@ -415,6 +431,98 @@ export class QuestionResponseService extends LearnerService {
       responses: rows.map((row) => this.view(row, String(owner?.user_id))),
       ...(preparedActivities.length ? { preparedActivities } : {}),
     };
+  }
+
+  /** Discover assigned lessons with checked activity evidence for guardian review. */
+  async listActivityResponseLessons(
+    request: ListActivityResponseLessonsRequest,
+  ): Promise<ActivityResponseLessonPage> {
+    const enrollment = await this.requireEnrollment(
+      request,
+      'education.learner.review-response',
+    );
+    await this.requireResponseAuthor(request, enrollment, 'guardian');
+    const limit = request.limit ?? DEFAULT_ACTIVITY_LESSON_PAGE_SIZE;
+    if (
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_ACTIVITY_LESSON_PAGE_SIZE
+    )
+      throw bad('limit must be an integer from 1 through 100');
+    const cursor = request.cursor;
+    if (
+      cursor !== undefined &&
+      (typeof cursor !== 'string' || !KEY.test(cursor))
+    )
+      throw bad('Invalid activity lesson cursor');
+
+    const enrollmentId = String(enrollment.id);
+    const scope = [request.tenantId, enrollment.learnerId, enrollmentId];
+    const { rows: receipt } = await this.db.query(
+      `SELECT 1 FROM question_responses response
+       WHERE ${ORIGINAL_ACTIVITY_SCOPE} AND response.lesson_revision_id IS NOT NULL
+       LIMIT 1`,
+      scope,
+    );
+    if (!receipt.length) return { lessons: [], nextCursor: null };
+    const selection = await resolveEnrollmentLessons(
+      this.db,
+      request.tenantId,
+      enrollmentId,
+    );
+    if (!selection) return { lessons: [], nextCursor: null };
+    if ([...selection.pinLearnerIds].some((id) => id !== enrollment.learnerId))
+      throw new LearnerAuthorizationError();
+
+    const eligible = selection.lessons
+      .filter((lesson) => cursor === undefined || lesson.lessonId > cursor)
+      .sort((a, b) =>
+        a.lessonId < b.lessonId ? -1 : a.lessonId > b.lessonId ? 1 : 0,
+      );
+    const ids: string[] = [];
+    for (
+      let start = 0;
+      start < eligible.length && ids.length <= limit;
+      start += MAX_ACTIVITY_LESSON_PAGE_SIZE
+    ) {
+      const batch = eligible.slice(
+        start,
+        start + MAX_ACTIVITY_LESSON_PAGE_SIZE,
+      );
+      const exactAssignments = batch
+        .map(
+          () =>
+            '(released.lesson_id = ? AND released.release_id = ? AND released.lesson_key = ?)',
+        )
+        .join(' OR ');
+      const { rows } = await this.db.query(
+        `SELECT DISTINCT released.lesson_id
+         FROM question_responses response
+         JOIN released_lessons released ON released.tenant_id = response.tenant_id
+           AND released.lesson_revision_id = response.lesson_revision_id
+         JOIN question_revisions question ON question.tenant_id = response.tenant_id
+           AND question.id = response.question_revision_id
+         WHERE ${ORIGINAL_ACTIVITY_SCOPE} AND question.response_type = 'activity'
+           AND question.activity_json IS NOT NULL
+           AND (${exactAssignments})
+         ORDER BY released.lesson_id
+         LIMIT ?`,
+        [
+          ...scope,
+          ...batch.flatMap((lesson) => [
+            lesson.lessonId,
+            lesson.releaseId,
+            lesson.lessonKey,
+          ]),
+          limit + 1 - ids.length,
+        ],
+      );
+      ids.push(...rows.map((row) => String(row.lesson_id)));
+    }
+    const lessons = ids
+      .slice(0, limit)
+      .map((lessonId) => ({ enrollmentId, lessonId }));
+    return { lessons, nextCursor: ids.length > limit ? ids[limit - 1] : null };
   }
 
   /**
@@ -850,7 +958,7 @@ export class QuestionResponseService extends LearnerService {
         questionRevisionId: request.questionRevisionId,
         corrects: corrects ?? null,
         mode: mode ?? null,
-        assistance: request.assistance ?? null,
+        assistance: kind === 'check' ? null : (request.assistance ?? null),
         response: supplied ?? null,
         ...(kind === 'check'
           ? {
@@ -964,7 +1072,7 @@ export class QuestionResponseService extends LearnerService {
     }
     const checkedAssistance = history.some((item) => item.assistanceShown)
       ? 'assisted'
-      : (request.assistance ?? 'independent');
+      : (request.assistance ?? 'unknown');
     const created = await responses.create({
       tenantId: request.tenantId,
       learnerId: enrollment.learnerId,

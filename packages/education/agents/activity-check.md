@@ -19,7 +19,9 @@ manual activity yields `ungraded`. The host can set `practice.hintsEnabled`
 and `practice.reviewFlagsEnabled` independently. Both default to enabled.
 Prepared help progresses on incorrect answers and only confirmed incorrect
 Checks raise review flags. Pass settings and any known prior assistance
-from trusted host state.
+from trusted host state. Check records assistance as unknown when the host
+has no evidence and the service has shown no prior help. Replays keep the
+original receipt even if the trusted settings or assistance have changed.
 
 ## Prepared practice
 
@@ -38,7 +40,13 @@ creating a grade. The host uses the existing lesson and assessment workflows.
 
 ## Review and migration
 
-A guardian reads the original snapshots through `readLessonResponses`. To
+Use `listActivityResponseLessons` to discover an enrolled learner's
+effective lessons with Check history, including started lessons retained
+from older releases. An authorized guardian supplies one enrollment and
+can pass `nextCursor` back to fetch the next page. The default page size is
+25 and the maximum is 100. The list returns only enrollment and lesson
+identifiers. A guardian reads the original snapshots through
+`readLessonResponses`. To
 correct an activity answer, pass `response: { activity: answer }` to
 `recordGuardianCorrection`. The service applies the same marking rule to the
 correction and appends a row in the original episode. An assistance-only
