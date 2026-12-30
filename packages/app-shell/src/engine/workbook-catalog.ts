@@ -232,6 +232,7 @@ const MAX_LINKS = 1_200;
 export function buildWorkbookCatalog(
   book: Workbook,
   maxCells: number,
+  options: { excludeSummaryRows?: boolean } = {},
 ): WorkbookCatalog {
   let profile: ReturnType<typeof profileWorkbook>;
   try {
@@ -363,7 +364,9 @@ export function buildWorkbookCatalog(
       const columnKeys = new Set<string>();
       const rowCells: (Cell | undefined)[][] = [];
       const sourceRows: number[] = [];
+      const excluded = new Set(options.excludeSummaryRows ? summaryRows : []);
       for (let row = box.start.row + 1; row <= box.end.row; row++) {
+        if (excluded.has(row)) continue;
         const cells = Array.from(
           { length: box.end.col - box.start.col + 1 },
           (_, i) => sheet.cells.get(row, box.start.col + i),

@@ -22,6 +22,10 @@ export {
 export { ChangeBatch, ChangeBatchCollection } from './ChangeBatch.ts';
 export { ChangeCard, ChangeCardCollection } from './ChangeCard.ts';
 export {
+  CloudWorkbookImport,
+  CloudWorkbookImportCollection,
+} from './CloudWorkbookImport.ts';
+export {
   GuestModelConfig,
   GuestModelConfigCollection,
 } from './GuestModelConfig.ts';

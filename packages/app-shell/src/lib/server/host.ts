@@ -58,6 +58,10 @@ import { AppImportCollection } from '../objects/AppImport.ts';
 import { ApprovalCollection } from '../objects/Approval.ts';
 import { ChangeBatchCollection } from '../objects/ChangeBatch.ts';
 import { ChangeCardCollection } from '../objects/ChangeCard.ts';
+import {
+  CLOUD_WORKBOOK_HOLD,
+  CloudWorkbookImportCollection,
+} from '../objects/CloudWorkbookImport.ts';
 import { versionSummary } from '../ui/command-summary.ts';
 import { DEFAULT_OP_DEADLINE_MS } from './app-limits-env.ts';
 import { publish, setTenantScopedEvents } from './events.ts';
@@ -96,7 +100,7 @@ export interface DraftSlot {
   problem: string | null;
   /** A workflow owns this draft until its proof passes. */
   hold?: string | null;
-  holdReason?: 'workbook_import';
+  holdReason?: 'workbook_import' | 'cloud_workbook_import';
 }
 
 export interface ShellContext {
@@ -328,6 +332,26 @@ export async function getShellDb(): Promise<DatabaseInterface> {
   const db = cloud && isPostgresHandle(base) ? tenantBoundDb(base) : base;
   syncDb = db;
   return db;
+}
+
+async function hasCloudWorkbookStorage(
+  db: DatabaseInterface,
+  database: DatabaseConfig | null,
+): Promise<boolean> {
+  return (
+    database?.kind === 'postgres' &&
+    (db as { engine?: string }).engine === 'postgres' &&
+    (await db.tableExists('cloud_workbook_imports'))
+  );
+}
+
+/** Optional workbook state on the currently open cloud app. */
+export async function getCloudWorkbookDb(): Promise<DatabaseInterface | null> {
+  if ((await shellProfile()) !== 'cloud') return null;
+  await getHost();
+  const db = await getShellDb();
+  const { database } = await currentHolder();
+  return (await hasCloudWorkbookStorage(db, database)) ? db : null;
 }
 
 /**
@@ -788,22 +812,39 @@ async function adoptDraft(
     host: null,
     problem: null,
   };
-  // Workbook import is the desktop's: in cloud `app_imports` (no tenancy, no
-  // policy) is never read.
-  const pending =
-    (await shellProfile()) === 'cloud'
-      ? []
-      : await (await AppImportCollection.create({ db })).list({
+  const cloud = (await shellProfile()) === 'cloud';
+  const pending = cloud
+    ? (await hasCloudWorkbookStorage(db, database))
+      ? (
+          await (
+            await CloudWorkbookImportCollection.create({ db })
+          ).list({
+            where: {
+              draftId: slot.id,
+              ownerId: row.createdBy,
+            },
+            select: ['status'],
+            limit: 1,
+          })
+        ).some(
+          (entry) => entry.status === 'pending' || entry.status === 'failed',
+        )
+      : false
+    : (
+        await (
+          await AppImportCollection.create({ db })
+        ).list({
           where: { draftId: slot.id },
           limit: 1,
-        });
-  if (
-    pending[0] &&
-    !['review', 'published', 'discarded'].includes(pending[0].status)
-  ) {
-    slot.hold =
-      'The workbook import is still being checked. Return to Import to finish or discard it.';
-    slot.holdReason = 'workbook_import';
+        })
+      ).some(
+        (entry) => !['review', 'published', 'discarded'].includes(entry.status),
+      );
+  if (pending) {
+    slot.hold = cloud
+      ? CLOUD_WORKBOOK_HOLD
+      : 'The workbook import is still being checked. Return to Import to finish or discard it.';
+    slot.holdReason = cloud ? 'cloud_workbook_import' : 'workbook_import';
   }
   holder.slotRef = slot;
   // SQLite: the copy is a file. PostgreSQL: a schema; the directory (its

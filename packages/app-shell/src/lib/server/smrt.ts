@@ -44,12 +44,17 @@ import { lifecycleFromEnv } from './host-lifecycle.ts';
 import { installShellInference } from './inference.ts';
 import { isMethodCodeEntitled } from './method-code.ts';
 import { cloudMethodExecutor } from './method-runner.ts';
+import {
+  REMOTE_MCP_METADATA_PATH,
+  REMOTE_MCP_PATH,
+} from './remote-mcp-contract.ts';
 import { prepareShellSchema } from './schema.ts';
 import { protectShellTables } from './shell-tenancy.ts';
 import { admitAppWrite, vaultWriterAtStart } from './vault-follow.ts';
 
 export const runtime: SmrtSvelteKitRuntime = createSmrtSvelteKitRuntime({
   providerReadiness: createProviderReadinessProbe,
+  session: { skipPaths: [REMOTE_MCP_PATH, REMOTE_MCP_METADATA_PATH] },
   // Not in an operator command (`smrt-app-shell migrate-to-postgres`, #5193):
   // that one-shot process runs beside the server and must not start a second
   // job runner.

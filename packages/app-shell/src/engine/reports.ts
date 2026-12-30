@@ -88,6 +88,13 @@ export async function runAppReport(
   if (!raw) throw new Error('unknown report');
   const compiled = await compileReport(def, raw, tenantId);
   const { runRuntimeReport } = await import('@happyvertical/smrt-reports');
+  // PostgreSQL truncates TIMESTAMPTZ in the session zone. The operation's
+  // broker transaction keeps the UTC report calendar scoped to this query.
+  if (
+    adapterType === 'postgres' &&
+    compiled.spec.dimensions.some(({ bucket }) => bucket)
+  )
+    await db.query("SET LOCAL TIME ZONE 'UTC'");
   const result: AppReportResult = await runRuntimeReport(compiled, {
     db,
     ...(adapterType ? { adapterType } : {}),

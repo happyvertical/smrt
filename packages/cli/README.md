@@ -344,6 +344,15 @@ runtime, replace that object with `createSmrtSvelteKitRuntime()` from
 | `smrt playground dev` | Run the shared workspace host or local app playground |
 | `smrt playground list` | Show discovered playground modules and preview entries |
 
+### MCP Apps packaging
+
+`smrt mcp-apps validate` accepts fixed-URL OpenAI authentication metadata under
+`mcpServers.<name>.extensions["com.openai"].auth` in `mcp.json`. For a server
+using Client ID Metadata Documents, set `type` to `oauth`, declare HTTPS
+`authorizationUrl` and `tokenUrl` endpoints, and set `client` to
+`{ "mode": "cimd" }`. Keep credentials out of the package. See the
+[OpenAI OAuth configuration reference](https://developers.openai.com/plugins/build/plugins#oauth-configuration-reference).
+
 ### Application operations (`smrt app`)
 
 Operational commands for a generated smrt application, run from the
