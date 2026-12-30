@@ -2575,9 +2575,12 @@ all-or-nothing consent. An authorization request with no `scope` is now refused
 with `access_denied`. `consentScopes(request, sessionId)` previews the set.
 
 The SvelteKit export `createOAuthHandlers` supplies optional session-aware
-consent and account-grant routes. `listGrants(sessionId)` and
-`revokeGrant(sessionId, grantId)` confine account management to the signed-in
-subject. Migrate the private `users_oauth_*` tables before enabling the issuer.
+consent and account-grant routes. Set `redirectOnExplicitDenial: true` to return
+a verified explicit denial to the registered OAuth callback with
+`error=access_denied`, the original `state` if supplied, and the issuer.
+`listGrants(sessionId)` and `revokeGrant(sessionId, grantId)` confine account
+management to the signed-in subject. Migrate the private `users_oauth_*` tables
+before enabling the issuer.
 See [OAuth authorization](agents/oauth-authorization.md) for lifecycle,
 revocation, permission ceilings and the database test matrix.
 

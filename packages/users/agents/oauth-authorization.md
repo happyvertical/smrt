@@ -47,11 +47,24 @@ The `/sveltekit` export `createOAuthHandlers({ server, authorization,
 getSessionId })` provides Fetch-compatible `authorize`, `consent`, `grants` and
 `protocol` handlers. The host renders consent, supplies its existing cookie
 lookup, and preserves a validated local return path through magic-link login.
-Consent POST requires an exact same-origin Origin header and `decision=approve`;
-requested OAuth parameters remain on the authorization URL and are revalidated
-by the SDK. Grant revocation POST has the same origin check and takes `grantId`.
-All account/consent responses use private, no-store. No handler authenticates a
-session from OAuth client identity or accepts a browser-submitted user/tenant.
+Consent POST requires an exact same-origin Origin header. Keep the original
+OAuth parameters on the authorization URL so the SDK can revalidate them.
+`decision=approve` issues a session-bound grant after live authority checks.
+Grant revocation POST has the same origin check and takes `grantId`. Account
+and consent responses use private, no-store.
+
+Set `redirectOnExplicitDenial: true` on `createOAuthHandlers` to let the client
+finish linking after the user declines. A live session and a single
+`decision=deny` yield a 303 to the exact registered callback from the
+SDK-validated request. The callback carries `error=access_denied`, the
+request's `state` if present, and the authorization server's advertised `iss`.
+See [RFC 6749 §4.1.2.1](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1)
+and [RFC 9207 §2](https://www.rfc-editor.org/rfc/rfc9207#section-2).
+Denial leaves consent and authorization-code storage untouched. Invalid or
+ambiguous requests, including callbacks that already carry OAuth code-response
+fields, receive local errors. By default, an explicit denial receives a local
+403. A host with a custom durable consent handler can send verified explicit
+denials through this adapter and continue to use its own approval handler.
 
 ## Durable tenant consent (#6182)
 

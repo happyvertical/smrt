@@ -645,6 +645,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     narrowing: {
       scopePermissions?: Record<string, string[]>;
       requested?: string;
+      callback?: string;
       refuseUnheldScopes?: boolean;
       serverScopes?: string[];
       durableConsent?: (clientId: string) => SmrtOAuthDurableConsentPolicy;
@@ -719,10 +720,11 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       scopes: scopeNames,
       resources: [resource],
     });
-    const register = (id: string) =>
+    const callback = narrowing.callback ?? redirectUri;
+    const register = (id: string, registeredCallback = callback) =>
       storage.registerClient({
         id,
-        redirectUris: [redirectUri],
+        redirectUris: [registeredCallback],
         allowedScopes: scopeNames,
         tokenEndpointAuthMethod: 'none',
         createdAt: new Date(),
@@ -731,7 +733,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     const verifier = 'a'.repeat(43);
     const params = new URLSearchParams({
       client_id: clientId,
-      redirect_uri: redirectUri,
+      redirect_uri: callback,
       response_type: 'code',
       scope: narrowing.requested ?? 'read',
       code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -750,7 +752,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
             'code',
           ) as string,
           client_id: exchangeClient,
-          redirect_uri: redirectUri,
+          redirect_uri: callback,
           code_verifier: verifier,
           resource,
         }),
@@ -1660,6 +1662,171 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     expect((await handlers.consent(event(url.origin))).status).toBe(303);
     await f.sessions.destroySession(f.sessionId);
     expect((await handlers.consent(event(url.origin))).status).toBe(403);
+  });
+
+  describe('explicit consent denial callbacks (#6681)', () => {
+    function denialEvent(
+      params: URLSearchParams,
+      {
+        origin = 'https://service.example',
+        form = new URLSearchParams({ decision: 'deny' }),
+      }: { origin?: string | null; form?: URLSearchParams } = {},
+    ) {
+      const url = new URL('https://service.example/oauth/authorize');
+      url.search = params.toString();
+      return {
+        url,
+        request: new Request(url, {
+          method: 'POST',
+          headers: origin ? { origin } : {},
+          body: form,
+        }),
+      };
+    }
+
+    it('returns a repeatable, write-free denial to the registered client, including a durable client', async () => {
+      const callback = 'https://client.example/callback?keep=a%20b&keep=c';
+      const f = await fixture({
+        callback,
+        durableConsent: (clientId) => ({
+          allowedGrants: [{ clientId, resource, scopes: ['read'] }],
+          lifetimeSeconds: 600,
+          resolveAuthorityVersion: async () => 'generation-1',
+        }),
+      });
+      const handlers = createOAuthHandlers({
+        server: f.server,
+        authorization: f.authorization,
+        getSessionId: () => f.sessionId,
+        redirectOnExplicitDenial: true,
+      });
+      const state = 'original +/#? state';
+      f.params.set('state', state);
+      const form = new URLSearchParams({
+        decision: 'deny',
+        redirect_uri: 'https://other.example/callback',
+        state: 'incorrect',
+        iss: 'https://other.example/',
+      });
+
+      const storedCodes = () =>
+        isolated.baseDb.query(
+          'SELECT id FROM users_oauth_authorization_codes WHERE client_id = ?',
+          f.clientId,
+        );
+      expect((await storedCodes()).rows).toEqual([]);
+      const response = await handlers.consent(denialEvent(f.params, { form }));
+      expect(response.status).toBe(303);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      const location = response.headers.get('location') ?? '';
+      expect(location.startsWith(`${callback}&`)).toBe(true);
+      expect([...new URL(location).searchParams]).toEqual([
+        ['keep', 'a b'],
+        ['keep', 'c'],
+        ['error', 'access_denied'],
+        ['state', state],
+        ['iss', 'https://service.example/oauth'],
+      ]);
+      const retry = await handlers.consent(denialEvent(f.params));
+      expect(retry.headers.get('location')).toBe(location);
+      f.params.delete('state');
+      const noState = await handlers.consent(denialEvent(f.params));
+      expect(
+        new URL(noState.headers.get('location') ?? '').searchParams.has(
+          'state',
+        ),
+      ).toBe(false);
+
+      expect(await f.authorization.listGrants(f.sessionId)).toEqual([]);
+      expect((await storedCodes()).rows).toEqual([]);
+    });
+
+    it('keeps invalid submissions and inactive sessions local', async () => {
+      const f = await fixture();
+      let sessionId: string | null = f.sessionId;
+      const handlers = createOAuthHandlers({
+        server: f.server,
+        authorization: f.authorization,
+        getSessionId: () => sessionId,
+        redirectOnExplicitDenial: true,
+      });
+      async function expectLocal(
+        event: ReturnType<typeof denialEvent>,
+        status: number,
+      ) {
+        const response = await handlers.consent(event);
+        expect(response.status).toBe(status);
+        expect(response.headers.get('location')).toBeNull();
+      }
+      for (const origin of [null, 'https://foreign.example']) {
+        await expectLocal(denialEvent(f.params, { origin }), 403);
+      }
+      for (const body of [
+        '',
+        'decision=other',
+        'decision=deny&decision=approve',
+        'decision=approve&decision=deny',
+      ]) {
+        await expectLocal(
+          denialEvent(f.params, { form: new URLSearchParams(body) }),
+          403,
+        );
+      }
+      for (const [key, value] of [
+        ['redirect_uri', 'https://client.example/callback?unregistered=true'],
+        ['client_id', 'unknown'],
+        ['code_challenge_method', 'plain'],
+        ['code_challenge', 'invalid'],
+        ['resource', 'https://foreign.example/mcp'],
+        ['scope', 'unknown'],
+        ['response_type', 'token'],
+        ['response_mode', 'form_post'],
+      ]) {
+        const params = new URLSearchParams(f.params);
+        params.set(key, value);
+        await expectLocal(denialEvent(params), 400);
+      }
+      for (const key of [...f.params.keys(), 'state']) {
+        const params = new URLSearchParams(f.params);
+        if (key === 'state') params.set(key, 'first');
+        params.append(key, 'conflicting');
+        await expectLocal(denialEvent(params), 400);
+      }
+      for (const key of [
+        'code',
+        'state',
+        'iss',
+        'error',
+        'error_description',
+        'error_uri',
+      ]) {
+        const id = randomUUID();
+        const callback = `${redirectUri}?${key}=preexisting`;
+        await f.register(id, callback);
+        const params = new URLSearchParams(f.params);
+        params.set('client_id', id);
+        params.set('redirect_uri', callback);
+        await expectLocal(denialEvent(params), 400);
+      }
+      expect(await f.authorization.listGrants(f.sessionId)).toEqual([]);
+      const approved = await handlers.consent(
+        denialEvent(f.params, {
+          form: new URLSearchParams({ decision: 'approve' }),
+        }),
+      );
+      expect(approved.status).toBe(303);
+      const approvedParams = new URL(approved.headers.get('location') ?? '')
+        .searchParams;
+      expect(approvedParams.get('code')).toBeTruthy();
+      expect(approvedParams.get('iss')).toBe('https://service.example/oauth');
+      expect(approvedParams.has('error')).toBe(false);
+
+      sessionId = null;
+      await expectLocal(denialEvent(f.params), 401);
+      sessionId = f.sessionId;
+      await f.sessions.destroySession(f.sessionId);
+      await expectLocal(denialEvent(f.params), 401);
+    });
   });
 
   describe('consent narrows to the scopes the user holds (#5110)', () => {
