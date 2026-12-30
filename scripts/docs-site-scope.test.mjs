@@ -123,10 +123,15 @@ test('docs site build mirrors the deploy build and runs for PRs and merge groups
   assert.equal(build.needs, 'docs-scope');
   assert.equal(build.if, "needs.docs-scope.outputs.docs == 'true'");
   assert.equal(build['runs-on'], 'ubuntu-latest');
-  const runs = build.steps.map((step) => step.run).filter(Boolean);
-  assert.deepEqual(runs, ['pnpm --dir docs install --frozen-lockfile', 'pnpm docs:site:build']);
-  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(root.scripts['docs:site:build'], 'pnpm --dir docs build');
+  // Both steps must stay inside the docs workspace. A root `pnpm` script makes
+  // pnpm's dependency check install the whole monorepo first, unretried (#6645).
+  const publish = parse(
+    readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf8'),
+  );
+  const expected = ['pnpm --dir docs install --frozen-lockfile', 'pnpm --dir docs build'];
+  for (const job of [build, publish.jobs['deploy-docs']]) {
+    assert.deepEqual(job.steps.map((step) => step.run).filter(Boolean), expected);
+  }
   assert.doesNotMatch(JSON.stringify(build), /secrets\.|upload-pages-artifact|deploy-pages/);
 });
 

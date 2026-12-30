@@ -2256,7 +2256,7 @@ export class CurrentOrder extends SmrtObject {
       chmodSync: fs.chmodSync,
       renameSync: (...args) => {
         renameCount++;
-        if (renameCount === 4) throw new Error('manifest publication failed');
+        if (renameCount === 2) throw new Error('manifest publication failed');
         return fs.renameSync(...args);
       },
     };
@@ -2361,7 +2361,7 @@ export class CurrentOrder extends SmrtObject {
       chmodSync: fs.chmodSync,
       renameSync: (...args) => {
         renameCount++;
-        if (renameCount === 4 || renameCount === 5) {
+        if (renameCount === 2 || renameCount === 3) {
           throw new Error('publication or rollback failed');
         }
         return fs.renameSync(...args);

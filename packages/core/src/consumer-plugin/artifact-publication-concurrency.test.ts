@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import {
   type ArtifactFilesystem,
+  publishArtifactFiles,
   publishAtomicArtifact,
 } from './artifact-publication';
 
@@ -45,6 +46,40 @@ it('preserves each writer staging file when same-process publications overlap', 
     expect(fs.readdirSync(directory)).toEqual(['knowledge.json']);
   } finally {
     clock.mockRestore();
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+it('never leaves a published target missing while replacing a set', () => {
+  const directory = fs.mkdtempSync(join(tmpdir(), 'smrt-publication-set-'));
+  const files = ['build-schema.js', 'manifest.json'].map((name) => ({
+    path: join(directory, name),
+    content: 'next',
+  }));
+  for (const file of files) fs.writeFileSync(file.path, 'previous');
+  const missing: string[] = [];
+  const filesystem: ArtifactFilesystem = {
+    ...fs,
+    renameSync: (from, to) => {
+      fs.renameSync(from, to);
+      for (const file of files) {
+        if (!fs.existsSync(file.path)) missing.push(file.path);
+      }
+    },
+  };
+
+  try {
+    publishArtifactFiles(files, filesystem);
+    expect(missing).toEqual([]);
+    expect(files.map((file) => fs.readFileSync(file.path, 'utf8'))).toEqual([
+      'next',
+      'next',
+    ]);
+    expect(fs.readdirSync(directory).sort()).toEqual([
+      'build-schema.js',
+      'manifest.json',
+    ]);
+  } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
