@@ -43,6 +43,7 @@
  * @see https://github.com/happyvertical/smrt/issues/675
  */
 
+import type { DatabaseInterface } from '@happyvertical/sql';
 import type { SmrtObject } from './object.js';
 
 /**
@@ -59,6 +60,8 @@ export interface InterceptorContext {
   timestamp: Date;
   /** Operation type for debugging */
   operation: 'list' | 'get' | 'query' | 'save' | 'delete';
+  /** Executor bound to the originating collection or record. */
+  database?: DatabaseInterface;
   /** Additional metadata */
   metadata?: Record<string, unknown>;
 }
@@ -746,6 +749,7 @@ export function createInterceptorContext(
   collectionName?: string,
   metadata?: Record<string, unknown>,
   qualifiedClassName?: string,
+  database?: DatabaseInterface,
 ): InterceptorContext {
   return {
     className,
@@ -754,5 +758,6 @@ export function createInterceptorContext(
     timestamp: new Date(),
     metadata,
     qualifiedClassName,
+    database,
   };
 }

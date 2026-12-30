@@ -1329,6 +1329,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         this.constructor.name,
         undefined,
         this.getResolvedItemQualifiedName(),
+        this.db,
       ),
     );
     this.convertWhereKeys(
@@ -1819,6 +1820,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
+      this.db,
     );
     const scoped = (await GlobalInterceptors.executeBeforeList(
       this.getResolvedItemClassName(),
@@ -1946,6 +1948,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       target.constructor.name,
       undefined,
       targetIdentity,
+      this.db,
     );
     // The target's collection is not opened on this path before its read
     // scope is asked for, so tell policies which database it uses first (a
@@ -2430,6 +2433,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       itemQualifiedName,
+      this.db,
     );
     const interceptedOptions =
       (await GlobalInterceptors.executeBeforeList(
@@ -2489,6 +2493,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       relatedCollection.constructor.name,
       undefined,
       relatedQualifiedName,
+      relatedCollection.db,
     );
     const relatedInterceptedOptions =
       (await GlobalInterceptors.executeBeforeList(
@@ -3135,6 +3140,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         this.constructor.name,
         undefined,
         this.getResolvedItemQualifiedName(),
+        this.db,
       ),
     );
     await verifyPersistenceTable(
@@ -3453,6 +3459,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       itemQualifiedName,
+      this.db,
     );
     const interceptedFilter = await GlobalInterceptors.executeBeforeGet(
       itemClassName,
@@ -3647,6 +3654,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       itemQualifiedName,
+      this.db,
     );
     const interceptedOptions =
       (await GlobalInterceptors.executeBeforeList(
@@ -5134,6 +5142,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       itemQualifiedName,
+      this.db,
     );
     const interceptedOptions =
       (await GlobalInterceptors.executeBeforeList(
@@ -5229,6 +5238,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       itemQualifiedName,
+      this.db,
     );
     const interceptedOptions =
       (await GlobalInterceptors.executeBeforeList(
@@ -5439,6 +5449,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
+      this.db,
     );
     const interceptedQuery = await GlobalInterceptors.executeBeforeQuery(
       itemClassName,
@@ -6169,6 +6180,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
+      this.db,
     );
     const options = await GlobalInterceptors.executeBeforeList(
       className,
@@ -6313,6 +6325,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         this.constructor.name,
         undefined,
         this.getResolvedItemQualifiedName(),
+        this.db,
       ),
     );
     const scopedWhere = resolveMetaTypeInWhere(
@@ -6567,6 +6580,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       this.constructor.name,
       undefined,
       this.getResolvedItemQualifiedName(),
+      this.db,
     );
     const tenantPrefilter = await GlobalInterceptors.executeBeforeList(
       itemClassName,

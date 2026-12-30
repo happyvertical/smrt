@@ -3048,6 +3048,7 @@ export class SmrtObject extends SmrtClass {
       undefined,
       undefined,
       this.getResolvedQualifiedName(),
+      this._db,
     );
     const intercepted = await GlobalInterceptors.executeBeforeGet(
       className,
@@ -3431,6 +3432,7 @@ export class SmrtObject extends SmrtClass {
         undefined,
         undefined,
         instance.getResolvedQualifiedName(),
+        instance._db,
       );
       await GlobalInterceptors.executeBeforeDelete(instance, context);
       await instance.runHook('beforeDelete');
@@ -4030,6 +4032,7 @@ export class SmrtObject extends SmrtClass {
       undefined,
       undefined,
       this.getResolvedQualifiedName(),
+      this._db,
     );
     await GlobalInterceptors.executeBeforeSave(this, interceptorContext);
     if (this._writingThrough) {
@@ -4805,6 +4808,7 @@ export class SmrtObject extends SmrtClass {
       undefined,
       undefined,
       this.getResolvedQualifiedName(),
+      this._db,
     );
     await GlobalInterceptors.executeBeforeSave(this, interceptorContext);
 
@@ -7112,6 +7116,7 @@ export class SmrtObject extends SmrtClass {
       undefined,
       undefined,
       this.getResolvedQualifiedName(),
+      this._db,
     );
     await GlobalInterceptors.executeBeforeDelete(this, interceptorContext);
 

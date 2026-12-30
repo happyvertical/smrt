@@ -4,3 +4,5 @@ export {
   localAssetKey,
   makeLocalAssetLocator,
 } from './local-asset-locator.js';
+
+export { parsePrivateAssetLocator } from './private-asset-locator.js';
