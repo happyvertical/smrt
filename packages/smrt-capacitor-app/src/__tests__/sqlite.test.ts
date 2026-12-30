@@ -203,6 +203,43 @@ describe('Capacitor SQLite bridge', () => {
     }
   });
 
+  it.each([
+    false,
+    true,
+  ])('preserves SQLITE_FULL after native auto-rollback, with callback catch = %s', async (catchInCallback) => {
+    const db = await openCapacitorSqlite({ plugin, profileId: 'disk-full' });
+    await db.query('CREATE TABLE items (id TEXT PRIMARY KEY)');
+    await db.query("INSERT INTO items VALUES ('persistent')");
+    const full = Object.assign(new Error('Insufficient space'), {
+      code: 'SQLITE_FULL',
+    });
+    vi.spyOn(plugin, 'finish').mockRejectedValueOnce(
+      new Error('cannot rollback - no transaction is active'),
+    );
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query("INSERT INTO items VALUES ('unconfirmed')");
+        vi.spyOn(plugin, 'query').mockRejectedValueOnce(full);
+        const failingWrite = tx.query("INSERT INTO items VALUES ('full')");
+        if (catchInCallback) await expect(failingWrite).rejects.toBe(full);
+        else await failingWrite;
+      }),
+    ).rejects.toBe(full);
+    await expect(db.query('SELECT 1')).rejects.toThrow('connection is closed');
+
+    const reopened = await openCapacitorSqlite({
+      plugin,
+      profileId: 'disk-full',
+    });
+    try {
+      expect((await reopened.query('SELECT * FROM items')).rows).toEqual([
+        { id: 'persistent' },
+      ]);
+    } finally {
+      await reopened.close();
+    }
+  });
+
   it('closes an ambiguous commit and keeps the existing data recoverable', async () => {
     const db = await openCapacitorSqlite({ plugin, profileId: 'recoverable' });
     await db.query('CREATE TABLE items (id TEXT PRIMARY KEY)');

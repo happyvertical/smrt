@@ -175,17 +175,22 @@ export async function openCapacitorSqlite(
     return { rows, rowCount: result.rowCount };
   }
 
-  async function abandon(error: unknown): Promise<never> {
+  async function abandon(
+    error: unknown,
+    initiatingFailure?: { error: unknown },
+  ): Promise<never> {
     state = 'failed';
+    const cause = initiatingFailure ? initiatingFailure.error : error;
     try {
       await closeNative();
     } catch (closeError) {
       throw new AggregateError(
-        [error, closeError],
+        initiatingFailure ? [cause, error, closeError] : [error, closeError],
         'Local SQLite connection could not be recovered.',
+        { cause },
       );
     }
-    throw error;
+    throw cause;
   }
 
   async function begin(kind: TransactionScopeKind) {
@@ -232,7 +237,7 @@ export async function openCapacitorSqlite(
     return {
       tx,
       isActive: () => active,
-      async finish(commit: boolean) {
+      async finish(commit: boolean, initiatingFailure?: { error: unknown }) {
         if (!active) throw new Error('Local SQLite transaction is closed.');
         active = false;
         try {
@@ -240,7 +245,12 @@ export async function openCapacitorSqlite(
           try {
             await plugin.finish({ ...scope, commit: commit && !failure });
           } catch (error) {
-            await abandon(error);
+            // SQLite can roll back automatically (for example on SQLITE_FULL).
+            // Close the uncertain connection and preserve the initiating error.
+            await abandon(
+              error,
+              initiatingFailure ?? (commit ? failure : undefined),
+            );
           }
           if (commit && failure) throw failure.error;
         } finally {
@@ -258,14 +268,7 @@ export async function openCapacitorSqlite(
     try {
       result = await callback(scope.tx);
     } catch (error) {
-      try {
-        await scope.finish(false);
-      } catch (rollbackError) {
-        throw new AggregateError(
-          [error, rollbackError],
-          'Local SQLite transaction rollback failed.',
-        );
-      }
+      await scope.finish(false, { error });
       throw error;
     }
     await scope.finish(true);

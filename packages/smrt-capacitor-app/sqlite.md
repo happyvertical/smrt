@@ -51,7 +51,8 @@ flow for backup and transfer. Clearing app data or uninstalling removes the
 profile files. The native bridge fails if unavailable and preserves existing
 database files on SQLite corruption or I/O errors. An ambiguous commit error
 closes the connection. Reopen and inspect the durable state before retrying the
-operation.
+operation. If SQLite has already rolled back after a disk-full failure, cleanup
+closes the connection and the initiating `SQLITE_FULL` error is returned.
 
 The adapter uses Android's platform SQLite, so SQL features depend on the
 device's SQLite version. The browser can import its code for shared typing and
