@@ -101,6 +101,12 @@ describe('the renderer chosen per field', () => {
     expect(
       chooseRenderer({ ...base, type: 'text', ui: { widget: 'url' } }),
     ).toBe('url');
+    expect(
+      chooseRenderer({ ...base, type: 'integer', ui: { widget: 'currency' } }),
+    ).toBe('money');
+    expect(
+      chooseRenderer({ ...base, type: 'text', ui: { widget: 'currency' } }),
+    ).toBe('currency');
     expect(chooseRenderer({ ...base, type: 'foreignKey' })).toBe('text');
     expect(
       chooseRenderer({ ...base, type: 'crossPackageRef', related: 'a:B' }),

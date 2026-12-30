@@ -48,7 +48,14 @@ export function chooseRenderer(
   if (field.type === 'boolean') return 'boolean';
   if (isRelation(field)) return 'relation';
   if (field.enum && field.enum.length > 0) return 'enum';
-  if (field.ui?.widget) return field.ui.widget;
+  if (field.ui?.widget) {
+    // Minor-unit integer fields declare ui.widget = 'currency' (#6627), which
+    // uses the minor-unit MoneyInput rather than the ISO-4217 CurrencySelect.
+    if (field.ui.widget === 'currency' && field.type === 'integer') {
+      return 'money';
+    }
+    return field.ui.widget;
+  }
   if (
     field.type === 'json' &&
     modelId !== undefined &&

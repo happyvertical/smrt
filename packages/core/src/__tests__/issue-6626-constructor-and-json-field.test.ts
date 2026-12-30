@@ -468,6 +468,41 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(listed[0].promotedAssetId).toBeNull();
   });
 
+  it('preserves caller-supplied STI discriminator field when parent copies options and child overrides the field initializer', () => {
+    @smrt({ tableStrategy: 'sti' })
+    class StiParentContract extends SmrtObject {
+      @field({ type: 'text' })
+      contractType: string = 'order';
+
+      constructor(options: { contractType?: string } = {}) {
+        super(options);
+        if (options.contractType !== undefined) {
+          this.contractType = options.contractType;
+        }
+      }
+    }
+
+    @smrt()
+    class StiChildOrder extends StiParentContract {
+      override contractType: string = 'order';
+
+      constructor(options: { contractType?: string } = {}) {
+        super(options);
+        // Simulate ES2022 `useDefineForClassFields: true` subclass field
+        // initialization running after `super(options)` copied `options.contractType`.
+        Object.defineProperty(this, 'contractType', {
+          value: 'order',
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+      }
+    }
+
+    const asEstimate = new StiChildOrder({ contractType: 'estimate' });
+    expect(asEstimate.contractType).toBe('estimate');
+  });
+
   describe('guarded JSON field helpers', () => {
     it('validates record shapes and isolates fallback mutations', () => {
       const helper = guardedJsonRecord<{ count: number }>({

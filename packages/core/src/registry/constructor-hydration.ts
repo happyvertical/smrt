@@ -27,6 +27,7 @@ interface ActiveWriteTrackerFrame {
   writeCounts: Map<string, number>;
   installedOn: object | null;
   ignoreWritesAfterOptionRead?: ReadonlySet<string>;
+  rawOptions?: Record<string, unknown>;
 }
 
 const activeTrackerStack: ActiveWriteTrackerFrame[] = [];
@@ -336,7 +337,13 @@ export function installSmrtConstructorWriteTracker(
       },
       set(val: unknown) {
         frame.values.set(key, val);
-        if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
+        const isVerbatimOptionEcho =
+          frame.rawOptions !== undefined &&
+          Object.is(val, frame.rawOptions[key]);
+        if (
+          !isVerbatimOptionEcho &&
+          !frame.ignoreWritesAfterOptionRead?.has(key)
+        ) {
           frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
         }
       },
@@ -450,12 +457,16 @@ function extractNativeConstructorBody(classSource: string): string | null {
   return classSource.slice(bodyStart, Math.max(bodyStart, i - 1));
 }
 
-function getNativeConstructorAssignedProps(
+function getConstructorAssignedProps(
   newTarget: Function,
   baseCtor: Function,
+  options: { requireOptionReference?: boolean } = {},
 ): ReadonlySet<string> {
-  const cached = nativeConstructorAssignedCache.get(newTarget);
-  if (cached) return cached;
+  const requireOptionRef = options.requireOptionReference === true;
+  if (!requireOptionRef) {
+    const cached = nativeConstructorAssignedCache.get(newTarget);
+    if (cached) return cached;
+  }
   const assigned = new Set<string>();
   let cursor: unknown = newTarget;
   while (
@@ -470,9 +481,29 @@ function getNativeConstructorAssignedProps(
       );
       if (body) {
         for (const m of body.matchAll(
-          /\bthis\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:(?:\|\||&&|\?\?)?=)(?!=)/g,
+          /\bthis\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*((?:\|\||&&|\?\?)?=)(?!=)/g,
         )) {
-          assigned.add(m[1]);
+          const propName = m[1];
+          const op = m[2];
+          const afterEq = body.slice(m.index + m[0].length);
+          if (op === '=') {
+            const verbatimMatch =
+              /^\s*(?:options|opts|params|config)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:[;,}\r\n]|$)/.exec(
+                afterEq,
+              );
+            if (verbatimMatch?.[1] === propName) {
+              continue;
+            }
+          }
+          if (requireOptionRef) {
+            const statementEnd = afterEq.search(/[;\r\n]/);
+            const rhs =
+              statementEnd === -1 ? afterEq : afterEq.slice(0, statementEnd);
+            if (!/\b(?:options|opts|params|config)\b/.test(rhs)) {
+              continue;
+            }
+          }
+          assigned.add(propName);
         }
       }
     } catch {
@@ -480,8 +511,17 @@ function getNativeConstructorAssignedProps(
     }
     cursor = Object.getPrototypeOf(cursor);
   }
-  nativeConstructorAssignedCache.set(newTarget, assigned);
+  if (!requireOptionRef) {
+    nativeConstructorAssignedCache.set(newTarget, assigned);
+  }
   return assigned;
+}
+
+function getNativeConstructorAssignedProps(
+  newTarget: Function,
+  baseCtor: Function,
+): ReadonlySet<string> {
+  return getConstructorAssignedProps(newTarget, baseCtor);
 }
 
 function probeSmrtClassConstructor(
@@ -506,6 +546,9 @@ function probeSmrtClassConstructor(
       registered,
       newTarget,
     );
+    const assignedProps = getConstructorAssignedProps(newTarget, baseCtor, {
+      requireOptionReference: true,
+    });
     const probeReadOptions = new Set<string>();
     const probeSeed: Record<PropertyKey, unknown> = {
       _extractingFields: true,
@@ -515,13 +558,21 @@ function probeSmrtClassConstructor(
     };
     const probeOptions = new Proxy(probeSeed, {
       get(target, prop, receiver) {
-        if (typeof prop === 'string' && !Object.hasOwn(target, prop)) {
+        if (
+          typeof prop === 'string' &&
+          !Object.hasOwn(target, prop) &&
+          assignedProps.has(prop)
+        ) {
           probeReadOptions.add(prop);
         }
         return Reflect.get(target, prop, receiver);
       },
       has(target, prop) {
-        if (typeof prop === 'string' && !Object.hasOwn(target, prop)) {
+        if (
+          typeof prop === 'string' &&
+          !Object.hasOwn(target, prop) &&
+          assignedProps.has(prop)
+        ) {
           probeReadOptions.add(prop);
         }
         return Reflect.has(target, prop);
@@ -853,6 +904,7 @@ export function wrapSmrtObjectConstructor<T extends Function>(ctor: T): T {
             values: new Map(),
             writeCounts: new Map(),
             installedOn: null,
+            rawOptions: rawOpts,
           };
           readOptions = new Set<string>();
           const trackedOpts = new Proxy(rawOpts, {
