@@ -17,6 +17,8 @@ export function assembleCookbook(
     name?: string;
     description?: string;
     specs?: string;
+    models?: Cookbook['models'];
+    links?: Cookbook['links'];
   } = {},
 ): Cookbook {
   const cookbook: Cookbook = {
@@ -37,5 +39,7 @@ export function assembleCookbook(
       ids.map((id) => [id, overviews[id]]),
     );
   }
+  if (extras.models) cookbook.models = structuredClone(extras.models);
+  if (extras.links?.length) cookbook.links = structuredClone(extras.links);
   return cookbook;
 }

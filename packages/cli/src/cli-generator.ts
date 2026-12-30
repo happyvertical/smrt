@@ -835,8 +835,10 @@ export class CLIGenerator {
     const firstArg = argv[0];
     const secondArg = argv[1];
 
-    // Skip if first arg is already a colon-separated command
-    if (firstArg.includes(':')) return argv;
+    // Skip if first arg is already a colon-separated command or a built-in package management verb
+    if (firstArg.includes(':') || firstArg === 'add' || firstArg === 'remove') {
+      return argv;
+    }
 
     // Skip if first arg looks like an option
     if (firstArg.startsWith('-')) return argv;

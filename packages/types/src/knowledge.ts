@@ -1,4 +1,5 @@
 import type { CapabilityClassification } from './capability.js';
+import type { SmrtPackageDescriptor } from './package-descriptor.js';
 import type { PackageBrowserCapability, RecipeDefinition } from './recipe.js';
 
 /** Kind of generated surface a knowledge entry describes (REST/CLI/MCP/AI). */
@@ -309,6 +310,12 @@ export interface DomainKnowledgeManifest {
    * measure, so the field is additive to schema version 1.
    */
   browser?: PackageBrowserCapability;
+  /**
+   * Declarative package mount descriptor (`smrt-package.json`, ADR 0003 / #6625),
+   * projected when the package ships `smrt-package.json`. Additive to schema
+   * version 1.
+   */
+  descriptor?: SmrtPackageDescriptor;
 }
 
 /** Result of a domain-knowledge freshness check (stale references, error/warning counts). */

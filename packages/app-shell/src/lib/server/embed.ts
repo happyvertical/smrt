@@ -6,6 +6,11 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  RemoteMcpOptions,
+  RemoteWorkbookSourceCleanupResult,
+  RemoteWorkbookSourceCleanupScope,
+} from './remote-mcp-contract.js';
+import type {
   Drain,
   DrainCall,
   ShutdownResult,
@@ -13,6 +18,12 @@ import type {
   StepStatus,
 } from './shutdown.ts';
 
+export type {
+  RemoteMcpEligibility,
+  RemoteMcpOptions,
+  RemoteWorkbookSourceCleanupResult,
+  RemoteWorkbookSourceCleanupScope,
+} from './remote-mcp-contract.js';
 export type { Drain, DrainCall, ShutdownResult, ShutdownStep, StepStatus };
 
 /** Request listener for `http.createServer`, or middleware for Express/Connect/Polka. */
@@ -39,3 +50,17 @@ export declare const drain: Drain;
 export declare function enableDesktopSupportMenu(
   options?: import('./embed-slot.js').DesktopSupportMenuOptions,
 ): void;
+
+/** Configure the cloud remote MCP resource once, before serving requests. */
+export declare function configureRemoteMcp(
+  options: RemoteMcpOptions,
+): Promise<void>;
+
+/**
+ * Erase the expired private workbook source for one exact cloud tenant,
+ * current owner and app. A cleared or absent result confirms no private
+ * workbook source remains. An unexpired result permits a later retry.
+ */
+export declare function cleanupExpiredRemoteWorkbookSource(
+  scope: RemoteWorkbookSourceCleanupScope,
+): Promise<RemoteWorkbookSourceCleanupResult>;

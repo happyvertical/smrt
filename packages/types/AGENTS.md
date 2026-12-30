@@ -13,6 +13,7 @@ Shared TypeScript type definitions. Prevents circular dependencies between packa
 | `knowledge.ts` | Additive schema-version-1 domain knowledge contracts shared by core generation and development tooling |
 | `data-query.ts` | Serializable bounded query request/result envelope, allowlisted schema, filters, paging, totals, freshness, and facets |
 | `cookbook.ts` | `Cookbook` and parts — cookbook v1 document contract, type-only (parser in smrt-core `./cookbook`, see core `agents/cookbook.md`) |
+| `package-descriptor.ts` | `SmrtPackageDescriptor` and parts — `smrt-package.json` v1 declarative mount contract (ADR 0003 / #6625; validator in smrt-core `./consumer-plugin`) |
 | `capability.ts` | `CapabilityEffect`, `CapabilityClassification`, `CapabilityDeclaration` — the one classification contract (effect/idempotent/openWorld + fail-closed default) shared by generated model tools, view intents, and playbook steps (#2587) |
 
 ## Rules

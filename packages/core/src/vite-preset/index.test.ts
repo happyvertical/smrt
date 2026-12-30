@@ -668,6 +668,492 @@ describe('smrt() Vite preset', () => {
     });
   });
 
+  describe('code-first cookbook isolation (#6623)', () => {
+    it('builds local routes identically with or without smrt.cookbook.json on disk', async () => {
+      const withoutCookbook = await smrt({
+        projectRoot: root,
+        packages: ['@test/pkg'],
+      });
+      await runBuild(withoutCookbook as AnyPlugin[], root);
+      expect(
+        existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+
+      rmSync(join(root, '.smrt'), { recursive: true, force: true });
+      rmSync(join(root, 'src/routes'), { recursive: true, force: true });
+      writeFileSync(
+        join(root, 'smrt.cookbook.json'),
+        JSON.stringify({
+          $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
+          version: 1,
+          recipes: [],
+          features: ['@test/pkg:Widget'],
+          policies: [],
+        }),
+      );
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const withCookbook = await smrt({
+        projectRoot: root,
+        packages: ['@test/pkg'],
+      });
+      await runBuild(withCookbook as AnyPlugin[], root);
+      expect(
+        existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+      expect(warn).toHaveBeenCalled();
+    });
+  });
+
+  describe('consumer.routes and stale manifest pruning (ADR 0003 / #6625)', () => {
+    it('reads consumer.routes from smrt.config.ts and prunes removed packages from .smrt/manifest.json', async () => {
+      const { resolveConfig } = await import('vite');
+      // Give @test/pkg Widget an enabled API route and add a sibling @test/keep package
+      const writeApiProvider = (
+        name: string,
+        className: string,
+        collection: string,
+      ) => {
+        const dir = join(root, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version: '1.0.0',
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                collection,
+                fields: {},
+                methods: {},
+                decoratorConfig: { api: { include: ['list'] } },
+              },
+            },
+          }),
+        );
+      };
+      writeApiProvider('@test/pkg', 'Widget', 'widgets');
+      writeApiProvider('@test/keep', 'Keeper', 'keepers');
+
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: ['@test/pkg', '@test/keep'],\n    routes: ['@test/pkg:Widget'],\n  },\n};\n`,
+      );
+      const addedPlugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await resolveConfig(
+        { configFile: false, root, logLevel: 'silent', plugins: addedPlugins },
+        'build',
+      );
+      for (const p of addedPlugins) await callHook(p, 'buildStart', {});
+
+      expect(existsSync(join(root, 'src/routes/api/widgets/+server.ts'))).toBe(
+        true,
+      );
+      const manifestWithPkg = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestWithPkg.objects).some((k) => k.includes('Widget')),
+      ).toBe(true);
+      expect(
+        Object.keys(manifestWithPkg.objects).some((k) => k.includes('Keeper')),
+      ).toBe(true);
+
+      // Remove `@test/pkg` from `consumer.packages` while keeping it installed in `node_modules`
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: ['@test/keep'],\n  },\n};\n`,
+      );
+      const narrowedPlugins = (await smrt({
+        projectRoot: root,
+      })) as AnyPlugin[];
+      await resolveConfig(
+        {
+          configFile: false,
+          root,
+          logLevel: 'silent',
+          plugins: narrowedPlugins,
+        },
+        'build',
+      );
+      for (const p of narrowedPlugins) await callHook(p, 'buildStart', {});
+
+      const manifestAfterNarrow = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestAfterNarrow.objects).some((k) =>
+          k.includes('Widget'),
+        ),
+      ).toBe(false);
+      expect(
+        Object.keys(manifestAfterNarrow.objects).some((k) =>
+          k.includes('Keeper'),
+        ),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets/+server.ts'))).toBe(
+        false,
+      );
+
+      // Finally remove all external packages (`packages: []` + uninstalled `node_modules`)
+      rmSync(join(root, 'node_modules'), { recursive: true, force: true });
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: [],\n  },\n};\n`,
+      );
+      const emptyPlugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(emptyPlugins, root);
+      const manifestAfterEmpty = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestAfterEmpty.objects).some((k) =>
+          k.includes('Keeper'),
+        ),
+      ).toBe(false);
+      expect(existsSync(join(root, '.smrt/register.js'))).toBe(false);
+    });
+
+    it('preserves transitive smrtDependencies entries while consumed and prunes them on removal', async () => {
+      const writeProviderWithDeps = (
+        name: string,
+        className: string,
+        collection: string,
+        smrtDependencies: string[] = [],
+      ) => {
+        const dir = join(root, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version: '1.0.0',
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            packageVersion: '1.0.0',
+            ...(smrtDependencies.length > 0 ? { smrtDependencies } : {}),
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                packageVersion: '1.0.0',
+                collection,
+                fields: {},
+                methods: {},
+              },
+            },
+          }),
+        );
+      };
+
+      writeProviderWithDeps('@test/transitive', 'TransitiveDep', 'transitives');
+      // `@test/pkg`'s manifest declares `smrtDependencies: ['@test/transitive']`
+      // and carries `@test/transitive:TransitiveDep` alongside its own `Widget`
+      // (as app-shell / composite manifests do), while `@test/keep` is unrelated.
+      const pkgManifestPath = join(
+        root,
+        'node_modules/@test/pkg/dist/manifest.json',
+      );
+      writeProviderWithDeps('@test/pkg', 'Widget', 'widgets', [
+        '@test/transitive',
+      ]);
+      const pkgManifest = JSON.parse(readFileSync(pkgManifestPath, 'utf8'));
+      pkgManifest.objects['@test/transitive:TransitiveDep'] = {
+        className: 'TransitiveDep',
+        qualifiedName: '@test/transitive:TransitiveDep',
+        packageName: '@test/transitive',
+        packageVersion: '1.0.0',
+        collection: 'transitives',
+        fields: {},
+        methods: {},
+      };
+      writeFileSync(pkgManifestPath, JSON.stringify(pkgManifest, null, 2));
+      writeProviderWithDeps('@test/keep', 'Keeper', 'keepers');
+
+      // Seed `.smrt/manifest.json` with transitive `smrtDependencies` and an
+      // entry without `providerPackageName` as well, then run a full preset build
+      // (smrtConsumer followed by smrtPlugin).
+      mkdirSync(join(root, '.smrt'), { recursive: true });
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify({
+          version: '1.0.0',
+          moduleType: 'smrt',
+          packageName: 'fixture-app',
+          smrtDependencies: ['@test/pkg', '@test/transitive', '@test/keep'],
+          objects: {
+            '@test/transitive:TransitiveDep': {
+              className: 'TransitiveDep',
+              qualifiedName: '@test/transitive:TransitiveDep',
+              packageName: '@test/transitive',
+              packageVersion: '1.0.0',
+              collection: 'transitives',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      writeConfig(['@test/pkg', '@test/keep']);
+      const withParent = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(withParent, root);
+
+      const preservedManifest = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(preservedManifest.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(true);
+      expect(
+        Object.keys(preservedManifest.objects).some((k) =>
+          k.includes('Widget'),
+        ),
+      ).toBe(true);
+      expect(preservedManifest.smrtDependencies).toContain('@test/transitive');
+
+      // Also verify `smrtPlugin` preserves transitive entries lacking `providerPackageName`
+      delete preservedManifest.objects['@test/transitive:TransitiveDep']
+        .providerPackageName;
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify(preservedManifest, null, 2),
+      );
+      const producerOnly = withParent.find(
+        (p) => p.name === 'smrt-auto-service',
+      );
+      if (producerOnly) await callHook(producerOnly, 'buildStart', {});
+      const afterProducer = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(afterProducer.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(true);
+      expect(afterProducer.smrtDependencies).toContain('@test/transitive');
+
+      // Now remove `@test/pkg` from `consumer.packages`: `@test/transitive` is no longer reachable
+      writeConfig(['@test/keep']);
+      const withoutParent = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(withoutParent, root);
+
+      const prunedManifest = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(prunedManifest.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(false);
+      expect(
+        Object.keys(prunedManifest.objects).some((k) => k.includes('Widget')),
+      ).toBe(false);
+      expect(
+        Object.keys(prunedManifest.objects).some((k) => k.includes('Keeper')),
+      ).toBe(true);
+    });
+
+    it('handles nested pnpm virtual-store resolution, version shadowing, and subpath manifest entries', async () => {
+      const writeCustomProvider = (
+        baseDir: string,
+        name: string,
+        version: string,
+        className: string,
+        smrtDependencies: string[] = [],
+      ) => {
+        const dir = join(baseDir, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version,
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            packageVersion: version,
+            ...(smrtDependencies.length > 0 ? { smrtDependencies } : {}),
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                packageVersion: version,
+                collection: `${className.toLowerCase()}s`,
+                fields: {},
+                methods: {},
+              },
+            },
+          }),
+        );
+        return dir;
+      };
+
+      // Root has `@test/deep@1.0.0`, while `@test/parent` lists `[@test/mid, @test/hidden]`
+      // and `@test/hidden` (only installed inside `@test/mid`) depends on `@test/deep@2.0.0`.
+      writeCustomProvider(root, '@test/deep', '1.0.0', 'Deep');
+      writeCustomProvider(root, '@test/parent', '1.0.0', 'Parent', [
+        '@test/mid',
+        '@test/hidden',
+      ]);
+      const midDir = writeCustomProvider(root, '@test/mid', '1.0.0', 'Mid', [
+        '@test/hidden',
+      ]);
+      const hiddenDir = writeCustomProvider(
+        midDir,
+        '@test/hidden',
+        '1.0.0',
+        'Hidden',
+        ['@test/deep'],
+      );
+      writeCustomProvider(hiddenDir, '@test/deep', '2.0.0', 'Deep');
+
+      // Subpath package `@test/multi/lite` whose root manifest lists `@test/rootonly`
+      // while `./lite/manifest.json` lists `@test/liteonly`.
+      writeCustomProvider(root, '@test/rootonly', '1.0.0', 'RootOnly');
+      writeCustomProvider(root, '@test/liteonly', '1.0.0', 'LiteOnly');
+      const multiDir = join(root, 'node_modules/@test/multi');
+      mkdirSync(join(multiDir, 'dist/lite'), { recursive: true });
+      writeFileSync(
+        join(multiDir, 'package.json'),
+        JSON.stringify({
+          name: '@test/multi',
+          version: '1.0.0',
+          exports: {
+            '.': './dist/index.js',
+            './manifest.json': './dist/manifest.json',
+            './lite': './dist/lite/index.js',
+            './lite/manifest.json': './dist/lite/manifest.json',
+          },
+        }),
+      );
+      writeFileSync(join(multiDir, 'dist/index.js'), 'export {};\n');
+      writeFileSync(join(multiDir, 'dist/lite/index.js'), 'export {};\n');
+      writeFileSync(
+        join(multiDir, 'dist/manifest.json'),
+        JSON.stringify({
+          moduleType: 'smrt',
+          packageName: '@test/multi',
+          packageVersion: '1.0.0',
+          smrtDependencies: ['@test/rootonly'],
+          objects: {},
+        }),
+      );
+      writeFileSync(
+        join(multiDir, 'dist/lite/manifest.json'),
+        JSON.stringify({
+          moduleType: 'smrt',
+          packageName: '@test/multi',
+          packageVersion: '1.0.0',
+          smrtDependencies: ['@test/liteonly'],
+          objects: {
+            '@test/multi:LiteItem': {
+              className: 'LiteItem',
+              qualifiedName: '@test/multi:LiteItem',
+              packageName: '@test/multi',
+              packageVersion: '1.0.0',
+              collection: 'lite_items',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      mkdirSync(join(root, '.smrt'), { recursive: true });
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify({
+          version: '1.0.0',
+          moduleType: 'smrt',
+          packageName: 'fixture-app',
+          smrtDependencies: [
+            '@test/parent',
+            '@test/deep',
+            '@test/rootonly',
+            '@test/liteonly',
+          ],
+          objects: {
+            '@test/deep:Deep': {
+              className: 'Deep',
+              qualifiedName: '@test/deep:Deep',
+              packageName: '@test/deep',
+              packageVersion: '2.0.0',
+              collection: 'deeps',
+              fields: {},
+              methods: {},
+            },
+            '@test/rootonly:RootOnly': {
+              className: 'RootOnly',
+              qualifiedName: '@test/rootonly:RootOnly',
+              packageName: '@test/rootonly',
+              packageVersion: '1.0.0',
+              collection: 'rootonlys',
+              fields: {},
+              methods: {},
+            },
+            '@test/liteonly:LiteOnly': {
+              className: 'LiteOnly',
+              qualifiedName: '@test/liteonly:LiteOnly',
+              packageName: '@test/liteonly',
+              packageVersion: '1.0.0',
+              collection: 'liteonlys',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      writeConfig(['@test/parent', '@test/multi/lite']);
+      const plugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      for (const p of plugins) {
+        await callHook(p, 'configResolved', { root, build: {}, plugins });
+      }
+      const producer = plugins.find((p) => p.name === 'smrt-auto-service');
+      if (producer) await callHook(producer, 'buildStart', {});
+
+      const result = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      // `@test/deep@2.0.0` survived despite `@test/deep@1.0.0` at root and `@test/hidden` nested under `@test/mid`
+      expect(result.objects['@test/deep:Deep']?.packageVersion).toBe('2.0.0');
+      // `@test/liteonly` from `./lite/manifest.json` survived, while `@test/rootonly` from unselected root manifest was pruned
+      expect(result.objects['@test/liteonly:LiteOnly']).toBeDefined();
+      expect(result.objects['@test/rootonly:RootOnly']).toBeUndefined();
+    });
+  });
+
   describe('existing call sites', () => {
     it('keeps smrtConsumer and smrtPlugin working on their own subpaths', async () => {
       const consumer = await import('../consumer-plugin.js');

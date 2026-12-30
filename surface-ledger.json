@@ -1797,6 +1797,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./smrt-package.json",
+    "issue": 6625,
+    "nearest": [
+      "@happyvertical/smrt-content#./manifest.json"
+    ],
+    "reason": "ADR 0003 requires publishing declarative package mount metadata at ./smrt-package.json separate from the runtime manifest.json so smrt add and doctor read presets, pages, and suggested tools without loading runtime registration."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-content#./svelte",
     "grandfathered": true
   },
@@ -6275,6 +6284,17 @@
       "@happyvertical/smrt-jobs:SmrtJob"
     ],
     "reason": "One owner-meaningful change in a ChangeBatch: its engine commands, order, source, revision, checks and review questions, soft-removable so it can be put back. AppDraftVersion stores resulting definitions without the commands, so a card cannot be removed from the middle of a chain from it."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:CloudWorkbookImport",
+    "issue": 6663,
+    "nearest": [
+      "@happyvertical/smrt-app-shell:AppImport",
+      "@happyvertical/smrt-app-shell:AppDraft",
+      "@happyvertical/smrt-app-shell:AppApprovedImport"
+    ],
+    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication."
   },
   {
     "kind": "model",

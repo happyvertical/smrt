@@ -56,6 +56,7 @@ class RecipeState {
    */
   unavailableRecipes = $state<string[]>([]);
   unavailableFeatures = $state<string[]>([]);
+  customModelRefs = $state<string[]>([]);
 
   /** The rules live in `plan-data.ts`; this holds their data in runes. */
   get data(): PlanData {
@@ -66,6 +67,7 @@ class RecipeState {
       features: this.features,
       unavailableRecipes: this.unavailableRecipes,
       unavailableFeatures: this.unavailableFeatures,
+      customModelRefs: this.customModelRefs,
     };
   }
 
@@ -76,6 +78,7 @@ class RecipeState {
     this.features = next.features;
     this.unavailableRecipes = next.unavailableRecipes;
     this.unavailableFeatures = next.unavailableFeatures;
+    this.customModelRefs = next.customModelRefs ?? [];
   }
 
   /** Forget the ids this version does not know (the visitor's explicit say). */
@@ -167,7 +170,10 @@ class RecipeState {
 
   /** Replace everything from a validated cookbook. */
   load(
-    cookbook: Pick<Cookbook, 'recipes' | 'features' | 'policies' | 'exposure'>,
+    cookbook: Pick<
+      Cookbook,
+      'recipes' | 'features' | 'policies' | 'exposure' | 'models'
+    >,
   ): void {
     this.set(planFromCookbook(cookbook));
   }

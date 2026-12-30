@@ -122,7 +122,7 @@ export const HOSTED_ONLY_PACKAGES = [
 ] as const;
 
 export function hostedOnlyTables(): Set<string> {
-  const tables = new Set<string>();
+  const tables = new Set<string>(['cloud_workbook_imports']);
   for (const packageName of HOSTED_ONLY_PACKAGES)
     for (const name of ObjectRegistry.getClassesByPackage(packageName).keys()) {
       const table = ObjectRegistry.getTableName(name);

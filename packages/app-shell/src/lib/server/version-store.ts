@@ -35,6 +35,10 @@ import {
   AppVersionCollection,
 } from '../objects/AppVersion.ts';
 import {
+  CloudWorkbookImportCollection,
+  saveCloudWorkbookImport,
+} from '../objects/CloudWorkbookImport.ts';
+import {
   type ImportPublication,
   saveApprovedImports,
 } from './approved-import.ts';
@@ -138,9 +142,18 @@ async function markRowPurged(row: VersionRow | null): Promise<void> {
  * Set on the live store for the duration of one publish: the draft whose
  * `published` mark rides in `commit`'s transaction.
  */
+export interface CloudImportPublication {
+  appId: string;
+  tenantId: string;
+  ownerId: string;
+  importId: string;
+  revision: string;
+}
+
 export interface PublishMark {
   draftId: string;
   importPublication?: ImportPublication;
+  cloudImport?: CloudImportPublication;
 }
 
 /** Write the draft journal and its import receipts on the version transaction. */
@@ -162,6 +175,28 @@ async function recordPublication(
       records,
       current,
     );
+  if (mark.cloudImport) {
+    const app = mark.cloudImport;
+    const imports = await CloudWorkbookImportCollection.create({ db });
+    const row = await imports.get(app.appId);
+    if (
+      !row ||
+      row.tenantId !== app.tenantId ||
+      row.ownerId !== app.ownerId ||
+      draft.createdBy !== app.ownerId ||
+      Number(draft.baseVersion) !== Number(row.baseVersion) ||
+      row.importId !== app.importId ||
+      row.revision !== app.revision ||
+      row.draftId !== mark.draftId ||
+      row.status !== 'review' ||
+      Number(row.expiresMs) <= Date.now()
+    )
+      throw new Error('the workbook import review is no longer current');
+    row.status = 'published';
+    row.workbook = '';
+    row.revisionNote = '';
+    await saveCloudWorkbookImport(row);
+  }
   draft.status = 'published';
   draft.endedAt = new Date().toISOString();
   draft.publishedVersions = JSON.stringify(records.map((r) => r.version));
@@ -334,6 +369,11 @@ export class ShellVersionStore implements VersionStore {
       const txDb = tx as unknown as DatabaseInterface;
       for (const r of records) await this.insert(r, txDb);
       await this.point(current, txDb, records);
+      if (
+        mark?.cloudImport &&
+        (await this.appRow(txDb)).id !== mark.cloudImport.appId
+      )
+        throw new Error('the workbook belongs to another app');
       if (mark) await recordPublication(txDb, mark, records, current);
     });
   }
@@ -360,6 +400,8 @@ export class ShellVersionStore implements VersionStore {
         throw new Error('Workbook imports use the desktop publish store.');
       for (const r of records) await this.insert(r, txDb);
       const app = await this.appRow(txDb);
+      if (mark?.cloudImport && app.id !== mark.cloudImport.appId)
+        throw new Error('the workbook belongs to another app');
       const rec = await this.row(current, txDb);
       if (!rec) throw new Error(`version ${current} is not stored`);
       let name = app.name;

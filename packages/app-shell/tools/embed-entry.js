@@ -51,3 +51,10 @@ export const drain = slot.drain;
 
 /** Opt in before serving requests. The local desktop host owns /_desktop/support. */
 export const enableDesktopSupportMenu = slot.enableDesktopSupportMenu;
+
+/** Opt in to the cloud remote MCP resource before serving requests. */
+export const configureRemoteMcp = slot.configureRemoteMcp;
+
+/** Erase one expired private workbook source as a trusted cloud host. */
+export const cleanupExpiredRemoteWorkbookSource =
+  slot.cleanupExpiredRemoteWorkbookSource;

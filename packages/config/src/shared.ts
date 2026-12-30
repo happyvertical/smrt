@@ -131,7 +131,10 @@ export type {
   SiteNavigationLink,
   SitePublisher,
   SiteTheme,
+  SmrtAssistantConfig,
   SmrtConfig,
+  SmrtConsumerConfig,
+  SmrtConsumerMountEntry,
   SmrtGlobalConfig,
 } from './types.js';
 

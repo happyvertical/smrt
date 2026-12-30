@@ -15,7 +15,7 @@ registry instead of running from a checkout. Cloud-profile behaviour
 | `smrt-app-shell migrate-schema [--json]` | Migrates the hosted shell's complete schema and exits (`build/migrate.js`, #5767; [Migrating the hosted schema](#migrating-the-hosted-schema)). 0 migrated or already current, 1 refused or failed, 2 usage. Hosted profile only. |
 | `@happyvertical/smrt-app-shell/start` | `build/index.js`, importable as a start entry (importing it starts listening). |
 | `build/` | The SvelteKit adapter-node output (`build/index.js` raises `BODY_SIZE_LIMIT`, then imports `server-start.js`). Published in `files`; a `turbo.json` output and the release workspace archive carry it (without them the published 0.62.1 to 0.66.1 had `dist/` only: the release job archived `*/dist/*` and prepack reused it). |
-| `@happyvertical/smrt-app-shell/embed` | `build/embed.js`: `handler` (Node request listener, also Express/Connect middleware) and `drain`. Importing it initialises the shell and listens on nothing (below). |
+| `@happyvertical/smrt-app-shell/embed` | `build/embed.js`: `handler` (Node request listener, also Express/Connect middleware), `drain` and the cloud remote MCP and workbook retention controls. Importing it initialises the shell and listens on nothing (below). |
 | `@happyvertical/smrt-app-shell/shutdown` | `installShutdown`, `shutdown`, `createDrain`, `resolveDeadlineMs` (below). |
 
 `./start` is built on the two `./embed` pieces: `build/index.js` (from `tools/start-entry.js`) loads the handler, lets adapter-node start its listener (`build/server-start.js`), takes over adapter-node's SIGTERM/SIGINT handler as the drain's listener step, and exits with the drain's code. `build/embed.js` is `tools/embed-entry.js`; its types are `src/lib/server/embed.ts`. `hooks.server.ts` installs no signal handler: it publishes the drain (`registerEmbeddedDrain`, a `Symbol.for` slot, because the server bundle and the entries are separate module instances).
@@ -239,6 +239,99 @@ straight to closing the apps. A publish or other app call is therefore protected
 by step 2 (the HTTP request it runs in finishes before the drain starts, within
 the deadline), not by step 4. Work that outlives its request is not waited for, except workbook imports (step 3); the assistant's change review is not. A request
 still open at its limit is cut with exit 1.
+
+## Remote MCP for a cloud embed (#6663)
+
+The embedding host opts in once, before listening. Set adapter-node's
+`ORIGIN` to the exact public HTTPS origin (or configure its trusted reverse
+proxy headers), and route `POST /mcp/remote` and
+`GET /.well-known/oauth-protected-resource/mcp/remote` to the embedded shell.
+The resource and discovery are absent until configured.
+Use a shared origin without a tenant-subdomain selection for a multi-tenant
+connector. On a tenant-specific origin, a matching grant for the selected
+tenant is required.
+
+```ts
+import { configureRemoteMcp, handler } from '@happyvertical/smrt-app-shell/embed';
+
+await configureRemoteMcp({
+  resource: 'https://workspace.example.com/mcp/remote',
+  server,        // the SDK authorization server handling OAuth for this resource
+  authorization, // the SMRT consent service whose identity the SDK server uses
+  consent: 'durable',
+  isEligible: ({ tenantId, userId, toolName }) =>
+    marketplaceAccess.allows({ tenantId, userId, toolName }),
+  workbookDownloadOrigins: ['https://files.example.com'],
+});
+// Mount the host's OAuth routes alongside handler, then start the listener.
+```
+
+Create the issuer using `createCimdAuthorizationServer` and
+`SmrtOAuthAuthorizationStorage` from `@happyvertical/smrt-users`. Include the
+exact resource and the sole scope `app-shell.remote` in the authorization
+server, and map the scope to the appropriate consent permissions through
+`SmrtOAuthAuthorizationService`. For CIMD, set
+`clientIdMetadataDocuments.allowClientOrigin` to allow the approved client
+document URL and origin, and leave guarded fetching enabled. The issuer reads
+the client's exact public redirect URIs from that document. The embedding host
+serves SDK discovery (including the path-inserted well-known URL for a
+path-based issuer), token exchange, refresh and revocation. It also owns
+browser sign-in, consent, approval and grant management. See the
+[OAuth authorization guide](../../users/agents/oauth-authorization.md) for the
+host's route contracts and secure client registration.
+
+Use `consent: 'durable'` only with an explicit durable-consent decision and
+the issuer's exact client ID, resource and scope allowlist. The host supplies
+the live authority generation for the user's direct membership. In the
+default `session` mode, the grant stays bound to the active browser session and
+its tenant. Both modes revalidate the grant, user and membership on each
+request, then check the owner's role in the bound tenant. Remote eligibility
+is the host's separate live per-tool decision. A denied or unavailable
+decision excludes that tool from discovery and refuses a direct invocation.
+Without a workbook download allowlist, the attachment tool stays unavailable.
+See [Remote tools and workbook transfer](remote-mcp-tools.md) for the input and
+transfer limits.
+
+The trusted embedding host can run a retention job using the exact owner and
+persistent app it provisioned:
+`cleanupExpiredRemoteWorkbookSource({ tenantId, userId, appId })` from
+`@happyvertical/smrt-app-shell/embed`. The shell verifies the current owner
+and exact cloud PostgreSQL app before checking expiry. Both `cleared` and
+`absent` confirm that the private source is absent for that binding.
+`cleared` means this call erased it, and `absent` means it was already gone
+or the app had no source. `unexpired` means the host should retry after
+retention expires. A signed-in owner can also discard the import in browser
+review before expiry. An invalid owner or app, unsupported runtime, or failed
+lookup rejects the promise. The job can run while remote MCP is disabled.
+Draft disposition and publication stay in the browser review workflow.
+
+The focused discovery proof uses the actual mounted bearer adapter and tool
+catalog with the SDK issuer, a synthetic CIMD client, PKCE exchange and consent
+in a disposable database. Capture the authorized tool descriptors without
+credentials by setting `SMRT_REMOTE_MCP_TOOLS_LIST_OUT` to an output file:
+
+```sh
+SMRT_REMOTE_MCP_TOOLS_LIST_OUT=/tmp/smrt-remote-tools.json \
+  pnpm --filter @happyvertical/smrt-app-shell exec vitest run src/lib/server/remote-mcp.test.ts
+```
+
+The packed smoke starts the build through the public embed entry and checks the
+exact challenge and both discovery documents. Build the package first, then
+run the smoke with `SMRT_TEST_POSTGRES_URL` set to a disposable PostgreSQL
+server whose test login can create databases and roles:
+
+```sh
+pnpm --filter @happyvertical/smrt-app-shell build
+pnpm --filter @happyvertical/smrt-app-shell test:packed -t 'configured OAuth resource'
+```
+
+For a running embed, connect an MCP client using the existing stdio bridge
+`smrt-mcp-bridge --env-prefix=REMOTE_SMRT --mcp-path=/mcp/remote`. Set
+`REMOTE_SMRT_SERVER_URL` to the public HTTPS origin and inject the authorized
+synthetic owner's short-lived OAuth access token via `REMOTE_SMRT_TOKEN` using
+the operator's secret manager. Run `tools/list` through the client and inspect
+the descriptors. Keep the token out of command arguments, output and saved
+client configuration.
 
 ## Node version
 

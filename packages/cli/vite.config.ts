@@ -56,6 +56,8 @@ export default defineConfig({
         // Internal SMRT packages
         '@happyvertical/smrt-agents',
         '@happyvertical/smrt-app-runtime',
+        // The runtime owns the platform-specific native Keychain binding.
+        /^@happyvertical\/smrt-app-runtime\//,
         '@happyvertical/smrt-assets',
         '@happyvertical/smrt-assets/locator',
         '@happyvertical/smrt-config',

@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CLIGenerator } from '../cli-generator.js';
 import {
   addMcpAppsRuntime,
   configureMcpAppsConsumerRegistry,
@@ -102,6 +101,7 @@ describe('portable MCP Apps package validation', () => {
   });
 
   it('dispatches the space-separated scaffold command through the CLI', async () => {
+    const { CLIGenerator } = await import('../cli-generator.js');
     const value = root();
     const cli = new CLIGenerator({ prompt: false, colors: false });
     // Only the private class-loading side effect is suppressed for this public dispatch test.
@@ -172,6 +172,34 @@ describe('portable MCP Apps validator fail-closed boundaries', () => {
   function writeValidPackage(value: string) {
     scaffoldMcpAppsPackage(value, 'example');
   }
+  const cimdAuth = {
+    type: 'oauth',
+    authorizationUrl: 'https://example.test/oauth/authorize',
+    tokenUrl: 'https://example.test/oauth/token',
+    client: { mode: 'cimd' },
+  };
+  function validateOpenAiServer(
+    value: string,
+    auth: unknown,
+    overrides: Record<string, unknown> = {},
+  ) {
+    writeValidPackage(value);
+    writeFileSync(
+      join(value, 'mcp.json'),
+      JSON.stringify({
+        $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
+        mcpServers: {
+          smrt: {
+            type: 'streamable-http',
+            url: 'https://example.test/mcp',
+            extensions: { 'com.openai': { auth } },
+            ...overrides,
+          },
+        },
+      }),
+    );
+    return validateMcpAppsPackage(value);
+  }
   afterEach(() => {
     roots.splice(0).forEach((value) => {
       rmSync(value, { recursive: true, force: true });
@@ -196,6 +224,133 @@ describe('portable MCP Apps validator fail-closed boundaries', () => {
       findings: [],
       valid: true,
     });
+  });
+
+  it.each([
+    ['CIMD', { ...cimdAuth, baseScopes: ['app:read'], defaultScopes: [] }],
+    ['anonymous', { type: 'none' }],
+    [
+      'DCR',
+      {
+        ...cimdAuth,
+        type: 'mixed',
+        registrationUrl: 'https://example.test/oauth/register',
+        client: { mode: 'dcr' },
+      },
+    ],
+    [
+      'provided client',
+      {
+        ...cimdAuth,
+        authorizationServerBase: 'https://example.test/oauth',
+        oidcEnabled: true,
+        oidcConfigurationUrl:
+          'https://example.test/.well-known/openid-configuration',
+        oidcUserinfoEndpoint: 'https://example.test/oauth/userinfo',
+        oidcScopesSupported: ['openid'],
+        client: {
+          mode: 'provided',
+          clientId: 'public-client-id',
+          tokenEndpointAuthMethod: 'client_secret_basic',
+        },
+      },
+    ],
+  ])('accepts declared OpenAI auth metadata for %s', (_label, auth) => {
+    expect(validateOpenAiServer(root(), auth)).toEqual({
+      findings: [],
+      valid: true,
+    });
+  });
+
+  it.each([
+    ['missing token endpoint', { ...cimdAuth, tokenUrl: undefined }],
+    [
+      'missing authorization endpoint',
+      { ...cimdAuth, authorizationUrl: undefined },
+    ],
+    [
+      'non-HTTPS endpoint',
+      { ...cimdAuth, tokenUrl: 'http://example.test/token' },
+    ],
+    ['non-URL endpoint', { ...cimdAuth, tokenUrl: 'example.test/token' }],
+    [
+      'endpoint fragment',
+      { ...cimdAuth, tokenUrl: 'https://example.test/token#' },
+    ],
+    [
+      'endpoint userinfo',
+      { ...cimdAuth, tokenUrl: 'https://fake:marker@example.test/token' },
+    ],
+    [
+      'endpoint query credentials',
+      {
+        ...cimdAuth,
+        tokenUrl: 'https://example.test/token?access%5Ftoken=marker',
+      },
+    ],
+    ['unrecognized client mode', { ...cimdAuth, client: { mode: 'unknown' } }],
+    ['missing DCR endpoint', { ...cimdAuth, client: { mode: 'dcr' } }],
+    [
+      'missing provided client ID',
+      { ...cimdAuth, client: { mode: 'provided' } },
+    ],
+    [
+      'extra CIMD client fields',
+      { ...cimdAuth, client: { mode: 'cimd', clientId: 'extra' } },
+    ],
+    ['empty scope', { ...cimdAuth, baseScopes: [' '] }],
+    [
+      'non-HTTPS OIDC endpoint',
+      { ...cimdAuth, oidcUserinfoEndpoint: 'http://example.test/userinfo' },
+    ],
+    ['unsupported auth', { type: 'bearer', token: 'marker' }],
+    ['malformed auth', ['oauth']],
+  ])('rejects OpenAI auth metadata with %s', (_label, auth) => {
+    const result = validateOpenAiServer(root(), auth);
+    expect(result.valid).toBe(false);
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({ code: 'openai-mcp-auth' }),
+    );
+    expect(JSON.stringify(result.findings)).not.toContain('marker');
+  });
+
+  it('retains the pinned schema for the rest of the MCP manifest', () => {
+    const extensions = { 'com.openai': { auth: cimdAuth } };
+    for (const overrides of [
+      { unexpected: true },
+      { headers: { 'X-Example': 42 } },
+      { type: 'sse' },
+      { extensions: { ...extensions, 'example.test': {} } },
+      { extensions: { 'com.openai': { auth: cimdAuth, unexpected: true } } },
+    ]) {
+      const result = validateOpenAiServer(root(), cimdAuth, overrides);
+      expect(result.valid).toBe(false);
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({ code: 'mcp-format' }),
+      );
+    }
+    expect(
+      validateOpenAiServer(root(), cimdAuth, { url: 'http://127.0.0.1/mcp' })
+        .findings,
+    ).toContainEqual(expect.objectContaining({ code: 'server-url' }));
+  });
+
+  it('limits credential exemptions to the validated OpenAI metadata fields', () => {
+    const marker = 'SYNTHETIC_CREDENTIAL_DO_NOT_LOG';
+    const header = validateOpenAiServer(root(), cimdAuth, {
+      headers: { tokenUrl: marker },
+    });
+    const client = validateOpenAiServer(root(), {
+      ...cimdAuth,
+      client: { mode: 'cimd', clientSecret: marker },
+    });
+    for (const result of [header, client]) {
+      expect(result.valid).toBe(false);
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({ code: 'secret-artifact' }),
+      );
+      expect(JSON.stringify(result.findings)).not.toContain(marker);
+    }
   });
 
   it('never includes malformed JSON content in diagnostics', () => {

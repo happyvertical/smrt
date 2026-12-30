@@ -1,3 +1,9 @@
+import {
+  type CookbookLink,
+  type CookbookModels,
+  validateCookbook,
+  validateCookbookModels,
+} from '@happyvertical/smrt-core/cookbook';
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import {
   english,
@@ -108,6 +114,15 @@ function parseRow(
       return t('planner.copy.value1_locked_is_invalid_930e61', { value1: at });
     }
     row.locked = value.locked;
+  }
+  if (value.readOnly !== undefined) {
+    if (value.readOnly !== null && typeof value.readOnly !== 'boolean') {
+      return t('planner.copy.value1_value2_is_invalid_ba1a79', {
+        value1: at,
+        value2: 'readOnly',
+      });
+    }
+    row.readOnly = value.readOnly;
   }
   return row;
 }
@@ -257,11 +272,53 @@ export function parseCookbookWith(
     // Features this catalog lacks are kept like unknown recipes.
     features = [...input.features].sort();
   }
-  // Options only mean something for models an added recipe or feature covers, as in the
-  // app itself; dropping the rest keeps export then import an exact round trip.
+  let models: CookbookModels | undefined;
+  if (input.models !== undefined) {
+    const problems = validateCookbookModels(input.models);
+    if (problems.length > 0) {
+      return fail(
+        t('planner.copy.invalid_cookbook_value1_046efc', {
+          value1: `${problems[0].path}: ${problems[0].message}`,
+        }),
+      );
+    }
+    models = structuredClone(input.models as CookbookModels);
+  }
+
+  let links: CookbookLink[] | undefined;
+  if (input.links !== undefined) {
+    const linkCheck = validateCookbook({
+      version: COOKBOOK_VERSION,
+      recipes: [],
+      policies: [],
+      links: input.links,
+    });
+    if (!linkCheck.ok) {
+      return fail(
+        t('planner.copy.invalid_cookbook_value1_046efc', {
+          value1: linkCheck.errors[0] ?? 'links',
+        }),
+      );
+    }
+    const validatedLinks = linkCheck.cookbook.links;
+    if (validatedLinks?.length) links = structuredClone(validatedLinks);
+  }
+
+  // Options only mean something for models an added recipe, feature or custom
+  // app model declaration covers, as in the app itself; dropping the rest keeps
+  // export then import an exact round trip.
+  const customModelRefs = models
+    ? [
+        ...Object.keys(models.lists).map(
+          (name) => `${models.packageName}:${name}`,
+        ),
+        ...Object.keys(models.fields),
+      ]
+    : [];
   const covered = new Set([
     ...recipes.flatMap((id) => recipesById.get(id)?.models ?? []),
     ...features,
+    ...customModelRefs,
   ]);
 
   if (!Array.isArray(input.policies)) {
@@ -388,6 +445,8 @@ export function parseCookbookWith(
   if (overviews && Object.keys(overviews).length) {
     cookbook.overviews = overviews;
   }
+  if (models) cookbook.models = models;
+  if (links?.length) cookbook.links = links;
   return dropped.length
     ? { ok: true, cookbook, dropped }
     : { ok: true, cookbook };
