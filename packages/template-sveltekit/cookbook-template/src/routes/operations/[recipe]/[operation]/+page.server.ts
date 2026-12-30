@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { host } from '#lib/server/smrt.js';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { approvedOperationForms, fieldBase, MAX_FORM_ROWS, operationFormView, parseOperationForm, recordValues, sentRows } from '../../../../lib/native-operations/forms.js';
+import { approvedOperationForms, fieldBase, MAX_FORM_ROWS, operationFormView, parseOperationForm, recordValues, sentRows } from '@happyvertical/smrt-svelte/operations/forms';
 import { nativeOperationForms, nativeRecordSetupLink } from '../../../../lib/server/native-recipes.js';
-import { nativePage, type NativePageState } from '../../../../lib/native-operations/paging.js';
+import { recordPage, type RecordPageState } from '@happyvertical/smrt-svelte/operations/forms';
 import { referenceLabels, scopeModels } from '../../../../lib/native-operations/profile-models.js';
 import { distinctProducts } from '../../../../lib/server/product-labels.js';
 import type { Actions, PageServerLoad } from './$types';
@@ -28,7 +28,7 @@ async function choices(
   surface: NativeSurface,
   locals: Event['locals'],
   model: string,
-  read: { ids: readonly string[] } | ReturnType<typeof nativePage>,
+  read: { ids: readonly string[] } | ReturnType<typeof recordPage>,
   among?: { field: string; values: readonly string[] },
 ): Promise<{ options: { id: string; label: string }[]; more: boolean; searchable: boolean }> {
   const relation = referenceLabels[model];
@@ -109,14 +109,14 @@ async function usualCurrency(surface: NativeSurface, event: Event): Promise<stri
 export const load: PageServerLoad = async (event) => {
   const { surface, result, next } = await admitted(event);
   const record = await opened(surface, event, result.form);
-  const paging: Record<string, NativePageState> = {};
+  const paging: Record<string, RecordPageState> = {};
   const lists = new Map<string, Promise<{ id: string; label: string }[]>>();
   const view = await operationFormView(result, (model, name) => {
     // Every row of a list offers the same choices.
     const field = fieldBase(name);
     if (record && field === result.form.record) return Promise.resolve([record.selected[field]]);
     const listed = lists.get(field) ?? (async () => {
-      const query = nativePage(event.url, field);
+      const query = recordPage(event.url, field);
       const { options, more, searchable } = await choices(surface, event.locals, model, query, result.form.fields[field].among);
       paging[field] = { ...query, more, searchable };
       return options;

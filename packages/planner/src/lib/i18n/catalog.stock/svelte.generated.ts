@@ -4258,6 +4258,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Welcome to {app}',
     },
     {
+      key: 'ui.operations.add_row',
+      locale: 'en',
+      template: 'Add a row (optional)',
+    },
+    {
+      key: 'ui.operations.choose_option',
+      locale: 'en',
+      template: 'Choose an option',
+    },
+    {
+      key: 'ui.operations.more',
+      locale: 'en',
+      template: 'More results',
+    },
+    {
+      key: 'ui.operations.previous',
+      locale: 'en',
+      template: 'Previous results',
+    },
+    {
+      key: 'ui.operations.remove_row',
+      locale: 'en',
+      template: 'Remove this row',
+    },
+    {
+      key: 'ui.operations.row',
+      locale: 'en',
+      template: 'Row {number}',
+    },
+    {
       key: 'ui.overview.add',
       locale: 'en',
       template: 'Add widget',
@@ -11197,6 +11227,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.welcome',
       locale: 'es',
       template: 'Te damos la bienvenida a {app}',
+    },
+    {
+      key: 'ui.operations.add_row',
+      locale: 'es',
+      template: 'Añadir una fila (opcional)',
+    },
+    {
+      key: 'ui.operations.choose_option',
+      locale: 'es',
+      template: 'Elija una opción',
+    },
+    {
+      key: 'ui.operations.more',
+      locale: 'es',
+      template: 'Más resultados',
+    },
+    {
+      key: 'ui.operations.previous',
+      locale: 'es',
+      template: 'Resultados anteriores',
+    },
+    {
+      key: 'ui.operations.remove_row',
+      locale: 'es',
+      template: 'Quitar esta fila',
+    },
+    {
+      key: 'ui.operations.row',
+      locale: 'es',
+      template: 'Fila {number}',
     },
     {
       key: 'ui.overview.add',
