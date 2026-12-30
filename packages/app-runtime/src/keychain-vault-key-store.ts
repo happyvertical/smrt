@@ -10,6 +10,7 @@ import {
   type FileVaultKeyStoreOptions,
   type VaultKeyStore,
 } from './file-vault-key-store.js';
+import { macOsKeyring } from './macos-keyring.js';
 import {
   isStaleOperationLock,
   lockOwnerPid,
@@ -193,7 +194,7 @@ function nativeMacOsKeychain(): OsKeychain {
     assertKeychainName(service);
     assertKeychainName(account);
     try {
-      const { AsyncEntry } = await import('@napi-rs/keyring');
+      const { AsyncEntry } = macOsKeyring();
       return await operation(new AsyncEntry(service, account));
     } catch {
       // Only a missing item returns null. A denied read or unavailable

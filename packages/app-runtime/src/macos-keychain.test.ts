@@ -20,15 +20,17 @@ vi.mock('node:child_process', async (original) => ({
   ...(await original<typeof import('node:child_process')>()),
   spawn: fake.spawn,
 }));
-vi.mock('@napi-rs/keyring', () => ({
-  AsyncEntry: class {
-    constructor(service: string, account: string) {
-      fake.open(service, account);
-    }
-    getPassword = fake.get;
-    setPassword = fake.set;
-    deleteCredential = fake.remove;
-  },
+vi.mock('./macos-keyring.js', () => ({
+  macOsKeyring: () => ({
+    AsyncEntry: class {
+      constructor(service: string, account: string) {
+        fake.open(service, account);
+      }
+      getPassword = fake.get;
+      setPassword = fake.set;
+      deleteCredential = fake.remove;
+    },
+  }),
 }));
 
 describe('native macOS Keychain', () => {

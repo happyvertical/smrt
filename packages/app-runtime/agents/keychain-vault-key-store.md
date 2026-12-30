@@ -10,6 +10,8 @@ otherwise `secretMasterKey()` uses the file store.
 - On macOS the sidecar uses the native `@napi-rs/keyring` binding. Keep the
   item service, account and hex representation stable. A missing binding or
   denied read is an operation failure. An explicitly injected command runner
-  retains its command contract.
+  retains its command contract. Pin both Darwin bindings and their shared
+  development types to the same version. The all-platform loader references
+  a missing relative WASI file and cannot be shipped by the desktop bundler.
 - Tests use fakes only (`keychain-vault-key-store.test.ts` and
   `macos-keychain.test.ts`). Never touch the real keychain.
