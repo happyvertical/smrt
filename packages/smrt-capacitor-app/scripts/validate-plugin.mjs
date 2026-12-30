@@ -91,6 +91,33 @@ const SPEC = [
   },
   { path: `${JAVA}/DesktopPolicy.java` },
   { path: 'test/DesktopPolicyTest.java' },
+  {
+    path: `${JAVA}/SmrtUploadPlugin.java`,
+    mustContain: ['@CapacitorPlugin(name = "SmrtUpload")', 'UploadPolicy.validateProtocol', 'DevicePolicy.isWithinDirectory'],
+  },
+  {
+    path: `${JAVA}/SmrtUploadJobService.java`,
+    mustContain: ['extends JobService', 'setNotification(', 'jobFinished('],
+  },
+  { path: `${JAVA}/SmrtUploadForegroundService.java`, mustContain: ['FOREGROUND_SERVICE_TYPE_DATA_SYNC', 'PARTIAL_WAKE_LOCK'] },
+  { path: `${JAVA}/SmrtUploads.java`, mustContain: ['setUserInitiated(true)', 'startForegroundService'] },
+  { path: `${JAVA}/UploadTokens.java`, mustContain: ['SecureStorageEnvelope.decrypt'] },
+  {
+    path: `${JAVA}/UploadEngine.java`,
+    mustContain: [
+      'UploadPolicy.isApiUrl',
+      'UploadPolicy.isForbiddenPartHeader',
+      'setInstanceFollowRedirects(false)',
+      'setFixedLengthStreamingMode',
+    ],
+  },
+  { path: `${JAVA}/UploadRunner.java`, mustContain: ['STATE_NEEDS_SIGN_IN', 'Result.RETRY'] },
+  { path: `${JAVA}/UploadPolicy.java`, mustContain: ['validateProtocol', 'isApiUrl', 'missingParts'] },
+  { path: `${JAVA}/UploadStore.java`, mustContain: ['renameTo(target)'] },
+  { path: `${JAVA}/UploadJson.java`, mustContain: ['MAX_DEPTH'] },
+  { path: 'android/src/main/res/values/smrt_upload_strings.xml', mustContain: ['smrt_upload_channel_name'] },
+  { path: 'test/UploadPolicyTest.java' },
+  { path: 'test/UploadEngineTest.java' },
   { path: 'scripts/sign-apk.sh', mustContain: ['--v2-signing-enabled true', '--v3-signing-enabled true', 'SMRT_APK_KEYSTORE'] },
   {
     path: 'android/src/main/AndroidManifest.xml',
@@ -98,6 +125,11 @@ const SPEC = [
       'SmrtDeviceFileProvider',
       '${applicationId}.smrt.device.fileprovider',
       'smrt_device_paths',
+      'SmrtUploadJobService',
+      'android.permission.BIND_JOB_SERVICE',
+      'SmrtUploadForegroundService',
+      'android:foregroundServiceType="dataSync"',
+      'android.permission.RUN_USER_INITIATED_JOBS',
     ],
   },
   {
@@ -151,15 +183,30 @@ if (process.argv.includes('--test')) {
         join(PKG, JAVA, 'DevicePolicy.java'),
         join(PKG, JAVA, 'SqlitePolicy.java'),
         join(PKG, JAVA, 'DesktopPolicy.java'),
+        join(PKG, JAVA, 'UploadJson.java'),
+        join(PKG, JAVA, 'UploadPolicy.java'),
+        join(PKG, JAVA, 'UploadStore.java'),
+        join(PKG, JAVA, 'UploadEngine.java'),
+        join(PKG, JAVA, 'UploadRunner.java'),
         join(PKG, 'test/SecureStoragePolicyTest.java'),
         join(PKG, 'test/SecureStorageEnvelopeTest.java'),
         join(PKG, 'test/DevicePolicyTest.java'),
         join(PKG, 'test/SqlitePolicyTest.java'),
         join(PKG, 'test/DesktopPolicyTest.java'),
+        join(PKG, 'test/UploadPolicyTest.java'),
+        join(PKG, 'test/UploadEngineTest.java'),
       ],
       { stdio: 'inherit' },
     );
-    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest', 'DevicePolicyTest', 'SqlitePolicyTest', 'DesktopPolicyTest']) {
+    for (const test of [
+      'SecureStoragePolicyTest',
+      'SecureStorageEnvelopeTest',
+      'DevicePolicyTest',
+      'SqlitePolicyTest',
+      'DesktopPolicyTest',
+      'UploadPolicyTest',
+      'UploadEngineTest',
+    ]) {
       execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.app.${test}`], {
         stdio: 'inherit',
       });

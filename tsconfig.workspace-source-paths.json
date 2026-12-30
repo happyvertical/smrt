@@ -259,6 +259,9 @@
       "@happyvertical/smrt-capacitor-app/storage": [
         "./packages/smrt-capacitor-app/src/storage.ts"
       ],
+      "@happyvertical/smrt-capacitor-app/upload": [
+        "./packages/smrt-capacitor-app/src/upload.ts"
+      ],
       "@happyvertical/smrt-capacitor-app/validate": [
         "./packages/smrt-capacitor-app/src/validate.ts"
       ],

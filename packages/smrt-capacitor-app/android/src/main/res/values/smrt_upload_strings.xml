@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Upload queue notification text (#6664). A host overrides a string by
+     declaring one with the same name. -->
+<resources>
+    <string name="smrt_upload_channel_name">Uploads</string>
+    <string name="smrt_upload_notification_title">Uploading %1$s</string>
+    <string name="smrt_upload_notification_waiting">Waiting to upload</string>
+</resources>

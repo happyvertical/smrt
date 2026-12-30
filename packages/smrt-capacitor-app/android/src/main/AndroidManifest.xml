@@ -7,6 +7,16 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
+    <!-- Upload queue permissions (#6664, slice U6). A host that does not use
+         the queue can strip these the same way. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
@@ -21,5 +31,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/smrt_device_paths" />
         </provider>
+
+        <!-- Android 14+: the queue runs as a user-initiated data transfer job. -->
+        <service
+            android:name="com.happyvertical.smrt.capacitor.app.SmrtUploadJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Android 13 and earlier: a dataSync foreground service. -->
+        <service
+            android:name="com.happyvertical.smrt.capacitor.app.SmrtUploadForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
