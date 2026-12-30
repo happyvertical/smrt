@@ -33,6 +33,7 @@ export function worksheetVersionId(
         r.questionRevisionId,
         r.section ?? '',
         r.column ?? 1,
+        ...(r.purpose ? [r.purpose] : []),
       ]),
       layoutParams,
     }),
@@ -58,6 +59,7 @@ function learnerItem(
     subparts: revision.subparts,
     media: revision.media,
     pointsPossible: revision.pointsPossible,
+    ...(revision.activity ? { activity: revision.activity } : {}),
   };
 }
 
@@ -70,11 +72,13 @@ export interface WorksheetRenderInput {
 }
 
 function resolve(input: WorksheetRenderInput) {
-  return input.refs.map((ref, index) => {
-    const revision = input.revisions.get(ref.questionRevisionId);
-    if (!revision) throw new Error('Worksheet references a missing question');
-    return { ref, ordinal: index + 1, revision };
-  });
+  return input.refs
+    .filter((ref) => ref.purpose !== 'practice')
+    .map((ref, index) => {
+      const revision = input.revisions.get(ref.questionRevisionId);
+      if (!revision) throw new Error('Worksheet references a missing question');
+      return { ref, ordinal: index + 1, revision };
+    });
 }
 
 /** Render input for learners (printable or online); answer keys are excluded by type. */
@@ -107,6 +111,9 @@ export function buildGuardianWorksheet(
         answerKey: r.revision.answerKey,
         rubric: r.revision.rubric,
         fieldProvenance: r.revision.fieldProvenance,
+        ...(r.revision.teachingMaterial
+          ? { teachingMaterial: r.revision.teachingMaterial }
+          : {}),
       }),
     ),
   };

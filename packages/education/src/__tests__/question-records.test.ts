@@ -20,6 +20,7 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { decodePDFRawStream, PDFDocument, PDFRawStream } from 'pdf-lib';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   GradeCollection,
@@ -27,6 +28,7 @@ import {
 } from '../collections.js';
 import { ReleasedLessonCollection } from '../course-authoring-models.js';
 import {
+  type ActivityDefinition,
   buildLearnerWorksheet,
   COURSE_AUTHORING_ACTIONS,
   type CourseAuthoringAction,
@@ -38,11 +40,14 @@ import {
   CourseStaleHeadError,
   LearningObjectiveKeyConflictError,
   LearningObjectiveNotFoundError,
+  type LessonQuestionRefInput,
   QuestionAuthoringService,
   type QuestionContentInput,
   QuestionNotFoundError,
   QuestionReferenceError,
   QuestionResponseCollection,
+  renderGuardianWorksheetPdf,
+  renderLearnerWorksheetPdf,
   worksheetVersionId,
 } from '../index.js';
 import { WORK_MATH_VOCABULARY } from '../lesson-work-contracts.js';
@@ -168,12 +173,9 @@ async function setup() {
     );
   /** A course with one worksheet lesson whose questions are given, released. */
   async function releasedWorksheet(
-    refs: Array<{
-      questionRevisionId: string;
-      section?: string;
-      column?: number;
-    }>,
+    refs: LessonQuestionRefInput[],
     layoutParams: Record<string, string | number | boolean> = { columns: 2 },
+    laterRefs: LessonQuestionRefInput[] = [],
   ) {
     const head = await as(guardian, () =>
       service.createCourse({
@@ -203,6 +205,15 @@ async function setup() {
                   questions: refs,
                   layoutParams,
                 },
+                ...(laterRefs.length
+                  ? [
+                      {
+                        lessonKey: 'ws-later',
+                        title: 'Later worksheet',
+                        questions: laterRefs,
+                      },
+                    ]
+                  : []),
               ],
             },
           ],
@@ -235,6 +246,233 @@ async function setup() {
     releasedWorksheet,
   };
 }
+
+function groupActivity(): ActivityDefinition {
+  return {
+    version: 1,
+    component: 'equal-groups',
+    componentVersion: 1,
+    instructions: 'Move the six tiles into two equal groups.',
+    theme: { id: 'hockey', revision: 'rink-1' },
+    context: { text: 'There are six one-minute turns.' },
+    paper: {
+      reference: 'Unit 1, question 1',
+      instructions: 'Draw six tallies and mark two equal groups.',
+    },
+    settings: {
+      items: Array.from({ length: 6 }, (_, i) => ({
+        id: `turn-${i + 1}`,
+        label: `Turn ${i + 1}`,
+      })),
+      groups: [
+        { id: 'one', label: 'Line one' },
+        { id: 'two', label: 'Line two' },
+      ],
+    },
+  };
+}
+
+async function pdfTextOperators(bytes: Uint8Array) {
+  const doc = await PDFDocument.load(bytes);
+  return doc.context
+    .enumerateIndirectObjects()
+    .flatMap(([, object]) =>
+      object instanceof PDFRawStream
+        ? [Buffer.from(decodePDFRawStream(object).decode()).toString('ascii')]
+        : [],
+    )
+    .join('\n');
+}
+
+describe('structured activity authoring', () => {
+  it('pins the public activity and private teaching material to the paper and digital revision', async () => {
+    const s = await setup();
+    const objective = await s.objective('equal-groups-1', 'Share equally');
+    const activity = groupActivity();
+    const draft: QuestionContentInput = {
+      prompt: 'Share the turns between both lines',
+      responseType: 'activity',
+      activity,
+      objectiveIds: [objective.id],
+      provenance: 'supplied',
+    };
+    const same = await s.question({ ...draft, prompt: 'Practice now' });
+    const later = await s.question({ ...draft, prompt: 'Practice later' });
+    const teachingMaterial = {
+      marking: { kind: 'group-counts' as const, counts: { one: 3, two: 3 } },
+      hints: ['Give each line one turn in order.'],
+      workedSolution: 'Draw three tallies for each line.',
+      followUps: {
+        sameLessonQuestionRevisionId: same.headRevisionId,
+        laterQuestionRevisionId: later.headRevisionId,
+      },
+    };
+    const main = await s.question({ ...draft, teachingMaterial });
+    const legacy = await s.question();
+    const refs: LessonQuestionRefInput[] = [
+      { questionRevisionId: main.headRevisionId },
+      { questionRevisionId: same.headRevisionId, purpose: 'practice' },
+      { questionRevisionId: legacy.headRevisionId },
+    ];
+    const { release } = await s.releasedWorksheet(refs, {}, [
+      { questionRevisionId: later.headRevisionId, purpose: 'practice' },
+    ]);
+
+    const authored = await s.as(s.guardian, () =>
+      s.service.readQuestion({ ...s.guardian, questionId: main.questionId }),
+    );
+    expect(authored.revision).toMatchObject({ activity, teachingMaterial });
+    expect(authored.revision.fieldProvenance).toMatchObject({
+      activity: 'supplied',
+      teachingMaterial: 'supplied',
+    });
+    const old = await s.as(s.guardian, () =>
+      s.service.readQuestion({ ...s.guardian, questionId: legacy.questionId }),
+    );
+    expect(old.revision.activity).toBeNull();
+    expect(old.revision.teachingMaterial).toBeNull();
+    const current = await s.as(s.guardian, () =>
+      s.service.saveQuestionRevision({
+        ...s.guardian,
+        questionId: main.questionId,
+        expectedHeadRevisionId: main.headRevisionId,
+        requestKey: s.key('revise-activity'),
+        content: {
+          ...draft,
+          activity: {
+            ...activity,
+            theme: { id: 'hockey', revision: 'rink-2' },
+          },
+          teachingMaterial,
+        },
+      }),
+    );
+    expect(current.headRevisionId).not.toBe(main.headRevisionId);
+
+    const get = (audience: 'learner' | 'guardian', lessonKey = 'ws') =>
+      s.as(s.guardian, () =>
+        s.service.getWorksheet({
+          ...s.guardian,
+          releaseId: release.id,
+          lessonKey,
+          audience,
+        }),
+      );
+    const learner = await get('learner');
+    const guardian = await get('guardian');
+    if (learner.audience !== 'learner' || guardian.audience !== 'guardian')
+      throw new Error('Worksheet audience mismatch');
+    expect(learner.worksheetVersionId).toBe(guardian.worksheetVersionId);
+    expect(worksheetVersionId(refs.filter((ref) => !ref.purpose))).not.toBe(
+      learner.worksheetVersionId,
+    );
+    expect(
+      learner.items.map(({ ordinal, questionRevisionId }) => [
+        ordinal,
+        questionRevisionId,
+      ]),
+    ).toEqual([
+      [1, main.headRevisionId],
+      [2, legacy.headRevisionId],
+    ]);
+    expect(learner.items[0]).toMatchObject({ activity });
+    expect(learner.items[0]).not.toHaveProperty('teachingMaterial');
+    expect(learner.items[1]).not.toHaveProperty('activity');
+    expect(guardian.items[0]).toMatchObject({ activity, teachingMaterial });
+    expect((await get('learner', 'ws-later')).items).toEqual([]);
+
+    // PDF text is encoded as hex strings. Check the prompt without its guardian prefix.
+    const learnerPdf = await pdfTextOperators(
+      await renderLearnerWorksheetPdf(learner, 'Turns'),
+    );
+    const guardianPdf = await pdfTextOperators(
+      await renderGuardianWorksheetPdf(guardian, 'Turns'),
+    );
+    const expectedPaper = Buffer.from(activity.paper.instructions)
+      .toString('hex')
+      .toUpperCase();
+    const expectedSolution = Buffer.from(teachingMaterial.workedSolution)
+      .toString('hex')
+      .toUpperCase();
+    expect(learnerPdf.toUpperCase()).toContain(expectedPaper);
+    expect(learnerPdf.toUpperCase()).not.toContain(expectedSolution);
+    expect(guardianPdf.toUpperCase()).toContain(expectedSolution);
+  });
+
+  it('rejects contradictory activity content, foreign follow-ups and an invalid release placement', async () => {
+    const s = await setup();
+    const objective = await s.objective('share-evenly', 'Share equally');
+    const draft: QuestionContentInput = {
+      prompt: 'Share the turns',
+      responseType: 'activity',
+      activity: groupActivity(),
+      objectiveIds: [objective.id],
+      provenance: 'supplied',
+    };
+    await expect(s.question({ ...draft, activity: null })).rejects.toThrow(
+      'activity',
+    );
+    await expect(s.question({ ...draft, objectiveIds: [] })).rejects.toThrow(
+      'learning objective',
+    );
+    await expect(
+      s.question({
+        ...draft,
+        answerKey: { acceptedAnswers: ['4'] },
+      }),
+    ).rejects.toThrow('activity marking rule');
+
+    const same = await s.question(draft);
+    const later = await s.question(draft);
+    const foreignObjective = await s.objective(
+      'share-evenly',
+      'Share equally',
+      s.outsider,
+    );
+    const foreign = await s.question(
+      {
+        ...draft,
+        objectiveIds: [foreignObjective.id],
+      },
+      s.outsider,
+    );
+    const material = {
+      marking: { kind: 'group-counts' as const, counts: { one: 3, two: 3 } },
+      hints: ['Give one turn to each team first.'],
+      workedSolution: 'Each group gets three turns.',
+      followUps: {
+        sameLessonQuestionRevisionId: same.headRevisionId,
+        laterQuestionRevisionId: foreign.headRevisionId,
+      },
+    };
+    await expect(
+      s.question({
+        ...draft,
+        teachingMaterial: material,
+      }),
+    ).rejects.toThrow('teachingMaterial.followUps.laterQuestionRevisionId');
+    const main = await s.question({
+      ...draft,
+      teachingMaterial: {
+        ...material,
+        followUps: {
+          ...material.followUps,
+          laterQuestionRevisionId: later.headRevisionId,
+        },
+      },
+    });
+    await expect(
+      s.releasedWorksheet(
+        [
+          { questionRevisionId: main.headRevisionId },
+          { questionRevisionId: same.headRevisionId },
+        ],
+        {},
+        [{ questionRevisionId: later.headRevisionId, purpose: 'practice' }],
+      ),
+    ).rejects.toThrow('same lesson');
+  });
+});
 
 describe('question and learning-objective records', () => {
   it('saves a released lesson without section metadata and preserves null in both authoring views', async () => {

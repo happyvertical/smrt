@@ -43,6 +43,10 @@ import {
 } from './question-extraction-contracts.js';
 import { canonical } from './question-render.js';
 
+const EXTRACTED_RESPONSE_TYPES = QUESTION_RESPONSE_TYPES.filter(
+  (type) => type !== 'activity',
+);
+
 const KEY = /^[A-Za-z0-9._:-]{1,80}$/;
 const WORKSHEET_ID = /^wsv1-[0-9a-f]{40}$/;
 
@@ -163,7 +167,7 @@ export const QUESTION_EXTRACTION_ARGS_SCHEMA = {
           prompt: nullable(text(MAX_EXTRACTED_TEXT)),
           responseType: nullable({
             type: 'string',
-            enum: [...QUESTION_RESPONSE_TYPES],
+            enum: [...EXTRACTED_RESPONSE_TYPES],
           }),
           responseTypeOrigin: origin,
           choices: {
@@ -593,7 +597,7 @@ function normalizeQuestion(
   const responseType =
     q.responseType === null
       ? null
-      : oneOf(q.responseType, QUESTION_RESPONSE_TYPES, 'response type');
+      : oneOf(q.responseType, EXTRACTED_RESPONSE_TYPES, 'response type');
   if (status === 'complete' && responseType === null)
     bad('A complete question needs a response type');
   const choiceIds = new Set<string>();

@@ -263,7 +263,9 @@ export class QuestionAuthoringService extends CourseAuthoringService {
     for (const id of content.objectiveIds)
       if (!(await tx.get('learning_objectives', { id, tenant_id: tenantId })))
         throw new LearningObjectiveNotFoundError();
-    for (const media of content.media)
+    const figure = content.activity?.context?.figure;
+    const mediaRefs = figure ? [...content.media, figure] : content.media;
+    for (const media of mediaRefs)
       if (!(await tx.get('assets', { id: media.assetId, tenant_id: tenantId })))
         throw new CourseAuthoringValidationError('Unknown media asset');
   }
@@ -406,6 +408,10 @@ export class QuestionAuthoringService extends CourseAuthoringService {
         ? JSON.stringify(content.answerKey)
         : null,
       rubricJson: content.rubric ? JSON.stringify(content.rubric) : null,
+      activityJson: content.activity ? JSON.stringify(content.activity) : null,
+      teachingMaterialJson: content.teachingMaterial
+        ? JSON.stringify(content.teachingMaterial)
+        : null,
       pointsPossible: content.pointsPossible,
       provenance: content.provenance,
       fieldProvenanceJson: JSON.stringify(content.fieldProvenance),
@@ -566,6 +572,12 @@ export class QuestionAuthoringService extends CourseAuthoringService {
         ? JSON.parse(String(row.answer_key_json))
         : null,
       rubric: row.rubric_json ? JSON.parse(String(row.rubric_json)) : null,
+      activity: row.activity_json
+        ? JSON.parse(String(row.activity_json))
+        : null,
+      teachingMaterial: row.teaching_material_json
+        ? JSON.parse(String(row.teaching_material_json))
+        : null,
       pointsPossible: num(row.points_possible),
       provenance: String(row.provenance) as QuestionProvenance,
       fieldProvenance: JSON.parse(String(row.field_provenance_json)),
@@ -614,6 +626,8 @@ export class QuestionAuthoringService extends CourseAuthoringService {
       conceptIds: content.conceptIds ?? [],
       answerKey: content.answerKey ?? null,
       rubric: content.rubric ?? null,
+      activity: content.activity ?? null,
+      teachingMaterial: content.teachingMaterial ?? null,
       pointsPossible: content.pointsPossible ?? null,
       provenance: content.provenance,
       fieldProvenance: (content.fieldProvenance ?? {}) as Partial<

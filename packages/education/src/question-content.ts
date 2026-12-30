@@ -1,3 +1,9 @@
+import {
+  type ActivityDefinition,
+  type ActivityTeachingMaterial,
+  normalizeActivityDefinition,
+  normalizeActivityTeachingMaterial,
+} from './activity.js';
 import { CourseAuthoringValidationError } from './course-authoring-contracts.js';
 import {
   QUESTION_FIELDS,
@@ -31,6 +37,8 @@ export interface NormalizedQuestionContent {
   answerKey: QuestionAnswerKey | null;
   rubric: QuestionRubric | null;
   pointsPossible: number | null;
+  activity?: ActivityDefinition;
+  teachingMaterial?: ActivityTeachingMaterial;
   provenance: QuestionProvenance;
   /** Effective provenance of every present field; absent fields have no entry. */
   fieldProvenance: Partial<Record<QuestionField, QuestionProvenance>>;
@@ -173,9 +181,12 @@ export function normalizeQuestionContent(
         (!QUESTION_RESPONSE_TYPES.includes(
           p.responseType as QuestionResponseType,
         ) ||
-          ['multi-part', 'multiple-choice', 'multi-select'].includes(
-            p.responseType as string,
-          ))) ||
+          [
+            'multi-part',
+            'multiple-choice',
+            'multi-select',
+            'activity',
+          ].includes(p.responseType as string))) ||
       (p.pointsPossible !== undefined &&
         (typeof p.pointsPossible !== 'number' ||
           !Number.isFinite(p.pointsPossible) ||
@@ -234,8 +245,14 @@ export function normalizeQuestionContent(
     )
       bad('Unknown concept');
 
+  const activity = normalizeQuestionActivity(input);
+  if (activity.activity && !objectiveIds.length)
+    bad('An activity needs a linked learning objective');
+
   let answerKey: QuestionAnswerKey | null = null;
   if (input.answerKey !== undefined && input.answerKey !== null) {
+    if (activity.activity)
+      bad('Use activity teaching material for an activity marking rule');
     const key = input.answerKey as unknown;
     if (!isObject(key)) return bad('Invalid answer key');
     onlyKeys(
@@ -328,6 +345,8 @@ export function normalizeQuestionContent(
     answerKey: answerKey !== null,
     rubric: rubric !== null,
     pointsPossible: pointsPossible !== null,
+    activity: !!activity.activity,
+    teachingMaterial: !!activity.teachingMaterial,
   };
   const explicit = input.fieldProvenance ?? {};
   if (!isObject(explicit)) return bad('Invalid field provenance');
@@ -360,5 +379,27 @@ export function normalizeQuestionContent(
     pointsPossible,
     provenance: input.provenance,
     fieldProvenance,
+    ...activity,
   };
+}
+
+function normalizeQuestionActivity(
+  input: QuestionContentInput,
+): Pick<NormalizedQuestionContent, 'activity' | 'teachingMaterial'> {
+  if (input.responseType !== 'activity') {
+    if (input.activity != null || input.teachingMaterial != null)
+      bad('Activity content requires the activity response type');
+    return {};
+  }
+
+  try {
+    const activity = normalizeActivityDefinition(input.activity);
+    const teachingMaterial =
+      input.teachingMaterial == null
+        ? undefined
+        : normalizeActivityTeachingMaterial(activity, input.teachingMaterial);
+    return { activity, ...(teachingMaterial ? { teachingMaterial } : {}) };
+  } catch (error) {
+    return bad((error as Error).message);
+  }
 }
