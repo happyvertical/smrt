@@ -198,11 +198,13 @@ export function portableResponseSchema<T>(
     portable.properties &&
     Array.isArray(required) &&
     Array.isArray(portable.oneOf) &&
-    portable.oneOf.some(
-      (branch) =>
-        branch?.properties &&
-        typeof branch.properties === 'object' &&
-        required.some((key) => !Object.hasOwn(branch.properties, key)),
+    portable.oneOf.some((branch) =>
+      required.some(
+        (key) =>
+          !Array.isArray(branch?.required) ||
+          !branch.required.includes(key) ||
+          !Object.hasOwn(branch.properties ?? {}, key),
+      ),
     )
   ) {
     delete portable.oneOf;

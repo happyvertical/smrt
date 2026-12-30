@@ -580,6 +580,29 @@ describe('real AI SDK transport against local HTTP fixture (not model quality)',
     expect(ajv.validate(schema, inconsistent)).toBe(false);
   });
 
+  it('drops unions that declare but do not require sibling-required fields', () => {
+    const properties = { id: { type: 'string' }, status: { type: 'string' } };
+    const schema = {
+      type: 'object',
+      properties,
+      required: ['id', 'status'],
+      oneOf: ['yes', 'no'].map((status) => ({
+        properties: { ...properties, status: { const: status } },
+        required: ['status'],
+      })),
+    };
+    expect(portableResponseSchema(schema, true)).not.toHaveProperty('anyOf');
+    expect(portableResponseSchema(schema)).toHaveProperty(
+      'anyOf',
+      schema.oneOf,
+    );
+    for (const branch of schema.oneOf) branch.required.push('id');
+    expect(portableResponseSchema(schema, true)).toHaveProperty(
+      'anyOf',
+      schema.oneOf,
+    );
+  });
+
   it('orders the fields before a bounded explanation, equal to the validator bound (#4331)', () => {
     const schema = proposalResponseSchema(offeredInput) as {
       properties: Record<string, unknown>;
