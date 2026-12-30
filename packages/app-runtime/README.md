@@ -1096,7 +1096,10 @@ applies); otherwise the request is unauthenticated (no user, permissions,
 tenant, or tenant context). `database-rls` isolation always runs the request
 RLS transaction (`session.postgresRls` cannot disable it); a
 `session.skipPaths` prefix skips session loading only and still runs inside
-that transaction as an anonymous principal. During such a request
+that transaction as an anonymous principal. Enable
+`session.refuseCookieSessions: true` when the app issues bearer-only sessions.
+The check covers both the app-scoped cookie and legacy `sid` before the
+runtime loads the session. During an RLS request
 `runtime.classOptions()` / `runtime.databaseConfig()` return the
 transaction-bound request database (unless the class has its own `db`
 override), so call them per request and never retain the result. Downstream code runs
@@ -1810,14 +1813,16 @@ items, with atomic replacement. Both stores below come from
 **Keychain-wrapped store** (`createKeychainVaultKeyStore`; the local runtime
 selects it by itself when the desktop wrapper sets `SMRT_DESKTOP_KEYCHAIN=1`).
 A random 32-byte key-encryption key lives in the OS keychain under the
-service `smrt-vault.<product id>`: macOS Keychain (`security`), Windows
+service `smrt-vault.<product id>`: macOS Keychain (`@napi-rs/keyring`), Windows
 Credential Manager (PowerShell and `advapi32`), or Linux Secret Service
 (`secret-tool`). Items are sealed with AES-256-GCM (into a `.smrt-sealed-keys-<data directory name>` directory beside the data root), with a random nonce and
 the product id and item name authenticated, so an item cannot be moved to
 another name or product, and stored through the owner-only atomic file
-store, so Credential Manager's blob limit never applies. Secrets reach the OS
-tools only on stdin or stdout, never argv, environment, logs or URLs, and
-errors are fixed text. `custody()` reports `os-keychain` or `file-fallback`.
+store, so Credential Manager's blob limit never applies. On macOS the
+sidecar creates and reads the same Keychain item in process. If macOS asks
+for access to an existing item, verify the application before approving it.
+A denied read or missing native binding fails closed. Command adapters use
+stdin or stdout for secrets. Errors contain only fixed text. `custody()` reports `os-keychain` or `file-fallback`.
 
 - No usable keychain (tool missing, headless Linux without a Secret Service
   on the session bus, unsupported OS): it falls back to the plain file store

@@ -169,7 +169,9 @@ export async function reviewBatch(
     state.generation !== info.generation ||
     state.status !== 'open' ||
     state.cards.some(
-      (c) => c.source === 'import' && c.group.startsWith('import:'),
+      (c) =>
+        c.source === 'import' &&
+        (c.group.startsWith('import:') || c.group.startsWith('cloud-import:')),
     ) ||
     !state.cards.some((c) => c.status === 'active' && !c.opaque)
   )

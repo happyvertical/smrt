@@ -13,6 +13,7 @@ import {
   type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
+import { loadProfileServerAuth } from '@happyvertical/smrt-profiles/server-auth';
 import type { Profile } from './Profile';
 
 export interface OidcIdentityOptions extends SmrtObjectOptions {
@@ -148,9 +149,8 @@ export class OidcIdentity extends SmrtObject {
     if (typeof profileId !== 'string' || !profileId) {
       throw new Error('OidcIdentity.findOrCreate() requires a saved Profile.');
     }
-    const { reuseExistingOidcIdentityForProfile } = await import(
-      '../auth/resolveIdentity'
-    );
+    const { reuseExistingOidcIdentityForProfile } =
+      await loadProfileServerAuth();
     const profileOptions = profile.options ?? {};
     const result = await reuseExistingOidcIdentityForProfile(
       profileId,

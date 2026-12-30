@@ -128,6 +128,7 @@ async function fixture(
   });
   const provider = {
     target: pack.target,
+    vision: true,
     status: vi.fn(async () => ({
       target: pack.target,
       readiness: { state: 'ready' as const },
@@ -435,6 +436,7 @@ it('installs only after explicit acceptance, reports progress, cancels and retri
     pack.revision,
   );
   expect(selectedProvider?.target).toEqual(provider.target);
+  expect(selectedProvider?.vision).toBe(true);
   expect(provider.complete).not.toHaveBeenCalled();
   await Promise.all([control.stop(), control.stop()]);
   expect(provider.stop).toHaveBeenCalledTimes(1);

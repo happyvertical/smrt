@@ -1,10 +1,10 @@
 # ADR 0003: `smrt add` — declarative package install, mount by default, opt-in eject
 
-- Status: proposed
+- Status: accepted (initial CLI/config/manifest/doctor slice implemented in [#6625](https://github.com/happyvertical/smrt/issues/6625))
 - Date: 2026-10-06
-- Issue: [#3378](https://github.com/happyvertical/smrt/issues/3378) (parent [#3367](https://github.com/happyvertical/smrt/issues/3367))
+- Issue: [#3378](https://github.com/happyvertical/smrt/issues/3378) (parent [#3367](https://github.com/happyvertical/smrt/issues/3367); Phase P1 implementation [#6625](https://github.com/happyvertical/smrt/issues/6625))
 - Schema: [`0003-smrt-package.schema.json`](0003-smrt-package.schema.json)
-- Reference descriptor: [`packages/content/smrt-package.json`](../../packages/content/smrt-package.json) (inert draft)
+- Reference descriptor: [`packages/content/smrt-package.json`](../../packages/content/smrt-package.json) (published as `@happyvertical/smrt-content/smrt-package.json`)
 
 ## Context
 

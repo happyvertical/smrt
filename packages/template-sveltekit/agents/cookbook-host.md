@@ -82,7 +82,9 @@ their AppShell; it adds no second app-state or WebMCP Provider. Mount these hand
 | `/api/connect-ai` | `GET`, `POST` from `host.connectAi` |
 | `/api/cookbook/prebuilt` | `GET`, `POST = host.prebuilt` |
 
-This composition supports the **local single-owner SQLite profile**. It refuses
+This composition supports the **local single-owner SQLite profile** (whereas
+core's underlying `createCookbookToolService`, `ActivationCoordinator` and
+`createAppModelHistory` support both SQLite and PostgreSQL for custom hosts). It refuses
 other profiles at startup; it does not claim PostgreSQL, hosted credentials or
 cross-process engine sessions. Ordinary app model migrations remain the runtime's
 responsibility. The canonical fixed-graph activation bootstrap includes Languages
@@ -92,8 +94,9 @@ never create those tables. Host system tables store versioned cookbook engine st
 engine selection and audit. Cookbook CAS and its change audit commit in one
 transaction before publishing an engine. Each authenticated request re-reads
 persisted state and the existing tenant pre-built-components preference. An
-unreadable store closes the live gate. Template application conservatively always
-requires approval: there is no heuristic claiming a database is empty.
+unreadable store closes the live gate. Unlike core's optional trusted `initialSetup`
+emptiness waiver, this host's `cookbook.apply` conservatively always requires
+approval on template replacement (first-run Fresh setup flows through `onboarding.ts`).
 
 The composition installs core's live exposure gate and cookbook tool service.
 Generated REST uses the installed gate. Assistant offerings use chat's manifest

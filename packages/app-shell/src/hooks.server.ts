@@ -118,6 +118,29 @@ export const init = async () => {
       },
       // Desktop only: starts phone access again if the owner left it on (#6447).
       servePhones,
+      {
+        // The embedding host opts in after the cloud shell has initialized.
+        async configureRemoteMcp(options) {
+          const { configureRemoteMcp } = await import(
+            '#lib/server/remote-mcp.js'
+          );
+          await configureRemoteMcp(options);
+        },
+        async cleanupExpiredRemoteWorkbookSource({ tenantId, userId, appId }) {
+          if ((await shellProfile()) !== 'cloud') {
+            throw new Error(
+              'Remote workbook cleanup is available only in the cloud profile.',
+            );
+          }
+          const { cleanupExpiredCloudWorkbookSource } = await import(
+            '#lib/server/cloud-import.js'
+          );
+          return cleanupExpiredCloudWorkbookSource(
+            { id: userId, tenantId },
+            { appId },
+          );
+        },
+      },
     );
   // The assistant's review of the changes waiting runs after the exact checks.
   installChangeReview();

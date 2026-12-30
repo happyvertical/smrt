@@ -17,6 +17,12 @@ import type { SmartObjectManifest } from '../scanner/types';
 import { selectApiClientEntries } from './api-client-entries.js';
 import { collectSyncApplyTargets } from './sync-apply-route.js';
 
+// Writes are asserted by destination path.
+vi.mock(
+  '../consumer-plugin/artifact-publication.js',
+  () => import('./__tests__/in-place-artifact-publication.js'),
+);
+
 // Mock node:fs module
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),

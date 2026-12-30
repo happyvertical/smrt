@@ -115,7 +115,10 @@ const complete = {
 async function generate(
   args: unknown,
   candidateIds = ['vendor-1'],
-  setting: { answerEveryArgument?: boolean } = { answerEveryArgument: true },
+  setting: {
+    answerEveryArgument?: boolean;
+    requireCompleteArguments?: boolean;
+  } = { answerEveryArgument: true },
   schema: object = argsSchema,
 ) {
   const sent: { system?: unknown; schema?: Record<string, any> } = {};
@@ -320,6 +323,20 @@ describe('answering every argument (#6660)', () => {
     const run = await generate(args, [], on, schema);
     expect(run.accepts(args)).toBe(true);
     expect(run.validated().args).toEqual(args);
+  });
+
+  it('takes a value, not null, for a required argument when arguments must also be complete', async () => {
+    const schema = handler({ billNumber: text, dueOn: text, vendorId: text }, [
+      'billNumber',
+      'vendorId',
+    ]);
+    const args = { billNumber: '12', dueOn: null, vendorId: null };
+    const both = { ...on, requireCompleteArguments: true };
+    const run = await generate(args, ['vendor-1'], both, schema);
+    expect(run.accepts(args)).toBe(true);
+    expect(run.accepts({ ...args, billNumber: null })).toBe(false);
+    expect(run.accepts({ billNumber: '12', vendorId: null })).toBe(false);
+    expect(run.validated().missingFields).toEqual(['vendorId']);
   });
 
   it('passes on an unusable or unoffered reply for validation to refuse', async () => {

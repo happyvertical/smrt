@@ -126,6 +126,7 @@ export function readInstalledPackageManifest<
 interface CarriedEntryShape {
   packageName?: unknown;
   providerPackageName?: unknown;
+  manifestEntry?: unknown;
   packageVersion?: unknown;
   qualifiedName?: unknown;
   className?: unknown;
@@ -171,22 +172,30 @@ function findProviderEntry(
 export function retainInstalledCarriedEntries<TEntry>(
   entries: Record<string, TEntry>,
   projectRoot: string,
+  extraSearchRoots: readonly string[] = [],
 ): { retained: Record<string, TEntry>; dropped: string[] } {
-  const installed = new Map<
+  const candidatesCache = new Map<
     string,
-    InstalledPackageManifest<ProviderManifestShape> | null
+    InstalledPackageManifest<ProviderManifestShape>[]
   >();
-  const lookup = (packageName: string) => {
-    if (!installed.has(packageName)) {
-      installed.set(
-        packageName,
-        readInstalledPackageManifest<ProviderManifestShape>(
-          packageName,
-          projectRoot,
-        ),
+  const lookupCandidates = (packageSpec: string) => {
+    const cached = candidatesCache.get(packageSpec);
+    if (cached) return cached;
+    const list: InstalledPackageManifest<ProviderManifestShape>[] = [];
+    const seenDirs = new Set<string>();
+    for (const searchRoot of [projectRoot, ...extraSearchRoots]) {
+      const found = readInstalledPackageManifest<ProviderManifestShape>(
+        packageSpec,
+        searchRoot,
       );
+      if (!found) continue;
+      const dedupeKey = `${found.packageDir}\0${packageSpec}`;
+      if (seenDirs.has(dedupeKey)) continue;
+      seenDirs.add(dedupeKey);
+      list.push(found);
     }
-    return installed.get(packageName) ?? null;
+    candidatesCache.set(packageSpec, list);
+    return list;
   };
 
   const retained: Record<string, TEntry> = {};
@@ -200,26 +209,32 @@ export function retainInstalledCarriedEntries<TEntry>(
       retained[key] = entry;
       continue;
     }
-    const current = lookup(provider);
-    let expectedVersion = current?.version;
-    let stillInstalled = current !== null;
-    if (current?.manifest) {
-      const declared = findProviderEntry(current.manifest, key);
-      stillInstalled = declared !== undefined;
-      expectedVersion =
-        stringValue(declared?.packageVersion) ??
-        stringValue(current.manifest.packageVersion) ??
-        current.version;
-    }
+    const manifestEntry = stringValue(carried.manifestEntry);
+    const providerSpec =
+      manifestEntry && stringValue(carried.providerPackageName)
+        ? `${provider}/${manifestEntry}`
+        : provider;
     const recordedVersion = stringValue(carried.packageVersion);
-    if (
-      stillInstalled &&
-      recordedVersion &&
-      expectedVersion &&
-      recordedVersion !== expectedVersion
-    ) {
-      stillInstalled = false;
-    }
+    const stillInstalled = lookupCandidates(providerSpec).some((current) => {
+      let expectedVersion = current.version;
+      let matches = true;
+      if (current.manifest) {
+        const declared = findProviderEntry(current.manifest, key);
+        if (!declared) return false;
+        expectedVersion =
+          stringValue(declared.packageVersion) ??
+          stringValue(current.manifest.packageVersion) ??
+          current.version;
+      }
+      if (
+        recordedVersion &&
+        expectedVersion &&
+        recordedVersion !== expectedVersion
+      ) {
+        matches = false;
+      }
+      return matches;
+    });
     if (stillInstalled) retained[key] = entry;
     else dropped.push(key);
   }

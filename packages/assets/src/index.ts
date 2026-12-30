@@ -79,6 +79,8 @@ export {
   AssetStore,
   type AssetStoreOptions,
   type PortableLocalAssetStorageOptions,
+  type PrivateAssetByteDriver,
+  type PrivateAssetByteStorageOptions,
   type ProviderOptions,
   type StoreOptions,
 } from './asset-store';
@@ -137,7 +139,9 @@ export {
   type PrivateAssetMetadata,
   type PrivateAssetMetadataRequest,
   withPrivateAssetAccess,
+  withPrivateAssetAccessOnDatabase,
 } from './private-asset-access';
+export { parsePrivateAssetLocator } from './private-asset-locator';
 // Export types
 export type {
   AssetAssociationOptions,

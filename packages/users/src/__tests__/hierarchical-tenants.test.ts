@@ -348,6 +348,62 @@ describe('Tenant Hierarchy', () => {
       );
     });
 
+    it('keeps authorized local catalog scope at the active tenant', async () => {
+      enableTenancy();
+      const options = {
+        collections: ['@happyvertical/smrt-education:Course'],
+        authorize: () => true,
+      };
+      await withTenant(
+        { tenantId: grandchild1.id!, userId: 'local-owner' },
+        async () => {
+          await tenants.withTenantLocalReadScope(
+            {
+              ...options,
+              authorize: (context) => {
+                expect(context).toEqual({
+                  actorTenantId: grandchild1.id,
+                  actorUserId: 'local-owner',
+                  rootTenantId: grandchild1.id,
+                  mode: 'local',
+                });
+                return true;
+              },
+            },
+            async () => {
+              expect(getTenantHierarchyReadScope()).toMatchObject({
+                includeGlobal: false,
+                tenantIds: [grandchild1.id],
+              });
+            },
+          );
+          expect(getTenantHierarchyReadScope()).toBeUndefined();
+          await expect(
+            tenants.withTenantLocalReadScope(
+              { ...options, authorize: () => false },
+              async () => {
+                throw new Error('must not execute');
+              },
+            ),
+          ).rejects.toThrow('authorization was denied');
+          await expect(
+            tenants.withTenantLocalReadScope(options, async () => {
+              throw new Error('local failure');
+            }),
+          ).rejects.toThrow('local failure');
+          expect(getTenantHierarchyReadScope()).toBeUndefined();
+        },
+      );
+      await expect(
+        tenants.withTenantLocalReadScope(options, async () => undefined),
+      ).rejects.toThrow('requires an active tenant and user');
+      await withTenant({ tenantId: randomUUID(), userId: 'local-owner' }, () =>
+        expect(
+          tenants.withTenantLocalReadScope(options, async () => undefined),
+        ).rejects.toThrow('Active local tenant is unavailable'),
+      );
+    });
+
     it('rejects missing actor/root and non-affirmative authorizers', async () => {
       enableTenancy();
       const options = {

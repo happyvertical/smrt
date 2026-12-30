@@ -1,18 +1,10 @@
 package com.happyvertical.smrt.capacitor.app;
 
-import android.content.Context;
-import android.content.SharedPreferences;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
 
 /**
  * Android Keystore-backed AES-256-GCM storage for opaque bearer session tokens
@@ -23,31 +15,8 @@ import javax.crypto.SecretKey;
 @CapacitorPlugin(name = "SmrtSecureStorage")
 public class SmrtSecureStoragePlugin extends Plugin {
 
-    private static final String ANDROID_KEYSTORE = "AndroidKeyStore";
-
-    private SharedPreferences prefs() {
-        return getContext().getSharedPreferences(SecureStoragePolicy.PREFS_NAME, Context.MODE_PRIVATE);
-    }
-
-    private SecretKey getOrCreateKey() throws Exception {
-        KeyStore keyStore = KeyStore.getInstance(ANDROID_KEYSTORE);
-        keyStore.load(null);
-        if (keyStore.containsAlias(SecureStoragePolicy.KEY_ALIAS)) {
-            KeyStore.Entry entry = keyStore.getEntry(SecureStoragePolicy.KEY_ALIAS, null);
-            if (entry instanceof KeyStore.SecretKeyEntry secretEntry) {
-                return secretEntry.getSecretKey();
-            }
-        }
-        KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE);
-        KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
-                SecureStoragePolicy.KEY_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build();
-        generator.init(spec);
-        return generator.generateKey();
+    private AndroidSecureStore store() {
+        return new AndroidSecureStore(getContext(), SecureStoragePolicy.PREFS_NAME, SecureStoragePolicy.KEY_ALIAS);
     }
 
     @PluginMethod
@@ -57,21 +26,10 @@ public class SmrtSecureStoragePlugin extends Plugin {
             call.reject("Invalid storage key.");
             return;
         }
-        String envelope = prefs().getString(key, null);
         JSObject result = new JSObject();
-        if (envelope == null) {
-            result.put("value", JSObject.NULL);
-            call.resolve(result);
-            return;
-        }
         try {
-            String value = SecureStorageEnvelope.decrypt(getOrCreateKey(), envelope);
-            result.put("value", value);
-            call.resolve(result);
-        } catch (GeneralSecurityException e) {
-            // Unreadable envelope (e.g. invalidated Keystore key): drop it and report signed out.
-            prefs().edit().remove(key).commit();
-            result.put("value", JSObject.NULL);
+            String value = store().read(key);
+            result.put("value", value == null ? JSObject.NULL : value);
             call.resolve(result);
         } catch (Exception e) {
             call.reject("Secure storage read failed.");
@@ -91,12 +49,7 @@ public class SmrtSecureStoragePlugin extends Plugin {
             return;
         }
         try {
-            String envelope = SecureStorageEnvelope.encrypt(getOrCreateKey(), value);
-            // commit() (not apply()) so the token survives an immediate process kill.
-            if (!prefs().edit().putString(key, envelope).commit()) {
-                call.reject("Secure storage write failed.");
-                return;
-            }
+            store().write(key, value);
             call.resolve();
         } catch (Exception e) {
             call.reject("Secure storage write failed.");
@@ -110,13 +63,21 @@ public class SmrtSecureStoragePlugin extends Plugin {
             call.reject("Invalid storage key.");
             return;
         }
-        prefs().edit().remove(key).commit();
-        call.resolve();
+        try {
+            store().remove(key);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Secure storage remove failed.");
+        }
     }
 
     @PluginMethod
     public void clear(PluginCall call) {
-        prefs().edit().clear().commit();
-        call.resolve();
+        try {
+            store().clear();
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Secure storage clear failed.");
+        }
     }
 }

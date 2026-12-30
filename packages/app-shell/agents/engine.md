@@ -1591,6 +1591,8 @@ is additive format 1 data, never the RuntimeReport table. `defineReport`,
 smrt-reports against the app's own visible fields; boot revalidates saved specs.
 `removeReport` requires approval; `renameReport` is immediate. Renames rewrite field references; destructive field changes list report dependents.
 `host.runReport(nameOrSpec, { maxRows?, timeoutMs? })` works frozen or in drafts.
+PostgreSQL date buckets use a transaction-local UTC calendar, matching workbook
+dates and the in-memory report runner.
 The SQL compiler/runner supplies bounded aggregates on app.db, tenantId null.
 Defaults: 1000 rows, 5000 ms; allowed ceilings: 1000 rows, 10000 ms. A dedicated
 read worker is terminated on query timeout, without killing the app worker.

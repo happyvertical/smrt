@@ -1,3 +1,7 @@
+import type {
+  CookbookLink,
+  CookbookModels,
+} from '@happyvertical/smrt-core/cookbook';
 import type { OverviewOverride } from '@happyvertical/smrt-svelte/overview/server';
 import type { ShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import type { FieldPolicyRow } from '../recipes/policy.ts';
@@ -75,6 +79,10 @@ export interface Cookbook {
    * ignore unknown keys.
    */
   overviews?: Record<string, OverviewOverride>;
+  /** Portable app-defined custom lists and field extensions (`cookbook/v1`). */
+  models?: CookbookModels;
+  /** Portable external or in-app navigation links (`cookbook/v1`). */
+  links?: CookbookLink[];
 }
 
 export type CookbookResult =

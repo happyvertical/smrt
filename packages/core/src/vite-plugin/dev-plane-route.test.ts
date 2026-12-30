@@ -17,6 +17,12 @@ function generateDevPlaneRoute(
   return planned;
 }
 
+// Writes are asserted by destination path.
+vi.mock(
+  '../consumer-plugin/artifact-publication.js',
+  () => import('./__tests__/in-place-artifact-publication.js'),
+);
+
 vi.mock('node:fs', async () => {
   const actual = await vi.importActual<typeof import('node:fs')>('node:fs');
   return {

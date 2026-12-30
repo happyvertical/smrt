@@ -32,6 +32,16 @@ import {
   packageEntryManifestPath,
   parsePackageSpec,
 } from '../manifest/package-entry.js';
+
+export {
+  type PackageDescriptorDiagnostic,
+  type PackageDescriptorValidationResult,
+  satisfiesCoreSemverRange,
+  type ValidatePackageDescriptorOptions,
+  validatePackageDescriptor,
+} from '../manifest/package-descriptor.js';
+export { isGeneratedRouteFile } from '../vite-plugin/generated-route-files.js';
+
 import {
   canonicalManifestObjects,
   localKnowledgeRecipes,
@@ -89,7 +99,10 @@ import {
   renderRecipeSurfaceDeclarations,
   resolveCollectionItemObject,
 } from '../vite-plugin/web-collections.js';
-import { publishArtifactFiles } from './artifact-publication.js';
+import {
+  publishArtifactFiles,
+  publishArtifactIfChanged,
+} from './artifact-publication.js';
 import { separateHostedStiCollections } from './hosted-sti-collections.js';
 
 export {
@@ -801,6 +814,7 @@ function selectConsumerRouteManifest(
 export function smrtConsumer(
   options: SmrtConsumerOptions = {},
 ): SmrtVitePlugin {
+  const hasExplicitPackages = options.packages !== undefined;
   const {
     packages = [],
     generateTypes = true,
@@ -874,13 +888,16 @@ export function smrtConsumer(
     names: string[];
     explicit: boolean;
   }> {
-    if (packages.length === 0 && !disableScanning) {
+    if (!hasExplicitPackages && packages.length === 0 && !disableScanning) {
       return {
         names: await discoverSmrtPackages(projectRoot),
         explicit: false,
       };
     }
-    return { names: packages, explicit: packages.length > 0 };
+    return {
+      names: packages,
+      explicit: hasExplicitPackages || packages.length > 0,
+    };
   }
 
   /**
@@ -1295,6 +1312,7 @@ export function smrtConsumer(
           producerApi?.resolveKnowledgeConfig,
           agentSurface,
           await readLocalRecipeManifest(producerApi),
+          resolvedPackages.explicit,
         );
 
         // Generate registration file for CLI class loading
@@ -1317,6 +1335,14 @@ export function smrtConsumer(
           objects: {},
         };
         setConsumedRecipes(producerApi, []);
+        const staleRegisterPath = path.join(
+          projectRoot,
+          '.smrt',
+          'register.js',
+        );
+        if (resolvedPackages.explicit && fs.existsSync(staleRegisterPath)) {
+          fs.unlinkSync(staleRegisterPath);
+        }
         if (producerApi) {
           const surface = await producerApi.resolveKnowledgeAgentSurface();
           await saveAggregatedManifest(
@@ -1325,6 +1351,7 @@ export function smrtConsumer(
             producerApi.resolveKnowledgeConfig,
             surface,
             await readLocalRecipeManifest(producerApi),
+            resolvedPackages.explicit,
           );
         }
       }
@@ -1549,6 +1576,7 @@ function carriedExistingObjects(
   aggregated: ConsumerManifest['objects'],
   authoritativeProviders: ReadonlySet<string>,
   projectRoot: string,
+  explicitProviders = false,
 ): ConsumerManifest['objects'] {
   const kept: ConsumerManifest['objects'] = {};
   const carried: ConsumerManifest['objects'] = {};
@@ -1562,14 +1590,14 @@ function carriedExistingObjects(
       kept[key] = entry;
       continue;
     }
-    // This build aggregated the entry's provider and it did not produce the
-    // entry: the provider's declarations (even an empty set) are the answer,
-    // whatever kind of manifest it ships.
+    // When consumer packages are explicitly configured, any external entry
+    // whose provider is not in the current aggregation was removed from
+    // `consumer.packages` and must be dropped (#6625).
     const provider =
       typeof providerPackageName === 'string' && providerPackageName
         ? providerPackageName
         : owner;
-    if (authoritativeProviders.has(provider)) continue;
+    if (explicitProviders || authoritativeProviders.has(provider)) continue;
     carried[key] = entry;
   }
   return {
@@ -1969,6 +1997,7 @@ async function saveAggregatedManifest(
   resolveKnowledgeConfig?: SmrtPluginApi['resolveKnowledgeConfig'],
   agentSurface?: DomainKnowledgeAgentSurface,
   localManifest: SmartObjectManifest | null = null,
+  explicitProviders = false,
 ): Promise<void> {
   const smrtDir = path.join(projectRoot, '.smrt');
   const manifestPath = path.join(smrtDir, 'manifest.json');
@@ -2014,6 +2043,7 @@ async function saveAggregatedManifest(
                 manifest.objects,
                 aggregatedProviders.get(manifest) ?? new Set(),
                 projectRoot,
+                explicitProviders,
               ),
               ...manifest.objects,
             },
@@ -2727,7 +2757,7 @@ export function registerAll() {
   }
 
   // Write registration file
-  fs.writeFileSync(registerPath, content, 'utf-8');
+  publishArtifactIfChanged(registerPath, content);
 
   console.log(
     `[smrt:consumer] Generated .smrt/register.js with ${importedEntryCount} external entries (${registeredObjectCount} registered ${registeredObjectLabel})`,
@@ -2766,7 +2796,7 @@ async function generateProjectTypes(
 
   // Additive declarations alongside the existing generated web declarations.
   // Keep the installed recipe catalog typed even for packages with no models.
-  fs.writeFileSync(
+  publishArtifactIfChanged(
     path.resolve(projectRoot, typesDir, 'smrt-recipe-surfaces.d.ts'),
     `declare module '@smrt/web' {\n${renderRecipeSurfaceDeclarations(typeManifest as unknown as SmartObjectManifest)}\n}\n`,
   );

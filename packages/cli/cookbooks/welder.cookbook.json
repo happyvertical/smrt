@@ -132,7 +132,7 @@
         "description": "Quotes for jobs, ready to turn into orders when accepted."
       },
       "item:products:Product": {
-        "label": "Materials",
+        "label": "Steel & supplies",
         "description": "Steel, rod, gas and other materials you stock and charge for."
       },
       "item:inventory:StockLevel": {
@@ -156,7 +156,7 @@
         "description": "The kinds of visit you make, like a quote visit or install."
       },
       "item:commerce:Order": {
-        "label": "Jobs",
+        "label": "Work orders",
         "description": "Every job you have won, from start to final invoice."
       }
     },

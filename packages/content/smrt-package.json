@@ -1,6 +1,6 @@
 {
-  "$schema": "../../docs/adr/0003-smrt-package.schema.json",
-  "$comment": "PROPOSED, INERT. Reference descriptor drafted for docs/adr/0003-smrt-add-declarative-package-install.md. Nothing reads this file until `smrt add` ships; it is not in package.json `files` or `exports`, so it is not published. `./sveltekit#loadPublishedArticlePage` and the `./sveltekit` subpath do not exist yet: the reference-package follow-up adds them.",
+  "$schema": "https://smrt.happyvertical.com/schemas/smrt-package/v1.json",
+  "$comment": "Reference package descriptor for ADR 0003 (`smrt add` / `smrt remove` / `smrt doctor --packages`, #6625). Server article page loader (`./sveltekit#loadPublishedArticlePage`) remains tracked for the catch-all page mount follow-up.",
   "descriptorVersion": 1,
   "package": "@happyvertical/smrt-content",
   "requires": {
@@ -113,8 +113,8 @@
       "description": "A published content record with its transparency report.",
       "path": "/articles/[slug]",
       "component": "./svelte#PublishedArticleRoute",
-      "load": "./sveltekit#loadPublishedArticlePage",
       "permissions": ["contents.read"],
+      "routes": ["@happyvertical/smrt-content:Content"],
       "props": {
         "backHref": { "$mount": "href:content.workspace" }
       },

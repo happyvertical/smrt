@@ -128,7 +128,7 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it('distinguishes missing exposure from explicitly hosting no models', async () => {
+  it('distinguishes missing exposure from explicitly hosting no models and requires opt-in for cookbook exposure (#6623)', async () => {
     const options = {
       packages: [PKG],
       projectRoot: root,
@@ -139,7 +139,58 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
     );
     await expect(smrt({ ...options, expose: [] })).resolves.toBeDefined();
     writeCookbook();
-    await expect(smrt(options)).resolves.toBeDefined();
+    await expect(smrt(options)).rejects.toThrow(
+      'No hosted model exposure configured',
+    );
+    await expect(
+      smrt({ ...options, cookbookExposure: true }),
+    ).resolves.toBeDefined();
+  });
+
+  it('ignores smrt.cookbook.json in ordinary code-first smrt() mode and emits a migration warning (#6623)', async () => {
+    writeCookbook();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const plugins = (await smrt({
+        projectRoot: root,
+        packages: [PKG],
+      })) as AnyPlugin[];
+      const userConfig = { root, plugins };
+      const env = { command: 'build', mode: 'production' };
+      for (const p of plugins) await callHook(p, 'config', userConfig, env);
+      expect(existsSync(join(root, 'src/routes/api/orders'))).toBe(false);
+      expect(existsSync(join(root, 'src/routes/api/invoices'))).toBe(false);
+      expect(
+        warn.mock.calls.some((call) =>
+          call.some((arg) =>
+            String(arg).includes(
+              'Ignoring smrt.cookbook.json for REST route exposure',
+            ),
+          ),
+        ),
+      ).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('silences the legacy cookbook warning when explicit expose (including []) is passed (#6623)', async () => {
+    writeCookbook();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await smrt({ projectRoot: root, packages: [PKG], expose: [] });
+      expect(
+        warn.mock.calls.some((call) =>
+          call.some((arg) =>
+            String(arg).includes(
+              'Ignoring smrt.cookbook.json for REST route exposure',
+            ),
+          ),
+        ),
+      ).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   describe('resolveCookbookHostedObjects', () => {
@@ -225,6 +276,7 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
       const plugins = (await smrt({
         projectRoot: root,
         packages: [PKG],
+        cookbookExposure: true,
         ...options,
       })) as AnyPlugin[];
       const consumer = plugins.find((p) => p.name === 'smrt-consumer');

@@ -445,3 +445,54 @@ bytes, bounded by the existing import limits. It either returns
 `{ status: 'unchanged' }` or stages a draft and returns
 `{ status: 'review', draftId, sales, items, revenue, currency, scale }`.
 `revenue` is in integer minor units.
+
+## Hosted workbook import
+
+The App Shell remote MCP host can stage a checked XLSX in an existing, empty
+PostgreSQL workspace after verifying the owner's remote grant. The deployment
+must migrate the `cloud_workbook_imports` store and install the version 6
+forced row-level security policies. Hosted import plans locally using the
+existing workbook catalog, import checker, engine draft target and Changes
+workflow.
+
+The hosted limit is 5 MiB and 250,000 cells. The workbook must have identifiable
+table headers. Hidden sheets are excluded. Verified subtotal rows are excluded
+from both source loading and the evidence for relationships. Cached formula
+values are imported as saved values. For Sales and Products sheets with a
+verified Product Code relationship, a Product Name column and an integer
+quantity column, import builds a product reference and a Sales by product
+report. The report groups by month when the Sales sheet has a Date column.
+
+Each app has one private import slot. Uploading the same bytes repeats the
+current import or resumes its interrupted proof. Review lookup reads existing
+state. Its bounded proof includes examined and loaded counts, excluded subtotal
+rows and hidden sheets, verified quantity totals and the exact selectable source
+headings. It also reports the current Changes check result. A revision accepts a bounded instruction such as
+`Rename column: Sales / Qty / Units sold` using the exact source sheet and
+heading. A successful revision keeps other accepted renames, stages a new copy
+and requires fresh review.
+
+The workbook source is eligible for revision and approval for 24 hours.
+Publication clears it in the same transaction as the version and draft
+journal. Browser discard or reconciliation clears an unpublished source and
+its waiting changes. When a saved upload has no usable draft, the owner's
+Changes page offers Discard import for that exact upload revision. Inactive workspaces reconcile expiration on a subsequent owner visit to
+Changes or import admission. A source with no working copy is reconciled at
+import admission. The 24-hour deadline blocks all review and publication of an
+expired candidate. The blob can remain in the database indefinitely if the
+deployment leaves cleanup to owner visits. Only the signed-in owner's browser Apply can publish a cloud workbook.
+It checks the exact app, owner, tenant, draft, source revision, generation and
+live base version.
+
+A hosted deployment with a fixed source-retention deadline needs a scheduled
+cleanup over its own provisioned tenant/app registry. The embedded shell cleanup
+takes the known tenant, current verified owner and app IDs. It locks the exact
+expired source in an RLS-enforced transaction, clears the workbook bytes and
+private note, and keeps the reconciliation record. It verifies the active owner
+through the shell's membership store and works independently of OAuth grants
+and an open app worker. The cleanup returns `cleared` after erasing the source,
+`absent` when the exact scope contains no source, or `unexpired` when the blob
+still has an active deadline. Schedule source cleanup
+before retiring owner memberships or removing app identities. Apply
+PostgreSQL's vacuum and backup retention policies to the cleared data. The
+deployment owns enumeration and the cleanup schedule.

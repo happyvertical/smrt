@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-tenancy",
-  "version": "0.81.0",
+  "version": "0.81.3",
   "smrtJsdoc": "strict",
   "description": "Production-ready multi-tenancy framework for smrt with automatic tenant isolation and enforcement",
   "type": "module",
@@ -61,6 +61,7 @@
     "dev": "npm run build:watch",
     "prepack": "node ../../scripts/prepack-package.js",
     "test": "vitest run",
+    "test:browser": "node scripts/test-browser.mjs",
     "test:watch": "vitest",
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/billing-relationship-postgres.test.ts src/__tests__/natural-key-ownership.test.ts",
     "check": "node ../../scripts/svelte-check-workspace.mjs --config ../../scripts/svelte.config.typecheck.mjs --tsconfig ./tsconfig.svelte-typecheck.json",

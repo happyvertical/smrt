@@ -11,6 +11,7 @@ import type {
   FilesystemInterface,
   GetFilesystemOptions,
 } from '@happyvertical/files';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Asset } from './asset';
 import type { AssetCollection } from './assets';
 // The files SDK is loaded through the lazy boundary in files-runtime.ts so it
@@ -28,6 +29,11 @@ import {
   makeLocalAssetLocator,
   requireLocalAssetRoot,
 } from './local-asset-locator.js';
+import { assertPrivateAssetByteAccess } from './private-asset-access.js';
+import {
+  isPrivateAssetLocator,
+  makePrivateAssetLocator,
+} from './private-asset-locator.js';
 
 /**
  * MIME type to file extension mapping
@@ -104,7 +110,31 @@ function serializeStoreMetadata(
 export type ProviderOptions =
   | GetFilesystemOptions
   | PortableLocalAssetStorageOptions
+  | PrivateAssetByteStorageOptions
   | string;
+
+/** Use the supplied executor for every operation. A missing key returns null. */
+export interface PrivateAssetByteDriver {
+  /** Inclusive per-file limit for preflight. The driver still enforces it on write. */
+  readonly maxAssetBytes?: number;
+  read(db: DatabaseInterface, key: string): Promise<Uint8Array | null>;
+  /** Insert only. A concurrent write must never replace retained bytes. */
+  write(db: DatabaseInterface, key: string, data: Uint8Array): Promise<void>;
+  /** Remove the exact key. Missing bytes are already removed. */
+  remove(db: DatabaseInterface, key: string): Promise<void>;
+}
+
+/** Transaction-affine byte storage for trusted standalone private assets. */
+export interface PrivateAssetByteStorageOptions {
+  type: 'private-bytes';
+  driver: PrivateAssetByteDriver;
+}
+
+function missingPrivateAssetBytes(): Error {
+  const error = new Error('Private asset bytes not found');
+  error.name = 'FileNotFoundError';
+  return error;
+}
 
 /** Opt into portable locators for managed files under a trusted local root. */
 export interface PortableLocalAssetStorageOptions
@@ -114,7 +144,10 @@ export interface PortableLocalAssetStorageOptions
   locatorMode: 'relative';
 }
 
-type AssetProviderOptions = Exclude<ProviderOptions, string>;
+type AssetProviderOptions = Exclude<
+  ProviderOptions,
+  string | PrivateAssetByteStorageOptions
+>;
 
 function usesPortableLocators(
   options: AssetProviderOptions,
@@ -174,7 +207,7 @@ interface ResolvedAssetStorageTarget {
 }
 
 function normalizeProviderOptions(
-  providerOrBasePath: ProviderOptions,
+  providerOrBasePath: Exclude<ProviderOptions, PrivateAssetByteStorageOptions>,
 ): AssetProviderOptions {
   if (typeof providerOrBasePath === 'string') {
     return { type: 'local', basePath: providerOrBasePath };
@@ -229,6 +262,8 @@ export class AssetStore {
   private fs: FilesystemInterface | null = null;
   private localRoot?: string;
   private readonly fsOptions: AssetProviderOptions;
+  private readonly byteDriver?: PrivateAssetByteDriver;
+  private ready = false;
   private readonly fsCache = new Map<string, FilesystemInterface>();
   private readonly resolver?: AssetStorageResolver;
 
@@ -237,8 +272,18 @@ export class AssetStore {
     private readonly collection: AssetCollection,
     options: AssetStoreOptions = {},
   ) {
-    this.fsOptions = normalizeProviderOptions(providerOrBasePath);
-    this.resolver = options.resolver;
+    if (
+      typeof providerOrBasePath !== 'string' &&
+      providerOrBasePath.type === 'private-bytes'
+    ) {
+      if (options.resolver)
+        throw new Error('Private byte storage uses one configured driver');
+      this.byteDriver = providerOrBasePath.driver;
+      this.fsOptions = {};
+    } else {
+      this.fsOptions = normalizeProviderOptions(providerOrBasePath);
+      this.resolver = options.resolver;
+    }
   }
 
   /** The base path for local storage, or empty string for non-local providers */
@@ -251,6 +296,10 @@ export class AssetStore {
    * Must be called before any file operations.
    */
   async initialize(): Promise<this> {
+    if (this.byteDriver) {
+      this.ready = true;
+      return this;
+    }
     this.fs = await getFilesystemLazy(this.fsOptions);
     this.fsCache.set(this.providerCacheKey(this.fsOptions), this.fs);
     this.localRoot = undefined;
@@ -351,6 +400,13 @@ export class AssetStore {
         'Asset storage resolver must return providerOptions or sourceUri when overriding filesystem for write operations.',
       );
     }
+    if (
+      typeof resolution?.providerOptions === 'object' &&
+      resolution.providerOptions.type === 'private-bytes'
+    )
+      throw new Error(
+        'Asset storage resolvers cannot select private byte storage',
+      );
     const providerOptions = resolution?.providerOptions
       ? normalizeProviderOptions(resolution.providerOptions)
       : this.fsOptions;
@@ -410,6 +466,8 @@ export class AssetStore {
       (resolution?.path || resolution?.providerOptions
         ? AssetStore.buildSourceUriForProvider(path, providerOptions)
         : request.sourceUri);
+    if (isPrivateAssetLocator(sourceUri))
+      throw new Error('Private asset storage requires its configured driver');
     if (isLocalAssetLocator(sourceUri)) {
       throw new Error(
         'Portable local asset locators require the configured filesystem',
@@ -429,6 +487,49 @@ export class AssetStore {
     };
   }
 
+  private privateByteKey(
+    asset: Asset,
+    opts?: { mimeType: string; typeSlug?: string },
+  ): string {
+    if (!this.ready)
+      throw new Error('AssetStore not initialized. Call initialize() first.');
+    const { tenantId, ownerProfileId } = assertPrivateAssetByteAccess(asset);
+    const typeSlug = asset.typeSlug || 'file';
+    if (
+      opts &&
+      (opts.mimeType !== asset.mimeType ||
+        (opts.typeSlug !== undefined && opts.typeSlug !== typeSlug))
+    )
+      throw new Error('Private asset storage options must match its record');
+    const key = makePrivateAssetLocator(
+      tenantId,
+      ownerProfileId,
+      typeSlug,
+      AssetStore.requireAssetId(asset),
+      MIME_TO_EXT[asset.mimeType] ?? 'bin',
+    );
+    if ((!opts || asset.sourceUri) && asset.sourceUri !== key)
+      throw new Error(
+        'Private asset storage locator does not match its record',
+      );
+    return key;
+  }
+
+  private async verifyPrivateByteRecord(
+    asset: Asset,
+    key: string,
+  ): Promise<void> {
+    const row = await asset.db.get(asset.tableName, {
+      id: asset.id,
+      tenant_id: asset.tenantId,
+      owner_profile_id: asset.ownerProfileId,
+      access_mode: 'private',
+      source_uri: key,
+    });
+    if (!row)
+      throw new Error('Private asset storage requires a persisted plan');
+  }
+
   /**
    * Resolve an existing asset's future storage URI before writing bytes.
    * Persist this URI with the caller's storage intent. Resolvers used for
@@ -438,6 +539,7 @@ export class AssetStore {
     asset: Asset,
     opts: { mimeType: string; typeSlug?: string },
   ): Promise<string> {
+    if (this.byteDriver) return this.privateByteKey(asset, opts);
     const ext = MIME_TO_EXT[opts.mimeType] ?? 'bin';
     const typeSlug = opts.typeSlug ?? 'file';
     const path = `${typeSlug}/${AssetStore.requireAssetId(asset)}.${ext}`;
@@ -459,20 +561,40 @@ export class AssetStore {
    */
   async preserveFile(
     asset: Asset,
-    data: Buffer,
+    data: Uint8Array,
     opts: { mimeType: string; typeSlug?: string },
   ): Promise<string> {
     const planned = await this.planFile(asset, opts);
     if (!asset.sourceUri || asset.sourceUri !== planned) {
       throw new Error('Asset storage plan changed');
     }
-    try {
-      const existing = await this.read(asset);
-      if (!existing.equals(data))
+    let existing: Uint8Array | null = null;
+    if (this.byteDriver) {
+      existing = await this.readPrivateBytes(asset, this.byteDriver);
+    } else {
+      try {
+        existing = await this.readBytes(asset);
+      } catch (error) {
+        if (!isFileNotFoundError(error)) throw error;
+      }
+    }
+    if (existing) {
+      if (existing.length !== data.length)
         throw new Error('Asset storage integrity conflict');
+      for (let index = 0; index < data.length; index++) {
+        if (existing[index] !== data[index])
+          throw new Error('Asset storage integrity conflict');
+      }
       return planned;
-    } catch (error) {
-      if (!isFileNotFoundError(error)) throw error;
+    }
+    if (this.byteDriver) {
+      if (
+        this.privateByteKey(asset, opts) !== planned ||
+        asset.sourceUri !== planned
+      )
+        throw new Error('Asset storage plan changed');
+      await this.byteDriver.write(asset.db, planned, data);
+      return planned;
     }
     const written = await this.writeAssetData(asset, data, opts, planned);
     if (written !== planned) throw new Error('Asset storage plan changed');
@@ -481,7 +603,7 @@ export class AssetStore {
 
   private async writeAssetData(
     asset: Asset,
-    data: Buffer,
+    data: Uint8Array,
     opts: { mimeType: string; typeSlug?: string },
     expectedSourceUri?: string,
   ): Promise<string> {
@@ -502,7 +624,10 @@ export class AssetStore {
     if (expectedSourceUri && target.sourceUri !== expectedSourceUri) {
       throw new Error('Asset storage plan changed');
     }
-    await target.filesystem.write(target.path, data, { createParents: true });
+    const buffer = Buffer.isBuffer(data)
+      ? data
+      : Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+    await target.filesystem.write(target.path, buffer, { createParents: true });
     return target.sourceUri;
   }
 
@@ -513,27 +638,39 @@ export class AssetStore {
    * collection.create()) and only need to persist the file data.
    *
    * @param asset - The existing asset to write data for
-   * @param data - File data as a Buffer
+   * @param data - File bytes
    * @param opts - Storage options (mimeType required)
    * @returns The sourceUri for the written file
    */
   async storeFile(
     asset: Asset,
-    data: Buffer,
+    data: Uint8Array,
     opts: { mimeType: string; typeSlug?: string },
   ): Promise<string> {
+    if (this.byteDriver)
+      throw new Error(
+        'Use preserveFile to write bytes against a private asset plan',
+      );
     return this.writeAssetData(asset, data, opts);
   }
 
   /**
-   * Write buffer to disk and create an Asset record.
+   * Write bytes to storage and create an Asset record.
    *
    * @param name - Human-readable name for the asset
-   * @param data - File data as a Buffer
+   * @param data - File bytes
    * @param opts - Storage options (mimeType required)
    * @returns Created Asset instance
    */
-  async store(name: string, data: Buffer, opts: StoreOptions): Promise<Asset> {
+  async store(
+    name: string,
+    data: Uint8Array,
+    opts: StoreOptions,
+  ): Promise<Asset> {
+    if (this.byteDriver)
+      throw new Error(
+        'Create and plan a scoped private asset before preserving bytes',
+      );
     const typeSlug = opts.typeSlug ?? 'file';
 
     // Create the Asset record first to get an ID
@@ -580,9 +717,13 @@ export class AssetStore {
    */
   async storeVersion(
     asset: Asset,
-    data: Buffer,
+    data: Uint8Array,
     opts: Partial<StoreOptions> = {},
   ): Promise<Asset> {
+    if (this.byteDriver)
+      throw new Error(
+        'Create and plan a scoped private version before preserving bytes',
+      );
     const primaryVersionId =
       asset.primaryVersionId ?? AssetStore.requireAssetId(asset);
     const { metadata, ...versionOptions } = opts;
@@ -647,6 +788,32 @@ export class AssetStore {
    * @returns File data as a Buffer
    */
   async read(asset: Asset): Promise<Buffer> {
+    const data = await this.readBytes(asset);
+    if (typeof Buffer === 'undefined')
+      throw new Error('Use readBytes to read assets outside Node');
+    return Buffer.isBuffer(data) ? data : Buffer.from(data);
+  }
+
+  private async readPrivateBytes(
+    asset: Asset,
+    driver: PrivateAssetByteDriver,
+  ): Promise<Uint8Array | null> {
+    const key = this.privateByteKey(asset);
+    await this.verifyPrivateByteRecord(asset, key);
+    const data = await driver.read(asset.db, key);
+    assertPrivateAssetByteAccess(asset);
+    if (data !== null && !(data instanceof Uint8Array))
+      throw new Error('Invalid private asset storage bytes');
+    return data;
+  }
+
+  /** Read file data as portable bytes. */
+  async readBytes(asset: Asset): Promise<Uint8Array> {
+    if (this.byteDriver) {
+      const data = await this.readPrivateBytes(asset, this.byteDriver);
+      if (data === null) throw missingPrivateAssetBytes();
+      return data;
+    }
     const path = this.requestPath(asset.sourceUri);
     const target = await this.resolveStorage({
       operation: 'read',
@@ -654,7 +821,9 @@ export class AssetStore {
       path,
       sourceUri: asset.sourceUri,
     });
-    return (await target.filesystem.read(target.path, { raw: true })) as Buffer;
+    return (await target.filesystem.read(target.path, {
+      raw: true,
+    })) as Uint8Array;
   }
 
   /**
@@ -681,6 +850,11 @@ export class AssetStore {
    * @param asset - Asset to remove
    */
   async removeFile(asset: Asset): Promise<void> {
+    if (this.byteDriver) {
+      if (asset.sourceUri)
+        await this.byteDriver.remove(asset.db, this.privateByteKey(asset));
+      return;
+    }
     // Delete the file if it exists
     if (asset.sourceUri) {
       const path = this.requestPath(asset.sourceUri);
@@ -711,6 +885,8 @@ export class AssetStore {
     // A portable key is already relative, even when its first component
     // happens to match a configured path. Never strip a root from it.
     if (isLocalAssetLocator(sourceUri)) return localAssetKey(sourceUri);
+    if (isPrivateAssetLocator(sourceUri))
+      throw new Error('Private asset storage requires its configured driver');
     return AssetStore.providerRelativePath(
       AssetStore.pathFromUri(sourceUri),
       this.fsOptions,

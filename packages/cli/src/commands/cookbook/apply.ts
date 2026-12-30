@@ -16,8 +16,11 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseCookbookText } from '@happyvertical/smrt-core/cookbook';
-import type { Cookbook } from '@happyvertical/smrt-types';
+import {
+  parseCookbookText,
+  validateCookbook,
+} from '@happyvertical/smrt-core/cookbook';
+import type { Cookbook, CookbookModels } from '@happyvertical/smrt-types';
 
 export const COOKBOOK_CONFIG_FILE = 'smrt.cookbook.json';
 export const APPLICATION_CONFIG_FILE = 'smrt.application.json';
@@ -42,6 +45,70 @@ const PINNED_SECTIONS = [
 const SMRT_PACKAGE_PREFIX = '@happyvertical/smrt-';
 const isSmrtPackageName = (name: string): boolean =>
   name.startsWith(SMRT_PACKAGE_PREFIX) || name === '@happyvertical/smrter';
+
+/** Rebind portable `models.packageName` and its local list references to a newly scaffolded project's scoped package name. */
+function rebindCookbookModelsPackage(
+  cookbook: Cookbook,
+  targetPackageName: string,
+): Cookbook {
+  if (!cookbook.models || cookbook.models.packageName === targetPackageName) {
+    return cookbook;
+  }
+  const sourcePkg = cookbook.models.packageName;
+  const listNames = new Set(Object.keys(cookbook.models.lists));
+  const rewriteRef = (ref: string): string => {
+    const prefix = `${sourcePkg}:`;
+    if (!ref.startsWith(prefix)) return ref;
+    const listName = ref.slice(prefix.length);
+    return listNames.has(listName) ? `${targetPackageName}:${listName}` : ref;
+  };
+  const rewriteFields = (
+    fields: CookbookModels['lists'][string]['fields'],
+  ): CookbookModels['lists'][string]['fields'] =>
+    Object.fromEntries(
+      Object.entries(fields).map(([name, field]) => [
+        name,
+        field.type === 'reference' && typeof field.target === 'string'
+          ? { ...field, target: rewriteRef(field.target) }
+          : { ...field },
+      ]),
+    );
+  const models: CookbookModels = {
+    version: 1,
+    packageName: targetPackageName,
+    lists: Object.fromEntries(
+      Object.entries(cookbook.models.lists).map(([name, list]) => [
+        name,
+        { ...list, fields: rewriteFields(list.fields) },
+      ]),
+    ),
+    fields: Object.fromEntries(
+      Object.entries(cookbook.models.fields).map(([targetRef, fields]) => [
+        rewriteRef(targetRef),
+        rewriteFields(fields),
+      ]),
+    ),
+  };
+  return {
+    ...cookbook,
+    features: (cookbook.features ?? []).map(rewriteRef).sort(),
+    policies: cookbook.policies.map((row) => ({
+      ...row,
+      objectRef: rewriteRef(row.objectRef),
+    })),
+    ...(cookbook.exposure
+      ? {
+          exposure: Object.fromEntries(
+            Object.entries(cookbook.exposure).map(([ref, surfaces]) => [
+              rewriteRef(ref),
+              [...surfaces],
+            ]),
+          ),
+        }
+      : {}),
+    models,
+  };
+}
 
 /** Lockfiles a template may ship; they resolve the template's own pins. */
 const LOCKFILES = [
@@ -650,44 +717,6 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       throw new ApplyError(
         'This app owns its composition in smrt.application.json. Edit that source and the app routes directly.',
       );
-    const configName = application
-      ? APPLICATION_CONFIG_FILE
-      : COOKBOOK_CONFIG_FILE;
-    const configFile = join(targetDir, configName);
-    if (existsSync(configFile) && !lstatSync(configFile).isFile())
-      throw new ApplyError('Application cookbook must be a regular file');
-    const before: Cookbook | null =
-      mode === 'update' && existsSync(configFile)
-        ? JSON.parse(readFileSync(configFile, 'utf8'))
-        : null;
-    // Reapply selects recipes, never replaces the person's model extensions or
-    // policy edits. Incoming policies fill only previously unconfigured fields.
-    const policies = new Map(
-      (options.cookbook.policies ?? []).map((row) => [
-        `${row.objectRef}\0${row.fieldName}`,
-        row,
-      ]),
-    );
-    for (const row of before?.policies ?? [])
-      policies.set(`${row.objectRef}\0${row.fieldName}`, row);
-    const after: Cookbook = {
-      ...options.cookbook,
-      ...(before?.models ? { models: before.models } : {}),
-      policies: [...policies.values()],
-    };
-    const hostedModels = application
-      ? (options.hostedModels ?? after.features ?? [])
-      : undefined;
-    const configText = renderJson(
-      application ? { initialComposition: after, hostedModels } : after,
-    );
-    const config: ApplyPlan['config'] =
-      mode === 'update' && existsSync(configFile)
-        ? readFileSync(configFile, 'utf-8') === configText
-          ? 'unchanged'
-          : 'update'
-        : 'create';
-
     // A new project never keeps the template's package name: the runtime
     // derives the application identity (and so the OS data directory) from
     // it, so two projects from one template would share a database. Name it
@@ -702,6 +731,122 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
             typeof baseJson.name === 'string' ? baseJson.name : undefined,
           )
         : undefined;
+
+    const configName = application
+      ? APPLICATION_CONFIG_FILE
+      : COOKBOOK_CONFIG_FILE;
+    const configFile = join(targetDir, configName);
+    if (existsSync(configFile) && !lstatSync(configFile).isFile())
+      throw new ApplyError('Application cookbook must be a regular file');
+    let before: Cookbook | null = null;
+    if (mode === 'update' && existsSync(configFile)) {
+      const parsedBefore = parseCookbookText(readFileSync(configFile, 'utf8'));
+      if (!parsedBefore.ok) {
+        throw new ApplyError(
+          `Existing ${configName} is not a valid cookbook: ${parsedBefore.errors.join('; ')}`,
+        );
+      }
+      before = parsedBefore.cookbook;
+    }
+
+    let mergedModels: CookbookModels | undefined;
+    if (mode === 'new' && options.cookbook.models) {
+      mergedModels = options.cookbook.models;
+    } else if (before?.models && options.cookbook.models) {
+      if (before.models.packageName !== options.cookbook.models.packageName) {
+        throw new ApplyError(
+          `Cannot apply cookbook models for "${options.cookbook.models.packageName}" into project with existing models for "${before.models.packageName}"`,
+        );
+      }
+      mergedModels = {
+        version: 1,
+        packageName: before.models.packageName,
+        lists: {
+          ...options.cookbook.models.lists,
+          ...before.models.lists,
+        },
+        fields: Object.fromEntries(
+          [
+            ...new Set([
+              ...Object.keys(options.cookbook.models.fields),
+              ...Object.keys(before.models.fields),
+            ]),
+          ].map((targetRef) => [
+            targetRef,
+            {
+              ...(options.cookbook.models?.fields[targetRef] ?? {}),
+              ...(before.models?.fields[targetRef] ?? {}),
+            },
+          ]),
+        ),
+      };
+    } else if (mode === 'update' && options.cookbook.models) {
+      const existingPkgName =
+        typeof baseJson.name === 'string' ? baseJson.name : '';
+      if (existingPkgName !== options.cookbook.models.packageName) {
+        throw new ApplyError(
+          `Cannot apply cookbook models for "${options.cookbook.models.packageName}" into project "${existingPkgName || '(unscoped)'}"; models.packageName must match package.json name`,
+        );
+      }
+      mergedModels = options.cookbook.models;
+    } else if (before?.models) {
+      mergedModels = before.models;
+    }
+
+    // Reapply selects recipes, never replaces the person's model extensions or
+    // policy edits. Incoming policies fill only previously unconfigured fields.
+    const incomingCookbook =
+      mode === 'new' && projectName && options.cookbook.models
+        ? rebindCookbookModelsPackage(options.cookbook, projectName)
+        : options.cookbook;
+    const policies = new Map(
+      (incomingCookbook.policies ?? []).map((row) => [
+        `${row.objectRef}\0${row.fieldName}`,
+        row,
+      ]),
+    );
+    for (const row of before?.policies ?? [])
+      policies.set(`${row.objectRef}\0${row.fieldName}`, row);
+    const candidateAfter: Cookbook = {
+      ...incomingCookbook,
+      ...(mode === 'new'
+        ? incomingCookbook.models
+          ? { models: incomingCookbook.models }
+          : {}
+        : mergedModels
+          ? { models: mergedModels }
+          : {}),
+      policies: [...policies.values()],
+    };
+    const validatedAfter = validateCookbook(candidateAfter);
+    if (!validatedAfter.ok) {
+      throw new ApplyError(
+        `Invalid merged cookbook: ${validatedAfter.errors.join('; ')}`,
+      );
+    }
+    const after = candidateAfter;
+    const customListRefs = new Set(
+      after.models
+        ? Object.keys(after.models.lists).map(
+            (name) => `${after.models!.packageName}:${name}`,
+          )
+        : [],
+    );
+    const hostedModels = application
+      ? (
+          options.hostedModels ??
+          (after.features ?? []).filter((ref) => !customListRefs.has(ref))
+        ).filter((ref) => !customListRefs.has(ref))
+      : undefined;
+    const configText = renderJson(
+      application ? { initialComposition: after, hostedModels } : after,
+    );
+    const config: ApplyPlan['config'] =
+      mode === 'update' && existsSync(configFile)
+        ? readFileSync(configFile, 'utf-8') === configText
+          ? 'unchanged'
+          : 'update'
+        : 'create';
 
     const plan: ApplyPlan = {
       mode,

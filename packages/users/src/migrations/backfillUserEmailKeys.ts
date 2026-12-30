@@ -1,5 +1,5 @@
-import { BackfillTracker } from '@happyvertical/smrt-core/migrations';
-import { normalizeIdentityEmail } from '@happyvertical/smrt-profiles';
+import { BackfillTracker } from '@happyvertical/smrt-core/backfills';
+import { normalizeIdentityEmail } from '@happyvertical/smrt-profiles/identity-normalization';
 import type { getDatabase } from '@happyvertical/sql';
 
 type DatabaseInterface = Awaited<ReturnType<typeof getDatabase>>;

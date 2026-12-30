@@ -29,6 +29,9 @@ The test project uses the repository's test-only TypeScript settings in
 | `smrt schema <object>` | Show detailed schema for an object |
 | `smrt status` | Show system status (database, AI, registry) |
 | `smrt doctor` | Run the umbrella project-health diagnostics (aliases: `check`, `diagnose`) |
+| `smrt doctor --packages [--json]` | Check declarative package mounts, `smrt-package.json` descriptors, `consumer.packages`, and `.smrt/manifest.json` parity (ADR 0003) |
+| `smrt add <pkg> [--preset <name>] [--grant <slug>] [--plan \| --apply]` | Plan or apply declarative package installation and `smrt.config.ts` wiring (ADR 0003) |
+| `smrt remove <pkg> [--keep-dependency] [--plan \| --apply]` | Plan or apply declarative package removal and prune `.smrt/manifest.json` without dropping database data (ADR 0003) |
 | `smrt users:grant-installation-owner --user-id <id> [--main-tenant-id <id>]` | Make an existing member of the main tenant an owner of the installation (see the smrt-users README) |
 | `smrt doctor --update-permission-baseline` | Record today's hand-written permission checks in `smrt-permission-baseline.json`, or drop the fixed ones |
 
@@ -343,6 +346,15 @@ runtime, replace that object with `createSmrtSvelteKitRuntime()` from
 | `smrt playground init` | Scaffold package or app playground files |
 | `smrt playground dev` | Run the shared workspace host or local app playground |
 | `smrt playground list` | Show discovered playground modules and preview entries |
+
+### MCP Apps packaging
+
+`smrt mcp-apps validate` accepts fixed-URL OpenAI authentication metadata under
+`mcpServers.<name>.extensions["com.openai"].auth` in `mcp.json`. For a server
+using Client ID Metadata Documents, set `type` to `oauth`, declare HTTPS
+`authorizationUrl` and `tokenUrl` endpoints, and set `client` to
+`{ "mode": "cimd" }`. Keep credentials out of the package. See the
+[OpenAI OAuth configuration reference](https://developers.openai.com/plugins/build/plugins#oauth-configuration-reference).
 
 ### Application operations (`smrt app`)
 

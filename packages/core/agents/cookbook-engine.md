@@ -84,11 +84,11 @@ engine.tools / engine.batchTool                      // JSON Schema tool definit
 
 ## Deliberately not here
 
-Package or starter version pinning (waits on #3604/#3754). Deep overview-widget
-and nav-id checks (smrt-svelte owns them; `import_cookbook` carries `overviews`
-and `layout` through unjudged, `validate` only flags layout ids the menu lacks).
-Typed diagnostics from `validateCookbook` itself (#3754): `validate` wraps its
-strings as `invalid_document` until it returns them.
+Package or starter version pinning (`smrt cookbook apply` pins `@happyvertical/smrt-*`
+dependencies at scaffold time). Deep overview-widget and nav-id checks
+(`smrt-svelte` owns widget schema checks; `import_cookbook` carries `overviews`
+and `layout` through unjudged, while `validate` flags layout ids the menu lacks
+and surfaces typed `CookbookDiagnostic` entries from `validateCookbook`).
 
 ## Becoming an adapter: what smrt-planner changes (after the smrt release)
 

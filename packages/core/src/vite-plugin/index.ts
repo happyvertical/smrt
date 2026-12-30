@@ -35,6 +35,7 @@ export type { SmrtVitePlugin } from './plugin-contract.js';
 
 import {
   publishArtifactFiles,
+  publishArtifactIfChanged,
   publishAtomicArtifact,
 } from '../consumer-plugin/artifact-publication.js';
 import {
@@ -54,12 +55,19 @@ import {
   assertPackageRelativeFilePaths,
   relativizeManifestFilePaths,
 } from '../manifest/file-paths.js';
-import { retainInstalledCarriedEntries } from '../manifest/installed-package-manifest.js';
+import {
+  readInstalledPackageManifest,
+  retainInstalledCarriedEntries,
+} from '../manifest/installed-package-manifest.js';
 import {
   createObjectDeclarationIndex,
   selectObjectDeclarations,
   warnObjectDeclarationCollisions,
 } from '../manifest/object-declarations.js';
+import {
+  groupPackageSpecs,
+  parsePackageSpec,
+} from '../manifest/package-entry.js';
 import {
   canonicalManifestObjects,
   consumedRecipes,
@@ -252,6 +260,12 @@ export interface SmrtPluginOptions {
   };
   /** Domain-scoped agent/developer knowledge artifact generation. */
   knowledge?: DomainKnowledgeConfig | false;
+  /**
+   * Authoritative consumed SMRT package list from `smrt()` / `consumer.packages`.
+   * When provided, previously consumed external packages absent from this list
+   * are pruned from `.smrt/manifest.json` instead of carried forward (#6625).
+   */
+  consumedPackages?: readonly string[];
   /**
    * Validate that every method in `cli.include` is exposed via the API
    * (so HTTP-based CLI consumers can actually reach them). Default: true.
@@ -804,11 +818,132 @@ function readManifestDependencies(
  * admit a zero-local-object project, so dropping it reintroduces the
  * `missing_local_manifest` failure this change fixes.
  */
+/**
+ * Expand `consumedPackages` through each installed provider's transitive
+ * `smrtDependencies` (and SMRT `dependencies` / `optionalDependencies`),
+ * resolving each dependency from its declaring package's directory so pnpm
+ * virtual-store transitive providers and subpath manifest entries resolve
+ * accurately (#5027, #6625).
+ */
+function expandConsumedPackageClosure(
+  consumedPackages: readonly string[],
+  projectRoot: string,
+): {
+  directWhole: Set<string>;
+  directEntries: Map<string, Set<string>>;
+  closure: Set<string>;
+  searchRoots: string[];
+} {
+  const groups = groupPackageSpecs(consumedPackages);
+  const directWhole = new Set<string>();
+  const directEntries = new Map<string, Set<string>>();
+  const closure = new Set<string>();
+  const searchRoots: string[] = [];
+  const seenRoots = new Set<string>();
+  const attempted = new Set<string>();
+  const expandedTargets = new Set<string>();
+  const queue: Array<{ spec: string; searchFrom: string }> = [];
+
+  const enqueue = (spec: string, searchFrom: string) => {
+    const attemptKey = `${searchFrom}\0${spec}`;
+    if (attempted.has(attemptKey)) return;
+    attempted.add(attemptKey);
+    queue.push({ spec, searchFrom });
+  };
+
+  for (const [pkgName, entries] of groups) {
+    if (!pkgName) continue;
+    closure.add(pkgName);
+    if (entries.length === 0) {
+      directWhole.add(pkgName);
+      enqueue(pkgName, projectRoot);
+    } else {
+      directEntries.set(pkgName, new Set(entries));
+      for (const entry of entries) {
+        enqueue(`${pkgName}/${entry}`, projectRoot);
+      }
+    }
+  }
+
+  for (let idx = 0; idx < queue.length; idx++) {
+    const item = queue[idx];
+    if (!item) continue;
+    const parsed = parsePackageSpec(item.spec);
+    const installed =
+      readInstalledPackageManifest<{
+        smrtDependencies?: unknown;
+        objects?: unknown;
+      }>(item.spec, item.searchFrom) ??
+      (item.searchFrom !== projectRoot
+        ? readInstalledPackageManifest<{
+            smrtDependencies?: unknown;
+            objects?: unknown;
+          }>(item.spec, projectRoot)
+        : null);
+    if (!installed) continue;
+
+    if (!seenRoots.has(installed.packageDir)) {
+      seenRoots.add(installed.packageDir);
+      searchRoots.push(installed.packageDir);
+    }
+
+    const targetKey = `${installed.packageDir}\0${item.spec}`;
+    if (expandedTargets.has(targetKey)) continue;
+    expandedTargets.add(targetKey);
+
+    const transitive = new Set<string>();
+    if (Array.isArray(installed.manifest?.smrtDependencies)) {
+      for (const dep of installed.manifest.smrtDependencies) {
+        if (typeof dep === 'string' && dep) transitive.add(dep);
+      }
+    }
+    // Only follow package.json dependencies when consuming the whole package;
+    // a subpath entry (`@scope/pkg/entry`) owns its own manifest dependencies.
+    if (!parsed.entry) {
+      try {
+        const pkgJson = JSON.parse(
+          readFileSync(join(installed.packageDir, 'package.json'), 'utf-8'),
+        ) as {
+          dependencies?: Record<string, string>;
+          optionalDependencies?: Record<string, string>;
+        };
+        for (const dep of Object.keys({
+          ...pkgJson.dependencies,
+          ...pkgJson.optionalDependencies,
+        })) {
+          if (
+            dep.startsWith('@happyvertical/smrt-') ||
+            dep === '@happyvertical/smrter'
+          ) {
+            transitive.add(dep);
+          }
+        }
+      } catch {
+        // Ignore unreadable package.json; manifest smrtDependencies still apply.
+      }
+    }
+
+    for (const depSpec of transitive) {
+      const depPkg = parsePackageSpec(depSpec).packageName;
+      if (depPkg) closure.add(depPkg);
+      // Always enqueue from `installed.packageDir` even if `depPkg` was already
+      // added to `closure` by another parent that could not resolve it directly.
+      enqueue(depSpec, installed.packageDir);
+    }
+  }
+
+  return { directWhole, directEntries, closure, searchRoots };
+}
+
 function mergeExternalManifestEntries(
   manifest: SmartObjectManifest,
   manifestPath: string,
+  consumedPackages?: readonly string[],
 ): SmartObjectManifest {
   if (!existsSync(manifestPath)) {
+    return manifest;
+  }
+  if (consumedPackages !== undefined && consumedPackages.length === 0) {
     return manifest;
   }
 
@@ -840,9 +975,52 @@ function mergeExternalManifestEntries(
     localPackageNames.add(existing.packageName);
   }
 
+  const projectRoot = dirname(dirname(manifestPath));
+  const consumedClosure =
+    consumedPackages !== undefined
+      ? expandConsumedPackageClosure(consumedPackages, projectRoot)
+      : null;
+
   const carried: SmartObjectManifest['objects'] = {};
   for (const [name, entry] of Object.entries(existing.objects)) {
     if (!isLocallyOwnedManifestEntry(entry, localPackageNames)) {
+      if (consumedClosure) {
+        const record = (entry ?? {}) as {
+          packageName?: unknown;
+          providerPackageName?: unknown;
+          manifestEntry?: unknown;
+        };
+        const directProvider =
+          typeof record.providerPackageName === 'string' &&
+          record.providerPackageName
+            ? record.providerPackageName
+            : '';
+        const manifestEntry =
+          typeof record.manifestEntry === 'string' && record.manifestEntry
+            ? record.manifestEntry
+            : '';
+        const ownerPackage =
+          typeof record.packageName === 'string' && record.packageName
+            ? record.packageName
+            : '';
+        if (directProvider) {
+          if (consumedClosure.directWhole.has(directProvider)) {
+            // Whole package consumed — keep entry regardless of subpath.
+          } else {
+            const allowedEntries =
+              consumedClosure.directEntries.get(directProvider);
+            if (
+              !allowedEntries ||
+              !manifestEntry ||
+              !allowedEntries.has(manifestEntry)
+            ) {
+              continue;
+            }
+          }
+        } else if (ownerPackage && !consumedClosure.closure.has(ownerPackage)) {
+          continue;
+        }
+      }
       carried[name] = entry;
     }
   }
@@ -851,13 +1029,17 @@ function mergeExternalManifestEntries(
   // consumed package would stay in the file schema commands read (#5035).
   const preserved = retainInstalledCarriedEntries(
     carried,
-    dirname(dirname(manifestPath)),
+    projectRoot,
+    consumedClosure?.searchRoots ?? [],
   ).retained;
 
   const scannedDependencies = new Set(readManifestDependencies(manifest));
+  const existingDependencies = readManifestDependencies(existing).filter(
+    (dep) => !consumedClosure || consumedClosure.closure.has(dep),
+  );
   const mergedDependencies = new Set([
     ...scannedDependencies,
-    ...readManifestDependencies(existing),
+    ...existingDependencies,
   ]);
   // Retirements declared by consumed packages stay with the file as their
   // objects do, but only for a package the app still depends on; the local
@@ -923,6 +1105,7 @@ export function smrtPlugin(
       configFileName: 'smrt.ts',
     },
     knowledge,
+    consumedPackages,
     validateCliApiCoherence = true,
     hostToolNames,
   } = options;
@@ -1102,7 +1285,9 @@ export function smrtPlugin(
       mkdirSync(smrtDir, { recursive: true });
 
       const manifestPath = resolve(smrtDir, 'manifest.json');
-      const merged = { ...mergeExternalManifestEntries(m, manifestPath) };
+      const merged = {
+        ...mergeExternalManifestEntries(m, manifestPath, consumedPackages),
+      };
       merged.objects = canonicalManifestObjects(merged.objects);
       if (recipes.length) merged.recipes = recipes;
       else delete merged.recipes;
@@ -2204,8 +2389,8 @@ export function smrtPlugin(
       return true;
     }
     // The knowledge route sits outside routesDir (`/__smrt/knowledge` by
-    // default). Generation clears it before rewriting it, and the unlink of a
-    // file that is gone cannot be recognised by its header. Its path is the
+    // default). Generation removes it when it stops owning it, and the unlink of
+    // a file that is gone cannot be recognised by its header. Its path is the
     // one the last generation used: resolving the knowledge config here would
     // evaluate the project's config file on every watcher event.
     if (generatedKnowledgeRoute && absoluteFile === generatedKnowledgeRoute) {
@@ -2492,7 +2677,7 @@ export async function generateTypeDeclarationFile(
 ): Promise<void> {
   try {
     // Conditionally import path and fs modules
-    const [{ join }, { existsSync, mkdirSync, readFileSync, writeFileSync }] =
+    const [{ join }, { existsSync, mkdirSync, readFileSync }] =
       await Promise.all([import('node:path'), import('node:fs')]);
 
     const declarationsDir = join(projectRoot, typeDeclarationsPath);
@@ -2918,7 +3103,7 @@ ${webCollectionInterface}
     ) {
       return;
     }
-    writeFileSync(declarationsFile, typeDeclarations);
+    publishArtifactIfChanged(declarationsFile, typeDeclarations);
     console.log(
       `[smrt] Generated TypeScript declarations: ${declarationsFile}`,
     );

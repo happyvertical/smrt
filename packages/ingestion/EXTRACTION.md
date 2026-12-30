@@ -1,23 +1,60 @@
 # Extraction adapters
 
 `@happyvertical/smrt-ingestion/server` exports `createSDKExtractionAdapter`,
+`createHostVisionExtractionAdapter`,
 `extractAnalysis`, extraction types, and `proposeDocumentSplits`. Root and DTO
 exports remain browser-safe. No extraction result authorizes a business action.
 
-Hosts construct the SDK adapter with explicit provider/model/version identities
+Hosts construct `createSDKExtractionAdapter` with explicit provider/model/version identities
 (`unknown` for unavailable model/version), credential-bearing SDK options, and
 `nativeMemoryIsolation: 'host-enforced'`. This last setting is an assertion by
 trusted deployment configuration, never a source/body/client option. Deploy the
 provider child under an OS/container native-memory ceiling. Node's heap limit
 cannot bound native allocations, and PDF's renderer has no pre-render pixel
-limit. Without that host guarantee, adapter construction refuses to run. A
+limit. Without that host guarantee, the SDK adapter refuses to run. A
 configured provider must be pinned, not `auto`; OCR fallback is disabled so
 capability provenance cannot silently change. Identity objects are projected onto
 exactly `provider`, `model`, and `version`, each a required nonblank string. Extra
 host fields never enter capability or segment identities, including through
 trusted custom adapter results at the publication boundary.
 
-The adapter forks one disposable Node process per retained part. Deadline or
+For a host-owned local model or signed-in account, use the separate photo
+adapter. The host selects the exact model, obtains consent for any remote
+processing and supplies a vision-capable client. No fallback is attempted.
+
+```ts
+const adapter = createHostVisionExtractionAdapter(
+  {
+    imageMode: 'vision',
+    vision: { identity: { provider, model, version } },
+    observeAnswerRegions: true,
+    nativeMemoryIsolation: 'host-enforced',
+  },
+  { visionClient },
+);
+```
+
+The host keeps the client and its credentials. The disposable child runs with
+a minimal environment and prepares one oriented, size-bounded JPEG or PNG.
+After a live authority check the host builds the fixed observation prompt,
+passes the derivative to `visionClient.chat` with the pinned model, token limit
+and abort signal, then returns only bounded observation text to the child.
+The client must honor cancellation, report `finishReason: 'stop'`, and omit
+the response model or report the exact selected model. Tool calls, truncation,
+refusals, mismatched models and empty replies fail closed. This adapter takes
+no SDK options, PDF, OCR or speech providers. It accepts single-frame photos
+in the supported raster formats except TIFF, and the ordinary UTF-8 text,
+HTML and JSON paths. Use a separate SDK adapter for other media.
+
+On single-user macOS and Windows desktops only, the host photo adapter can
+explicitly set `nativeMemoryIsolation` to
+`{ enforcement: 'advisory-host-budget', memoryLimitBytes }` from a trusted host
+policy. Keep one adapter per budget with one worker. Admission reserves the
+configured worker heap, actual input bytes, maximum output bytes, and eight
+bytes per allowed source pixel for photos. This estimate cannot constrain
+native allocations. Linux deployments still require the OS memory ceiling.
+
+Each adapter forks one disposable Node process per retained part. Deadline or
 cancellation kills it (and its process group on POSIX); provider stdout/stderr
 are discarded. Calls are sequential and bounded by input bytes, page count,
 image decode pixels, serialized output, vision tokens, elapsed time and Node

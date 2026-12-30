@@ -1,6 +1,6 @@
 # @happyvertical/smrt-tenancy
 
-Multi-tenancy for smrt with AsyncLocalStorage context propagation, automatic query filtering, and tenant ID population.
+Multi-tenancy for smrt with async context propagation on Node, a browser local-profile scope, automatic query filtering, and tenant ID population.
 
 ## Installation
 
@@ -108,11 +108,33 @@ host callback before allowing relationship changes.
 
 | Export | Description |
 |--------|-------------|
-| `withTenant(ctx, fn)` | Run code scoped to a tenant |
+| `withTenant(ctx, fn)` | Run code scoped to a tenant on Node |
+| `runInLocalTenant(identity, fn)` | Run a trusted local profile operation |
 | `withTenantSync(ctx, fn)` | Synchronous variant |
 | `withSystemContext(fn)` | Bypass all tenant checks (admin/migrations) |
 | `withSuperAdminBypass(fn)` | Keep tenant context; skip tenant enforcement only for classes with `allowSuperAdminBypass: true` |
 | `enterTenantContext(ctx)` | Enter context without callback (for middleware) |
+
+### Browser local profile
+
+Call `enableTenancy()` before executing local operations. Resolve the dataset,
+tenant and authenticated user from the local profile and pass those verified
+identifiers to `runInLocalTenant({ datasetId, tenantId, userId }, operation)`.
+Pass the current transaction executor to the services used by the operation
+and await all work before the callback returns.
+
+A browser realm binds to the first verified dataset, tenant and user for its
+lifetime. Use a fresh realm when changing profiles or signed-in users. In a
+browser the runner rejects overlapping calls and clears the active context
+after each success or error. A failed operation keeps the identity binding,
+so startup retries need the same proposed identity or a fresh realm.
+
+Use a realm dedicated to this actor. The active identity is visible to code
+running in that realm while the operation runs. The browser requires an active
+local operation for tenant-scoped collection access, even in optional mode.
+Request-context runners, system and bypass contexts, and tenant/global list
+scopes require Node's async-local storage. The browser supports an
+owning-package read scope restricted to the active user and tenant's rows.
 
 ### Context Accessors
 
@@ -125,7 +147,7 @@ host callback before allowing relationship changes.
 | `hasTenantContext()` | Check if in tenant context |
 | `isSystemContext()` | Check if in system context |
 | `isSuperAdminBypass()` | Check if super admin bypass is active |
-| `TenantContext` | AsyncLocalStorage instance (advanced use) |
+| `TenantContext` | Context utilities (e.g. bind callbacks on Node) |
 
 ### Errors
 

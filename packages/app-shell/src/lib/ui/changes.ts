@@ -126,7 +126,8 @@ export function createLocalizedChanges(
         'POST',
         w,
       ),
-    discard: (w: Write = {}) => call<ChangesState>('/discard', 'POST', w),
+    discard: (w: Write & { workbookRevision?: string } = {}) =>
+      call<ChangesState>('/discard', 'POST', w),
     /** "Put them back" after a discard. */
     restoreDiscarded: (w: Write = {}) =>
       call<ChangesState>('/restore', 'POST', w),
@@ -336,7 +337,7 @@ export function createLocalizedChanges(
       .filter((c) => c.status === 'removed')
       .sort((a, b) => a.position - b.position);
   const groupTitle = (group: string): string =>
-    group.startsWith('import:')
+    group.startsWith('import:') || group.startsWith('cloud-import:')
       ? shellTranslate('app_shell.changes.imported_from_your_workbook_a0d96a')
       : shellTranslate('app_shell.changes.changes_bbd4b6');
   function groupCards(cards: ChangeCardView[]): CardRow[] {

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-profiles",
-  "version": "0.81.0",
+  "version": "0.81.3",
   "description": "Profile management system with relationships, metadata, and reciprocal associations for smrt framework",
   "type": "module",
   "main": "./dist/index.js",
@@ -34,6 +34,20 @@
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",
       "default": "./dist/i18n/catalogs.js"
+    },
+    "./identity-normalization": {
+      "types": "./dist/identity-normalization.d.ts",
+      "import": "./dist/identity-normalization.js"
+    },
+    "./identity": {
+      "types": "./dist/identity.d.ts",
+      "import": "./dist/identity.js"
+    },
+    "./server-auth": {
+      "types": "./dist/server-auth.d.ts",
+      "browser": "./dist/server-auth-browser.js",
+      "import": "./dist/server-auth.js",
+      "default": "./dist/server-auth.js"
     }
   },
   "scripts": {

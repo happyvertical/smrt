@@ -138,6 +138,7 @@ describe('the bakery cookbook over the real workspace manifests (#3749)', () => 
       projectRoot: root,
       packages: names,
       objectsDir: 'src/lib/models',
+      cookbookExposure: true,
     })) as AnyPlugin[];
     const userConfig = { root, plugins };
     const env = { command: 'build', mode: 'production' };

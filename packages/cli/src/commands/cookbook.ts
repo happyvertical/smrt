@@ -22,6 +22,12 @@ import {
   readCookbookSource,
   validateCookbookSource,
 } from './cookbook/shared.js';
+import {
+  CookbookStatusError,
+  exportLiveCookbook,
+  formatCookbookStatusReport,
+  inspectCookbookStatus,
+} from './cookbook/status-export.js';
 import type { CookbookReport } from './cookbook/validate.js';
 import { refreshScaffoldedProject } from './scaffold-agent-docs.js';
 
@@ -34,6 +40,13 @@ interface CookbookCliOptions {
   'dry-run'?: boolean;
   'no-install'?: boolean;
   'runtime-composition'?: boolean;
+  db?: string;
+  'db-type'?: 'sqlite' | 'postgres';
+  tenant?: string;
+  application?: string;
+  file?: string;
+  output?: string;
+  write?: boolean;
 }
 
 async function loadAndValidate(
@@ -95,6 +108,125 @@ const sharedOptions: CLICommand['options'] = {
     default: false,
   },
 };
+
+const statusOptions: CLICommand['options'] = {
+  json: {
+    type: 'boolean',
+    description: 'Print machine-readable JSON',
+    default: false,
+  },
+  db: {
+    type: 'string',
+    description: 'Database URL or SQLite file path',
+  },
+  'db-type': {
+    type: 'string',
+    description: 'Database engine (sqlite or postgres)',
+  },
+  tenant: {
+    type: 'string',
+    description: 'Tenant identifier when multiple tenants exist in the journal',
+  },
+  application: {
+    type: 'string',
+    description:
+      'Application identifier in _smrt_app_model_changes when multiple exist',
+  },
+  file: {
+    type: 'string',
+    description:
+      'Seed file to compare against (defaults to smrt.cookbook.json or smrt.application.json)',
+  },
+};
+
+const exportOptions: CLICommand['options'] = {
+  ...statusOptions,
+  output: {
+    type: 'string',
+    description: 'Write canonical cookbook JSON atomically to this file path',
+  },
+  write: {
+    type: 'boolean',
+    description:
+      'Update the on-disk smrt.cookbook.json (or smrt.application.json initialComposition) in place',
+    default: false,
+  },
+};
+
+async function handleStatusCommand(
+  args: string[],
+  options: CookbookCliOptions,
+): Promise<void> {
+  try {
+    const report = await inspectCookbookStatus({
+      file: options.file ?? args[0],
+      db: options.db,
+      dbType: options['db-type'],
+      tenant: options.tenant,
+      application: options.application,
+      json: options.json,
+    });
+    if (options.json) {
+      console.log(JSON.stringify(report, null, 2));
+    } else {
+      console.log(formatCookbookStatusReport(report));
+    }
+  } catch (error) {
+    if (error instanceof CookbookStatusError) {
+      console.error(error.message);
+      process.exitCode = 1;
+      return;
+    }
+    throw error;
+  }
+}
+
+async function handleExportCommand(
+  args: string[],
+  options: CookbookCliOptions,
+): Promise<void> {
+  try {
+    const result = await exportLiveCookbook({
+      file: options.file,
+      output: options.output ?? args[0],
+      write: options.write,
+      db: options.db,
+      dbType: options['db-type'],
+      tenant: options.tenant,
+      application: options.application,
+      json: options.json,
+    });
+    if (result.writtenTo) {
+      if (options.json) {
+        console.log(
+          JSON.stringify(
+            {
+              ok: true,
+              writtenTo: result.writtenTo,
+              source: result.source,
+              revision: result.revision,
+            },
+            null,
+            2,
+          ),
+        );
+      } else {
+        console.log(
+          `Exported cookbook (${result.source}, revision ${result.revision}) to ${result.writtenTo}`,
+        );
+      }
+      return;
+    }
+    console.log(JSON.stringify(result.cookbook, null, 2));
+  } catch (error) {
+    if (error instanceof CookbookStatusError) {
+      console.error(error.message);
+      process.exitCode = 1;
+      return;
+    }
+    throw error;
+  }
+}
 
 export const cookbookCommands: Record<string, CLICommand> = {
   'source build': {
@@ -286,5 +418,39 @@ export const cookbookCommands: Record<string, CLICommand> = {
         throw error;
       }
     },
+  },
+  'cookbook status': {
+    name: 'cookbook status',
+    aliases: ['app-def status'],
+    description:
+      'Compare on-disk cookbook/application seed against live _smrt_app_model_changes or host state',
+    args: ['[file]'],
+    options: statusOptions,
+    handler: handleStatusCommand,
+  },
+  'cookbook export': {
+    name: 'cookbook export',
+    aliases: ['app-def export'],
+    description:
+      'Export the canonical live cookbook composition from _smrt_app_model_changes or host state',
+    args: ['[output]'],
+    options: exportOptions,
+    handler: handleExportCommand,
+  },
+  'app-def status': {
+    name: 'app-def status',
+    description:
+      'Forward-compatible alias for `smrt cookbook status` against ApplicationDefinition/cookbook journals',
+    args: ['[file]'],
+    options: statusOptions,
+    handler: handleStatusCommand,
+  },
+  'app-def export': {
+    name: 'app-def export',
+    description:
+      'Forward-compatible alias for `smrt cookbook export` against ApplicationDefinition/cookbook journals',
+    args: ['[output]'],
+    options: exportOptions,
+    handler: handleExportCommand,
   },
 };

@@ -51,6 +51,95 @@ const PRIVATE_KEY_CARRIER =
   /^(?:id_(?:rsa|dsa|ecdsa|ed25519)|private(?:[._-]key)?|.*\.key)$/i;
 const PRIVATE_KEY_HEADER = /-----BEGIN(?: [A-Z0-9]+)* PRIVATE KEY-----/;
 
+function isCredentialFreeHttpsEndpoint(value: string): boolean {
+  if (!/^https:\/\/[^/]/i.test(value) || /[\s#\\]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      !Array.from(url.searchParams.keys()).some((key) => SECRET_KEY.test(key))
+    );
+  } catch {
+    return false;
+  }
+}
+
+const openAiEndpoint = { type: 'string', format: 'openai-https-endpoint' };
+const openAiScopes = {
+  type: 'array',
+  items: { type: 'string', pattern: '\\S' },
+};
+ajv.addFormat('openai-https-endpoint', isCredentialFreeHttpsEndpoint);
+// Fixed-URL auth fields from https://developers.openai.com/plugins/build/plugins#oauth-configuration-reference
+const validateOpenAiAuthSchema = ajv.compile({
+  type: 'object',
+  oneOf: [
+    {
+      properties: { type: { const: 'none' } },
+      required: ['type'],
+      additionalProperties: false,
+    },
+    {
+      properties: {
+        type: { enum: ['oauth', 'mixed'] },
+        authorizationUrl: openAiEndpoint,
+        tokenUrl: openAiEndpoint,
+        registrationUrl: openAiEndpoint,
+        client: {
+          type: 'object',
+          oneOf: [
+            {
+              properties: {
+                mode: { const: 'provided' },
+                clientId: { type: 'string', pattern: '\\S' },
+                tokenEndpointAuthMethod: {
+                  enum: [
+                    'none',
+                    'client_secret_basic',
+                    'client_secret_post',
+                    'private_key_jwt',
+                  ],
+                },
+              },
+              required: ['mode', 'clientId'],
+              additionalProperties: false,
+            },
+            {
+              properties: { mode: { enum: ['cimd', 'dcr'] } },
+              required: ['mode'],
+              additionalProperties: false,
+            },
+          ],
+        },
+        authorizationServerBase: openAiEndpoint,
+        resource: { type: 'string', pattern: '\\S' },
+        baseScopes: openAiScopes,
+        defaultScopes: openAiScopes,
+        oidcEnabled: { type: 'boolean' },
+        oidcConfigurationUrl: openAiEndpoint,
+        oidcUserinfoEndpoint: openAiEndpoint,
+        oidcScopesSupported: openAiScopes,
+      },
+      required: ['type', 'authorizationUrl', 'tokenUrl', 'client'],
+      additionalProperties: false,
+      if: {
+        properties: {
+          client: { type: 'object', properties: { mode: { const: 'dcr' } } },
+        },
+      },
+      // biome-ignore lint/suspicious/noThenProperty: JSON Schema conditional keyword.
+      then: {
+        properties: { registrationUrl: openAiEndpoint },
+        required: ['registrationUrl'],
+      },
+    },
+  ],
+});
+
+type PublicMetadata = WeakMap<object, ReadonlySet<string>>;
+
 function add(result: McpAppsValidationResult, code: string, message: string) {
   result.findings.push({ code, message });
 }
@@ -156,24 +245,92 @@ function scanSecrets(
   value: unknown,
   source: string,
   result: McpAppsValidationResult,
+  publicMetadata?: PublicMetadata,
 ) {
   if (Array.isArray(value)) {
     value.forEach((item) => {
-      scanSecrets(item, source, result);
+      scanSecrets(item, source, result, publicMetadata);
     });
     return;
   }
   if (!isObject(value)) return;
+  const publicKeys = publicMetadata?.get(value);
   for (const [key, child] of Object.entries(value)) {
-    if (SECRET_KEY.test(key) && typeof child === 'string' && child.trim()) {
+    if (
+      !publicKeys?.has(key) &&
+      SECRET_KEY.test(key) &&
+      typeof child === 'string' &&
+      child.trim()
+    ) {
       add(
         result,
         'secret-artifact',
         `${source} contains a credential-shaped ${key} field`,
       );
     }
-    scanSecrets(child, source, result);
+    scanSecrets(child, source, result, publicMetadata);
   }
+}
+
+function portableMcpManifest(
+  mcp: unknown,
+  publicMetadata: PublicMetadata,
+  result: McpAppsValidationResult,
+) {
+  if (!isObject(mcp) || !isObject(mcp.mcpServers)) return mcp;
+  const mcpServers = Object.fromEntries(
+    Object.entries(mcp.mcpServers).map(([name, server]) => {
+      if (
+        !isObject(server) ||
+        server.type !== 'streamable-http' ||
+        server.extensions === undefined
+      ) {
+        return [name, server];
+      }
+      const { extensions, ...portableServer } = server;
+      const openAi = isObject(extensions)
+        ? extensions['com.openai']
+        : undefined;
+      if (
+        !isObject(extensions) ||
+        Object.keys(extensions).length !== 1 ||
+        !isObject(openAi) ||
+        Object.keys(openAi).length !== 1 ||
+        !isObject(openAi.auth) ||
+        !validateOpenAiAuthSchema(openAi.auth)
+      ) {
+        add(
+          result,
+          'openai-mcp-auth',
+          `mcpServers.${name}.extensions must contain only valid com.openai auth metadata`,
+        );
+        return [name, server];
+      }
+      if (
+        typeof server.url === 'string' &&
+        !isCredentialFreeHttpsEndpoint(server.url)
+      ) {
+        add(
+          result,
+          'server-url',
+          `mcpServers.${name}.url must be an absolute HTTPS URL without credentials or a fragment when using OpenAI auth metadata`,
+        );
+      }
+      // Exempt only the exact URL and enum fields that passed the auth schema.
+      publicMetadata.set(
+        openAi.auth,
+        new Set(['authorizationUrl', 'tokenUrl', 'authorizationServerBase']),
+      );
+      if (isObject(openAi.auth.client)) {
+        publicMetadata.set(
+          openAi.auth.client,
+          new Set(['tokenEndpointAuthMethod']),
+        );
+      }
+      return [name, portableServer];
+    }),
+  );
+  return { ...mcp, mcpServers };
 }
 
 function validateServerUrl(
@@ -246,7 +403,11 @@ export function validateMcpAppsPackage(
       'plugin-format',
       'plugin.json violates the pinned Agent Plugins 1.0.0 schema',
     );
-  if (mcp !== undefined && !validateMcpSchema(mcp))
+  const publicMetadata: PublicMetadata = new WeakMap();
+  if (
+    mcp !== undefined &&
+    !validateMcpSchema(portableMcpManifest(mcp, publicMetadata, result))
+  )
     add(
       result,
       'mcp-format',
@@ -321,7 +482,7 @@ export function validateMcpAppsPackage(
     }
   }
   if (isObject(mcp)) {
-    scanSecrets(mcp, 'mcp.json', result);
+    scanSecrets(mcp, 'mcp.json', result, publicMetadata);
     if (mcp.$schema !== MCP_SCHEMA)
       add(result, 'mcp-schema', `mcp.json.$schema must be ${MCP_SCHEMA}`);
     if (!isObject(mcp.mcpServers) || Object.keys(mcp.mcpServers).length === 0)

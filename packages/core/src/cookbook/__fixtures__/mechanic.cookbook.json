@@ -20,6 +20,12 @@
   "features": [],
   "policies": [
     {
+      "objectRef": "@happyvertical/smrt-commerce:Contract",
+      "fieldName": "taxRoundingScope",
+      "scopeType": "app",
+      "defaultValue": "\"document\""
+    },
+    {
       "objectRef": "@happyvertical/smrt-commerce:ContractLineItem",
       "fieldName": "taxRate",
       "scopeType": "app",
@@ -54,6 +60,12 @@
       "fieldName": "currency",
       "scopeType": "app",
       "defaultValue": "\"USD\""
+    },
+    {
+      "objectRef": "@happyvertical/smrt-commerce:Invoice",
+      "fieldName": "taxRoundingScope",
+      "scopeType": "app",
+      "defaultValue": "\"document\""
     },
     {
       "objectRef": "@happyvertical/smrt-commerce:Invoice",
@@ -150,7 +162,7 @@
         "description": "Every job in the shop, from drop-off to pick-up."
       },
       "item:products:Product": {
-        "label": "Parts",
+        "label": "Parts catalog",
         "description": "The parts you sell and fit, with prices."
       },
       "item:inventory:StockLevel": {

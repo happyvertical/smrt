@@ -7,6 +7,11 @@
  * read them after the handler has initialised.
  */
 import type { LanRequestHandler } from '@happyvertical/smrt-desktop/lan';
+import type {
+  RemoteMcpOptions,
+  RemoteWorkbookSourceCleanupResult,
+  RemoteWorkbookSourceCleanupScope,
+} from './remote-mcp-contract.js';
 import type { Drain } from './shutdown.js';
 
 /** `Symbol.for` key shared with `tools/embed-entry.js`. */
@@ -21,6 +26,10 @@ export interface DesktopSupportMenuOptions {
 export interface EmbedSlot {
   drain: Drain;
   enableDesktopSupportMenu(options?: DesktopSupportMenuOptions): void;
+  configureRemoteMcp(options: RemoteMcpOptions): Promise<void>;
+  cleanupExpiredRemoteWorkbookSource(
+    scope: RemoteWorkbookSourceCleanupScope,
+  ): Promise<RemoteWorkbookSourceCleanupResult>;
   /**
    * The operator commands (`operator.ts`), for `build/operator.js` only
    * (#5193): the exit code of one command line, run inside the bundle's shell.
@@ -45,13 +54,25 @@ export function desktopSupportMenuOptions():
   return desktopSupportMenu;
 }
 
+async function remoteMcpUnavailable(): Promise<never> {
+  throw new Error('Remote MCP is unavailable in this process.');
+}
+
 export function registerEmbeddedDrain(
   drain: Drain,
   operator?: EmbedSlot['operator'],
   servePhones?: EmbedSlot['servePhones'],
+  remoteMcp: Pick<
+    EmbedSlot,
+    'configureRemoteMcp' | 'cleanupExpiredRemoteWorkbookSource'
+  > = {
+    configureRemoteMcp: remoteMcpUnavailable,
+    cleanupExpiredRemoteWorkbookSource: remoteMcpUnavailable,
+  },
 ): void {
   (globalThis as Record<symbol, unknown>)[EMBED_SLOT] = {
     drain,
+    ...remoteMcp,
     enableDesktopSupportMenu: (options) => {
       desktopSupportMenu ??= {
         hideFooterByDefault: options?.hideFooterByDefault,

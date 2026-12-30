@@ -148,7 +148,12 @@ const SCHEMA_SINGLE_KEYWORDS = new Set([
  * conjunct. Omitting a whole enum/const constraint also widens. The validator
  * still checks the original.
  */
-export function portableResponseSchema<T>(schema: T): T {
+export function portableResponseSchema<T>(
+  schema: T,
+  requireCompleteArguments = false,
+): T {
+  const project = (subschema: unknown) =>
+    portableResponseSchema(subschema, requireCompleteArguments);
   if (!schema || typeof schema !== 'object' || Array.isArray(schema))
     return structuredClone(schema);
   const portable: Record<string, unknown> = {};
@@ -176,23 +181,43 @@ export function portableResponseSchema<T>(schema: T): T {
     )
       portable[key] = Object.fromEntries(
         Object.entries(value as Record<string, unknown>).map(
-          ([name, subschema]) => [name, portableResponseSchema(subschema)],
+          ([name, subschema]) => [name, project(subschema)],
         ),
       );
     else if (SCHEMA_LIST_KEYWORDS.has(key) && Array.isArray(value))
-      portable[key] = value.map((subschema) =>
-        portableResponseSchema(subschema),
-      );
+      portable[key] = value.map(project);
     else if (SCHEMA_SINGLE_KEYWORDS.has(key))
       portable[key] = Array.isArray(value)
-        ? value.map((subschema) => portableResponseSchema(subschema))
-        : portableResponseSchema(value);
+        ? value.map(project)
+        : project(value);
     else portable[key] = structuredClone(value);
+  }
+  // Some grammar compilers select a union branch instead of combining it
+  // with its siblings. A partial object branch would then drop required
+  // fields. In complete mode keep the full object shape and let the server
+  // enforce cross-field constraints on the original handler schema.
+  const required = portable.required;
+  if (
+    requireCompleteArguments &&
+    portable.type === 'object' &&
+    portable.properties &&
+    Array.isArray(required) &&
+    Array.isArray(portable.oneOf) &&
+    portable.oneOf.some((branch) =>
+      required.some(
+        (key) =>
+          !Array.isArray(branch?.required) ||
+          !branch.required.includes(key) ||
+          !Object.hasOwn(branch.properties ?? {}, key),
+      ),
+    )
+  ) {
+    delete portable.oneOf;
   }
   // `oneOf` means "exactly one branch matches". Loosening its branches can
   // make a value match two, so an originally valid value would be rejected
   // (#4261 review: `oneOf` of `multipleOf: 2` / `multipleOf: 3` integers
-  // rejects `2` once both become `{type: 'integer'}`). Every `oneOf` becomes
+  // rejects `2` once both become `{type: 'integer'}`). Each remaining `oneOf` becomes
   // `anyOf`, which only ever loosens; the validator keeps the original
   // `oneOf`, so exclusivity is still enforced after decoding. If the object
   // already has an `anyOf`, the rewritten branches go into `allOf`.
@@ -275,11 +300,20 @@ function locationSchema(location: unknown): Record<string, unknown> {
  * and the schema is made portable (see {@link portableResponseSchema}) so a
  * grammar backend that lacks a keyword does not reject the request (#4260).
  */
-export function proposalResponseSchema(input: GenerativeProposalInput) {
-  return portableResponseSchema(closedResponseSchema(input));
+export function proposalResponseSchema(
+  input: GenerativeProposalInput,
+  requireCompleteArguments = false,
+) {
+  return portableResponseSchema(
+    closedResponseSchema(input, requireCompleteArguments),
+    requireCompleteArguments,
+  );
 }
 
-function closedResponseSchema(input: GenerativeProposalInput) {
+function closedResponseSchema(
+  input: GenerativeProposalInput,
+  requireCompleteArguments: boolean,
+) {
   const alternativeKeys = [
     ...new Set(
       input.offered.flatMap(({ handler, candidates }) => [
@@ -339,9 +373,9 @@ function closedResponseSchema(input: GenerativeProposalInput) {
     const args = structuredClone(handler.argsSchema) as Record<string, unknown>;
     if (!args.properties) args.properties = {};
     const properties = args.properties as Record<string, unknown>;
-    // Missing required fields are intentionally represented by missingFields.
-    // Keep each offered handler's other closed-schema constraints intact.
-    delete args.required;
+    // By default missingFields can represent an incomplete proposal. In
+    // complete mode the model can still abstain with an empty suggestions list.
+    if (!requireCompleteArguments) delete args.required;
     for (const [field, reference] of Object.entries(handler.references)) {
       if (reference.kind !== 'candidate') continue;
       const ids = [
@@ -460,10 +494,13 @@ export function createSDKProposalGenerator(
      * does not state, instead of letting it leave arguments out (#6660).
      */
     answerEveryArgument?: boolean;
+    /** Preserve handler-required fields in the generation grammar. Validation remains authoritative. */
+    requireCompleteArguments?: boolean;
   },
 ): ProposalGenerator {
   const identity = Object.freeze(providerIdentity(configuredIdentity));
   const answerEvery = limits.answerEveryArgument === true;
+  const requireCompleteArguments = limits.requireCompleteArguments === true;
   if (
     ![limits.maxTokens, limits.timeoutMs].every(
       (value) => Number.isSafeInteger(value) && value > 0,
@@ -473,9 +510,13 @@ export function createSDKProposalGenerator(
   return {
     identity,
     async generate(input, options) {
+      const completeSchema = proposalResponseSchema(
+        input,
+        requireCompleteArguments,
+      );
       const responseSchema = answerEvery
-        ? answerEveryArgument(proposalResponseSchema(input), input)
-        : proposalResponseSchema(input);
+        ? answerEveryArgument(completeSchema, input)
+        : completeSchema;
       const response = await client.chat(
         [
           {

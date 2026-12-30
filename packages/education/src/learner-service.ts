@@ -4,7 +4,7 @@ import {
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
-import { TenantCollection } from '@happyvertical/smrt-users';
+import { TenantCollection } from '@happyvertical/smrt-users/mobile-local';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Course, Lesson } from './catalog.js';
 import {
@@ -118,6 +118,8 @@ export type LearnerDelegationVerifier = (
 ) => LearnerDelegationDecision | Promise<LearnerDelegationDecision>;
 
 export interface LearnerServiceOptions {
+  /** Trusted host policy: local catalogs never read ancestors or globals. */
+  catalogScope?: 'hierarchical' | 'local';
   verifyDelegation?: LearnerDelegationVerifier;
 }
 
@@ -436,7 +438,7 @@ export class LearnerService {
   private compositeTail: Promise<void> = Promise.resolve();
   private composingMutation = false;
   private postgres: boolean;
-  /** A trusted host transaction; capture/storage is forbidden on this scope. */
+  /** A trusted host transaction; its owner controls commit and rollback. */
   protected executorBorrowed = false;
   constructor(
     protected readonly db: DatabaseInterface,
@@ -493,7 +495,9 @@ export class LearnerService {
   }
 
   /**
-   * Compose database-only education operations with a host-owned transaction.
+   * Compose education operations with a host-owned transaction.
+   * Capture requires transaction-affine private bytes; external files need the
+   * service-owned transaction so rollback can compensate newly written files.
    * The callback service is closed when it returns and never opens a nested unit.
    */
   async withExecutor<T>(
@@ -1028,6 +1032,7 @@ export class LearnerService {
       await LessonAssetCollection.create({ db: this.db }),
       await TenantCollection.create({ db: this.db }),
       this.authorizeCatalog,
+      { scope: this.learnerOptions.catalogScope },
     );
     const projection = await service.projectCourse({
       tenantId: request.tenantId,

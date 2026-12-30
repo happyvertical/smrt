@@ -108,6 +108,7 @@ import {
   validateMcpAppsPackage,
 } from './mcp-apps-packaging.js';
 import { onboardCommands } from './onboard.js';
+import { packageManagerCommands } from './package-manager.js';
 import { resolvePostgresTimestampMigration } from './postgres-timestamp-migration.js';
 import {
   runRuntimeCheckSafely,
@@ -410,6 +411,8 @@ interface DoctorOptions {
   fix?: boolean;
   db?: boolean;
   ai?: boolean;
+  packages?: boolean;
+  json?: boolean;
   probe?: boolean;
   verbose?: boolean;
   'update-permission-baseline'?: boolean;
@@ -558,6 +561,31 @@ export interface DecoratorSupportAssessment {
 const OXC_DECORATOR_BLOCK_RE = /\boxc\s*:\s*\{[\s\S]*?\bdecorator\s*:/;
 
 /**
+ * Detect whether `vite.config` uses the `@happyvertical/smrt-core/vite` `smrt()`
+ * preset or `@happyvertical/smrt-template-sveltekit/host/generate`
+ * `cookbookHostVite()`, both of which inject `smrtPlugin` and `oxc.decorator`
+ * unless explicitly disabled with `decorators: false` (#6625).
+ */
+export function hasSmrtVitePreset(viteConfigContent: string | null): {
+  preset: boolean;
+  decoratorsDisabled: boolean;
+} {
+  if (!viteConfigContent) return { preset: false, decoratorsDisabled: false };
+  const importsCorePreset =
+    /@happyvertical\/smrt-core\/vite(?:-preset)?['"]/.test(viteConfigContent) &&
+    /\bsmrt\s*\(/.test(viteConfigContent);
+  const importsCookbookPreset =
+    /@happyvertical\/smrt-template-sveltekit\/host\/generate['"]/.test(
+      viteConfigContent,
+    ) && /\bcookbookHostVite\s*\(/.test(viteConfigContent);
+  const preset = importsCorePreset || importsCookbookPreset;
+  const decoratorsDisabled = /\bdecorators\s*:\s*false\b/.test(
+    viteConfigContent,
+  );
+  return { preset, decoratorsDisabled };
+}
+
+/**
  * Read the declared Vite major version from a project's package.json.
  *
  * Returns `null` when Vite is absent or the range is not a simple one whose
@@ -604,6 +632,9 @@ export function assessDecoratorSupport(input: {
   const hasOxcDecorator =
     viteConfigContent !== null &&
     OXC_DECORATOR_BLOCK_RE.test(viteConfigContent);
+  const presetInfo = hasSmrtVitePreset(viteConfigContent);
+  const hasPresetDecorator =
+    presetInfo.preset && !presetInfo.decoratorsDisabled;
   const hasTsconfigDecorators = tsconfigContent?.includes(
     'experimentalDecorators',
   );
@@ -613,6 +644,13 @@ export function assessDecoratorSupport(input: {
     return {
       status: 'ok',
       message: 'oxc.decorator configured in vite.config',
+    };
+  }
+
+  if (hasPresetDecorator) {
+    return {
+      status: 'ok',
+      message: 'oxc.decorator supplied by smrt() Vite preset',
     };
   }
 
@@ -3339,6 +3377,18 @@ export default testManifest;
           'Check every inference tier and alias binding offline (provider, key variable, model, alias, cycles)',
         default: false,
       },
+      packages: {
+        type: 'boolean',
+        description:
+          'Verify declarative package mounts, consumer.packages, smrt-package.json descriptors, and .smrt/manifest.json parity (ADR 0003)',
+        default: false,
+      },
+      json: {
+        type: 'boolean',
+        description:
+          'Output machine-readable JSON when combined with --packages',
+        default: false,
+      },
       probe: {
         type: 'boolean',
         description:
@@ -3377,11 +3427,21 @@ export default testManifest;
     },
     handler: async (_args: string[], options: DoctorOptions) => {
       const { existsSync, readFileSync } = await import('node:fs');
-      const { resolve, join } = await import('node:path');
+      const { resolve } = await import('node:path');
+
+      const cwd = process.cwd();
+      if (options.packages && options.json) {
+        const { runDoctorPackagesCheck } = await import('./doctor-packages.js');
+        const report = runDoctorPackagesCheck(cwd, {
+          includeWorkspaceFallback: true,
+        });
+        console.log(JSON.stringify(report, null, 2));
+        if (!report.ok) process.exit(1);
+        return;
+      }
 
       console.log('\n🩺 SMRT Doctor - Project Health Check\n');
 
-      const cwd = process.cwd();
       const issues: string[] = [];
       const warnings: string[] = [];
       const passed: string[] = [];
@@ -3595,10 +3655,13 @@ export default testManifest;
           )
         : null;
       if (viteConfigContent !== null) {
+        const hasPluginOrPreset =
+          viteConfigContent.includes('smrtPlugin') ||
+          hasSmrtVitePreset(viteConfigContent).preset;
         check(
-          'smrtPlugin in vite.config',
-          viteConfigContent.includes('smrtPlugin'),
-          'Missing smrtPlugin - add: import { smrtPlugin } from "@happyvertical/smrt-core/vite-plugin"',
+          'smrt() preset or smrtPlugin in vite.config',
+          hasPluginOrPreset,
+          'Missing smrt() preset or smrtPlugin - add: import { smrt } from "@happyvertical/smrt-core/vite"',
         );
       }
 
@@ -4145,6 +4208,41 @@ export default testManifest;
         }
       }
 
+      // ========== Package Mounts & Wiring (opt-in, ADR 0003 / #6625) ==========
+      if (options.packages) {
+        console.log('📦 Package Mounts & Wiring\n');
+        try {
+          const { formatDoctorPackagesReport, runDoctorPackagesCheck } =
+            await import('./doctor-packages.js');
+          const pkgReport = runDoctorPackagesCheck(cwd, {
+            includeWorkspaceFallback: true,
+          });
+          for (const line of formatDoctorPackagesReport(pkgReport)) {
+            console.log(line);
+          }
+          for (const finding of pkgReport.findings) {
+            if (finding.severity === 'error') {
+              issues.push(`[${finding.code}] ${finding.message}`);
+            } else if (finding.severity === 'warning') {
+              warnings.push(`[${finding.code}] ${finding.message}`);
+            }
+          }
+          if (
+            pkgReport.summary.errors === 0 &&
+            pkgReport.summary.warnings === 0
+          ) {
+            passed.push('Declarative package mounts & manifest parity');
+          }
+        } catch (error) {
+          check(
+            'Declarative package mounts & manifest parity',
+            false,
+            `package check failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        console.log();
+      }
+
       // ========== Inference Bindings (opt-in, #4752) ==========
       // Offline unless --probe. An unresolvable binding is an issue (non-zero
       // exit); a chain that still resolves past a bad candidate warns.
@@ -4218,6 +4316,7 @@ export default testManifest;
   ...devKnowledgeCommands,
   ...devRuntimeCommands,
   ...onboardCommands,
+  ...packageManagerCommands,
 
   // Migration status and history commands (from separate modules)
   'db:status': dbStatusCommand,

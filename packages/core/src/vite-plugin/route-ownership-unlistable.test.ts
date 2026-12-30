@@ -26,6 +26,12 @@ import { generateSvelteKitRoutes } from './sveltekit-generator.js';
 const unlistable = vi.hoisted(() => ({
   path: undefined as string | undefined,
 }));
+// Writes are asserted by destination path.
+vi.mock(
+  '../consumer-plugin/artifact-publication.js',
+  () => import('./__tests__/in-place-artifact-publication.js'),
+);
+
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   const readdirSync = ((path: unknown, ...rest: unknown[]) => {

@@ -127,22 +127,28 @@ recipe. Three steps, each inert while `WORK_SUPPORT_*` is unset:
 
 Wiring and identity rules: [smrt-product-kit](../../smrt-product-kit/AGENTS.md).
 
-## Applying a cookbook
+## Lifecycle operations (`scaffold`, `import`, `update-project`, `apply-runtime-revision`)
 
-`smrt cookbook validate <file|url>` and `smrt cookbook apply <file|url> [dir]`
-(`packages/cli/agents/cookbook-apply.md`) are the consumers. Apply writes
-`smrt.cookbook.json` at the project root, plus the packages the recipes,
-features and policies need, into `package.json`. New hosts receive the normalized cookbook (legacy `$schema` rewritten); reapply preserves app-owned models and existing field policies. The CLI bundled host composes and builds the public template services automatically.
+Keep the four cookbook operations distinct (`CONTEXT.md`, #6623):
+
+- **`scaffold` (`create`)**: `smrt cookbook apply <file|url> <dir>` creates a new project from a template and initial cookbook (`smrt.application.json` by default on `bundled:sveltekit`, or `smrt.cookbook.json` with `--runtime-composition` / custom templates).
+- **`import`**: `import_cookbook` in `@happyvertical/smrt-core/cookbook/engine` loads or replaces a Cookbook JSON document in the planner or command engine.
+- **`update-project`**: `smrt cookbook apply <file|url> [dir] --into` additively merges missing packages into `package.json` and fills unconfigured field policies while preserving app-owned `models` and existing policy rows.
+- **`apply-runtime-revision`**: the server `cookbook.apply` tool / `AppModelEditor` commits an owner-approved live recipe or model revision into the `_smrt_app_model_changes` / `_smrt_cookbook_host` journal.
+
 `policies` is required by the validator (use `[]`). The cookbook carries no package
-versions, so apply uses the project's smrt line.
+versions, so `scaffold` and `update-project` use the project's smrt line.
 
 ## Hosting package models
 
-An app that applies a cookbook lists the recipes' packages in `consumer.packages`
-and nothing else: the `smrt()` Vite preset derives the REST allowlist from the
-cookbook, so the Orders of a `commerce.sales` recipe get `/api/orders` routes and
-an `@smrt/web` definition (see [build-knowledge.md](build-knowledge.md), "Package
-models over REST"). `exposure` listing `api` for a model withdraws its route. Models that share an
+Code-first applications using `smrt()` (`@happyvertical/smrt-core/vite`) declare
+their hosted dependency REST routes explicitly via `smrt({ expose: [...] })` (or
+`smrt.config.ts` `consumer.routes`), never implicitly from a leftover
+`smrt.cookbook.json` (#6623). Only explicit hosted cookbook mode
+(`cookbookHostVite()` or `smrt({ cookbookExposure: true })`) derives the REST
+allowlist from `smrt.cookbook.json`, so the Orders of a `commerce.sales` recipe
+get `/api/orders` routes and an `@smrt/web` definition (see
+[build-knowledge.md](build-knowledge.md), "Package models over REST"). `exposure` listing `api` for a model withdraws its route. Models that share an
 STI table (the bakery's `Order`, `WholesaleOrder`, `PurchaseOrder` and
 `ProductionOrder`; `Product` and `Material`) each get their own route and
 definition, at `/<class collection>` (`/orders`, `/productionorders`), listing

@@ -94,7 +94,7 @@ file an application's deployment declaration. Guide:
 - `src/merge.ts` — deep merge logic, runtime config store
 - `src/export.ts` — sanitization and export formatting (JSON/JS)
 - `src/runtime-profile.ts` — application runtime presets, validation, capabilities, and diagnostics
-- `src/types.ts` — full config schema (~800 lines)
+- `src/types.ts` — full config schema (~800 lines), including `SmrtConsumerConfig` (`consumer.packages`, `consumer.routes`, `consumer.mount`) and fail-closed `SmrtAssistantConfig` (`assistant.allowedTools`) for ADR 0003 declarative package mounts (#6625)
 
 ## Gotchas
 

@@ -8,7 +8,19 @@
       "@happyvertical/smrt-connection-ticket",
       "@happyvertical/smrt-desktop"
     ],
-    "reason": "A relay that matches a phone to its desktop and forwards live, end-to-end encrypted bytes. smrt-vault-relay stores snapshots in a database and object store per account and brings smrt-subscriptions and SDK dependencies; this holds connections in memory, stores nothing, and its client half ships inside desktop apps. The ticket package is dependency-free and runs in browsers, and smrt-desktop is not something a hosted relay should install."
+    "reason": "A relay that matches a phone to its desktop and forwards live, end-to-end encrypted bytes. smrt-vault-relay stores snapshots in a database and object store per account and brings smrt-subscriptions and SDK dependencies; this holds connections in memory, stores nothing, and its client half ships inside desktop apps. The ticket package is dependency-free and runs in browsers, and smrt-desktop is not something a hosted relay should install.",
+    "summary": "Stateless end-to-end encrypted relay and client transport pairing mobile clients with desktop SMRT runtimes.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-desktop",
+        "@happyvertical/smrt-android-host"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -43,7 +55,20 @@
       "@happyvertical/smrt-android",
       "@happyvertical/smrt-desktop"
     ],
-    "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules."
+    "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules.",
+    "summary": "CLI and native Android host template packaging a smrt-desktop server with embedded Node behind an Android WebView.",
+    "graduation": {
+      "tier": "ALTERNATE",
+      "coverageWaiver": "Native Android Gradle and Kotlin host template verified via mobile.yml Gradle test/lint/assemble and test:packed suites.",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-desktop"
+      ],
+      "consumerExemption": "Single-platform native Android host distribution boundary isolating embedded Node, Gradle/Kotlin toolchain, and Android process/storage rules (#6450)."
+    }
   },
   {
     "kind": "package",
@@ -93,7 +118,21 @@
       "@happyvertical/smrt-approvals",
       "@happyvertical/smrt-svelte"
     ],
-    "reason": "Attention is a shared read projection of product-owned work across tenants and principals. Approvals owns a decision lifecycle and smrt-svelte owns UI primitives without a source or scoped read contract."
+    "reason": "Attention is a shared read projection of product-owned work across tenants and principals. Approvals owns a decision lifecycle and smrt-svelte owns UI primitives without a source or scoped read contract.",
+    "summary": "Tenant- and principal-scoped read projection and shared Svelte components for actionable cross-product work items.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-projects",
+        "@happyvertical/smrt-product-kit",
+        "@happyvertical/smrt-app-shell",
+        "@happyvertical/smrter"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -108,7 +147,19 @@
       "@happyvertical/smrt-expenses",
       "@happyvertical/smrt-approvals"
     ],
-    "reason": "Planned money per subject plus a deny-by-default spend check. smrt-expenses records actuals and commitment drawdown but holds no plan or limit, and smrt-approvals is a generic decision gate with no money rules; this package binds an approval to an exact amount and reads expenses for the position without changing either."
+    "reason": "Planned money per subject plus a deny-by-default spend check. smrt-expenses records actuals and commitment drawdown but holds no plan or limit, and smrt-approvals is a generic decision gate with no money rules; this package binds an approval to an exact amount and reads expenses for the position without changing either.",
+    "summary": "Approval-bound planned-money subject budgets with deny-by-default spend checks and committed/spent/remaining positions.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "happyvertical/work"
+      ],
+      "consumerExemption": "Pre-#6622 leaf financial governance boundary composing smrt-expenses actuals and smrt-approvals human authority without coupling either package (#6005)."
+    }
   },
   {
     "kind": "package",
@@ -123,7 +174,19 @@
       "@happyvertical/smrt-capacitor-session",
       "@happyvertical/smrt-mobile"
     ],
-    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling."
+    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling.",
+    "summary": "Bundled Capacitor app kit providing config builder, static bundle copier, CI validator, Keystore-backed bearer storage, unified device bridge, and signed APK release tooling.",
+    "graduation": {
+      "tier": "T1",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "hearth-mobile"
+      ],
+      "consumerExemption": "Single-platform Capacitor Android bundled-shell adapter boundary isolating @capacitor/core >= 8 native plugins, Keystore bearer storage, and APK release tooling (#6569)."
+    }
   },
   {
     "kind": "package",
@@ -133,7 +196,20 @@
       "@happyvertical/smrt-mobile",
       "@happyvertical/smrt-android"
     ],
-    "reason": "Capacitor WebView shells (Hearth) keep a cookie session, not a native bearer session. smrt-mobile and smrt-android are private Kotlin/Compose packages with no WebView and no npm distribution, so they cannot supply a Capacitor plugin; this publishes the one plugin that flushes the WebView CookieManager."
+    "reason": "Capacitor WebView shells (Hearth) keep a cookie session, not a native bearer session. smrt-mobile and smrt-android are private Kotlin/Compose packages with no WebView and no npm distribution, so they cannot supply a Capacitor plugin; this publishes the one plugin that flushes the WebView CookieManager.",
+    "summary": "Capacitor Android plugin that flushes the WebView CookieManager to disk so cookie sessions survive abrupt process termination.",
+    "graduation": {
+      "tier": "ALTERNATE",
+      "coverageWaiver": "Java and Gradle Capacitor Android plugin verified via JDK compilation, validate-plugin.mjs, and Capacitor Android host smoke tests.",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "hearth-mobile"
+      ],
+      "consumerExemption": "Single-platform Capacitor Android WebView adapter boundary isolating @capacitor/core >= 8 native CookieManager persistence outside private Kotlin/Compose packages (#5077)."
+    }
   },
   {
     "kind": "package",
@@ -169,7 +245,20 @@
       "@happyvertical/smrt-mobile-contract",
       "@happyvertical/smrt-app-runtime"
     ],
-    "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts."
+    "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts.",
+    "summary": "Dependency-free signed connection ticket format, verifier, and test vectors binding endpoint identity and client capabilities.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-access-relay",
+        "@happyvertical/smrt-android-host",
+        "@happyvertical/smrt-desktop"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -235,7 +324,19 @@
       "@happyvertical/smrt-chat",
       "@happyvertical/smrt-inference"
     ],
-    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle."
+    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle.",
+    "summary": "Principal-bound headless foreman, worker registries, and CLI/ACP session orchestration contracts above agents, chat, and inference.",
+    "graduation": {
+      "tier": "T2",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "happyvertical/work"
+      ],
+      "consumerExemption": "Pre-#6622 leaf orchestration boundary above smrt-agents, smrt-chat, and smrt-inference preventing cyclic dependencies in online runtime packages (#6382)."
+    }
   },
   {
     "kind": "package",
@@ -274,7 +375,20 @@
     "nearest": [
       "@happyvertical/smrt-ios"
     ],
-    "reason": "Standalone SwiftPM library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return with zero KMP, npm, or external SwiftPM dependencies. smrt-ios is an XcodeGen/SwiftUI foundation tied to the SmrtMobile KMP framework, so cloud-browser hosts cannot depend on it without pulling in KMP."
+    "reason": "Standalone SwiftPM library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return with zero KMP, npm, or external SwiftPM dependencies. smrt-ios is an XcodeGen/SwiftUI foundation tied to the SmrtMobile KMP framework, so cloud-browser hosts cannot depend on it without pulling in KMP.",
+    "summary": "Standalone SwiftPM iOS library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return.",
+    "graduation": {
+      "tier": "ALTERNATE",
+      "coverageWaiver": "Private native SwiftPM iOS library verified via swift test XCTests and the iOS simulator WKWebView fixture.",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "ios-cloud-browser-hosts"
+      ],
+      "consumerExemption": "Single-platform native SwiftPM iOS WKWebView adapter boundary isolating persistent cloud browser sessions without Kotlin Multiplatform or npm dependencies (#6531)."
+    }
   },
   {
     "kind": "package",
@@ -299,7 +413,20 @@
       "@happyvertical/smrt-chat",
       "@happyvertical/smrt-ui"
     ],
-    "reason": "A product manual needs one framework-neutral owner for authored Help and assistant retrieval that either a chat host or a Help route can use independently."
+    "reason": "A product manual needs one framework-neutral owner for authored Help and assistant retrieval that either a chat host or a Help route can use independently.",
+    "summary": "Framework-neutral bundled product manuals for in-app Help routes and cited assistant retrieval.",
+    "graduation": {
+      "tier": "T3",
+      "pendingCoverageIssue": 6539,
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-app-shell",
+        "@happyvertical/smrt-template-sveltekit"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -379,7 +506,19 @@
       "@happyvertical/smrt-support",
       "@happyvertical/smrt-app-runtime"
     ],
-    "reason": "Product-side half of Work's support intake, delivered by configuration to any product. smrt-support is Work's case-side model (cases, lifecycle, routing) and must not gain a product-facing proxy, session or signing layer; the product kit sits on the other side of the same wire contract and depends on the contract package, not on smrt-support."
+    "reason": "Product-side half of Work's support intake, delivered by configuration to any product. smrt-support is Work's case-side model (cases, lifecycle, routing) and must not gain a product-facing proxy, session or signing layer; the product kit sits on the other side of the same wire contract and depends on the contract package, not on smrt-support.",
+    "summary": "Product-side integration kit for durable attention, signed in-app support intake, error reporting, analytics, and desktop hooks.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-app-shell",
+        "@happyvertical/smrt-svelte"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -424,7 +563,19 @@
       "@happyvertical/smrt-projects",
       "@happyvertical/smrt-approvals"
     ],
-    "reason": "Flat per-subject roadmaps (items in one group, blocked-by links, derived readiness, owner sign-off, templates) for any subject record. smrt-projects governance records are project-scoped and carry decisions and questions, not a dependency graph or readiness; smrt-approvals gates one revision-bound decision, not a standing checklist. Work items stay in Work and link by reference, so there is no dependency on smrt-projects."
+    "reason": "Flat per-subject roadmaps (items in one group, blocked-by links, derived readiness, owner sign-off, templates) for any subject record. smrt-projects governance records are project-scoped and carry decisions and questions, not a dependency graph or readiness; smrt-approvals gates one revision-bound decision, not a standing checklist. Work items stay in Work and link by reference, so there is no dependency on smrt-projects.",
+    "summary": "Flat per-subject roadmaps with cycle-checked blocker links, derived readiness, human owner sign-off, and reusable templates.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "happyvertical/work"
+      ],
+      "consumerExemption": "Pre-#6622 subject-neutral checklist and sign-off graph boundary decoupled from smrt-projects to avoid cyclic work-tracker dependencies (#6005)."
+    }
   },
   {
     "kind": "package",
@@ -474,7 +625,19 @@
       "@happyvertical/smrt-support",
       "@happyvertical/smrt-mobile-contract"
     ],
-    "reason": "The public wire contract, signing and fetch client shared by Work's server and every product, resolvable from the public registry without credentials. smrt-support owns the case-side data model, not the product wire contract, and a copy of the contract in each product (as happens today) is what this package replaces."
+    "reason": "The public wire contract, signing and fetch client shared by Work's server and every product, resolvable from the public registry without credentials. smrt-support owns the case-side data model, not the product wire contract, and a copy of the contract in each product (as happens today) is what this package replaces.",
+    "summary": "Zero-credential public wire contract, request signing, and fetch client shared between HappyVertical Work and consuming products.",
+    "graduation": {
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-product-kit",
+        "happyvertical/work"
+      ]
+    }
   },
   {
     "kind": "package",
@@ -569,7 +732,20 @@
       "@happyvertical/smrt-personas",
       "@happyvertical/smrt-inference"
     ],
-    "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages."
+    "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages.",
+    "summary": "Leaf orchestration package for periodic introspection, viewer-scoped daily logs, curated training datasets, and governed track tuning.",
+    "graduation": {
+      "tier": "T2",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-cli",
+        "happyvertical/work"
+      ],
+      "consumerExemption": "Leaf orchestration boundary above core, facts, projects, attention, personas, and inference isolating offline introspection and model tuning without cyclic runtime dependencies (#6562)."
+    }
   },
   {
     "kind": "entry-point",
@@ -1601,6 +1777,15 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-content#./server",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./smrt-package.json",
+    "issue": 6625,
+    "nearest": [
+      "@happyvertical/smrt-content#./manifest.json"
+    ],
+    "reason": "ADR 0003 requires publishing declarative package mount metadata at ./smrt-package.json separate from the runtime manifest.json so smrt add and doctor read presets, pages, and suggested tools without loading runtime registration."
   },
   {
     "kind": "entry-point",
@@ -5294,6 +5479,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./desktop",
+    "issue": 6659,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Paired Android transport for a bundled client. The Node desktop proxy serves pages and cannot run inside a WebView."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./device",
     "issue": 6569,
     "nearest": [
@@ -5303,12 +5498,32 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./local",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Initialize and recover an isolated mobile profile without loading a desktop server or Node filesystem."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./release",
     "issue": 6569,
     "nearest": [
       "@happyvertical/smrt-capacitor-session"
     ],
     "reason": "Signed APK release helpers (streaming SHA-256 checksum, version manifest JSON, and secret-safe apksigner wrapper) pairing with smrt-capacitor-session in-app APK updates."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./sqlite",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Transactional native SQLite driver for app-private Android databases. The desktop driver requires Node."
   },
   {
     "kind": "entry-point",
@@ -5327,6 +5542,69 @@
       "@happyvertical/smrt-capacitor-session"
     ],
     "reason": "Node-only CI validator for bundled Capacitor Android shells."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./backfills",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-core#."
+    ],
+    "reason": "Share model backfill state with installed applications without a dependency on Node filesystem migrations."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./services",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Expose the authorized education services without importing the package-wide registration or Node ingestion entry in the bundled app."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./identity",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Load profile identity models separately from server provider registration."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./identity-normalization",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Reuse canonical email normalization in bundled applications before loading any identity provider."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./server-auth",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Keep external provider operations on the server and exclude their Node dependencies from local app entry points."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./credential-crypto",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "Use the same password credential format on Android and Node while excluding Node-only runtime dependencies from the bundled UI."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./mobile-local",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "Create local app identities and check an active single-tenant membership without loading server authentication handlers."
   },
   {
     "kind": "entry-point",
@@ -5583,6 +5861,18 @@
   },
   {
     "kind": "system-table",
+    "name": "_smrt_app_model_changes",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-core",
+    "summary": "Durable per-application, per-tenant journal of runtime ApplicationDefinition and AppModelEditor schema revisions.",
+    "nearest": [
+      "_smrt_schema_migrations",
+      "_smrt_changes"
+    ],
+    "reason": "Records reversible runtime app-model edit commands, before/after cookbook documents, and operation receipts (#4930). _smrt_schema_migrations tracks build-time DDL migrations and _smrt_changes is the row-level data change feed; neither stores tenant-scoped runtime model definition history."
+  },
+  {
+    "kind": "system-table",
     "name": "_smrt_backfills",
     "grandfathered": true
   },
@@ -5603,6 +5893,78 @@
   },
   {
     "kind": "system-table",
+    "name": "_smrt_cookbook_host",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-template-sveltekit",
+    "summary": "Local single-owner SQLite state store for active cookbookHost engine documents, inference selection, and model fallbacks.",
+    "nearest": [
+      "_smrt_app_model_changes",
+      "_smrt_contexts"
+    ],
+    "reason": "Stores the active per-tenant cookbookHost snapshot and per-user host inference selection in local mode (#4954). _smrt_app_model_changes logs model-schema revision history and _smrt_contexts stores AI context memory; host document state and CAS updates require their own tenant/user state row."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_cookbook_host_audit",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-template-sveltekit",
+    "summary": "Append-only local SQLite audit trail committed atomically alongside cookbookHost state mutations.",
+    "nearest": [
+      "_smrt_cookbook_host",
+      "_smrt_app_model_changes"
+    ],
+    "reason": "Captures every cookbookHost tool mutation and publication event in the same SQLite transaction as _smrt_cookbook_host (#4954). Keeping audit rows append-only avoids overwriting prior events when _smrt_cookbook_host updates state in place."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_cookbook_onboarding",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-template-sveltekit",
+    "summary": "Resumable per-tenant, per-user onboarding wizard progress and template preview revision state for cookbookHost.",
+    "nearest": [
+      "_smrt_cookbook_host",
+      "_smrt_run_once_claims"
+    ],
+    "reason": "Tracks first-run and rerun onboarding step state, optimistic concurrency revision tokens, and pending approval bindings per tenant and user (#4954). _smrt_cookbook_host stores active application state rather than transient per-user wizard progress, and _smrt_run_once_claims is one-shot global claim fencing."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_cookbook_shared_documents",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-template-sveltekit",
+    "summary": "Local cookbookHost registry of owner-imported documents and explicit online-AI disclosure consent flags.",
+    "nearest": [
+      "_smrt_cookbook_host",
+      "_smrt_contexts"
+    ],
+    "reason": "Tracks owner-imported PDFs and per-document online-AI read consent for local cookbookHost document tools (documents_find/documents_read). _smrt_cookbook_host stores application definition state and _smrt_contexts stores AI context memory without per-document disclosure gating."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_cookbook_workbook_imports",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-template-sveltekit",
+    "summary": "Local cookbookHost store of reviewed spreadsheet workbook import plans, digests, and applied receipts.",
+    "nearest": [
+      "_smrt_cookbook_host",
+      "_smrt_backfills"
+    ],
+    "reason": "Persists multi-thousand-row spreadsheet workbook preview plans, authority digests, and post-apply product/stock/sales receipts in cookbookHost mode so reviewed imports apply idempotently without bloating _smrt_cookbook_host engine state."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_deployment_steps",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-core",
+    "summary": "Permanent PostgreSQL ledger tracking transactional and reconciled deployment data-step execution and checkpoints.",
+    "nearest": [
+      "_smrt_migrate_runs",
+      "_smrt_backfills"
+    ],
+    "reason": "Fences guarded deployment data steps by application, environment, step_id, checksum, and JSONB checkpoint with no retention pruning so completed steps never replay (#4326). _smrt_migrate_runs records schema migration runs and _smrt_backfills tracks package data backfills without reconciled external-effect checkpoints."
+  },
+  {
+    "kind": "system-table",
     "name": "_smrt_dispatch",
     "grandfathered": true
   },
@@ -5618,6 +5980,30 @@
   },
   {
     "kind": "system-table",
+    "name": "_smrt_local_mcp_tokens",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-app-runtime",
+    "summary": "Runtime-owned local-profile table storing domain-separated HMAC hashes, scopes, and sliding expiry for owner-minted MCP bearer tokens.",
+    "nearest": [
+      "_smrt_local_owner_bootstrap",
+      "_smrt_owner_tool_holds"
+    ],
+    "reason": "Persists revocable local MCP client token hashes bound to the local application secret and intersected with live owner permissions (#3367). Ignored by application schema diff and portability so local bearer credentials never enter portable exports or application models."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_local_owner_bootstrap",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-app-runtime",
+    "summary": "Single-slot local-profile bootstrap table proving installation initialization and guarding one-time owner claim tokens.",
+    "nearest": [
+      "_smrt_run_once_claims",
+      "_smrt_migrations"
+    ],
+    "reason": "Holds the single slot=1 hashed owner-bootstrap token and consumption timestamp whose presence proves a local data root initialized after its installation seed was written (#4704, #4842). _smrt_run_once_claims and _smrt_migrations track general migrations and claims rather than local filesystem custody initialization."
+  },
+  {
+    "kind": "system-table",
     "name": "_smrt_migrate_runs",
     "grandfathered": true
   },
@@ -5625,6 +6011,54 @@
     "kind": "system-table",
     "name": "_smrt_migrations",
     "grandfathered": true
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_assets",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Tenant-bound chunks of private attachment bytes in the standalone database.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Store private media bytes and metadata in the same transaction as the local submission."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_migrations",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Ordered application migration identifiers and schema versions for the installed profile.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Track the ordered application migration ledger in the local device database."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_profile",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Single installed dataset bound to its application, family and owner.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Bind one dataset to the installation owner and tenant before opening application data."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_owner_tool_holds",
+    "issue": 6622,
+    "owner": "@happyvertical/smrt-app-runtime",
+    "summary": "Durable single-use approval holds for privileged host tool invocations with immutable argument and permission snapshots.",
+    "nearest": [
+      "_smrt_local_mcp_tokens",
+      "_smrt_ai_run_checkpoints"
+    ],
+    "reason": "Stores pending, approved, and executing host-tool hold envelopes, idempotent request keys, and trusted executor continuations outside model authority (#4954). _smrt_local_mcp_tokens authenticates local MCP clients and _smrt_ai_run_checkpoints snapshots workflow state without single-use host approval fencing."
   },
   {
     "kind": "system-table",
@@ -5804,6 +6238,17 @@
       "@happyvertical/smrt-jobs:SmrtJob"
     ],
     "reason": "One owner-meaningful change in a ChangeBatch: its engine commands, order, source, revision, checks and review questions, soft-removable so it can be put back. AppDraftVersion stores resulting definitions without the commands, so a card cannot be removed from the middle of a chain from it."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:CloudWorkbookImport",
+    "issue": 6663,
+    "nearest": [
+      "@happyvertical/smrt-app-shell:AppImport",
+      "@happyvertical/smrt-app-shell:AppDraft",
+      "@happyvertical/smrt-app-shell:AppApprovedImport"
+    ],
+    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication."
   },
   {
     "kind": "model",

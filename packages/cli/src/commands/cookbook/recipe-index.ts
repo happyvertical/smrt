@@ -340,9 +340,24 @@ export function neededPackages(
     recipes?: string[];
     features?: string[];
     policies?: Array<{ objectRef?: string }>;
+    models?: {
+      packageName?: string;
+      lists?: Record<
+        string,
+        { fields?: Record<string, { type?: string; target?: string }> }
+      >;
+      fields?: Record<
+        string,
+        Record<string, { type?: string; target?: string }>
+      >;
+    };
   },
 ): string[] {
   const packages = new Set<string>();
+  const localModelPackage =
+    typeof cookbook.models?.packageName === 'string'
+      ? cookbook.models.packageName
+      : null;
   const queue = [...(cookbook.recipes ?? [])];
   const seen = new Set<string>();
   while (queue.length) {
@@ -357,12 +372,28 @@ export function neededPackages(
     packages.add(entry.packageName);
     queue.push(...entry.requires, ...entry.requiresAny.flat());
   }
-  for (const ref of [
+  const modelRefs: string[] = [
     ...(cookbook.features ?? []),
     ...(cookbook.policies ?? []).map((p) => p.objectRef ?? ''),
-  ]) {
+    ...Object.keys(cookbook.models?.fields ?? {}),
+  ];
+  for (const list of Object.values(cookbook.models?.lists ?? {})) {
+    for (const field of Object.values(list?.fields ?? {})) {
+      if (field?.type === 'reference' && typeof field.target === 'string') {
+        modelRefs.push(field.target);
+      }
+    }
+  }
+  for (const fields of Object.values(cookbook.models?.fields ?? {})) {
+    for (const field of Object.values(fields ?? {})) {
+      if (field?.type === 'reference' && typeof field.target === 'string') {
+        modelRefs.push(field.target);
+      }
+    }
+  }
+  for (const ref of modelRefs) {
     const pkg = packageOfQualifiedName(ref);
-    if (pkg) packages.add(pkg);
+    if (pkg && pkg !== localModelPackage) packages.add(pkg);
   }
   for (const name of packages) {
     for (const dependency of index.packages.get(name)?.manifest

@@ -40,8 +40,7 @@ import { transactionMarker } from '../../engine/db/transaction-marker.ts';
 /**
  * The shell models that hold one owner's data (tenant-scoped, one table each).
  * `AppImport` is not here: it declares no tenancy (its `tenantId` is a plain
- * column the import code filters on) and workbook import is refused in cloud,
- * so its table stays empty there.
+ * column the import code filters on). Hosted imports use CloudWorkbookImport.
  */
 export const SHELL_TENANT_MODELS = [
   'App',
@@ -53,6 +52,7 @@ export const SHELL_TENANT_MODELS = [
   'AssistantMessage',
   'ChangeBatch',
   'ChangeCard',
+  'CloudWorkbookImport',
   'ReceiveLink',
   'ModelAccessGrant',
   'GuestModelConfig',
@@ -480,12 +480,24 @@ export async function shellPolicyDigest(schemaName: string): Promise<string> {
   return expectedDigest(schemaName);
 }
 
-async function expectedDigest(schemaName: string): Promise<string> {
+/** Version 6 fingerprints the statement set independently of model registration order. */
+export function shellPolicyStatementDigest(
+  statements: readonly string[],
+  version: number,
+): string {
+  return digest(version >= 6 ? [...statements].sort() : statements);
+}
+
+async function expectedDigest(
+  schemaName: string,
+  version = SHELL_RLS_POLICY_VERSION,
+): Promise<string> {
   const { generatePostgresPermissionSql } = await import(
     '@happyvertical/smrt-users/postgres-policies'
   );
-  return digest(
+  return shellPolicyStatementDigest(
     generatePostgresPermissionSql({}, policyScope(schemaName)).statements,
+    version,
   );
 }
 
@@ -529,7 +541,7 @@ const STAMP_PREFIX = 'smrt-app-shell:rls:';
  * expected policy digest to this number, so changing the text without bumping
  * it fails.
  */
-export const SHELL_RLS_POLICY_VERSION = 5;
+export const SHELL_RLS_POLICY_VERSION = 6;
 
 const STAMP_PATTERN =
   /^smrt-app-shell:rls:(?:v(\d+):)?([0-9a-f]{64}):([0-9a-f]{64})$/;
@@ -553,7 +565,7 @@ export async function shellPolicyStatus(
   version: number = SHELL_RLS_POLICY_VERSION,
 ): Promise<ShellPolicyStatus> {
   const schema = await currentSchema(db);
-  const expected = await expectedDigest(schema);
+  const expected = await expectedDigest(schema, version);
   let status: ShellPolicyStatus = 'current';
   for (const table of shellTables().keys()) {
     const stamp = String(
@@ -590,7 +602,7 @@ async function stampPolicies(
   schema: string,
   version: number,
 ): Promise<void> {
-  const expected = await expectedDigest(schema);
+  const expected = await expectedDigest(schema, version);
   for (const table of shellTables().keys()) {
     const live = await liveDigest(db, schema, table);
     await db.query(

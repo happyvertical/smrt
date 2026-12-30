@@ -1,5 +1,44 @@
 # @happyvertical/smrt-personas
 
+## 0.81.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.3
+  - @happyvertical/smrt-agents@0.81.3
+  - @happyvertical/smrt-messages@0.81.3
+  - @happyvertical/smrt-prompts@0.81.3
+  - @happyvertical/smrt-tenancy@0.81.3
+  - @happyvertical/smrt-users@0.81.3
+  - @happyvertical/smrt-ui@0.81.3
+
+## 0.81.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.2
+  - @happyvertical/smrt-agents@0.81.2
+  - @happyvertical/smrt-messages@0.81.2
+  - @happyvertical/smrt-prompts@0.81.2
+  - @happyvertical/smrt-tenancy@0.81.2
+  - @happyvertical/smrt-users@0.81.2
+  - @happyvertical/smrt-ui@0.81.2
+
+## 0.81.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.1
+  - @happyvertical/smrt-agents@0.81.1
+  - @happyvertical/smrt-messages@0.81.1
+  - @happyvertical/smrt-prompts@0.81.1
+  - @happyvertical/smrt-tenancy@0.81.1
+  - @happyvertical/smrt-users@0.81.1
+  - @happyvertical/smrt-ui@0.81.1
+
 ## 0.81.0
 
 ### Patch Changes

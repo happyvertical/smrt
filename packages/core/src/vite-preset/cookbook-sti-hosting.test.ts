@@ -336,6 +336,7 @@ describe('cookbook hosting of STI siblings (#3749)', () => {
     const plugins = (await smrtPreset({
       projectRoot: root,
       packages: [PKG],
+      cookbookExposure: true,
       ...options,
     })) as AnyPlugin[];
     const userConfig = { root, plugins };

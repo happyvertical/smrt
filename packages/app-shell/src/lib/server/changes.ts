@@ -54,6 +54,11 @@ import {
   ChangeCardCollection,
   type ChangeCardSource,
 } from '../objects/ChangeCard.ts';
+import {
+  type CloudWorkbookImport,
+  CloudWorkbookImportCollection,
+  saveCloudWorkbookImport,
+} from '../objects/CloudWorkbookImport.ts';
 import { applySummary, CHANGES_WAITING_NAME } from '../ui/changes.ts';
 import { commandSummary, versionSummary } from '../ui/command-summary.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
@@ -83,10 +88,13 @@ import {
 } from './drafts.ts';
 import { publish } from './events.ts';
 import {
+  getCloudWorkbookDb,
   getDraftSlot,
   getHost,
+  getLiveStore,
   getShellDb,
   requireLocalProfile,
+  shellProfile,
 } from './host.ts';
 import {
   assertOwner,
@@ -100,6 +108,8 @@ import { createTenantQueue } from './tenant-queue.ts';
 
 const WORKING_COPY_NAME = CHANGES_WAITING_NAME;
 const WELCOME_TEMPLATE_GROUP = 'welcome-template:';
+const isCloudWorkbookCard = (card: ChangeCard) =>
+  card.source === 'import' && card.cardGroup.startsWith('cloud-import:');
 const DEPENDS_ON_REMOVED =
   'This change needs one you removed. Put that one back, or remove this one too.';
 const engine = createSqliteChangeEngine();
@@ -195,7 +205,8 @@ export interface ChangesState {
   } | null;
   /** Why the copy cannot change now (a workbook import owns it), or null. */
   held: string | null;
-  heldReason?: 'workbook_import';
+  heldReason?: 'workbook_import' | 'cloud_workbook_import';
+  orphanWorkbookRevision?: string;
   liveVersion: number;
   baseVersion: number;
   cards: ChangeCardView[];
@@ -947,7 +958,7 @@ function viewOf(card: ChangeCard): ChangeCardView {
     revising: isRevising(comments),
     threadId: card.threadId,
     messageId: card.messageId,
-    editable: !opaque,
+    editable: !opaque && !isCloudWorkbookCard(card),
   };
 }
 
@@ -994,9 +1005,139 @@ async function recoverWorkingCopy(
   return getDraftSlot();
 }
 
+/** Scope the private workbook by the browser owner's active app and exact draft. */
+async function cloudWorkbookForBatch(owner: Principal, batch: ChangeBatch) {
+  if (!batch.draftId) return null;
+  const db = await getCloudWorkbookDb();
+  if (!db) return null;
+  const app = await (await getLiveStore()).appRow();
+  if (typeof app.id !== 'string') return null;
+  const imports = await CloudWorkbookImportCollection.create({ db });
+  const [row] = await imports.list({
+    where: {
+      id: app.id,
+      draftId: batch.draftId,
+      tenantId: owner.tenantId,
+    },
+    select: [
+      'id',
+      'ownerId',
+      'importId',
+      'revision',
+      'status',
+      'draftId',
+      'expiresMs',
+      'generation',
+      'baseVersion',
+    ],
+    limit: 1,
+  });
+  return row ?? null;
+}
+
+async function clearCloudWorkbook(owner: Principal, batch: ChangeBatch) {
+  const candidate = await cloudWorkbookForBatch(owner, batch);
+  if (
+    typeof candidate?.id !== 'string' ||
+    candidate.ownerId !== owner.id ||
+    candidate.status === 'published'
+  )
+    return;
+  const imports = await CloudWorkbookImportCollection.create({
+    db: await getShellDb(),
+  });
+  const row = await imports.get(candidate.id);
+  if (!row || row.revision !== candidate.revision || row.status === 'published')
+    return;
+  await discardCloudWorkbookSource(row);
+}
+
+async function discardCloudWorkbookSource(row: CloudWorkbookImport) {
+  row.status = 'discarded';
+  row.workbook = '';
+  row.reviewData = '';
+  row.revisionNote = '';
+  await saveCloudWorkbookImport(row);
+}
+
+/** Finish the source clear if the draft discard was persisted before an interruption. */
+async function reconcileDiscardedCloudWorkbook(owner: Principal) {
+  const db = await getCloudWorkbookDb();
+  if (!db) return;
+  const app = await (await getLiveStore()).appRow();
+  if (typeof app.id !== 'string') return;
+  const collection = await CloudWorkbookImportCollection.create({ db });
+  const [candidate] = await collection.list({
+    where: {
+      id: app.id,
+      ownerId: owner.id,
+      tenantId: owner.tenantId,
+      status: 'review',
+    },
+    select: ['draftId', 'revision', 'baseVersion'],
+    limit: 1,
+  });
+  if (!candidate?.draftId) return;
+  const draft = await (await drafts()).get(candidate.draftId);
+  if (
+    draft?.status !== 'discarded' ||
+    draft.note !== 'discarded' ||
+    draft.createdBy !== owner.id ||
+    Number(draft.baseVersion) !== Number(candidate.baseVersion)
+  )
+    return;
+  const row = await collection.get(app.id);
+  if (
+    !row ||
+    row.ownerId !== owner.id ||
+    row.tenantId !== owner.tenantId ||
+    row.status !== 'review' ||
+    row.revision !== candidate.revision ||
+    row.draftId !== candidate.draftId
+  )
+    return;
+  await discardCloudWorkbookSource(row);
+}
+
+async function orphanCloudWorkbook(owner: Principal) {
+  const db = await getCloudWorkbookDb();
+  if (!db) return null;
+  const app = await (await getLiveStore()).appRow();
+  if (typeof app.id !== 'string') return null;
+  const collection = await CloudWorkbookImportCollection.create({ db });
+  const [row] = await collection.list({
+    where: {
+      id: app.id,
+      ownerId: owner.id,
+      tenantId: owner.tenantId,
+      'status in': ['pending', 'failed'],
+      'workbook !=': '',
+    },
+    select: ['id', 'revision'],
+    limit: 1,
+  });
+  return row ?? null;
+}
+
 async function stateOf(owner: Principal): Promise<ChangesState> {
   const live = await getHost();
-  const batch = await syncBatch(owner);
+  let batch = await syncBatch(owner);
+  await reconcileDiscardedCloudWorkbook(owner);
+  if (batch) {
+    const workbook = await cloudWorkbookForBatch(owner, batch);
+    if (
+      workbook?.ownerId === owner.id &&
+      workbook.status !== 'published' &&
+      Number(workbook.expiresMs) <= Date.now()
+    ) {
+      const slot = await getDraftSlot();
+      if (slot?.id === batch.draftId) await discardNow(slot.id);
+      await clearCloudWorkbook(owner, batch);
+      await retireBatch(batch);
+      await syncFreeze(false);
+      batch = null;
+    }
+  }
   if (batch && batch.status === 'open') {
     let slot = await getDraftSlot();
     // A stop between closing the old working copy and opening its replacement
@@ -1053,11 +1194,13 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
       count: (await cardsOf(applied.id as string)).filter(isActive).length,
     };
   }
-  if (!batch)
+  if (!batch) {
+    const workbook = await orphanCloudWorkbook(owner);
     return {
       batchId: null,
       status: 'none',
       count: 0,
+      ...(workbook ? { orphanWorkbookRevision: workbook.revision } : {}),
       generation: 0,
       digest: '',
       checkState: 'none',
@@ -1072,6 +1215,7 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
       discarded,
       lastApplied,
     };
+  }
   const cards = await cardsOf(batch.id as string);
   const active = cards.filter(isActive);
   const result = readObject(batch.checkResult);
@@ -1110,6 +1254,7 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
     canApply,
     applyNow:
       canApply &&
+      !active.some(isCloudWorkbookCard) &&
       applyNowEligible({
         cards: active.map((c) => ({
           status: c.status,
@@ -1424,14 +1569,23 @@ export async function workbookReviewBatch(
   owner: Principal,
   importId: string,
   draftId: string,
+  group = `import:${importId}`,
 ): Promise<ChangeBatch | null> {
-  if ((await getDraftSlot())?.id !== draftId) return null;
+  const slot = await getDraftSlot();
+  if (slot?.id !== draftId) return null;
   const batch = await syncBatch(owner);
   if (!batch || batch.draftId !== draftId) return null;
+  // If the process stopped between a held cloud draft command and recording
+  // its card, adoption can reconstruct an opaque card from that same draft.
+  const recovering =
+    group.startsWith('cloud-import:') &&
+    batch.status === 'held' &&
+    slot.holdReason === 'cloud_workbook_import';
   if (
     (await cardsOf(batch.id as string)).some(
       (card) =>
-        card.source !== 'import' || card.cardGroup !== `import:${importId}`,
+        (card.source !== 'import' || card.cardGroup !== group) &&
+        !(recovering && card.opaque && card.createdBy === owner.id),
     )
   )
     throw new EngineError(
@@ -1477,6 +1631,11 @@ async function appendCard(
     );
   const batch = importBatch ?? (await ensureOpenBatch(owner));
   const cards = await cardsOf(batch.id as string);
+  if (cards.some(isCloudWorkbookCard))
+    throw new EngineError(
+      'Apply or discard the workbook import before making other changes.',
+      'refused',
+    );
   const hadActive = cards.some(isActive);
   const host = hadActive
     ? await workingCopy(batch, owner)
@@ -1750,6 +1909,8 @@ async function withCard(
     throw new EngineError('there are no changes waiting', 'not_found');
   const card = (await cardsOf(batch.id as string)).find((c) => c.id === cardId);
   if (!card) throw new EngineError('that change is not waiting', 'not_found');
+  if (isCloudWorkbookCard(card))
+    throw new EngineError('Revise the workbook import as a whole.', 'refused');
   if (batch.status === 'held')
     throw new EngineError(
       'a workbook import owns these changes for now',
@@ -1988,18 +2149,43 @@ export function editChangeCard(
 
 /** Throw the waiting changes away (kept so "Put them back" can restore them). Live thaws. */
 export function discardChanges(
-  opts: { generation?: unknown } = {},
+  opts: { generation?: unknown; workbookRevision?: unknown } = {},
 ): Promise<ChangesState> {
   return (async () => {
     const owner = await assertOwner();
     return serial(async () => {
       const batch = await syncBatch(owner);
+      if (opts.workbookRevision !== undefined) {
+        if (batch || typeof opts.workbookRevision !== 'string')
+          throw REVIEW_AGAIN();
+        const candidate = await orphanCloudWorkbook(owner);
+        if (
+          typeof candidate?.id !== 'string' ||
+          candidate.revision !== opts.workbookRevision
+        )
+          throw REVIEW_AGAIN();
+        const collection = await CloudWorkbookImportCollection.create({
+          db: await getShellDb(),
+        });
+        const row = await collection.get(candidate.id);
+        if (
+          !row ||
+          row.ownerId !== owner.id ||
+          row.tenantId !== owner.tenantId ||
+          row.revision !== opts.workbookRevision ||
+          !['pending', 'failed'].includes(row.status)
+        )
+          throw REVIEW_AGAIN();
+        await discardCloudWorkbookSource(row);
+        return stateOf(owner);
+      }
       if (!batch)
         throw new EngineError('there are no changes waiting', 'not_found');
       checkGeneration(batch, opts.generation);
       const slot = await getDraftSlot();
       scheduler.cancel(batch.id as string);
       if (slot && slot.id === batch.draftId) await discardNow(slot.id);
+      await clearCloudWorkbook(owner, batch);
       await syncFreeze(false);
       batch.generation = Number(batch.generation) + 1;
       await retireBatch(batch);
@@ -2513,6 +2699,7 @@ export interface ApplyAction {
   engineDigest: string;
   /** The exact workbook revisions represented by the active cards. */
   importRevisions?: Record<string, string>;
+  cloudImport?: import('./version-store.ts').CloudImportPublication;
   /** Only Welcome's automatic Apply is bound to the still-current setup choice. */
   welcomeAttempt?: string;
 }
@@ -2715,6 +2902,43 @@ async function currentImportRevisions(
   return revisions.length ? Object.fromEntries(revisions) : undefined;
 }
 
+async function currentCloudImport(
+  owner: Principal,
+  batch: ChangeBatch,
+  active: ChangeCard[],
+  source?: unknown,
+): Promise<ApplyAction['cloudImport']> {
+  if ((await shellProfile()) !== 'cloud') return;
+  const cards = await cardsOf(batch.id as string);
+  const group = cards.find(isCloudWorkbookCard)?.cardGroup;
+  const row = await cloudWorkbookForBatch(owner, batch);
+  if (!group && !row) return;
+  const live = await getHost();
+  if (
+    source === 'chat' ||
+    typeof row?.id !== 'string' ||
+    !group ||
+    group !== `cloud-import:${row.importId}` ||
+    row.status !== 'review' ||
+    row.ownerId !== owner.id ||
+    row.draftId !== batch.draftId ||
+    Number(row.expiresMs) <= Date.now() ||
+    Number(row.generation) !== Number(batch.generation) ||
+    Number(row.baseVersion) !== live.version ||
+    Object.keys(live.def.models).length ||
+    active.length !== cards.length ||
+    cards.some((card) => card.source !== 'import' || card.cardGroup !== group)
+  )
+    throw REVIEW_AGAIN();
+  return {
+    appId: row.id,
+    ownerId: owner.id,
+    tenantId: owner.tenantId,
+    importId: row.importId,
+    revision: row.revision,
+  };
+}
+
 /**
  * Must run inside the same changes queue as finishOnboarding. Manual Apply is
  * independent of which Welcome choice the owner made.
@@ -2783,6 +3007,12 @@ export function requestApply(
         batch.draftId,
         active,
       );
+      const cloudImport = await currentCloudImport(
+        owner,
+        batch,
+        active,
+        opts.source,
+      );
       await assertCurrentWelcomeApply(owner, welcomeAttempt, active);
       if (digest !== expect) {
         // Keep what the fresh check found, so the next state read shows the
@@ -2829,6 +3059,7 @@ export function requestApply(
         digest,
         engineDigest: check.engineDigest as string,
         ...(importRevisions ? { importRevisions } : {}),
+        ...(cloudImport ? { cloudImport } : {}),
         ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
       };
       const n = active.length;
@@ -2936,7 +3167,9 @@ export function applyApproved(
         batch.draftId,
         active,
       );
+      const cloudImport = await currentCloudImport(owner, batch, active);
       if (
+        JSON.stringify(cloudImport) !== JSON.stringify(action.cloudImport) ||
         digest !== action.digest ||
         check.engineDigest !== action.engineDigest ||
         JSON.stringify(revisions) !== JSON.stringify(action.importRevisions)
@@ -2948,6 +3181,7 @@ export function applyApproved(
         {
           draftId: action.draftId,
           digest: check.engineDigest as string,
+          cloudImport,
           importPublication: await importPublication(
             action,
             owner,

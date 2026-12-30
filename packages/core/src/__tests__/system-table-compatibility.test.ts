@@ -2,6 +2,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { getDatabase } from '@happyvertical/sql';
 import { describe, expect, it, vi } from 'vitest';
 import { SmrtObject } from '../object';
+import { ensureSystemTables } from '../system/bootstrap';
 import {
   assertPostgresSystemTimestampsCurrent,
   ensureDeferredSystemTableCompatibility,
@@ -10,6 +11,7 @@ import {
   ensureJobsSystemTableCompatibility,
   migratePostgresSystemTimestamps,
   planPostgresSystemTimestampMigrations,
+  tableExists,
 } from '../system/compatibility';
 import {
   getSystemTableDDL,
@@ -22,6 +24,55 @@ class LegacySystemTableProbe extends SmrtObject {
 }
 
 describe('system table compatibility', () => {
+  it('bootstraps fresh SQLite in a transaction that aborts on any statement failure', async () => {
+    const db = await getDatabase({ type: 'sqlite', url: ':memory:' });
+    try {
+      if (!db.transaction) throw new Error('SQLite transactions are required');
+      await db.transaction(async (tx) => {
+        // As on Android, catching a statement failure cannot restore a
+        // transaction that the database adapter has marked for rollback.
+        let failure: { cause: unknown } | undefined;
+        const query: DatabaseInterface['query'] = async (sql, ...params) => {
+          if (failure) throw new Error('Transaction failed', failure);
+          try {
+            return await tx.query(sql, ...params);
+          } catch (cause) {
+            failure = { cause };
+            throw cause;
+          }
+        };
+        const scoped = { ...tx, query };
+        await ensureSystemTables(scoped, 'sqlite');
+        await expect(
+          ensureDeferredSystemTableCompatibility(scoped, 'sqlite'),
+        ).resolves.toEqual({ settled: false });
+        await ensureSystemTables(scoped, 'sqlite');
+        expect(failure).toBeUndefined();
+      });
+      expect(
+        await db.get('_smrt_migrations', { version: SMRT_SCHEMA_VERSION }),
+      ).toMatchObject({ version: SMRT_SCHEMA_VERSION });
+    } finally {
+      await db.close?.();
+    }
+  });
+
+  it('checks SQLite catalogs for query-only executors', async () => {
+    const db = await getDatabase({ type: 'sqlite', url: ':memory:' });
+    try {
+      await db.query('CREATE TABLE "legacy table" (id TEXT PRIMARY KEY)');
+      const executor = { query: db.query, url: db.url } as DatabaseInterface;
+      await expect(
+        tableExists(executor, 'legacy table', 'sqlite'),
+      ).resolves.toBe(true);
+      await expect(tableExists(executor, 'absent', 'sqlite')).resolves.toBe(
+        false,
+      );
+    } finally {
+      await db.close?.();
+    }
+  });
+
   it('materializes JSON-adapter system integers as DuckDB BIGINT', () => {
     expect(
       getSystemTableDDLForEngine(

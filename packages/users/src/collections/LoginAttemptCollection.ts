@@ -8,7 +8,6 @@
  * @packageDocumentation
  */
 
-import { randomUUID } from 'node:crypto';
 import { SmrtCollection } from '@happyvertical/smrt-core';
 import {
   type LoginAttemptScope,
@@ -94,7 +93,7 @@ export class UsersLoginAttemptCollection extends SmrtCollection<UsersLoginAttemp
     // limiter_key is the UPSERT arbiter. A derived slug would create a second
     // unique conflict during concurrent first inserts that PostgreSQL cannot
     // arbitrate, so the slug is random and never queried.
-    const id = randomUUID();
+    const id = crypto.randomUUID();
     const table = this.tableName;
     const reserved = await this.db.query(
       `INSERT INTO ${table} (

@@ -1466,9 +1466,19 @@ is shared only by the same database handle. Distinct handles at the same URL
 retain database-level coordination: a caller-owned transaction may finish its
 initialization statements before its tables become visible to another handle.
 All same-handle waiters observe failure; the pending entry is removed so a fresh
-instance can retry. Existing completed-success cache identities are unchanged.
-Provision system tables on a base connection before caller-owned transactions;
+instance can retry. An embedded transaction can reuse a committed bootstrap
+cached by file URL without issuing a catalog read. Its own bootstrap success
+is cached only on the transaction handle so a rollback leaves other handles
+free to retry.
+Provision PostgreSQL system tables on a base connection before caller-owned transactions;
 constructor initialization still preserves PostgreSQL's transaction lock lifetime.
+
+A standalone SQLite installer can call the browser-safe
+`ensureSystemTables(executor, 'sqlite')` exported by `@happyvertical/smrt-core`
+from an explicit bundled migration. Pass the migration's transaction executor
+so the system version stamp commits with the application schema. Compatibility
+uses catalog presence checks on a fresh database because querying an absent
+relation can abort that transaction.
 
 `bootstrapSystemTables()` owns nine hand-written tables; ~25 more `_smrt_*`
 tables belong to `@smrt()` models and are created by `db:migrate` (feature

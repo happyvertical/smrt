@@ -285,6 +285,7 @@ export {
   type PasswordRecoveryProofContext,
   type PasswordSignInInput,
   type PasswordSignInResult,
+  type PasswordSignInTenantResolver,
   type PasswordStepUpInput,
   type PasswordStepUpResult,
   type ReplaceForgottenPasswordInput,

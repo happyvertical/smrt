@@ -6,6 +6,30 @@ export {
   isValidAppId,
   type SmrtBundledAppPluginConfig,
 } from './config.js';
+export { createConnectedAppRuntime } from './connections.js';
+export {
+  CLOUD_CONNECTION_ID,
+  type ConnectedActorScope,
+  ConnectedAppError,
+  type ConnectedAppErrorCode,
+  type ConnectedAppOptions,
+  type ConnectedAppRuntime,
+  type ConnectedAppSnapshot,
+  type ConnectedAppStatus,
+  type ConnectedDesktopTransport,
+  type ConnectedOperation,
+  type ConnectedRequestOptions,
+  type DesktopConnectionPairing,
+  MOBILE_CONNECTION_PATH,
+  type MobileConnectionDocument,
+  type PendingConnectedOperation,
+  type SavedAppConnection,
+} from './connections-contract.js';
+export {
+  createAndroidDesktopTransport,
+  MAX_ANDROID_DESKTOP_BODY_BYTES,
+  type SmrtDesktopPlugin,
+} from './desktop.js';
 export {
   assertNotDataUri,
   assertValidDeviceFileRef,
@@ -34,6 +58,28 @@ export {
   sanitizeFileName,
   sanitizeRelativePath,
 } from './device.js';
+export {
+  createLocalPrivateAssetDriver,
+  type LocalMigration,
+  type LocalPortability,
+  type LocalPortableScope,
+  type LocalPortableValue,
+  type LocalPrivateAssets,
+  type LocalProfile,
+  type LocalProfileContext,
+  LocalProfileError,
+  type LocalProfileErrorCode,
+  type LocalProfileIdentity,
+  type LocalProfileOptions,
+  openLocalProfile,
+} from './local.js';
+export {
+  assertValidSqliteProfileId,
+  type CapacitorSqliteDatabase,
+  type OpenCapacitorSqliteOptions,
+  openCapacitorSqlite,
+  type SmrtSqlitePlugin,
+} from './sqlite.js';
 export {
   assertValidStorageKey,
   assertValidStorageValue,
