@@ -270,11 +270,19 @@ function locationSchema(location: unknown): Record<string, unknown> {
  * and the schema is made portable (see {@link portableResponseSchema}) so a
  * grammar backend that lacks a keyword does not reject the request (#4260).
  */
-export function proposalResponseSchema(input: GenerativeProposalInput) {
-  return portableResponseSchema(closedResponseSchema(input));
+export function proposalResponseSchema(
+  input: GenerativeProposalInput,
+  requireCompleteArguments = false,
+) {
+  return portableResponseSchema(
+    closedResponseSchema(input, requireCompleteArguments),
+  );
 }
 
-function closedResponseSchema(input: GenerativeProposalInput) {
+function closedResponseSchema(
+  input: GenerativeProposalInput,
+  requireCompleteArguments: boolean,
+) {
   const alternativeKeys = [
     ...new Set(
       input.offered.flatMap(({ handler, candidates }) => [
@@ -334,9 +342,9 @@ function closedResponseSchema(input: GenerativeProposalInput) {
     const args = structuredClone(handler.argsSchema) as Record<string, unknown>;
     if (!args.properties) args.properties = {};
     const properties = args.properties as Record<string, unknown>;
-    // Missing required fields are intentionally represented by missingFields.
-    // Keep each offered handler's other closed-schema constraints intact.
-    delete args.required;
+    // By default missingFields can represent an incomplete proposal. In
+    // complete mode the model can still abstain with an empty suggestions list.
+    if (!requireCompleteArguments) delete args.required;
     for (const [field, reference] of Object.entries(handler.references)) {
       if (reference.kind !== 'candidate') continue;
       const ids = [
@@ -447,9 +455,15 @@ function closedResponseSchema(input: GenerativeProposalInput) {
 export function createSDKProposalGenerator(
   client: Pick<AIInterface, 'chat'>,
   configuredIdentity: ProviderIdentity,
-  limits: { maxTokens: number; timeoutMs: number },
+  limits: {
+    maxTokens: number;
+    timeoutMs: number;
+    /** Preserve handler-required fields in the generation grammar. Validation remains authoritative. */
+    requireCompleteArguments?: boolean;
+  },
 ): ProposalGenerator {
   const identity = Object.freeze(providerIdentity(configuredIdentity));
+  const requireCompleteArguments = limits.requireCompleteArguments === true;
   if (
     ![limits.maxTokens, limits.timeoutMs].every(
       (value) => Number.isSafeInteger(value) && value > 0,
@@ -459,7 +473,10 @@ export function createSDKProposalGenerator(
   return {
     identity,
     async generate(input, options) {
-      const responseSchema = proposalResponseSchema(input);
+      const responseSchema = proposalResponseSchema(
+        input,
+        requireCompleteArguments,
+      );
       const response = await client.chat(
         [
           { role: 'system', content: input.instructions },

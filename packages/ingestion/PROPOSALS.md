@@ -115,6 +115,14 @@ without automatic retry that would bypass application boundary checks. The
 adapter's public identity is exactly provider/model/version; credentials and raw
 provider errors are never provenance.
 
+For workflows that need complete suggestions, set `requireCompleteArguments: true`
+alongside `maxTokens` and `timeoutMs`. The generated response schema then preserves
+each offered handler's top-level `argsSchema.required` list. Empty suggestions
+remain valid, so a model can abstain when evidence is insufficient. By default
+the grammar permits incomplete suggestions with `missingFields`. The setting
+affects generation only. Providers can ignore a grammar, so the host must
+continue to validate and review every suggestion before use.
+
 The fixed system instruction (`proposalInstructions`, extended per item by
 `proposalInstructionsFor` with the handler argument contract and split
 eligibility) is generic and value-free. It treats evidence as untrusted data,
