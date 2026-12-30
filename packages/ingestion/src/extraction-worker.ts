@@ -94,11 +94,30 @@ process.once(
         configuration.vision &&
         needsImages &&
         configuration.imageMode === 'vision'
-      )
-        providers.vision = {
-          identity: configuration.vision.identity,
-          client: await getAI(configuration.vision.options),
-        };
+      ) {
+        const { identity, options } = configuration.vision;
+        if (options)
+          providers.vision = { identity, client: await getAI(options) };
+        else
+          providers.hostVision = {
+            identity,
+            send: (format, data) =>
+              new Promise((resolve, reject) => {
+                process.once(
+                  'message',
+                  (reply: { kind: string; content: string }) => {
+                    if (
+                      reply.kind !== 'observation' ||
+                      typeof reply.content !== 'string'
+                    )
+                      return reject(new Error('Invalid host response'));
+                    resolve({ content: reply.content, finishReason: 'stop' });
+                  },
+                );
+                process.send?.({ kind: 'vision', format, data });
+              }),
+          };
+      }
       const result = await extractWithProviders(
         { ...request, beforeProviderCall },
         providers,
