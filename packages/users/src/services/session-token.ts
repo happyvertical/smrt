@@ -8,7 +8,8 @@
  * to guess, and lookups need a deterministic value.
  */
 
-import { createHash, randomBytes } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 
 const TOKEN_BYTES = 32;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
@@ -17,7 +18,11 @@ const UUID_PATTERN =
 
 /** A new bearer: 43 base64url characters. */
 export function generateSessionToken(): string {
-  return randomBytes(TOKEN_BYTES).toString('base64url');
+  const bytes = crypto.getRandomValues(new Uint8Array(TOKEN_BYTES));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
 }
 
 /**
@@ -35,5 +40,5 @@ export function isSessionRowId(value: unknown): value is string {
 
 /** The stored lookup key of a bearer. */
 export function hashSessionToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
+  return bytesToHex(sha256(new TextEncoder().encode(token)));
 }

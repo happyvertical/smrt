@@ -22,6 +22,7 @@ import {
 import type { LearnerAuthorizer, LearnerRequest } from '../learner-service.js';
 import {
   type SubmissionAssetClaim,
+  type SubmissionPage,
   SubmissionService,
   type SubmissionServiceOptions,
   SubmissionStorageCleanupError,
@@ -78,7 +79,7 @@ async function environment(
     enrollmentId: f.enrollment.id,
     lessonId: String(f.lesson.id),
     requestKey: 'capture-one',
-    pages: [page],
+    pages: [page] as SubmissionPage[],
   };
   return {
     service,
@@ -102,6 +103,7 @@ export async function assertCapture(f: Fixture) {
     const submitted = await f.as(f.own, () =>
       e.service.captureSubmission({
         ...e.request,
+        pages: [{ ...page, data: new Uint8Array(page.data) }],
         score: 1,
         status: 'complete',
         graderKind: 'guardian',
@@ -249,7 +251,7 @@ export async function assertCapture(f: Fixture) {
 }
 
 function captureDigest(input: {
-  pages: readonly { name: string; mimeType: string; data: Buffer }[];
+  pages: readonly { name: string; mimeType: string; data: Uint8Array }[];
   notes?: string;
   intake: unknown;
 }): string {

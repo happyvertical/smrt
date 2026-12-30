@@ -18,6 +18,11 @@ WebView cookie shells).
   (photo-to-file, video-by-path, location permissions, file picker, SAF
   folder/USB import, durable readback, share) with browser fallback and Android
   native plugin.
+- `src/connections.ts` and `src/desktop.ts` manage a selected remote server
+  and the paired Android transport. Keep device and account credentials separate.
+- `src/local.ts` and `src/sqlite.ts` own the on-device profile, recovery
+  and Android database. Use the current transaction for every app write and
+  attachment. A change of destination never authorizes a data transfer.
 - `src/release.ts` (`./release`) and `scripts/sign-apk.sh`: signed APK
   helpers (v2+v3 signing from env/file secrets without printing them, streaming
   SHA-256, and version manifest JSON matching `smrt-capacitor-session`).

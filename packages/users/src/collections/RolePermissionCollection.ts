@@ -26,6 +26,8 @@ export type RolePermissionPatternMatrix = Partial<
 >;
 
 export interface SeedRolePermissionsOptions {
+  /** Opt into canonical bulk creates; lifecycle/audit hooks retain core fallback. */
+  bulkCreates?: boolean;
   catalog?: PermissionCatalog;
   /**
    * Remove existing role mappings not selected by the role's current patterns.
@@ -319,7 +321,9 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
     const syncResult =
       options.syncCatalog === false
         ? undefined
-        : await catalogService.syncPermissionCatalog();
+        : await catalogService.syncPermissionCatalog({
+            bulkCreates: options.bulkCreates,
+          });
     const catalog =
       options.catalog ?? syncResult?.catalog ?? catalogService.getCatalog();
     // Seeding reads must be complete: a caller's list bounds would drop
@@ -451,9 +455,28 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
           ...this.options,
           db: database,
         });
-        for (const { permissionId, revoke, roleId } of batch) {
+        for (let index = 0; index < batch.length; index++) {
+          const { permissionId, revoke, roleId } = batch[index];
           if (revoke) {
             await batchGrants.removePermission(roleId, permissionId);
+          } else if (options.bulkCreates) {
+            const additions = [{ roleId, permissionId }];
+            const pairs = new Set([JSON.stringify([roleId, permissionId])]);
+            while (index + 1 < batch.length && !batch[index + 1].revoke) {
+              const candidate = batch[index + 1];
+              const key = JSON.stringify([
+                candidate.roleId,
+                candidate.permissionId,
+              ]);
+              if (pairs.has(key)) break;
+              pairs.add(key);
+              const next = batch[++index];
+              additions.push({
+                roleId: next.roleId,
+                permissionId: next.permissionId,
+              });
+            }
+            await batchGrants.createMany(additions);
           } else {
             await batchGrants.grantPermission(roleId, permissionId);
           }

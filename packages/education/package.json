@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-education",
-  "version": "0.81.0",
+  "version": "0.81.3",
   "smrtJsdoc": "strict",
   "description": "Tenant-aware learning catalog models and authorized catalog access for smrt",
   "type": "module",
@@ -40,6 +40,10 @@
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",
       "default": "./dist/i18n/catalogs.js"
+    },
+    "./services": {
+      "types": "./dist/services.d.ts",
+      "import": "./dist/services.js"
     }
   },
   "scripts": {
@@ -64,7 +68,8 @@
     "@happyvertical/files": "catalog:",
     "@happyvertical/sql": "catalog:",
     "pdf-lib": "1.17.1",
-    "@happyvertical/smrt-ingestion": "workspace:*"
+    "@happyvertical/smrt-ingestion": "workspace:*",
+    "@noble/hashes": "2.4.0"
   },
   "devDependencies": {
     "@happyvertical/smrt-vitest": "workspace:*",

@@ -213,6 +213,7 @@ export class RoleCollection extends SmrtCollection<Role> {
         this.options,
       );
       await rolePermissions.seedRolePermissions(options.permissionMatrix, {
+        bulkCreates: options.bulkCreates,
         prune: options.prune,
         syncCatalog: options.syncCatalog,
         tenantId: options.tenantId,

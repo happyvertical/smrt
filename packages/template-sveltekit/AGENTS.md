@@ -1,6 +1,7 @@
 # template-sveltekit
 
-`smrt gnode create --template=sveltekit` scaffold; an alternative to `smrt-start`.
+Starter SvelteKit 3 template (`smrt app:create --template=sveltekit` /
+`smrt cookbook apply` / `smrt init`; `smrt gnode create` is deprecated).
 
 ## Exports
 
@@ -20,8 +21,8 @@
   annotations run `node scripts/compose-contract-fixture.mjs --write` and
   commit the fixture; `compose-contract.test.mjs` fails on drift.
 
-- Node `>=26.0.0`; pnpm `11.25.0` via `packageManager` and `engines`. Node 25+
-  images ship no Corepack; the Dockerfile installs a pinned copy.
+- Node `>=26.0.0`; pnpm `>=11.13.1` (`pnpm@11.25.0` via `packageManager` and
+  `engines`). Node 25+ images ship no Corepack; Dockerfile installs a pinned copy.
 - `runtime.profile` is the canonical infrastructure selector. Generated apps
   expose deterministic `app:*` operations and keep runtime state out of source.
 - Every lifecycle script is a `smrt app <operation>` one-liner
@@ -58,29 +59,26 @@
   process instance, and secret-safe runtime configuration identity; a
   different or stale server is never accepted as this app. Deployed health
   responses expose only generic status and profile.
-- Directly used `@happyvertical/smrt-*` packages share one current release range.
-- `@happyvertical/smrt-cli` is a direct dev dependency because every lifecycle
-  script runs its binary; the runtime image keeps dev dependencies for workers
-  and operator commands. `@happyvertical/smrt-web` is included because the root
-  Provider wires the generated read-only WebMCP definitions for every page.
-- The generated MCP server resolves its imports from the scaffolded app, not
-  the CLI, so every specifier `generate-mcp` emits must be declared here:
-  `@modelcontextprotocol/server` (and `/stdio`), `@happyvertical/smrt-core` and
-  `@happyvertical/smrt-config` always, plus `@happyvertical/smrt-jobs` and
-  `@happyvertical/smrt-tenancy` for the default worker and tenant surfaces.
-  pnpm's strict layout does not expose the CLI's or core's transitive
-  dependencies to the app root (#2297).
-- `vite.config.ts` is `[sveltekit(), smrt()]`. The preset consumes exactly the
-  packages in `smrt.config.ts` `consumer.packages` (profiles, tenancy, users, reports),
-  scans `src/lib/objects`, and generates Vite virtual definitions, SvelteKit
-  routes, runtime registration, and knowledge artifacts. The base template
-  explicitly hosts `@happyvertical/smrt-reports:RuntimeReport` over REST.
-  The Cookbook overlay uses the app's `hostedModels` or the opted-in recipe
-  superset (core `build-knowledge.md`, "Package models over REST", #3749).
-- `pnpm db:migrate` builds first to refresh generated artifacts, then the
-  migration wrapper holds the shared operation/writer exclusion for the full
-  manifest-driven migration command. Do not restore deprecated `smrt db:setup`
-  documentation or split the safety check from the migration process.
+- Direct `@happyvertical/smrt-*` dependencies share one lockstep release range.
+- `@happyvertical/smrt-cli` is a direct devDependency (lifecycle scripts run its
+  binary; runtime images retain devDependencies for workers and operator CLIs).
+  `@happyvertical/smrt-web` wires generated read-only WebMCP definitions.
+- The generated MCP server resolves imports from the scaffolded app, not the
+  CLI, so every specifier `generate-mcp` emits must be declared here:
+  `@modelcontextprotocol/server` (`^2.3.1`, synced with `init.ts` `MCP_SERVER_VERSION`;
+  includes `/stdio`), `@happyvertical/smrt-core` and `@happyvertical/smrt-config`
+  always, plus `@happyvertical/smrt-jobs` and `@happyvertical/smrt-tenancy`.
+  pnpm's strict layout hides CLI/core transitive deps from the app root (#2297).
+- `vite.config.ts` is `[sveltekit(), smrt()]`. `smrt.config.ts` (`runtime.profile`,
+  `consumer.packages`: profiles, tenancy, users, reports) plus authored TS
+  (`src/lib/objects`) is the ongoing code-first definition; `*.cookbook.json` is
+  an initial scaffold blueprint (`smrt cookbook apply`), and live mutable runtime
+  hosting (`createCookbookHost` / `cookbookHostVite`, `agents/cookbook-host.md`) is
+  opt-in. Base template hosts `@happyvertical/smrt-reports:RuntimeReport` over
+  REST; the Cookbook overlay uses `hostedModels` or opted-in recipe superset (#3749).
+- `pnpm db:migrate` builds first to refresh generated artifacts, then holds the
+  shared operation/writer lock across the manifest-driven migration. Never
+  restore deprecated `smrt db:setup` docs or split the check from migration.
 
 ## Cookbook graduation
 

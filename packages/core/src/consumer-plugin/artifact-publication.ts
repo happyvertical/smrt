@@ -13,6 +13,8 @@ export interface ArtifactFilesystem {
   unlinkSync: typeof fs.unlinkSync;
   writeFileSync: typeof fs.writeFileSync;
   chmodSync: typeof fs.chmodSync;
+  linkSync?: typeof fs.linkSync;
+  readFileSync?: typeof fs.readFileSync;
 }
 
 interface StagedArtifact {
@@ -21,30 +23,64 @@ interface StagedArtifact {
   backupPath?: string;
 }
 
+/** The file's current text, or undefined when it cannot be read. */
+function readCurrent(
+  path: string,
+  filesystem: ArtifactFilesystem,
+): string | undefined {
+  try {
+    return (filesystem.readFileSync ?? fs.readFileSync)(
+      path,
+      'utf-8',
+    ) as string;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keep the current file under a second name without unpublishing `path`. */
+function backupArtifact(
+  path: string,
+  backupPath: string,
+  filesystem: ArtifactFilesystem,
+): void {
+  try {
+    (filesystem.linkSync ?? fs.linkSync)(path, backupPath);
+  } catch {
+    // No hard links on this volume.
+    fs.copyFileSync(path, backupPath);
+  }
+}
+
 /**
  * Stage and publish a related artifact set with synchronous-failure recovery.
  *
- * Every existing target is first renamed to an adjacent backup, preserving its
- * mode, before a staged replacement is renamed into place. If a later rename
+ * A target that already holds its content is left untouched. Every other
+ * existing target is first hard-linked to an adjacent backup, so its path stays
+ * readable until a staged replacement is renamed over it. If a later rename
  * fails, rollback restores backups using rename only; it never truncates an
  * old target by rewriting it. A rollback failure retains its backup for manual
  * recovery and is included with the original publication failure.
  *
  * There is no portable multi-file filesystem transaction: a process crash or a
- * concurrent reader between individual renames can still observe a mixed set.
+ * concurrent reader between individual renames can still observe a mixed set,
+ * but never a missing file.
  */
 export function publishArtifactFiles(
   files: ArtifactFile[],
   filesystem: ArtifactFilesystem = fs,
 ): void {
   const unique = `${process.pid}-${Date.now()}`;
+  const changed = files.filter(
+    (file) => readCurrent(file.path, filesystem) !== file.content,
+  );
   const staged: StagedArtifact[] = [];
   const backed: StagedArtifact[] = [];
   const published: StagedArtifact[] = [];
   let retainBackups = false;
 
   try {
-    for (const [index, file] of files.entries()) {
+    for (const [index, file] of changed.entries()) {
       const exists = filesystem.existsSync(file.path);
       const stats = exists ? filesystem.statSync(file.path) : undefined;
       if (stats && !stats.isFile()) {
@@ -66,7 +102,7 @@ export function publishArtifactFiles(
     }
     for (const file of staged) {
       if (!file.backupPath) continue;
-      filesystem.renameSync(file.path, file.backupPath);
+      backupArtifact(file.path, file.backupPath, filesystem);
       backed.push(file);
     }
     for (const file of staged) {
@@ -143,5 +179,46 @@ export function publishAtomicArtifact(
     filesystem.renameSync(stagedPath, file.path);
   } finally {
     if (filesystem.existsSync(stagedPath)) filesystem.unlinkSync(stagedPath);
+  }
+}
+
+/**
+ * Publish one generated file that other processes may be reading or generating
+ * at the same time: identical content is not rewritten, anything else replaces
+ * the file atomically. A symbolic link is followed, not replaced. Returns
+ * whether the file changed.
+ */
+export function publishArtifactIfChanged(
+  path: string,
+  content: string,
+): boolean {
+  let target = path;
+  try {
+    target = fs.realpathSync(path);
+  } catch {
+    // Absent: create it at `path`.
+  }
+  if (readCurrent(target, fs) === content) return false;
+  publishAtomicArtifact({ path: target, content });
+  return true;
+}
+
+/**
+ * Create a file that must not exist yet, with its whole content visible from
+ * the start. Throws `EEXIST` like the `wx` flag, which is also the fallback on
+ * a volume without hard links.
+ */
+export function createArtifactExclusive(path: string, content: string): void {
+  const stagedPath = `${path}.smrt-${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(stagedPath, content, 'utf-8');
+    try {
+      fs.linkSync(stagedPath, path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw error;
+      fs.writeFileSync(path, content, { encoding: 'utf-8', flag: 'wx' });
+    }
+  } finally {
+    fs.rmSync(stagedPath, { force: true });
   }
 }

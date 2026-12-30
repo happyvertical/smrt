@@ -25,6 +25,12 @@ import {
 } from '../guest-request';
 import type { SmartObjectManifest } from '../scanner/types';
 
+// Writes are asserted by destination path.
+vi.mock(
+  '../consumer-plugin/artifact-publication.js',
+  () => import('./__tests__/in-place-artifact-publication.js'),
+);
+
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
   // Route ownership inspects planned paths with lstat; nothing exists here.

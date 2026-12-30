@@ -1,6 +1,6 @@
 # @happyvertical/smrt-tenancy
 
-Multi-tenancy via AsyncLocalStorage context propagation with automatic query filtering and tenant ID population.
+Multi-tenancy with automatic query filtering and tenant ID population.
 
 ## Context Propagation
 
@@ -19,6 +19,12 @@ await withSystemContext(async () => { /* bypasses all tenant checks */ });
 **Critical distinction**: `withSystemContext()` sets a SYSTEM_CONTEXT_MARKER sentinel — different from "no context" (undefined). Interceptor can distinguish intentional bypass from missing context.
 
 **Duplication-safe storage**: the underlying `AsyncLocalStorage` is a `Symbol.for`-keyed singleton on `globalThis`, so context survives Vite/vitest/SvelteKit pipelines that evaluate the module more than once — context entered through one module instance is visible to guards in another (#2077).
+
+On browsers, `runInLocalTenant()` pins one trusted dataset, tenant and user per
+realm and refuses overlapping operations. Browser request runners, system
+context and super-admin bypass throw. Browser hierarchy read scopes may
+narrow an active local operation to select models in its own tenant. See
+[local tenant context](agents/local-tenant-context.md) for ownership and test design.
 
 ## Billing relationships (#3058)
 

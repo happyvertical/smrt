@@ -45,6 +45,66 @@ beforeAll(() => enableTenancy());
 afterAll(() => disableTenancy());
 
 describe('CatalogService', () => {
+  it('uses only the explicitly selected local scope and fails closed if unavailable', async () => {
+    let localCalls = 0;
+    const tenantAdapter = {
+      withTenantCatalogReadScope: async () => {
+        throw new Error('hierarchy must not be used');
+      },
+      withTenantLocalReadScope: async (
+        request: Parameters<TenantCollection['withTenantLocalReadScope']>[0],
+        callback: () => Promise<unknown>,
+      ) => {
+        localCalls++;
+        expect(
+          await request.authorize({
+            mode: 'local',
+            actorTenantId: 'family',
+            actorUserId: 'guardian',
+            rootTenantId: 'family',
+          }),
+        ).toBe(true);
+        expect(
+          await request.authorize({
+            mode: 'local',
+            actorTenantId: 'other-family',
+            actorUserId: 'guardian',
+            rootTenantId: 'other-family',
+          }),
+        ).toBe(false);
+        expect(
+          await request.authorize({
+            mode: 'catalog',
+            actorTenantId: 'family',
+            actorUserId: 'guardian',
+            rootTenantId: 'family',
+          }),
+        ).toBe(false);
+        return callback();
+      },
+    };
+    const make = (adapter: unknown) =>
+      new CatalogService(
+        courses as never,
+        sections as never,
+        lessons as never,
+        assets as never,
+        adapter as never,
+        () => true,
+        { scope: 'local' },
+      );
+    await make(tenantAdapter).findVisible({
+      tenantId: 'family',
+      actorUserId: 'guardian',
+    });
+    expect(localCalls).toBe(1);
+    await expect(
+      make({
+        withTenantCatalogReadScope: tenantAdapter.withTenantCatalogReadScope,
+      }).findVisible({ tenantId: 'family', actorUserId: 'guardian' }),
+    ).rejects.toBeInstanceOf(CatalogAuthorizationError);
+  });
+
   it('supplies the shared public collection executor to every authorization callback', async () => {
     const calls: Parameters<
       import('../catalog-service.js').CatalogAuthorizer

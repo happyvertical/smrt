@@ -5,6 +5,7 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { publishArtifactIfChanged } from '../consumer-plugin/artifact-publication.js';
 import {
   createObjectDeclarationIndex,
   type ObjectDeclarationIndex,
@@ -124,7 +125,10 @@ ${propertyLines.join('\n')}
 ${interfaces.join('\n\n')}
 `;
 
-  fs.writeFileSync(path.join(outDir, 'smrt-objects.d.ts'), objectTypesContent);
+  publishArtifactIfChanged(
+    path.join(outDir, 'smrt-objects.d.ts'),
+    objectTypesContent,
+  );
 }
 
 /**
@@ -479,15 +483,24 @@ ${webCollectionEntries}
 }`;
 
   // Write all virtual module declarations
-  fs.writeFileSync(
+  publishArtifactIfChanged(
     path.join(outDir, 'smrt-manifest.d.ts'),
     manifestDeclaration,
   );
-  fs.writeFileSync(path.join(outDir, 'smrt-client.d.ts'), clientDeclaration);
-  fs.writeFileSync(path.join(outDir, 'smrt-routes.d.ts'), routesDeclaration);
-  fs.writeFileSync(path.join(outDir, 'smrt-mcp.d.ts'), mcpDeclaration);
-  fs.writeFileSync(path.join(outDir, 'smrt-types.d.ts'), typesDeclaration);
-  fs.writeFileSync(path.join(outDir, 'smrt-web.d.ts'), webDeclaration);
+  publishArtifactIfChanged(
+    path.join(outDir, 'smrt-client.d.ts'),
+    clientDeclaration,
+  );
+  publishArtifactIfChanged(
+    path.join(outDir, 'smrt-routes.d.ts'),
+    routesDeclaration,
+  );
+  publishArtifactIfChanged(path.join(outDir, 'smrt-mcp.d.ts'), mcpDeclaration);
+  publishArtifactIfChanged(
+    path.join(outDir, 'smrt-types.d.ts'),
+    typesDeclaration,
+  );
+  publishArtifactIfChanged(path.join(outDir, 'smrt-web.d.ts'), webDeclaration);
 }
 
 /**

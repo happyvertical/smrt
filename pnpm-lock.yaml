@@ -1763,6 +1763,9 @@ importers:
       '@happyvertical/sql':
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -4074,6 +4077,24 @@ importers:
       '@capacitor/core':
         specifier: '>=8.0.0'
         version: 8.6.2
+      '@happyvertical/smrt-assets':
+        specifier: workspace:*
+        version: link:../assets
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
+      '@happyvertical/smrt-mobile-contract':
+        specifier: workspace:*
+        version: link:../smrt-mobile-contract
+      '@happyvertical/smrt-web':
+        specifier: workspace:*
+        version: link:../smrt-web
+      '@happyvertical/sql':
+        specifier: ^0.126.5
+        version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      openpgp:
+        specifier: 6.3.2
+        version: 6.3.2(@openpgp/web-stream-tools@0.3.1(@types/node@24.13.2)(typescript@6.0.3))
     devDependencies:
       '@types/node':
         specifier: 24.13.2
@@ -5297,6 +5318,9 @@ importers:
       '@happyvertical/sql':
         specifier: ^0.126.5
         version: 0.126.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@noble/hashes':
+        specifier: 2.4.0
+        version: 2.4.0
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
@@ -11088,6 +11112,15 @@ packages:
   openpgp@6.3.0:
     resolution: {integrity: sha512-pLzCU8IgyKXPSO11eeharQkQ4GzOKNWhXq79pQarIRZEMt1/ssyr+MIuWBv1mNoenJLg04gvPx+fi4gcKZ4bag==}
     engines: {node: '>= 18.0.0'}
+
+  openpgp@6.3.2:
+    resolution: {integrity: sha512-wcZTzHz41LV8Y48zH/JlD1JT8YdNmpWOuMAjQ/podvvCwsjBEU37K3znJh4UQcj3hksE5z9TzvhbUbwzsGvlLQ==}
+    engines: {node: '>= 18.0.0', typescript: '>= 5.0.0'}
+    peerDependencies:
+      '@openpgp/web-stream-tools': ~0.3.0
+    peerDependenciesMeta:
+      '@openpgp/web-stream-tools':
+        optional: true
 
   opts@2.0.2:
     resolution: {integrity: sha512-k41FwbcLnlgnFh69f4qdUfvDQ+5vaSDnVPFI/y5XuhKRq97EnVVneO9F1ESVCdiVu4fCS2L8usX3mU331hB7pg==}
@@ -18379,6 +18412,10 @@ snapshots:
   opencollective-postinstall@2.0.3: {}
 
   openpgp@6.3.0: {}
+
+  openpgp@6.3.2(@openpgp/web-stream-tools@0.3.1(@types/node@24.13.2)(typescript@6.0.3)):
+    optionalDependencies:
+      '@openpgp/web-stream-tools': 0.3.1(@types/node@24.13.2)(typescript@6.0.3)
 
   opts@2.0.2: {}
 

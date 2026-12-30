@@ -101,3 +101,5 @@ disabled contains counts only, never correctness, scores or concept labels.
 Learner-safe tutor context and append-only tutor transcripts use
 [TutorContextService and TutorSessionService](agents/tutor-context.md). Learner
 audience never carries keys, rubrics, notes or storage URIs; no AI call here.
+
+Portable service entry and mobile qualification: [mobile services](agents/mobile-services.md).

@@ -75,6 +75,7 @@ interface Reply {
   status: number;
   json: any;
   text: string;
+  raw: string;
 }
 
 /** One HTTP/1.1 request over a connection pinned to the desktop's key. */
@@ -114,7 +115,12 @@ async function send(
   } catch {
     // Not JSON.
   }
-  return { status: Number(/^HTTP\/1\.1 (\d{3})/.exec(raw)?.[1]), json, text };
+  return {
+    status: Number(/^HTTP\/1\.1 (\d{3})/.exec(raw)?.[1]),
+    json,
+    text,
+    raw,
+  };
 }
 
 const redeem = (access: PhoneAccess, ticket: string, deviceName = 'Pixel') =>
@@ -135,6 +141,105 @@ async function pairPhone(
   expect(reply.status).toBe(200);
   return reply.json;
 }
+
+describe('bundled phones', () => {
+  it('keeps device authentication separate from app sessions and legacy routes across restart', async () => {
+    const bearerFor = vi.fn(() => 'owner-token');
+    const pairPath = '/api/mobile/connection';
+    const operation = '/api/mobile/operation';
+    const options = {
+      bearerFor,
+      bundledRoutes: [pairPath, operation],
+      pages: ['/legacy'],
+    };
+    const access = await open(options);
+    await access.start();
+    const legacy = await pairPhone(access);
+    const { ticket } = await access.createPairingTicket({ endpoints });
+    const paired = await send(access, 'POST', LAN_PAIRING_PATH, {
+      body: JSON.stringify({ ticket, mode: 'bundled' }),
+    });
+    expect(paired.status).toBe(200);
+    const device = {
+      'X-Smrt-Mobile-Device': `Bearer ${paired.json.accessToken}`,
+    };
+
+    expect(
+      (
+        await send(access, 'GET', operation, {
+          headers: bearer(legacy.accessToken),
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (
+        await send(access, 'GET', operation, {
+          headers: { 'X-Smrt-Mobile-Device': `Bearer ${legacy.accessToken}` },
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (await send(access, 'GET', '/legacy', { headers: device })).status,
+    ).toBe(404);
+    expect(
+      (
+        await send(access, 'GET', '/legacy', {
+          headers: bearer(paired.json.accessToken),
+        })
+      ).status,
+    ).toBe(401);
+    expect(
+      (await send(access, 'POST', '/api/mobile/other', { headers: device }))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await send(access, 'POST', '/api/mobile/%6fperation', {
+          headers: device,
+        })
+      ).status,
+    ).toBe(404);
+    expect(
+      (await send(access, 'POST', `${operation}/`, { headers: device })).status,
+    ).toBe(404);
+    expect(seen).toHaveLength(0);
+    expect(bearerFor).not.toHaveBeenCalled();
+
+    expect(
+      (
+        await send(access, 'GET', pairPath, {
+          headers: { ...device, Cookie: 'smrt=forged' },
+        })
+      ).status,
+    ).toBe(200);
+    expect(seen[0]?.headers).not.toHaveProperty('authorization');
+    expect(seen[0]?.headers).not.toHaveProperty('cookie');
+    expect(seen[0]?.headers).not.toHaveProperty('x-smrt-mobile-device');
+    expect(seen[0]?.device).toBeUndefined();
+
+    await access.stop();
+    const restarted = await open(options);
+    await restarted.start();
+    expect(
+      (
+        await send(restarted, 'POST', `${operation}?id=one`, {
+          headers: { ...device, ...bearer('app-session') },
+        })
+      ).status,
+    ).toBe(200);
+    expect(seen[1]?.headers.authorization).toBe('Bearer app-session');
+    expect(seen[1]?.url).toBe(`${operation}?id=one`);
+    expect(bearerFor).not.toHaveBeenCalled();
+
+    await restarted.revokeDevice(paired.json.device.id);
+    const revoked = await send(restarted, 'POST', operation, {
+      headers: device,
+    });
+    expect(revoked.status).toBe(401);
+    expect(revoked.raw).toContain('x-smrt-phone-pairing: none');
+    expect(seen).toHaveLength(2);
+  });
+});
 
 describe('phone access', () => {
   it('keeps who showed the code with the phone, also after a restart, and tells the phone nothing', async () => {

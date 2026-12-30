@@ -63,10 +63,7 @@ async function isSystemSchemaVersionApplied(
   typeHint?: string,
 ): Promise<boolean> {
   const engine = getDatabaseEngine(db, typeHint);
-  if (
-    engine === 'postgres' &&
-    !(await tableExists(db, '_smrt_migrations', typeHint))
-  ) {
+  if (!(await tableExists(db, '_smrt_migrations', typeHint))) {
     return false;
   }
   try {

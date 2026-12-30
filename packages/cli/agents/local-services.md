@@ -27,6 +27,12 @@ the state they show is typed in `@happyvertical/smrt-types` (`local-services.ts`
 - Serve the routes to the owner's own session only.
 - Give `bindPhoneAccess` the pages a phone may open (`pages`), and `place`, so
   that this computer is registered before a pairing ticket while the relay is on.
+- An adapter-node app with its own desktop entry can call
+  `publishPhoneAccessBinding(appId, binding)` in SvelteKit's server `init`.
+  After importing the built `handler.js`, the desktop entry passes that
+  handler to `serveBoundPhoneAccess(appId, handler)` in the same process.
+  Use the same stable app identifier in both calls. Bundled mobile hosts
+  supply `bundledRoutes` as exact API paths to `bindPhoneAccess`.
 - Call `presentPhoneSession` around the session step only and undo it before any
   route runs. Then refuse `isPhoneSessionCookie`. Refuse a restore approval when
   `isPhoneRequest`.

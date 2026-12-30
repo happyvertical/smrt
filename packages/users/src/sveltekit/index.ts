@@ -138,6 +138,7 @@ export {
   isAllowedMobileOrigin,
   type MobileAuthHandlers,
   type MobileCorsOptions,
+  type MobilePasswordSignInOptions,
   type MobileRequestEvent,
   type MobileRequestHandler,
   normalizeMobileAllowedOrigins,
@@ -223,6 +224,26 @@ export interface SessionHandlerOptions extends SmrtClassOptions {
   refuseCookieSessions?:
     | boolean
     | ((session: SessionCookieInspection) => boolean);
+}
+
+/** Apply the browser cookie policy before using a token to load a session. */
+export async function shouldRefuseSessionCookie(
+  service: Pick<SessionService, 'inspectSessionByToken'>,
+  token: string,
+  policy: SessionHandlerOptions['refuseCookieSessions'],
+): Promise<boolean> {
+  if (!policy) return false;
+  const inspection = await service.inspectSessionByToken(token);
+  if (!inspection) return false;
+  if (policy === true) return isBearerOnlySession(inspection);
+  try {
+    return policy(inspection) === true;
+  } catch (error) {
+    logger.error('refuseCookieSessions predicate threw; refusing cookie', {
+      error,
+    });
+    return true;
+  }
 }
 
 /**
@@ -479,33 +500,20 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
     try {
       const service = await getSessionService();
       let effectiveSessionToken = sessionToken;
-      if (effectiveSessionToken && options.refuseCookieSessions) {
-        const inspection = await service.inspectSessionByToken(
+      if (
+        effectiveSessionToken &&
+        options.refuseCookieSessions &&
+        (await shouldRefuseSessionCookie(
+          service,
           effectiveSessionToken,
-        );
-        if (inspection) {
-          let refused = false;
-          if (options.refuseCookieSessions === true) {
-            refused = isBearerOnlySession(inspection);
-          } else {
-            try {
-              refused = options.refuseCookieSessions(inspection) === true;
-            } catch (error) {
-              logger.error(
-                'refuseCookieSessions predicate threw; refusing cookie',
-                { error },
-              );
-              refused = true;
-            }
-          }
-          if (refused) {
-            if (!options.postgresRls) {
-              resolveStarted = true;
-              return resolve(event);
-            }
-            effectiveSessionToken = undefined;
-          }
+          options.refuseCookieSessions,
+        ))
+      ) {
+        if (!options.postgresRls) {
+          resolveStarted = true;
+          return resolve(event);
         }
+        effectiveSessionToken = undefined;
       }
       return await withSessionPermissionContext(
         {

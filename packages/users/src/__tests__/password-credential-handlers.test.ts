@@ -4,10 +4,11 @@
  * form and JSON bodies, and locals-based actor resolution for management.
  */
 
+import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
@@ -19,12 +20,18 @@ import {
 } from '../services/PasswordCredentialService.js';
 import { SessionService } from '../services/SessionService.js';
 import {
+  createMobileAuthHandlers,
+  createMobileCorsHandle,
   createPasswordCredentialHandlers,
+  createSessionHandler,
   type PasswordCredentialHandlers,
   type PasswordRequestEvent,
 } from '../sveltekit/index.js';
 
 const PASSWORD = 'correct horse battery';
+const MOBILE_PASSWORD_PATH = '/api/mobile/auth/password/sign-in';
+const passwordPolicy = { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } };
+const limiter = { maxAttempts: 3, windowSeconds: 60, audit: false as const };
 
 interface CookieJar {
   values: Map<string, string>;
@@ -168,8 +175,8 @@ describe('createPasswordCredentialHandlers', () => {
     handlers = createPasswordCredentialHandlers({
       ...options,
       tenantId: () => tenantId,
-      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
-      limiter: { maxAttempts: 3, windowSeconds: 60, audit: false },
+      password: passwordPolicy,
+      limiter,
     });
     const service = await handlers.service();
     const adminActor = {
@@ -193,6 +200,256 @@ describe('createPasswordCredentialHandlers', () => {
 
   afterEach(() => {
     if (existsSync(dbPath)) rmSync(dbPath, { force: true });
+  });
+
+  const mobileSignIn = (tenantPolicy = vi.fn((): string | null => tenantId)) =>
+    createMobileAuthHandlers({
+      ...options,
+      passwordSignIn: {
+        password: passwordPolicy,
+        limiter,
+        tenantId: tenantPolicy,
+      },
+    });
+
+  function mobileEvent(
+    body: unknown,
+    headers: Record<string, string> = {},
+    address = '203.0.113.7',
+  ) {
+    const url = new URL(MOBILE_PASSWORD_PATH, 'https://office.example');
+    return {
+      url,
+      getClientAddress: () => address,
+      request: new Request(url, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: {
+          origin: 'https://localhost',
+          'content-type': 'application/json',
+          ...headers,
+        },
+      }),
+    };
+  }
+
+  it('mounts opt-in mobile password sign-in and isolates the resulting bearer from browser cookies', async () => {
+    const resolveTenant = vi.fn(() => tenantId);
+    const mobile = mobileSignIn(resolveTenant);
+    const cors = createMobileCorsHandle({
+      publicPaths: [MOBILE_PASSWORD_PATH],
+    });
+    const browser = await sessionService.createSession(
+      admin.id as string,
+      tenantId,
+      { authMethod: 'password' },
+    );
+    const event = mobileEvent(
+      {
+        identifier: 'Pat@Example.com',
+        password: PASSWORD,
+        tenantId: 'attacker-selected-tenant',
+        userId: admin.id,
+        replaceSessionToken: browser.token,
+        redirectUri: 'https://attacker.example/',
+      },
+      {
+        cookie: `sid=${browser.token}`,
+        authorization: `Bearer ${browser.token}`,
+      },
+    );
+    const response = await cors({
+      event,
+      resolve: () => mobile.authPasswordSignIn(event),
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBe(
+      'https://localhost',
+    );
+    for (const absent of [
+      'set-cookie',
+      'location',
+      'access-control-allow-credentials',
+    ]) {
+      expect(response.headers.has(absent)).toBe(false);
+    }
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const body = await read(response);
+    expect(body).toEqual({
+      authenticated: true,
+      accessToken: expect.any(String),
+      tokenType: 'Bearer',
+      userId: person.id,
+      tenantId,
+      expiresAt: expect.any(String),
+      mustChange: false,
+    });
+    expect(resolveTenant).toHaveBeenCalledWith({ userId: person.id });
+    const token = body.accessToken as string;
+    expect(await sessionService.inspectSessionByToken(token)).toMatchObject({
+      authMethod: 'password',
+      data: { bearerOnly: true },
+    });
+    expect(await sessionService.findLiveSessionIdByToken(browser.token)).toBe(
+      browser.sessionId,
+    );
+
+    const { event: cookieEvent } = makeEvent({ cookies: { sid: token } });
+    const locals = {};
+    await createSessionHandler({ ...options, refuseCookieSessions: true })({
+      event: { ...cookieEvent, locals },
+      resolve: async () => new Response(),
+    });
+    expect(locals).toMatchObject({
+      user: null,
+      sessionId: null,
+    });
+
+    const cookieOnly = new Request(
+      'https://office.example/api/mobile/session',
+      {
+        headers: { cookie: `sid=${token}` },
+      },
+    );
+    expect((await mobile.session.GET({ request: cookieOnly })).status).toBe(
+      401,
+    );
+    const bearer = new Request(cookieOnly.url, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    const bootstrap = await mobile.session.GET({ request: bearer });
+    expect(bootstrap.status).toBe(200);
+    expect(await read(bootstrap)).toMatchObject({
+      user: { id: person.id },
+      activeTenant: { id: tenantId },
+    });
+    const logout = new Request(bearer, { method: 'DELETE' });
+    expect(
+      await read(await mobile.session.DELETE({ request: logout })),
+    ).toEqual({ ok: true, destroyed: true });
+    expect((await mobile.session.GET({ request: bearer })).status).toBe(401);
+  });
+
+  it('rejects unlisted origins and non-JSON bodies before invoking mobile credential checks', async () => {
+    const resolveTenant = vi.fn(() => tenantId);
+    const mobile = mobileSignIn(resolveTenant);
+    const body = { identifier: person.email, password: PASSWORD };
+    const disabled = createMobileAuthHandlers(options);
+    expect((await disabled.authPasswordSignIn(mobileEvent(body))).status).toBe(
+      404,
+    );
+    for (const origin of [
+      'null',
+      'https://attacker.example',
+      'https://localhost.attacker.example',
+      'https://office.example/invalid-origin',
+    ]) {
+      const response = await mobile.authPasswordSignIn(
+        mobileEvent(body, { origin }),
+      );
+      expect(response.status).toBe(403);
+      expect(response.headers.has('access-control-allow-origin')).toBe(false);
+    }
+    for (const contentType of [
+      'text/plain',
+      'application/x-www-form-urlencoded',
+    ]) {
+      expect(
+        (
+          await mobile.authPasswordSignIn(
+            mobileEvent(body, { 'content-type': contentType }),
+          )
+        ).status,
+      ).toBe(415);
+    }
+    expect((await mobile.authPasswordSignIn(mobileEvent([]))).status).toBe(400);
+    expect(resolveTenant).not.toHaveBeenCalled();
+  });
+
+  it('refuses unavailable tenants and shares the browser password limiter', async () => {
+    const resolveTenant = vi.fn(() => randomUUID());
+    const mobile = mobileSignIn(resolveTenant);
+    const attempt = (
+      identifier: string | null | undefined,
+      password: string,
+      address?: string,
+    ) =>
+      mobile.authPasswordSignIn(
+        mobileEvent({ identifier, password }, {}, address),
+      );
+    const invalid = {
+      error: 'Invalid credentials.',
+      code: 'invalid_credentials',
+    };
+    const invalidAttempts = [
+      [person.email, 'wrong password'],
+      [inactive.email, PASSWORD],
+      ['unknown@example.com', PASSWORD],
+    ] as const;
+    for (const [identifier, secret] of invalidAttempts) {
+      const response = await attempt(identifier, secret);
+      expect(response.status).toBe(401);
+      expect(await read(response)).toEqual(invalid);
+    }
+    expect(resolveTenant).not.toHaveBeenCalled();
+    const noMembership = await attempt(person.email, PASSWORD, '203.0.113.9');
+    expect(noMembership.status).toBe(401);
+    expect(await read(noMembership)).toEqual(invalid);
+    expect(resolveTenant).toHaveBeenCalledOnce();
+    // Use another source for the browser attempt to prove the email budget
+    // is shared across both transports independent of the source budget.
+    const { response } = await signIn(
+      person.email as string,
+      'wrong password',
+      {
+        address: '203.0.113.8',
+      },
+    );
+    expect(response.status).toBe(401);
+    const limited = await attempt(person.email, PASSWORD, '203.0.113.10');
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect(await read(limited)).toMatchObject({ code: 'rate_limited' });
+  });
+
+  it('retains the temporary password session ceiling in mobile guard context', async () => {
+    await (await handlers.service()).resetPassword({
+      actor: {
+        user: admin,
+        permissions: [DEFAULT_PASSWORD_MANAGE_PERMISSION],
+        tenantId,
+        sessionId: 'admin-browser',
+        authMethod: 'oidc',
+        parent: null,
+      },
+      userId: person.id as string,
+      password: PASSWORD,
+    });
+    const mobile = mobileSignIn();
+    const signInResponse = await mobile.authPasswordSignIn(
+      mobileEvent({ identifier: person.email, password: PASSWORD }),
+    );
+    expect(signInResponse.status).toBe(200);
+    const body = await read(signInResponse);
+    expect(body.mustChange).toBe(true);
+    const response = await mobile.withSession(
+      {
+        request: new Request('https://office.example/api/mobile/guarded', {
+          headers: { authorization: `Bearer ${body.accessToken}` },
+        }),
+      },
+      async (_event, context) => {
+        expect(context.userId).toBe(person.id);
+        expect(context.tenantId).toBe(tenantId);
+        expect(context.session).toMatchObject({
+          authMethod: 'password',
+          permissionCeiling: [],
+        });
+        expect(context.permissions).toEqual([]);
+        return new Response(null, { status: 204 });
+      },
+    );
+    expect(response.status).toBe(204);
   });
 
   it('signs in, sets an httpOnly session cookie, and never returns the session id', async () => {

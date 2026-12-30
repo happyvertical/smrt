@@ -17,13 +17,13 @@
  *   first-class models: `Referrer` in `@happyvertical/smrt-sales/referrals`
  *   and `SalesRepresentative` in `@happyvertical/smrt-sales/crm`, each
  *   holding an `earnerId` pointing at the shared financial account.
- * - The data/API migration path (table and column mappings, status mappings,
- *   SQL sketches) is documented in this package's `MIGRATION.md`.
+ * - The data/API migration path (table, column, and status mappings) is
+ *   documented in `packages/affiliates/README.md#migration`.
  *
  * This shim will be removed in a future major release.
  *
- * @deprecated Use `@happyvertical/smrt-sales` instead. See `MIGRATION.md` in
- * this package for the full data/API migration path.
+ * @deprecated Use `@happyvertical/smrt-sales` instead. See
+ * `packages/affiliates/README.md#migration` for the data/API migration path.
  * @packageDocumentation
  */
 
@@ -40,7 +40,8 @@ import type {
 // exports — `Partner === Earner`, `Payout === CommissionPayout` — re-exported
 // under the legacy names. Data lives in the sales tables (`earners`,
 // `commissions`, `commission_payouts`); the legacy `partners`/`payouts`
-// tables are not read or written by this package. See MIGRATION.md.
+// tables are not read or written by this package. See
+// `packages/affiliates/README.md#migration`.
 // ---------------------------------------------------------------------------
 
 /**
@@ -103,7 +104,8 @@ export type PartnerStatus = (typeof PartnerStatus)[keyof typeof PartnerStatus];
  * JSON array on the financial account: use `Referrer` from
  * `@happyvertical/smrt-sales/referrals` and `SalesRepresentative` from
  * `@happyvertical/smrt-sales/crm` (each holds an `earnerId`); model
- * publisher-style roles in your application domain. See MIGRATION.md.
+ * publisher-style roles in your application domain. See
+ * `packages/affiliates/README.md#migration`.
  */
 export const PartnerType = Object.freeze({
   PUBLISHER: 'publisher',
@@ -112,7 +114,8 @@ export const PartnerType = Object.freeze({
 } as const);
 /**
  * @deprecated Roles are first-class models in `@happyvertical/smrt-sales`
- * (`Referrer`, `SalesRepresentative`); see MIGRATION.md.
+ * (`Referrer`, `SalesRepresentative`); see
+ * `packages/affiliates/README.md#migration`.
  */
 export type PartnerType = (typeof PartnerType)[keyof typeof PartnerType];
 
@@ -123,8 +126,8 @@ export type PartnerType = (typeof PartnerType)[keyof typeof PartnerType];
  * `@happyvertical/smrt-sales`: a versioned plan's `components` array replaces
  * the fixed display/referral/sales/parent/overhead taxonomy — each component
  * has its own `key`, `trigger`, `basis`, and `rate`, and every `Commission`
- * records the `componentKey` that produced it. See MIGRATION.md for a worked
- * plan reproducing the legacy waterfall.
+ * records the `componentKey` that produced it. See
+ * `packages/affiliates/README.md#migration`.
  */
 export const CommissionType = Object.freeze({
   DISPLAY: 'display',
@@ -135,7 +138,7 @@ export const CommissionType = Object.freeze({
 } as const);
 /**
  * @deprecated Superseded by `CommissionPlan` component keys in
- * `@happyvertical/smrt-sales`; see MIGRATION.md.
+ * `@happyvertical/smrt-sales`; see `packages/affiliates/README.md#migration`.
  */
 export type CommissionType =
   (typeof CommissionType)[keyof typeof CommissionType];
@@ -147,7 +150,8 @@ export type CommissionType =
  * (`'pending' | 'earned' | 'approved' | 'payable' | 'paid'`) from
  * `@happyvertical/smrt-sales`. `PENDING` and `PAID` align; `INCLUDED` has no
  * direct equivalent — the nearest new state is `'payable'` with `payoutId`
- * set (a commission gathered into a payout batch). See MIGRATION.md.
+ * set (a commission gathered into a payout batch). See
+ * `packages/affiliates/README.md#migration`.
  */
 export const CommissionStatus = Object.freeze({
   PENDING: 'pending',

@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createGeneratedCollectionAccess } from '@happyvertical/smrt-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requireCommandHandler } from '../../__tests__/command-handler.js';
-import { initCommands } from '../init.js';
+import { initCommands, MCP_SERVER_VERSION } from '../init.js';
 import { scaffoldAgentDocs } from '../scaffold-agent-docs.js';
 
 let tempDir: string;
@@ -88,11 +88,41 @@ describe('init command', () => {
     expect(packageJson.dependencies).toMatchObject({
       '@happyvertical/smrt-core': `^${INSTALLED_CLI_VERSION}`,
       '@happyvertical/smrt-config': `^${INSTALLED_CLI_VERSION}`,
-      '@modelcontextprotocol/server': '2.0.0',
+      '@modelcontextprotocol/server': MCP_SERVER_VERSION,
     });
     expect(packageJson.devDependencies).toMatchObject({
       '@happyvertical/smrt-cli': `^${INSTALLED_CLI_VERSION}`,
     });
+  });
+
+  it('keeps MCP_SERVER_VERSION aligned with template-sveltekit template/package.json', async () => {
+    const templatePackageJson = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../template-sveltekit/template/package.json',
+          import.meta.url,
+        ),
+        'utf-8',
+      ),
+    ) as { dependencies?: Record<string, string> };
+
+    expect(MCP_SERVER_VERSION).toBe(
+      templatePackageJson.dependencies?.['@modelcontextprotocol/server'],
+    );
+
+    writePackageJson({
+      name: 'demo',
+      devDependencies: { '@sveltejs/kit': '^3.4.1' },
+    });
+
+    await init([], { database: 'sqlite', skipExample: true });
+
+    const packageJson = JSON.parse(
+      readFileSync(join(tempDir, 'package.json'), 'utf-8'),
+    );
+    expect(packageJson.dependencies['@modelcontextprotocol/server']).toBe(
+      templatePackageJson.dependencies?.['@modelcontextprotocol/server'],
+    );
   });
 
   it('prints complete manual Kit 3 setup for a project without native imports', async () => {

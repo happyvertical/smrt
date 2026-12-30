@@ -1371,6 +1371,25 @@ the app's handler runs. The handler receives neither that credential nor any
   stream, it is asked again every `recheckMs` (30 seconds); `null` then drops
   the phone's open requests.
 
+**Bundled mobile clients.** A host may configure `bundledRoutes` as the exact
+`/api/mobile/` paths it supports. This reserves that API namespace for the
+bundled protocol and ticket redemption, while existing page routes outside it
+can keep using the legacy phone session.
+
+The bundled Android transport uses the same one-time pairing ticket and
+proves the same TLS pin. It sends `mode: "bundled"` in the pairing body and
+keeps the returned device credential in Android Keystore-backed storage. On
+an approved route, the gate checks `X-Smrt-Mobile-Device: Bearer <device>`,
+then removes that header and cookies. It forwards the independently issued
+app `Authorization` header, when present. The app owns sign-in and authorizes
+the person and the operation. A revoked device receives `401` with
+`X-Smrt-Phone-Pairing: none`; an app's own `401` leaves the pairing intact.
+
+Bundled Android clients use the direct HTTPS addresses in the ticket over LAN
+or a family-managed network. The native transport does not currently dial
+the optional relay endpoint. Direct and relayed requests share the same
+desktop gate.
+
 **Uploads and `Origin`.** Nothing in the listener or the app depends on the
 address a phone used, so a LAN, tailnet or relay address needs no trusted-origin
 setting. `event.url` always has the `ORIGIN` the wrapper sets. SvelteKit does

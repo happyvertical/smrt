@@ -17,10 +17,15 @@
  * deletes, truncates, replaces or writes through a file the predicate
  * rejects at that moment.
  *
+ * Two processes may generate the same routes at once (a dev server beside a
+ * sync or build, #6645): a file that will be written again is never unlinked,
+ * identical content is not rewritten, and anything else is published
+ * atomically.
+ *
  * Scope: `+server.ts`/`+server.js` files present when a generator invocation
- * starts and not changed by another writer while it runs. Concurrent
- * generation, editor races and hard links are outside this rule (#5460);
- * the plugin's other generated outputs keep their own writers (#5469).
+ * starts and not changed by application writers while it runs. Editor races
+ * and hard links are outside this rule (#5460); the plugin's other generated
+ * outputs keep their own writers (#5469).
  */
 
 import {
@@ -30,9 +35,12 @@ import {
   readFileSync,
   statSync,
   unlinkSync,
-  writeFileSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import {
+  createArtifactExclusive,
+  publishAtomicArtifact,
+} from '../consumer-plugin/artifact-publication.js';
 import { AUTO_GENERATED_ROUTE_HEADER } from './route-header.js';
 import { canonicalSvelteKitPath } from './sveltekit-path.js';
 
@@ -73,8 +81,11 @@ export const nodeRouteFileSystem: RouteFileSystem = {
   statSync: (path) => statSync(path),
   readdirSync: (path) => readdirSync(path, { withFileTypes: true }),
   readFileSync: (path) => readFileSync(path, 'utf-8'),
-  writeFileSync: (path, content, flag) =>
-    writeFileSync(path, content, { encoding: 'utf-8', flag }),
+  // Both publish whole files: another process never reads a partial route.
+  writeFileSync: (path, content, flag) => {
+    if (flag === 'wx') createArtifactExclusive(path, content);
+    else publishAtomicArtifact({ path, content });
+  },
   mkdirSync: (path) => {
     mkdirSync(path, { recursive: true });
   },
@@ -664,6 +675,12 @@ export class RouteFilePlan {
     return file;
   }
 
+  /** Whether commit will leave generated content in `routeDir`. */
+  writes(routeDir: string): boolean {
+    const entry = this.planned.get(this.keyFor(routeDir));
+    return entry !== undefined && !entry.yielded;
+  }
+
   /** Whether any emit already claims the physical route file in `routeDir`. */
   claims(routeDir: string): boolean {
     return this.planned.has(this.keyFor(routeDir));
@@ -751,8 +768,8 @@ export class RouteFilePlan {
   /**
    * Write every planned route file that did not yield. An absent leaf is
    * created exclusively; a present leaf is re-checked immediately before it
-   * is replaced, and replaced only if it is generated. Returns the files
-   * written.
+   * is replaced, and replaced only if it is generated and differs. Returns the
+   * route files that now hold their planned content.
    */
   commit(): string[] {
     const written: string[] = [];
@@ -788,6 +805,10 @@ export class RouteFilePlan {
       }
       if (!isGeneratedRouteFile(file, this.fs)) {
         throw this.commitRefusal(entry, file, written);
+      }
+      if (this.fs.readFileSync(file) === entry.content) {
+        written.push(file);
+        continue;
       }
       this.fs.writeFileSync(file, entry.content, 'w');
       written.push(file);

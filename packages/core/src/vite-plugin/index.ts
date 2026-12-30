@@ -35,6 +35,7 @@ export type { SmrtVitePlugin } from './plugin-contract.js';
 
 import {
   publishArtifactFiles,
+  publishArtifactIfChanged,
   publishAtomicArtifact,
 } from '../consumer-plugin/artifact-publication.js';
 import {
@@ -2204,8 +2205,8 @@ export function smrtPlugin(
       return true;
     }
     // The knowledge route sits outside routesDir (`/__smrt/knowledge` by
-    // default). Generation clears it before rewriting it, and the unlink of a
-    // file that is gone cannot be recognised by its header. Its path is the
+    // default). Generation removes it when it stops owning it, and the unlink of
+    // a file that is gone cannot be recognised by its header. Its path is the
     // one the last generation used: resolving the knowledge config here would
     // evaluate the project's config file on every watcher event.
     if (generatedKnowledgeRoute && absoluteFile === generatedKnowledgeRoute) {
@@ -2492,7 +2493,7 @@ export async function generateTypeDeclarationFile(
 ): Promise<void> {
   try {
     // Conditionally import path and fs modules
-    const [{ join }, { existsSync, mkdirSync, readFileSync, writeFileSync }] =
+    const [{ join }, { existsSync, mkdirSync, readFileSync }] =
       await Promise.all([import('node:path'), import('node:fs')]);
 
     const declarationsDir = join(projectRoot, typeDeclarationsPath);
@@ -2918,7 +2919,7 @@ ${webCollectionInterface}
     ) {
       return;
     }
-    writeFileSync(declarationsFile, typeDeclarations);
+    publishArtifactIfChanged(declarationsFile, typeDeclarations);
     console.log(
       `[smrt] Generated TypeScript declarations: ${declarationsFile}`,
     );
