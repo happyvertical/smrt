@@ -55,7 +55,10 @@ import {
   assertPackageRelativeFilePaths,
   relativizeManifestFilePaths,
 } from '../manifest/file-paths.js';
-import { retainInstalledCarriedEntries } from '../manifest/installed-package-manifest.js';
+import {
+  readInstalledPackageManifest,
+  retainInstalledCarriedEntries,
+} from '../manifest/installed-package-manifest.js';
 import {
   createObjectDeclarationIndex,
   selectObjectDeclarations,
@@ -811,6 +814,103 @@ function readManifestDependencies(
  * admit a zero-local-object project, so dropping it reintroduces the
  * `missing_local_manifest` failure this change fixes.
  */
+function parseConsumedPackageName(spec: string): string {
+  if (spec.startsWith('@')) {
+    return spec.split('/').slice(0, 2).join('/');
+  }
+  return spec.split('/')[0] ?? spec;
+}
+
+/**
+ * Expand `consumedPackages` through each installed provider's transitive
+ * `smrtDependencies` (and SMRT `dependencies` / `optionalDependencies`),
+ * resolving each dependency from its declaring package's directory so pnpm
+ * virtual-store transitive providers resolve too (#5027, #6625).
+ */
+function expandConsumedPackageClosure(
+  consumedPackages: readonly string[],
+  projectRoot: string,
+): {
+  direct: Set<string>;
+  closure: Set<string>;
+  searchRoots: string[];
+} {
+  const direct = new Set<string>();
+  const closure = new Set<string>();
+  const searchRoots: string[] = [];
+  const seenRoots = new Set<string>();
+  const queue: Array<{ packageName: string; searchFrom: string }> = [];
+
+  for (const spec of consumedPackages) {
+    const pkgName = parseConsumedPackageName(spec);
+    if (!pkgName) continue;
+    direct.add(pkgName);
+    if (!closure.has(pkgName)) {
+      closure.add(pkgName);
+      queue.push({ packageName: pkgName, searchFrom: projectRoot });
+    }
+  }
+
+  for (let idx = 0; idx < queue.length; idx++) {
+    const item = queue[idx];
+    if (!item) continue;
+    const installed =
+      readInstalledPackageManifest<{
+        smrtDependencies?: unknown;
+        objects?: unknown;
+      }>(item.packageName, item.searchFrom) ??
+      (item.searchFrom !== projectRoot
+        ? readInstalledPackageManifest<{
+            smrtDependencies?: unknown;
+            objects?: unknown;
+          }>(item.packageName, projectRoot)
+        : null);
+    if (!installed) continue;
+
+    if (!seenRoots.has(installed.packageDir)) {
+      seenRoots.add(installed.packageDir);
+      searchRoots.push(installed.packageDir);
+    }
+
+    const transitive = new Set<string>();
+    if (Array.isArray(installed.manifest?.smrtDependencies)) {
+      for (const dep of installed.manifest.smrtDependencies) {
+        if (typeof dep === 'string' && dep) transitive.add(dep);
+      }
+    }
+    try {
+      const pkgJson = JSON.parse(
+        readFileSync(join(installed.packageDir, 'package.json'), 'utf-8'),
+      ) as {
+        dependencies?: Record<string, string>;
+        optionalDependencies?: Record<string, string>;
+      };
+      for (const dep of Object.keys({
+        ...pkgJson.dependencies,
+        ...pkgJson.optionalDependencies,
+      })) {
+        if (
+          dep.startsWith('@happyvertical/smrt-') ||
+          dep === '@happyvertical/smrter'
+        ) {
+          transitive.add(dep);
+        }
+      }
+    } catch {
+      // Ignore unreadable package.json; manifest smrtDependencies still apply.
+    }
+
+    for (const dep of transitive) {
+      if (!closure.has(dep)) {
+        closure.add(dep);
+        queue.push({ packageName: dep, searchFrom: installed.packageDir });
+      }
+    }
+  }
+
+  return { direct, closure, searchRoots };
+}
+
 function mergeExternalManifestEntries(
   manifest: SmartObjectManifest,
   manifestPath: string,
@@ -851,34 +951,32 @@ function mergeExternalManifestEntries(
     localPackageNames.add(existing.packageName);
   }
 
-  const allowedExternalPackages =
+  const projectRoot = dirname(dirname(manifestPath));
+  const consumedClosure =
     consumedPackages !== undefined
-      ? new Set(
-          consumedPackages.map((spec) => {
-            if (spec.startsWith('@')) {
-              return spec.split('/').slice(0, 2).join('/');
-            }
-            return spec.split('/')[0] ?? spec;
-          }),
-        )
+      ? expandConsumedPackageClosure(consumedPackages, projectRoot)
       : null;
 
   const carried: SmartObjectManifest['objects'] = {};
   for (const [name, entry] of Object.entries(existing.objects)) {
     if (!isLocallyOwnedManifestEntry(entry, localPackageNames)) {
-      if (allowedExternalPackages) {
+      if (consumedClosure) {
         const record = (entry ?? {}) as {
           packageName?: unknown;
           providerPackageName?: unknown;
         };
-        const provider =
+        const directProvider =
           typeof record.providerPackageName === 'string' &&
           record.providerPackageName
             ? record.providerPackageName
-            : typeof record.packageName === 'string'
-              ? record.packageName
-              : '';
-        if (provider && !allowedExternalPackages.has(provider)) {
+            : '';
+        const ownerPackage =
+          typeof record.packageName === 'string' && record.packageName
+            ? record.packageName
+            : '';
+        if (directProvider) {
+          if (!consumedClosure.direct.has(directProvider)) continue;
+        } else if (ownerPackage && !consumedClosure.closure.has(ownerPackage)) {
           continue;
         }
       }
@@ -890,12 +988,13 @@ function mergeExternalManifestEntries(
   // consumed package would stay in the file schema commands read (#5035).
   const preserved = retainInstalledCarriedEntries(
     carried,
-    dirname(dirname(manifestPath)),
+    projectRoot,
+    consumedClosure?.searchRoots ?? [],
   ).retained;
 
   const scannedDependencies = new Set(readManifestDependencies(manifest));
   const existingDependencies = readManifestDependencies(existing).filter(
-    (dep) => !allowedExternalPackages || allowedExternalPackages.has(dep),
+    (dep) => !consumedClosure || consumedClosure.closure.has(dep),
   );
   const mergedDependencies = new Set([
     ...scannedDependencies,

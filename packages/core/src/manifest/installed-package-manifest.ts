@@ -171,6 +171,7 @@ function findProviderEntry(
 export function retainInstalledCarriedEntries<TEntry>(
   entries: Record<string, TEntry>,
   projectRoot: string,
+  extraSearchRoots: readonly string[] = [],
 ): { retained: Record<string, TEntry>; dropped: string[] } {
   const installed = new Map<
     string,
@@ -178,13 +179,20 @@ export function retainInstalledCarriedEntries<TEntry>(
   >();
   const lookup = (packageName: string) => {
     if (!installed.has(packageName)) {
-      installed.set(
+      let found = readInstalledPackageManifest<ProviderManifestShape>(
         packageName,
-        readInstalledPackageManifest<ProviderManifestShape>(
-          packageName,
-          projectRoot,
-        ),
+        projectRoot,
       );
+      if (!found) {
+        for (const extraRoot of extraSearchRoots) {
+          found = readInstalledPackageManifest<ProviderManifestShape>(
+            packageName,
+            extraRoot,
+          );
+          if (found) break;
+        }
+      }
+      installed.set(packageName, found);
     }
     return installed.get(packageName) ?? null;
   };

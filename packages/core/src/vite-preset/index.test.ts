@@ -826,6 +826,156 @@ describe('smrt() Vite preset', () => {
       ).toBe(false);
       expect(existsSync(join(root, '.smrt/register.js'))).toBe(false);
     });
+
+    it('preserves transitive smrtDependencies entries while consumed and prunes them on removal', async () => {
+      const writeProviderWithDeps = (
+        name: string,
+        className: string,
+        collection: string,
+        smrtDependencies: string[] = [],
+      ) => {
+        const dir = join(root, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version: '1.0.0',
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            packageVersion: '1.0.0',
+            ...(smrtDependencies.length > 0 ? { smrtDependencies } : {}),
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                packageVersion: '1.0.0',
+                collection,
+                fields: {},
+                methods: {},
+              },
+            },
+          }),
+        );
+      };
+
+      writeProviderWithDeps('@test/transitive', 'TransitiveDep', 'transitives');
+      // `@test/pkg`'s manifest declares `smrtDependencies: ['@test/transitive']`
+      // and carries `@test/transitive:TransitiveDep` alongside its own `Widget`
+      // (as app-shell / composite manifests do), while `@test/keep` is unrelated.
+      const pkgManifestPath = join(
+        root,
+        'node_modules/@test/pkg/dist/manifest.json',
+      );
+      writeProviderWithDeps('@test/pkg', 'Widget', 'widgets', [
+        '@test/transitive',
+      ]);
+      const pkgManifest = JSON.parse(readFileSync(pkgManifestPath, 'utf8'));
+      pkgManifest.objects['@test/transitive:TransitiveDep'] = {
+        className: 'TransitiveDep',
+        qualifiedName: '@test/transitive:TransitiveDep',
+        packageName: '@test/transitive',
+        packageVersion: '1.0.0',
+        collection: 'transitives',
+        fields: {},
+        methods: {},
+      };
+      writeFileSync(pkgManifestPath, JSON.stringify(pkgManifest, null, 2));
+      writeProviderWithDeps('@test/keep', 'Keeper', 'keepers');
+
+      // Seed `.smrt/manifest.json` with transitive `smrtDependencies` and an
+      // entry without `providerPackageName` as well, then run a full preset build
+      // (smrtConsumer followed by smrtPlugin).
+      mkdirSync(join(root, '.smrt'), { recursive: true });
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify({
+          version: '1.0.0',
+          moduleType: 'smrt',
+          packageName: 'fixture-app',
+          smrtDependencies: ['@test/pkg', '@test/transitive', '@test/keep'],
+          objects: {
+            '@test/transitive:TransitiveDep': {
+              className: 'TransitiveDep',
+              qualifiedName: '@test/transitive:TransitiveDep',
+              packageName: '@test/transitive',
+              packageVersion: '1.0.0',
+              collection: 'transitives',
+              fields: {},
+              methods: {},
+            },
+          },
+        }),
+      );
+
+      writeConfig(['@test/pkg', '@test/keep']);
+      const withParent = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(withParent, root);
+
+      const preservedManifest = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(preservedManifest.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(true);
+      expect(
+        Object.keys(preservedManifest.objects).some((k) =>
+          k.includes('Widget'),
+        ),
+      ).toBe(true);
+      expect(preservedManifest.smrtDependencies).toContain('@test/transitive');
+
+      // Also verify `smrtPlugin` preserves transitive entries lacking `providerPackageName`
+      delete preservedManifest.objects['@test/transitive:TransitiveDep']
+        .providerPackageName;
+      writeFileSync(
+        join(root, '.smrt/manifest.json'),
+        JSON.stringify(preservedManifest, null, 2),
+      );
+      const producerOnly = withParent.find(
+        (p) => p.name === 'smrt-auto-service',
+      );
+      if (producerOnly) await callHook(producerOnly, 'buildStart', {});
+      const afterProducer = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(afterProducer.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(true);
+      expect(afterProducer.smrtDependencies).toContain('@test/transitive');
+
+      // Now remove `@test/pkg` from `consumer.packages`: `@test/transitive` is no longer reachable
+      writeConfig(['@test/keep']);
+      const withoutParent = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(withoutParent, root);
+
+      const prunedManifest = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(prunedManifest.objects).some((k) =>
+          k.includes('TransitiveDep'),
+        ),
+      ).toBe(false);
+      expect(
+        Object.keys(prunedManifest.objects).some((k) => k.includes('Widget')),
+      ).toBe(false);
+      expect(
+        Object.keys(prunedManifest.objects).some((k) => k.includes('Keeper')),
+      ).toBe(true);
+    });
   });
 
   describe('existing call sites', () => {
