@@ -1753,9 +1753,13 @@ export class SmrtObject extends SmrtClass {
         rowValues && isServiceOptionKey(key) ? rowValues[key] : options[key];
       if (optionValue !== undefined) {
         // Preserve custom constructor type/shape normalizations (e.g.
-        // stringifying an object option into a JSON-text field) unless the
-        // property was subsequently reassigned before `initialize()`.
+        // stringifying an object option into a JSON-text field) on unpersisted
+        // instances unless the property was subsequently reassigned before
+        // `initialize()`. During authoritative DB hydration (`isPersisted`),
+        // persisted column values (including SQL `null`) always win so legacy
+        // `options.x || ''` constructor fallbacks do not mask stored `null`s.
         if (
+          !this.isPersisted &&
           normalizedSnapshot?.has(key) &&
           Object.is(writable[key], normalizedSnapshot.get(key))
         ) {

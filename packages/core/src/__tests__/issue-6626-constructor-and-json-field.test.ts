@@ -429,6 +429,45 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(instance.options.metrics).toBe(serviceConfig);
   });
 
+  it('lets authoritative DB hydration overwrite legacy constructor empty-string fallbacks with stored null', async () => {
+    @smrt()
+    class LegacyFallbackHydrationModel extends SmrtObject {
+      @field({ type: 'text', nullable: true })
+      promotedAssetId: string | null = '';
+
+      constructor(options: { promotedAssetId?: string | null } = {}) {
+        super(options);
+        if (options.promotedAssetId !== undefined) {
+          this.promotedAssetId = options.promotedAssetId || '';
+        }
+      }
+    }
+
+    class LegacyFallbackHydrationCollection extends SmrtCollection<LegacyFallbackHydrationModel> {
+      static readonly _itemClass = LegacyFallbackHydrationModel;
+    }
+
+    const db = await getTestDatabase({
+      type: 'sqlite',
+      url: ':memory:',
+      classes: ['LegacyFallbackHydrationModel'],
+    });
+    const collection = await LegacyFallbackHydrationCollection.create({ db });
+    const created = await collection.create({ promotedAssetId: null });
+    expect(created.promotedAssetId).toBe('');
+
+    // Simulate a nullable SQLite/Postgres column stored as NULL (such as an
+    // unset @foreignKey or @crossPackageRef) hydrated via collection.list().
+    await db.query(
+      `UPDATE ${collection.tableName} SET promoted_asset_id = NULL WHERE id = ?`,
+      [created.id],
+    );
+
+    const listed = await collection.list({});
+    expect(listed).toHaveLength(1);
+    expect(listed[0].promotedAssetId).toBeNull();
+  });
+
   describe('guarded JSON field helpers', () => {
     it('validates record shapes and isolates fallback mutations', () => {
       const helper = guardedJsonRecord<{ count: number }>({
