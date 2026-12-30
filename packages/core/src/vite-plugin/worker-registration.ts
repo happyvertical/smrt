@@ -22,8 +22,10 @@
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { findInstalledPackageJson } from '../manifest/installed-package-manifest.js';
 import { importProjectVite } from '../utils/import-project-vite.js';
+import { resolvesToTypeScriptSource } from '../utils/resolve-typescript-source.js';
 import type { SmrtAlias, SmrtResolvedConfig } from './plugin-contract.js';
 
 /** Directory (under the project root) the compiled registration is written to. */
@@ -177,12 +179,37 @@ function matchesAlias(id: string, alias: SmrtAlias): boolean {
 
 /**
  * Rollup `external` predicate: bundle relative, absolute (resolved), virtual,
- * and project-alias imports; keep every other bare specifier external.
+ * project-alias imports, Oxc decorator runtime helpers, and bare workspace
+ * providers whose ESM `import` condition resolves to TypeScript source
+ * (#6628); keep compiled JavaScript packages external so the worker and
+ * `@happyvertical/smrt-core` share one live `ObjectRegistry`.
  */
 export function createWorkerRegistrationExternal(
   aliases: readonly WorkerRegistrationAlias[],
-): (id: string) => boolean {
-  return (id) => {
+  projectRoot?: string,
+): (id: string, importer?: string) => boolean {
+  const tsResolutionMemo = new Map<string, boolean>();
+  const isTypeScriptBarePackage = (id: string, importer?: string): boolean => {
+    if (!projectRoot || id.startsWith('node:')) return false;
+    const importerDir =
+      importer && isAbsolute(importer) && !importer.startsWith('\0')
+        ? dirname(importer)
+        : projectRoot;
+    const check = (dir: string): boolean => {
+      const key = `${dir}\0${id}`;
+      let cached = tsResolutionMemo.get(key);
+      if (cached === undefined) {
+        cached = resolvesToTypeScriptSource(id, dir);
+        tsResolutionMemo.set(key, cached);
+      }
+      return cached;
+    };
+    return (
+      check(importerDir) || (importerDir !== projectRoot && check(projectRoot))
+    );
+  };
+
+  return (id, importer) => {
     if (id.startsWith('.') || id.startsWith('\0') || isAbsolute(id)) {
       return false;
     }
@@ -191,11 +218,11 @@ export function createWorkerRegistrationExternal(
       if (alias.packageImportExternal) return true;
       if (alias.packageImportPattern && alias.find instanceof RegExp) {
         const subpath = alias.find.exec(id)?.[1];
-        const { projectRoot, target } = alias.packageImportPattern;
+        const { projectRoot: aliasRoot, target } = alias.packageImportPattern;
         if (
           !subpath ||
           !localPackageTarget(
-            projectRoot,
+            aliasRoot,
             target.replaceAll('*', () => subpath),
           )
         )
@@ -212,8 +239,60 @@ export function createWorkerRegistrationExternal(
     ) {
       return false;
     }
+    if (isTypeScriptBarePackage(id, importer)) {
+      return false;
+    }
     return true;
   };
+}
+
+/**
+ * Fail fast when `.smrt/register.js` contains an un-hoisted transitive
+ * `importSmrtDependency(specifier, providerPackageName)` call whose target
+ * resolves to TypeScript source (#6628). Rollup cannot bundle `@vite-ignore`
+ * runtime-hook imports, and plain Node cannot execute decorated `.ts` files
+ * inside `node_modules`.
+ */
+function assertNoTransitiveTypeScriptWorkerImports(projectRoot: string): void {
+  const consumerRegisterPath = join(projectRoot, '.smrt', 'register.js');
+  if (!existsSync(consumerRegisterPath)) return;
+  let source: string;
+  try {
+    source = readFileSync(consumerRegisterPath, 'utf8');
+  } catch {
+    return;
+  }
+
+  const pattern =
+    /importSmrtDependency\(\s*("(?:[^"\\]|\\.)*")\s*,\s*("(?:[^"\\]|\\.)*")\s*\)/g;
+  const unbundleable: Array<{ specifier: string; provider: string }> = [];
+  for (const match of source.matchAll(pattern)) {
+    try {
+      const specifier = JSON.parse(match[1]) as string;
+      const provider = JSON.parse(match[2]) as string;
+      const providerPkgJson = findInstalledPackageJson(provider, projectRoot);
+      if (
+        providerPkgJson &&
+        resolvesToTypeScriptSource(specifier, dirname(providerPkgJson))
+      ) {
+        unbundleable.push({ specifier, provider });
+      }
+    } catch {
+      // Ignore malformed non-JSON matches in hand-authored test fixtures.
+    }
+  }
+
+  if (unbundleable.length > 0) {
+    const details = unbundleable
+      .map(
+        ({ specifier, provider }) =>
+          `'${specifier}' (loaded transitively through '${provider}')`,
+      )
+      .join(', ');
+    throw new Error(
+      `[smrt] Cannot compile worker registration (${WORKER_REGISTRATION_PATH}): ${details} resolves to TypeScript source behind a runtime import hook that plain Node cannot execute. Publish compiled JavaScript exports from the provider package, or add the package as a direct dependency of the application so Vite can transpile its @smrt() constructors into ${WORKER_REGISTRATION_PATH} (#6628).`,
+    );
+  }
 }
 
 export interface BuildWorkerRegistrationOptions {
@@ -234,6 +313,7 @@ export async function buildWorkerRegistration(
   options: BuildWorkerRegistrationOptions,
 ): Promise<string> {
   const { projectRoot, registrationFile, resolvedConfig } = options;
+  assertNoTransitiveTypeScriptWorkerImports(projectRoot);
   const outDir = resolve(projectRoot, WORKER_REGISTRATION_DIR);
   const aliases: WorkerRegistrationAlias[] = projectSourceAliases(
     projectRoot,
@@ -260,10 +340,16 @@ export async function buildWorkerRegistration(
     // No consumer plugins: the generated module is plain TypeScript over the
     // app's decorated classes, and re-running smrtPlugin here would recurse.
     plugins: [],
+    define: {
+      __SMRT_WORKER_COMPILED__: 'true',
+    },
     resolve: { alias: aliases.filter((alias) => !alias.packageImportExternal) },
-    oxc: resolvedConfig.oxc,
+    oxc: resolvedConfig.oxc ?? {
+      decorator: { legacy: true, emitDecoratorMetadata: true },
+    },
     // Externalization is decided by `external` below, not Vite's SSR
-    // heuristics, so a package import can never be inlined into the bundle.
+    // heuristics, so a package import can never be inlined into the bundle
+    // unless it resolves to TypeScript source (#6628).
     ssr: { target: 'node', noExternal: true },
     build: {
       ssr: registrationFile,
@@ -274,7 +360,7 @@ export async function buildWorkerRegistration(
       sourcemap: true,
       reportCompressedSize: false,
       rollupOptions: {
-        external: createWorkerRegistrationExternal(aliases),
+        external: createWorkerRegistrationExternal(aliases, projectRoot),
         output: {
           format: 'es',
           entryFileNames: WORKER_REGISTRATION_ENTRY,

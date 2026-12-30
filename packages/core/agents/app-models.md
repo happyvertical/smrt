@@ -1,6 +1,9 @@
 # App-owned fields and lists (A4)
 
-Node-only public entry: `@happyvertical/smrt-core/app-models`.
+Node-only public entry: `@happyvertical/smrt-core/app-models` (transition
+boundary `SMRT_APP_MODELS_BOUNDARY` -> `@happyvertical/smrt-app-models` per
+[ADR 0006](../../../docs/adr/0006-extract-cookbook-engine-and-app-models-from-smrt-core.md), #6628;
+never import into root `.`, `./browser`, or `./app-engine`).
 `await createAppModelEditor(options)` is the single programmatic editor.
 The shared [app tools](app-tools.md) adapt human labels for MCP/assistant use.
 Await construction before serving:
