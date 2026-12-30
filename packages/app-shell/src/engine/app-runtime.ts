@@ -216,9 +216,12 @@ import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
 import { runWorkbookSalesAppend } from './workbook-refresh-records.ts';
 import {
   BOOT_OP,
+  MAX_PACKAGE_BATCH,
   type MethodMode,
   type OpLane,
+  type PackageBatchResult,
   type PackageOperationInfo,
+  type PackageOperationStep,
 } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
@@ -303,6 +306,94 @@ function replayKey(
   return typeof id === 'string' && id.length > 0 && id.length <= 256
     ? id
     : null;
+}
+
+/** A package's operations, made for one caller on one transaction. */
+type PackageSurface = Awaited<ReturnType<RecipeSurfaceDefinition['create']>>;
+
+/** A package operation a caller asked for, once the caller may run it. */
+interface AskedPackageOperation {
+  recipeId: string;
+  name: string;
+  caller: ReturnType<typeof currentOpPrincipal>;
+  definition: RecipeSurfaceDefinition;
+  operation: RecipeSurfaceDefinition['operations'][number];
+  context: OperationContext & { actor: { type: 'user'; id: string } };
+}
+
+/** What went wrong inside one package operation, for {@link packageFailure}. */
+interface PackageCall {
+  /** The operation asked for. */
+  name?: string;
+  /** What the operation itself answered, when it refused. */
+  refusal?: unknown;
+  /** A failure under the package's surface that the surface closed over. */
+  unexpected?: unknown;
+}
+
+/**
+ * The error to give for a failed package operation. A package that works in a
+ * nested transaction leaves that one's failure behind too, and the database
+ * reports both: the operation's own answer is the one to give. Everything it
+ * wrote is rolled back either way.
+ */
+function packageFailure(e: unknown, call: PackageCall): unknown {
+  const answered =
+    e instanceof AggregateError && e.cause === call.refusal ? call.refusal : e;
+  const failure = answered as {
+    name?: string;
+    code?: string;
+    message?: string;
+  };
+  if (failure?.name !== 'OperationError') return e;
+  if (failure.code === 'internal' && call.unexpected !== undefined)
+    return call.unexpected;
+  if (failure.code === 'forbidden' || failure.code === 'unauthenticated')
+    return new PermissionDeniedError(`permission denied: ${call.name}`);
+  // The package says its message is safe to show.
+  return new AppError(String(failure.message));
+}
+
+/**
+ * The input of one step of a batch: its own `input`, with each name in
+ * `from` filled from what an earlier step answered.
+ */
+function batchInput(
+  step: PackageOperationStep,
+  answers: readonly unknown[],
+  at: number,
+): Record<string, unknown> {
+  const input: Record<string, unknown> = {
+    ...(typeof step.input === 'object' && step.input !== null
+      ? step.input
+      : {}),
+  };
+  if (step.from === undefined) return input;
+  if (typeof step.from !== 'object' || step.from === null)
+    throw new AppError('An action reads earlier answers by name.');
+  for (const [name, source] of Object.entries(step.from)) {
+    const earlier =
+      Number.isSafeInteger(source?.step) && source.step >= 0 && source.step < at
+        ? answers[source.step]
+        : undefined;
+    const value =
+      typeof earlier === 'object' &&
+      earlier !== null &&
+      typeof source.result === 'string' &&
+      Object.hasOwn(earlier, source.result)
+        ? (earlier as Record<string, unknown>)[source.result]
+        : undefined;
+    if (
+      typeof value !== 'string' &&
+      typeof value !== 'number' &&
+      typeof value !== 'boolean'
+    )
+      throw new AppError(
+        `Action ${at + 1} reads “${String(source?.result)}” from an earlier action that did not answer with it.`,
+      );
+    input[name] = value;
+  }
+  return input;
 }
 
 export class AppRuntime {
@@ -3517,6 +3608,126 @@ export class AppRuntime {
     input?: unknown,
     approved?: unknown,
   ): Promise<unknown> {
+    // Who asks and what for is settled before the write lock is taken.
+    const asked = await this.askedPackageOperation(recipeId, name, approved);
+    const call: PackageCall = { name: asked.name };
+    try {
+      return await this.locked(() =>
+        this.tx(async (tx) => {
+          const before = await this.caps?.counts(tx, true);
+          const result = await this.runPackageOperation(
+            tx,
+            call,
+            asked,
+            await this.surfaceOn(tx, call, asked),
+            input,
+          );
+          if (before) await this.caps?.checkGrowth(before, tx);
+          return result;
+        }),
+      );
+    } catch (e) {
+      throw packageFailure(e, call);
+    } finally {
+      this.caps?.invalidate();
+    }
+  }
+
+  /**
+   * Run several package operations, in order, as ONE transaction: all of them
+   * are saved or none is. Each step is asked for exactly as
+   * {@link packageOperation} asks for one (the same caller and permission
+   * checks, the same record of who ran it), and a step may take an input from
+   * what an earlier step answered (`from`), so the id a set-up made can feed
+   * the posting that follows it.
+   *
+   * A step its package refuses undoes the whole batch and is answered, not
+   * thrown: `{ ok: false, step, message }`
+   * names the step and carries the package's own words. Who may ask, an
+   * operation the caller is not offered, the app's row limits and an engine
+   * failure are thrown as for one operation, and nothing of the batch is
+   * saved then either.
+   */
+  async packageOperationBatch(
+    steps: unknown,
+    approved?: unknown,
+  ): Promise<PackageBatchResult> {
+    if (
+      !Array.isArray(steps) ||
+      !steps.length ||
+      steps.length > MAX_PACKAGE_BATCH
+    )
+      throw new AppError(
+        `Give between 1 and ${MAX_PACKAGE_BATCH} actions to run together.`,
+      );
+    // Every step is settled before anything is written: who asks, what for,
+    // and whether it needs a confirmation. Not one of them starts otherwise.
+    const asked: AskedPackageOperation[] = [];
+    for (const step of steps as Array<PackageOperationStep | null>) {
+      if (typeof step !== 'object' || step === null)
+        throw new AppError('Name the package and the action to run.');
+      asked.push(
+        await this.askedPackageOperation(step.recipe, step.operation, approved),
+      );
+    }
+    const call: PackageCall = {};
+    // The step at work; -1 while none is.
+    let at = -1;
+    try {
+      const results = await this.locked(() =>
+        this.tx(async (tx) => {
+          const before = await this.caps?.counts(tx, true);
+          const answers: unknown[] = [];
+          // One surface for each package, on the batch's transaction.
+          const surfaces = new Map<string, PackageSurface>();
+          for (let i = 0; i < asked.length; i++) {
+            at = i;
+            const step = asked[i];
+            call.name = step.name;
+            call.refusal = call.unexpected = undefined;
+            let surface = surfaces.get(step.recipeId);
+            if (!surface) {
+              surface = await this.surfaceOn(tx, call, step);
+              surfaces.set(step.recipeId, surface);
+            }
+            answers.push(
+              await this.runPackageOperation(
+                tx,
+                call,
+                step,
+                surface,
+                batchInput(steps[i] as PackageOperationStep, answers, i),
+              ),
+            );
+          }
+          // Past the last step: what the limits take back is nobody's step.
+          at = -1;
+          if (before) await this.caps?.checkGrowth(before, tx);
+          return answers;
+        }),
+      );
+      return { ok: true, results };
+    } catch (e) {
+      const failure = packageFailure(e, call);
+      // Only a reason the step itself was not saved is an answer.
+      if (failure instanceof AppError && at >= 0)
+        return { ok: false, step: at, message: failure.message };
+      throw failure;
+    } finally {
+      this.caps?.invalidate();
+    }
+  }
+
+  /**
+   * Who asks for a package operation, and which one: checked before any
+   * transaction is opened, so a caller who may not run it never waits on the
+   * write lock or starts a write.
+   */
+  private async askedPackageOperation(
+    recipeId: unknown,
+    name: unknown,
+    approved: unknown,
+  ): Promise<AskedPackageOperation> {
     if (typeof recipeId !== 'string' || typeof name !== 'string')
       throw new AppError('Name the package and the action to run.');
     const caller = currentOpPrincipal();
@@ -3535,90 +3746,87 @@ export class AppRuntime {
         `${operation.description} cannot be undone. Confirm it first.`,
         'refused',
       );
-    const context: OperationContext = {
-      tenantId: this.tenantId,
-      actor: { type: 'user', id: userId },
+    return {
+      recipeId,
+      name,
+      caller,
+      definition,
+      operation,
+      context: { tenantId: this.tenantId, actor: { type: 'user', id: userId } },
     };
-    // The surface answers anything it did not expect with one closed message.
-    // An engine failure under it (a lost claim, a busy database) keeps its own.
-    let unexpected: unknown;
-    // What the operation itself answered, when it refused.
-    let refusal: unknown;
-    try {
-      return await this.locked(() =>
-        this.tx(async (tx) => {
-          const before = await this.caps?.counts(tx, true);
-          const surface = await definition.create(
-            {
-              database: async () => tx,
-              permissions: () => caller.permissions,
-              secretMasterKey: async () => null,
-            },
-            {
-              // Decided here, never by the package: this app's tenant, this
-              // caller, and the permission of the operation asked for.
-              permit: ({ operation: asked, context: as }) =>
-                as.tenantId === context.tenantId &&
-                as.actor.type === 'user' &&
-                as.actor.id === context.actor.id &&
-                this.mayRunPackageOperation(caller, asked),
-              around: async (_call, run) => {
-                try {
-                  return await run();
-                } catch (e) {
-                  if (
-                    (e as { name?: string } | null)?.name !== 'OperationError'
-                  )
-                    unexpected = e;
-                  throw e;
-                }
-              },
-            },
-          );
-          const result = await surface
-            .invoke(name, context, (input ?? {}) as Record<string, unknown>)
-            .catch((e: unknown) => {
-              refusal = e;
-              throw e;
-            });
-          // The person is named here, in the transaction of the writes: a
-          // refused operation leaves no row, and neither does one that only
-          // read. Whether an accepted request wrote or was a replay is the
-          // package's knowledge (see `db/package-operations.ts`).
-          if (operation.effect !== 'read')
-            await recordPackageOperation(tx, {
-              tenantId: this.tenantId,
-              appId: this.documentScope().appId,
-              recipeId,
-              operation: name,
-              operationId: replayKey(operation, input),
-              userId,
-            });
-          if (before) await this.caps?.checkGrowth(before, tx);
-          return result;
-        }),
-      );
-    } catch (e) {
-      // A package that works in a nested transaction leaves that one's failure
-      // behind too, and the database reports both: the operation's own answer
-      // is the one to give. Everything it wrote is rolled back either way.
-      const answered =
-        e instanceof AggregateError && e.cause === refusal ? refusal : e;
-      const failure = answered as {
-        name?: string;
-        code?: string;
-        message?: string;
-      };
-      if (failure?.name !== 'OperationError') throw e;
-      if (failure.code === 'internal' && unexpected !== undefined)
-        throw unexpected;
-      if (failure.code === 'forbidden' || failure.code === 'unauthenticated')
-        throw new PermissionDeniedError(`permission denied: ${name}`);
-      // The package says its message is safe to show.
-      throw new AppError(String(failure.message));
-    } finally {
-      this.caps?.invalidate();
-    }
+  }
+
+  /**
+   * A package's operations for one caller, working on a transaction the
+   * engine holds open. An unexpected failure under it is left in `call`.
+   */
+  private surfaceOn(
+    tx: Handle,
+    call: PackageCall,
+    { caller, definition, context }: AskedPackageOperation,
+  ): ReturnType<RecipeSurfaceDefinition['create']> {
+    return definition.create(
+      {
+        database: async () => tx,
+        permissions: () => caller.permissions,
+        secretMasterKey: async () => null,
+      },
+      {
+        // Decided here, never by the package: this app's tenant, this
+        // caller, and the permission of the operation asked for.
+        permit: ({ operation: asked, context: as }) =>
+          as.tenantId === context.tenantId &&
+          as.actor.type === 'user' &&
+          as.actor.id === context.actor.id &&
+          this.mayRunPackageOperation(caller, asked),
+        // The surface answers anything it did not expect with one closed
+        // message. An engine failure under it (a lost claim, a busy
+        // database) keeps its own.
+        around: async (_call, run) => {
+          try {
+            return await run();
+          } catch (e) {
+            if ((e as { name?: string } | null)?.name !== 'OperationError')
+              call.unexpected = e;
+            throw e;
+          }
+        },
+      },
+    );
+  }
+
+  /**
+   * Have the package do one operation on `tx`, and name the person who ran
+   * it there. What it answered when it refused is left in `call` for
+   * {@link packageFailure}.
+   */
+  private async runPackageOperation(
+    tx: Handle,
+    call: PackageCall,
+    { recipeId, name, operation, context }: AskedPackageOperation,
+    surface: PackageSurface,
+    input: unknown,
+  ): Promise<unknown> {
+    const result = await surface
+      .invoke(name, context, (input ?? {}) as Record<string, unknown>)
+      .catch((e: unknown) => {
+        call.refusal = e;
+        throw e;
+      });
+    // The person is named here, in the transaction of the writes: a
+    // refused operation leaves no row, and neither does one that only
+    // read. Whether an accepted request wrote or was a replay is the
+    // package's knowledge (see `db/package-operations.ts`).
+    if (operation.effect !== 'read')
+      await recordPackageOperation(tx, {
+        tenantId: this.tenantId,
+        appId: this.documentScope().appId,
+        recipeId,
+        operation: name,
+        operationId: replayKey(operation, input),
+        userId: context.actor.id,
+      });
+    return result;
   }
 
   /** The worker queue serializes all app calls, including ordinary record edits.

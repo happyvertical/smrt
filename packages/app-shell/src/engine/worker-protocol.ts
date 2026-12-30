@@ -37,6 +37,7 @@ export const WORKER_OPS = [
   'postSale',
   'packageOperations',
   'packageOperation',
+  'packageOperationBatch',
   'tools',
   'callTool',
   'rest',
@@ -68,6 +69,35 @@ export interface PackageOperationInfo {
   /** JSON Schema of its input. */
   inputSchema: Record<string, unknown>;
 }
+
+/**
+ * The most package operations one batch may hold. A batch holds the app's
+ * write lock from its first step to its last, at a few milliseconds a step.
+ */
+export const MAX_PACKAGE_BATCH = 20_000;
+
+/** One operation of a batch (`AppHost.packageOperationBatch`). */
+export interface PackageOperationStep {
+  /** The recipe that publishes the operation. */
+  recipe: string;
+  operation: string;
+  input?: Record<string, unknown>;
+  /**
+   * Inputs taken from what an earlier step of the same batch answered: input
+   * name to that step's place in the batch (from 0) and the name in its
+   * answer. The value must be text, a number or yes/no.
+   */
+  from?: Record<string, { step: number; result: string }>;
+}
+
+/**
+ * What a batch of package operations came to. Refused: nothing of the batch
+ * was saved, `step` is the place (from 0) of the operation that was refused
+ * and `message` is its package's own reason.
+ */
+export type PackageBatchResult =
+  | { ok: true; results: unknown[] }
+  | { ok: false; step: number; message: string };
 
 /**
  * Where an app worker's methods run: `in-process` (the sandbox in the worker
@@ -140,6 +170,7 @@ export const OP_LANES: Record<WorkerOp, OpLane> = {
   postSale: 'data',
   packageOperations: 'data',
   packageOperation: 'data',
+  packageOperationBatch: 'data',
   tools: 'data',
   callTool: 'data',
   rest: 'data',

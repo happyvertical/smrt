@@ -204,6 +204,20 @@ export function authorizeOp(
       if (typeof args[0] !== 'string' || !def.recipes.includes(args[0]))
         deny('that package is not on in this app');
       break;
+    case 'packageOperationBatch':
+      // The same rule for every step: its recipe must be on in this app, and
+      // the runtime checks each operation's own permission as it runs it.
+      if (
+        !Array.isArray(args[0]) ||
+        !args[0].length ||
+        args[0].some(
+          (step) =>
+            typeof step?.recipe !== 'string' ||
+            !def.recipes.includes(step.recipe),
+        )
+      )
+        deny('that package is not on in this app');
+      break;
     case 'describeInvoiceDraft':
     case 'createInvoiceDraft':
     case 'prepareDocumentIssue':
