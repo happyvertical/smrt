@@ -1294,13 +1294,61 @@ The pepper is required: a policy with neither `pepper` nor
 `allowUnpepperedPasswords: true` fails startup, and claiming an owner with a
 password when no policy is configured fails with `password_pepper_required`
 without spending the setup token. Applications that never take a password need
-no policy. The runtime never generates a pepper; keep yours with the
-application's persistent secrets ([Peppers](../users/README.md#peppers)).
+no policy. Keep an operator-supplied pepper with the application's persistent
+secrets ([Peppers](../users/README.md#peppers)).
 
 `initializeLocalApplicationRuntime` accepts the same `passwordPolicy` option.
 It is never taken from form data or included in diagnostics. Bootstrap uses the
 policy on its transaction-bound service, and registers password-management
 permissions before seeding the owner's grants.
+
+### Password policy for a new local installation
+
+A desktop host can opt in to an installation password key. Set
+`localPasswordPolicy` on `createSmrtSvelteKitRuntime` (or
+`initializeLocalApplicationRuntime`) with the normal password rules. On the
+server, pass the effective policy to smrt-users for ordinary sign-in and
+password creation. Runtime owner setup uses the same policy automatically.
+
+```typescript
+const runtime = createSmrtSvelteKitRuntime({
+  localPasswordPolicy: { minLength: 16 },
+});
+
+// In server-only code, after local runtime initialization.
+const password = await runtime.getPasswordPolicy();
+if (password === null) throw new Error('Password policy is unavailable');
+const passwords = await PasswordCredentialService.create({
+  ...runtime.classOptions('User'),
+  password,
+});
+```
+
+Pass `password` directly to `createPasswordCredentialHandlers` or
+`PasswordCredentialService.create`. Never spread, log, serialize or return
+it from a route. A local runtime cannot combine `localPasswordPolicy` and
+`passwordPolicy`. Hosted profiles use the operator's `passwordPolicy` and
+never create key material.
+
+- **First start.** While holding the initialization lock, the runtime creates
+  the key as a distinct item in the existing `VaultKeyStore` before it publishes
+  the new installation seed. Desktop uses its existing OS-keychain-wrapped
+  store where available. The password key and secrets master key are separate.
+  Ordinary restarts load the item for that installation. A key-store failure
+  before seed publication leaves first setup retryable.
+- **Existing installations.** Enable this mode for newly established
+  installations. Existing credentials do not record whether an operator pepper
+  was used, so startup cannot infer that it is safe to enroll them. Keep their
+  current operator policy and use the smrt-users policy and recovery flows for
+  any transition.
+- **Backup and restore.** A database dump and a full data-root backup contain
+  no password key. Restore the same installation through the supported custody
+  path on the device with its original vault key store intact. The snapshot
+  alone does not recover the password key on another device. Logical app data
+  export/import creates a separate installation. A missing, malformed or
+  unreadable key, including after seed loss or reseeding, stops startup instead
+  of generating a replacement. Recover the original installation seed and its
+  key store to use those passwords again.
 
 `resolveApplicationId()` and `runtimeConfigurationFingerprint()` (root entry)
 are the canonical app ID and secret-free configuration fingerprint shared by
