@@ -17,7 +17,10 @@
     "scripts/sign-apk.sh",
     "AGENTS.md",
     "CLAUDE.md",
-    "README.md"
+    "README.md",
+    "connections.md",
+    "local.md",
+    "sqlite.md"
   ],
   "capacitor": {
     "android": {
@@ -31,7 +34,8 @@
     },
     "./config": {
       "types": "./dist/config.d.ts",
-      "import": "./dist/config.js"
+      "import": "./dist/config.js",
+      "default": "./dist/config.js"
     },
     "./bundle": {
       "types": "./dist/bundle.d.ts",
@@ -52,6 +56,18 @@
     "./release": {
       "types": "./dist/release.d.ts",
       "import": "./dist/release.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "import": "./dist/sqlite.js"
+    },
+    "./local": {
+      "types": "./dist/local.d.ts",
+      "import": "./dist/local.js"
+    },
+    "./desktop": {
+      "types": "./dist/desktop.d.ts",
+      "import": "./dist/desktop.js"
     }
   },
   "scripts": {
@@ -63,6 +79,14 @@
     "test": "vitest run && node scripts/validate-plugin.mjs --test",
     "typecheck": "tsc -p tsconfig.typecheck.json",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+  },
+  "dependencies": {
+    "@happyvertical/smrt-assets": "workspace:*",
+    "@happyvertical/smrt-connection-ticket": "workspace:*",
+    "@happyvertical/smrt-mobile-contract": "workspace:*",
+    "@happyvertical/smrt-web": "workspace:*",
+    "@happyvertical/sql": "catalog:",
+    "openpgp": "6.3.2"
   },
   "peerDependencies": {
     "@capacitor/core": ">=8.0.0"

@@ -33,7 +33,7 @@ export interface TenantReadScopeAuthorizationContext {
   actorTenantId: string;
   actorUserId: string;
   rootTenantId: string;
-  mode: 'catalog' | 'subtree';
+  mode: 'catalog' | 'subtree' | 'local';
 }
 
 /** Authorization must return exactly `true`; every other result fails closed. */
@@ -290,6 +290,33 @@ export class TenantCollection extends SmrtCollection<Tenant> {
       'catalog',
       [...ancestorIds, actor.tenantId],
       true,
+      options,
+      callback,
+    );
+  }
+
+  /**
+   * Authorize catalog reads for exactly the active tenant. Local installations
+   * never acquire ancestor or global visibility through this scope.
+   */
+  async withTenantLocalReadScope<T>(
+    options: TenantReadScopeOptions,
+    callback: () => Promise<T>,
+  ): Promise<T> {
+    const actor = this.requireReadScopeActor();
+    const tenant = await this.get({ id: actor.tenantId });
+    if (!tenant?.id || tenant.status !== TenantStatus.ACTIVE) {
+      throw new TenantHierarchyError(
+        'Active local tenant is unavailable',
+        'INVALID_OPERATION',
+      );
+    }
+    return this.runAuthorizedReadScope(
+      actor,
+      actor.tenantId,
+      'local',
+      [actor.tenantId],
+      false,
       options,
       callback,
     );

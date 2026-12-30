@@ -15,6 +15,25 @@ import type { LanRequestHandler } from './server.js';
 
 /** Where a phone redeems a pairing ticket (`POST`). */
 export const LAN_PAIRING_PATH = '/api/mobile/pair';
+const BUNDLED_DEVICE_HEADER = 'x-smrt-mobile-device';
+
+/** Validate explicit, exact bundled-app paths before opening the listener. */
+export function bundledMobileRoutes(
+  paths: readonly string[],
+): ReadonlySet<string> {
+  if (
+    paths.some(
+      (path) =>
+        !/^\/api\/mobile(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)+$/.test(path) ||
+        path === LAN_PAIRING_PATH,
+    )
+  ) {
+    throw new TypeError(
+      'bundled mobile routes must be exact /api/mobile/ paths',
+    );
+  }
+  return new Set(paths);
+}
 
 /**
  * The client address the app sees for a phone whose connection someone
@@ -64,6 +83,8 @@ export interface LanGateOptions {
   readonly appOrigin?: string;
   /** Phones also get the app's pages: prepare its answers for them. */
   readonly pages?: boolean;
+  /** Exact API paths that require a device and an independent app session. */
+  readonly bundledRoutes: ReadonlySet<string>;
   /**
    * How often `bearerFor` is asked again for a phone with a request that is
    * still open, such as an event stream. Default: 30 seconds.
@@ -123,9 +144,12 @@ function hideLoopbackPeer(request: IncomingMessage): void {
  * Node also keeps the headers as sent, and makes `headersDistinct` from those.
  * It counts them itself, so the values go and the entries stay.
  */
-function blankRawCredentials(raw: string[]): void {
+function blankRawCredentials(raw: string[], bundled: boolean): void {
+  const hidden = bundled
+    ? /^(?:x-smrt-mobile-device|cookie)$/i
+    : /^(?:authorization|cookie)$/i;
   for (let i = 0; i < raw.length; i += 2)
-    if (/^(?:authorization|cookie)$/i.test(raw[i] ?? '')) raw[i + 1] = '';
+    if (hidden.test(raw[i] ?? '')) raw[i + 1] = '';
 }
 
 export function createLanGate(options: LanGateOptions): LanGate {
@@ -165,7 +189,11 @@ export function createLanGate(options: LanGateOptions): LanGate {
   const appOrigin = configuredOrigin && new URL(configuredOrigin).origin;
 
   /** `known` when the phone showed a credential, which is not valid now. */
-  function refuseUnpaired(response: ServerResponse, known: boolean): void {
+  function refuseUnpaired(
+    response: ServerResponse,
+    known: boolean,
+    bundled: boolean,
+  ): void {
     reply(
       response,
       401,
@@ -173,7 +201,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
         error: 'This phone is not paired with this computer.',
         code: known ? 'invalid_bearer_token' : 'missing_bearer_token',
       },
-      known && options.pages
+      known && (options.pages || bundled)
         ? { [PHONE_PAIRING_HEADER]: PHONE_NOT_PAIRED }
         : {},
     );
@@ -200,7 +228,11 @@ export function createLanGate(options: LanGateOptions): LanGate {
       });
       return;
     }
-    let body: { ticket?: unknown; deviceName?: unknown } | null = null;
+    let body: {
+      ticket?: unknown;
+      deviceName?: unknown;
+      mode?: unknown;
+    } | null = null;
     try {
       body = JSON.parse(text);
     } catch {
@@ -214,9 +246,17 @@ export function createLanGate(options: LanGateOptions): LanGate {
       });
       return;
     }
+    const bundled = body?.mode === 'bundled';
+    if (
+      (body?.mode !== undefined && !bundled) ||
+      (bundled && options.bundledRoutes.size === 0)
+    ) {
+      reply(response, 404, { code: 'pairing_mode_unavailable' });
+      return;
+    }
     try {
       const { device, credential } = await pairing.redeem(ticket, (pairedBy) =>
-        devices.add(body?.deviceName, pairedBy),
+        devices.add(body?.deviceName, pairedBy, bundled),
       );
       const answer: LanPairingResponse = {
         accessToken: credential,
@@ -233,31 +273,47 @@ export function createLanGate(options: LanGateOptions): LanGate {
   return {
     async handler(request, response, next) {
       hideLoopbackPeer(request);
-      if (request.url?.split('?', 1)[0] === LAN_PAIRING_PATH) {
+      const path = request.url?.split('?', 1)[0] ?? '';
+      if (path === LAN_PAIRING_PATH) {
         await pair(request, response);
         return;
       }
 
+      const bundled = options.bundledRoutes.has(path);
+      if (
+        !bundled &&
+        (request.headers[BUNDLED_DEVICE_HEADER] !== undefined ||
+          (options.bundledRoutes.size > 0 && path.startsWith('/api/mobile/')))
+      ) {
+        reply(response, 404, { code: 'not_found' });
+        return;
+      }
+      const bearerHeader = bundled
+        ? request.headers[BUNDLED_DEVICE_HEADER]
+        : request.headers.authorization;
       const credential = /^Bearer +(\S+)$/i.exec(
-        request.headers.authorization ?? '',
+        typeof bearerHeader === 'string' ? bearerHeader : '',
       )?.[1];
-      const device = credential ? devices.authenticate(credential) : undefined;
+      const device = credential
+        ? devices.authenticate(credential, bundled)
+        : undefined;
       if (!device) {
-        refuseUnpaired(response, credential !== undefined);
+        refuseUnpaired(response, credential !== undefined, bundled);
         return;
       }
 
-      // The paired phone is the whole identity of the request: the app gets
-      // neither its credential nor a session cookie sent along with it.
-      delete request.headers.authorization;
+      // Device credentials and browser cookies stop here. A bundled app
+      // sends a separate bearer session for the person using it.
+      if (bundled) delete request.headers[BUNDLED_DEVICE_HEADER];
+      else delete request.headers.authorization;
       delete request.headers.cookie;
-      blankRawCredentials(request.rawHeaders);
+      blankRawCredentials(request.rawHeaders, bundled);
       // SvelteKit refuses uploads and requests without a content type unless
       // `Origin` is the app's own, to stop a web page from using the cookies
       // of a browser. Here there are none and the credential was sent on
       // purpose, and a phone cannot know the origin: it is a loopback one.
       request.headers.origin = appOrigin ?? `https://${request.headers.host}`;
-      if (options.bearerFor) {
+      if (!bundled && options.bearerFor) {
         const bearer = await options.bearerFor(device);
         if (bearer === null) {
           // Not 401: a phone forgets its pairing on 401.
@@ -269,7 +325,7 @@ export function createLanGate(options: LanGateOptions): LanGate {
         }
         request.headers.authorization = `Bearer ${bearer}`;
         if (!devices.has(device.id)) {
-          refuseUnpaired(response, true);
+          refuseUnpaired(response, true, false);
           return;
         }
       }
@@ -286,10 +342,10 @@ export function createLanGate(options: LanGateOptions): LanGate {
           rechecks.delete(device.id);
         }
       });
-      recheckWhileOpen(device);
+      if (!bundled) recheckWhileOpen(device);
       devices.touch(device.id);
-      Object.defineProperty(request, DEVICE, { value: device });
-      if (options.pages) {
+      if (!bundled) Object.defineProperty(request, DEVICE, { value: device });
+      if (options.pages || bundled) {
         preparePhoneResponse(response, {
           target: request.url ?? '/',
           appOrigin: request.headers.origin,

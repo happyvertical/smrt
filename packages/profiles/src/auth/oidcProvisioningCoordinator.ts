@@ -5,7 +5,7 @@ import {
 import {
   BackfillTableUnavailableError,
   BackfillTracker,
-} from '@happyvertical/smrt-core/migrations';
+} from '@happyvertical/smrt-core/backfills';
 import type { getDatabase } from '@happyvertical/sql';
 
 type DatabaseInterface = Awaited<ReturnType<typeof getDatabase>>;

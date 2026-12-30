@@ -13,7 +13,7 @@ export interface AssetCapabilityRuntime {
   storeDerivedAsset(
     source: Asset,
     name: string,
-    data: Buffer,
+    data: Uint8Array,
     opts: Omit<StoreOptions, 'sourceAssetId'> & {
       role?: string;
       derivativeMetaType?: string;

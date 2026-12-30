@@ -62,6 +62,7 @@ import {
   WorkFeedbackDeliveryCollection,
   WorkFeedbackReleaseCollection,
 } from './lesson-work-models.js';
+import { submissionSourceDigest } from './submission-digest.js';
 import {
   type SubmissionPage,
   SubmissionService,
@@ -73,13 +74,6 @@ import { normalizeWorkObservedLayout } from './work-layout.js';
 
 type ActivityRequest = LearnerRequest & { activityId: string };
 type AttemptRequest = ActivityRequest & { submissionId: string };
-function createHash(algorithm: 'sha256') {
-  const crypto =
-    typeof process !== 'undefined' && process.getBuiltinModule?.('node:crypto');
-  if (!crypto)
-    throw new Error('Lesson work capture and revisions require a Node server');
-  return crypto.createHash(algorithm);
-}
 function digest(value: unknown) {
   const canonical = (v: unknown): unknown =>
     Array.isArray(v)
@@ -91,9 +85,9 @@ function digest(value: unknown) {
               .map(([k, x]) => [k, canonical(x)]),
           )
         : v;
-  return createHash('sha256')
-    .update(JSON.stringify(canonical(value)))
-    .digest('hex');
+  return submissionSourceDigest(
+    new TextEncoder().encode(JSON.stringify(canonical(value))),
+  );
 }
 function createdTime(row: object): number {
   const value = (row as { created_at?: unknown }).created_at;

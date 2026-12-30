@@ -47,6 +47,7 @@ import type {
   MobileAuthCompleteRequest,
   MobileAuthStartRequest,
 } from '@happyvertical/smrt-mobile-contract';
+import { LoginRateLimitError } from '../services/LoginAttemptLimiter.js';
 import {
   MobileAuthError,
   MobileAuthService,
@@ -54,6 +55,12 @@ import {
   readMobileBearerToken,
 } from '../services/MobileAuthService.js';
 import { OperationPermissionError } from '../services/OperationPermissionService.js';
+import {
+  PasswordCredentialError,
+  PasswordCredentialService,
+  type PasswordCredentialServiceOptions,
+  type PasswordSignInTenantResolver,
+} from '../services/PasswordCredentialService.js';
 import {
   type SessionPermissionRuntimeContext,
   withSessionPermissionContext,
@@ -481,6 +488,15 @@ export type MobileRequestHandler = (
   event: MobileRequestEvent,
 ) => Promise<Response>;
 
+export interface MobilePasswordSignInOptions
+  extends Pick<
+    PasswordCredentialServiceOptions,
+    'loginLimiter' | 'limiter' | 'password' | 'sessionTtl'
+  > {
+  /** Trusted tenant policy. The account must hold an active direct membership there. */
+  tenantId: string | PasswordSignInTenantResolver;
+}
+
 export interface CreateMobileAuthHandlersOptions
   extends MobileAuthServiceOptions {
   /**
@@ -499,6 +515,8 @@ export interface CreateMobileAuthHandlersOptions
   allowedOrigins?: readonly string[];
   /** Additional CORS header/preflight settings (credentials are never allowed). */
   cors?: Omit<MobileCorsOptions, 'allowedOrigins'>;
+  /** Opt in to password sign-in that issues a bearer-only person session. */
+  passwordSignIn?: MobilePasswordSignInOptions;
 }
 
 /** The mounted `/api/mobile` handler set. */
@@ -507,6 +525,8 @@ export interface MobileAuthHandlers {
   authStart: MobileRequestHandler;
   /** `POST /api/mobile/auth/complete` */
   authComplete: MobileRequestHandler;
+  /** `POST /api/mobile/auth/password/sign-in` (requires `passwordSignIn`). */
+  authPasswordSignIn: MobileRequestHandler;
   /** `GET /api/mobile/session` + `DELETE /api/mobile/session` */
   session: { GET: MobileRequestHandler; DELETE: MobileRequestHandler };
   /** `OPTIONS` preflight handler for `/api/mobile` routes (#6569). */
@@ -539,10 +559,18 @@ export interface MobileAuthHandlers {
   getService: () => Promise<MobileAuthService>;
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  headers?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json', ...NO_STORE_HEADERS },
+    headers: {
+      'content-type': 'application/json',
+      ...NO_STORE_HEADERS,
+      ...headers,
+    },
   });
 }
 
@@ -683,9 +711,10 @@ function populateLocals(
  * scope) and export the members from the route files — the returned handlers
  * share one lazily-initialized {@link MobileAuthService}.
  */
-export function createMobileAuthHandlers(
-  options: CreateMobileAuthHandlersOptions,
-): MobileAuthHandlers {
+export function createMobileAuthHandlers({
+  passwordSignIn,
+  ...options
+}: CreateMobileAuthHandlersOptions): MobileAuthHandlers {
   const allowedOrigins = normalizeMobileAllowedOrigins(options.allowedOrigins);
   const corsOptions: MobileCorsOptions = { ...options.cors, allowedOrigins };
   const preflight = createMobileCorsPreflightHandler(corsOptions);
@@ -701,6 +730,104 @@ export function createMobileAuthHandlers(
       throw error;
     });
     return servicePromise;
+  };
+
+  if (passwordSignIn) {
+    PasswordCredentialService.assertPepperConfigured(passwordSignIn.password);
+  }
+  let passwordService: Promise<PasswordCredentialService> | null = null;
+  const authPasswordSignIn: MobileRequestHandler = async (event) => {
+    const { request } = event;
+    const origin = request.headers.get('origin');
+    if (
+      origin !== null &&
+      origin !== parseRequestOrigin(request.url) &&
+      !resolveAllowedOriginForRequest(request, allowedOrigins)
+    ) {
+      return originNotAllowedResponse();
+    }
+    const reply = (
+      body: unknown,
+      status = 200,
+      headers?: Record<string, string>,
+    ) => finalize(request, jsonResponse(body, status, headers));
+    if (!passwordSignIn) {
+      return reply({ error: 'Not found.', code: 'not_found' }, 404);
+    }
+    const contentType = request.headers
+      .get('content-type')
+      ?.split(';', 1)[0]
+      ?.trim()
+      .toLowerCase();
+    if (contentType !== 'application/json') {
+      return reply(
+        { error: 'Expected application/json.', code: 'unsupported_media_type' },
+        415,
+      );
+    }
+
+    const body = await readJsonBody(event).catch(() => null);
+    if (!body) {
+      return reply(
+        {
+          error: 'Request body must be a JSON object.',
+          code: 'invalid_request',
+        },
+        400,
+      );
+    }
+    try {
+      const { tenantId, ...credentials } = passwordSignIn;
+      passwordService ??= PasswordCredentialService.create({
+        ...credentials,
+        db: options.db ?? options.persistence,
+      }).catch((error) => {
+        passwordService = null;
+        throw error;
+      });
+      const result = await (await passwordService).signIn({
+        identifier:
+          optionalString(body.identifier) || optionalString(body.email) || '',
+        password: optionalString(body.password) ?? '',
+        tenantId,
+        ipAddress: clientAddress(event),
+        userAgent: request.headers.get('user-agent') ?? undefined,
+        bearerOnly: true,
+      });
+      return reply({
+        authenticated: true,
+        accessToken: result.sessionToken,
+        tokenType: 'Bearer',
+        userId: result.userId,
+        tenantId: result.tenantId,
+        expiresAt: result.expiresAt,
+        mustChange: result.mustChange,
+      });
+    } catch (error) {
+      if (error instanceof PasswordCredentialError) {
+        return reply(
+          { error: 'Invalid credentials.', code: 'invalid_credentials' },
+          401,
+        );
+      }
+      if (error instanceof LoginRateLimitError) {
+        return reply(
+          {
+            error: 'Too many attempts. Try again later.',
+            code: 'rate_limited',
+          },
+          429,
+          { 'retry-after': String(error.retryAfterSeconds) },
+        );
+      }
+      logger.error('Mobile password sign-in error', {
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+      return reply(
+        { error: 'Internal server error', code: 'internal_error' },
+        500,
+      );
+    }
   };
 
   const authStart: MobileRequestHandler = async (event) => {
@@ -813,6 +940,7 @@ export function createMobileAuthHandlers(
   return {
     authStart,
     authComplete,
+    authPasswordSignIn,
     session: { GET: sessionGet, DELETE: sessionDelete },
     OPTIONS: preflight,
     withSession,

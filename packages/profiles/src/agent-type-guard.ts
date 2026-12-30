@@ -13,7 +13,7 @@
  * @module
  */
 
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { createAsyncContext } from '@happyvertical/smrt-core';
 import { isSystemContext } from '@happyvertical/smrt-tenancy';
 
 /** Slug of the profile type agent profiles are classified under. */
@@ -36,7 +36,7 @@ function principalContext(): RequestPermissionContext | undefined {
   return typeof getter === 'function' ? getter() : undefined;
 }
 
-const trustedProvisioning = new AsyncLocalStorage<true>();
+const trustedProvisioning = createAsyncContext<true>();
 
 /**
  * Run framework agent provisioning (`resolveAgentProfile`) as trusted: it

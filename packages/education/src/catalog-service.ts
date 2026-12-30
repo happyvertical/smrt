@@ -1,4 +1,4 @@
-import type { TenantCollection } from '@happyvertical/smrt-users';
+import type { TenantCollection } from '@happyvertical/smrt-users/mobile-local';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Course, CourseSection, Lesson } from './catalog.js';
 import type {
@@ -72,9 +72,19 @@ export class CatalogService {
     private readonly tenants: Pick<
       TenantCollection,
       'withTenantCatalogReadScope'
-    >,
+    > &
+      Partial<Pick<TenantCollection, 'withTenantLocalReadScope'>>,
     private readonly authorize: CatalogAuthorizer,
+    private readonly options: { scope?: 'hierarchical' | 'local' } = {},
   ) {}
+  private readScope: TenantCatalogReadScope = (scope, operation) => {
+    if (this.options.scope === 'local') {
+      if (!this.tenants.withTenantLocalReadScope)
+        throw new CatalogAuthorizationError();
+      return this.tenants.withTenantLocalReadScope(scope, operation);
+    }
+    return this.tenants.withTenantCatalogReadScope(scope, operation);
+  };
   private executor(): DatabaseInterface {
     const executor = this.courses.db;
     if (
@@ -126,12 +136,12 @@ export class CatalogService {
         '@happyvertical/smrt-education:LessonAsset',
       ],
       authorize: async (scope) =>
-        scope.mode === 'catalog' &&
+        scope.mode === (this.options.scope === 'local' ? 'local' : 'catalog') &&
         scope.actorTenantId === tenantId &&
         scope.actorUserId === actorUserId &&
         scope.rootTenantId === tenantId,
     };
-    return this.tenants.withTenantCatalogReadScope(scope, async () =>
+    return this.readScope(scope, async () =>
       this.courses.list({
         ...options,
         // Apply visibility in SQL before limit/offset consume page slots.
@@ -170,7 +180,7 @@ export class CatalogService {
       })) !== true
     )
       throw new CatalogAuthorizationError();
-    return this.tenants.withTenantCatalogReadScope(
+    return this.readScope(
       {
         collections: [
           '@happyvertical/smrt-education:CourseSection',
@@ -178,7 +188,8 @@ export class CatalogService {
           '@happyvertical/smrt-education:LessonAsset',
         ],
         authorize: async (scope) =>
-          scope.mode === 'catalog' &&
+          scope.mode ===
+            (this.options.scope === 'local' ? 'local' : 'catalog') &&
           scope.actorTenantId === request.tenantId &&
           scope.actorUserId === request.actorUserId,
       },

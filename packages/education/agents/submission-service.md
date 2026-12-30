@@ -32,10 +32,12 @@ may carry only the pages it replaces; the attempt view folds the versions, while
 each grade stays bound to the submission it was given on (#4613).
 
 `captureSubmission` takes the learner request, `enrollmentId`, `lessonId`, a
-nonempty stable `requestKey`, and `pages` containing `name`, `mimeType` and Buffer
-`data`. Each upload becomes a fresh Asset owned by the learner's profile and
+nonempty stable `requestKey`, and `pages` containing `name`, `mimeType` and Uint8Array
+`data` (Node Buffer inputs remain supported). Each upload becomes a fresh Asset owned by the learner's profile and
 exact tenant, joined solely through `SubmissionAsset`. Up to 100 uploads of
-25 MiB each are accepted (JPEG, PNG, WebP, or PDF). It atomically creates the
+25 MiB each are accepted (JPEG, PNG, WebP, or PDF), subject to the configured
+driver’s lower limit. Android standalone storage allows 8 MiB per file,
+including each extracted worksheet PDF. The service atomically creates the
 submission/asset metadata and moves only that enrollment's progress to
 `submitted`, incrementing attempts once. Caller status, score, grader, asset ID,
 and answer-key flags are never patches. Equal request-key/content retries return
@@ -186,3 +188,7 @@ new privately classified Asset, then re-author the join under its exact capabili
 Do not merely hide the URI, mutate access_mode with raw SQL, or delete shared
 public bytes. This repair requires explicit storage/ownership authorization;
 normal runtime does not migrate existing records.
+
+For local mobile hosts, use `catalogScope: 'local'` and transaction-affine private
+bytes as described in [mobile services](mobile-services.md). This preserves the
+existing services and authorization; the entry alone is not device qualification.

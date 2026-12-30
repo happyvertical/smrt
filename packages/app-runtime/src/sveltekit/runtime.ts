@@ -62,9 +62,10 @@ import {
   withPrincipalPermissionContext,
   withSessionPermissionContext,
 } from '@happyvertical/smrt-users';
-import type {
-  SessionHandlerOptions,
-  SessionLocals,
+import {
+  type SessionHandlerOptions,
+  type SessionLocals,
+  shouldRefuseSessionCookie,
 } from '@happyvertical/smrt-users/sveltekit';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
@@ -1757,13 +1758,23 @@ export function composeSmrtSvelteKitRuntime(
       !skipped && !scopedSession && !options.session?.cookieName
         ? event.cookies.get('sid')
         : undefined;
-    const sessionToken = scopedSession ?? legacySession;
-    if (!sessionToken && !rls) return resolve(event);
+    const cookieToken = scopedSession ?? legacySession;
+    if (!cookieToken && !rls) return resolve(event);
 
     let resolveEntered = false;
     let downstream: { error: unknown } | undefined;
     try {
       const service = await sessionService();
+      const sessionToken =
+        cookieToken &&
+        options.session?.refuseCookieSessions &&
+        (await shouldRefuseSessionCookie(
+          service,
+          cookieToken,
+          options.session.refuseCookieSessions,
+        ))
+          ? undefined
+          : cookieToken;
       // Guests (#5196) apply only when there is NO valid session. A session
       // the tenant check rejected belongs to a signed-in caller and keeps
       // today's behaviour (no guest fallback); a skipped path never loads a

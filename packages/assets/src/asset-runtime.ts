@@ -121,7 +121,7 @@ export interface AssetRuntimeLike {
   /** Persist original bytes and their Asset record through the shared store. */
   storeSourceAsset(
     name: string,
-    data: Buffer,
+    data: Uint8Array,
     opts: StoreOptions,
   ): Promise<Asset>;
 }
@@ -372,7 +372,7 @@ export class AssetRuntime implements AssetRuntimeLike {
    */
   storeSourceAsset(
     name: string,
-    data: Buffer,
+    data: Uint8Array,
     opts: StoreOptions,
   ): Promise<Asset> {
     return this.store.store(name, data, opts);
@@ -391,7 +391,7 @@ export class AssetRuntime implements AssetRuntimeLike {
   async storeDerivedAsset(
     source: Asset,
     name: string,
-    data: Buffer,
+    data: Uint8Array,
     opts: StoreDerivedAssetOptions,
   ): Promise<Asset> {
     if (!source.id) {

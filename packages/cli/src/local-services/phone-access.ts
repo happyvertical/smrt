@@ -172,6 +172,8 @@ export interface PhoneAccessServiceOptions {
    * page. See "Pages on the phone" in the smrt-desktop README.
    */
   pages?: readonly string[];
+  /** Exact routes that require a device and an independent app bearer. */
+  bundledRoutes?: readonly string[];
   /**
    * Tells the service that grants the relay which desktop this is. The relay
    * serves no phone before that, so a ticket waits for it. None: the product
@@ -314,6 +316,7 @@ export function createPhoneAccessService(
       interfaces: options.interfaces,
       relay,
       pages: options.pages,
+      bundledRoutes: options.bundledRoutes,
       tailnetHost: current.tailnetHost,
       remoteEnabled: current.relayEnabled,
       relayGranted: current.relayGranted,
@@ -603,6 +606,8 @@ export interface PhoneAccessHost {
   isOwner: InstallationOwnerCheck;
   /** The app's pages a paired phone may open. None: no page. */
   pages?(): Promise<readonly string[]>;
+  /** The app's approved bundled routes. None excludes bundled clients. */
+  bundledRoutes?(): Promise<readonly string[]>;
   /** Where a hosted service's account is kept; see `localServiceAccount`. */
   place?(): BackupPlace | Promise<BackupPlace>;
 }
@@ -665,6 +670,7 @@ export function bindPhoneAccess(host: PhoneAccessHost): PhoneAccessBinding {
         relay: await relayFromEnv(),
         granted: relayGrantedTo,
         pages: await host.pages?.(),
+        bundledRoutes: await host.bundledRoutes?.(),
         register: await registration(),
         port: portFromEnv(),
         warn: warnLine,

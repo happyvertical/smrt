@@ -43,3 +43,9 @@ field initialization, matching Worksheet. LessonAsset's explicit natural key is
 `(tenant_id, lesson_id, asset_id, relationship)`; same-owner and null-owner retries
 retain one join identity. Core's cross-owner guard remains in place. A hostile
 stored join cannot reserve the legitimate owner's key or be overwritten by it.
+
+The catalog identity write guard keeps catalog classes and descendants on the
+per-row mutation path. It consents to canonical bulk creation only for registered
+users `Permission` and `RolePermission` records, allowing local owner setup to
+retain all generated grants and change records without one bridge call per row.
+Unknown or ambiguous model identities fail closed.

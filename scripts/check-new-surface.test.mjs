@@ -432,6 +432,18 @@ test('property-access decorators that are not model decorators are ignored', () 
     assert.equal(run(CHECK, root).code, 0);
   }));
 
+test('bundled mobile database tables are checked alongside the core schema', () =>
+  withRoot(recorded(), (root) => {
+    const dir = join(root, 'packages/smrt-capacitor-app/src');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'local-system-schema.ts'), SCHEMA(['_smrt_mobile_profile', '_smrt_mobile_assets']));
+    const r = run(CHECK, root);
+    assert.equal(r.code, 1);
+    assert.match(r.output, /unrecorded system-table: _smrt_mobile_profile/);
+    assert.match(r.output, /unrecorded system-table: _smrt_mobile_assets/);
+    assert.doesNotMatch(r.output, /_smrt_prose/);
+  }));
+
 const VALID_NEW_PACKAGE = {
   kind: 'package',
   name: '@x/fresh',

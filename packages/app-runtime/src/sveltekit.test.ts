@@ -29,6 +29,8 @@ import {
   DEFAULT_ROLE_SLUGS,
   PasswordCredentialService,
   RoleCollection,
+  SESSION_DATA_KEYS,
+  SessionService,
   TenantCollection,
   TenantService,
   TenantStatus,
@@ -3075,6 +3077,55 @@ describe('desktop owner link auto sign-in', () => {
 });
 
 describe('app-scoped session cookies', () => {
+  it('refuses bearer-only password sessions in both cookie slots and still migrates browser cookies', async () => {
+    const { runtime } = await localRuntime('cookie-bearer-only', {
+      session: { refuseCookieSessions: true },
+    });
+    await runtime.init();
+    const claim = testEvent(SETUP_URL, {
+      form: {
+        token: await bootstrapToken(runtime),
+        name: 'Owner',
+        email: 'owner@example.com',
+      },
+    });
+    await runAction(createOwnerSetupPage(runtime), claim);
+    const cookie = claim.setCookies[0];
+    const local = await runtime.localRuntime();
+    const owner = await local.restoreSession(cookie.value);
+    if (!owner?.user.id || !owner.tenantId)
+      throw new Error('Expected owner session');
+    const service = await SessionService.create({ db: local.db });
+    const mobile = await service.createSession(owner.user.id, owner.tenantId, {
+      authMethod: 'password',
+      data: { [SESSION_DATA_KEYS.bearerOnly]: true },
+    });
+
+    for (const options of [
+      { sid: mobile.token },
+      { sid: cookie.value, cookies: { [cookie.name]: mobile.token } },
+    ]) {
+      const event = testEvent('http://127.0.0.1:4960/', options);
+      expect((await runHandle(runtime.handle, event)).locals).toMatchObject({
+        user: null,
+        sessionId: null,
+      });
+      expect(event.setCookies).toEqual([]);
+    }
+
+    expect(await service.loadSessionContextByToken(mobile.token)).toMatchObject(
+      {
+        sessionId: mobile.sessionId,
+        authMethod: 'password',
+      },
+    );
+    const legacy = testEvent('http://127.0.0.1:4960/', { sid: cookie.value });
+    expect((await runHandle(runtime.handle, legacy)).locals.sessionId).toBe(
+      owner.sessionId,
+    );
+    expect(legacy.setCookies).toEqual([cookie]);
+  });
+
   it('isolates two installations on one browser host and migrates only a verified legacy session', async () => {
     const apps = [];
     for (const label of ['cookie-first', 'cookie-second']) {

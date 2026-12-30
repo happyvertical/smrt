@@ -5470,6 +5470,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./desktop",
+    "issue": 6659,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Paired Android transport for a bundled client. The Node desktop proxy serves pages and cannot run inside a WebView."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./device",
     "issue": 6569,
     "nearest": [
@@ -5479,12 +5489,32 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./local",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Initialize and recover an isolated mobile profile without loading a desktop server or Node filesystem."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./release",
     "issue": 6569,
     "nearest": [
       "@happyvertical/smrt-capacitor-session"
     ],
     "reason": "Signed APK release helpers (streaming SHA-256 checksum, version manifest JSON, and secret-safe apksigner wrapper) pairing with smrt-capacitor-session in-app APK updates."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./sqlite",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "Transactional native SQLite driver for app-private Android databases. The desktop driver requires Node."
   },
   {
     "kind": "entry-point",
@@ -5503,6 +5533,69 @@
       "@happyvertical/smrt-capacitor-session"
     ],
     "reason": "Node-only CI validator for bundled Capacitor Android shells."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./backfills",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-core#."
+    ],
+    "reason": "Share model backfill state with installed applications without a dependency on Node filesystem migrations."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./services",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Expose the authorized education services without importing the package-wide registration or Node ingestion entry in the bundled app."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./identity",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Load profile identity models separately from server provider registration."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./identity-normalization",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Reuse canonical email normalization in bundled applications before loading any identity provider."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./server-auth",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Keep external provider operations on the server and exclude their Node dependencies from local app entry points."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./credential-crypto",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "Use the same password credential format on Android and Node while excluding Node-only runtime dependencies from the bundled UI."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./mobile-local",
+    "issue": 6658,
+    "nearest": [
+      "@happyvertical/smrt-users#."
+    ],
+    "reason": "Create local app identities and check an active single-tenant membership without loading server authentication handlers."
   },
   {
     "kind": "entry-point",
@@ -5909,6 +6002,42 @@
     "kind": "system-table",
     "name": "_smrt_migrations",
     "grandfathered": true
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_assets",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Tenant-bound chunks of private attachment bytes in the standalone database.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Store private media bytes and metadata in the same transaction as the local submission."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_migrations",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Ordered application migration identifiers and schema versions for the installed profile.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Track the ordered application migration ledger in the local device database."
+  },
+  {
+    "kind": "system-table",
+    "name": "_smrt_mobile_profile",
+    "issue": 6658,
+    "owner": "@happyvertical/smrt-capacitor-app",
+    "summary": "Single installed dataset bound to its application, family and owner.",
+    "nearest": [
+      "_smrt_migrations",
+      "@happyvertical/smrt-capacitor-app#./local"
+    ],
+    "reason": "Bind one dataset to the installation owner and tenant before opening application data."
   },
   {
     "kind": "system-table",

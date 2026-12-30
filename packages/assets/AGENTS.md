@@ -96,5 +96,7 @@ Registered slots: `asset-manager` (admin), `asset-grid` / `asset-list` (list), `
 `Asset.accessMode` and the mandatory owning interceptor protect private records
 across generated and parent STI surfaces. Use the exact actor/owner/ID capability
 only after host authorization; see [private assets](agents/private-assets.md).
+Standalone private bytes use the explicit database capability and a transaction-bound
+`private-bytes` driver. See the same guide for the portable locator and `readBytes`.
 For display metadata (name, mime type, version) use `AssetRuntime.getPrivateAssetMetadata`
 instead of reading raw `assets` rows to discover the owner.

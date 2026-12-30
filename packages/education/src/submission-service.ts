@@ -4,6 +4,7 @@ import {
   type AssetRuntimeOptions,
   createAssetRuntime,
   withPrivateAssetAccess,
+  withPrivateAssetAccessOnDatabase,
 } from '@happyvertical/smrt-assets';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { PDFDocument } from 'pdf-lib';
@@ -51,13 +52,17 @@ import {
   LessonActivityCollection,
   WorkAttemptCollection,
 } from './lesson-work-models.js';
+import {
+  submissionCaptureDigest,
+  submissionSourceDigest,
+} from './submission-digest.js';
 import type { Grade, Submission, SubmissionKind } from './submissions.js';
 
 /** A single captured page. No model patches or pre-existing asset IDs are accepted. */
 export interface SubmissionPage {
   name: string;
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
-  data: Buffer;
+  data: Uint8Array;
   /**
    * The lesson page this file is (`p1`, `p12-back`); default `p<position>`.
    * A correction may carry only the pages it replaces: a page keeps its key
@@ -82,6 +87,8 @@ export interface SubmissionIntake {
 }
 /** Server configuration; never populate this from request JSON. */
 export interface SubmissionServiceOptions {
+  /** Trusted host policy: local catalogs never read ancestors or globals. */
+  catalogScope?: 'hierarchical' | 'local';
   storage: AssetRuntimeOptions['storage'];
   storeOptions?: AssetRuntimeOptions['storeOptions'];
   /** Sign a short-lived route claim. Its serving endpoint must verify every claim. */
@@ -309,7 +316,9 @@ export class SubmissionService extends LearnerService {
     authorizeCatalog: CatalogAuthorizer,
     private readonly options: SubmissionServiceOptions,
   ) {
-    super(db, authorize, authorizeCatalog);
+    super(db, authorize, authorizeCatalog, {
+      catalogScope: options.catalogScope,
+    });
   }
   protected override createTransactionService(db: DatabaseInterface): this {
     return new SubmissionService(
@@ -323,6 +332,10 @@ export class SubmissionService extends LearnerService {
     cause: unknown,
     rootDb: DatabaseInterface,
   ): Promise<void> {
+    if (this.hasTransactionalAssets()) {
+      this.resources = [];
+      return;
+    }
     const failures: string[] = [];
     for (const { runtime, asset } of this.resources.reverse()) {
       try {
@@ -338,6 +351,30 @@ export class SubmissionService extends LearnerService {
     if (failures.length)
       throw new SubmissionStorageCleanupError(failures, cause);
   }
+  private hasTransactionalAssets(): boolean {
+    return (
+      typeof this.options.storage === 'object' &&
+      this.options.storage !== null &&
+      this.options.storage.type === 'private-bytes'
+    );
+  }
+  private privateAssetScope<T>(
+    access: Parameters<typeof withPrivateAssetAccess>[0],
+    operation: (db: DatabaseInterface) => Promise<T>,
+  ): Promise<T> {
+    return this.hasTransactionalAssets()
+      ? withPrivateAssetAccessOnDatabase(this.db, access, operation)
+      : withPrivateAssetAccess(access, () => operation(this.db));
+  }
+  private scopedAssets(db: DatabaseInterface): Promise<AssetRuntime> {
+    return db === this.db
+      ? this.assets()
+      : createAssetRuntime({
+          db,
+          storage: this.options.storage,
+          storeOptions: this.options.storeOptions,
+        });
+  }
   protected assets(): Promise<AssetRuntime> {
     this.runtime ??= createAssetRuntime({
       db: this.db,
@@ -346,21 +383,34 @@ export class SubmissionService extends LearnerService {
     });
     return this.runtime;
   }
+  private checkStorageLimit(data: Uint8Array): void {
+    const storage = this.options.storage;
+    if (typeof storage !== 'object' || storage?.type !== 'private-bytes')
+      return;
+    const limit = storage.driver.maxAssetBytes;
+    if (
+      limit !== undefined &&
+      (!Number.isSafeInteger(limit) || data.byteLength > limit)
+    )
+      throw new Error('Page exceeds the private storage limit');
+  }
   protected async storePage(
     request: Pick<LearnerRequest, 'tenantId' | 'actorUserId'>,
     profileId: string,
     page: SubmissionPage,
   ): Promise<Asset> {
-    const runtime = await this.assets();
+    // Extracted worksheet ranges also reach this path, outside capture.
+    this.checkStorageLimit(page.data);
     const id = globalThis.crypto.randomUUID();
-    return withPrivateAssetAccess(
+    return this.privateAssetScope(
       {
         tenantId: request.tenantId,
         actorUserId: request.actorUserId,
         ownerProfileId: profileId,
         assetIds: [id],
       },
-      async () => {
+      async (db) => {
+        const runtime = await this.scopedAssets(db);
         const asset = await runtime.collection.create({
           id,
           accessMode: 'private',
@@ -407,11 +457,12 @@ export class SubmissionService extends LearnerService {
         !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(
           page.mimeType,
         ) ||
-        !Buffer.isBuffer(page.data) ||
+        !(page.data instanceof Uint8Array) ||
         !page.data.length ||
         page.data.length > 25 * 1024 * 1024
       )
         throw new Error('Invalid capture page');
+      this.checkStorageLimit(page.data);
     }
     const keys = pages.map((page, i) =>
       page.pageKey === undefined ? `p${i + 1}` : page.pageKey,
@@ -801,18 +852,11 @@ export class SubmissionService extends LearnerService {
         'education.learner.submit',
       );
       const kind = request.intake?.kind ?? 'completed_work';
-      const crypto =
-        typeof process !== 'undefined' &&
-        process.getBuiltinModule?.('node:crypto');
-      if (!crypto) throw new Error('Submission capture requires a Node server');
-      const digest = crypto.createHash('sha256');
-      for (const page of request.pages)
-        digest
-          .update(JSON.stringify([page.name, page.mimeType, page.data.length]))
-          .update(page.data);
-      digest.update(JSON.stringify(request.notes ?? ''));
-      digest.update(JSON.stringify(request.intake ?? null));
-      const captureDigest = digest.digest('hex');
+      const captureDigest = submissionCaptureDigest(
+        request.pages,
+        request.notes,
+        request.intake,
+      );
       const submissions = await ScannedSubmissionCollection.create({
         db: service.db,
       });
@@ -1117,13 +1161,11 @@ export class SubmissionService extends LearnerService {
       : null;
     if (previous && previous.activityId !== String(activity.id))
       throw new Error('Lesson work correction identity mismatch');
-    const crypto = process.getBuiltinModule?.('node:crypto');
-    if (!crypto) throw new Error('Lesson work capture requires a Node server');
     const sourceHashes = [];
     for (const [i, page] of pages.entries())
       sourceHashes.push({
         assetId: assetIds[i],
-        sha256: crypto.createHash('sha256').update(page.data).digest('hex'),
+        sha256: submissionSourceDigest(page.data),
         pageCount:
           page.mimeType === 'application/pdf'
             ? (await PDFDocument.load(page.data)).getPageCount()
@@ -1492,16 +1534,16 @@ export class SubmissionService extends LearnerService {
     const learner = await this.getLearner(request);
     const asset =
       link &&
-      (await withPrivateAssetAccess(
+      (await this.privateAssetScope(
         {
           tenantId: request.tenantId,
           actorUserId: request.actorUserId,
           ownerProfileId: learner.profileId,
           assetIds: [request.assetId],
         },
-        async () =>
+        async (db) =>
           (
-            await this.assets()
+            await this.scopedAssets(db)
           ).collection.get(
             {
               id: request.assetId,
@@ -1833,15 +1875,15 @@ export class SubmissionService extends LearnerService {
   private async saveFamilyMaterial(
     request: LearnerRequest,
     assetId: string,
-    save: () => Promise<unknown>,
+    save: (db: DatabaseInterface) => Promise<unknown>,
   ) {
     const asset = await this.db.get('assets', {
       id: assetId,
       tenant_id: request.tenantId,
     });
     if (!asset) throw new LearnerAuthorizationError();
-    if (!asset.owner_profile_id) return save();
-    return withPrivateAssetAccess(
+    if (!asset.owner_profile_id) return save(this.db);
+    return this.privateAssetScope(
       {
         tenantId: request.tenantId,
         actorUserId: request.actorUserId,
@@ -1908,9 +1950,14 @@ export class SubmissionService extends LearnerService {
         )
           throw new LearnerValidationError('Invalid material audience');
         row.audience = request.audience;
-        await service.saveFamilyMaterial(request, row.assetId, () =>
-          row.save(),
-        );
+        await service.saveFamilyMaterial(request, row.assetId, async (db) => {
+          const scoped = await (await CourseAssetCollection.create({ db })).get(
+            String(row.id),
+          );
+          if (!scoped) throw new LearnerAuthorizationError();
+          scoped.audience = request.audience;
+          await scoped.save();
+        });
         const view = (await service.listCourseMaterials(request)).find(
           (m) => m.id === request.materialId,
         );
@@ -1961,9 +2008,14 @@ export class SubmissionService extends LearnerService {
         throw new LearnerValidationError('Invalid material audience');
       row.audience = request.audience;
       if ('assetId' in row)
-        await service.saveFamilyMaterial(request, row.assetId, () =>
-          row.save(),
-        );
+        await service.saveFamilyMaterial(request, row.assetId, async (db) => {
+          const scoped = await (await LessonAssetCollection.create({ db })).get(
+            String(row.id),
+          );
+          if (!scoped) throw new LearnerAuthorizationError();
+          scoped.audience = request.audience;
+          await scoped.save();
+        });
       else await row.save();
       const view = (
         await service.listLessonMaterials({
@@ -2116,7 +2168,7 @@ export class SubmissionService extends LearnerService {
   async splitWorksheetPacket(
     request: LearnerRequest & {
       courseId: string;
-      data: Buffer;
+      data: Uint8Array;
       ranges: readonly {
         lessonId: string;
         firstPage: number;
@@ -2136,7 +2188,7 @@ export class SubmissionService extends LearnerService {
       )
         throw new LearnerAuthorizationError();
       if (
-        !Buffer.isBuffer(request.data) ||
+        !(request.data instanceof Uint8Array) ||
         !request.data.length ||
         request.data.length > 50 * 1024 * 1024 ||
         !Array.isArray(request.ranges) ||
@@ -2178,7 +2230,6 @@ export class SubmissionService extends LearnerService {
           pages.add(page);
         }
       }
-      const links = await LessonAssetCollection.create({ db: service.db });
       const result: Array<{ lessonId: string; assetId: string }> = [];
       for (const range of request.ranges) {
         const extracted = await PDFDocument.create();
@@ -2193,17 +2244,17 @@ export class SubmissionService extends LearnerService {
         const asset = await service.storePage(request, learner.profileId, {
           name: `${range.lessonId}.pdf`,
           mimeType: 'application/pdf',
-          data: Buffer.from(await extracted.save()),
+          data: await extracted.save(),
         });
-        await withPrivateAssetAccess(
+        await service.privateAssetScope(
           {
             tenantId: request.tenantId,
             actorUserId: request.actorUserId,
             ownerProfileId: learner.profileId,
             assetIds: [String(asset.id)],
           },
-          () =>
-            links.create({
+          async (db) =>
+            (await LessonAssetCollection.create({ db })).create({
               tenantId: request.tenantId,
               lessonId: range.lessonId,
               assetId: String(asset.id),

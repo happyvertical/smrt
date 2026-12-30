@@ -8,7 +8,10 @@ import {
   IN_LIST_CHUNK_SIZE,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
-import { withSystemContext } from '@happyvertical/smrt-tenancy';
+import {
+  getCurrentTenant,
+  withSystemContext,
+} from '@happyvertical/smrt-tenancy';
 import { GroupMemberCollection } from '../collections/GroupMemberCollection.js';
 import { GroupRoleCollection } from '../collections/GroupRoleCollection.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
@@ -69,6 +72,8 @@ export interface PermissionResolutionResult {
  * Construction-time options for {@link PermissionResolver}.
  */
 export interface PermissionResolverOptions {
+  /** Trusted local host scope. Never resolves ancestors or another tenant. */
+  localTenantId?: string;
   /**
    * Declared ancestor-read policy. When omitted (the default), the resolver
    * reads `packages.users.permissions.ancestorRead` from the application
@@ -241,6 +246,7 @@ export class PermissionResolver {
     resolverOptions: PermissionResolverOptions = {},
   ) {
     this.options = options;
+    this.localTenantId = resolverOptions.localTenantId;
     this.ancestorReadPolicyOverride = resolverOptions.ancestorReadPolicy;
   }
 
@@ -254,8 +260,45 @@ export class PermissionResolver {
    * membership, role, or the policy itself changes; request-scoped contexts
    * pick up the new answer on their next resolution.
    */
+  private readonly localTenantId?: string;
+
+  private async inResolutionScope<T>(
+    tenantId: string,
+    callback: () => Promise<T>,
+  ): Promise<T> {
+    if (this.localTenantId === undefined)
+      return resolveOutsideTenantFilter(callback);
+    const context = getCurrentTenant();
+    if (
+      !this.localTenantId ||
+      tenantId !== this.localTenantId ||
+      (context && context.tenantId !== tenantId)
+    ) {
+      throw new TenantHierarchyError(
+        'Local permission scope does not match the active tenant',
+        'INVALID_OPERATION',
+      );
+    }
+    const tenant = await this.tenantCollection.get({ id: tenantId });
+    if (
+      !tenant ||
+      tenant.parentTenantId ||
+      tenant.hierarchyPath ||
+      tenant.status !== 'active'
+    ) {
+      throw new TenantHierarchyError(
+        'Local permission scope requires an active root tenant',
+        'INVALID_OPERATION',
+      );
+    }
+    return callback();
+  }
+
   private getAncestorReadPolicy(): NormalizedAncestorReadPolicy | null {
-    if (this.ancestorReadPolicyOverride === null) {
+    if (
+      this.localTenantId !== undefined ||
+      this.ancestorReadPolicyOverride === null
+    ) {
       return null;
     }
     if (this.ancestorReadPolicyOverride !== undefined) {
@@ -309,7 +352,7 @@ export class PermissionResolver {
   async resolveTenantPermissions(
     tenantId: string,
   ): Promise<TenantPermissionInheritanceResult> {
-    return await resolveOutsideTenantFilter(() =>
+    return await this.inResolutionScope(tenantId, () =>
       this.resolveTenantPermissionsInternal(tenantId),
     );
   }
@@ -633,7 +676,7 @@ export class PermissionResolver {
     tenantId: string,
     options: PermissionResolutionOptions = {},
   ): Promise<PermissionResolutionResult> {
-    return await resolveOutsideTenantFilter(() =>
+    return await this.inResolutionScope(tenantId, () =>
       this.resolvePermissionsInternal(userId, tenantId, options),
     );
   }
@@ -672,6 +715,7 @@ export class PermissionResolver {
         return result;
       }
     } else {
+      if (this.localTenantId !== undefined) return result;
       // No direct membership row: opt-in nearest-ancestor inheritance.
       membership = await this.resolveInheritedMembership(userId, tenantId);
       if (!membership) {

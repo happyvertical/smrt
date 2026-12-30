@@ -36,8 +36,10 @@ import {
   enterTenantContext,
   getCurrentTenant,
   getTenantId,
+  hasLocalTenantBinding,
   isSuperAdminBypass,
   isSystemContext,
+  requiresLocalTenantContext,
   runInPrincipalContext,
   TenantContextError,
   TenantIsolationError,
@@ -462,7 +464,7 @@ export function createTenantInterceptor(
 
       // If no tenant context and mode is 'required', throw
       if (!tenantContext) {
-        if (config?.mode === 'required') {
+        if (config?.mode === 'required' || requiresLocalTenantContext()) {
           opts.onMissingContext?.(className, 'list', context);
           throw new TenantContextError(
             `Tenant context required for listing ${className}. ` +
@@ -596,7 +598,7 @@ export function createTenantInterceptor(
       const tenantContext = getCurrentTenant();
 
       if (!tenantContext) {
-        if (config?.mode === 'required') {
+        if (config?.mode === 'required' || requiresLocalTenantContext()) {
           opts.onMissingContext?.(className, 'get', context);
           throw new TenantContextError(
             `Tenant context required for getting ${className}. ` +
@@ -673,6 +675,13 @@ export function createTenantInterceptor(
       }
 
       assertHierarchyReadScope(tenancyIdentity, 'query');
+
+      if (requiresLocalTenantContext() && !getCurrentTenant()) {
+        opts.onMissingContext?.(className, 'query', context);
+        throw new TenantContextError(
+          'Local raw queries require an active tenant operation.',
+        );
+      }
 
       // Check for explicit bypass flag
       if (queryOptions.allowRawOnTenantScoped) {
@@ -763,7 +772,7 @@ export function createTenantInterceptor(
 
       // Check if tenant context is required
       if (!tenantContext) {
-        if (config?.mode === 'required') {
+        if (config?.mode === 'required' || requiresLocalTenantContext()) {
           opts.onMissingContext?.(className, 'save', context);
           throw new TenantContextError(
             `Tenant context required for saving ${className}. ` +
@@ -780,7 +789,10 @@ export function createTenantInterceptor(
       }
 
       // Validate tenant ID matches context
-      if (instanceTenantId && instanceTenantId !== tenantContext.tenantId) {
+      if (
+        (instanceTenantId || requiresLocalTenantContext()) &&
+        instanceTenantId !== tenantContext.tenantId
+      ) {
         const attemptedTenantId = String(instanceTenantId);
         opts.onIsolationViolation?.(
           className,
@@ -831,7 +843,7 @@ export function createTenantInterceptor(
       const tenantContext = getCurrentTenant();
 
       if (!tenantContext) {
-        if (config?.mode === 'required') {
+        if (config?.mode === 'required' || requiresLocalTenantContext()) {
           opts.onMissingContext?.(className, 'delete', context);
           throw new TenantContextError(
             `Tenant context required for deleting ${className}. ` +
@@ -842,7 +854,10 @@ export function createTenantInterceptor(
       }
 
       // Validate tenant ID matches
-      if (instanceTenantId && instanceTenantId !== tenantContext.tenantId) {
+      if (
+        (instanceTenantId || requiresLocalTenantContext()) &&
+        instanceTenantId !== tenantContext.tenantId
+      ) {
         const attemptedTenantId = String(instanceTenantId);
         opts.onIsolationViolation?.(
           className,
@@ -948,7 +963,8 @@ const requestTenantContextHooks: RequestTenantContextHooks = {
       ...(context.userId ? { userId: context.userId } : {}),
       permissions: new Set(context.permissions ?? []),
     }),
-  current: () => getCurrentTenant(),
+  current: () =>
+    requiresLocalTenantContext() ? undefined : getCurrentTenant(),
   run: (context, fn) =>
     withTenant(
       {
@@ -1088,6 +1104,11 @@ export function enableTenancy(options: TenantInterceptorOptions = {}): void {
  * @see resetTenancy
  */
 export function disableTenancy(): void {
+  if (hasLocalTenantBinding()) {
+    throw new TenantContextError(
+      'Tenant enforcement cannot be disabled for a bound local profile.',
+    );
+  }
   if (!isTenancyEnabled() || !registeredInterceptor) {
     return;
   }

@@ -241,11 +241,20 @@
       "@happyvertical/smrt-capacitor-app/config": [
         "./packages/smrt-capacitor-app/src/config.ts"
       ],
+      "@happyvertical/smrt-capacitor-app/desktop": [
+        "./packages/smrt-capacitor-app/src/desktop.ts"
+      ],
       "@happyvertical/smrt-capacitor-app/device": [
         "./packages/smrt-capacitor-app/src/device.ts"
       ],
+      "@happyvertical/smrt-capacitor-app/local": [
+        "./packages/smrt-capacitor-app/src/local.ts"
+      ],
       "@happyvertical/smrt-capacitor-app/release": [
         "./packages/smrt-capacitor-app/src/release.ts"
+      ],
+      "@happyvertical/smrt-capacitor-app/sqlite": [
+        "./packages/smrt-capacitor-app/src/sqlite.ts"
       ],
       "@happyvertical/smrt-capacitor-app/storage": [
         "./packages/smrt-capacitor-app/src/storage.ts"
@@ -423,6 +432,9 @@
       ],
       "@happyvertical/smrt-core/app-models": [
         "./packages/core/src/app-models.ts"
+      ],
+      "@happyvertical/smrt-core/backfills": [
+        "./packages/core/src/backfills.ts"
       ],
       "@happyvertical/smrt-core/byo-inference": [
         "./packages/core/src/byo-inference.ts"
@@ -615,6 +627,9 @@
       ],
       "@happyvertical/smrt-education/node": [
         "./packages/education/src/node.ts"
+      ],
+      "@happyvertical/smrt-education/services": [
+        "./packages/education/src/services.ts"
       ],
       "@happyvertical/smrt-events": [
         "./packages/events/src/index.ts"
@@ -1141,8 +1156,17 @@
       "@happyvertical/smrt-profiles/i18n/catalogs": [
         "./packages/profiles/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-profiles/identity": [
+        "./packages/profiles/src/identity.ts"
+      ],
+      "@happyvertical/smrt-profiles/identity-normalization": [
+        "./packages/profiles/src/identity-normalization.ts"
+      ],
       "@happyvertical/smrt-profiles/internal/oidc-provisioning": [
         "./packages/profiles/src/internal/oidc-provisioning.ts"
+      ],
+      "@happyvertical/smrt-profiles/server-auth": [
+        "./packages/profiles/src/server-auth.ts"
       ],
       "@happyvertical/smrt-profiles/utils": [
         "./packages/profiles/src/utils.ts"
@@ -1732,11 +1756,17 @@
       "@happyvertical/smrt-users/app-contract": [
         "./packages/users/src/app-contract.ts"
       ],
+      "@happyvertical/smrt-users/credential-crypto": [
+        "./packages/users/src/credential-crypto.ts"
+      ],
       "@happyvertical/smrt-users/i18n/catalog": [
         "./packages/users/src/i18n/catalog.ts"
       ],
       "@happyvertical/smrt-users/i18n/catalogs": [
         "./packages/users/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-users/mobile-local": [
+        "./packages/users/src/mobile-local.ts"
       ],
       "@happyvertical/smrt-users/oidc-readiness": [
         "./packages/users/src/oidc-readiness.ts"

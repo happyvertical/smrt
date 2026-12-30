@@ -114,10 +114,6 @@ export const EXPECTED_BROWSER_FAILURES: Record<string, ExpectedFailure> = {
     issue: '#3626',
     reason: 'core migrations (node:os)',
   },
-  '@happyvertical/smrt-tenancy': {
-    issue: '#3624',
-    reason: 'node:async_hooks',
-  },
   '@happyvertical/smrt-timesheets': {
     issue: '#3624',
     reason: 'node:crypto',

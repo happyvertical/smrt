@@ -9,14 +9,22 @@
  *
  * The secret is hashed as `pepper || 0x00 || secret`. The encoding does not say
  * whether a pepper was used, so {@link verifyPepperedSecret} tries both.
- * Comparison uses `timingSafeEqual`.
+ * Node comparison uses `timingSafeEqual`; the browser compares every key byte.
  *
  * Internal module: not exported from the package index.
  *
  * @packageDocumentation
  */
 
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import {
+  deriveScrypt,
+  equalBytes,
+  randomBytes,
+} from '@happyvertical/smrt-users/credential-crypto';
+
+const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const decode = (text: string) =>
+  Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
 /** scrypt cost parameters. */
 export interface ScryptParams {
@@ -63,24 +71,12 @@ function derive(
   secret: string,
   pepper: string,
   params: ScryptParams,
-  salt: Buffer,
-): Promise<Buffer> {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(
-      `${pepper}\u0000${secret}`,
-      salt,
-      SCRYPT_HASH_BYTES,
-      {
-        N: params.N,
-        r: params.r,
-        p: params.p,
-        // Node's default maxmem (32 MiB) is below scrypt's 128·r·(N + p + 2)
-        // bytes for the default parameters; allow headroom so the derivation
-        // never throws.
-        maxmem: 128 * params.r * (params.N + params.p + 2) * 2,
-      },
-      (error, key) => (error ? reject(error) : resolve(key)),
-    );
+  salt: Uint8Array,
+): Promise<Uint8Array> {
+  return deriveScrypt(`${pepper}\u0000${secret}`, salt, {
+    ...params,
+    dkLen: SCRYPT_HASH_BYTES,
+    maxmem: 128 * params.r * (params.N + params.p + 2) * 2,
   });
 }
 
@@ -89,16 +85,16 @@ export async function hashSecret(
   secret: string,
   pepper: string,
   params: ScryptParams,
-  salt: Buffer = randomBytes(SCRYPT_SALT_BYTES),
+  salt: Uint8Array = randomBytes(SCRYPT_SALT_BYTES),
 ): Promise<string> {
   const derived = await derive(secret, pepper, params, salt);
-  return `scrypt$${params.N}$${params.r}$${params.p}$${salt.toString('base64')}$${derived.toString('base64')}`;
+  return `scrypt$${params.N}$${params.r}$${params.p}$${encode(salt)}$${encode(derived)}`;
 }
 
 interface ParsedScryptHash {
   params: ScryptParams;
-  salt: Buffer;
-  hash: Buffer;
+  salt: Uint8Array;
+  hash: Uint8Array;
 }
 
 /** Parse an encoded hash; null for anything malformed or out of bounds. */
@@ -110,14 +106,18 @@ export function parseScryptHash(encoded: string): ParsedScryptHash | null {
   }
   const params = { N: Number(N), r: Number(r), p: Number(p) };
   if (!isValidScryptParams(params)) return null;
-  const hash = Buffer.from(hashB64, 'base64');
-  if (hash.length !== SCRYPT_HASH_BYTES) return null;
-  return { params, salt: Buffer.from(saltB64, 'base64'), hash };
+  try {
+    const hash = decode(hashB64);
+    if (hash.length !== SCRYPT_HASH_BYTES) return null;
+    return { params, salt: decode(saltB64), hash };
+  } catch {
+    return null;
+  }
 }
 
 /**
- * Verify `secret` against an encoded hash in constant time. A malformed
- * encoding verifies false.
+ * Verify `secret` against an encoded hash without an early exit on a differing
+ * key byte. A malformed encoding verifies false.
  */
 export async function verifySecretHash(
   secret: string,
@@ -129,7 +129,7 @@ export async function verifySecretHash(
   const candidate = await derive(secret, pepper, parsed.params, parsed.salt);
   return (
     candidate.length === parsed.hash.length &&
-    timingSafeEqual(candidate, parsed.hash)
+    equalBytes(candidate, parsed.hash)
   );
 }
 

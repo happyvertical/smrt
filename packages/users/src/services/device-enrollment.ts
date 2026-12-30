@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 
 /** A host-selected resource scope. Keep it separate from credential input. */
 export interface DeviceEnrollmentScope {
@@ -29,7 +30,7 @@ export type DeviceEnrollmentBinding = Omit<
 >;
 
 export function deviceEnrollmentId(sessionId: string): string {
-  return createHash('sha256').update(sessionId).digest('hex');
+  return bytesToHex(sha256(new TextEncoder().encode(sessionId)));
 }
 
 export function isDeviceEnrollmentScope(

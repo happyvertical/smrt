@@ -5,6 +5,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { getDatabase } from '@happyvertical/sql';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SmrtClass } from '../class';
+import { ensureSystemTables } from '../system/bootstrap';
 import { SMRT_SCHEMA_VERSION } from '../system/schema';
 import { getTestDatabase } from '../testing/database';
 import { cleanupFileDatabase } from '../testing/file-cleanup';
@@ -109,6 +110,9 @@ it('does not share in-flight work across distinct handles with the same URL', as
   paths.push(path);
   const db = await getDatabase({ type: 'sqlite', url: path });
   databases.push(db);
+  // Both facades should read the version while initializing. A fresh catalog
+  // intentionally skips the version read until the ledger has been created.
+  await ensureSystemTables(db);
   // A second adapter facade of the same native connection has a different
   // object identity but the same persistent URL. In-flight work must retain
   // handle identity because real handles can own different transactions.
@@ -121,4 +125,41 @@ it('does not share in-flight work across distinct handles with the same URL', as
   ]);
   expect(attemptsA()).toBe(1);
   expect(attemptsB()).toBe(1);
+});
+
+it('retries initialization after the caller rolls back an embedded bootstrap', async () => {
+  const path = join(tmpdir(), `smrt-3944-rollback-${randomUUID()}.db`);
+  paths.push(path);
+  const db = await getDatabase({ type: 'sqlite', url: path });
+  databases.push(db);
+  if (!db.transaction) throw new Error('SQLite transactions are required');
+
+  await expect(
+    db.transaction(async (tx) => {
+      await new BootstrapProbe({ db: tx }).ready();
+      expect(await tx.tableExists('_smrt_migrations')).toBe(true);
+      throw new Error('rollback after bootstrap');
+    }),
+  ).rejects.toThrow('rollback after bootstrap');
+  expect(await db.tableExists('_smrt_migrations')).toBe(false);
+
+  await new BootstrapProbe({ db }).ready();
+  expect(
+    await db.get('_smrt_migrations', { version: SMRT_SCHEMA_VERSION }),
+  ).toMatchObject({ version: SMRT_SCHEMA_VERSION });
+});
+
+it('reuses committed file bootstrap without taking a read lock in a new SQLite transaction', async () => {
+  const path = join(tmpdir(), `smrt-3944-warm-${randomUUID()}.db`);
+  paths.push(path);
+  const db = await getDatabase({ type: 'sqlite', url: path });
+  databases.push(db);
+  if (!db.transaction) throw new Error('SQLite transactions are required');
+  await new BootstrapProbe({ db }).ready();
+
+  await db.transaction(async (tx) => {
+    const query = vi.spyOn(tx, 'query');
+    await new BootstrapProbe({ db: tx }).ready();
+    expect(query).not.toHaveBeenCalled();
+  });
 });
