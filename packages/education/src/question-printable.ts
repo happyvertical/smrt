@@ -5,6 +5,10 @@ import {
   rgb,
   StandardFonts,
 } from 'pdf-lib';
+import {
+  activityExerciseLines,
+  activityMarkingLines,
+} from './activity-paper.js';
 import { CourseAuthoringValidationError } from './course-authoring-contracts.js';
 import {
   type GuardianQuestionItem,
@@ -250,9 +254,14 @@ function renderItem(
   if (item.activity) {
     const { paper, context } = item.activity;
     if (context?.text) w.text(context.text, { indent: 16 });
-    if (context?.figure) w.text(context.figure.alt, { indent: 16, size: 9 });
+    if (context?.figure) {
+      w.text('Figure description', { indent: 16, bold: true });
+      w.text(context.figure.alt, { indent: 16 });
+    }
     w.text(paper.reference, { indent: 16, size: 9 });
     w.text(paper.instructions, { indent: 16 });
+    for (const line of activityExerciseLines(item.activity))
+      w.text(line, { indent: 16 });
   }
   if (item.choices.length)
     for (const [index, choice] of item.choices.entries())
@@ -274,8 +283,9 @@ function renderItem(
     const material = guardian.teachingMaterial;
     if (material?.workedSolution)
       w.text(`Worked solution: ${material.workedSolution}`, { indent: 16 });
-    if (material?.marking.kind === 'manual')
-      w.text('Manual review', { indent: 16, bold: true });
+    if (item.activity && material)
+      for (const line of activityMarkingLines(item.activity, material.marking))
+        w.text(line, { indent: 16 });
     if (!key && !material)
       w.text('Key: not provided', { indent: 16, bold: true });
     if (key) {
