@@ -5303,6 +5303,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./release",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Signed APK release helpers (streaming SHA-256 checksum, version manifest JSON, and secret-safe apksigner wrapper) pairing with smrt-capacitor-session in-app APK updates."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./storage",
     "issue": 6569,
     "nearest": [

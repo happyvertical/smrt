@@ -55,6 +55,22 @@ public final class UpdatePolicyTest {
         check(!UpdatePolicy.sameOrigin("about:blank", "https://hearthed.org"), "about:blank");
         check(!UpdatePolicy.sameOrigin("https://hearthed.org/", null), "no server url");
 
+        // Bundled bearer-session shells (#6569): no server.url, explicit updateOrigin + appOrigins.
+        check("https://api.example.test".equals(UpdatePolicy.resolveUpdateOrigin(null, "https://api.example.test/")), "bundled updateOrigin normalized");
+        check(UpdatePolicy.resolveUpdateOrigin(null, "http://api.example.test") == null, "bundled updateOrigin rejects http");
+        check(UpdatePolicy.resolveUpdateOrigin(null, "https://api.example.test/path") == null, "bundled updateOrigin rejects path");
+        check(UpdatePolicy.resolveUpdateOrigin(null, "https://user@api.example.test") == null, "bundled updateOrigin rejects user info");
+        check(UpdatePolicy.resolveUpdateOrigin("https://live.example.test", "https://api.example.test")
+                .equals("https://live.example.test"), "live server.url takes precedence");
+        check(UpdatePolicy.pageAllowed("https://localhost/app", null, "https://api.example.test", null), "bundled https://localhost allowed");
+        check(UpdatePolicy.pageAllowed("capacitor://localhost/index.html", null, "https://api.example.test", null), "bundled capacitor://localhost allowed");
+        check(!UpdatePolicy.pageAllowed("https://evil.example/app", null, "https://api.example.test", null), "bundled foreign page rejected");
+        check(!UpdatePolicy.pageAllowed("https://localhost/app", null, null, null), "bundled without updateOrigin rejected");
+        check(UpdatePolicy.pageAllowed("https://shell.example.test/", null, "https://api.example.test", Collections.singletonList("https://shell.example.test")), "custom bundled appOrigin allowed");
+        check(!UpdatePolicy.pageAllowed("https://localhost/", null, "https://api.example.test", Collections.singletonList("https://shell.example.test")), "default origin excluded when custom appOrigins set");
+        check(UpdatePolicy.accept("https://api.example.test/download/android/app-7.apk",
+                UpdatePolicy.resolveUpdateOrigin(null, "https://api.example.test"), updates) != null, "bundled update URL accepted");
+
         String digest = "a".repeat(64);
         check(UpdatePolicy.normalizeSha256(digest.toUpperCase()).equals(digest), "digest lower-cased");
         check(UpdatePolicy.normalizeSha256("abc") == null, "short digest");

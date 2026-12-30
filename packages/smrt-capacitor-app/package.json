@@ -14,6 +14,7 @@
     "dist",
     "android/src/main/",
     "android/build.gradle",
+    "scripts/sign-apk.sh",
     "AGENTS.md",
     "CLAUDE.md",
     "README.md"
@@ -47,6 +48,10 @@
     "./device": {
       "types": "./dist/device.d.ts",
       "import": "./dist/device.js"
+    },
+    "./release": {
+      "types": "./dist/release.d.ts",
+      "import": "./dist/release.js"
     }
   },
   "scripts": {

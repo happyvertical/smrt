@@ -12,7 +12,17 @@ WebView cookie shells).
 - `src/validate.ts` (`./validate`): Node-only validator (`validateBundledApp`)
   enforcing app ID, no release `server.url`, no cleartext traffic, plugin and
   permission allow-lists, non-debuggable builds, and release signing config.
-- `src/cli.ts` (`smrt-capacitor-app`): CLI entry for bundling and validation.
+- `src/storage.ts` (`./storage`): web-safe `SecureTokenStore` interface,
+  browser/memory fallback, and Android Keystore AES-256-GCM native plugin.
+- `src/device.ts` (`./device`): unified `DeviceBridge` interface
+  (photo-to-file, video-by-path, location permissions, file picker, SAF
+  folder/USB import, durable readback, share) with browser fallback and Android
+  native plugin.
+- `src/release.ts` (`./release`) and `scripts/sign-apk.sh`: signed APK
+  helpers (v2+v3 signing from env/file secrets without printing them, streaming
+  SHA-256, and version manifest JSON matching `smrt-capacitor-session`).
+- `src/cli.ts` (`smrt-capacitor-app`): CLI entry for `bundle`, `validate`,
+  `manifest`, and `sign-apk`.
 
 ## Validation
 

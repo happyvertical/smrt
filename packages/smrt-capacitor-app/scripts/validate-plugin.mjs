@@ -65,6 +65,7 @@ const SPEC = [
   { path: `${JAVA}/SmrtDeviceFileProvider.java`, mustContain: ['extends FileProvider'] },
   { path: 'android/src/main/res/xml/smrt_device_paths.xml', mustContain: ['smrt-media/'] },
   { path: 'test/DevicePolicyTest.java' },
+  { path: 'scripts/sign-apk.sh', mustContain: ['--v2-signing-enabled true', '--v3-signing-enabled true', 'SMRT_APK_KEYSTORE'] },
   {
     path: 'android/src/main/AndroidManifest.xml',
     mustContain: [

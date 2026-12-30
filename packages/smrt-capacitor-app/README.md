@@ -57,3 +57,23 @@ video capture by file path (never bridging raw bytes), location with explicit
 folder/card-reader/USB import (`ACTION_OPEN_DOCUMENT_TREE`), durable readback
 for offline replay queues, and share. Hosts not using camera, microphone, or
 location may strip unused manifest permissions with `tools:node="remove"`.
+
+## Signed APK releases (`./release`)
+
+Sign a release APK using credentials supplied via environment variables or
+secret files (`SMRT_APK_KEYSTORE`, `SMRT_APK_KEY_ALIAS`, and
+`SMRT_APK_KEYSTORE_PASSWORD_FILE` or `SMRT_APK_KEYSTORE_PASSWORD`) without
+printing secret values, then emit a checksum sidecar and version manifest JSON
+compatible with `@happyvertical/smrt-capacitor-session`'s `installUpdate`:
+
+```bash
+smrt-capacitor-app sign-apk --in app-release-unsigned.apk --out app-release.apk --checksum-out app-release.apk.sha256
+smrt-capacitor-app manifest \
+  --apk app-release.apk \
+  --app-id com.example.fieldapp \
+  --version 1.0.0 \
+  --build 1 \
+  --url https://api.example.test/download/android/app-release.apk \
+  --out manifest.json \
+  --checksum-out app-release.apk.sha256
+```
