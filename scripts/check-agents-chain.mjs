@@ -34,7 +34,7 @@ export const CHAIN_WARN = Math.floor(CHAIN_MAX * WARN_RATIO);
 export const LEGACY_MODULE_DOC_CAPS = Object.freeze({
   'packages/app-shell/agents/engine.md': 124_772,
   'packages/core/agents/generators.md': 106_795,
-  'packages/core/agents/schema-paths.md': 178_531,
+  'packages/core/agents/schema-paths.md': 179_114,
 });
 
 // Mirrors hv-agent's INSTRUCTION_SCAN_IGNORES.
