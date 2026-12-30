@@ -451,6 +451,16 @@ test('checkContextMapCompleteness requires CONTEXT-MAP.md in the SMRT monorepo a
     join(root, 'packages', 'tool-only', 'package.json'),
     JSON.stringify({ name: '@happyvertical/smrt-tool-only', version: '0.81.0' }),
   );
+  mkdirSync(join(root, 'packages', 'smrt-playground', 'host'), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(root, 'packages', 'smrt-playground', 'host', 'package.json'),
+    JSON.stringify({
+      name: '@happyvertical/smrt-playground-host',
+      private: true,
+    }),
+  );
 
   // Prose-only mention outside the Packages table column does not satisfy the gate.
   writeFileSync(
@@ -462,10 +472,11 @@ test('checkContextMapCompleteness requires CONTEXT-MAP.md in the SMRT monorepo a
   assert.equal(missing[0].code, 'context-map-package-missing');
   assert.match(missing[0].message, /@happyvertical\/smrt-jobs/);
   assert.match(missing[0].message, /@happyvertical\/smrt-tool-only/);
+  assert.match(missing[0].message, /@happyvertical\/smrt-playground-host/);
 
   writeFileSync(
     join(root, 'CONTEXT-MAP.md'),
-    '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core`, `jobs`, `tool-only` |\n',
+    '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core`, `jobs`, `tool-only`, `packages/smrt-playground/host` |\n',
   );
   assert.deepEqual(checkContextMapCompleteness(models, root), []);
 });

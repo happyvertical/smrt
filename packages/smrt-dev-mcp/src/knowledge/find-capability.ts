@@ -127,6 +127,7 @@ interface ShippedCliCommandEntry {
 }
 
 interface ShippedCapabilitiesPayload {
+  cliVersion?: string;
   uiSlots: ShippedUiSlotEntry[];
   services: ShippedServiceEntry[];
   cliCommands: ShippedCliCommandEntry[];
@@ -443,6 +444,134 @@ function extractPackageUiSlots(
   return slots;
 }
 
+const SERVICE_NAME_EXACT_RE =
+  /^(?:[A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate|Engine)|(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve|enable)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window|Host|Routes|Handler|Handlers|Tools|Turn)?)$/;
+
+function resolveRelativeModuleSource(
+  fromFile: string,
+  specifier: string,
+): string | undefined {
+  if (!specifier.startsWith('.')) return undefined;
+  const baseDir = dirname(fromFile);
+  const stripped = specifier.replace(
+    /\.(d\.mts|d\.cts|d\.ts|mjs|cjs|js|ts)$/,
+    '',
+  );
+  const candidates = [
+    resolve(baseDir, specifier),
+    resolve(baseDir, `${stripped}.ts`),
+    resolve(baseDir, `${stripped}.d.ts`),
+    resolve(baseDir, stripped, 'index.ts'),
+    resolve(baseDir, stripped, 'index.d.ts'),
+    resolve(baseDir, `${stripped}.js`),
+  ];
+  return candidates.find(
+    (file) => existsSync(file) && /\.(d\.ts|ts|mts|js|mjs)$/.test(file),
+  );
+}
+
+function collectModuleValueExports(
+  entryFile: string,
+  visited: Set<string> = new Set(),
+): Set<string> {
+  const realEntry = resolve(entryFile);
+  if (visited.has(realEntry) || visited.size > 64 || !existsSync(realEntry)) {
+    return new Set();
+  }
+  visited.add(realEntry);
+  let content = '';
+  try {
+    content = readFileSync(realEntry, 'utf8');
+  } catch {
+    return new Set();
+  }
+
+  const typeOnlyDecls = new Set<string>();
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*(?:export\s+)?(?:declare\s+)?(?:type|interface)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    typeOnlyDecls.add(m[1]);
+  }
+  for (const m of content.matchAll(/(?:^|\n)\s*import\s+type\s*\{([^}]+)\}/g)) {
+    for (const rawSpec of m[1].split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!trimmed) continue;
+      const parts = trimmed.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[1] ?? parts[0];
+      if (/^[A-Za-z_$][\w$]*$/.test(localName)) typeOnlyDecls.add(localName);
+    }
+  }
+  for (const m of content.matchAll(/(?:^|\n)\s*import\s*\{([^}]+)\}/g)) {
+    for (const rawSpec of m[1].split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!/^type\s+/.test(trimmed)) continue;
+      const rest = trimmed.replace(/^type\s+/, '').trim();
+      const parts = rest.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[1] ?? parts[0];
+      if (/^[A-Za-z_$][\w$]*$/.test(localName)) typeOnlyDecls.add(localName);
+    }
+  }
+
+  const directValueDecls = new Set<string>();
+  const valueNames = new Set<string>();
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*(?:export\s+)?(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:class|function|const|let|var|enum)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    directValueDecls.add(m[1]);
+  }
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:class|function|const|let|var|enum)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    valueNames.add(m[1]);
+  }
+
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s*\{([^}]+)\}(?:\s*from\s*['"]([^'"]+)['"])?/g,
+  )) {
+    const specList = m[1];
+    const fromSpec = m[2];
+    const targetValues = fromSpec
+      ? (() => {
+          const targetFile = resolveRelativeModuleSource(realEntry, fromSpec);
+          return targetFile
+            ? collectModuleValueExports(targetFile, new Set(visited))
+            : null;
+        })()
+      : null;
+
+    for (const rawSpec of specList.split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!trimmed || /^type\s+/.test(trimmed)) continue;
+      const parts = trimmed.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[0];
+      const exportedName = parts[1] ?? parts[0];
+      if (!/^[A-Za-z_$][\w$]*$/.test(exportedName)) continue;
+      if (fromSpec) {
+        if (targetValues && !targetValues.has(localName)) continue;
+      } else if (
+        typeOnlyDecls.has(localName) &&
+        !directValueDecls.has(localName)
+      ) {
+        continue;
+      }
+      valueNames.add(exportedName);
+    }
+  }
+
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s*\*\s*from\s*['"]([^'"]+)['"]/g,
+  )) {
+    const targetFile = resolveRelativeModuleSource(realEntry, m[1]);
+    if (targetFile) {
+      for (const sym of collectModuleValueExports(targetFile, visited)) {
+        valueNames.add(sym);
+      }
+    }
+  }
+
+  return valueNames;
+}
+
 function resolvePackageExportDeclaration(
   pkgDir: string,
   target: unknown,
@@ -458,7 +587,7 @@ function resolvePackageExportDeclaration(
     return undefined;
   } else if (target && typeof target === 'object') {
     const map = target as Record<string, unknown>;
-    for (const key of ['types', 'import', 'default', 'node', 'browser']) {
+    for (const key of ['import', 'default', 'node', 'browser', 'types']) {
       if (map[key]) {
         const resolved = resolvePackageExportDeclaration(pkgDir, map[key]);
         if (resolved) return resolved;
@@ -472,13 +601,15 @@ function resolvePackageExportDeclaration(
     .replace(/^dist\/lib\//, '')
     .replace(/^dist\//, '')
     .replace(/\.(d\.mts|d\.cts|d\.ts|mjs|cjs|js)$/, '');
+  // Prefer authored `src/` TypeScript first (preserves `export type` vs runtime
+  // value exports and relative `export *` edges), falling back to `dist/*.d.ts`.
   const candidates = [
-    join(pkgDir, rel),
-    join(pkgDir, 'dist', `${stripped}.d.ts`),
-    join(pkgDir, 'dist', 'lib', `${stripped}.d.ts`),
     join(pkgDir, 'src', `${stripped}.ts`),
     join(pkgDir, 'src', stripped, 'index.ts'),
     join(pkgDir, `${stripped}.ts`),
+    join(pkgDir, 'dist', `${stripped}.d.ts`),
+    join(pkgDir, 'dist', 'lib', `${stripped}.d.ts`),
+    join(pkgDir, rel),
   ];
   return candidates.find(
     (file) => existsSync(file) && /\.(d\.ts|ts|mts|js|mjs)$/.test(file),
@@ -487,8 +618,9 @@ function resolvePackageExportDeclaration(
 
 /**
  * Extract verified exported service/helper/plugin symbols across all exported
- * subpaths of `pkg`, excluding `@smrt()` model and collection class names so
- * domain models are never misclassified as services.
+ * subpaths of `pkg`, excluding `@smrt()` model and collection class names and
+ * type-only declarations so domain models and TypeScript interfaces/aliases are
+ * never misclassified as runtime services.
  */
 function extractPackageServiceSymbols(pkg: KnowledgePackage): Array<{
   id: string;
@@ -505,8 +637,6 @@ function extractPackageServiceSymbols(pkg: KnowledgePackage): Array<{
     excludedSymbols.add(obj.className);
     if (obj.collection) excludedSymbols.add(obj.collection);
   }
-  const serviceNamePattern =
-    /\b([A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate|Engine)|(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve|enable)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window|Host|Routes|Handler|Handlers|Tools|Turn)?)\b/g;
 
   let rawExports: unknown = { '.': './dist/index.d.ts' };
   try {
@@ -549,44 +679,33 @@ function extractPackageServiceSymbols(pkg: KnowledgePackage): Array<{
       resolvePackageExportDeclaration(pkg.directory, target) ??
       (subpath === '.'
         ? [
-            join(pkg.directory, 'dist', 'index.d.ts'),
             join(pkg.directory, 'src', 'index.ts'),
+            join(pkg.directory, 'dist', 'index.d.ts'),
           ].find((file) => existsSync(file))
         : undefined);
     if (!exportFile) continue;
     const importPath =
       subpath === '.' ? pkg.name : `${pkg.name}/${subpath.slice(2)}`;
-    try {
-      const content = readFileSync(exportFile, 'utf8');
-      for (const line of content.split('\n')) {
-        if (!/\bexport\b/.test(line) || /\bexport\s+type\b/.test(line)) {
-          continue;
-        }
-        for (const match of line.matchAll(serviceNamePattern)) {
-          const symbol = match[1];
-          if (
-            !symbol ||
-            symbol.endsWith('Collection') ||
-            symbol.endsWith('Error') ||
-            symbol.endsWith('Options') ||
-            symbol.endsWith('Props') ||
-            excludedSymbols.has(symbol)
-          ) {
-            continue;
-          }
-          const id = `${importPath}#${symbol}`;
-          if (!found.has(id)) {
-            found.set(id, {
-              id,
-              symbol,
-              entrypoint: `${importPath} (${symbol})`,
-              summary: `Exported capability ${symbol} from ${importPath}.`,
-            });
-          }
-        }
+    for (const symbol of collectModuleValueExports(exportFile)) {
+      if (
+        !SERVICE_NAME_EXACT_RE.test(symbol) ||
+        symbol.endsWith('Collection') ||
+        symbol.endsWith('Error') ||
+        symbol.endsWith('Options') ||
+        symbol.endsWith('Props') ||
+        excludedSymbols.has(symbol)
+      ) {
+        continue;
       }
-    } catch {
-      // Ignore unreadable declaration files.
+      const id = `${importPath}#${symbol}`;
+      if (!found.has(id)) {
+        found.set(id, {
+          id,
+          symbol,
+          entrypoint: `${importPath} (${symbol})`,
+          summary: `Exported capability ${symbol} from ${importPath}.`,
+        });
+      }
     }
   }
   return [...found.values()];
@@ -771,7 +890,134 @@ function scanMonorepoCliCommands(rootDir: string): ShippedCliCommandEntry[] {
       }
     }
   }
+
+  // Extract `smrt app <subcommand>` operations from `APP_COMMANDS` in `app/cli.ts`.
+  const appCliPath = join(cliSrcDir, 'app', 'cli.ts');
+  if (existsSync(appCliPath)) {
+    try {
+      const appText = readFileSync(appCliPath, 'utf8');
+      const appBlock =
+        /APP_COMMANDS[\s\S]*?Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
+          appText,
+        )?.[1];
+      if (appBlock) {
+        const appEntryPattern = new RegExp(
+          `(?:['"]([^'"]+)['"]|([a-z][a-z0-9-]*))\\s*:\\s*${quoted}`,
+          'gms',
+        );
+        for (const m of appBlock.matchAll(appEntryPattern)) {
+          const rawSpec = (m[1] ?? m[2] ?? '').trim();
+          const subName = rawSpec.split(/\s+/)[0];
+          const rawDesc = m[3] ?? m[4] ?? m[5] ?? '';
+          const summary = rawDesc
+            .replace(/\\(['"`\\])/g, '$1')
+            .replace(/\\n/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (!subName || !summary) continue;
+          const cmdKey = `app ${subName}`;
+          if (!seen.has(cmdKey)) {
+            seen.set(cmdKey, {
+              command: `smrt app ${rawSpec}`,
+              name: cmdKey,
+              aliases: [],
+              summary,
+            });
+          }
+        }
+      }
+    } catch {
+      // Optional enrichment.
+    }
+  }
+
   return [...seen.values()];
+}
+
+function collectInstalledCliDistBundleText(
+  cliDir: string,
+  maxDepth = 3,
+): string {
+  const distDir = join(cliDir, 'dist');
+  if (!existsSync(distDir)) return '';
+  const chunks: string[] = [];
+  const walk = (dir: string, depth: number) => {
+    if (depth > maxDepth) return;
+    let entries: string[] = [];
+    try {
+      entries = readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      const full = join(dir, name);
+      if (/\.(mjs|cjs|js)$/.test(name)) {
+        try {
+          chunks.push(readFileSync(full, 'utf8'));
+        } catch {
+          // Ignore unreadable chunk.
+        }
+      } else if (!name.includes('.')) {
+        walk(full, depth + 1);
+      }
+    }
+  };
+  walk(distDir, 0);
+  return chunks.join('\n');
+}
+
+function loadInstalledCliCommandCheck(
+  localCli: KnowledgePackage | undefined,
+  shippedCliVersion?: string,
+): ((canonicalName: string) => boolean) | null {
+  if (!localCli?.isInstalledDependency) return null;
+  if (shippedCliVersion && localCli.version === shippedCliVersion) {
+    return () => true;
+  }
+  const localCapsPath = join(
+    localCli.directory,
+    'dist',
+    'knowledge',
+    'capabilities.json',
+  );
+  if (existsSync(localCapsPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(localCapsPath, 'utf8')) as {
+        cliCommands?: ShippedCliCommandEntry[];
+      };
+      if (Array.isArray(parsed.cliCommands)) {
+        const names = new Set<string>();
+        for (const cmd of parsed.cliCommands) {
+          if (cmd.name) names.add(cmd.name);
+          if (cmd.command) names.add(cmd.command.replace(/^smrt\s+/, ''));
+          for (const alias of cmd.aliases ?? []) names.add(alias);
+        }
+        return (canonicalName: string) => {
+          const base = canonicalName.split(/\s+/)[0];
+          return names.has(canonicalName) || names.has(base);
+        };
+      }
+    } catch {
+      // Fall back to bundle inspection below.
+    }
+  }
+  const bundleText = collectInstalledCliDistBundleText(localCli.directory);
+  return (canonicalName: string) => {
+    if (!bundleText) return false;
+    if (canonicalName.startsWith('app ')) {
+      const sub = canonicalName.slice('app '.length).split(/\s+/)[0];
+      return (
+        (bundleText.includes(`'${sub}'`) ||
+          bundleText.includes(`"${sub}"`) ||
+          bundleText.includes(`${sub}:`)) &&
+        (bundleText.includes('APP_COMMANDS') || bundleText.includes('smrt app'))
+      );
+    }
+    return (
+      bundleText.includes(`'${canonicalName}'`) ||
+      bundleText.includes(`"${canonicalName}"`)
+    );
+  };
 }
 
 function loadShippedCapabilities(
@@ -820,11 +1066,15 @@ function loadShippedCapabilities(
     if (!existsSync(path)) continue;
     try {
       const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
+        cliVersion?: unknown;
         uiSlots?: unknown[];
         services?: unknown[];
         cliCommands?: unknown[];
       };
       return {
+        ...(typeof parsed.cliVersion === 'string'
+          ? { cliVersion: parsed.cliVersion }
+          : {}),
         uiSlots: Array.isArray(parsed.uiSlots)
           ? parsed.uiSlots.filter(
               (item): item is ShippedUiSlotEntry =>
@@ -1390,18 +1640,37 @@ export async function findCapability(
   }
 
   // 4. Registered CLI commands (from shipped capabilities + built-in summary list) & Dev MCP tools
-  const cliMeta = installMeta('@happyvertical/smrt-cli', localPackages);
+  const defaultCliMeta = installMeta(
+    '@happyvertical/smrt-cli',
+    localPackages,
+    shippedCapabilities.cliVersion,
+  );
+  const installedCliHasCommand = loadInstalledCliCommandCheck(
+    localPackages.get('@happyvertical/smrt-cli'),
+    shippedCapabilities.cliVersion,
+  );
+  const cliCommandMetaFor = (canonicalName: string) => {
+    if (installedCliHasCommand && !installedCliHasCommand(canonicalName)) {
+      return releaseCandidateMeta(
+        '@happyvertical/smrt-cli',
+        localPackages,
+        shippedCapabilities.cliVersion,
+      );
+    }
+    return defaultCliMeta;
+  };
   for (const cmd of shippedCapabilities.cliCommands) {
     const commandStr =
       cmd.command ?? (cmd.name ? `smrt ${cmd.name}` : undefined);
     if (!commandStr || typeof cmd.summary !== 'string') continue;
     const canonicalName = cmd.name ?? commandStr.replace(/^smrt\s+/, '');
+    const cmdMeta = cliCommandMetaFor(canonicalName);
     addCandidate({
       kind: 'cli-command',
       id: `cli:${canonicalName}`,
       name: commandStr,
       packageName: '@happyvertical/smrt-cli',
-      ...cliMeta,
+      ...cmdMeta,
       entrypoint: commandStr,
       summary: cmd.summary,
       componentPage: '/components/smrt-cli.md',
@@ -1420,12 +1689,13 @@ export async function findCapability(
       .split(/\s+\[/)[0]
       .split(/\s+</)[0]
       .trim();
+    const cmdMeta = cliCommandMetaFor(canonicalName);
     addCandidate({
       kind: 'cli-command',
       id: `cli:${canonicalName}`,
       name: cmd.command,
       packageName: '@happyvertical/smrt-cli',
-      ...cliMeta,
+      ...cmdMeta,
       entrypoint: cmd.command,
       summary: cmd.summary,
       componentPage: '/components/smrt-cli.md',

@@ -410,7 +410,12 @@ export async function runKnowledgeFindCommand(
       continue;
     }
     if (token === '--format' || token === '-f') {
-      options.format = rawArgs[i + 1];
+      const val = rawArgs[i + 1];
+      if (!val || val.startsWith('-')) {
+        console.error('Option --format requires a value (markdown or json).');
+        return 1;
+      }
+      options.format = val;
       i += 1;
       continue;
     }
@@ -419,7 +424,12 @@ export async function runKnowledgeFindCommand(
       continue;
     }
     if (token === '--kind') {
-      options.kind = rawArgs[i + 1];
+      const val = rawArgs[i + 1];
+      if (!val || val.startsWith('-')) {
+        console.error('Option --kind requires a value.');
+        return 1;
+      }
+      options.kind = val;
       i += 1;
       continue;
     }
@@ -428,7 +438,12 @@ export async function runKnowledgeFindCommand(
       continue;
     }
     if (token === '--package') {
-      options.package = rawArgs[i + 1];
+      const val = rawArgs[i + 1];
+      if (!val || val.startsWith('-')) {
+        console.error('Option --package requires a value.');
+        return 1;
+      }
+      options.package = val;
       i += 1;
       continue;
     }
@@ -436,15 +451,23 @@ export async function runKnowledgeFindCommand(
       options.package = token.slice('--package='.length);
       continue;
     }
-    if (token === '--limit') {
-      const parsed = Number(rawArgs[i + 1]);
-      if (Number.isFinite(parsed)) options.limit = parsed;
-      i += 1;
-      continue;
-    }
-    if (token.startsWith('--limit=')) {
-      const parsed = Number(token.slice('--limit='.length));
-      if (Number.isFinite(parsed)) options.limit = parsed;
+    if (token === '--limit' || token.startsWith('--limit=')) {
+      const rawLimit =
+        token === '--limit' ? rawArgs[++i] : token.slice('--limit='.length);
+      if (rawLimit === undefined || !/^\d+$/.test(rawLimit.trim())) {
+        console.error(
+          `Invalid --limit value "${rawLimit ?? ''}": expected an integer between 1 and 100.`,
+        );
+        return 1;
+      }
+      const parsed = Number(rawLimit.trim());
+      if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
+        console.error(
+          `Invalid --limit value "${rawLimit}": expected an integer between 1 and 100.`,
+        );
+        return 1;
+      }
+      options.limit = parsed;
       continue;
     }
     if (token === '--timing') {

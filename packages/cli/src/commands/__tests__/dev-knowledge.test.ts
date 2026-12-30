@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -92,12 +92,22 @@ describe('dev:knowledge commands', () => {
         `import { writeFileSync } from 'node:fs';\nwriteFileSync(${JSON.stringify(sentinel)}, 'entry-ran');\nthrow new Error('dist/index.js must not execute');\n`,
       );
 
-      for (const subcmd of ['knowledge:find', 'dev:knowledge-find']) {
-        const stdout = execFileSync(
-          process.execPath,
-          [cliEntry, subcmd, 'webhook signature', '--json', '--limit', '3'],
-          { cwd: projectDir, encoding: 'utf8' },
-        );
+      for (const argv of [
+        ['knowledge:find', 'webhook signature', '--json', '--limit', '3'],
+        ['dev:knowledge-find', 'webhook signature', '--json', '--limit', '3'],
+        [
+          '--timing',
+          'knowledge:find',
+          'webhook signature',
+          '--json',
+          '--limit',
+          '3',
+        ],
+      ]) {
+        const stdout = execFileSync(process.execPath, [cliEntry, ...argv], {
+          cwd: projectDir,
+          encoding: 'utf8',
+        });
         const parsed = JSON.parse(stdout) as {
           matches: Array<{ packageName: string }>;
         };
@@ -108,6 +118,15 @@ describe('dev:knowledge commands', () => {
         ).toBe(true);
         expect(existsSync(sentinel)).toBe(false);
       }
+
+      const badLimit = spawnSync(
+        process.execPath,
+        [cliEntry, 'knowledge:find', 'webhook', '--limit=abc'],
+        { cwd: projectDir, encoding: 'utf8' },
+      );
+      expect(badLimit.status).toBe(1);
+      expect(badLimit.stderr).toContain('Invalid --limit value');
+      expect(existsSync(sentinel)).toBe(false);
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }

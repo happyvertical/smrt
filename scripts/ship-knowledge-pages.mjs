@@ -49,8 +49,128 @@ function isSmrtPublicPackageName(name) {
   );
 }
 
-const SERVICE_SYMBOL_PATTERN =
-  /\b([A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate|Engine)|(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve|enable)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window|Host|Routes|Handler|Handlers|Tools|Turn)?)\b/g;
+const SERVICE_NAME_EXACT_RE =
+  /^(?:[A-Z][A-Za-z0-9]*(?:Service|Dispatcher|Resolver|Runner|Driver|Store|Builder|Limiter|Coordinator|Adapter|Gate|Engine)|(?:create|register|resolve|open|mount|define|with|smrt|build|check|validate|run|serve|enable)[A-Z][A-Za-z0-9]*(?:Plugin|Service|Runner|Driver|Jobs|Store|Runtime|Bus|Client|Prompt|Approval|Policy|Window|Host|Routes|Handler|Handlers|Tools|Turn)?)$/;
+
+function resolveRelativeModuleFile(fromFile, specifier) {
+  if (!specifier.startsWith('.')) return null;
+  const baseDir = dirname(fromFile);
+  const stripped = specifier.replace(/\.(d\.mts|d\.cts|d\.ts|mjs|cjs|js|ts)$/, '');
+  const candidates = [
+    resolve(baseDir, specifier),
+    resolve(baseDir, `${stripped}.ts`),
+    resolve(baseDir, `${stripped}.d.ts`),
+    resolve(baseDir, stripped, 'index.ts'),
+    resolve(baseDir, stripped, 'index.d.ts'),
+    resolve(baseDir, `${stripped}.js`),
+  ];
+  return (
+    candidates.find(
+      (file) => existsSync(file) && /\.(d\.ts|ts|mts|js|mjs)$/.test(file),
+    ) ?? null
+  );
+}
+
+function collectRuntimeValueExports(entryFile, visited = new Set()) {
+  const realEntry = resolve(entryFile);
+  if (visited.has(realEntry) || visited.size > 64 || !existsSync(realEntry)) {
+    return new Set();
+  }
+  visited.add(realEntry);
+  let content = '';
+  try {
+    content = readFileSync(realEntry, 'utf8');
+  } catch {
+    return new Set();
+  }
+
+  const typeOnlyDecls = new Set();
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*(?:export\s+)?(?:declare\s+)?(?:type|interface)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    typeOnlyDecls.add(m[1]);
+  }
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*import\s+type\s*\{([^}]+)\}/g,
+  )) {
+    for (const rawSpec of m[1].split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!trimmed) continue;
+      const parts = trimmed.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[1] ?? parts[0];
+      if (/^[A-Za-z_$][\w$]*$/.test(localName)) typeOnlyDecls.add(localName);
+    }
+  }
+  for (const m of content.matchAll(/(?:^|\n)\s*import\s*\{([^}]+)\}/g)) {
+    for (const rawSpec of m[1].split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!/^type\s+/.test(trimmed)) continue;
+      const rest = trimmed.replace(/^type\s+/, '').trim();
+      const parts = rest.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[1] ?? parts[0];
+      if (/^[A-Za-z_$][\w$]*$/.test(localName)) typeOnlyDecls.add(localName);
+    }
+  }
+
+  const directValueDecls = new Set();
+  const valueNames = new Set();
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*(?:export\s+)?(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:class|function|const|let|var|enum)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    directValueDecls.add(m[1]);
+  }
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:class|function|const|let|var|enum)\s+([A-Za-z_$][\w$]*)\b/g,
+  )) {
+    valueNames.add(m[1]);
+  }
+
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s*\{([^}]+)\}(?:\s*from\s*['"]([^'"]+)['"])?/g,
+  )) {
+    const specList = m[1];
+    const fromSpec = m[2];
+    const targetValues = fromSpec
+      ? (() => {
+          const targetFile = resolveRelativeModuleFile(realEntry, fromSpec);
+          return targetFile
+            ? collectRuntimeValueExports(targetFile, new Set(visited))
+            : null;
+        })()
+      : null;
+
+    for (const rawSpec of specList.split(',')) {
+      const trimmed = rawSpec.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+      if (!trimmed || /^type\s+/.test(trimmed)) continue;
+      const parts = trimmed.split(/\s+as\s+/).map((p) => p.trim());
+      const localName = parts[0];
+      const exportedName = parts[1] ?? parts[0];
+      if (!/^[A-Za-z_$][\w$]*$/.test(exportedName)) continue;
+      if (fromSpec) {
+        if (targetValues && !targetValues.has(localName)) continue;
+      } else if (
+        typeOnlyDecls.has(localName) &&
+        !directValueDecls.has(localName)
+      ) {
+        continue;
+      }
+      valueNames.add(exportedName);
+    }
+  }
+
+  for (const m of content.matchAll(
+    /(?:^|\n)\s*export\s*\*\s*from\s*['"]([^'"]+)['"]/g,
+  )) {
+    const targetFile = resolveRelativeModuleFile(realEntry, m[1]);
+    if (targetFile) {
+      for (const sym of collectRuntimeValueExports(targetFile, visited)) {
+        valueNames.add(sym);
+      }
+    }
+  }
+
+  return valueNames;
+}
 
 function resolveExportDeclarationTarget(pkgDir, target) {
   let targetStr = '';
@@ -63,7 +183,7 @@ function resolveExportDeclarationTarget(pkgDir, target) {
     }
     return null;
   } else if (target && typeof target === 'object') {
-    for (const key of ['types', 'import', 'default', 'node', 'browser']) {
+    for (const key of ['import', 'default', 'node', 'browser', 'types']) {
       if (target[key]) {
         const found = resolveExportDeclarationTarget(pkgDir, target[key]);
         if (found) return found;
@@ -78,13 +198,15 @@ function resolveExportDeclarationTarget(pkgDir, target) {
     .replace(/^dist\//, '')
     .replace(/\.(d\.mts|d\.cts|d\.ts|mjs|cjs|js)$/, '');
 
+  // Prefer authored `src/` TypeScript first (preserves `export type` vs value
+  // exports and relative `export *` edges), falling back to `dist/*.d.ts`.
   const candidates = [
-    join(pkgDir, rel),
-    join(pkgDir, 'dist', `${stripped}.d.ts`),
-    join(pkgDir, 'dist', 'lib', `${stripped}.d.ts`),
     join(pkgDir, 'src', `${stripped}.ts`),
     join(pkgDir, 'src', stripped, 'index.ts'),
     join(pkgDir, `${stripped}.ts`),
+    join(pkgDir, 'dist', `${stripped}.d.ts`),
+    join(pkgDir, 'dist', 'lib', `${stripped}.d.ts`),
+    join(pkgDir, rel),
   ];
   return (
     candidates.find(
@@ -128,42 +250,32 @@ function extractVerifiedPackageServices(
     }
     const declFile = resolveExportDeclarationTarget(pkgDir, target);
     if (!declFile) continue;
-    let content = '';
-    try {
-      content = readFileSync(declFile, 'utf8');
-    } catch {
-      continue;
-    }
     const importPath =
       subpath === '.' ? pkgName : `${pkgName}/${subpath.slice(2)}`;
-    for (const line of content.split('\n')) {
-      if (!/\bexport\b/.test(line) || /\bexport\s+type\b/.test(line)) continue;
-      for (const match of line.matchAll(SERVICE_SYMBOL_PATTERN)) {
-        const symbol = match[1];
-        if (
-          !symbol ||
-          symbol.endsWith('Collection') ||
-          symbol.endsWith('Error') ||
-          symbol.endsWith('Options') ||
-          symbol.endsWith('Props') ||
-          excludedSymbols.has(symbol)
-        ) {
-          continue;
-        }
-        const id = `${importPath}#${symbol}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
-        services.push({
-          id,
-          symbol,
-          packageName: pkgName,
-          version,
-          subpath,
-          importPath,
-          entrypoint: `${importPath} (${symbol})`,
-          summary: `Exported capability ${symbol} from ${importPath}.`,
-        });
+    for (const symbol of collectRuntimeValueExports(declFile)) {
+      if (
+        !SERVICE_NAME_EXACT_RE.test(symbol) ||
+        symbol.endsWith('Collection') ||
+        symbol.endsWith('Error') ||
+        symbol.endsWith('Options') ||
+        symbol.endsWith('Props') ||
+        excludedSymbols.has(symbol)
+      ) {
+        continue;
       }
+      const id = `${importPath}#${symbol}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      services.push({
+        id,
+        symbol,
+        packageName: pkgName,
+        version,
+        subpath,
+        importPath,
+        entrypoint: `${importPath} (${symbol})`,
+        summary: `Exported capability ${symbol} from ${importPath}.`,
+      });
     }
   }
   return services;
@@ -230,6 +342,36 @@ function extractRegisteredCliCommands(rootDir) {
           aliases: [...new Set(aliases)],
           summary,
         });
+      }
+    }
+  }
+
+  // Extract `smrt app <subcommand>` operations from `APP_COMMANDS` in `app/cli.ts`.
+  const appCliPath = join(cliSrcDir, 'app', 'cli.ts');
+  if (existsSync(appCliPath)) {
+    const appText = readFileSync(appCliPath, 'utf8');
+    const appBlock = /APP_COMMANDS[\s\S]*?Object\.freeze\(\{([\s\S]*?)\}\);/.exec(
+      appText,
+    )?.[1];
+    if (appBlock) {
+      const appEntryPattern = new RegExp(
+        `(?:['"]([^'"]+)['"]|([a-z][a-z0-9-]*))\\s*:\\s*${QUOTED_STRING_PATTERN}`,
+        'gms',
+      );
+      for (const m of appBlock.matchAll(appEntryPattern)) {
+        const rawSpec = (m[1] ?? m[2] ?? '').trim();
+        const subName = rawSpec.split(/\s+/)[0];
+        const summary = unescapeLiteral(m[3], m[4], m[5]);
+        if (!subName || !summary) continue;
+        const cmdKey = `app ${subName}`;
+        if (!seen.has(cmdKey)) {
+          seen.set(cmdKey, {
+            command: `smrt app ${rawSpec}`,
+            name: cmdKey,
+            aliases: [],
+            summary,
+          });
+        }
       }
     }
   }

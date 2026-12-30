@@ -228,13 +228,53 @@ describe('findCapability in an isolated downstream consumer project', () => {
     ).toBe(true);
   });
 
-  it('never misclassifies domain models like Sku as services owned by another package', async () => {
+  it('never misclassifies domain models like Sku or type-only aliases like WorkerRunner as services, while indexing star-reexported factories like createDispatchBus and smrt app subcommands', async () => {
     const svcResult = await findCapability({
       query: 'Sku',
       rootDir: consumerDir,
       kinds: ['service'],
     });
     expect(svcResult.matches.some((m) => m.name === 'Sku')).toBe(false);
+
+    const workerRunnerSvc = await findCapability({
+      query: 'WorkerRunner',
+      rootDir: consumerDir,
+      kinds: ['service'],
+    });
+    expect(workerRunnerSvc.matches.some((m) => m.name === 'WorkerRunner')).toBe(
+      false,
+    );
+
+    const dispatchBusSvc = await findCapability({
+      query: 'createDispatchBus',
+      rootDir: consumerDir,
+      kinds: ['service'],
+    });
+    expect(
+      dispatchBusSvc.matches.some(
+        (m) =>
+          m.name === 'createDispatchBus' &&
+          m.packageName === '@happyvertical/smrt-core',
+      ),
+    ).toBe(true);
+
+    const appStartCli = await findCapability({
+      query: 'smrt app start',
+      rootDir: consumerDir,
+      kinds: ['cli-command'],
+    });
+    expect(
+      appStartCli.matches.some((m) => m.name.startsWith('smrt app start')),
+    ).toBe(true);
+
+    const appDoctorCli = await findCapability({
+      query: 'smrt app doctor',
+      rootDir: consumerDir,
+      kinds: ['cli-command'],
+    });
+    expect(
+      appDoctorCli.matches.some((m) => m.name.startsWith('smrt app doctor')),
+    ).toBe(true);
 
     const modelResult = await findCapability({
       query: 'Sku',
@@ -259,6 +299,7 @@ describe('findCapability in an isolated downstream consumer project', () => {
           version: '0.1.0',
           dependencies: {
             '@happyvertical/smrt-commerce': '0.77.9',
+            '@happyvertical/smrt-cli': '0.77.9',
           },
         }),
       );
@@ -366,6 +407,68 @@ describe('findCapability in an isolated downstream consumer project', () => {
       });
       expect(
         installedOnlyRfq.matches.some((m) => m.name === 'ProcurementRfqRecord'),
+      ).toBe(false);
+
+      // Simulate an older installed @happyvertical/smrt-cli@0.77.9 that had
+      // `db:migrate` in its dist bundle, predating `users:grant-installation-owner`.
+      const oldCliDir = join(
+        appDir,
+        'node_modules',
+        '@happyvertical',
+        'smrt-cli',
+      );
+      mkdirSync(join(oldCliDir, 'dist'), { recursive: true });
+      writeFileSync(
+        join(oldCliDir, 'package.json'),
+        JSON.stringify({
+          name: '@happyvertical/smrt-cli',
+          version: '0.77.9',
+          description: 'Older CLI install',
+        }),
+      );
+      writeFileSync(
+        join(oldCliDir, 'dist', 'index.js'),
+        "export const commands = { 'db:migrate': {} };\n",
+      );
+
+      const oldCliExistingCmd = await findCapability({
+        query: 'db:migrate',
+        rootDir: appDir,
+        kinds: ['cli-command'],
+      });
+      const migrateMatch = oldCliExistingCmd.matches.find((m) =>
+        m.name.includes('db:migrate'),
+      );
+      expect(migrateMatch).toMatchObject({
+        installStatus: 'installed',
+        version: '0.77.9',
+      });
+
+      const newerCliCmd = await findCapability({
+        query: 'users:grant-installation-owner',
+        rootDir: appDir,
+        kinds: ['cli-command'],
+      });
+      const grantMatch = newerCliCmd.matches.find((m) =>
+        m.name.includes('users:grant-installation-owner'),
+      );
+      expect(grantMatch).toBeDefined();
+      expect(grantMatch?.installStatus).toBe('available');
+      expect(grantMatch?.version).not.toBe('0.77.9');
+      expect(grantMatch?.installHint).toMatch(
+        /^pnpm up @happyvertical\/smrt-cli@\^/,
+      );
+
+      const installedOnlyGrant = await findCapability({
+        query: 'users:grant-installation-owner',
+        rootDir: appDir,
+        kinds: ['cli-command'],
+        installedOnly: true,
+      });
+      expect(
+        installedOnlyGrant.matches.some((m) =>
+          m.name.includes('users:grant-installation-owner'),
+        ),
       ).toBe(false);
     } finally {
       rmSync(appDir, { recursive: true, force: true });

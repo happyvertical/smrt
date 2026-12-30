@@ -791,8 +791,6 @@ function discoverWorkspacePackagesForContextMap(
   >();
   const add = (packageName: string, directory: string) => {
     if (!packageName || !directory) return;
-    // Skip nested host workspaces like `packages/smrt-playground/host` covered by their parent entry.
-    if (/^packages\/[^/]+\/.+/.test(directory)) return;
     const name = packageName.replace(/^@[^/]+\//, '');
     byDir.set(directory, { packageName, name, directory });
   };
@@ -807,17 +805,33 @@ function discoverWorkspacePackagesForContextMap(
   if (existsSync(packagesDir)) {
     for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
-      const pkgJsonPath = join(packagesDir, entry.name, 'package.json');
-      if (!existsSync(pkgJsonPath)) continue;
-      try {
-        const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
-          name?: unknown;
-        };
-        if (typeof parsed.name === 'string' && parsed.name.trim()) {
-          add(parsed.name.trim(), `packages/${entry.name}`);
+      const pkgDir = join(packagesDir, entry.name);
+      const pkgJsonPath = join(pkgDir, 'package.json');
+      if (existsSync(pkgJsonPath)) {
+        try {
+          const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
+            name?: unknown;
+          };
+          if (typeof parsed.name === 'string' && parsed.name.trim()) {
+            add(parsed.name.trim(), `packages/${entry.name}`);
+          }
+        } catch {
+          // Malformed package.json is surfaced by other workspace gates.
         }
-      } catch {
-        // Malformed package.json is surfaced by other workspace gates.
+      }
+      // Also check declared nested host workspaces (`packages/*/host/package.json`).
+      const hostPkgJsonPath = join(pkgDir, 'host', 'package.json');
+      if (existsSync(hostPkgJsonPath)) {
+        try {
+          const parsed = JSON.parse(readFileSync(hostPkgJsonPath, 'utf8')) as {
+            name?: unknown;
+          };
+          if (typeof parsed.name === 'string' && parsed.name.trim()) {
+            add(parsed.name.trim(), `packages/${entry.name}/host`);
+          }
+        } catch {
+          // Malformed package.json is surfaced by other workspace gates.
+        }
       }
     }
   }
@@ -900,6 +914,7 @@ export function checkContextMapCompleteness(
       : pkg.directory;
     const covered =
       packageCells.includes(`\`${dirSlug}\``) ||
+      packageCells.includes(`\`${pkg.directory}\``) ||
       packageCells.includes(`\`${pkg.name}\``) ||
       packageCells.includes(`\`${pkg.packageName}\``);
     if (!covered) {
