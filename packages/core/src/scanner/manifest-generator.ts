@@ -2776,11 +2776,16 @@ export class ManifestGenerator {
         let inheritedTenantScoped:
           | SmartObjectDefinition['decoratorConfig']['tenantScoped']
           | undefined;
-        for (let i = ancestorDefs.length - 1; i >= 0; i--) {
+        let sawIntermediateTenantOptOut = false;
+        const stiBaseIndex = Math.max(0, ancestorDefs.indexOf(stiBase));
+        for (let i = ancestorDefs.length - 1; i >= stiBaseIndex; i--) {
           const ancestorTenant = ancestorDefs[i]?.decoratorConfig?.tenantScoped;
-          if (ancestorTenant !== undefined && ancestorTenant !== false) {
-            inheritedTenantScoped = ancestorTenant;
-            break;
+          if (ancestorTenant === false) {
+            sawIntermediateTenantOptOut = true;
+          } else if (ancestorTenant !== undefined) {
+            if (inheritedTenantScoped === undefined) {
+              inheritedTenantScoped = ancestorTenant;
+            }
           }
         }
         if (
@@ -2791,9 +2796,12 @@ export class ManifestGenerator {
           inheritedTenantScoped = stiBase.decoratorConfig.tenantScoped;
         }
         if (inheritedTenantScoped !== undefined) {
-          if (obj.decoratorConfig?.tenantScoped === false) {
+          if (
+            obj.decoratorConfig?.tenantScoped === false ||
+            sawIntermediateTenantOptOut
+          ) {
             throw new ConfigurationError(
-              `STI hierarchy ${stiBase.className} has mixed tenancy; STI subclass ${obj.className} cannot set tenantScoped: false when a shared-table ancestor is tenant-scoped.`,
+              `STI hierarchy ${stiBase.className} has mixed tenancy; STI subclass ${obj.className} cannot set or inherit tenantScoped: false when a shared-table ancestor is tenant-scoped.`,
               'CONFIG_STI_MIXED_TENANCY',
             );
           }

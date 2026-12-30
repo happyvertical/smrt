@@ -76,10 +76,18 @@ function cloneJsonFallback<T>(value: T): T {
   if (isJsonRecord(value)) {
     const copy: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(value)) {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      if (key === '__proto__') {
         continue;
       }
-      copy[key] = cloneJsonFallback(entry);
+      // Define as an own data property so legitimate keys like `'constructor'`
+      // and `'prototype'` round-trip faithfully without invoking prototype
+      // accessors or dropping stored metadata (#6626 review).
+      Object.defineProperty(copy, key, {
+        value: cloneJsonFallback(entry),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     return copy as T;
   }
@@ -143,10 +151,10 @@ export function serializeGuardedJson<T>(
     options.expected ?? 'a valid JSON value matching the field schema';
   const mode = options.onInvalid ?? 'throw';
 
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === '') {
     const fallbackValue = resolveFallback(options.fallback);
     if (!options.guard || options.guard(fallbackValue)) {
-      return JSON.stringify(fallbackValue);
+      return JSON.stringify(fallbackValue) ?? 'null';
     }
   }
 
@@ -156,7 +164,7 @@ export function serializeGuardedJson<T>(
       candidate = JSON.parse(value);
     } catch {
       if (mode === 'fallback') {
-        return JSON.stringify(resolveFallback(options.fallback));
+        return JSON.stringify(resolveFallback(options.fallback)) ?? 'null';
       }
       throw ValidationError.invalidValue(fieldName, value, expected);
     }
@@ -164,12 +172,12 @@ export function serializeGuardedJson<T>(
 
   if (options.guard && !options.guard(candidate)) {
     if (mode === 'fallback') {
-      return JSON.stringify(resolveFallback(options.fallback));
+      return JSON.stringify(resolveFallback(options.fallback)) ?? 'null';
     }
     throw ValidationError.invalidValue(fieldName, value, expected);
   }
 
-  return JSON.stringify(cloneJsonFallback(candidate as T));
+  return JSON.stringify(cloneJsonFallback(candidate as T)) ?? 'null';
 }
 
 /**

@@ -95,13 +95,12 @@ import { ObjectRegistry } from './registry';
 import {
   findHydrationPropertyDescriptor,
   getConstructorNormalizedSnapshot,
-  getSmrtClassInitializerDefaults,
+  installSmrtConstructorWriteTracker,
 } from './registry/constructor-hydration';
 import {
   rememberTableNameDerivation,
   tableNameDerivationIsStale,
 } from './registry/partial-chain';
-import { unwrapSmrtConstructor } from './registry/shared-state';
 import { assertRuntimeTableBindings } from './registry/table-mappings.js';
 import type { RegisteredField, SmrtObjectConstructor } from './registry/types';
 import { isBatchSafeValidator } from './registry/validator';
@@ -1308,6 +1307,9 @@ export class SmrtObject extends SmrtClass {
       ObjectRegistry.register(this.constructor as typeof SmrtObject, {});
     }
     this._className = this.options._className || this.getResolvedClassName();
+    if (this.constructor !== SmrtObject) {
+      installSmrtConstructorWriteTracker(this, options);
+    }
   }
 
   private getRegisteredClassInfo() {
@@ -1740,19 +1742,10 @@ export class SmrtObject extends SmrtClass {
     // directly have no such split and are read as before.
     const rowValues = getRowValues(options);
     const normalizedSnapshot = getConstructorNormalizedSnapshot(this);
-    const ownDefaults = getSmrtClassInitializerDefaults(
-      unwrapSmrtConstructor(this.constructor),
-      this.constructor,
-    );
-    const allCandidateKeys = new Set<string>(Object.keys(fields));
-    if (ownDefaults) {
-      for (const ownKey of ownDefaults.keys()) {
-        allCandidateKeys.add(ownKey);
-      }
-    }
 
-    // Apply option values to all fields
-    for (const key of allCandidateKeys) {
+    // Apply option values to declared model fields only (never undecorated
+    // protected/private internal properties on subclass instances).
+    for (const key of Object.keys(fields)) {
       // `options` holds the instance's service options; a field of that name
       // is never applied onto it.
       if (isReservedInstanceField(key)) continue;

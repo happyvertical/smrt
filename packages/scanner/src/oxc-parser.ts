@@ -602,7 +602,7 @@ export function parseFile(filePath: string): FileScanResult {
       resolveReplacementExports(classes, program.body);
       resolveLocalParameterAliases(classes, typeAliases);
       reportUnresolvedSpreads(ctx.unresolved, filePath, sourceText, errors);
-      reportModelAuthoringDiagnostics(classes, filePath, errors);
+      reportModelAuthoringDiagnostics(classes, filePath, errors, ctx);
       agentSurface = maybeExtractAgentSurface(program, sourceText, filePath);
       if (sourceMayDeclareRecipe(sourceText)) {
         const found = extractRecipes({
@@ -847,7 +847,7 @@ export function parseSource(
       resolveReplacementExports(classes, program.body);
       resolveLocalParameterAliases(classes, typeAliases);
       reportUnresolvedSpreads(ctx.unresolved, filename, sourceText, errors);
-      reportModelAuthoringDiagnostics(classes, filename, errors);
+      reportModelAuthoringDiagnostics(classes, filename, errors, ctx);
       agentSurface = maybeExtractAgentSurface(program, sourceText, filename);
       if (sourceMayDeclareRecipe(sourceText)) {
         const found = extractRecipes({
@@ -1879,6 +1879,92 @@ function isEmptyStringLiteralInitializer(initializer: string | null): boolean {
   return initializer === "''" || initializer === '""' || initializer === '``';
 }
 
+function parseDecoratorOptionsArg(
+  rawArg: string | undefined,
+  ctx?: DecoratorConfigContext,
+): Record<string, unknown> {
+  const trimmed = rawArg?.trim();
+  if (!trimmed) return {};
+  const constant = ctx?.constants.get(trimmed);
+  if (constant?.value) {
+    return { ...constant.value };
+  }
+  const wrapped = `const __opt = ${trimmed};`;
+  try {
+    const parsed = parseSync('decorator-options.ts', wrapped, {
+      lang: 'ts',
+      preserveParens: false,
+    });
+    const program = parsed.program as Program;
+    const stmt = program?.body?.[0];
+    if (stmt?.type !== 'VariableDeclaration') {
+      return {};
+    }
+    const expr = unwrapTypeAssertion(stmt.declarations[0]?.init ?? null);
+    if (expr?.type === 'ObjectExpression') {
+      return extractObjectLiteral(expr, wrapped, ctx);
+    }
+  } catch {
+    // Syntax errors in decorator arguments are already reported by parseSync.
+  }
+  return {};
+}
+
+function mergeDecoratorOptions(
+  rawArgs: ReadonlyArray<string | undefined>,
+  ctx?: DecoratorConfigContext,
+): Record<string, unknown> {
+  const merged: Record<string, unknown> = {};
+  for (const rawArg of rawArgs) {
+    Object.assign(merged, parseDecoratorOptionsArg(rawArg, ctx));
+  }
+  return merged;
+}
+
+const KNOWN_COLLECTION_BASE_NAMES = new Set([
+  'SmrtCollection',
+  'SmrtReportCollection',
+  'SmrtJunctionCollection',
+]);
+
+function isCollectionClassInScan(
+  cls: RawClassDefinition,
+  classesByName: ReadonlyMap<string, RawClassDefinition>,
+  ctx?: DecoratorConfigContext,
+): boolean {
+  if (cls.fields.some((f) => f.isStatic && f.name === '_itemClass')) {
+    return true;
+  }
+  const visited = new Set<string>([cls.className]);
+  let parentName = cls.extendsClause?.trim() || undefined;
+  while (parentName && !visited.has(parentName)) {
+    visited.add(parentName);
+    const canonicalParent = ctx?.importAliases?.get(parentName) ?? parentName;
+    if (KNOWN_COLLECTION_BASE_NAMES.has(canonicalParent)) {
+      return true;
+    }
+    const localParent = classesByName.get(parentName);
+    if (localParent) {
+      if (
+        localParent.fields.some((f) => f.isStatic && f.name === '_itemClass')
+      ) {
+        return true;
+      }
+      parentName = localParent.extendsClause?.trim() || undefined;
+      continue;
+    }
+    const importedFrom = ctx?.importBindings?.get(parentName)?.source;
+    if (
+      importedFrom?.startsWith('@happyvertical/smrt-') &&
+      canonicalParent.endsWith('Collection')
+    ) {
+      return true;
+    }
+    break;
+  }
+  return false;
+}
+
 /**
  * Emit build-time scan errors for high-risk model authoring traps (#6626):
  * 1. Untyped nullable numeric fields (`foo: number | null = null`) lacking
@@ -1890,14 +1976,12 @@ function reportModelAuthoringDiagnostics(
   classes: RawClassDefinition[],
   filePath: string,
   errors: ScanError[],
+  ctx?: DecoratorConfigContext,
 ): void {
+  const classesByName = new Map(classes.map((c) => [c.className, c]));
   for (const cls of classes) {
     if (!cls.hasSmartDecorator) continue;
-    if (
-      cls.extendsClause === 'SmrtCollection' ||
-      cls.extendsClause === 'SmrtReportCollection' ||
-      cls.extendsTypeArg !== null
-    ) {
+    if (isCollectionClassInScan(cls, classesByName, ctx)) {
       continue;
     }
 
@@ -1911,16 +1995,16 @@ function reportModelAuthoringDiagnostics(
         const hasExemptDecorator = field.decorators.some((dec) =>
           EXEMPT_NUMERIC_DECORATORS.has(dec.name),
         );
-        const fieldDecText = field.decorators
-          .filter((dec) => dec.name === 'field')
-          .map((dec) => dec.arguments[0] ?? '')
-          .join(' ');
-        const isTransient = /\btransient\s*:\s*true\b/.test(fieldDecText);
-        const hasExplicitNumericType =
-          /\btype\s*:\s*['"](?:integer|decimal)['"]/.test(fieldDecText);
-        const hasExplicitNullable = /\bnullable\s*:\s*true\b/.test(
-          fieldDecText,
+        const fieldOpts = mergeDecoratorOptions(
+          field.decorators
+            .filter((dec) => dec.name === 'field')
+            .map((dec) => dec.arguments[0]),
+          ctx,
         );
+        const isTransient = fieldOpts.transient === true;
+        const hasExplicitNumericType =
+          fieldOpts.type === 'integer' || fieldOpts.type === 'decimal';
+        const hasExplicitNullable = fieldOpts.nullable === true;
 
         if (
           !hasExemptDecorator &&
@@ -1945,14 +2029,17 @@ function reportModelAuthoringDiagnostics(
         relationshipDec &&
         isEmptyStringLiteralInitializer(field.initializer)
       ) {
-        const optionSources = [
-          relationshipDec.arguments[1] ?? '',
-          ...field.decorators
-            .filter((dec) => dec.name === 'field')
-            .map((dec) => dec.arguments[0] ?? ''),
-        ].join(' ');
-        const isRequired = /\brequired\s*:\s*true\b/.test(optionSources);
-        const isTextId = /\bidType\s*:\s*['"]text['"]/.test(optionSources);
+        const relOpts = mergeDecoratorOptions(
+          [
+            relationshipDec.arguments[1],
+            ...field.decorators
+              .filter((dec) => dec.name === 'field')
+              .map((dec) => dec.arguments[0]),
+          ],
+          ctx,
+        );
+        const isRequired = relOpts.required === true;
+        const isTextId = relOpts.idType === 'text';
         if (
           !isRequired &&
           !isTextId &&

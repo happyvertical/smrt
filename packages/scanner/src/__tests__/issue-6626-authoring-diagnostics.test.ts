@@ -83,12 +83,28 @@ describe('Issue #6626 — model authoring scanner diagnostics', () => {
 
           @meta()
           stiMetric: number | null = null;
+
+          @field({ 'type': 'integer', 'nullable': true })
+          quotedKeyCount: number | null = null;
+        }
+
+        @smrt()
+        export class GenericChildModel extends BaseEntityCollection<Record<string, unknown>> {
+          badNullable: number | null = null;
+        }
+
+        @smrt()
+        export class CustomGenericRepo<T extends SmrtObject> extends SmrtCollection<T> {
+          cachedCount: number | null = null;
         }
         `,
         'TypedNullableModel.ts',
       );
 
-      expect(result.errors).toEqual([]);
+      expect(result.errors).toHaveLength(1);
+      expect(result.errors[0]?.message).toContain(
+        'GenericChildModel.badNullable',
+      );
     });
   });
 

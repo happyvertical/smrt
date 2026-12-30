@@ -4857,22 +4857,38 @@ export class ObjectRegistry {
     const key = registered.qualifiedName || registered.name || className;
 
     if (ObjectRegistry.getTableStrategy(key) === 'sti') {
+      const stiBaseName = ObjectRegistry.getSTIBase(key);
+      const stiBaseReg = stiBaseName
+        ? ObjectRegistry.findClass(stiBaseName)
+        : undefined;
       const chain = ObjectRegistry.getInheritanceChain(key);
+      let nearestScopedAncestor: RegisteredClass | undefined;
+      let sawOptOut = registered.config?.tenantScoped === false;
       for (let i = chain.length - 2; i >= 0; i--) {
         const ancestorName = chain[i];
         ObjectRegistry.assertTenantScopedRegistrationValid(ancestorName);
         const ancestor = ObjectRegistry.findClass(ancestorName);
-        if (ancestor?.tenantScopedConfig) {
-          if (registered.config?.tenantScoped === false) {
-            throw new ConfigurationError(
-              `STI subclass '${key}' cannot set tenantScoped: false when shared-table ancestor '${ancestor.qualifiedName || ancestor.name}' is tenant-scoped.`,
-              'CONFIG_STI_MIXED_TENANCY',
-            );
-          }
-          if (!registered.tenantScopedConfig) {
-            return { ...ancestor.tenantScopedConfig };
-          }
+        if (ancestor?.config?.tenantScoped === false) {
+          sawOptOut = true;
+        }
+        if (ancestor?.tenantScopedConfig && !nearestScopedAncestor) {
+          nearestScopedAncestor = ancestor;
+        }
+        // Stop at the STI root: separate-table ancestors above `stiBase` do not
+        // share storage with this STI family.
+        if (stiBaseReg && ancestor === stiBaseReg) {
           break;
+        }
+      }
+      if (nearestScopedAncestor?.tenantScopedConfig) {
+        if (sawOptOut) {
+          throw new ConfigurationError(
+            `STI subclass '${key}' cannot set or inherit tenantScoped: false when shared-table ancestor '${nearestScopedAncestor.qualifiedName || nearestScopedAncestor.name}' is tenant-scoped.`,
+            'CONFIG_STI_MIXED_TENANCY',
+          );
+        }
+        if (!registered.tenantScopedConfig) {
+          return { ...nearestScopedAncestor.tenantScopedConfig };
         }
       }
     }

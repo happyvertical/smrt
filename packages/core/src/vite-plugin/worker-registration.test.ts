@@ -256,8 +256,26 @@ export default defineConfig({
     // Linked workspace-style TypeScript-source provider (`"import": "./src/index.ts"`)
     // using `@smrt()` decorators AND a `.js` relative import to a `.ts` sibling.
     const tsProviderDir = join(projectRoot, 'node_modules/@test/ts-provider');
+    const nestedJsDepDir = join(
+      tsProviderDir,
+      'node_modules/@nested/js-helper',
+    );
     mkdirSync(join(tsProviderDir, 'src'), { recursive: true });
     mkdirSync(join(tsProviderDir, 'dist'), { recursive: true });
+    mkdirSync(nestedJsDepDir, { recursive: true });
+    writeFileSync(
+      join(nestedJsDepDir, 'package.json'),
+      JSON.stringify({
+        name: '@nested/js-helper',
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': './index.js' },
+      }),
+    );
+    writeFileSync(
+      join(nestedJsDepDir, 'index.js'),
+      "export const NESTED_SUFFIX = 'isolated-js';\n",
+    );
     writeFileSync(
       join(tsProviderDir, 'package.json'),
       JSON.stringify({
@@ -282,12 +300,13 @@ export default defineConfig({
       join(tsProviderDir, 'src/index.ts'),
       [
         "import { SmrtCollection, SmrtObject, smrt } from '@happyvertical/smrt-core';",
+        "import { NESTED_SUFFIX } from '@nested/js-helper';",
         "import { PROVIDER_TAG } from './constants.js';",
         '@smrt()',
         'export class ProviderJob extends SmrtObject {',
         "  title: string = '';",
         '  describeJob(): string {',
-        '    return PROVIDER_TAG + ":" + this.title;',
+        '    return PROVIDER_TAG + ":" + this.title + ":" + NESTED_SUFFIX;',
         '  }',
         '}',
         'export class ProviderJobCollection extends SmrtCollection<ProviderJob> {',
@@ -441,7 +460,7 @@ export default defineConfig({
       hasProvider: true,
       hasProviderCollection: true,
       hasLocal: true,
-      described: 'from-ts-provider:nightly',
+      described: 'from-ts-provider:nightly:isolated-js',
     });
   }, 150_000);
 

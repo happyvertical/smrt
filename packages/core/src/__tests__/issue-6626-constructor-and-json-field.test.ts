@@ -22,13 +22,19 @@ import { getTestDatabase } from '../testing';
 class HydrationBaseModel extends SmrtObject {
   @field({ type: 'text' })
   title: string = 'default-title';
+  @field({ type: 'integer' })
   count: number = 10;
+  @field({ type: 'decimal' })
   ratio: number = 0.5;
+  @field({ type: 'boolean' })
   enabled: boolean = true;
   @field({ type: 'integer', nullable: true })
   nullableCount: number | null = 42;
+  @field({ type: 'json' })
   tags: string[] = [];
+  @field({ type: 'json' })
   config: Record<string, unknown> = {};
+  @field({ type: 'datetime' })
   publishedAt: Date = new Date('2020-01-01T00:00:00.000Z');
   private _upperLabel = '';
 
@@ -66,19 +72,46 @@ class CustomNormalizedModel extends SmrtObject {
   @field({ type: 'text' })
   name: string = '';
   @field({ type: 'text' })
+  derivedNameSlug: string = '';
+  @field({ type: 'text' })
   metadata: string = '';
+  @field({ type: 'text', nullable: true })
+  placeId: string | null = null;
+  @field({ type: 'integer' })
+  clampedScore: number = 0;
+  @field({ type: 'boolean' })
+  strictClamp: boolean = false;
+  protected references: string[] = ['internal-sentinel'];
 
   constructor(
     options: {
       name?: string;
       metadata?: Record<string, unknown> | string;
+      placeId?: string | null;
+      clampedScore?: number;
+      strictClamp?: boolean;
       [key: string]: unknown;
     } = {},
   ) {
     super(options);
+    // Reads `options.name` to derive `derivedNameSlug` WITHOUT assigning
+    // `this.name`; framework hydration must still set `this.name`!
+    if (typeof options.name === 'string' && options.name.length > 0) {
+      this.derivedNameSlug = options.name.toLowerCase().replace(/\s+/g, '-');
+    }
     if (options.metadata !== undefined) {
       this.metadata = customMetadataJson.serialize(options.metadata);
     }
+    if (options.placeId !== undefined) {
+      this.placeId = options.placeId || null;
+    }
+    if (options.strictClamp && options.clampedScore !== undefined) {
+      this.clampedScore = Math.max(0, options.clampedScore);
+    }
+  }
+
+  getReferencesSnapshot(): string[] {
+    return this.references;
   }
 
   getMetadata(): Record<string, unknown> {
@@ -210,14 +243,31 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(instance.isPersisted).toBe(false);
   });
 
-  it('preserves custom constructor normalizations across both new Model() and collection.create()', async () => {
+  it('preserves custom constructor normalizations (including normalizations to field defaults) and protects undecorated internal state', async () => {
     const direct = new CustomNormalizedModel({
-      name: 'Direct',
+      name: 'Direct Name',
       metadata: { score: 12, nested: true },
+      placeId: '',
+      strictClamp: true,
+      clampedScore: -15,
+      references: 'corrupt-injection',
     });
-    expect(direct.name).toBe('Direct');
+    expect(direct.name).toBe('Direct Name');
+    expect(direct.derivedNameSlug).toBe('direct-name');
     expect(direct.metadata).toBe('{"score":12,"nested":true}');
     expect(direct.getMetadata()).toEqual({ score: 12, nested: true });
+    expect(direct.placeId).toBeNull();
+    expect(direct.clampedScore).toBe(0);
+    expect(direct.getReferencesSnapshot()).toEqual(['internal-sentinel']);
+
+    const unclamped = new CustomNormalizedModel({
+      name: 'Raw Negative',
+      strictClamp: false,
+      clampedScore: -9,
+    });
+    expect(unclamped.name).toBe('Raw Negative');
+    expect(unclamped.derivedNameSlug).toBe('raw-negative');
+    expect(unclamped.clampedScore).toBe(-9);
 
     const db = await getTestDatabase({
       type: 'sqlite',
@@ -226,15 +276,25 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     });
     const collection = await CustomNormalizedCollection.create({ db });
     const saved = await collection.create({
-      name: 'ViaCollection',
+      name: 'Via Collection',
       metadata: { stage: 'finals' } as unknown as string,
-    });
-    expect(saved.name).toBe('ViaCollection');
+      placeId: '',
+      strictClamp: true,
+      clampedScore: -5,
+      references: 'corrupt-via-collection',
+    } as Record<string, unknown>);
+    expect(saved.name).toBe('Via Collection');
+    expect(saved.derivedNameSlug).toBe('via-collection');
     expect(saved.metadata).toBe('{"stage":"finals"}');
     expect(saved.getMetadata()).toEqual({ stage: 'finals' });
+    expect(saved.placeId).toBeNull();
+    expect(saved.clampedScore).toBe(0);
+    expect(saved.getReferencesSnapshot()).toEqual(['internal-sentinel']);
 
     const reloaded = await collection.get(String(saved.id));
     expect(reloaded?.getMetadata()).toEqual({ stage: 'finals' });
+    expect(reloaded?.placeId).toBeNull();
+    expect(reloaded?.clampedScore).toBe(0);
   });
 
   it('preserves exact constructor identity for imperative smrt(cfg)(Ctor) calls while unwrapping @smrt() proxies cleanly', () => {
@@ -282,6 +342,27 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
       expect(() =>
         helper.serialize('{bad' as unknown as { count: number }),
       ).toThrow(ValidationError);
+      expect(() =>
+        helper.serialize(null as unknown as { count: number }),
+      ).toThrow(ValidationError);
+
+      // Legitimate JSON keys named 'constructor' or 'prototype' must round-trip
+      // as safe own data properties without loss while '__proto__' is stripped.
+      const anyRecord = guardedJsonRecord({ fieldName: 'metadata' });
+      const parsedSpecial = anyRecord.parse(
+        '{"constructor":"Acme Builder","prototype":{"v":2},"__proto__":{"polluted":true},"keep":1}',
+      );
+      expect(Object.hasOwn(parsedSpecial, 'constructor')).toBe(true);
+      expect(parsedSpecial.constructor).toBe('Acme Builder');
+      expect(parsedSpecial.prototype).toEqual({ v: 2 });
+      expect(Object.hasOwn(parsedSpecial, '__proto__')).toBe(false);
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      const hostObj = { metadata: anyRecord.serialize(parsedSpecial) };
+      anyRecord.update(hostObj, 'metadata', (prev) => ({ ...prev, extra: 42 }));
+      const roundTripped = anyRecord.parse(hostObj.metadata);
+      expect(roundTripped.constructor).toBe('Acme Builder');
+      expect(roundTripped.prototype).toEqual({ v: 2 });
+      expect(roundTripped.extra).toBe(42);
     });
 
     it('validates array shapes with optional element guards and supports instance read/write/update', () => {

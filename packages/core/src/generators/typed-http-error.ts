@@ -150,6 +150,14 @@ export function toTransportErrorEnvelope(
       candidate.status <= 599
         ? candidate.status
         : (fallback.status ?? 400);
+    if (status >= 500) {
+      return {
+        ok: false,
+        code: 'internal_error',
+        message: 'Internal server error.',
+        status,
+      };
+    }
     return {
       ok: false,
       code: candidate.code,
@@ -158,18 +166,18 @@ export function toTransportErrorEnvelope(
     };
   }
 
-  const rawMessage =
+  const status = fallback.status ?? 500;
+  const code = fallback.code ?? 'internal_error';
+  const message =
     fallback.message ??
-    (error instanceof Error && error.message.length > 0
+    (status < 500 && error instanceof Error && error.message.length > 0
       ? error.message
-      : 'Internal error');
-  const inferredNotFound =
-    fallback.status === undefined && /\bnot found$/i.test(rawMessage.trim());
+      : 'Internal server error.');
 
   return {
     ok: false,
-    code: fallback.code ?? (inferredNotFound ? 'not_found' : 'internal_error'),
-    message: rawMessage,
-    status: fallback.status ?? (inferredNotFound ? 404 : 500),
+    code,
+    message,
+    status,
   };
 }
