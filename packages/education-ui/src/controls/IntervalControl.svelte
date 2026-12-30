@@ -6,6 +6,11 @@ import { onStep, position } from './ranges.js';
 
 type Interval = { start: number; end: number };
 
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
+
 let {
   settings,
   intervals = [],
@@ -22,9 +27,21 @@ let {
 
 let start = $state<number | null>(null);
 let end = $state<number | null>(null);
-let error = $state('');
+let error = $state<
+  'missing_endpoints' | 'valid_marks' | 'end_after_start' | 'overlap' | null
+>(null);
 const ordered = $derived(
   intervals.toSorted((left, right) => left.start - right.start),
+);
+
+const errorMessage = $derived(
+  error === null
+    ? ''
+    : t(L[`education-ui.controls.interval.${error}`], {
+        min: settings.min,
+        max: settings.max,
+        step: settings.step,
+      }),
 );
 
 function permitted(value: number) {
@@ -37,15 +54,15 @@ function permitted(value: number) {
 
 function add() {
   if (start === null || end === null) {
-    error = 'Enter a start and end.';
+    error = 'missing_endpoints';
     return;
   }
   if (!permitted(start) || !permitted(end)) {
-    error = `Use marks from ${settings.min} to ${settings.max} in steps of ${settings.step}.`;
+    error = 'valid_marks';
     return;
   }
   if (start >= end) {
-    error = 'Choose an end after the start.';
+    error = 'end_after_start';
     return;
   }
   const next = { start, end };
@@ -54,25 +71,25 @@ function add() {
       (interval) => next.start < interval.end && next.end > interval.start,
     )
   ) {
-    error = 'Choose a time that does not overlap an interval.';
+    error = 'overlap';
     return;
   }
   onchange([...ordered, next].sort((left, right) => left.start - right.start));
   start = null;
   end = null;
-  error = '';
+  error = null;
 }
 
 function update(side: 'start' | 'end', next: string | number | null) {
   const value = typeof next === 'number' ? next : null;
   if (side === 'start') start = value;
   else end = value;
-  error = '';
+  error = null;
 }
 </script>
 
 <fieldset>
-  <legend>Time strip</legend>
+  <legend>{t(L['education-ui.controls.interval.label'])}</legend>
   <div data-smrt-part="time-strip" aria-hidden="true">
     {#each ordered as interval (interval.start)}
       <span
@@ -84,37 +101,39 @@ function update(side: 'start' | 'end', next: string | number | null) {
   </div>
   <div data-smrt-part="range-labels">
     <span>{settings.min}</span>
-    <span>{settings.max}{settings.unit ? ` ${settings.unit}` : ''}</span>
+    <span>{settings.unit ? t(L['education-ui.controls.interval.maximum_with_unit'], { max: settings.max, unit: settings.unit }) : settings.max}</span>
   </div>
   {#if ordered.length}
     <ol data-smrt-part="interval-list">
       {#each ordered as interval (interval.start)}
         <li>
-          {interval.start} to {interval.end}{settings.unit ? ` ${settings.unit}` : ''}
+          {settings.unit
+            ? t(L['education-ui.controls.interval.range_with_unit'], { start: interval.start, end: interval.end, unit: settings.unit })
+            : t(L['education-ui.controls.interval.range'], { start: interval.start, end: interval.end })}
           {#if !review}
             <Button
               variant="secondary"
               density="touch"
-              aria-label={`Remove interval from ${interval.start} to ${interval.end}`}
+              aria-label={t(L['education-ui.controls.interval.remove_action'], { start: interval.start, end: interval.end })}
               {disabled}
               onclick={() => onchange(ordered.filter((value) => value.start !== interval.start))}
-            >Remove</Button>
+            >{t(L['education-ui.controls.interval.remove'])}</Button>
           {/if}
         </li>
       {/each}
     </ol>
   {:else}
-    <p>No intervals selected</p>
+    <p>{t(L['education-ui.controls.interval.empty'])}</p>
   {/if}
 
   {#if !review}
     <div data-smrt-part="interval-fields">
-      <EntryControl label="Start" kind="numeric" {settings} value={start} {disabled} onchange={(value) => update('start', value)} />
-      <EntryControl label="End" kind="numeric" {settings} value={end} {disabled} onchange={(value) => update('end', value)} />
-      <Button variant="secondary" density="touch" {disabled} onclick={add}>Add interval</Button>
+      <EntryControl label={t(L['education-ui.controls.interval.start'])} kind="numeric" {settings} value={start} {disabled} onchange={(value) => update('start', value)} />
+      <EntryControl label={t(L['education-ui.controls.interval.end'])} kind="numeric" {settings} value={end} {disabled} onchange={(value) => update('end', value)} />
+      <Button variant="secondary" density="touch" {disabled} onclick={add}>{t(L['education-ui.controls.interval.add'])}</Button>
     </div>
     {#if error}
-      <p role="status">{error}</p>
+      <p role="status">{errorMessage}</p>
     {/if}
   {/if}
 </fieldset>

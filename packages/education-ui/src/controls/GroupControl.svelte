@@ -5,9 +5,13 @@ import type {
   ActivityLocatedItem,
 } from '@happyvertical/smrt-education/activity';
 import { Select } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Snippet, tick } from 'svelte';
+import { L } from '../i18n/control-messages.js';
 import SpatialBoard from './SpatialBoard.svelte';
+
+const { t } = useI18n();
 
 let {
   items,
@@ -33,7 +37,10 @@ let {
 
 const fieldId = $props.id();
 let selected = $state<string | null>(null);
-let movement = $state('');
+let movement = $state<{
+  item: string;
+  destination?: { name: string; count: number };
+} | null>(null);
 let activeId = $derived(
   items.some((item) => item.id === selected) ? selected : null,
 );
@@ -52,11 +59,23 @@ const pools = $derived.by(() => {
 const unplaced = $derived(pools.get('') ?? []);
 const label = $derived(
   spatial === 'shapes'
-    ? 'Place shapes'
+    ? t(L['education-ui.controls.group.place_shapes'])
     : spatial === 'labels'
-      ? 'Place diagram labels'
-      : 'Place items in groups',
+      ? t(L['education-ui.controls.group.place_labels'])
+      : t(L['education-ui.controls.group.place_items']),
 );
+
+const placementStatus = $derived.by(() => {
+  if (!movement) return t(L['education-ui.controls.group.instructions']);
+  const { item, destination } = movement;
+  return destination
+    ? t(L['education-ui.controls.group.moved_to_group'], {
+        item,
+        group: destination.name,
+        count: destination.count,
+      })
+    : t(L['education-ui.controls.group.moved_to_unplaced'], { item });
+});
 
 function isFull(group: ActivityGroup, count: number, itemId?: string) {
   return (
@@ -78,9 +97,17 @@ async function move(groupId: string, button: HTMLButtonElement) {
   const itemId = activeId;
   const group = groups.find((candidate) => candidate.id === groupId);
   if (group && isFull(group, pools.get(groupId)?.length ?? 0, itemId)) return;
-  movement = group
-    ? `${active?.label} moved to ${group.label}. ${(pools.get(groupId)?.length ?? 0) + 1} in the group.`
-    : `${active?.label} moved to unplaced items.`;
+  if (active) {
+    movement = {
+      item: active.label,
+      destination: group
+        ? {
+            name: group.label,
+            count: (pools.get(groupId)?.length ?? 0) + 1,
+          }
+        : undefined,
+    };
+  }
   place(itemId, groupId);
   selected = null;
   await tick();
@@ -99,7 +126,7 @@ async function move(groupId: string, button: HTMLButtonElement) {
       {disabled}
       fullWidth
       onclick={() => {
-        movement = '';
+        movement = null;
         selected = activeId === item.id ? null : item.id;
       }}
     >{item.label}</Button>
@@ -110,17 +137,20 @@ async function move(groupId: string, button: HTMLButtonElement) {
   <legend>{label}</legend>
   {#if !review}
     <p aria-live="polite" data-smrt-part="placement-instruction">
-      {active ? `${active.label} selected. Choose where to move it.` : movement || 'Choose an item, then choose where to place it.'}
+      {active ? t(L['education-ui.controls.group.item_selected'], { item: active.label }) : placementStatus}
     </p>
   {/if}
   {#if spatial}
     <SpatialBoard
       items={groups}
-      label={spatial === 'shapes' ? 'Shape positions' : 'Diagram positions'}
+      label={spatial === 'shapes' ? t(L['education-ui.controls.group.shape_positions']) : t(L['education-ui.controls.group.diagram_positions'])}
+      keyLabel={spatial === 'shapes'
+        ? t(L['education-ui.controls.group.shape_positions_key'])
+        : t(L['education-ui.controls.group.diagram_positions_key'])}
       {renderFigure}
       {review}
       {disabled}
-      actionName={(item) => `Place in ${item.label}`}
+      actionName={(item, index) => t(L['education-ui.controls.group.marker'], { index, group: item.label })}
       isActive={(item) => Boolean(pools.get(item.id)?.length)}
       currentLabel={(item) => pools.get(item.id)?.[0]?.label}
       isUnavailable={(item) => !activeId || assigned.get(activeId) === item.id || Boolean(pools.get(item.id)?.length)}
@@ -129,7 +159,7 @@ async function move(groupId: string, button: HTMLButtonElement) {
   {/if}
   <div data-smrt-part="placement-board">
     <div data-smrt-part="unplaced">
-      <p data-smrt-part="group-label"><strong>Unplaced ({unplaced.length})</strong></p>
+      <p data-smrt-part="group-label"><strong>{t(L['education-ui.controls.group.unplaced_count'], { count: unplaced.length })}</strong></p>
       {#if unplaced.length}
         <ul data-smrt-part="pieces">
           {#each unplaced as item (item.id)}
@@ -137,7 +167,7 @@ async function move(groupId: string, button: HTMLButtonElement) {
           {/each}
         </ul>
       {:else}
-        <p>None</p>
+        <p>{t(L['education-ui.controls.group.none'])}</p>
       {/if}
       {#if !review}
         <Button
@@ -148,14 +178,16 @@ async function move(groupId: string, button: HTMLButtonElement) {
           onclick={(event) => {
             if (activeId && assigned.has(activeId)) void move('', event.currentTarget);
           }}
-        >Move to unplaced</Button>
+        >{t(L['education-ui.controls.group.move_to_unplaced'])}</Button>
       {/if}
     </div>
     {#each groups as group (group.id)}
       {@const placed = pools.get(group.id) ?? []}
       {@const frame = (bundles && group.capacity === 10) || (spatial && group.capacity === 1)}
       <div data-smrt-part="group">
-        <p data-smrt-part="group-label"><strong>{group.label} ({placed.length}{group.capacity === undefined ? '' : ` / ${group.capacity}`})</strong></p>
+        <p data-smrt-part="group-label"><strong>{group.capacity === undefined
+          ? t(L['education-ui.controls.group.count'], { group: group.label, count: placed.length })
+          : t(L['education-ui.controls.group.count_with_capacity'], { group: group.label, count: placed.length, capacity: group.capacity })}</strong></p>
         {#if placed.length || frame}
           <ul data-smrt-part={bundles && frame ? 'ten-frame' : 'pieces'}>
             {#each placed as item (item.id)}
@@ -167,9 +199,9 @@ async function move(groupId: string, button: HTMLButtonElement) {
               {/each}
             {/if}
           </ul>
-          {#if !placed.length}<p>Empty</p>{/if}
+          {#if !placed.length}<p>{t(L['education-ui.controls.group.empty'])}</p>{/if}
         {:else}
-          <p>Empty</p>
+          <p>{t(L['education-ui.controls.group.empty'])}</p>
         {/if}
         {#if !review}
           <Button
@@ -180,14 +212,14 @@ async function move(groupId: string, button: HTMLButtonElement) {
             onclick={(event) => {
               if (activeId && assigned.get(activeId) !== group.id) void move(group.id, event.currentTarget);
             }}
-          >Place in {group.label}</Button>
+          >{t(L['education-ui.controls.placeIn'], { group: group.label })}</Button>
         {/if}
       </div>
     {/each}
   </div>
   {#if !review}
     <details>
-      <summary>Place items using menus</summary>
+      <summary>{t(L['education-ui.controls.group.use_menus'])}</summary>
       {#each items as item, index (item.id)}
         <div data-smrt-part="placement-menu">
           <label for={`${fieldId}-${index}`}>{item.label}</label>
@@ -199,7 +231,7 @@ async function move(groupId: string, button: HTMLButtonElement) {
             {disabled}
             onchange={(event) => place(item.id, event.currentTarget.value)}
           >
-            <option value="">Unplaced</option>
+            <option value="">{t(L['education-ui.controls.group.unplaced'])}</option>
             {#each groups as group (group.id)}
               <option value={group.id} disabled={isFull(group, pools.get(group.id)?.length ?? 0, item.id)}>
                 {group.label}

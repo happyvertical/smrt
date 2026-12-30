@@ -1,9 +1,13 @@
 <script lang="ts">
 import type { ActivityRangeSettings } from '@happyvertical/smrt-education/activity';
 import { Input } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../i18n/control-messages.js';
 import EntryControl from './EntryControl.svelte';
 import { clockText, position } from './ranges.js';
+
+const { t } = useI18n();
 
 let {
   settings,
@@ -52,7 +56,7 @@ function adjust(input: HTMLInputElement) {
 </script>
 
 <fieldset>
-  <legend>{clock ? 'Clock' : 'Number line'}</legend>
+  <legend>{clock ? t(L['education-ui.controls.scale.clock']) : t(L['education-ui.controls.scale.number_line'])}</legend>
   {#if clock}
     <div data-smrt-part="clock-face" aria-hidden="true">
       <span class="smrt-activity__twelve">12</span>
@@ -65,9 +69,9 @@ function adjust(input: HTMLInputElement) {
       {/if}
     </div>
     {#if review}
-      <p>{value === null ? 'No time selected' : clockText(value)}</p>
+      <p>{value === null ? t(L['education-ui.controls.scale.no_time']) : clockText(value)}</p>
     {:else}
-      <label for={fieldId}>Time</label>
+      <label for={fieldId}>{t(L['education-ui.controls.scale.time'])}</label>
       <Input
         id={fieldId}
         type="time"
@@ -89,7 +93,7 @@ function adjust(input: HTMLInputElement) {
           onclick={() => {
             if (value === null || value > settings.min) stepClock(-1);
           }}
-        >Earlier</Button>
+        >{t(L['education-ui.controls.earlier'])}</Button>
         <Button
           variant="secondary"
           density="touch"
@@ -98,9 +102,9 @@ function adjust(input: HTMLInputElement) {
           onclick={() => {
             if (value === null || value < settings.max) stepClock(1);
           }}
-        >Later</Button>
+        >{t(L['education-ui.controls.later'])}</Button>
       </div>
-      <p>{clockText(settings.min)} to {clockText(settings.max)}</p>
+      <p>{t(L['education-ui.controls.scale.time_range'], { start: clockText(settings.min), end: clockText(settings.max) })}</p>
     {/if}
   {:else}
     <div data-smrt-part="number-line" aria-hidden="true">
@@ -129,7 +133,7 @@ function adjust(input: HTMLInputElement) {
       </div>
     {/if}
     <EntryControl
-      label="Mark"
+      label={t(L['education-ui.controls.scale.mark'])}
       kind="numeric"
       {settings}
       {value}

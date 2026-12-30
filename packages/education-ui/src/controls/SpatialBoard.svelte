@@ -1,11 +1,16 @@
 <script lang="ts">
 import type { ActivityLocatedItem } from '@happyvertical/smrt-education/activity';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
 
 let {
   items,
   label,
+  keyLabel,
   renderFigure,
   review = false,
   disabled = false,
@@ -17,10 +22,11 @@ let {
 }: {
   items: ActivityLocatedItem[];
   label: string;
+  keyLabel: string;
   renderFigure?: Snippet;
   review?: boolean;
   disabled?: boolean;
-  actionName: (item: ActivityLocatedItem) => string;
+  actionName: (item: ActivityLocatedItem, index: number) => string;
   isActive: (item: ActivityLocatedItem) => boolean;
   isUnavailable?: (item: ActivityLocatedItem) => boolean;
   currentLabel?: (item: ActivityLocatedItem) => string | undefined;
@@ -55,7 +61,7 @@ const markers = $derived(
             variant={isActive(item) ? 'primary' : 'secondary'}
             density="touch"
             class="smrt-activity__spatial-pick"
-            aria-label={`${number} ${actionName(item)}`}
+            aria-label={actionName(item, number)}
             aria-pressed={isUnavailable ? undefined : isActive(item)}
             aria-disabled={isUnavailable?.(item)}
             {disabled}
@@ -71,9 +77,9 @@ const markers = $derived(
     {/each}
   </div>
   {#if markers.length}
-    <ul data-smrt-part="spatial-key" aria-label={`${label} key`}>
+    <ul data-smrt-part="spatial-key" aria-label={keyLabel}>
       {#each markers as { item, number } (item.id)}
-        <li data-active={isActive(item)}>{number}. {item.label}</li>
+        <li data-active={isActive(item)}>{t(L['education-ui.controls.spatial.key_entry'], { index: number, label: item.label })}</li>
       {/each}
     </ul>
   {/if}

@@ -2,6 +2,11 @@
 import type { ActivityItem } from '@happyvertical/smrt-education/activity';
 import { Select } from '@happyvertical/smrt-ui/forms';
 
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
+
 let {
   items,
   destinations,
@@ -50,14 +55,14 @@ function assign(rowId: string, optionId: string) {
 </script>
 
 <fieldset>
-  <legend>{layout === 'pairs' ? 'Match each item' : 'Fill each space'}</legend>
+  <legend>{layout === 'pairs' ? t(L['education-ui.controls.arrangement.match_items']) : t(L['education-ui.controls.arrangement.fill_spaces'])}</legend>
   <dl>
     {#each rows as row, index (row.id)}
       {@const current = selected.get(row.id)}
       <div data-smrt-part="assignment">
         {#if review}
           <dt>{row.label}</dt>
-          <dd>{options.find((option) => option.id === current)?.label ?? (layout === 'pairs' ? 'Unmatched' : 'Empty')}</dd>
+          <dd>{options.find((option) => option.id === current)?.label ?? (layout === 'pairs' ? t(L['education-ui.controls.arrangement.unmatched']) : t(L['education-ui.controls.arrangement.empty']))}</dd>
         {:else}
           <dt><label for={`${fieldId}-${index}`}>{row.label}</label></dt>
           <dd>
@@ -69,7 +74,7 @@ function assign(rowId: string, optionId: string) {
               {disabled}
               onchange={(event) => assign(row.id, event.currentTarget.value)}
             >
-              <option value="">{layout === 'pairs' ? 'Choose a match' : 'Choose an item'}</option>
+              <option value="">{layout === 'pairs' ? t(L['education-ui.controls.arrangement.choose_match']) : t(L['education-ui.controls.arrangement.choose_item'])}</option>
               {#each options as option (option.id)}
                 <option value={option.id} disabled={used.has(option.id) && option.id !== current}>
                   {option.label}

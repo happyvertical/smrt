@@ -1,8 +1,12 @@
 <script lang="ts">
 import type { ActivityLocatedItem } from '@happyvertical/smrt-education/activity';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
+import { L } from '../i18n/control-messages.js';
 import ChoiceControl from './ChoiceControl.svelte';
 import SpatialBoard from './SpatialBoard.svelte';
+
+const { t } = useI18n();
 
 let {
   options,
@@ -35,12 +39,13 @@ function toggle(item: ActivityLocatedItem) {
 
 <SpatialBoard
   items={options}
-  label="Map"
+  label={t(L['education-ui.controls.region.map'])}
+  keyLabel={t(L['education-ui.controls.region.key'])}
   {renderFigure}
   {review}
   {disabled}
-  actionName={(item) => item.label}
+  actionName={(item, index) => t(L['education-ui.controls.region.marker'], { index, label: item.label })}
   isActive={(item) => ids.includes(item.id)}
   onpick={toggle}
 />
-<ChoiceControl label="Map regions" {options} {ids} {disabled} {review} multiple onchange={onchange} />
+<ChoiceControl label={t(L['education-ui.controls.region.label'])} {options} {ids} {disabled} {review} multiple onchange={onchange} />

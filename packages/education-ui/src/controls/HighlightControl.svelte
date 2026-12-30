@@ -1,7 +1,11 @@
 <script lang="ts">
 import type { ActivityPassageRange } from '@happyvertical/smrt-education/activity';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../i18n/control-messages.js';
 import ChoiceControl from './ChoiceControl.svelte';
+
+const { t } = useI18n();
 
 let {
   text,
@@ -46,23 +50,23 @@ function toggle(id: string) {
 </script>
 
 <fieldset>
-  <legend>Passage selections</legend>
+  <legend>{t(L['education-ui.controls.highlight.label'])}</legend>
   <p data-smrt-part="highlight-passage">{#each chunks as chunk}{#if !chunk.range}{chunk.text}{:else if review}{#if ids.includes(chunk.range.id)}<mark data-smrt-part="highlight-selection">{chunk.text}</mark>{:else}{chunk.text}{/if}{:else}{@const range = chunk.range}<Button
     class="smrt-activity__highlight"
     variant={ids.includes(range.id) ? 'primary' : 'secondary'}
     density="touch"
     labelWhitespace="trim"
-    aria-label={chunk.text.trim() === range.label ? undefined : `${chunk.text.trim()} ${range.label}`.trim()}
+    aria-label={chunk.text.trim() === range.label ? undefined : t(L['education-ui.controls.highlight.option'], { text: chunk.text.trim(), label: range.label }).trim()}
     aria-pressed={ids.includes(range.id)}
     {disabled}
     onclick={() => toggle(range.id)}
   >{chunk.text}</Button>{/if}{/each}</p>
   {#if review}
-    <ChoiceControl label="Selected parts" {options} {ids} {disabled} {review} onchange={onchange} />
+    <ChoiceControl label={t(L['education-ui.controls.highlight.selected_parts'])} {options} {ids} {disabled} {review} onchange={onchange} />
   {:else}
     <details>
-      <summary>Choose from a list</summary>
-      <ChoiceControl label="Passage parts" {options} {ids} {disabled} multiple onchange={onchange} />
+      <summary>{t(L['education-ui.controls.highlight.choose_list'])}</summary>
+      <ChoiceControl label={t(L['education-ui.controls.highlight.passage_parts'])} {options} {ids} {disabled} multiple onchange={onchange} />
     </details>
   {/if}
 </fieldset>

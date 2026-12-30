@@ -2,6 +2,11 @@
 import type { ActivityItem } from '@happyvertical/smrt-education/activity';
 import { Checkbox, Radio, RadioGroup } from '@happyvertical/smrt-ui/forms';
 
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
+
 let {
   label,
   options,
@@ -44,7 +49,7 @@ function toggle(id: string, checked: boolean) {
         {/each}
       </ul>
     {:else}
-      <p>No selection</p>
+      <p>{t(L['education-ui.controls.choice.empty'])}</p>
     {/if}
   </div>
 {:else if multiple}

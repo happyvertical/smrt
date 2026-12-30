@@ -1,7 +1,11 @@
 <script lang="ts">
 import type { ActivityItem } from '@happyvertical/smrt-education/activity';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { tick } from 'svelte';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
 
 let {
   items,
@@ -43,7 +47,7 @@ async function move(from: number, to: number, button: HTMLButtonElement) {
 </script>
 
 <fieldset>
-  <legend>Item order</legend>
+  <legend>{t(L['education-ui.controls.sequence.label'])}</legend>
   {#if !review}
     <div data-smrt-part="tiles">
       {#each items as item (item.id)}
@@ -69,19 +73,19 @@ async function move(from: number, to: number, button: HTMLButtonElement) {
                 <Button
                   variant="secondary"
                   density="touch"
-                  aria-label={`Move ${item.label} at position ${index + 1} earlier`}
+                  aria-label={t(L['education-ui.controls.sequence.earlier_action'], { item: item.label, index: index + 1 })}
                   aria-disabled={index === 0}
                   {disabled}
                   onclick={(event) => move(index, index - 1, event.currentTarget)}
-                >Earlier</Button>
+                >{t(L['education-ui.controls.earlier'])}</Button>
                 <Button
                   variant="secondary"
                   density="touch"
-                  aria-label={`Move ${item.label} at position ${index + 1} later`}
+                  aria-label={t(L['education-ui.controls.sequence.later_action'], { item: item.label, index: index + 1 })}
                   aria-disabled={index === ordered.length - 1}
                   {disabled}
                   onclick={(event) => move(index, index + 1, event.currentTarget)}
-                >Later</Button>
+                >{t(L['education-ui.controls.later'])}</Button>
               </div>
             {/if}
           </div>
@@ -89,7 +93,7 @@ async function move(from: number, to: number, button: HTMLButtonElement) {
       {/each}
     </ol>
   {:else}
-    <p>No items placed</p>
+    <p>{t(L['education-ui.controls.sequence.empty'])}</p>
   {/if}
 </fieldset>
 

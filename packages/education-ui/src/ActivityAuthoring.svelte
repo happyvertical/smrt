@@ -1,4 +1,6 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import './i18n/view-messages.js';
 import {
   type ActivityAnswer,
   type ActivityDefinition,
@@ -47,6 +49,7 @@ type Preview = 'learner' | 'review' | 'paper';
 
 let { draft, ondraft, renderAsset, renderPreview }: ActivityAuthoringProps =
   $props();
+const { t } = useI18n();
 const starter = createActivityExample('hockey');
 let selectedExample = $state.raw<ActivityExample | null>(
   untrack(() => (draft ? null : starter)),
@@ -54,7 +57,7 @@ let selectedExample = $state.raw<ActivityExample | null>(
 let current = $state.raw(toEditor(untrack(() => draft ?? starter.draft)));
 let imported = $state('');
 let exported = $state('');
-let importError = $state('');
+let importError = $state<{ message: string } | { invalidJson: true }>();
 let view = $state<Preview>('learner');
 let answer = $state.raw<ActivityAnswer | null>(null);
 let submitted = $state.raw<ActivityAnswer | null>(null);
@@ -137,7 +140,9 @@ function validate(editor: Editor): { draft?: ActivityDraft; error?: string } {
         };
       } catch {
         return {
-          error: `teachingMaterial.marking.${field}: expected valid JSON`,
+          error: t('education-ui.authoring.marking_json_invalid', {
+            path: `teachingMaterial.marking.${field}`,
+          }),
         };
       }
     }
@@ -213,7 +218,7 @@ function selectExample(id: string) {
   const example = createActivityExample(id);
   replace(example.draft, example);
   change(current);
-  importError = '';
+  importError = undefined;
 }
 
 function importDraft() {
@@ -222,14 +227,17 @@ function importDraft() {
     try {
       decoded = JSON.parse(imported);
     } catch {
-      throw new Error('Draft JSON is invalid.');
+      importError = { invalidJson: true };
+      return;
     }
     replace(normalizeActivityDraft(decoded), null);
     change(current);
-    importError = '';
+    importError = undefined;
     imported = '';
   } catch (error) {
-    importError = error instanceof Error ? error.message : String(error);
+    importError = {
+      message: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -320,99 +328,99 @@ function updateMarking(kind: MarkingKind) {
 {/snippet}
 
 <div data-smrt-component="ActivityAuthoring">
-  <section aria-label="Activity draft">
-    <FormGroup label="Load an example">
+  <section aria-label={t('education-ui.authoring.draft_region')}>
+    <FormGroup label={t('education-ui.authoring.load_example')}>
       <Select value={selectedExample?.id ?? ''} onchange={(event) => selectExample(event.currentTarget.value)}>
-        <option value="">Choose an example</option>
+        <option value="">{t('education-ui.authoring.choose_example')}</option>
         {#each activityExamples as entry (entry.id)}
           <option value={entry.id}>{entry.label}</option>
         {/each}
       </Select>
     </FormGroup>
-    {@render longField('Prompt', current.prompt, (text) => change({ ...current, prompt: text }))}
-    {@render longField('Accessible instructions', current.definition.instructions,
+    {@render longField(t('education-ui.authoring.prompt'), current.prompt, (text) => change({ ...current, prompt: text }))}
+    {@render longField(t('education-ui.authoring.accessible_instructions'), current.definition.instructions,
       (instructions) => changeDefinition({ ...current.definition, instructions }))}
     <details>
-      <summary>Interaction settings</summary>
+      <summary>{t('education-ui.authoring.interaction_settings')}</summary>
       <ActivitySettingsEditor component={current.definition.component} settings={current.definition.settings}
         onsettings={(settings) => changeDefinition({ ...current.definition, settings }, true)} />
     </details>
     <details>
-      <summary>Context and theme</summary>
-      {@render longField('Passage', current.definition.context?.text, (text) => {
+      <summary>{t('education-ui.authoring.context_theme')}</summary>
+      {@render longField(t('education-ui.authoring.passage'), current.definition.context?.text, (text) => {
         setSection('context', text || figure ? { text: text || undefined, figure } : undefined);
       })}
-      {@render shortField('Figure asset identifier', figure?.assetId, (value) => setFigure('assetId', value))}
-      {@render longField('Figure text alternative', figure?.alt, (value) => setFigure('alt', value))}
-      {@render shortField('Theme identifier', theme?.id, (id) => setSection('theme',
+      {@render shortField(t('education-ui.authoring.figure_asset_id'), figure?.assetId, (value) => setFigure('assetId', value))}
+      {@render longField(t('education-ui.authoring.figure_alt'), figure?.alt, (value) => setFigure('alt', value))}
+      {@render shortField(t('education-ui.authoring.theme_id'), theme?.id, (id) => setSection('theme',
         id || theme?.revision ? { id, revision: theme?.revision ?? '' } : undefined))}
-      {@render shortField('Theme revision', theme?.revision, (revision) => setSection('theme',
+      {@render shortField(t('education-ui.authoring.theme_revision'), theme?.revision, (revision) => setSection('theme',
         theme?.id || revision ? { id: theme?.id ?? '', revision } : undefined))}
     </details>
     <details>
-      <summary>Paper equivalent</summary>
-      {@render shortField('Paper reference', current.definition.paper.reference, (reference) =>
+      <summary>{t('education-ui.authoring.paper_equivalent')}</summary>
+      {@render shortField(t('education-ui.authoring.paper_reference'), current.definition.paper.reference, (reference) =>
         changeDefinition({ ...current.definition, paper: { ...current.definition.paper, reference } }))}
-      {@render longField('Paper instructions', current.definition.paper.instructions, (instructions) =>
+      {@render longField(t('education-ui.authoring.paper_instructions'), current.definition.paper.instructions, (instructions) =>
         changeDefinition({ ...current.definition, paper: { ...current.definition.paper, instructions } }))}
     </details>
     <details>
-      <summary>Private teaching material</summary>
-      <FormGroup label="Marking method">
+      <summary>{t('education-ui.authoring.private_teaching_material')}</summary>
+      <FormGroup label={t('education-ui.authoring.marking_method')}>
         <Select value={current.marking} onchange={(event) => updateMarking(event.currentTarget.value as MarkingKind)}>
-          <option value="none">No marking material</option>
-          <option value="manual">Manual review</option>
-          <option value="accepted">Accepted answers</option>
+          <option value="none">{t('education-ui.authoring.no_marking')}</option>
+          <option value="manual">{t('education-ui.authoring.manual_marking')}</option>
+          <option value="accepted">{t('education-ui.authoring.accepted_marking')}</option>
           {#if ['counters', 'equal-groups', 'bundles-of-ten'].includes(current.definition.component)}
-            <option value="group-counts">Counts by group</option>
+            <option value="group-counts">{t('education-ui.authoring.group_count_marking')}</option>
           {/if}
         </Select>
       </FormGroup>
       {#if current.marking === 'accepted' || current.marking === 'group-counts'}
-        {@render longField(current.marking === 'accepted' ? 'Accepted answers (JSON)' : 'Group counts (JSON)',
+        {@render longField(current.marking === 'accepted' ? t('education-ui.authoring.accepted_answers_json') : t('education-ui.authoring.group_counts_json'),
           current.markingData, (markingData) => change({ ...current, markingData }), 6)}
         {#if current.marking === 'accepted' && answer}
           <Button variant="secondary" onclick={() => {
             const previous = marking?.marking.kind === 'accepted' ? marking.marking.answers : [];
             change({ ...current, markingData: JSON.stringify([...previous, answer], null, 2) });
-          }}>Accept preview answer</Button>
+          }}>{t('education-ui.authoring.accept_preview_answer')}</Button>
         {/if}
       {/if}
       {#each authoredHints as hint, index}
-        {@render longField(`Hint ${index + 1}`, hint, (text) => change({ ...current,
+        {@render longField(t('education-ui.authoring.hint_label', { index: index + 1 }), hint, (text) => change({ ...current,
           hints: authoredHints.map((entry, i) => i === index ? text : entry) }))}
         <Button variant="ghost" onclick={() => change({ ...current,
-          hints: authoredHints.filter((_, i) => i !== index) })}>Remove hint {index + 1}</Button>
+          hints: authoredHints.filter((_, i) => i !== index) })}>{t('education-ui.authoring.remove_hint', { index: index + 1 })}</Button>
       {/each}
-      <Button variant="secondary" onclick={() => change({ ...current, hints: [...authoredHints, ''] })}>Add hint</Button>
-      {@render longField('Worked solution', current.workedSolution, (workedSolution) => change({ ...current, workedSolution }))}
-      {@render shortField('Same-lesson practice revision', current.sameLesson, (sameLesson) => change({ ...current, sameLesson }))}
-      {@render shortField('Later practice revision', current.laterLesson, (laterLesson) => change({ ...current, laterLesson }))}
+      <Button variant="secondary" onclick={() => change({ ...current, hints: [...authoredHints, ''] })}>{t('education-ui.authoring.add_hint')}</Button>
+      {@render longField(t('education-ui.authoring.worked_solution'), current.workedSolution, (workedSolution) => change({ ...current, workedSolution }))}
+      {@render shortField(t('education-ui.authoring.same_lesson_practice_revision'), current.sameLesson, (sameLesson) => change({ ...current, sameLesson }))}
+      {@render shortField(t('education-ui.authoring.later_practice_revision'), current.laterLesson, (laterLesson) => change({ ...current, laterLesson }))}
     </details>
     <p role="status" data-smrt-part="validation">{validation.error ?? ''}</p>
     <details>
-      <summary>Import and export</summary>
-      {@render longField('Import draft JSON', imported, (text) => { imported = text; }, 6)}
+      <summary>{t('education-ui.authoring.import_export')}</summary>
+      {@render longField(t('education-ui.authoring.import_draft_json'), imported, (text) => { imported = text; }, 6)}
       <div data-smrt-part="actions">
-        <Button variant="secondary" onclick={importDraft}>Import draft</Button>
+        <Button variant="secondary" onclick={importDraft}>{t('education-ui.authoring.import_draft')}</Button>
         <Button variant="secondary" disabled={!candidate}
-          onclick={() => { exported = JSON.stringify(candidate, null, 2); }}>Export draft</Button>
+          onclick={() => { exported = JSON.stringify(candidate, null, 2); }}>{t('education-ui.authoring.export_draft')}</Button>
       </div>
-      <p role="status">{importError}</p>
+      <p role="status">{importError && ('message' in importError ? importError.message : t('education-ui.authoring.draft_json_invalid'))}</p>
       {#if exported}
-        <FormGroup label="Exported draft JSON">
+        <FormGroup label={t('education-ui.authoring.exported_draft_json')}>
           <Textarea rows={8} value={exported} readonly />
         </FormGroup>
       {/if}
     </details>
   </section>
 
-  <section aria-label="Activity preview">
-    <FormGroup label="Preview view">
+  <section aria-label={t('education-ui.authoring.preview_region')}>
+    <FormGroup label={t('education-ui.authoring.preview_view')}>
       <Select value={view} onchange={(event) => { view = event.currentTarget.value as Preview; }}>
-        <option value="learner">Learner</option>
-        <option value="review">Parent review</option>
-        <option value="paper">Paper</option>
+        <option value="learner">{t('education-ui.authoring.learner_view')}</option>
+        <option value="review">{t('education-ui.authoring.parent_review_view')}</option>
+        <option value="paper">{t('education-ui.authoring.paper_view')}</option>
       </Select>
     </FormGroup>
     {#if previewDefinition && current.prompt.trim()}
@@ -420,15 +428,15 @@ function updateMarking(kind: MarkingKind) {
         <ActivityPaper definition={previewDefinition} prompt={current.prompt} {renderAsset} />
       {:else}
         {@const definition = previewDefinition}
-        <div data-smrt-part="actions" aria-label="Preview samples" role="group">
+        <div data-smrt-part="actions" aria-label={t('education-ui.authoring.samples')} role="group">
           {#if candidateCorrect}
-            <Button variant="secondary" onclick={() => candidateCorrect && loadSample(candidateCorrect)}>Try correct sample</Button>
+            <Button variant="secondary" onclick={() => candidateCorrect && loadSample(candidateCorrect)}>{t('education-ui.authoring.correct_sample')}</Button>
           {/if}
           {#if candidateIncorrect}
-            <Button variant="secondary" onclick={() => candidateIncorrect && loadSample(candidateIncorrect)}>Try incorrect sample</Button>
+            <Button variant="secondary" onclick={() => candidateIncorrect && loadSample(candidateIncorrect)}>{t('education-ui.authoring.incorrect_sample')}</Button>
           {/if}
           {#if exampleAnswer}
-            <Button variant="secondary" onclick={() => exampleAnswer && loadSample(exampleAnswer, true)}>Try ungraded sample</Button>
+            <Button variant="secondary" onclick={() => exampleAnswer && loadSample(exampleAnswer, true)}>{t('education-ui.authoring.ungraded_sample')}</Button>
           {/if}
         </div>
         {#snippet preview()}

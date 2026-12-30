@@ -1,5 +1,10 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { L } from '../i18n/control-messages.js';
+
+const i18n = useI18n();
+const { t } = i18n;
 
 let {
   segments,
@@ -17,6 +22,16 @@ let {
 
 const pieces = $derived(Array.from({ length: segments }, (_, index) => index));
 
+function formatSections(selected: number[]) {
+  const formatNumber = new Intl.NumberFormat(i18n.locale);
+  const formatList = new Intl.ListFormat(i18n.locale, { type: 'unit' });
+  return formatList.format(
+    pieces
+      .filter((piece) => selected.includes(piece))
+      .map((piece) => formatNumber.format(piece + 1)),
+  );
+}
+
 function toggle(index: number) {
   onchange(
     pieces.filter((piece) =>
@@ -27,7 +42,7 @@ function toggle(index: number) {
 </script>
 
 <fieldset>
-  <legend>Fraction bar</legend>
+  <legend>{t(L['education-ui.controls.fraction.label'])}</legend>
   <div data-smrt-part="fraction-bar" style:--smrt-activity-segment-count={segments} aria-hidden={review || undefined}>
     {#each pieces as index (index)}
       {@const selected = indices.includes(index)}
@@ -38,7 +53,7 @@ function toggle(index: number) {
           variant={selected ? 'primary' : 'secondary'}
           density="touch"
           fullWidth
-          aria-label={`Section ${index + 1} of ${segments}`}
+          aria-label={t(L['education-ui.controls.fraction.section'], { index: index + 1, total: segments })}
           aria-pressed={selected}
           {disabled}
           onclick={() => toggle(index)}
@@ -46,9 +61,9 @@ function toggle(index: number) {
       {/if}
     {/each}
   </div>
-  <p aria-live={review ? undefined : 'polite'}>{indices.length} of {segments} selected</p>
+  <p aria-live={review ? undefined : 'polite'}>{t(L['education-ui.controls.fraction.selection_count'], { count: indices.length, total: segments })}</p>
   {#if review && indices.length}
-    <p>Selected sections: {pieces.filter((piece) => indices.includes(piece)).map((piece) => piece + 1).join(', ')}</p>
+    <p>{t(L['education-ui.controls.fraction.selected_sections'], { sections: formatSections(indices) })}</p>
   {/if}
 </fieldset>
 

@@ -1,15 +1,18 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import './i18n/view-messages.js';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { onMount } from 'svelte';
 import ActivityContext from './ActivityContext.svelte';
 import ActivityControl from './ActivityControl.svelte';
 import type { ActivityPlayerProps } from './activity-ui-types.js';
 
-const resultLabels = {
-  correct: 'Correct.',
-  incorrect: 'Incorrect.',
-  ungraded: 'Saved for review.',
-  error: 'The answer could not be confirmed. Try again.',
+const { t } = useI18n();
+const resultKeys = {
+  correct: 'education-ui.player.correct',
+  incorrect: 'education-ui.player.incorrect',
+  ungraded: 'education-ui.player.saved_for_review',
+  error: 'education-ui.player.check_unconfirmed',
 } as const;
 
 let {
@@ -50,22 +53,22 @@ const useActivityFigure = $derived(
       definition.component === 'shape-placement' ||
       definition.component === 'diagram-labels'),
 );
-const status = $derived(
-  pending
-    ? 'Checking…'
-    : feedback
-      ? [
-          mode === 'preview' && feedback.outcome === 'ungraded'
-            ? 'Requires review.'
-            : mode !== 'review' && feedback.outcome === 'incorrect'
-              ? 'Try again.'
-              : resultLabels[feedback.outcome],
-          feedback.message,
-        ]
-          .filter(Boolean)
-          .join(' ')
-      : '',
-);
+const status = $derived.by(() => {
+  if (pending) return t('education-ui.player.checking');
+  if (!feedback) return '';
+  const result =
+    mode === 'preview' && feedback.outcome === 'ungraded'
+      ? t('education-ui.player.requires_review')
+      : mode !== 'review' && feedback.outcome === 'incorrect'
+        ? t('education-ui.player.try_again')
+        : t(resultKeys[feedback.outcome]);
+  return feedback.message
+    ? t('education-ui.player.feedback_with_detail', {
+        status: result,
+        message: feedback.message,
+      })
+    : result;
+});
 
 $effect(() => {
   if (mode === 'learner' && focusPrompt) heading?.focus();
@@ -92,8 +95,8 @@ onMount(() => {
     data-theme-revision={definition.theme?.revision} aria-labelledby={id + '-prompt'}>
     {#if progress}
       <div data-smrt-part="progress">
-        <progress max={progress.total} value={progress.current} aria-label="Lesson progress"></progress>
-        <span>{progress.current} of {progress.total}</span>
+        <progress max={progress.total} value={progress.current} aria-label={t('education-ui.player.progress_label')}></progress>
+        <span>{t('education-ui.player.progress_count', { current: progress.current, total: progress.total })}</span>
       </div>
     {/if}
     <h2 id={id + '-prompt'} bind:this={heading} tabindex="-1">{prompt}</h2>
@@ -101,7 +104,7 @@ onMount(() => {
       renderAsset={visualUnavailable || useActivityFigure ? undefined : renderAsset} />
     <p id={id + '-instructions'}>{definition.instructions}</p>
     {#if visualUnavailable}
-      <p>The visual is unavailable. The written instructions and answer are shown here.</p>
+      <p>{t('education-ui.player.visual_unavailable')}</p>
     {/if}
     <div role="group" aria-labelledby={id + '-prompt'} aria-describedby={id + '-instructions'}>
       <ActivityControl {definition} {answer} {mode} disabled={pending} {onanswer}
@@ -110,13 +113,13 @@ onMount(() => {
     <div role="status" aria-live="polite" aria-atomic="true" data-smrt-part="status">{status}</div>
     {#if hints.length}
       <section aria-labelledby={id + '-hints'}>
-        <h3 id={id + '-hints'}>Hints</h3>
+        <h3 id={id + '-hints'}>{t('education-ui.player.hints')}</h3>
         <ol>{#each hints as hint}<li>{hint}</li>{/each}</ol>
       </section>
     {/if}
     {#if workedSolution}
       <section aria-labelledby={id + '-solution'}>
-        <h3 id={id + '-solution'}>Worked solution</h3>
+        <h3 id={id + '-solution'}>{t('education-ui.player.worked_solution')}</h3>
         <p>{workedSolution}</p>
       </section>
     {/if}
@@ -124,13 +127,13 @@ onMount(() => {
       <div data-smrt-part="actions">
         {#if oncheck}
           <Button density="touch" disabled={pending || answer === null}
-            onclick={() => { if (!pending && answer) oncheck?.(answer); }}>Check</Button>
+            onclick={() => { if (!pending && answer) oncheck?.(answer); }}>{t('education-ui.player.check')}</Button>
         {/if}
         {#if onhint}
-          <Button density="touch" variant="ghost" disabled={pending} onclick={onhint}>Show a hint</Button>
+          <Button density="touch" variant="ghost" disabled={pending} onclick={onhint}>{t('education-ui.player.show_hint')}</Button>
         {/if}
         {#if oncontinue}
-          <Button density="touch" variant="secondary" disabled={pending} onclick={oncontinue}>Continue</Button>
+          <Button density="touch" variant="secondary" disabled={pending} onclick={oncontinue}>{t('education-ui.player.continue')}</Button>
         {/if}
       </div>
     {/if}

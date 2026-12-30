@@ -5,6 +5,11 @@ import type {
 } from '@happyvertical/smrt-education/activity';
 import { Input, Textarea } from '@happyvertical/smrt-ui/forms';
 
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
+
 let {
   label,
   settings = {},
@@ -25,14 +30,19 @@ let {
 
 const fieldId = $props.id();
 const fieldLabel = $derived(
-  kind === 'numeric' && settings.unit ? `${label} (${settings.unit})` : label,
+  kind === 'numeric' && settings.unit
+    ? t(L['education-ui.controls.entry.with_unit'], {
+        label,
+        unit: settings.unit,
+      })
+    : label,
 );
 </script>
 
 {#if review}
   <dl>
     <dt>{fieldLabel}</dt>
-    <dd>{value === null || value === '' ? 'No answer' : value}</dd>
+    <dd>{value === null || value === '' ? t(L['education-ui.controls.entry.empty']) : value}</dd>
   </dl>
 {:else}
   <div data-smrt-part="entry">

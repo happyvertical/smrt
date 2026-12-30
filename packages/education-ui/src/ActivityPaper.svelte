@@ -1,10 +1,13 @@
 <script lang="ts">
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import './i18n/view-messages.js';
 import type { ActivityItem } from '@happyvertical/smrt-education/activity';
 import ActivityContext from './ActivityContext.svelte';
 import type { ActivityPaperProps } from './activity-ui-types.js';
 
 let { definition, prompt, renderAsset }: ActivityPaperProps = $props();
 const id = $props.id();
+const { t } = useI18n();
 </script>
 
 {#snippet items(entries: ActivityItem[])}
@@ -42,11 +45,11 @@ const id = $props.id();
     definition.component === 'multi-choice' || definition.component === 'highlight' || definition.component === 'map-regions'}
     {@render items(definition.settings.options)}
   {:else if definition.component === 'true-false'}
-    <ul data-smrt-part="pieces"><li>True</li><li>False</li></ul>
+    <ul data-smrt-part="pieces"><li>{t('education-ui.paper.true')}</li><li>{t('education-ui.paper.false')}</li></ul>
   {:else if definition.component === 'matching' || definition.component === 'word-bank' ||
     definition.component === 'blanks' || definition.component === 'punctuation' ||
     definition.component === 'shape-placement' || definition.component === 'diagram-labels'}
-    <p>Available pieces</p>
+    <p>{t('education-ui.paper.available_pieces')}</p>
     {@render items(definition.settings.items)}
     <ul>
       {#each definition.settings.targets as target (target.id)}
@@ -56,7 +59,7 @@ const id = $props.id();
   {:else if definition.component === 'sorting' || definition.component === 'counters' ||
     definition.component === 'equal-groups' || definition.component === 'bundles-of-ten' ||
     definition.component === 'classification'}
-    <p>Available pieces</p>
+    <p>{t('education-ui.paper.available_pieces')}</p>
     {#if definition.component === 'equal-groups'}
       <ol data-smrt-part="pieces">
         {#each definition.settings.items as item (item.id)}
@@ -71,7 +74,7 @@ const id = $props.id();
         <li>
           {group.label}
           {#if group.capacity !== undefined}
-            <span>({group.capacity} spaces)</span>
+            <span>{t('education-ui.paper.group_capacity', { count: group.capacity })}</span>
             <div data-smrt-part={definition.component === 'bundles-of-ten' && group.capacity === 10 ? 'ten-frame' : 'spaces'} aria-hidden="true">
               {#each Array(group.capacity) as _}<span></span>{/each}
             </div>
@@ -86,7 +89,7 @@ const id = $props.id();
     {@render items(definition.settings.items)}
     {@render line()}
   {:else if definition.component === 'fraction-bar'}
-    <div data-smrt-part="spaces" aria-label={`Fraction bar with ${definition.settings.segments} segments`} role="img">
+    <div data-smrt-part="spaces" aria-label={t('education-ui.paper.fraction_segments', { count: definition.settings.segments })} role="img">
       {#each Array(definition.settings.segments) as _}<span></span>{/each}
     </div>
   {:else if definition.component === 'extended-writing'}

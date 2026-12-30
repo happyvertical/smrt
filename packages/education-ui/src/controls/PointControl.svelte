@@ -1,7 +1,11 @@
 <script lang="ts">
 import { Input } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
+import { L } from '../i18n/control-messages.js';
+
+const { t } = useI18n();
 
 let {
   point = null,
@@ -68,9 +72,9 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 {/snippet}
 
 <fieldset>
-  <legend>Map position</legend>
+  <legend>{t(L['education-ui.controls.point.label'])}</legend>
   {#if !review}
-    <p id={hintId}>Choose a point on the map or enter how far across and down it is from the top left.</p>
+    <p id={hintId}>{t(L['education-ui.controls.point.instructions'])}</p>
   {/if}
   <div data-smrt-part="map-surface" data-has-figure={Boolean(renderFigure)}>
     {#if renderFigure}
@@ -84,7 +88,7 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
       <Button
         variant={renderFigure ? 'ghost' : 'secondary'}
         class="smrt-activity__education-map"
-        aria-label="Choose a map position"
+        aria-label={t(L['education-ui.controls.point.choose'])}
         aria-describedby={hintId}
         {disabled}
         onclick={plot}
@@ -94,11 +98,11 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
     {/if}
   </div>
   {#if review}
-    <p>{point ? `Across: ${point.x}%, down: ${point.y}%` : 'No position selected'}</p>
+    <p>{point ? t(L['education-ui.controls.point.position'], { x: point.x, y: point.y }) : t(L['education-ui.controls.point.empty'])}</p>
   {:else}
     <div data-smrt-part="coordinates">
       <div>
-        <label for={xId}>Across (%)</label>
+        <label for={xId}>{t(L['education-ui.controls.point.across'])}</label>
         <Input
           id={xId}
           type="number"
@@ -113,7 +117,7 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
         />
       </div>
       <div>
-        <label for={yId}>Down (%)</label>
+        <label for={yId}>{t(L['education-ui.controls.point.down'])}</label>
         <Input
           id={yId}
           type="number"

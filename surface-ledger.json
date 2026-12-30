@@ -2124,6 +2124,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-education-ui#./i18n/catalog",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n/catalog",
+      "@happyvertical/smrt-education-ui#."
+    ],
+    "reason": "Education activity controls own interface labels that a host includes in its locale inventory. A data-only catalog lets the host load this copy during SSR independently of the Svelte components."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-events#.",
     "grandfathered": true
   },

@@ -4,6 +4,7 @@ import type {
   ActivityDefinition,
   ActivityPartAnswer,
 } from '@happyvertical/smrt-education/activity';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import ArrangementControl from './controls/ArrangementControl.svelte';
 import ChoiceControl from './controls/ChoiceControl.svelte';
@@ -16,6 +17,9 @@ import PointControl from './controls/PointControl.svelte';
 import RegionControl from './controls/RegionControl.svelte';
 import ScaleControl from './controls/ScaleControl.svelte';
 import SequenceControl from './controls/SequenceControl.svelte';
+import { L } from './i18n/control-messages.js';
+
+const { t } = useI18n();
 
 let {
   definition,
@@ -36,10 +40,10 @@ let {
 
 const review = $derived(mode === 'review');
 const disabled = $derived(locked || review || !onanswer);
-const trueFalse = [
-  { id: 'true', label: 'True' },
-  { id: 'false', label: 'False' },
-];
+const trueFalse = $derived([
+  { id: 'true', label: t(L['education-ui.controls.true']) },
+  { id: 'false', label: t(L['education-ui.controls.false']) },
+]);
 const parts = $derived(
   answer?.kind === 'multipart'
     ? new Map(Object.entries(answer.parts))
@@ -70,7 +74,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
   {#key definition}
     {#if definition.component === 'short-text' || definition.component === 'extended-writing'}
       <EntryControl
-        label="Answer"
+        label={t(L['education-ui.controls.answer'])}
         kind={definition.component === 'short-text' ? 'text' : 'writing'}
         settings={definition.settings}
         value={answer?.kind === 'text' ? answer.text : null}
@@ -80,7 +84,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
       />
     {:else if definition.component === 'numeric'}
       <EntryControl
-        label="Answer"
+        label={t(L['education-ui.controls.answer'])}
         kind="numeric"
         settings={definition.settings}
         value={answer?.kind === 'numeric' ? answer.value : null}
@@ -90,7 +94,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
       />
     {:else if definition.component === 'multipart'}
       <fieldset>
-        <legend>Parts</legend>
+        <legend>{t(L['education-ui.controls.parts'])}</legend>
         {#each definition.settings.parts as part (part.id)}
           {@const current = parts.get(part.id)}
           {#if part.kind === 'selection'}
@@ -137,7 +141,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
     {:else if definition.component === 'true-false' || definition.component === 'single-choice' ||
       definition.component === 'multi-choice' || definition.component === 'symbol'}
       <ChoiceControl
-        label={definition.component === 'symbol' ? 'Symbols' : 'Answer choices'}
+        label={definition.component === 'symbol' ? t(L['education-ui.controls.symbols']) : t(L['education-ui.controls.answer_choices'])}
         multiple={definition.component === 'multi-choice'}
         options={definition.component === 'true-false' ? trueFalse : definition.settings.options}
         ids={answer?.kind === 'selection' ? answer.ids : []}

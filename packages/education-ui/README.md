@@ -67,6 +67,11 @@ preview and testing across the supported controls. The examples contain
 illustrative teaching material. Pass only the public definition and permitted
 feedback to a learner component.
 
+For host localization, include `messageCatalog` from
+`@happyvertical/smrt-education-ui/i18n/catalog` in the request-local language
+inventory. Standalone components use the shipped English defaults. Prompts
+and activity labels remain authored curriculum content.
+
 Verify with `pnpm --filter @happyvertical/smrt-education-ui build`,
 `typecheck`, `test`, and `verify:pack`. The package uses the Svelte export
 condition for Vite/Svelte SSR and browser consumers.
