@@ -283,6 +283,9 @@ it('shows every value an operation was asked with, at any depth', async () => {
         ids: ['a', 'b'],
         lines: [{ skuId: 's', qty: 3 }],
         empty: '',
+        cleared: null,
+        none: [],
+        absent: undefined,
       },
       words,
     ),
@@ -293,5 +296,8 @@ it('shows every value an operation was asked with, at any depth', async () => {
     'IDS 2: b',
     'LINES 1 · SKUID: s',
     'LINES 1 · QTY: 3',
+    'EMPTY: —',
+    'CLEARED: —',
+    'NONE: —',
   ]);
 });

@@ -7,6 +7,10 @@
 //
 // An operation that cannot be undone never runs from here: it becomes an
 // Approval, and only the owner's decision runs it (`approvals.ts`).
+import {
+  type OperationSchema,
+  validateOperationInput,
+} from '@happyvertical/smrt-core/operation-surface';
 import { EngineError, type PackageOperationInfo } from '../../engine/index.ts';
 import { type PendingApproval, requestApproval } from './approvals.ts';
 import { hostFor } from './host.ts';
@@ -85,9 +89,13 @@ export async function runPackageOperation(
         'changes_waiting',
       );
     // What waits for approval is kept and shown as it was given, so it is
-    // checked now (a wrong request must not sit there to fail on approval)
+    // checked now, by the rule the package itself runs with (a wrong request must not sit there to fail on approval)
     // and it never holds a credential.
-    const wrong = inputProblem(info.inputSchema, details);
+    const wrong = validateOperationInput(
+      info.inputSchema as OperationSchema,
+      details,
+      'details',
+    );
     if (wrong) throw new EngineError(wrong);
     if ((info as { secretFields?: readonly string[] }).secretFields?.length)
       throw new EngineError(
@@ -110,46 +118,6 @@ export async function runPackageOperation(
     details,
   );
   return { status: 'done', recipe, operation, result };
-}
-
-/**
- * Why the details do not fit the operation's schema at its top level, or
- * null: a needed value left out, a name the schema does not have, or a value
- * of the wrong kind. The package still has the last word when it runs.
- */
-export function inputProblem(
-  schema: unknown,
-  details: Record<string, unknown>,
-): string | null {
-  const { properties, required, additionalProperties } = (schema ?? {}) as {
-    properties?: Record<string, { type?: unknown }>;
-    required?: readonly string[];
-    additionalProperties?: unknown;
-  };
-  for (const name of required ?? [])
-    if (details[name] === undefined || details[name] === null)
-      return `The action needs '${name}'.`;
-  if (!properties) return null;
-  for (const [name, value] of Object.entries(details)) {
-    if (!Object.hasOwn(properties, name)) {
-      if (additionalProperties === false)
-        return `The action does not take '${name}'.`;
-      continue;
-    }
-    const type = properties[name].type;
-    const kind = Array.isArray(value)
-      ? 'array'
-      : value === null
-        ? 'null'
-        : typeof value;
-    const fits =
-      typeof type !== 'string' ||
-      value === null ||
-      type === kind ||
-      (type === 'integer' && Number.isInteger(value));
-    if (!fits) return `'${name}' must be a ${type}.`;
-  }
-  return null;
 }
 
 /** A record list this long is offered whole; a longer one is cut here. */

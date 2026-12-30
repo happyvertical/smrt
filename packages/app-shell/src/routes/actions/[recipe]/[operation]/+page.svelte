@@ -135,7 +135,7 @@ async function send(event: SubmitEvent) {
         <p>{done}</p>
         {#if answered.length}
           <ul class="smrt-app-shell-action__answered">
-            {#each answered as line (line)}<li>{line}</li>{/each}
+            {#each answered as line, at (at)}<li>{line}</li>{/each}
           </ul>
         {/if}
       </div>

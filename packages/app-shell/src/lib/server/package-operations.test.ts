@@ -12,7 +12,6 @@ import { decideApproval, listApprovalViews } from './approvals.ts';
 import { getHost } from './host.ts';
 import { offeredPackages, packagesFromEnv } from './offered-packages.ts';
 import type { Principal } from './owner.ts';
-import { inputProblem } from './package-operations.ts';
 import { callTool, toolsFor } from './policy.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
 
@@ -322,6 +321,31 @@ describe('an app with a package on', () => {
       expect(held.pending?.approvalId).toBe(pending.approvalId);
       expect(await level()).toBe(7);
 
+      // Details the package would refuse never wait for approval, and one
+      // that takes a credential is not kept waiting with it.
+      for (const wrong of [
+        { ...input, qty: 'many' },
+        { operationId: randomUUID(), skuId },
+        { ...input, extra: true },
+      ]) {
+        const refused = await post(shell.owner, STOCK, 'postIssue', wrong);
+        expect(refused.status).toBe(400);
+      }
+      spy.mockImplementation(async (principal) =>
+        (await real(principal)).map((o) =>
+          o.name === 'postIssue'
+            ? { ...o, effect: 'destructive', secretFields: ['note'] }
+            : o,
+        ),
+      );
+      const credential = await post(shell.owner, STOCK, 'postIssue', {
+        ...input,
+        operationId: randomUUID(),
+        note: 'a secret',
+      });
+      expect(credential.status).toBe(400);
+      expect(await listApprovalViews({ status: 'pending' })).toHaveLength(1);
+
       // While changes wait it is not even asked for.
       host.setFrozen(true);
       const blocked = await post(shell.owner, STOCK, 'postIssue', {
@@ -342,30 +366,5 @@ describe('an app with a package on', () => {
     } finally {
       spy.mockRestore();
     }
-  });
-});
-
-describe('checking details before they wait for approval', () => {
-  const schema = {
-    type: 'object',
-    additionalProperties: false,
-    required: ['skuId', 'qty'],
-    properties: {
-      skuId: { type: 'string' },
-      qty: { type: 'number' },
-      lines: { type: 'array' },
-    },
-  };
-  it('names what is missing, unknown or of the wrong kind', () => {
-    expect(inputProblem(schema, { skuId: 's', qty: 1 })).toBeNull();
-    expect(inputProblem(schema, { skuId: 's', qty: 1, lines: [] })).toBeNull();
-    expect(inputProblem(schema, { qty: 1 })).toBe("The action needs 'skuId'.");
-    expect(inputProblem(schema, { skuId: 's', qty: 'many' })).toBe(
-      "'qty' must be a number.",
-    );
-    expect(inputProblem(schema, { skuId: 's', qty: 1, all: true })).toBe(
-      "The action does not take 'all'.",
-    );
-    expect(inputProblem(undefined, { anything: 1 })).toBeNull();
   });
 });

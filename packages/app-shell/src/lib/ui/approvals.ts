@@ -821,7 +821,17 @@ export function inputLines(
 ): string[] {
   const lines: string[] = [];
   const walk = (value: unknown, path: string[]): void => {
-    if (value === null || value === undefined || value === '') return;
+    // An answer given as nothing is not the same as none given: a package
+    // may read it as "clear this". It is shown, as a dash.
+    const nothing =
+      value === null ||
+      value === '' ||
+      (typeof value === 'object' && Object.keys(value as object).length === 0);
+    if (value === undefined) return;
+    if (nothing) {
+      lines.push(`${path.join(' · ')}: —`);
+      return;
+    }
     if (Array.isArray(value))
       value.forEach((item, at) => {
         const last = path.at(-1) ?? '';
