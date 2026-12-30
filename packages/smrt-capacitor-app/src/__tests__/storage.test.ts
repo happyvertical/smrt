@@ -138,5 +138,24 @@ describe('secure token storage (#6569, slice U4)', () => {
     expect(
       createSecureTokenStore({ storage: createFakeStorage() }).backend,
     ).toBe('browser');
+
+    const globals = globalThis as { Capacitor?: unknown };
+    const previous = globals.Capacitor;
+    try {
+      globals.Capacitor = {
+        isNativePlatform: () => false,
+        Plugins: { SmrtSecureStorage: nativePlugin },
+      };
+      expect(createSecureTokenStore().backend).toBe('browser');
+
+      globals.Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: { SmrtSecureStorage: nativePlugin },
+      };
+      expect(createSecureTokenStore().backend).toBe('native');
+    } finally {
+      if (previous === undefined) delete globals.Capacitor;
+      else globals.Capacitor = previous;
+    }
   });
 });

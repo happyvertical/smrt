@@ -4,6 +4,7 @@ import {
   assertValidDeviceFileRef,
   classifyLocationAccuracy,
   createBrowserDeviceBridge,
+  createBrowserFileStore,
   createCapacitorDeviceBridge,
   createDeviceBridge,
   createMemoryFileStore,
@@ -254,5 +255,81 @@ describe('unified device bridge (#6569, slice U5)', () => {
     expect(
       createDeviceBridge({ fileStore: createMemoryFileStore() }).backend,
     ).toBe('browser');
+
+    const photo = await bridge.capturePhoto({ computeSha256: true });
+    expect(photo.source).toBe('camera-photo');
+    expect(await bridge.getLocation({ highAccuracy: true })).toMatchObject({
+      status: 'ok',
+      permission: 'granted',
+    });
+    vi.mocked(plugin.getLocation).mockResolvedValueOnce({
+      status: 'denied',
+      permission: 'denied',
+    });
+    expect(await bridge.getLocation()).toEqual({
+      status: 'denied',
+      permission: 'denied',
+    });
+    expect(await bridge.pickFiles({ accept: ['video/*'] })).toEqual([ref]);
+    expect(
+      await bridge.share({ title: 'Clip', text: 'See clip', file: ref }),
+    ).toEqual({
+      shared: true,
+    });
+    await bridge.deleteFile(ref);
+    expect(plugin.deleteFile).toHaveBeenCalledWith({ id: ref.id });
+
+    const failingBridge = createCapacitorDeviceBridge(plugin, {
+      convertFileSrc: (uri) => uri,
+      fetchFn: async () => new Response('missing', { status: 404 }),
+    });
+    await expect(failingBridge.readFile(ref)).rejects.toThrow(/HTTP 404/iu);
+  });
+
+  it('auto-detects Capacitor.Plugins.SmrtDevice and handles browser file store fallback', async () => {
+    const store = createBrowserFileStore('smrt-test-no-idb');
+    const sample = new Blob(['abc'], { type: 'text/plain' });
+    await store.put('f1', sample);
+    expect(await store.get('f1')).toBe(sample);
+    await store.delete('f1');
+    expect(await store.get('f1')).toBeNull();
+
+    const plugin: SmrtDevicePlugin = {
+      capturePhoto: vi.fn(),
+      captureVideo: vi.fn(),
+      getLocation: vi.fn(),
+      pickFiles: vi.fn(),
+      pickFolder: vi.fn(),
+      deleteFile: vi.fn(),
+      share: vi.fn(),
+    };
+    const globals = globalThis as { Capacitor?: unknown };
+    const previous = globals.Capacitor;
+    try {
+      globals.Capacitor = {
+        isNativePlatform: () => false,
+        Plugins: { SmrtDevice: plugin },
+      };
+      expect(createDeviceBridge().backend).toBe('browser');
+
+      globals.Capacitor = {
+        isNativePlatform: () => true,
+        Plugins: { SmrtDevice: plugin },
+      };
+      expect(createDeviceBridge().backend).toBe('native');
+    } finally {
+      if (previous === undefined) delete globals.Capacitor;
+      else globals.Capacitor = previous;
+    }
+
+    const noShareBridge = createBrowserDeviceBridge({
+      fileStore: createMemoryFileStore(),
+      pickInput: async () => [],
+    });
+    await expect(noShareBridge.capturePhoto()).rejects.toThrow(/cancelled/iu);
+    await expect(noShareBridge.captureVideo()).rejects.toThrow(/cancelled/iu);
+    expect(await noShareBridge.share({ text: 'hello' })).toEqual({
+      shared: false,
+    });
   });
 });
