@@ -223,6 +223,56 @@ describe.skipIf(packed)('a batch of package operations', () => {
         step: 3,
         message: expect.stringMatching(/Action 4 reads/),
       });
+    // A result that is not a name, and answers read into a list.
+    for (const last of [
+      { from: { skuId: { step: 0, result: { toString: null } } } },
+      { from: { skuId: { step: 0 } } },
+      { from: { skuId: null } },
+      { from: [{ step: 0, result: 'skuId' }] },
+      { input: [], from: { skuId: { step: 0, result: 'skuId' } } },
+    ])
+      expect(
+        await refused({
+          recipe: STOCK,
+          operation: 'postReceipt',
+          input: { operationId: randomUUID(), qty: 1 },
+          ...last,
+        } as unknown as PackageOperationStep),
+      ).toMatchObject({
+        ok: false,
+        step: 3,
+        message: expect.stringMatching(/^Action 4 reads/),
+      });
+    // An input the package does not take is refused by the package, whatever
+    // its name: it is never quietly dropped.
+    expect(
+      await refused({
+        recipe: STOCK,
+        operation: 'postReceipt',
+        input: { operationId: randomUUID(), qty: 1 },
+        from: JSON.parse(
+          '{"skuId":{"step":0,"result":"skuId"},"locationId":{"step":1,"result":"id"},"__proto__":{"step":0,"result":"skuId"}}',
+        ),
+      }),
+    ).toMatchObject({ ok: false, step: 3 });
+    expect(Object.hasOwn(Object.prototype, 'skuId')).toBe(false);
+    // A list for an input is the package's to refuse, as for one operation.
+    expect(
+      await refused({
+        recipe: STOCK,
+        operation: 'setupLocation',
+        input: [] as unknown as Record<string, unknown>,
+      }),
+    ).toMatchObject({ ok: false, step: 3 });
+    await expect(
+      host.packageOperation(owner(), STOCK, 'setupLocation', [] as never),
+    ).rejects.toThrow();
+    // A gap in the list of steps.
+    const gapped = [...good];
+    gapped.length = 5;
+    await expect(
+      host.packageOperationBatch(owner(), gapped),
+    ).rejects.toBeInstanceOf(PermissionDeniedError);
     expect(await counts()).toEqual(before);
   }, 120_000);
 

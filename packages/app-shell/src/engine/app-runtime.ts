@@ -354,34 +354,44 @@ function packageFailure(e: unknown, call: PackageCall): unknown {
   return new AppError(String(failure.message));
 }
 
+/** A plain object, not a list. */
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
 /**
  * The input of one step of a batch: its own `input`, with each name in
- * `from` filled from what an earlier step answered.
+ * `from` filled from what an earlier step answered. With no `from` the input
+ * goes to the package as given, as for one operation.
  */
 function batchInput(
   step: PackageOperationStep,
   answers: readonly unknown[],
   at: number,
-): Record<string, unknown> {
-  const input: Record<string, unknown> = {
-    ...(typeof step.input === 'object' && step.input !== null
-      ? step.input
-      : {}),
-  };
-  if (step.from === undefined) return input;
-  if (typeof step.from !== 'object' || step.from === null)
-    throw new AppError('An action reads earlier answers by name.');
+): unknown {
+  if (step.from === undefined) return step.input;
+  if (
+    !isRecord(step.from) ||
+    !(step.input === undefined || isRecord(step.input))
+  )
+    throw new AppError(
+      `Action ${at + 1} reads earlier answers by name, into named inputs.`,
+    );
+  const input: Record<string, unknown> = { ...step.input };
   for (const [name, source] of Object.entries(step.from)) {
+    const result = isRecord(source) ? source.result : undefined;
+    const from = isRecord(source) ? source.step : undefined;
     const earlier =
-      Number.isSafeInteger(source?.step) && source.step >= 0 && source.step < at
-        ? answers[source.step]
+      typeof from === 'number' &&
+      Number.isSafeInteger(from) &&
+      from >= 0 &&
+      from < at
+        ? answers[from]
         : undefined;
     const value =
-      typeof earlier === 'object' &&
-      earlier !== null &&
-      typeof source.result === 'string' &&
-      Object.hasOwn(earlier, source.result)
-        ? (earlier as Record<string, unknown>)[source.result]
+      isRecord(earlier) &&
+      typeof result === 'string' &&
+      Object.hasOwn(earlier, result)
+        ? earlier[result]
         : undefined;
     if (
       typeof value !== 'string' &&
@@ -389,9 +399,17 @@ function batchInput(
       typeof value !== 'boolean'
     )
       throw new AppError(
-        `Action ${at + 1} reads “${String(source?.result)}” from an earlier action that did not answer with it.`,
+        `Action ${at + 1} reads “${typeof result === 'string' ? result : ''}” from an earlier action that did not answer with it.`,
       );
-    input[name] = value;
+    // Its own property whatever the name, so the package sees every input
+    // it was given (`__proto__` included) and refuses the ones it does not
+    // take.
+    Object.defineProperty(input, name, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return input;
 }
@@ -3676,6 +3694,7 @@ export class AppRuntime {
     try {
       const results = await this.locked(() =>
         this.tx(async (tx) => {
+          at = -1;
           const before = await this.caps?.counts(tx, true);
           const answers: unknown[] = [];
           // One surface for each package, on the batch's transaction.

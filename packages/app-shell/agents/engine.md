@@ -170,7 +170,8 @@ for that package.
   `host.packageOperationBatch(principal, steps, { approved })` runs a list of
   `{ recipe, operation, input, from }` steps in order as one transaction: all
   are saved or none is. Each step is checked and recorded exactly as one
-  operation is (`invokePackageOperation` in `app-runtime.ts` serves both);
+  operation is (`askedPackageOperation`, `surfaceOn` and `runPackageOperation` in
+  `app-runtime.ts` serve both);
   `authorize.ts` needs every step's recipe on. `from` fills an input from what
   an earlier step of the same batch answered (`{ step, result }`, text, number
   or yes/no only), so the id a set-up made can feed the posting after it. A

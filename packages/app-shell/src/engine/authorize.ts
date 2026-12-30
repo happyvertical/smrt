@@ -210,7 +210,8 @@ export function authorizeOp(
       if (
         !Array.isArray(args[0]) ||
         !args[0].length ||
-        args[0].some(
+        // `Array.from` so a gap in the list is looked at too.
+        Array.from(args[0]).some(
           (step) =>
             typeof step?.recipe !== 'string' ||
             !def.recipes.includes(step.recipe),
