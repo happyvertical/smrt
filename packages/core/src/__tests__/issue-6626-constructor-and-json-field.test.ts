@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createGuardedJsonField,
   field,
@@ -16,6 +16,7 @@ import {
   smrt,
   ValidationError,
 } from '../index';
+import { buildItemOptions } from '../service-options';
 import { getTestDatabase } from '../testing';
 
 @smrt({ tableStrategy: 'sti' })
@@ -332,6 +333,100 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     const instance = new ImperativeReplacement({ label: 'replaced' });
     expect(instance.constructor).toBe(ImperativeReplacement);
     expect(instance.label).toBe('replaced');
+  });
+
+  it('hydrates Date fields across vi.setSystemTime MockDate vs cached NativeDate probe defaults', async () => {
+    @smrt()
+    class ExpiringGrantModel extends SmrtObject {
+      @field({ type: 'text' })
+      tokenHash: string = '';
+      @field({ type: 'datetime' })
+      expiresAt: Date = new Date();
+    }
+
+    class ExpiringGrantCollection extends SmrtCollection<ExpiringGrantModel> {
+      static readonly _itemClass = ExpiringGrantModel;
+    }
+
+    // Warm the constructor default probe while real Date is active.
+    const initial = new ExpiringGrantModel({ tokenHash: 'warm' });
+    expect(initial.expiresAt).toBeInstanceOf(Date);
+
+    const baseTime = new Date('2026-06-01T00:00:00.000Z').getTime();
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(baseTime + 590_000);
+      const pastExpiry = new Date(baseTime + 300_000);
+      const futureExpiry = new Date(baseTime + 600_000);
+
+      const directPast = new ExpiringGrantModel({
+        tokenHash: 'past-direct',
+        expiresAt: pastExpiry,
+      });
+      expect(directPast.expiresAt.getTime()).toBe(pastExpiry.getTime());
+
+      const db = await getTestDatabase({
+        type: 'sqlite',
+        url: ':memory:',
+        classes: ['ExpiringGrantModel'],
+      });
+      const grants = await ExpiringGrantCollection.create({ db });
+      const created = await grants.create({
+        tokenHash: 'future-persisted',
+        expiresAt: futureExpiry,
+      });
+      expect(created.expiresAt.getTime()).toBe(futureExpiry.getTime());
+
+      const reloaded = await grants.get(String(created.id));
+      expect(reloaded?.expiresAt.getTime()).toBe(futureExpiry.getTime());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves SMRT_ROW_VALUES for service-named fields even when a constructor inspects options.<service> under native class-field semantics', async () => {
+    @smrt()
+    class ServiceNamedFieldModel extends SmrtObject {
+      @field({ type: 'text' })
+      metrics: string = '[]';
+
+      constructor(options: Record<string, unknown> = {}) {
+        super(options);
+        // Simulate ES2022 `useDefineForClassFields: true` (`CreateDataProperty`)
+        // overwriting the base constructor's write-tracking accessor before
+        // the subclass constructor body executes.
+        Object.defineProperty(this, 'metrics', {
+          value: '[]',
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
+        if (typeof options.metrics === 'string') {
+          this.metrics = options.metrics;
+        }
+      }
+    }
+
+    const serviceConfig = { enabled: true };
+    const explicit = JSON.stringify([{ name: 'sessions' }]);
+    const { options } = buildItemOptions(
+      { metrics: explicit },
+      { _skipLoad: true },
+      {
+        db: undefined,
+        ai: undefined,
+        decisions: undefined,
+        metrics: serviceConfig,
+      },
+    );
+
+    const instance = new ServiceNamedFieldModel(options);
+    expect(instance.metrics).toBe(explicit);
+    expect(instance.options.metrics).toBe(serviceConfig);
+
+    await instance.initialize();
+    expect(instance.metrics).toBe(explicit);
+    expect(instance.options.metrics).toBe(serviceConfig);
   });
 
   describe('guarded JSON field helpers', () => {

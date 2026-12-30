@@ -121,6 +121,16 @@ function isPlainHydrationObject(
   return proto === Object.prototype || proto === null;
 }
 
+function isDateValue(value: unknown): value is Date {
+  return (
+    value instanceof Date ||
+    (typeof value === 'object' &&
+      value !== null &&
+      Object.prototype.toString.call(value) === '[object Date]' &&
+      typeof (value as Date).getTime === 'function')
+  );
+}
+
 function cloneHydrationValue(value: unknown, depth = 0): unknown {
   if (
     value === null ||
@@ -130,7 +140,7 @@ function cloneHydrationValue(value: unknown, depth = 0): unknown {
   ) {
     return value;
   }
-  if (value instanceof Date) return value;
+  if (isDateValue(value)) return value;
   if (Array.isArray(value)) {
     return value.map((item) => cloneHydrationValue(item, depth + 1));
   }
@@ -158,7 +168,7 @@ function valuesMatchInitializerDefault(
 ): boolean {
   if (Object.is(current, defaultVal)) return true;
   if (depth > 16) return false;
-  if (current instanceof Date && defaultVal instanceof Date) {
+  if (isDateValue(current) && isDateValue(defaultVal)) {
     const ms = current.getTime();
     return (
       ms === defaultVal.getTime() || (ms >= tBefore - 15 && ms <= tAfter + 15)
@@ -630,7 +640,11 @@ function hydrateConstructorOptions(
   const rowValues = getRowValues(rawOptions);
   const basePrototype = baseCtor.prototype as object | undefined;
 
-  for (const key of Object.keys(rawOptions)) {
+  const keysToHydrate = rowValues
+    ? new Set([...Object.keys(rawOptions), ...Object.keys(rowValues)])
+    : Object.keys(rawOptions);
+
+  for (const key of keysToHydrate) {
     if (
       BLOCKED_OPTION_KEYS.has(key) ||
       isReservedInstanceField(key) ||
@@ -656,8 +670,8 @@ function hydrateConstructorOptions(
       continue;
     }
 
-    const optionValue =
-      rowValues && isServiceOptionKey(key) ? rowValues[key] : rawOptions[key];
+    const isServiceRowValue = Boolean(rowValues && isServiceOptionKey(key));
+    const optionValue = isServiceRowValue ? rowValues?.[key] : rawOptions[key];
     if (optionValue === undefined) {
       continue;
     }
@@ -668,7 +682,8 @@ function hydrateConstructorOptions(
       baselineWrites > 0
         ? actualWrites > baselineWrites
         : actualWrites > 0 ||
-          (callReadOptions?.has(key) === true &&
+          (!isServiceRowValue &&
+            callReadOptions?.has(key) === true &&
             getNativeConstructorAssignedProps(newTarget, baseCtor).has(key));
 
     const inDefaults = defaults?.has(key) === true;
