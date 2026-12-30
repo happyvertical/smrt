@@ -2174,6 +2174,18 @@ authority and effective dates, and no posting or balance is copied here.
 
 ### Collections
 
+For a desktop user or username-only account, call
+`users.requireTenantOwnedPerson(userId, tenantId)` on the transaction's
+`UserCollection` in the signed actor's tenant context. It returns the active
+user's uniquely bound Person in that exact tenant. The tenant and membership
+must be active. If an email is present, both records must agree. No email
+backfill, verification or new identity is needed.
+
+This read cannot identify a mailbox, resolve a global or foreign Person, or
+grant access to a resource. Continue to use `requireOwnedPersonForTenant`
+for a preserved Person under the invitation policy. Hosts still authorize the
+operation separately.
+
 | Export | Description |
 |--------|-------------|
 | `UserCollection`, `TenantCollection`, `RoleCollection` | Core CRUD. TenantCollection adds `createChild()`, `getTree()`. RoleCollection adds `seedSystemRoles()`. |

@@ -1,5 +1,17 @@
 # @happyvertical/smrt-product-kit
 
+## 0.81.5
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.5
+  - @happyvertical/smrt-analytics@0.81.5
+  - @happyvertical/smrt-support-contract@0.81.5
+  - @happyvertical/smrt-users@0.81.5
+  - @happyvertical/smrt-attention@0.81.5
+  - @happyvertical/smrt-ui@0.81.5
+
 ## 0.81.4
 
 ### Patch Changes

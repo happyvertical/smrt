@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.81.5
+
+### Patch Changes
+
+- ### Features
+  
+  - resolve an actor’s exact tenant Person without mailbox verification (#6641) (users)
+- @happyvertical/smrt-config@0.81.5
+  - @happyvertical/smrt-scanner@0.81.5
+  - @happyvertical/smrt-types@0.81.5
+
 ## 0.81.4
 
 ### Patch Changes
