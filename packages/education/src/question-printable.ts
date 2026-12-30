@@ -5,6 +5,10 @@ import {
   rgb,
   StandardFonts,
 } from 'pdf-lib';
+import {
+  activityExerciseLines,
+  activityMarkingLines,
+} from './activity-paper.js';
 import { CourseAuthoringValidationError } from './course-authoring-contracts.js';
 import {
   type GuardianQuestionItem,
@@ -37,6 +41,7 @@ const ANSWER_LINES: Record<string, number> = {
   'short-answer': 1,
   numeric: 1,
   extended: 8,
+  activity: 4,
 };
 
 interface Fonts {
@@ -246,6 +251,18 @@ function renderItem(
   w.text(`${item.ordinal}. ${item.prompt}${points}`, { bold: true });
   for (const placeholder of mediaPlaceholder(item))
     w.text(placeholder, { indent: 16, size: 9 });
+  if (item.activity) {
+    const { paper, context } = item.activity;
+    if (context?.text) w.text(context.text, { indent: 16 });
+    if (context?.figure) {
+      w.text('Figure description', { indent: 16, bold: true });
+      w.text(context.figure.alt, { indent: 16 });
+    }
+    w.text(paper.reference, { indent: 16, size: 9 });
+    w.text(paper.instructions, { indent: 16 });
+    for (const line of activityExerciseLines(item.activity))
+      w.text(line, { indent: 16 });
+  }
   if (item.choices.length)
     for (const [index, choice] of item.choices.entries())
       w.text(`${label(index)}  ${choice.label}`, { indent: 16 });
@@ -263,8 +280,15 @@ function renderItem(
   }
   if (guardian) {
     const key = guardian.answerKey;
-    if (!key) w.text('Key: not provided', { indent: 16, bold: true });
-    else {
+    const material = guardian.teachingMaterial;
+    if (material?.workedSolution)
+      w.text(`Worked solution: ${material.workedSolution}`, { indent: 16 });
+    if (item.activity && material)
+      for (const line of activityMarkingLines(item.activity, material.marking))
+        w.text(line, { indent: 16 });
+    if (!key && !material)
+      w.text('Key: not provided', { indent: 16, bold: true });
+    if (key) {
       const main = atomText(key, item.choices);
       if (main) w.text(`Key: ${main}`, { indent: 16, bold: true });
       for (const [partKey, atom] of Object.entries(key.parts ?? {}))

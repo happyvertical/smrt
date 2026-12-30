@@ -216,8 +216,12 @@ export class LessonRevision extends SmrtObject {
     requireJson(this.layoutParamsJson, 'object', 'Layout params');
     for (const ref of JSON.parse(this.questionsJson) as Array<{
       questionRevisionId?: unknown;
+      purpose?: unknown;
     }>) {
-      if (typeof ref?.questionRevisionId !== 'string')
+      if (
+        typeof ref?.questionRevisionId !== 'string' ||
+        (ref.purpose !== undefined && ref.purpose !== 'practice')
+      )
         throw new Error('Lesson question reference is invalid');
       await requireOwned(this, 'question_revisions', ref.questionRevisionId);
     }

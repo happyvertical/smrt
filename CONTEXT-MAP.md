@@ -1,6 +1,6 @@
 # SMRT context map
 
-SMRT is a multi-context monorepo (`99` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
+SMRT is a multi-context monorepo (`101` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
 
 | Context | Packages | Domain sources |
 | --- | --- | --- |
@@ -12,6 +12,7 @@ SMRT is a multi-context monorepo (`99` workspace packages under `packages/*`, pl
 | Content, ingestion, and media | `content`, `assets`, `assets-local`, `assets-ergot`, `images`, `ingestion`, `video`, `voice`, `social`, `languages` | Package `AGENTS.md` files |
 | Business capabilities | `bookings`, `commerce`, `sales`, `affiliates` (Deprecated shim over `sales`, `1.0.0` removal `#6532`), `expenses`, `budgets` (90-day Experimental triage), `timesheets`, `human-resources`, `projects`, `support`, `products`, `inventory`, `manufacturing`, `education`, `marketing`, `ads`, `ledgers`, `analytics` (web analytics connectors), `reports`, `spreadsheets`, `subscriptions` | Package `AGENTS.md` files |
 | Domain capabilities | `events`, `places`, `facts`, `sites`, `properties`, `tags`, `roadmaps` (90-day Experimental triage) | Package `AGENTS.md` files |
+| Education | `education`, `education-ui` | [Question records](packages/education/agents/question-records.md), [activity views](packages/education-ui/README.md) (primary @willgriffin, secondary @happyvertical/maintainers) |
 | Mobile & native bridges | `smrt-mobile`, `smrt-android`, `smrt-android-host`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-capacitor-session`, `smrt-mobile-contract`, `smrt-connection-ticket` | Package `AGENTS.md` files |
 | Product kit | `smrt-product-kit`, `smrt-support-contract`, `smrt-manual` | Package `AGENTS.md` files |
 | Desktop | `smrt-desktop`, `access-relay` (published companion relay for `smrt-desktop`) | [Sidecar manifest, runtime bundler and plugin launcher](packages/smrt-desktop/README.md), [phone relay](packages/access-relay/README.md) |

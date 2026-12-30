@@ -26,6 +26,34 @@ for each present field, defaulting to the revision's; provenance for an absent
 field is refused. Objectives are linked by identity id, so wording changes, variants
 and themes keep the same objective.
 
+## Structured activities
+
+Use `responseType: 'activity'` with a versioned `activity` definition and at
+least one stable objective identity. The definition carries the component and
+version, instructions, theme revision when used, context, and paper reference
+and instructions. A context figure must be an asset of the authoring tenant.
+Attach optional private `teachingMaterial` to the same revision for marking,
+ordered hints, a worked solution and exact follow-up revision IDs. Activity
+marking uses the teaching material contract. Authors can include a rubric for
+human review. Programmatic and visual authors use the same question service
+and validation.
+
+Follow-ups name two distinct activity question identities in the same tenant.
+Both must share a learning objective with the source activity. Author the
+target revisions first. Place each in a lesson with `purpose: 'practice'`.
+Release requires the first target after the source in the same lesson and the
+second in a later ordered lesson. A practice revision occupies one position
+in the release, has a scheduling source, and stays out of the required
+questions. Practice targets cannot schedule further practice.
+
+Both worksheet audiences keep the required question order and numbering.
+The learner bundle includes only the public activity. The guardian bundle
+can also include private teaching material. The worksheet version covers the
+visible questions and layout. The immutable lesson revision binds separate
+practice references. Older layouts keep their previous version IDs.
+The learner PDF prints the authored paper reference, instructions and context.
+The guardian PDF also prints the worked solution when supplied.
+
 ## Writes
 
 `createQuestion`, `saveQuestionRevision`, `linkObjectives`,
@@ -60,6 +88,9 @@ the `worksheetVersionId` seen, a numbered `attemptNumber` and the writing reques
 `payloadDigest`. Writes go through `QuestionResponseService` below.
 
 ## Responses (`QuestionResponseService`)
+
+See the [activity Check contract](activity-check.md) for structured submissions
+and earned prepared practice.
 
 Extends `LearnerService`, so it uses the learner authorizer, active-actor/tenant
 checks and executor-bound policy reads. New authorizer actions:
@@ -135,6 +166,10 @@ answers or source URIs.
 
 ## Migration
 
-Schema ships through normal manifest migrations: six new tables (`question_responses` and `generated_printables` included) plus nullable
+The `activity_json` and `teaching_material_json` columns on
+`question_revisions` are nullable. Existing questions remain readable and the
+normalized payload used for their request-key replays retains its old shape.
+
+The original question records schema ships through normal manifest migrations: six tables (`question_responses` and `generated_printables` included) plus nullable
 columns on `grades` (`question_revision_id`) and `lesson_revisions` (`questions_json`,
 `layout_params_json`); test-pinned as additive. The runtime never creates tables.

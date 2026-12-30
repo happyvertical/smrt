@@ -23,6 +23,7 @@ import {
   vi,
 } from 'vitest';
 import {
+  type ActivityDefinition,
   buildGuardianWorksheet,
   buildLearnerWorksheet,
   COURSE_AUTHORING_ACTIONS,
@@ -33,6 +34,7 @@ import {
   CourseAuthoringValidationError,
   GeneratedPrintableCollection,
   LearnerAuthorizationError,
+  type LearnerWorksheetBundle,
   MAX_PRINTABLE_ITEMS,
   MAX_PRINTABLE_TEXT_LENGTH,
   PrintableStorageNotConfiguredError,
@@ -726,6 +728,220 @@ describe('generated printables', () => {
       links: 1,
       files: 1,
     });
+  });
+
+  it('prints matching pieces and group quantities while keeping structured keys guardian-only', async () => {
+    const s = await setup();
+    const objective = await s.as(s.guardian, () =>
+      s.service.createLearningObjective({
+        ...s.guardian,
+        requestKey: s.key('objective'),
+        externalKey: 'sort-and-match',
+        objective: { statement: 'Recognize relationships between items' },
+      }),
+    );
+    const presentation = {
+      version: 1,
+      componentVersion: 1,
+      instructions: 'Choose a relationship.',
+      paper: {
+        reference: 'Set A',
+        instructions: 'Use the pieces and labels below.',
+      },
+    } as const;
+    const activity = (
+      definition: ActivityDefinition,
+      teachingMaterial: QuestionContentInput['teachingMaterial'],
+    ) =>
+      s.question({
+        prompt: 'Show a relationship.',
+        responseType: 'activity',
+        activity: definition,
+        teachingMaterial,
+        objectiveIds: [objective.id],
+        provenance: 'supplied',
+      });
+    const match = await activity(
+      {
+        ...presentation,
+        component: 'matching',
+        settings: {
+          items: [
+            { id: 'a', label: 'Trout' },
+            { id: 'b', label: 'Parrot' },
+          ],
+          targets: [
+            { id: 'pond', label: 'Pond' },
+            { id: 'forest', label: 'Forest' },
+          ],
+        },
+      },
+      {
+        marking: {
+          kind: 'accepted',
+          answers: [{ kind: 'matches', matches: { a: 'pond', b: 'forest' } }],
+        },
+        hints: ['Some animals need water to breathe.'],
+      },
+    );
+    const counters = await activity(
+      {
+        ...presentation,
+        component: 'counters',
+        settings: {
+          items: [
+            { id: '1', label: 'Pink bead' },
+            { id: '2', label: 'Red bead' },
+            { id: '3', label: 'Blue bead' },
+          ],
+          groups: [{ id: 'tray', label: 'Round tray', capacity: 2 }],
+        },
+      },
+      { marking: { kind: 'group-counts', counts: { tray: 1 } } },
+    );
+    const lesson = await s.release([
+      { questionRevisionId: match.headRevisionId },
+      { questionRevisionId: counters.headRevisionId },
+    ]);
+    await expect(
+      s.attach(lesson, 'guardian', s.learnerActor),
+    ).rejects.toBeInstanceOf(CourseAuthoringAuthorizationError);
+    await expect(s.attach(lesson, 'guardian', s.agent)).rejects.toBeInstanceOf(
+      CourseAuthoringAuthorizationError,
+    );
+    const learner = await s.attach(lesson, 'learner');
+    const guardian = await s.attach(lesson, 'guardian');
+    expect(guardian.relationship).toBe('answer-key');
+    const learnerText = await pdfText(await s.read(learner.assetId));
+    const guardianText = await pdfText(await s.read(guardian.assetId));
+    for (const label of [
+      'Trout',
+      'Parrot',
+      'Pond',
+      'Forest',
+      'Pink bead',
+      'Red bead',
+      'Blue bead',
+      'Pieces (3)',
+      'Round tray (capacity 2)',
+    ]) {
+      expect(learnerText).toContain(label);
+      expect(guardianText).toContain(label);
+    }
+    for (const answer of [
+      '1. Trout -> 1. Pond',
+      '2. Parrot -> 2. Forest',
+      'Expected group counts',
+      'Round tray: 1',
+    ]) {
+      expect(learnerText).not.toContain(answer);
+      expect(guardianText).toContain(answer);
+    }
+    expect(learnerText).not.toContain('Some animals need water to breathe.');
+  });
+
+  it('renders passage selections, diagram locations and scales as paper exercises', async () => {
+    const presentation = {
+      version: 1,
+      componentVersion: 1,
+      instructions: 'Choose your answer.',
+      paper: { reference: 'Set B', instructions: 'Write an answer on paper.' },
+    } as const;
+    const definitions: ActivityDefinition[] = [
+      {
+        ...presentation,
+        component: 'highlight',
+        context: { text: 'The leaf reflects light.' },
+        settings: {
+          options: [{ id: 'leaf', label: 'Plant part', start: 4, end: 8 }],
+        },
+      },
+      {
+        ...presentation,
+        component: 'diagram-labels',
+        context: {
+          figure: {
+            assetId: 'no-fetch',
+            alt: 'A plant above a layer of soil.',
+          },
+        },
+        settings: {
+          items: [{ id: 'stem', label: 'Stem' }],
+          targets: [{ id: 'middle', label: 'Middle', point: { x: 45, y: 70 } }],
+        },
+      },
+      {
+        ...presentation,
+        component: 'time-strip',
+        settings: { min: 0, max: 12, step: 3, unit: 'minutes' },
+      },
+      {
+        ...presentation,
+        component: 'fraction-bar',
+        settings: { segments: 5 },
+      },
+      {
+        ...presentation,
+        component: 'multipart',
+        settings: {
+          parts: [
+            {
+              id: 'distance',
+              label: 'Distance',
+              kind: 'numeric',
+              min: 0,
+              max: 25,
+              unit: 'cm',
+            },
+            {
+              id: 'direction',
+              label: 'Direction',
+              kind: 'selection',
+              options: [{ id: 'east', label: 'East' }],
+            },
+          ],
+        },
+      },
+    ];
+    const bundle: LearnerWorksheetBundle = {
+      audience: 'learner',
+      worksheetVersionId: 'paper-activity-version',
+      lessonRevisionId: 'paper-activity-lesson',
+      layoutParams: {},
+      items: definitions.map((activity, index) => ({
+        ordinal: index + 1,
+        questionId: `paper-question-${index}`,
+        questionRevisionId: `paper-revision-${index}`,
+        section: '',
+        column: 1,
+        anchor: null,
+        prompt: 'Show your reasoning.',
+        responseType: 'activity',
+        choices: [],
+        subparts: [],
+        media: [],
+        pointsPossible: null,
+        activity,
+      })),
+    };
+    const paper = await pdfText(
+      await renderLearnerWorksheetPdf(bundle, 'Exercises'),
+    );
+    for (const text of [
+      'The leaf reflects light.',
+      'Plant part (passage positions 5-8)\nleaf',
+      'A plant above a layer of soil.',
+      'Middle (x=45%, y=70%)',
+      'Scale: 0 to 12',
+      'Step: 3',
+      'Unit: minutes',
+      'Divide the time strip into 4 equal intervals.',
+      'Fraction bar: 5 equal parts',
+      'Distance _____',
+      'Unit: cm',
+      '1. East',
+    ])
+      expect(paper).toContain(text);
   });
 
   it('renderer: deterministic, WinAnsi-safe and capped', async () => {

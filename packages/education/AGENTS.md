@@ -52,6 +52,10 @@ render ids and exact-revision references use [QuestionAuthoringService](agents/q
 Keep keys out of learner bundles; a missing key stays null. `attachGeneratedPrintable`
 stores the rendered PDFs; the guardian copy is always an `answer-key`, never `printable`.
 
+Versioned interactive activities use the [activity contract](agents/interactive-activities.md)
+and the existing question authoring and response services. Keep marking,
+unearned practice and future assistance out of learner projections.
+
 Structured questions from scans and imported course files use
 [QuestionExtractionService](agents/question-extraction.md) and the `extract-questions`
 ingestion handler. Anchors come from provider region catalogs only; match by worksheet

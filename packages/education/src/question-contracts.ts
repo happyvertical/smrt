@@ -1,3 +1,7 @@
+import type {
+  ActivityDefinition,
+  ActivityTeachingMaterial,
+} from './activity.js';
 import {
   type CourseAuthoringActor,
   CourseAuthoringError,
@@ -33,7 +37,8 @@ export type QuestionResponseType =
   | 'multi-select'
   | 'true-false'
   | 'extended'
-  | 'multi-part';
+  | 'multi-part'
+  | 'activity';
 export const QUESTION_RESPONSE_TYPES: readonly QuestionResponseType[] = [
   'short-answer',
   'numeric',
@@ -42,6 +47,7 @@ export const QUESTION_RESPONSE_TYPES: readonly QuestionResponseType[] = [
   'true-false',
   'extended',
   'multi-part',
+  'activity',
 ];
 /** Where a learner completed the question; same completion vocabulary as workbooks. */
 export type QuestionCompletionMode = 'printable' | 'online' | 'interactive';
@@ -63,7 +69,9 @@ export type QuestionField =
   | 'concepts'
   | 'answerKey'
   | 'rubric'
-  | 'pointsPossible';
+  | 'pointsPossible'
+  | 'activity'
+  | 'teachingMaterial';
 export const QUESTION_FIELDS: readonly QuestionField[] = [
   'prompt',
   'responseType',
@@ -75,6 +83,8 @@ export const QUESTION_FIELDS: readonly QuestionField[] = [
   'answerKey',
   'rubric',
   'pointsPossible',
+  'activity',
+  'teachingMaterial',
 ];
 
 export interface QuestionChoice {
@@ -84,7 +94,7 @@ export interface QuestionChoice {
 export interface QuestionSubpart {
   partKey: string;
   prompt: string;
-  responseType?: Exclude<QuestionResponseType, 'multi-part'>;
+  responseType?: Exclude<QuestionResponseType, 'multi-part' | 'activity'>;
   pointsPossible?: number;
 }
 export interface QuestionMediaRef {
@@ -118,6 +128,10 @@ export interface QuestionContentInput {
   answerKey?: QuestionAnswerKey | null;
   rubric?: QuestionRubric | null;
   pointsPossible?: number | null;
+  /** Learner-visible activity. Required for the activity response type. */
+  activity?: ActivityDefinition | null;
+  /** Private marking and practice support. */
+  teachingMaterial?: ActivityTeachingMaterial | null;
   /** Default for every present field without its own entry. */
   provenance: QuestionProvenance;
   fieldProvenance?: Partial<Record<QuestionField, QuestionProvenance>>;
@@ -144,6 +158,8 @@ export interface QuestionRevisionView {
   answerKey: QuestionAnswerKey | null;
   rubric: QuestionRubric | null;
   pointsPossible: number | null;
+  activity: ActivityDefinition | null;
+  teachingMaterial: ActivityTeachingMaterial | null;
   provenance: QuestionProvenance;
   fieldProvenance: Partial<Record<QuestionField, QuestionProvenance>>;
   authorUserId: string;
@@ -207,6 +223,8 @@ export interface LearningObjectiveView {
 /** One ordered question in a lesson revision. Order is array order. */
 export interface LessonQuestionRefInput {
   questionRevisionId: string;
+  /** Prepared follow-up, omitted from the ordinary lesson and worksheet order. */
+  purpose?: 'practice';
   section?: string;
   column?: number;
   /** Source page/region where known; normalized `rect` is x, y, width, height. */
@@ -232,8 +250,10 @@ export interface LearnerQuestionItem {
   subparts: QuestionSubpart[];
   media: QuestionMediaRef[];
   pointsPossible: number | null;
+  activity?: ActivityDefinition;
 }
 export interface GuardianQuestionItem extends LearnerQuestionItem {
+  teachingMaterial?: ActivityTeachingMaterial;
   answerKey: QuestionAnswerKey | null;
   rubric: QuestionRubric | null;
   fieldProvenance: Partial<Record<QuestionField, QuestionProvenance>>;
