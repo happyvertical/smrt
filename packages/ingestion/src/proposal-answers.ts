@@ -4,60 +4,130 @@ type Schema = Record<string, unknown>;
 
 /** Sent after the shared instructions, which otherwise ask for absent optional arguments to be left out. */
 export const answerEveryArgumentInstructions =
-  ' Every args key is required here: answer null for any argument the evidence does not state, and null for a candidate reference unless an offered candidate is the very party or record the document names. Write the JSON compactly, with no line breaks or indentation.';
+  ' Every args key is required here: answer null for any argument the evidence does not state, but leave out one whose own schema already allows null. Answer null for a candidate reference unless an offered candidate is the very party or record the document names. Write the JSON compactly, with no line breaks or indentation.';
 
 const isSchema = (value: unknown): value is Schema =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
-/**
- * Whether a schema refuses null for certain. Anything not decided by its own
- * `type`, `enum`, `const`, `anyOf` or `oneOf` counts as "may take null", so
- * a null the handler could mean is never added or removed here.
- */
-function refusesNull(schema: unknown): boolean {
-  if (schema === false) return true;
-  if (!isSchema(schema)) return false;
-  if (typeof schema.type === 'string') return schema.type !== 'null';
-  if (Array.isArray(schema.type)) return !schema.type.includes('null');
-  if (Array.isArray(schema.enum)) return !schema.enum.includes(null);
-  if ('const' in schema) return schema.const !== null;
-  for (const branches of [schema.anyOf, schema.oneOf])
-    if (Array.isArray(branches)) return branches.every(refusesNull);
-  return false;
+/** The target of a reference within the handler's own schema; undefined for any other. */
+function localTarget(reference: unknown, root: unknown): unknown {
+  if (typeof reference !== 'string' || !/^#(?:\/|$)/.test(reference))
+    return undefined;
+  let target = root;
+  for (const segment of reference.split('/').slice(1)) {
+    let name: string;
+    try {
+      name = decodeURIComponent(segment);
+    } catch {
+      return undefined;
+    }
+    name = name.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (!target || typeof target !== 'object' || !Object.hasOwn(target, name))
+      return undefined;
+    target = (target as Schema)[name];
+  }
+  return target;
 }
 
-/** An object whose branches relate its properties: requiring them all could contradict it. */
-const relatesProperties = (schema: Schema) =>
-  ['allOf', 'anyOf', 'oneOf'].some((keyword) => keyword in schema);
+/** Whether a schema embeds another resource, whose references have their own root. */
+const embedsResource = (value: unknown): boolean =>
+  !!value &&
+  typeof value === 'object' &&
+  Object.values(value).some(
+    (entry) =>
+      (isSchema(entry) && typeof entry.$id === 'string') ||
+      embedsResource(entry),
+  );
 
-/** Require every property; one the schema left optional may be answered null. */
-function requireAnswers(schema: unknown): unknown {
-  if (!isSchema(schema)) return schema;
-  if (schema.type === 'array' && isSchema(schema.items))
-    return { ...schema, items: requireAnswers(schema.items) };
+/** Where references resolve: nowhere, so undecided, when that is ambiguous. */
+const referenceRoot = (schema: unknown) =>
+  embedsResource(schema) ? undefined : schema;
+
+/** Follow references that stand alone, so the described shape is seen. */
+function resolved(schema: unknown, root: unknown): unknown {
+  let current = schema;
+  for (let hops = 0; hops < 16; hops++) {
+    if (!isSchema(current) || !('$ref' in current)) return current;
+    if (current.properties !== undefined || current.items !== undefined)
+      return current;
+    current = localTarget(current.$ref, root);
+  }
+  return undefined;
+}
+
+/**
+ * Whether a handler's schema refuses null for certain. A schema this cannot
+ * decide counts as "may take null", so a null the handler could mean is never
+ * added or removed here.
+ */
+function refusesNull(schema: unknown, root: unknown, depth = 0): boolean {
+  if (schema === false) return true;
+  if (!isSchema(schema) || depth > 16) return false;
+  const refuses = (entry: unknown) => refusesNull(entry, root, depth + 1);
+  const { type } = schema;
+  // Each keyword is a conjunct: one that refuses null is enough.
+  return (
+    (typeof type === 'string' && type !== 'null') ||
+    (Array.isArray(type) && !type.includes('null')) ||
+    (Array.isArray(schema.enum) && !schema.enum.includes(null)) ||
+    ('const' in schema && schema.const !== null) ||
+    (Array.isArray(schema.allOf) && schema.allOf.some(refuses)) ||
+    [schema.anyOf, schema.oneOf].some(
+      (branches) => Array.isArray(branches) && branches.every(refuses),
+    ) ||
+    ('$ref' in schema && refuses(localTarget(schema.$ref, root)))
+  );
+}
+
+/**
+ * Keywords that can fix which properties a value has, or relate them:
+ * requiring every property beside one could leave no valid value.
+ */
+const SHAPE_KEYWORDS = ['allOf', 'anyOf', 'oneOf', 'const', 'enum'];
+const fixesShape = (schema: unknown) =>
+  isSchema(schema) && SHAPE_KEYWORDS.some((keyword) => keyword in schema);
+
+/**
+ * Require every property of `copy`, the provider's copy of `own`; one the
+ * handler left optional may be answered null. Decisions read `own`, since the
+ * copy has lost references and other constraints.
+ */
+function requireAnswers(copy: unknown, own: unknown, root: unknown): unknown {
+  if (!isSchema(copy) || !isSchema(own) || fixesShape(own) || fixesShape(copy))
+    return copy;
+  if (copy.type === 'array' && isSchema(copy.items))
+    return { ...copy, items: requireAnswers(copy.items, own.items, root) };
   if (
-    schema.type !== 'object' ||
-    !isSchema(schema.properties) ||
-    relatesProperties(schema)
+    copy.type !== 'object' ||
+    !isSchema(copy.properties) ||
+    !isSchema(own.properties)
   )
-    return schema;
+    return copy;
+  const declared = own.properties;
   const required = new Set(
-    Array.isArray(schema.required) ? (schema.required as string[]) : [],
+    Array.isArray(copy.required) ? (copy.required as string[]) : [],
   );
-  const properties = Object.entries(schema.properties).map(
-    ([name, property]) => {
-      if (required.has(name)) return [name, requireAnswers(property)];
-      if (!refusesNull(property)) return [name, property];
-      required.add(name);
-      return [name, { anyOf: [requireAnswers(property), { type: 'null' }] }];
-    },
-  );
+  const properties = Object.entries(copy.properties).map(([name, property]) => {
+    const answer = requireAnswers(property, declared[name], root);
+    if (required.has(name)) return [name, answer];
+    if (!refusesNull(declared[name], root)) return [name, property];
+    required.add(name);
+    return [name, { anyOf: [answer, { type: 'null' }] }];
+  });
   return {
-    ...schema,
+    ...copy,
     properties: Object.fromEntries(properties),
     required: [...required],
   };
 }
+
+/** The handler's candidate references: validation takes an offered id or nothing, never null. */
+const candidateFields = (
+  handler: GenerativeProposalInput['offered'][number]['handler'],
+) =>
+  Object.entries(handler.references).flatMap(([field, reference]) =>
+    reference.kind === 'candidate' ? [{ field, model: reference.model }] : [],
+  );
 
 /**
  * The response schema with an answer required for every handler argument (#6660).
@@ -85,55 +155,52 @@ export function answerEveryArgument<T>(
   // One variant per offered handler, in the offered order.
   for (const [index, { handler, candidates }] of input.offered.entries()) {
     const variant = variants[index].properties;
-    const args = requireAnswers(variant.args) as Schema;
+    const own = handler.argsSchema as Schema;
+    const copy = variant.args as Schema;
+    const args = requireAnswers(copy, own, referenceRoot(own)) as Schema;
+    // Unchanged: its shape is fixed or it declares no arguments.
+    if (args === copy) continue;
     variant.args = args;
-    if (!isSchema(args.properties) || relatesProperties(args)) continue;
-    const own = (handler.argsSchema as Schema).properties;
-    for (const [field, reference] of Object.entries(handler.references)) {
-      const property = isSchema(own) ? own[field] : undefined;
-      if (reference.kind !== 'candidate' || !refusesNull(property)) continue;
-      // Not wrapped above, so its provider copy may take null: leave it.
-      if (!(args.required as string[]).includes(field)) continue;
-      const answer = args.properties[field] as { anyOf: unknown[] };
-      const offered = candidates.some(
-        (candidate) => candidate.model === reference.model,
-      );
-      delete args.properties[field];
-      args.properties[field] = offered
-        ? { anyOf: [{ type: 'null' }, answer.anyOf[0]] }
+    const properties = args.properties as Schema;
+    const required = new Set(args.required as string[]);
+    for (const { field, model } of candidateFields(handler)) {
+      if (!Object.hasOwn(properties, field)) continue;
+      delete properties[field];
+      required.add(field);
+      properties[field] = candidates.some(
+        (candidate) => candidate.model === model,
+      )
+        ? {
+            anyOf: [{ type: 'null' }, (copy.properties as Schema)[field]],
+          }
         : { type: 'null' };
     }
+    args.required = [...required];
   }
   return schema as T;
 }
 
-function withoutNulls(value: unknown, schema: unknown): unknown {
-  if (!isSchema(schema)) return value;
+function withoutNulls(value: unknown, schema: unknown, root: unknown): unknown {
+  const shape = resolved(schema, root);
+  if (!isSchema(shape)) return value;
   if (Array.isArray(value))
-    return value.map((entry) => withoutNulls(entry, schema.items));
-  if (!isSchema(value) || !isSchema(schema.properties)) return value;
-  const properties = schema.properties;
+    return value.map((entry) => withoutNulls(entry, shape.items, root));
+  if (!isSchema(value) || !isSchema(shape.properties)) return value;
+  const properties = shape.properties;
   return Object.fromEntries(
-    Object.entries(value)
-      .filter(
-        ([name, entry]) =>
-          entry !== null ||
-          !Object.hasOwn(properties, name) ||
-          !refusesNull(properties[name]),
-      )
-      .map(([name, entry]) => [
-        name,
-        Object.hasOwn(properties, name)
-          ? withoutNulls(entry, properties[name])
-          : entry,
-      ]),
+    Object.entries(value).flatMap(([name, entry]) => {
+      if (!Object.hasOwn(properties, name)) return [[name, entry]];
+      if (entry === null && refusesNull(properties[name], root)) return [];
+      return [[name, withoutNulls(entry, properties[name], root)]];
+    }),
   );
 }
 
 /**
- * Remove each null given for an argument whose handler schema refuses null, so
- * validation, `missingFields` and the stored output see it as absent. A null
- * the handler's schema may take is kept, and everything else is unchanged.
+ * Remove each null given for a candidate reference, or for an argument whose
+ * handler schema refuses null, so validation, `missingFields` and the stored
+ * output see it as absent. A null the handler's schema may take is kept, and
+ * everything else is unchanged.
  */
 export function dropNullAnswers(
   output: unknown,
@@ -144,17 +211,21 @@ export function dropNullAnswers(
     ...output,
     suggestions: output.suggestions.map((suggestion: unknown) => {
       if (!isSchema(suggestion)) return suggestion;
-      const entry = input.offered.find(
-        ({ handler }) =>
-          handler.id === suggestion.handlerId &&
-          handler.version === suggestion.handlerVersion,
+      const handler = input.offered.find(
+        (entry) =>
+          entry.handler.id === suggestion.handlerId &&
+          entry.handler.version === suggestion.handlerVersion,
+      )?.handler;
+      if (!handler) return suggestion;
+      const args = withoutNulls(
+        suggestion.args,
+        handler.argsSchema,
+        referenceRoot(handler.argsSchema),
       );
-      return entry
-        ? {
-            ...suggestion,
-            args: withoutNulls(suggestion.args, entry.handler.argsSchema),
-          }
-        : suggestion;
+      if (isSchema(args))
+        for (const { field } of candidateFields(handler))
+          if (args[field] === null) delete args[field];
+      return { ...suggestion, args };
     }),
   };
 }

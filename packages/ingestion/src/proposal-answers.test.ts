@@ -59,7 +59,10 @@ const evidence = {
   segments: [{ text: 'Invoice 12', location: { kind: 'source' } }],
 };
 
-function input(candidateIds: string[]): GenerativeProposalInput {
+function input(
+  candidateIds: string[],
+  schema: object = argsSchema,
+): GenerativeProposalInput {
   return {
     instructions: 'Shared instructions.',
     evidence: [evidence],
@@ -71,7 +74,7 @@ function input(candidateIds: string[]): GenerativeProposalInput {
           description: 'Records a bill',
           kind: 'operation',
           capability: { effect: 'write', idempotent: true, openWorld: false },
-          argsSchema,
+          argsSchema: schema,
           references: { vendorId: { kind: 'candidate', model: vendorModel } },
         },
         candidates: candidateIds.map((id) => ({
@@ -113,9 +116,10 @@ async function generate(
   args: unknown,
   candidateIds = ['vendor-1'],
   setting: { answerEveryArgument?: boolean } = { answerEveryArgument: true },
+  schema: object = argsSchema,
 ) {
   const sent: { system?: unknown; schema?: Record<string, any> } = {};
-  const offered = input(candidateIds);
+  const offered = input(candidateIds, schema);
   const before = structuredClone(offered);
   const generator = createSDKProposalGenerator(
     {
@@ -229,6 +233,93 @@ describe('answering every argument (#6660)', () => {
     expect(run.accepts({ ...complete, contact: { email: 'a@b.c' } })).toBe(
       true,
     );
+  });
+
+  const on = { answerEveryArgument: true };
+  const handler = (
+    properties: object,
+    required: string[] = [],
+    more: object = {},
+  ) => ({
+    type: 'object',
+    additionalProperties: false,
+    required,
+    properties,
+    ...more,
+  });
+
+  it('lets a required argument that may be null be left out, so it is reported missing', async () => {
+    const schema = handler(
+      { billNumber: text, heldUntil: { type: ['string', 'null'] } },
+      ['billNumber', 'heldUntil'],
+    );
+    const run = await generate({ billNumber: '12' }, [], on, schema);
+    expect(run.accepts({ billNumber: '12' })).toBe(true);
+    expect(run.validated().missingFields).toEqual(['heldUntil']);
+  });
+
+  it('treats null as no choice for a candidate reference whose schema allows null', async () => {
+    const schema = handler({ vendorId: { type: ['string', 'null'] } });
+    for (const ids of [['vendor-1'], []]) {
+      const run = await generate({ vendorId: null }, ids, on, schema);
+      expect(run.accepts({ vendorId: null })).toBe(true);
+      expect(run.accepts({})).toBe(false);
+      expect(run.accepts({ vendorId: 'invented' })).toBe(false);
+      expect(run.validated().args).toEqual({});
+    }
+  });
+
+  it('reads through references within the handler schema', async () => {
+    const schema = handler(
+      {
+        billNumber: { $ref: '#/$defs/a~1b' },
+        party: { $ref: '#/$defs/party' },
+        loop: { $ref: '#/$defs/loop' },
+      },
+      ['billNumber'],
+      {
+        $defs: {
+          'a/b': text,
+          party: handler({ name: text, phone: text }, ['name']),
+          loop: { $ref: '#/$defs/loop' },
+        },
+      },
+    );
+    const args = { billNumber: null, party: { name: 'Acme', phone: null } };
+    const run = await generate(args, [], on, schema);
+    expect(run.args.required).toEqual(['billNumber', 'party']);
+    expect(run.output).toEqual(reply({ party: { name: 'Acme' } }));
+  });
+
+  it('keeps a null it cannot decide because a nested resource has its own root', async () => {
+    const schema = handler(
+      {
+        part: {
+          $id: 'https://fixture.invalid/part',
+          type: 'object',
+          properties: { note: { $ref: '#/$defs/note' } },
+          $defs: { note: { type: ['string', 'null'] } },
+        },
+      },
+      [],
+      { $defs: { note: text } },
+    );
+    const run = await generate({ part: { note: null } }, [], on, schema);
+    expect(run.output).toEqual(reply({ part: { note: null } }));
+    expect(run.validated().args).toEqual({ part: { note: null } });
+  });
+
+  it('never makes an object with a fixed value impossible to answer', async () => {
+    const literal = { status: 'draft' };
+    const properties = { status: text, note: text };
+    const schema = handler({
+      state: handler(properties, ['status'], { const: literal }),
+      kind: handler(properties, ['status'], { enum: [literal] }),
+    });
+    const args = { state: literal, kind: literal };
+    const run = await generate(args, [], on, schema);
+    expect(run.accepts(args)).toBe(true);
+    expect(run.validated().args).toEqual(args);
   });
 
   it('passes on an unusable or unoffered reply for validation to refuse', async () => {

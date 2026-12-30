@@ -122,9 +122,12 @@ require an answer for each one, null meaning "not in the evidence". A short note
 saying so follows the system instruction, and those nulls are removed before
 validation, so `missingFields`, review and stored output work as without it.
 Candidate references are asked for last and may always be null; with no candidate
-offered, null is the only answer. An argument whose own schema may take null stays
-optional and keeps its null, and an object that relates its properties with
-`allOf`, `anyOf` or `oneOf` is left as it is. The setting is off by default, makes
+offered, null is the only answer. Any other argument whose own schema may take null stays
+optional and keeps its null, and an object whose shape is fixed or related by
+`const`, `enum`, `allOf`, `anyOf` or `oneOf` is left as it is. That includes the
+arguments as a whole: a handler whose `argsSchema` has one of these at its root
+gets the usual response schema. An object declared through `$ref` must be answered,
+but the provider copy has no reference, so its own properties may still be left out. The setting is off by default, makes
 the request larger, and is not recorded in provenance: bump the host's
 `promptVersion` when changing it.
 
