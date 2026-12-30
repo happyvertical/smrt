@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.81.2
+
+### Patch Changes
+
+- ### Features
+  
+  - accept images with verified managed projectors (#6656) (smrt-desktop)
+  - support isolated host vision and complete proposal arguments (#6657) (ingestion)
+  
+  ### Bug Fixes
+  
+  - stop generated routes and the docs build failing CI at random (#6652) (core)
+- @happyvertical/smrt-config@0.81.2
+  - @happyvertical/smrt-scanner@0.81.2
+  - @happyvertical/smrt-types@0.81.2
+
 ## 0.81.1
 
 ### Patch Changes

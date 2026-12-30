@@ -1,5 +1,14 @@
 # @happyvertical/smrt-android-host
 
+## 0.81.2
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.81.2
+  - @happyvertical/smrt-app-cli@0.81.2
+  - @happyvertical/smrt-connection-ticket@0.81.2
+  - @happyvertical/smrt-desktop@0.81.2
+
 ## 0.81.1
 
 ### Patch Changes
