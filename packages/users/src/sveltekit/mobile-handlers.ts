@@ -360,12 +360,18 @@ export function createMobileCorsPreflightHandler(
   };
 }
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 function normalizeBasePath(raw: string | undefined): string {
   const value = (raw ?? '/api/mobile').trim();
   if (!value.startsWith('/')) {
     throw new TypeError(`mobile CORS basePath must start with '/': ${value}`);
   }
-  const trimmed = value.replace(/\/+$/u, '');
+  const trimmed = trimTrailingSlashes(value);
   return trimmed || '/api/mobile';
 }
 
@@ -398,7 +404,7 @@ export function createMobileCorsHandle(
         `${basePath}/auth/start`,
         `${basePath}/auth/complete`,
       ]
-    ).map((path) => path.replace(/\/+$/u, '')),
+    ).map((path) => trimTrailingSlashes(path)),
   );
   const preflight = createMobileCorsPreflightHandler(corsOptions);
 
@@ -413,7 +419,7 @@ export function createMobileCorsHandle(
     if (isDisallowedCrossOriginWrite(event.request, allowedOrigins)) {
       return originNotAllowedResponse();
     }
-    const normalizedPath = pathname.replace(/\/+$/u, '');
+    const normalizedPath = trimTrailingSlashes(pathname);
     const originHeader = event.request.headers.get('origin');
     const requestOrigin = parseRequestOrigin(event.request.url);
     const isCrossOriginAllowed =

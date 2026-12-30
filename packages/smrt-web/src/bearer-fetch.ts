@@ -144,6 +144,12 @@ export type BearerFetch = (
   init?: RequestInit,
 ) => Promise<Response>;
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 function normalizeBaseUrl(raw: string): { origin: string; href: string } {
   let parsed: URL;
   try {
@@ -162,7 +168,7 @@ function normalizeBaseUrl(raw: string): { origin: string; href: string } {
   if (parsed.search || parsed.hash) {
     throw new TypeError('bearer fetch baseUrl must not include query or hash');
   }
-  const normalizedPath = parsed.pathname.replace(/\/+$/u, '');
+  const normalizedPath = trimTrailingSlashes(parsed.pathname);
   return {
     origin: parsed.origin,
     href: `${parsed.origin}${normalizedPath}`,

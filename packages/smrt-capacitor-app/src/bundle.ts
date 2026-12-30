@@ -59,9 +59,17 @@ export interface BundleWebAppResult {
   fileCount: number;
 }
 
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 47) start += 1;
+  while (end > start && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(start, end);
+}
+
 function normalizeBasePath(raw: string | undefined): string | undefined {
   if (raw === undefined) return undefined;
-  const trimmed = raw.trim().replace(/^\/+|\/+$/gu, '');
+  const trimmed = trimSlashes(raw.trim());
   if (!trimmed) return undefined;
   if (trimmed.split('/').some((seg) => seg === '.' || seg === '..' || !seg)) {
     throw new TypeError(`Invalid bundle basePath: ${JSON.stringify(raw)}`);

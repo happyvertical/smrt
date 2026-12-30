@@ -117,7 +117,26 @@ function stripGradleComments(source: string): string {
 }
 
 function stripXmlComments(source: string): string {
-  return source.replace(/<!--[\s\S]*?-->/gu, '');
+  let current = source;
+  while (true) {
+    let next = '';
+    let cursor = 0;
+    let changed = false;
+    while (cursor < current.length) {
+      const start = current.indexOf('<!--', cursor);
+      if (start === -1) {
+        next += current.slice(cursor);
+        break;
+      }
+      changed = true;
+      next += current.slice(cursor, start);
+      const end = current.indexOf('-->', start + 4);
+      if (end === -1) break;
+      cursor = end + 3;
+    }
+    if (!changed) return next;
+    current = next;
+  }
 }
 
 function parseManifestPermissionEntries(xml: string): {

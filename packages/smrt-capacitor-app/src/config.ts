@@ -165,6 +165,12 @@ function normalizeStartPath(raw: string | undefined): string | undefined {
   return trimmed;
 }
 
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(0, end);
+}
+
 /**
  * Build a validated Capacitor configuration for a bundled mobile shell (#6569).
  *
@@ -192,7 +198,7 @@ export function defineBundledAppConfig(
   const isDev = options.environment === 'development';
   const allowLocalHttp = isDev && options.allowLocalHttp === true;
   const apiUrl = validateUrl(options.apiBaseUrl, 'apiBaseUrl', allowLocalHttp);
-  const apiBaseUrl = `${apiUrl.origin}${apiUrl.pathname.replace(/\/+$/u, '')}`;
+  const apiBaseUrl = `${apiUrl.origin}${trimTrailingSlashes(apiUrl.pathname)}`;
 
   const rawServerUrl = options.serverUrl?.trim();
   if (rawServerUrl && !isDev) {

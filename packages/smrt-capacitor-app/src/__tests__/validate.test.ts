@@ -154,6 +154,44 @@ describe('validateBundledApp (#6569, slice U1)', () => {
     expect(result).toEqual({ ok: true, errors: [] });
   });
 
+  it('strips nested and unclosed XML comments before permission checks', async () => {
+    const dir = await createShellFixture({
+      pluginsJson: [],
+      manifestXml: `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!<!--nested-->--<uses-permission android:name="android.permission.CAMERA" />-->
+  <application android:usesCleartextTraffic="false">
+    <activity android:name=".MainActivity" android:exported="true" />
+  </application>
+</manifest>`,
+    });
+    expect(
+      validateBundledApp({
+        projectDir: dir,
+        expectedAppId: 'com.example.fieldapp',
+        environment: 'production',
+      }),
+    ).toEqual({ ok: true, errors: [] });
+
+    const unclosedDir = await createShellFixture({
+      pluginsJson: [],
+      manifestXml: `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- <uses-permission android:name="android.permission.CAMERA" />
+  <application android:usesCleartextTraffic="false" />
+</manifest>`,
+    });
+    expect(
+      validateBundledApp({
+        projectDir: unclosedDir,
+        expectedAppId: 'com.example.fieldapp',
+        environment: 'production',
+      }).errors.some((e) => e.code === 'DISALLOWED_PERMISSION'),
+    ).toBe(false);
+  });
+
   it('fails permissions contributed by plugin manifests or mergedManifestPath unless removed or allowed', async () => {
     const dir = await createShellFixture();
     const fromPlugin = validateBundledApp({

@@ -182,12 +182,20 @@ export function sanitizeFileName(raw: string): string {
   return cleaned.slice(0, 200);
 }
 
+function trimSlashes(value: string): string {
+  let start = 0;
+  let end = value.length;
+  while (start < end && value.charCodeAt(start) === 47) start += 1;
+  while (end > start && value.charCodeAt(end - 1) === 47) end -= 1;
+  return value.slice(start, end);
+}
+
 /** Validate a relative path from a folder/card-reader import (no traversal). */
 export function sanitizeRelativePath(raw: string): string {
   if (typeof raw !== 'string' || raw.includes('\0') || raw.includes('\\')) {
     throw new TypeError(`Invalid relative path: ${JSON.stringify(raw)}`);
   }
-  const trimmed = raw.trim().replace(/^\/+|\/+$/gu, '');
+  const trimmed = trimSlashes(raw.trim());
   if (!trimmed) {
     throw new TypeError(`Invalid relative path: ${JSON.stringify(raw)}`);
   }
