@@ -19,9 +19,9 @@ import { reclaimStaleRecord } from './stale-reclaim.js';
 
 /**
  * One secret held by the operating system's credential store, addressed by a
- * service and an account name. The three real implementations drive the OS
- * tools with the secret on stdin or stdout only, never in argv, environment,
- * logs or URLs. Tests inject a fake and never touch a real keychain.
+ * service and an account name. The macOS sidecar uses Keychain in process.
+ * OS command adapters exchange secrets only over stdin or stdout. Tests
+ * inject a fake and never touch a real keychain.
  */
 export interface OsKeychain {
   get(service: string, account: string): Promise<Uint8Array | null>;
@@ -181,19 +181,59 @@ async function run(
   }
 }
 
+// Keep creation and the confirming read in the same application. Using
+// the security CLI for a desktop install can trigger a separate access
+// prompt on the first read, including on a clean unattended Mac.
+function nativeMacOsKeychain(): OsKeychain {
+  async function withEntry<T>(
+    service: string,
+    account: string,
+    operation: (entry: import('@napi-rs/keyring').AsyncEntry) => Promise<T>,
+  ): Promise<T> {
+    assertKeychainName(service);
+    assertKeychainName(account);
+    try {
+      const { AsyncEntry } = await import('@napi-rs/keyring');
+      return await operation(new AsyncEntry(service, account));
+    } catch {
+      // Only a missing item returns null. A denied read or unavailable
+      // binding must never select file custody or enroll a replacement.
+      throw new KeychainOperationError();
+    }
+  }
+  return {
+    get(service, account) {
+      return withEntry(service, account, async (entry) => {
+        const stored = await entry.getPassword();
+        return stored === null ? null : fromHex(stored);
+      });
+    },
+    set(service, account, secret) {
+      return withEntry(service, account, (entry) =>
+        entry.setPassword(toHex(secret)),
+      );
+    },
+    delete(service, account) {
+      return withEntry(service, account, async (entry) => {
+        await entry.deleteCredential();
+      });
+    },
+  };
+}
+
 const MACOS_SECURITY = '/usr/bin/security';
 /** `security` exit status for errSecItemNotFound. */
 const MACOS_NOT_FOUND = 44;
 
 /**
- * macOS Keychain through `security`. The secret is written with
- * `security -i`, which reads the command from stdin, so it never reaches argv;
- * it is read back through stdout with `-w`. The stored value is the secret
- * hex-encoded.
+ * Use the native Keychain by default. Explicit command runners retain
+ * the original CLI contract. Both use the same service, account and hex
+ * encoding, so existing items need no conversion.
  */
 export function createMacOsKeychain(
-  runner: KeychainCommandRunner = defaultKeychainCommandRunner,
+  runner?: KeychainCommandRunner,
 ): OsKeychain {
+  if (!runner) return nativeMacOsKeychain();
   return {
     async get(service, account) {
       assertKeychainName(service);

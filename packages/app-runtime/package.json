@@ -100,7 +100,8 @@
     "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",
-    "@happyvertical/sql": "catalog:"
+    "@happyvertical/sql": "catalog:",
+    "@napi-rs/keyring": "2.1.3"
   },
   "devDependencies": {
     "@happyvertical/files": "catalog:",

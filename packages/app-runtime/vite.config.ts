@@ -40,6 +40,8 @@ export default async (
         ...rollupOptions,
         external: [
           ...(Array.isArray(external) ? external : external ? [external] : []),
+          // Resolve the target's native Keychain binding at runtime.
+          '@napi-rs/keyring',
           /^@sveltejs\/kit(\/|$)/,
         ] as (string | RegExp)[],
       },
