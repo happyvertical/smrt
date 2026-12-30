@@ -20,6 +20,11 @@ export interface TypedHttpFailure {
   details?: { field: string };
 }
 
+/**
+ * Shared structured error envelope across REST, MCP, and CLI transports (#6627).
+ */
+export type TransportErrorEnvelope = TypedHttpFailure;
+
 const TENANT_ISOLATION_CODE = 'TENANT_ISOLATION_VIOLATION';
 const TENANT_ISOLATION_REFUSAL: TypedHttpFailure = Object.freeze({
   code: 'permission_denied',
@@ -97,5 +102,82 @@ export function normalizeTypedHttpError(
     ok: false,
     status,
     ...(field ? { details: { field } } : {}),
+  };
+}
+
+export interface TransportErrorFallback {
+  code?: string;
+  message?: string;
+  status?: number;
+}
+
+/**
+ * Normalize an arbitrary thrown value into the canonical structured transport
+ * error envelope shared by REST, MCP, and CLI (`--json` / `--format json`).
+ *
+ * Typed 4xx and tenancy errors retain their normalized code/status; untyped
+ * runtime errors resolve to an opaque or caller-supplied fallback envelope.
+ */
+export function toTransportErrorEnvelope(
+  error: unknown,
+  fallback: TransportErrorFallback = {},
+): TransportErrorEnvelope {
+  const typed = normalizeTypedHttpError(error);
+  if (typed) {
+    return typed;
+  }
+
+  const candidate =
+    error && typeof error === 'object'
+      ? (error as {
+          code?: unknown;
+          publicMessage?: unknown;
+          status?: unknown;
+        })
+      : undefined;
+
+  if (
+    candidate &&
+    typeof candidate.code === 'string' &&
+    /^[A-Za-z][A-Za-z0-9_.:-]{0,127}$/.test(candidate.code) &&
+    typeof candidate.publicMessage === 'string' &&
+    candidate.publicMessage.length > 0
+  ) {
+    const status =
+      typeof candidate.status === 'number' &&
+      Number.isInteger(candidate.status) &&
+      candidate.status >= 400 &&
+      candidate.status <= 599
+        ? candidate.status
+        : (fallback.status ?? 400);
+    if (status >= 500) {
+      return {
+        ok: false,
+        code: 'internal_error',
+        message: 'Internal server error.',
+        status,
+      };
+    }
+    return {
+      ok: false,
+      code: candidate.code,
+      message: candidate.publicMessage,
+      status,
+    };
+  }
+
+  const status = fallback.status ?? 500;
+  const code = fallback.code ?? 'internal_error';
+  const message =
+    fallback.message ??
+    (status < 500 && error instanceof Error && error.message.length > 0
+      ? error.message
+      : 'Internal server error.');
+
+  return {
+    ok: false,
+    code,
+    message,
+    status,
   };
 }

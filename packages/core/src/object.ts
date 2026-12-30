@@ -93,6 +93,11 @@ import {
 import { getBoxedPrimitiveKind, isRawJSON } from './plain-json';
 import { ObjectRegistry } from './registry';
 import {
+  findHydrationPropertyDescriptor,
+  getConstructorNormalizedSnapshot,
+  installSmrtConstructorWriteTracker,
+} from './registry/constructor-hydration';
+import {
   rememberTableNameDerivation,
   tableNameDerivationIsStale,
 } from './registry/partial-chain';
@@ -1302,6 +1307,9 @@ export class SmrtObject extends SmrtClass {
       ObjectRegistry.register(this.constructor as typeof SmrtObject, {});
     }
     this._className = this.options._className || this.getResolvedClassName();
+    if (this.constructor !== SmrtObject) {
+      installSmrtConstructorWriteTracker(this, options);
+    }
   }
 
   private getRegisteredClassInfo() {
@@ -1733,28 +1741,36 @@ export class SmrtObject extends SmrtClass {
     // the same name arrives separately. Options passed to `new Model()`
     // directly have no such split and are read as before.
     const rowValues = getRowValues(options);
+    const normalizedSnapshot = getConstructorNormalizedSnapshot(this);
 
-    // Apply option values to all fields
-    for (const [key, field] of Object.entries(fields)) {
+    // Apply option values to declared model fields only (never undecorated
+    // protected/private internal properties on subclass instances).
+    for (const key of Object.keys(fields)) {
       // `options` holds the instance's service options; a field of that name
       // is never applied onto it.
       if (isReservedInstanceField(key)) continue;
       const optionValue =
         rowValues && isServiceOptionKey(key) ? rowValues[key] : options[key];
       if (optionValue !== undefined) {
+        // Preserve custom constructor type/shape normalizations (e.g.
+        // stringifying an object option into a JSON-text field) on unpersisted
+        // instances unless the property was subsequently reassigned before
+        // `initialize()`. During authoritative DB hydration (`isPersisted`),
+        // persisted column values (including SQL `null`) always win so legacy
+        // `options.x || ''` constructor fallbacks do not mask stored `null`s.
+        if (
+          !this.isPersisted &&
+          normalizedSnapshot?.has(key) &&
+          Object.is(writable[key], normalizedSnapshot.get(key))
+        ) {
+          continue;
+        }
         // Clone value to avoid aliasing (Issue #22)
         const clonedValue = this.cloneValue(optionValue);
 
         // Check if property is writable before setting (Issue #61)
         // Get descriptor from instance or entire prototype chain
-        let descriptor = Object.getOwnPropertyDescriptor(this, key);
-        if (!descriptor) {
-          let proto = Object.getPrototypeOf(this);
-          while (proto && !descriptor) {
-            descriptor = Object.getOwnPropertyDescriptor(proto, key);
-            proto = Object.getPrototypeOf(proto);
-          }
-        }
+        const descriptor = findHydrationPropertyDescriptor(this, key);
 
         // Only set if property has a setter or is writable
         // Skip readonly properties (e.g., tableName getter without setter)

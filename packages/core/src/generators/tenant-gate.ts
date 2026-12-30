@@ -10,20 +10,13 @@
  * through the interceptor's optional-mode pass-through and return rows across
  * **all** tenants.
  *
- * `MCPGenerator` (`generators/mcp.ts`, `surface: 'MCP'`) and the runtime REST
+ * `MCPGenerator` (`generators/mcp.ts`, `surface: 'MCP'`), the runtime REST
  * server (`APIGenerator` in `generators/rest.ts`, `surface: 'REST'`, with the
  * tenant of the principal its host supplies per request through
- * `APIConfig.resolvePrincipal`) are
- * the in-repo callers of {@link runWithTenantGate}. Core's
- * `CLIGenerator`, which used to call this with `surface: 'CLI'` and the
- * `--tenant`/`--all-tenants` flags documented on {@link TenantGateOptions}
- * below, was retired as unused public API (#2664). The live local CLI
- * transport (`packages/cli/src/cli-generator.ts`, the shipped `smrt
- * <object>:<action>` binary) has never called this gate and has no
- * `--tenant`/`--all-tenants` flags of its own — it is NOT tenant-isolation
- * fail-closed today. Do not read this module as evidence that it is; see
- * `packages/tenancy/src/__tests__/cli-mcp-tenant-context.spec.ts` for the MCP
- * coverage and `rest-write-tenant-gate.test.ts` for the REST coverage.
+ * `APIConfig.resolvePrincipal`), and the shipped local CLI transport
+ * (`packages/cli/src/cli-generator.ts`, `surface: 'CLI'`, via `--tenant` and
+ * `--all-tenants` operator flags or `CLIContext`) are the callers of
+ * {@link runWithTenantGate} (#1554, #6627).
  *
  * Core exposes an injectable runner slot that tenancy fills at `enableTenancy()`
  * time (the same inversion pattern as the DispatchBus tenant resolver and
@@ -49,20 +42,16 @@ export interface TenantGateOptions {
   /**
    * Explicit operator-provided tenant selector (`context.tenantId` for
    * MCPGenerator, the tenant of the host's `resolvePrincipal` answer for the
-   * REST server;
-   * core's retired `CLIGenerator` used to
-   * pass this from a `--tenant` flag the shipped local CLI does not have,
-   * #2664).
+   * REST server, or `--tenant` / `context.tenantId` for `CLIGenerator`).
    */
   tenantId?: string | null;
   /**
    * Explicit operator opt-in to cross-tenant/system access
-   * (`context.allowCrossTenant` for MCPGenerator; core's retired
-   * `CLIGenerator` used to pass this from a `--all-tenants` flag the shipped
-   * local CLI does not have, #2664).
+   * (`context.allowCrossTenant` for MCPGenerator, or `--all-tenants` /
+   * `context.allowCrossTenant` for `CLIGenerator`).
    */
   allowCrossTenant?: boolean;
-  /** Surface name for the fail-closed error message, e.g. `'MCP'`. */
+  /** Surface name for the fail-closed error message, e.g. `'MCP'`, `'REST'`, or `'CLI'`. */
   surface?: string;
 }
 

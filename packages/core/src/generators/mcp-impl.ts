@@ -136,6 +136,7 @@ import {
   type ToolFieldMeta,
   type ToolJsonSchema,
 } from './tool-schema.js';
+import { normalizeTypedHttpError } from './typed-http-error.js';
 
 export interface MCPGeneratorHost {
   readonly toolTargets: WeakMap<MCPTool, McpToolTarget>;
@@ -186,31 +187,60 @@ type ToolArgs = Record<string, unknown>;
  */
 type InstanceCallable = (...args: unknown[]) => unknown;
 
-function normalizePublicToolError(
-  error: unknown,
-): { code: string; message: string } | undefined {
+function normalizePublicToolError(error: unknown):
+  | {
+      code: string;
+      message: string;
+      details?: { field: string };
+    }
+  | undefined {
   if (error instanceof GeneratedFieldError)
     return { code: error.code, message: error.message };
   if (!error || typeof error !== 'object') return undefined;
-  const candidate = error as { code?: unknown; publicMessage?: unknown };
+  const candidate = error as {
+    code?: unknown;
+    publicMessage?: unknown;
+    status?: unknown;
+  };
+  const hasPublicMsg =
+    typeof candidate.publicMessage === 'string' &&
+    candidate.publicMessage.length > 0;
   // Another tenant's row is refused as a plain permission denial, unless the
   // error states its own public message.
-  if (
-    candidate.code === 'TENANT_ISOLATION_VIOLATION' &&
-    !(
-      typeof candidate.publicMessage === 'string' &&
-      candidate.publicMessage.length > 0
-    )
-  )
-    return { code: 'permission_denied', message: 'Permission denied.' };
+  if (candidate.code === 'TENANT_ISOLATION_VIOLATION' && !hasPublicMsg) {
+    return {
+      code: 'permission_denied',
+      message: 'Permission denied.',
+    };
+  }
+  if (candidate.code === 'TENANT_CONTEXT_REQUIRED') {
+    return {
+      code: 'TENANT_CONTEXT_REQUIRED',
+      message: hasPublicMsg
+        ? (candidate.publicMessage as string)
+        : error instanceof Error && error.message.length > 0
+          ? error.message
+          : 'Tenant context required.',
+    };
+  }
+  const typed = normalizeTypedHttpError(error);
+  if (typed) {
+    return {
+      code: typed.code,
+      message: typed.message,
+      ...(typed.details ? { details: typed.details } : {}),
+    };
+  }
   if (
     typeof candidate.code !== 'string' ||
     !/^[A-Za-z][A-Za-z0-9_.:-]{0,127}$/.test(candidate.code) ||
-    typeof candidate.publicMessage !== 'string' ||
-    candidate.publicMessage.length === 0
+    !hasPublicMsg
   )
     return undefined;
-  return { code: candidate.code, message: candidate.publicMessage };
+  return {
+    code: candidate.code,
+    message: candidate.publicMessage as string,
+  };
 }
 
 class CustomActionFailureError extends Error {

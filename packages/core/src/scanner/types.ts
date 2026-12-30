@@ -50,18 +50,19 @@ export interface FieldUIHints {
    */
   hidden?: boolean;
   /**
-   * Presentation widget for the field's input (#3599): one of
+   * Presentation widget for the field's input (#3599, #6627): one of
    * `'textarea' | 'currency' | 'email' | 'url' | 'phone'`. Validated against
-   * the field type at build time (every widget needs a `text` field;
-   * `currency` is a currency-CODE picker, also on `text`).
+   * the field type at build time (`currency` is accepted on `text` for ISO 4217
+   * currency codes and on `integer` for minor-unit monetary amounts; all other
+   * widgets require `text`).
    */
   widget?: 'textarea' | 'currency' | 'email' | 'url' | 'phone';
   /**
-   * How the value is presented (#3718 record page): `money` (an INTEGER of
-   * minor units — the amount hint; `widget: 'currency'` is the currency-code
-   * picker), `date` (a business date on a `datetime`, shown without a time),
-   * `datetime`, `percent` (a rate on a `decimal`/`integer`). Validated
-   * against the field type at build time.
+   * How the value is presented (#3718 record page): `date` (a business date on
+   * a `datetime`, shown without a time), `datetime`, `percent` (a rate on a
+   * `decimal`/`integer`), or deprecated `money` (prefer
+   * `ui: { widget: 'currency' }` on integer minor-unit fields, #6627).
+   * Validated against the field type at build time.
    */
   format?: 'money' | 'date' | 'datetime' | 'percent';
 }

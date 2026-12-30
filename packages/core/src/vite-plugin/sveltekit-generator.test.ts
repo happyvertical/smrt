@@ -4563,6 +4563,15 @@ describe('SvelteKit Route Generator', () => {
       expect(() => validateCliIncludeAgainstApi(manifest)).not.toThrow();
     });
 
+    it('does not require cli.skipApiCheck on closed-API domain models that omit cli (#6627)', () => {
+      const manifest = buildManifest({
+        api: { include: ['list', 'get', 'create', 'update'] },
+        mcp: { include: ['list', 'get'] },
+      });
+      expect(findCliApiCoherenceViolations(manifest)).toEqual([]);
+      expect(() => validateCliIncludeAgainstApi(manifest)).not.toThrow();
+    });
+
     it('inspects a bare `cli: true` class, not only ones with cli.include (#2638)', () => {
       // Before #2638 this short-circuited on `typeof cliConfig !== 'object'`
       // and never ran, which is how an unreachable custom command (e.g.

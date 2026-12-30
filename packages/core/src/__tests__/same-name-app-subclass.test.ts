@@ -58,7 +58,7 @@ const upstreamSource = `import { smrt, SmrtObject, foreignKey } from '@happyvert
 @smrt({ tableName: 'a2_customers', previousQualifiedNames: ['@fixture/a2-old:Customer'], api: { public: true }, cli: true, mcp: true })
 export class Customer extends SmrtObject { tenantId = ''; profileId = ''; title = ''; greeting() { return 'upstream'; } }
 @smrt({ tableName: 'a2_invoices', api: { public: true } })
-export class Invoice extends SmrtObject { @foreignKey(Customer) customerId = ''; }
+export class Invoice extends SmrtObject { @foreignKey(Customer) customerId: string | null = null; }
 @smrt({ tableName: 'a2_profiles', tableStrategy: 'sti', api: true, mcp: true })
 export class Profile extends SmrtObject { title = ''; }
 @smrt({ api: false })
@@ -123,7 +123,7 @@ function runtime(up: SmartObjectManifest, app?: SmartObjectManifest) {
     }
   }
   class Invoice extends SmrtObject {
-    customerId = '';
+    customerId: string | null = null;
   }
   class Profile extends SmrtObject {
     title = '';
@@ -1014,7 +1014,10 @@ export class Profile extends ProfileBase { badge = ''; }
           "@smrt({ tableName: 'a2_customers',",
           "@smrt({ display: { label: { via: 'profileId', field: 'title', fallback: 'Unnamed customer' } }, tableName: 'a2_customers',",
         )
-        .replace("profileId = '';", "@foreignKey('Profile') profileId = '';"),
+        .replace(
+          "profileId = '';",
+          "@foreignKey('Profile') profileId: string | null = null;",
+        ),
     );
     up = await scan(ws.path('node_modules/@fixture/a2-upstream'), UP);
     ws.write(

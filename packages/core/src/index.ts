@@ -272,11 +272,18 @@ export {
 // Re-export decorator versions with priority over field helpers
 export {
   type CrossPackageRefOptions,
+  createGuardedJsonField,
   crossPackageRef,
   type FieldOptions,
   type FieldUIHints,
   field,
   foreignKey,
+  type GuardedJsonField,
+  type GuardedJsonOptions,
+  guardedJsonArray,
+  guardedJsonRecord,
+  isJsonArray,
+  isJsonRecord,
   type Meta,
   type MethodOptions,
   manyToMany,
@@ -284,9 +291,11 @@ export {
   method,
   type NumericFieldOptions,
   oneToMany,
+  parseGuardedJson,
   REQUIRED_FOR_REASONS,
   type RelationshipFieldOptions,
   type RequiredForReason,
+  serializeGuardedJson,
   type TextFieldOptions,
 } from './decorators/index';
 // Dispatch system (inter-agent communication)
