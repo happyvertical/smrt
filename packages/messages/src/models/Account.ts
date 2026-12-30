@@ -14,16 +14,22 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { ensureMailChangeFeedCheckRegistered } from '../change-feed-visibility.js';
 import {
   createAccountSecretService,
   getCurrentTenant,
   withTenant,
 } from '../host.js';
+import { recordMailDeletion } from '../mail-deletions.js';
 import type { AccountOptions, MessageSenderInterface } from '../types';
+
+ensureMailChangeFeedCheckRegistered();
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
   tableStrategy: 'sti',
+  changeFeedCheck: 'smrt-messages:account-access',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'] },
@@ -138,6 +144,14 @@ export class Account extends SmrtObject {
       this.configuration = options.configuration;
     if (options.createdAt) this.createdAt = options.createdAt;
     if (options.updatedAt) this.updatedAt = options.updatedAt;
+  }
+
+  /** @internal */
+  protected override async beforeRowDelete(
+    db: DatabaseInterface,
+  ): Promise<void> {
+    await super.beforeRowDelete(db);
+    await recordMailDeletion(this, 'account', db);
   }
 
   /**

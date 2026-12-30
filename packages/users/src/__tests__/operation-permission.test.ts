@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { SmrtCollection, SmrtObject, smrt } from '@happyvertical/smrt-core';
 import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import { getDatabase } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../models/index.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { PermissionCollection } from '../collections/PermissionCollection.js';
@@ -23,6 +23,7 @@ import { registerPermissionDefinitions as registerPortableMetadata } from '../pe
 import {
   assertOperationPermission,
   checkResourceOperationPermission,
+  checkResourceOperationPermissions,
   deriveOperationPermissionSlug,
   hasOperationPermission,
   OperationPermissionError,
@@ -392,6 +393,260 @@ describe('operation permission guards', () => {
     await expect(guard()).resolves.toMatchObject({
       allowed: false,
       reason: 'resource_grant_missing',
+    });
+  });
+
+  it('decides several resources as one by one, in a fixed number of queries (#6675)', async () => {
+    const actor = await createActor(['operation_permission_records.update']);
+    const tenantId = actor.tenant.id as string;
+    const userId = actor.user.id as string;
+    const resourceType = 'construction-project';
+    const permission = 'operation_permission_records.update';
+    const grants = await ResourceGrantCollection.create(options);
+    const grant = async (
+      resourceId: string,
+      extra: Record<string, unknown> = {},
+    ) => {
+      const row = await grants.create({
+        tenantId,
+        userId,
+        resourceType,
+        resourceId,
+        permission,
+        ...extra,
+      });
+      await row.save();
+      return row;
+    };
+    await grant('granted');
+    await grant('denied');
+    await grant('denied', { effect: 'deny' });
+    const root = await grant('delegated', { canDelegate: true });
+    await grant('chained', { parentGrantId: root.id });
+    const revoked = await grant('elsewhere', {
+      canDelegate: true,
+      revokedAt: new Date().toISOString(),
+    });
+    await grant('orphaned', { parentGrantId: revoked.id });
+    const base = {
+      ...options,
+      collection: 'operation_permission_records',
+      action: 'update',
+      tenantId,
+      userId,
+      verifyResource: ({ resourceId }: { resourceId: string }) =>
+        resourceId !== 'unverified',
+    };
+    const ids = [
+      'missing',
+      'granted',
+      'unverified',
+      'denied',
+      'chained',
+      'orphaned',
+      'granted',
+    ];
+    const resources = ids.map((resourceId) => ({
+      tenantId,
+      resourceType,
+      resourceId,
+    }));
+    const together = await checkResourceOperationPermissions({
+      ...base,
+      resources,
+    });
+    expect(together.map(({ reason }) => reason)).toEqual([
+      'resource_grant_missing',
+      'resource_grant_allowed',
+      'resource_not_verified',
+      'resource_grant_denied',
+      'resource_grant_allowed',
+      'resource_grant_missing',
+      'resource_grant_allowed',
+    ]);
+    for (const [index, resource] of resources.entries()) {
+      const alone = await checkResourceOperationPermission({
+        ...base,
+        resource,
+      });
+      expect(alone.reason).toBe(together[index].reason);
+      expect(alone.grant?.id).toBe(together[index].grant?.id);
+    }
+
+    const list = vi.spyOn(ResourceGrantCollection.prototype, 'list');
+    const reads = async (count: number) => {
+      list.mockClear();
+      await checkResourceOperationPermissions({
+        ...base,
+        resources: Array.from({ length: count }, (_, i) => ({
+          tenantId,
+          resourceType,
+          resourceId: `project-${i}`,
+        })),
+      });
+      return list.mock.calls.length;
+    };
+    const few = await reads(1);
+    expect(few).toBeGreaterThan(0);
+    expect(await reads(60)).toBe(few);
+    list.mockRestore();
+
+    expect(
+      await checkResourceOperationPermissions({ ...base, resources: [] }),
+    ).toEqual([]);
+    await expect(
+      checkResourceOperationPermissions({
+        ...base,
+        resources: [resources[0], { ...resources[0], resourceType: 'other' }],
+      }),
+    ).rejects.toThrow('one tenant and one type');
+  });
+
+  it('decides each kind of resource grant as expected (#6675)', async () => {
+    const actor = await createActor(['operation_permission_records.update']);
+    const other = await createActor(['operation_permission_records.update']);
+    const tenantId = actor.tenant.id as string;
+    const userId = actor.user.id as string;
+    const resourceType = 'construction-project';
+    const permission = 'operation_permission_records.update';
+    const grants = await ResourceGrantCollection.create(options);
+    const grant = async (
+      resourceId: string,
+      extra: Record<string, unknown> = {},
+    ): Promise<string> => {
+      const row = await grants.create({
+        tenantId,
+        userId,
+        resourceType,
+        resourceId,
+        permission,
+        canDelegate: true,
+        ...extra,
+      });
+      await row.save();
+      return row.id as string;
+    };
+    const chain = async (resourceId: string, ancestors: number) => {
+      let parentGrantId: string | null = null;
+      for (let i = 0; i < ancestors; i++)
+        parentGrantId = await grant(`ancestor-${resourceId}`, {
+          parentGrantId,
+          // One row per link under the natural key of a grant.
+          userId: (await createActor([])).user.id,
+        });
+      await grant(resourceId, { parentGrantId });
+    };
+    const revokedAt = new Date().toISOString();
+    const deny = { effect: 'deny' };
+
+    await grant('granted');
+    await grant('deny-only', deny);
+    await grant('grant-and-deny');
+    await grant('grant-and-deny', deny);
+    await grant('revoked', { revokedAt });
+    await grant('grant-and-revoked-deny');
+    await grant('grant-and-revoked-deny', { ...deny, revokedAt });
+    await grant('revoked-parent', {
+      parentGrantId: await grant('above-1', { revokedAt }),
+    });
+    await grant('revoked-grandparent', {
+      parentGrantId: await grant('above-2', {
+        parentGrantId: await grant('above-3', { revokedAt }),
+      }),
+    });
+    await grant('grant-and-deny-of-revoked-parent');
+    await grant('grant-and-deny-of-revoked-parent', {
+      ...deny,
+      parentGrantId: await grant('above-4', { revokedAt }),
+    });
+    await chain('eight-ancestors', 8);
+    await chain('nine-ancestors', 9);
+    await grant('*');
+    await grant('wildcard-permission', { permission: '*' });
+    await grant('collection-wildcard-permission', {
+      permission: 'operation_permission_records.*',
+    });
+    await grant('other-permission', {
+      permission: 'operation_permission_records.read',
+    });
+    await grant('other-type', { resourceType: 'site' });
+    await grant('other-user', { userId: other.user.id });
+    await grant('other-tenant', { tenantId: other.tenant.id });
+
+    const [yes, none, denied] = [
+      'resource_grant_allowed',
+      'resource_grant_missing',
+      'resource_grant_denied',
+    ];
+    const expected: Record<string, string> = {
+      granted: yes,
+      'deny-only': denied,
+      'grant-and-deny': denied,
+      revoked: none,
+      'grant-and-revoked-deny': yes,
+      'revoked-parent': none,
+      'revoked-grandparent': none,
+      'grant-and-deny-of-revoked-parent': yes,
+      'eight-ancestors': yes,
+      'nine-ancestors': none,
+      'covered-by-no-wildcard': none,
+      'wildcard-permission': none,
+      'collection-wildcard-permission': none,
+      'other-permission': none,
+      'other-type': none,
+      'other-user': none,
+      'other-tenant': none,
+    };
+    const base = {
+      ...options,
+      collection: 'operation_permission_records',
+      action: 'update',
+      tenantId,
+      userId,
+      verifyResource: () => true,
+    };
+    const resources = Object.keys(expected).map((resourceId) => ({
+      tenantId,
+      resourceType,
+      resourceId,
+    }));
+    const table = (decisions: Array<{ allowed: boolean; reason: string }>) =>
+      Object.fromEntries(
+        decisions.map(({ allowed, reason }, index) => {
+          expect(allowed).toBe(reason === yes);
+          return [resources[index].resourceId, reason];
+        }),
+      );
+    const alone = [];
+    for (const resource of resources)
+      alone.push(await checkResourceOperationPermission({ ...base, resource }));
+    expect(table(alone)).toEqual(expected);
+    expect(
+      table(await checkResourceOperationPermissions({ ...base, resources })),
+    ).toEqual(expected);
+
+    // Without the tenant permission no grant opens anything.
+    const outsider = await createActor([]);
+    for (const { reason } of await checkResourceOperationPermissions({
+      ...base,
+      userId: outsider.user.id,
+      resources,
+    }))
+      expect(reason).toBe('tenant_permission_denied');
+    // A failed resolution denies as well, and says so.
+    const [failed] = await checkResourceOperationPermissions({
+      ...base,
+      resolver: {
+        hasPermission: async () => {
+          throw new Error('lost');
+        },
+      } as never,
+      resources: [resources[0]],
+    });
+    expect(failed).toMatchObject({
+      allowed: false,
+      reason: 'tenant_permission_denied',
+      error: new Error('lost'),
     });
   });
 

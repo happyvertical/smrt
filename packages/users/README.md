@@ -1853,6 +1853,9 @@ first requires the catalogued tenant permission, then requires an active exact
 `ResourceGrant`; a grant for project A never matches project B. A resource deny
 overrides a resource grant, while tenant and membership denies remain the
 upstream gate. The verifier must load authoritative ownership and fail closed.
+To decide several resources of one tenant and type, pass `resources` to
+`checkResourceOperationPermissions()`: the answers are the same, in order, in a
+number of queries that does not follow the number of resources.
 
 `ResourceGrantService` is the only public grant surface: generated REST and MCP
 operations are disabled. Its caller supplies a catalogued administrative operation

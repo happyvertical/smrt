@@ -634,6 +634,7 @@ export function buildChangeEventStream(
   const requestContext: ChangeFeedRequestContext = {
     locals,
     request,
+    db,
     ...(readAccess ? { readAccess } : {}),
   };
   const readerScope = usesPostgresDialect(db)
@@ -904,6 +905,8 @@ export function buildChangeEventStream(
       .then((visible) => {
         if (visible) enqueue();
       })
+      // Not decided: dropped, as any signal may be.
+      .catch(() => {})
       .finally(() => {
         pendingUnsequencedChecks--;
       });

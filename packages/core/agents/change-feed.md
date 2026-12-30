@@ -184,6 +184,32 @@ leaks through the other:
   scope narrower than a whole table. Applied per entry, after the table
   filter, before anything is serialized — including a live `_events` signal.
 
+`setChangeFeedEntryVisibility` holds one function, the app's. A package (or
+another part of the app) with row rules of its own contributes a check instead
+(#6675): `registerChangeFeedVisibilityCheck(name, check)`, called when the
+package loads. `check({ locals, request, db, entries })` is asked once per page
+and returns one boolean per entry, in order; it answers `true` for tables it
+has no rule for. An entry is served only when every check and the hook allow
+it, so a contribution can only narrow the feed, and
+`setChangeFeedEntryVisibility(undefined)` removes no check. A check that cannot
+decide, for instance because a lookup failed, must throw: that, or not
+answering once per entry, fails the read, since hiding the entry would move the
+client past something it may be allowed to see. `_changes` answers a generic
+500 without a cursor and `_events` closes before framing anything of that page,
+so the client asks again from the last cursor or id it has. Only the server log
+names the check. The same name replaces the check; the returned function removes it.
+`db` is the feed's database, for batched lookups; the hooks do not receive it.
+smrt-messages uses this for its mail account rules.
+
+A model whose table must not be served without its check names it:
+`@smrt({ changeFeedCheck: 'my-package:rows' })`. Entries of that table, and of
+subclasses stored in it or in their own, are withheld until a check of that
+name is registered, which is logged once per table (the feed keeps working, as
+waiting would not help). This covers a process that knows the model from a manifest
+or a lazy activation graph but has not loaded its module. A process that knows
+neither cannot tell the table needs one; there, only `authorizeChangeFeed`
+naming the table serves it.
+
 `locals` is SvelteKit's `event.locals`; `request` is SvelteKit's
 `event.request` or, on REST, the `authMiddleware`-processed `Request`. REST
 has no `locals` concept, so REST routes pass `locals: undefined` and a
@@ -196,7 +222,7 @@ name a table that no read permission covers; it can never open one the caller
 was refused.
 
 Both hooks are optional and independent; unregistered, every transport
-serves the tenant's rows of the tables the caller may read. A hook that throws or returns
+serves the tenant's rows of the tables the caller may read. A hook of the app that throws or returns
 something other than the documented shape fails closed to "authorizes
 nothing" for that call — same posture as a throwing `resolveDispatchTenantScope`
 resolver, and the same 200-empty-page shape the sensitivity filter above
@@ -204,12 +230,15 @@ already gives a request naming only tables it may not see (never a 5xx, which
 would tell a caller its own hook is broken — indistinguishable from "denied"
 from the caller's side).
 
-Every filter narrows the *returned* `changes`; nothing ever touches
-`cursor`/`resyncRequired`/`resyncCursor` — mirrors the sensitivity filter's
-"filters affect what is returned, never how the cursor advances" and for the
-same reason: a client must advance past a denied entry without re-polling it
-forever, and the entry's row id/timing must never be inferable from a stalled
-cursor. Table denial sets `getChangesSince`'s explicit `denyAllTables: true`
+A filtered page is not cut where the raw feed page was (#6675):
+`readAuthorized()` keeps reading until it holds `limit` visible entries or its range ends. The range is
+`(since, since + 5000]` (`MAX_CHANGES_LIMIT`), or up to the served horizon if
+that is nearer, whatever is withheld in it. `cursor` is the sequence of the last
+visible entry when the page is full and the end of the range when it is not. A
+short or empty page is therefore not proof of the end of the feed: a client goes
+on from every `cursor`, and has caught up when `cursor` equals its `since`. The
+smrt-web poller does this, one page per interval. `resyncRequired`/`resyncCursor` are decided on the unfiltered
+feed, and `_events` puts an `id:` only on entries it serves. Table denial sets `getChangesSince`'s explicit `denyAllTables: true`
 option rather than passing an empty `tables` array, because `getChangesSince`
 treats an omitted/empty `tables` as "no filter" and would otherwise widen the
 read. `denyAllTables` skips the `table_name IN (...)` clause (and the query)
