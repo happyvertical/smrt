@@ -147,11 +147,13 @@ public final class UploadEngineTest {
                 }
                 parts.put(number, body);
                 stored.merge(number, 1, Integer::sum);
-                send(exchange, 200, "");
+                // The hook runs before the answer goes out, so what it sets is
+                // in place when the engine reads the answer and moves on.
                 Runnable hook = afterPut;
                 if (hook != null) {
                     hook.run();
                 }
+                send(exchange, 200, "");
                 return;
             }
             if (!("Bearer " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
