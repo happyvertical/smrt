@@ -89,6 +89,7 @@ import {
   RUNTIME_DIAGNOSTICS_READ_PERMISSION,
   selectTenantSlug,
 } from './sveltekit.js';
+import { createFileVaultKeyStore } from './vault-key-store.js';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -574,13 +575,37 @@ describe('local SvelteKit runtime', () => {
     expect(rows.rows.map((row) => (row as { n: number }).n)).toEqual([1, 2]);
   });
 
+  it('uses only the operator policy in a deployed profile', async () => {
+    const passwordPolicy = { pepper: 'test-only-operator-pepper' };
+    const vaultKeyStore = {
+      get: vi.fn(async () => null),
+      set: vi.fn(async () => {}),
+      delete: vi.fn(async () => {}),
+    };
+    const runtime = createSmrtSvelteKitRuntime({
+      runtime: resolveApplicationRuntime({ profile: 'self-hosted' }),
+      passwordPolicy,
+      localPasswordPolicy: { minLength: 24 },
+      vaultKeyStore,
+    });
+    expect(await runtime.getPasswordPolicy()).toBe(passwordPolicy);
+    expect(vaultKeyStore.get).not.toHaveBeenCalled();
+    expect(vaultKeyStore.set).not.toHaveBeenCalled();
+  });
+
   it('keeps owner bootstrap loopback-only, single-use, and HMAC-only end to end', async () => {
     const onOwnerClaimed = vi.fn(() => {
       throw new Error('cleanup failure must not surface');
     });
-    const passwordPolicy = { pepper: 'test-only-sveltekit-pepper' };
-    const { runtime } = await localRuntime('bootstrap', { passwordPolicy });
+    const { runtime } = await localRuntime('bootstrap', {
+      localPasswordPolicy: {},
+      vaultKeyStore: createFileVaultKeyStore(
+        join(stateHome, 'password-test-keys'),
+      ),
+    });
     await runtime.init();
+    const passwordPolicy = await runtime.getPasswordPolicy();
+    if (!passwordPolicy?.pepper) throw new Error('expected the local policy');
     const page = createOwnerSetupPage(runtime, {
       onOwnerClaimed,
       requirePassword: true,

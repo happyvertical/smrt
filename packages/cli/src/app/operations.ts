@@ -227,7 +227,11 @@ async function initializeLocal(
   context: AppContext,
   runtime: ResolvedApplicationRuntime,
   env: NodeJS.ProcessEnv,
-  options: { prepareDatabase?: boolean; ownerTenant?: string } = {},
+  options: {
+    prepareDatabase?: boolean;
+    ownerTenant?: string;
+    localPasswordPolicy?: boolean;
+  } = {},
 ) {
   if (runtime.profile !== 'local') return null;
   return context.deps.runtime.initializeLocalApplicationRuntime({
@@ -237,6 +241,7 @@ async function initializeLocal(
     ...(options.ownerTenant
       ? { ownerTenant: { slug: options.ownerTenant } }
       : {}),
+    ...(options.localPasswordPolicy ? { localPasswordPolicy: {} } : {}),
     bindHost: env.HOST || '127.0.0.1',
     providers: {
       database: runtime.providers.database,
@@ -259,11 +264,30 @@ async function initializeLocal(
   });
 }
 
+const LOCAL_PASSWORD_POLICY_FLAG = '--local-password-policy';
+
+function parseSetupPasswordPolicy(
+  operation: 'setup' | 'install',
+  args: string[],
+): boolean {
+  if (args.length === 0) return false;
+  if (args.length === 1 && args[0] === LOCAL_PASSWORD_POLICY_FLAG) return true;
+  throw new AppCommandError(
+    `Usage: smrt app ${operation} [${LOCAL_PASSWORD_POLICY_FLAG}]`,
+  );
+}
+
 async function setup(
   context: AppContext,
-  operationLock?: OperationLock,
+  operationLock: OperationLock | undefined,
+  localPasswordPolicy: boolean,
 ): Promise<SetupReport & { onboardingUrl: string | null }> {
   const runtime = await context.deps.resolveRuntime(context.sourceRoot);
+  if (localPasswordPolicy && runtime.profile !== 'local') {
+    throw new AppCommandError(
+      'Local password policy requires the local profile.',
+    );
+  }
   const operatorLease =
     runtime.profile === 'local'
       ? acquireWriterLease(preparedStateRoot(context), {
@@ -282,6 +306,7 @@ async function setup(
     if (runtime.profile === 'local') {
       initialized = await initializeLocal(context, runtime, env, {
         prepareDatabase: true,
+        localPasswordPolicy,
       });
     } else {
       context.deps.runSmrt(['db:migrate'], { env, label: 'smrt db:migrate' });
@@ -1281,6 +1306,7 @@ export async function runApplicationOperation(
   // Windows for their destination custody (`refuseWindowsOperatorCopy`).
   switch (operation) {
     case 'install': {
+      const localPasswordPolicy = parseSetupPasswordPolicy(operation, args);
       await assertLocalOperation(context, 'app:install');
       await refreshAgentDocsOnInstall(
         context.sourceRoot,
@@ -1291,7 +1317,7 @@ export async function runApplicationOperation(
         preparedStateRoot(context),
         'install',
         async (lock) => {
-          const report = await setup(context, lock);
+          const report = await setup(context, lock, localPasswordPolicy);
           await start(context, lock);
           const baseUrl = `http://127.0.0.1:${process.env.PORT || '5173'}/`;
           if (report.onboardingUrl) {
@@ -1306,16 +1332,18 @@ export async function runApplicationOperation(
       );
       return 0;
     }
-    case 'setup':
+    case 'setup': {
+      const localPasswordPolicy = parseSetupPasswordPolicy(operation, args);
       await withOperationLock(
         preparedStateRoot(context),
         operation,
         async (lock) => {
-          const report = await setup(context, lock);
+          const report = await setup(context, lock, localPasswordPolicy);
           printOnboardingUrl(context, report.onboardingUrl);
         },
       );
       return 0;
+    }
     case 'recover': {
       const recover = parseRecoverArgs(args);
       await assertLocalOperation(context, 'app:recover');

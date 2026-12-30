@@ -14,6 +14,7 @@ export type LocalRuntimeErrorCode =
   | 'installation_seed_missing'
   | 'installation_unverified'
   | 'invalid_scope'
+  | 'local_password_policy_unavailable'
   | 'migration_failed'
   | 'owner_tenant_conflict'
   | 'owner_identity_conflict'
