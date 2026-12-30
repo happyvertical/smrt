@@ -9682,5 +9682,632 @@
       "@happyvertical/smrt-personas:Feedback"
     ],
     "reason": "Persists monotonic per-source introspection cursors across tenant-scoped project ops and tenantId:null structural mode without hand-written DDL."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ads#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-ads#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-ads."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-affiliates#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-affiliates#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-affiliates."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-agents#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-agents#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-agents."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-analytics#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-analytics#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-analytics."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-mcp#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-app-mcp#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-app-mcp."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-app-shell#./manifest"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-app-shell."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-approvals#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-approvals#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-approvals."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-assets#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-assets#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-assets."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-budgets#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-budgets#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-budgets."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-chat#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-chat."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-comments#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-comments#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-comments."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-commerce#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-commerce#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-commerce."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-content#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-content."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-education#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-education."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-events#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-events#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-events."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-expenses#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-expenses#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-expenses."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-facts#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-facts#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-facts."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-features#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-features#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-features."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-fields#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-fields#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-fields."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-human-resources#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-human-resources#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-human-resources."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-images#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-images#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-images."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inference#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-inference#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-inference."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ingestion#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-ingestion#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-ingestion."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-inventory#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-inventory#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-inventory."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-jobs#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-jobs#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-jobs."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-languages#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-languages#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-languages."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-ledgers#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-ledgers#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-ledgers."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-manufacturing#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-manufacturing#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-manufacturing."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-marketing#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-marketing#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-marketing."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-messages#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-messages#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-messages."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-mobile-contract#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-mobile-contract#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-mobile-contract."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-personas#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-personas#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-personas."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-places#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-places#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-places."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-playbooks#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-playbooks#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-playbooks."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-preferences#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-preferences#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-preferences."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-products#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-products#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-products."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-profiles#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-profiles#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-profiles."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-projects#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-projects."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-prompts#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-prompts#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-prompts."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-properties#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-properties#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-properties."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reactions#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-reactions#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-reactions."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-reports#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-reports#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-reports."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-roadmaps#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-roadmaps#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-roadmaps."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-sales#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-sales#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-sales."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-secrets#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-secrets#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-secrets."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-sites#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-sites#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-sites."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-social#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-social#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-social."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-subscriptions#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-subscriptions#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-subscriptions."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-support#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-support#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-support."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-tags#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-tags#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-tags."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-tenancy#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-tenancy#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-tenancy."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-timesheets#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-timesheets#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-timesheets."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-users#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-users#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-users."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-video#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-video#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-video."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-voice#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-voice#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-voice."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-webhooks#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrt-webhooks#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-webhooks."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrter#./smrt-knowledge.json",
+    "issue": 6629,
+    "nearest": [
+      "@happyvertical/smrt-core#./smrt-knowledge.json",
+      "@happyvertical/smrter#./manifest.json"
+    ],
+    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
+    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrter."
   }
 ]

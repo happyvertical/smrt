@@ -16,6 +16,7 @@
     "AGENTS.md",
     "agents",
     "scripts/prepare.mjs",
+    "dist/smrt-knowledge.json",
     "dist/smrt-knowledge.okf.md"
   ],
   "exports": {
@@ -62,6 +63,7 @@
     },
     "./manifest": "./dist/lib/manifest.json",
     "./manifest.json": "./dist/lib/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./i18n/catalog": {
       "types": "./dist/lib/i18n/catalog.d.ts",
       "import": "./dist/lib/i18n/catalog.js"
@@ -121,7 +123,7 @@
     "typecheck": "npm run generate && tsc -p tsconfig.typecheck.json",
     "build": "npm run generate && npm run build:lib",
     "build:all": "npm run clean && npm run generate && npm run build:lib && npm run build:app && npm run build:federation",
-    "build:lib": "vite build --mode library && svelte-package -i src/lib/components -o dist/lib/lib/components --tsconfig tsconfig.svelte.json && svelte-package -i src/lib/features -o dist/lib/lib/features --tsconfig tsconfig.svelte.json && svelte-package -i src/lib/stores -o dist/lib/lib/stores --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
+    "build:lib": "vite build --mode library && cp dist/lib/smrt-knowledge.json dist/smrt-knowledge.json && svelte-package -i src/lib/components -o dist/lib/lib/components --tsconfig tsconfig.svelte.json && svelte-package -i src/lib/features -o dist/lib/lib/features --tsconfig tsconfig.svelte.json && svelte-package -i src/lib/stores -o dist/lib/lib/stores --tsconfig tsconfig.svelte.json && node ../../scripts/prune-svelte-package-artifacts.js dist",
     "build:app": "vite build --mode standalone",
     "build:federation": "vite build --mode federation",
     "generate:mcp": "tsx src/mcp.ts",

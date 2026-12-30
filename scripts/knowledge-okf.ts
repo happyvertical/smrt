@@ -686,11 +686,90 @@ export function extractAbsoluteLinks(markdown: string): string[] {
  * `generated: true` (`knowledge:check --generated`) an empty list also means
  * every generated page is fresh, complete and unedited.
  */
+const ISO_STALE_AFTER_RE =
+  /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+
+function validateStaleAfter(
+  raw: unknown,
+  now: Date,
+): { code: string; message: string } | null {
+  if (raw === undefined || raw === null || raw === '') {
+    return {
+      code: 'okf-stale-after-missing',
+      message:
+        'Frontmatter `stale_after` review deadline is required on hand-authored pages (ISO-8601 date/timestamp, e.g. 2027-03-30T00:00:00Z).',
+    };
+  }
+  const value =
+    raw instanceof Date
+      ? raw.toISOString()
+      : typeof raw === 'string'
+        ? raw.trim()
+        : '';
+  if (!value || !ISO_STALE_AFTER_RE.test(value)) {
+    return {
+      code: 'okf-stale-after-invalid',
+      message: `Frontmatter \`stale_after\` (${String(raw)}) must be a valid ISO-8601 date or timestamp.`,
+    };
+  }
+  const deadlineMs = Date.parse(
+    value.includes('T') ? value : `${value}T00:00:00Z`,
+  );
+  if (Number.isNaN(deadlineMs)) {
+    return {
+      code: 'okf-stale-after-invalid',
+      message: `Frontmatter \`stale_after\` (${value}) could not be parsed as a valid date.`,
+    };
+  }
+  if (deadlineMs <= now.getTime()) {
+    return {
+      code: 'okf-stale-after-expired',
+      message: `Frontmatter \`stale_after\` (${value}) has expired as of ${formatTimestamp(now)}. Re-inspect the referenced sources against current repo truth before rolling \`stale_after\` forward.`,
+    };
+  }
+  return null;
+}
+
+/**
+ * Verify that `CONTEXT-MAP.md` (when present at `rootDir`) lists every
+ * workspace package in `models` (#6629).
+ */
+export function checkContextMapCompleteness(
+  models: readonly ComponentModel[],
+  rootDir: string,
+): OkfIssue[] {
+  const contextMapPath = join(rootDir, 'CONTEXT-MAP.md');
+  if (!existsSync(contextMapPath)) return [];
+  const markdown = readFileSync(contextMapPath, 'utf8');
+  const missing: string[] = [];
+  for (const model of models) {
+    const dirSlug = model.directory.startsWith('packages/')
+      ? model.directory.slice('packages/'.length)
+      : model.directory;
+    const covered =
+      markdown.includes(`\`${dirSlug}\``) ||
+      markdown.includes(`\`${model.name}\``) ||
+      markdown.includes(`\`${model.packageName}\``);
+    if (!covered) {
+      missing.push(`${model.packageName} (${model.directory})`);
+    }
+  }
+  if (missing.length === 0) return [];
+  return [
+    {
+      code: 'context-map-package-missing',
+      file: 'CONTEXT-MAP.md',
+      message: `CONTEXT-MAP.md is missing ${missing.length} workspace package(s): ${missing.join(', ')}. Add each package to its owning context row.`,
+    },
+  ];
+}
+
 export function checkBundle(
   models: readonly ComponentModel[],
   bundleDir: string,
-  options: { generated?: boolean } = {},
+  options: { generated?: boolean; now?: Date } = {},
 ): OkfIssue[] {
+  const now = options.now ?? new Date();
   const issues: OkfIssue[] = [];
   const display = (path: string) =>
     `${BUNDLE_RELATIVE_DIR}/${path.split(sep).join('/')}`;
@@ -777,9 +856,9 @@ export function checkBundle(
   for (const file of walkMarkdown(bundleDir)) {
     const relativePath = relative(bundleDir, file).split(sep).join('/');
     if (generatedPaths.has(relativePath)) continue;
-    // `components/` is generator-owned: without `generated`, a page left over
-    // from a removed package is not ours to judge until regeneration (#5705).
-    if (!checkGenerated && relativePath.startsWith('components/')) continue;
+    // `components/` is generator-owned (checked above under `generated: true`
+    // as `okf-page-extra`, and never hand-authored or carrying `stale_after`).
+    if (relativePath.startsWith('components/')) continue;
     const text = readFileSync(file, 'utf8');
     const parsed = parsePage(text);
     const reserved = /(^|\/)(index|log)\.md$/.test(relativePath);
@@ -798,6 +877,30 @@ export function checkBundle(
           message: parsed.frontmatter
             ? 'Frontmatter `type` is missing or empty.'
             : 'Concept page has no frontmatter block (`type` is required).',
+        });
+      } else {
+        const staleIssue = validateStaleAfter(
+          parsed.frontmatter?.stale_after,
+          now,
+        );
+        if (staleIssue) {
+          issues.push({
+            code: staleIssue.code,
+            file: display(relativePath),
+            message: staleIssue.message,
+          });
+        }
+      }
+    } else if (parsed.frontmatter) {
+      const staleIssue = validateStaleAfter(
+        parsed.frontmatter.stale_after,
+        now,
+      );
+      if (staleIssue) {
+        issues.push({
+          code: staleIssue.code,
+          file: display(relativePath),
+          message: staleIssue.message,
         });
       }
     }

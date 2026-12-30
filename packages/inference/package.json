@@ -51,6 +51,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./gate": {
       "types": "./dist/gate.d.ts",
       "import": "./dist/gate.js"

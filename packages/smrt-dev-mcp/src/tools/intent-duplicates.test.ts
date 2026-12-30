@@ -108,7 +108,13 @@ describe('parseIntentIndex', () => {
       rows
         .filter((row) => row.signals.length === 0)
         .map((row) => row.intentPage),
-    ).toEqual(['/intents/app-start.md']);
+    ).toEqual([
+      '/intents/app-start.md',
+      '/intents/cookbook-vs-smrt-config.md',
+      '/intents/app-subclass-overrides.md',
+      '/intents/smrt-add-packages.md',
+      '/intents/minimal-row-testing.md',
+    ]);
   });
 
   it('returns no rows when there is no table', () => {
