@@ -7,6 +7,7 @@ import {
 import { error } from '@sveltejs/kit';
 import { loadError, nativeText, ownerOf } from '#lib/server/http.js';
 import { operationChoices } from '#lib/server/package-operations.js';
+import { can } from '#lib/ui/access.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { recordLabel } from '#lib/ui/fields.js';
 import { load as loadApi, needOwner } from '#lib/ui/load.js';
@@ -89,7 +90,9 @@ export const load: PageServerLoad = async (event) => {
       const field = fieldBase(name);
       if (name !== field || !required || !model || options?.length) return [];
       const app = appModelFor(description.models, model);
-      return app && !unknown.has(field) ? [{ label, model: app }] : [];
+      if (!app || unknown.has(field)) return [];
+      // A list its package keeps is filled by another action, not by hand.
+      return [{ label, model: app, addable: can(description, app, 'create') }];
     },
   );
   return {

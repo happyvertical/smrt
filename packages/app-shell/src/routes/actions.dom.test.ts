@@ -195,7 +195,9 @@ it('asks for what is missing before sending anything', async () => {
   component = mount(ActionPage, {
     target: container,
     props: {
-      data: await data(receive, [{ label: 'Items', model: 'Item' }]),
+      data: await data(receive, [
+        { label: 'Items', model: 'Item', addable: true },
+      ]),
     } as never,
   });
   await tick();

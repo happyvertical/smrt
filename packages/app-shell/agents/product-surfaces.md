@@ -197,11 +197,14 @@ what the packages declare. No file here names a package.
   one set of error words. `describe` carries `packageActions` (a count) so the
   menu offers Actions only when there are some. `/actions` and the two API
   paths are in `PHONE_PAGES`.
+- **A list a package keeps.** `describe` carries `packageKept` (per list, the
+  record actions the engine's `packageWriteProblem` refuses), and `can()`
+  (`lib/ui/access.ts`) answers no for them, so a stock level list shows no
+  Add, Edit or Delete. The engine refuses those writes whatever the page shows.
 - **Not here yet** (needs the engine, smrt#6516 follow-ups): the form a
-  package wrote reaching the shell, which actions a package list allows (so
-  New, Edit and Delete can be hidden on a list the package owns), a list's
-  label from its recipe, and choices for a package model the app has no list
-  for.
+  package wrote reaching the shell, a list's label from its recipe, and
+  choices for a package model the app has no list for (a stock-keeping unit
+  under `products.simple`).
 
 ## Product accent
 

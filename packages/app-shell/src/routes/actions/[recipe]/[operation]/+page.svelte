@@ -118,7 +118,7 @@ async function send(event: SubmitEvent) {
   {#if data.view.consequence}<p class="smrt-app-shell-action__consequence">{data.view.consequence}</p>{/if}
   {#if data.effect === 'destructive'}<p class="smrt-app-shell__alert smrt-app-shell__alert-warn">{shellT(ShellM['app_shell.actions.needs_approval'])}</p>{/if}
   {#each data.missing as gap (gap.model)}
-    <p class="smrt-app-shell__alert smrt-app-shell__alert-warn">{shellT(ShellM['app_shell.actions.missing'], { label: gap.label })} <a href={modelHref(gap.model)}>{shellT(ShellM['app_shell.actions.add_first'])}</a>.</p>
+    <p class="smrt-app-shell__alert smrt-app-shell__alert-warn">{shellT(ShellM['app_shell.actions.missing'], { label: gap.label })}{#if gap.addable} <a href={modelHref(gap.model)}>{shellT(ShellM['app_shell.actions.add_first'])}</a>.{/if}</p>
   {/each}
   <div class="smrt-app-shell-action__notices" tabindex="-1" bind:this={notices}>
     {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{feedbackText(problem, shellT)}</p>{/if}

@@ -13,6 +13,7 @@ import type { Command } from '../engine/index.ts';
 import { getHost } from '../lib/server/host.ts';
 import type { Principal } from '../lib/server/owner.ts';
 import { openShell, type ShellHarness } from '../lib/server/test-support.ts';
+import { can } from '../lib/ui/access.ts';
 import { buildMenu } from '../lib/ui/menu.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { hostOwner } from '../test/engine-principal.ts';
@@ -73,7 +74,7 @@ type FormPage = {
   view: OperationFormView;
   operationId: string | null;
   title: string;
-  missing: { label: string; model: string }[];
+  missing: { label: string; model: string; addable: boolean }[];
 };
 const form = async (recipe: string, operation: string) =>
   (await loadForm(
@@ -140,6 +141,15 @@ it('offers the packages’ actions in the menu and on the Actions page', async (
   const description = await describe(h.owner);
   expect(description.packageActions).toBeGreaterThan(0);
   expect(buildMenu(description).map(({ href }) => href)).toContain('/actions');
+  // A stock level is the sum of its movements: nobody edits one by hand, so
+  // the list offers no Add, Edit or Delete. The engine refuses them anyway.
+  expect(description.packageKept?.StockLevel).toEqual([
+    'create',
+    'update',
+    'delete',
+  ]);
+  for (const action of ['create', 'update', 'delete'] as const)
+    expect(can(description, 'StockLevel', action)).toBe(false);
 
   const { groups } = (await loadIndex(page(h.owner, '/actions', {}))) as {
     groups: { recipe: string; actions: { href: string; title: string }[] }[];
@@ -174,7 +184,7 @@ it('records a product, receives stock for it, and the level changes', async () =
   // Nothing to choose yet: the form says which list is empty.
   const before = await form(STOCK, 'postReceipt');
   expect(before.missing).toEqual([
-    expect.objectContaining({ model: 'InventoryLocation' }),
+    expect.objectContaining({ model: 'InventoryLocation', addable: true }),
   ]);
 
   const product = await send(PRODUCTS, 'setupStockProduct', { name: 'Mug' });
