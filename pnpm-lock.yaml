@@ -488,6 +488,9 @@ importers:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
+      '@napi-rs/keyring':
+        specifier: 2.1.3
+        version: 2.1.3
       '@sveltejs/kit':
         specifier: 3.4.1
         version: 3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.0(svelte@5.57.1)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
@@ -512,6 +515,13 @@ importers:
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+    optionalDependencies:
+      '@napi-rs/keyring-darwin-arm64':
+        specifier: 2.1.3
+        version: 2.1.3
+      '@napi-rs/keyring-darwin-x64':
+        specifier: 2.1.3
+        version: 2.1.3
 
   packages/app-shell:
     dependencies:
@@ -7393,6 +7403,87 @@ packages:
 
   '@napi-rs/canvas@1.0.3':
     resolution: {integrity: sha512-OlI657a5XXvKGFX7kNeIzJ8rO7IXt87Mqu2H8rXE46viAuOfum/JA7ysX7+eBhxNKznT+RCZh418mndlcFX3+w==}
+    engines: {node: '>= 10'}
+
+  '@napi-rs/keyring-darwin-arm64@2.1.3':
+    resolution: {integrity: sha512-RbSmAu6bZbcdv24GB07/zG7Tosf/+7nQwgjCahAGMHkjkNZw8Uekq/KXlCsmQrFDhyat4ezbGjQ09a0xa7wZhA==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@napi-rs/keyring-darwin-x64@2.1.3':
+    resolution: {integrity: sha512-X8MWJ+5cgnwkl1RplvHhLxPcc2y9OtEu1vmmqZU7/DG0DkxiXv+sWBcVu2hlhqlZmFUobfqwvp+EFtH6INVIFg==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@napi-rs/keyring-freebsd-x64@2.1.3':
+    resolution: {integrity: sha512-WYvJRT3lOGvzpX8kZQbLZsRtK5x/sH2ZEFfIrkqa0+AjVok1RATgIT8DNiYZCv7RWe1HpDYuHIHvTH9PtM5Tig==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@napi-rs/keyring-linux-arm-gnueabihf@2.1.3':
+    resolution: {integrity: sha512-BGPQ/sHIv5ahIFo8rFWJxC/LiccpOz/amSunCpGz5OtF8WDdE/VIlu+0WLRCbwRHDP8tNWhhIrbNY0ArX8v86w==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [linux]
+
+  '@napi-rs/keyring-linux-arm64-gnu@2.1.3':
+    resolution: {integrity: sha512-3Vxtay5GnPukfRZKOJUyi0IMnF1dSLaHX0eLZa3oKEJGIyJ6QUQNuxFmK5hVbji4zXzl9YgJ59VxkGoB/KNWNw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/keyring-linux-arm64-musl@2.1.3':
+    resolution: {integrity: sha512-XmNtqmvnpxJ0FagGTjX0SPx+/zkg1wEGMJa8zf0Whh+k0IGG+0hRgKY1tBF+8H+W4vMODj19iRsdUszRPdE+kQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/keyring-linux-riscv64-gnu@2.1.3':
+    resolution: {integrity: sha512-5/fIGTRtIHEa2G6baMer5E/kBx+IYRJfeub7p8eEbynBU1qV/3Ojw6L6YLdiUH9TDWlwT0GuUZXl0ltwnUstFw==}
+    engines: {node: '>= 10'}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/keyring-linux-x64-gnu@2.1.3':
+    resolution: {integrity: sha512-kKVexSgxsH3w5AdxVLaNp3h31EY0b5V7A+HTzuymJIdfzmshxAZ6RD8B1gJNVsZVERDubumgGcBpe6LpKDmo+g==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/keyring-linux-x64-musl@2.1.3':
+    resolution: {integrity: sha512-bN90+mdboyGbqwkTrYic90nzvGLMXWFtf2cKrfwcgSnQQ6RQLXHUYIjaoAchuHwaTyJvrGR+1Ywl5w3TV0lMUA==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/keyring-win32-arm64-msvc@2.1.3':
+    resolution: {integrity: sha512-x/kAhZ6iTOcCI+b4WDZTT27Jha226gtmYWYnFwdHJ/qDki9vZYfxCHDyRgLOB2WkiYytKCVYU1oeXywq2m+FFw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@napi-rs/keyring-win32-ia32-msvc@2.1.3':
+    resolution: {integrity: sha512-VenkIfhHbCdOFwuQrN/ZGOxq4krBLP+NBUXUmT3Qm1YoU5IJUc2M5Abr3Sv4neJwqVGfW+Ho8vTl1zhEkPs6FQ==}
+    engines: {node: '>= 10'}
+    cpu: [ia32]
+    os: [win32]
+
+  '@napi-rs/keyring-win32-x64-msvc@2.1.3':
+    resolution: {integrity: sha512-7RFxXj5lub4qW7aLYlsbbV8wnow/OPvrB7TIFI2Na7RQjYKmnGXzdB2kTKcsbSM+vcve6n9DJi1ifx/thQPFww==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@napi-rs/keyring@2.1.3':
+    resolution: {integrity: sha512-9CJOMSnMnOzEpdU3bWn6IQY6frhrv3CyHAYwVgJeyoJ3o4LNB8nctAH73QFmXNY7aTFMU1tdu7oiE13r3uM5wg==}
     engines: {node: '>= 10'}
 
   '@napi-rs/wasm-runtime@1.1.6':
@@ -14733,6 +14824,57 @@ snapshots:
       '@napi-rs/canvas-win32-arm64-msvc': 1.0.3
       '@napi-rs/canvas-win32-x64-msvc': 1.0.3
     optional: true
+
+  '@napi-rs/keyring-darwin-arm64@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-darwin-x64@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-freebsd-x64@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-arm-gnueabihf@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-arm64-gnu@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-arm64-musl@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-riscv64-gnu@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-x64-gnu@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-linux-x64-musl@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-win32-arm64-msvc@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-win32-ia32-msvc@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring-win32-x64-msvc@2.1.3':
+    optional: true
+
+  '@napi-rs/keyring@2.1.3':
+    optionalDependencies:
+      '@napi-rs/keyring-darwin-arm64': 2.1.3
+      '@napi-rs/keyring-darwin-x64': 2.1.3
+      '@napi-rs/keyring-freebsd-x64': 2.1.3
+      '@napi-rs/keyring-linux-arm-gnueabihf': 2.1.3
+      '@napi-rs/keyring-linux-arm64-gnu': 2.1.3
+      '@napi-rs/keyring-linux-arm64-musl': 2.1.3
+      '@napi-rs/keyring-linux-riscv64-gnu': 2.1.3
+      '@napi-rs/keyring-linux-x64-gnu': 2.1.3
+      '@napi-rs/keyring-linux-x64-musl': 2.1.3
+      '@napi-rs/keyring-win32-arm64-msvc': 2.1.3
+      '@napi-rs/keyring-win32-ia32-msvc': 2.1.3
+      '@napi-rs/keyring-win32-x64-msvc': 2.1.3
 
   '@napi-rs/wasm-runtime@1.1.6(@emnapi/core@1.11.1)(@emnapi/runtime@1.11.1)':
     dependencies:
