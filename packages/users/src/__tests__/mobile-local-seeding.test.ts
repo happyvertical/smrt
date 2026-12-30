@@ -1,3 +1,5 @@
+// Exercise the interceptor installed by the actual education mobile host.
+import '../../../education/src/catalog.js';
 /** Full-catalog parity and actual Capacitor query-call counts, backed by SQLite. */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
