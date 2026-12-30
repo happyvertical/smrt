@@ -42,6 +42,17 @@
  * principal from `request`, not `locals`. Every real caller supplies
  * `request`; it is typed optional only so a low-level unit test can omit it.
  *
+ * ## Contributed checks
+ *
+ * `setChangeFeedEntryVisibility` holds one function, the app's. A package with
+ * row rules of its own adds a {@link ChangeFeedVisibilityCheck} with
+ * {@link registerChangeFeedVisibilityCheck} instead. An entry is served only
+ * when every check and the hook allow it, so a contribution can only narrow
+ * the feed. A check is asked about a page at a time and can batch its lookups.
+ * A model names the check its table needs with `@smrt({ changeFeedCheck })`; a
+ * process that knows the table but has not loaded the check withholds its
+ * entries.
+ *
  * Both hooks are optional and independent, and both only narrow what the
  * caller's own permissions open. A transport that enforces permissions (the
  * generated SvelteKit routes, and REST with `resolvePrincipal`) passes
@@ -55,8 +66,8 @@
  *
  * ## Fail-closed
  *
- * A hook that throws, or returns something other than the documented shape,
- * is treated as authorizing nothing for that call — the same posture
+ * The app's own hook that throws, or returns something other than the
+ * documented shape, is treated as authorizing nothing for that call — the same posture
  * {@link resolveDispatchTenantScope} takes for a throwing tenant resolver
  * (fail closed rather than fail the request), and the same *shape* of answer
  * (200, empty `changes`, cursor still advances) the change-feed sensitivity
@@ -66,15 +77,31 @@
  * would leak that distinction; the contract that matters — never an
  * unfiltered feed — holds identically either way.
  *
+ * A contributed check is different: it looks things up, and a lookup that
+ * fails for a moment says nothing about the entry. Hiding the entry while the
+ * cursor moves on would lose it for a caller who may see it. So a check that
+ * throws, or does not answer once per entry, fails the read: `_changes`
+ * answers a generic 500 without a cursor, and `_events` closes before framing
+ * anything of that page, so the client resumes from the last id it received.
+ * Which check, entry or table it was is in the server log only. A check whose
+ * package is not loaded cannot be waited for: the entries of a table that
+ * names it stay withheld, which is logged once per table.
+ *
  * ## Cursor correctness
  *
- * Every filter here narrows the *returned* `changes` array; nothing here ever
- * touches `cursor`/`resyncRequired`/`resyncCursor`. This mirrors #2937's
- * sensitivity filter (`change-feed.ts`, "Filters ... affect which rows are
- * returned, never how the cursor advances") and for the same reason: a
- * client must advance past a denied entry without re-polling it forever, and
- * the entry's row id/timing must never be inferable from a cursor that stalls
- * on it. Table denial is implemented via `getChangesSince`'s explicit
+ * A client must advance past a denied entry without re-polling it forever. The
+ * table, permission and tenant filters are part of the query, so its `LIMIT`
+ * counts permitted entries only. Row visibility is decided after the query, so
+ * a read continues until the page holds `limit` visible entries or its range
+ * ends. The range is `(since, since + 5000]`, or up to the horizon if that is
+ * nearer. The cursor is the last
+ * visible entry of a full page, and otherwise the end of the range. A short or
+ * empty page therefore does not mean the feed is exhausted: a client polls on
+ * from every cursor, and has caught up when the cursor stops advancing. The
+ * `_events` stream frames visible entries only and keeps its own position to
+ * itself.
+ *
+ * Table denial is implemented via `getChangesSince`'s explicit
  * `denyAllTables` option rather than an empty `tables` array —
  * `getChangesSince` treats an omitted/empty `tables` as "no filter", so an
  * empty array would (perversely) widen the read to everything, and an
@@ -92,10 +119,16 @@ import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type ChangeFeedPage,
+  effectiveChangesLimit,
   type GetChangesOptions,
   getChangesSince,
   getTenantScopedChangesSince,
+  MAX_CHANGES_LIMIT,
 } from './change-feed.js';
+import {
+  hasRequiredChangeFeedVisibilityChecks,
+  tablesMissingRequiredChecks,
+} from './change-feed-required-checks.js';
 
 const logger = createLogger({ level: 'info' });
 
@@ -131,6 +164,11 @@ export interface ChangeFeedRequestContext {
    * whose `authMiddleware` decides alone.
    */
   readAccess?: ChangeFeedReadAccess;
+  /**
+   * The database the feed is read from, set by every feed read. Handed to
+   * contributed checks ({@link ChangeFeedVisibilityCheck}), not to the hooks.
+   */
+  db?: DatabaseInterface;
 }
 
 /** The change-feed tables one caller's read permissions open and close. */
@@ -178,11 +216,36 @@ export type ChangeFeedEntryVisibility = (
   request: ChangeFeedEntryVisibilityRequest,
 ) => boolean | Promise<boolean>;
 
+/** Input to a contributed {@link ChangeFeedVisibilityCheck}. */
+export interface ChangeFeedVisibilityCheckRequest {
+  locals: unknown;
+  request?: Request;
+  /** The database the feed is read from; absent only on a direct call. */
+  db?: DatabaseInterface;
+  /** The entries no earlier check has hidden; never empty. */
+  entries: readonly ChangeFeedVisibilityEntry[];
+}
+
+/**
+ * A page-at-a-time visibility check contributed by a package or the app
+ * ({@link registerChangeFeedVisibilityCheck}). Returns one boolean per entry,
+ * in order; answer `true` for tables the check has no rule for. Only `true`
+ * keeps an entry. A check that cannot decide must throw: that, or anything but an
+ * array of the same length, fails the read, and the client asks again.
+ */
+export type ChangeFeedVisibilityCheck = (
+  request: ChangeFeedVisibilityCheckRequest,
+) => readonly boolean[] | Promise<readonly boolean[]>;
+
 declare global {
   // eslint-disable-next-line no-var
   var __smrtChangeFeedTableAuthorizer: ChangeFeedTableAuthorizer | undefined;
   // eslint-disable-next-line no-var
   var __smrtChangeFeedEntryVisibility: ChangeFeedEntryVisibility | undefined;
+  // eslint-disable-next-line no-var
+  var __smrtChangeFeedVisibilityChecks:
+    | Map<string, ChangeFeedVisibilityCheck>
+    | undefined;
 }
 
 /**
@@ -198,7 +261,8 @@ export function setChangeFeedAuthorizer(
 
 /**
  * Register the row-level change-feed visibility hook used by both generated
- * routes. `undefined` clears it (every table-authorized row is visible).
+ * routes. `undefined` clears it; checks contributed with
+ * {@link registerChangeFeedVisibilityCheck} stay in force either way.
  */
 export function setChangeFeedEntryVisibility(
   isChangeFeedEntryVisible: ChangeFeedEntryVisibility | undefined,
@@ -206,14 +270,42 @@ export function setChangeFeedEntryVisibility(
   globalThis.__smrtChangeFeedEntryVisibility = isChangeFeedEntryVisible;
 }
 
+/**
+ * Contribute a visibility check to every change-feed read, beside the hook of
+ * {@link setChangeFeedEntryVisibility} and the checks of other packages. An
+ * entry is served only when all of them allow it.
+ *
+ * @param name - Identifies the check, e.g. `<package>:<rule>`. Registering the
+ *   same name again replaces the check (a module evaluated twice).
+ * @returns Removes this check, unless the name has been registered again
+ */
+export function registerChangeFeedVisibilityCheck(
+  name: string,
+  check: ChangeFeedVisibilityCheck,
+): () => void {
+  globalThis.__smrtChangeFeedVisibilityChecks ??= new Map();
+  const checks = globalThis.__smrtChangeFeedVisibilityChecks;
+  checks.set(name, check);
+  return () => {
+    if (checks.get(name) === check) checks.delete(name);
+  };
+}
+
 /** Whether a table authorizer is currently registered. */
 export function hasChangeFeedTableAuthorizerHook(): boolean {
   return globalThis.__smrtChangeFeedTableAuthorizer !== undefined;
 }
 
-/** Whether a row visibility hook is currently registered. */
+/**
+ * Whether entries are decided one by one: a row visibility hook or a
+ * contributed check is registered, or a table names a check it needs.
+ */
 export function hasChangeFeedEntryVisibilityHook(): boolean {
-  return globalThis.__smrtChangeFeedEntryVisibility !== undefined;
+  return (
+    globalThis.__smrtChangeFeedEntryVisibility !== undefined ||
+    (globalThis.__smrtChangeFeedVisibilityChecks?.size ?? 0) > 0 ||
+    hasRequiredChangeFeedVisibilityChecks()
+  );
 }
 
 /**
@@ -270,7 +362,7 @@ export async function resolveAuthorizedChangeFeedTables(
   requestedTables: string[] | undefined,
 ): Promise<string[] | undefined> {
   const authorizer = globalThis.__smrtChangeFeedTableAuthorizer;
-  const { readAccess, ...hookContext } = ctx;
+  const { readAccess, db: _db, ...hookContext } = ctx;
   if (!authorizer) {
     if (readAccess) {
       return withinRequestedTables([...readAccess.readable], requestedTables);
@@ -320,21 +412,15 @@ function withinRequestedTables(
   return requestedTables.filter((table) => allowedSet.has(table));
 }
 
-/**
- * Whether `entry` is visible to the requester under the registered
- * {@link ChangeFeedEntryVisibility} hook. `true` (visible) when no hook is
- * registered — the unmodified default. A throwing or non-boolean hook fails
- * closed to `false` (hidden), never falls back to visible.
- */
-export async function isChangeFeedEntryVisible(
+/** The single hook's answer for one entry; fails closed to `false`. */
+async function hookAllows(
+  hook: ChangeFeedEntryVisibility,
   ctx: ChangeFeedRequestContext,
   entry: ChangeFeedVisibilityEntry,
 ): Promise<boolean> {
-  const predicate = globalThis.__smrtChangeFeedEntryVisibility;
-  if (!predicate) return true;
-  const { readAccess: _readAccess, ...hookContext } = ctx;
+  const { readAccess: _readAccess, db: _db, ...hookContext } = ctx;
   try {
-    return (await predicate({ ...hookContext, entry })) === true;
+    return (await hook({ ...hookContext, entry })) === true;
   } catch (error) {
     logger.error('isChangeFeedEntryVisible() threw; failing closed to hidden', {
       error: error instanceof Error ? error.message : String(error),
@@ -343,56 +429,147 @@ export async function isChangeFeedEntryVisible(
   }
 }
 
+/** The entries one contributed check keeps; throws when it cannot decide. */
+async function keptByCheck<T extends ChangeFeedVisibilityEntry>(
+  name: string,
+  check: ChangeFeedVisibilityCheck,
+  ctx: ChangeFeedRequestContext,
+  entries: readonly T[],
+): Promise<T[]> {
+  const { readAccess: _readAccess, ...checkContext } = ctx;
+  let failure = 'did not answer once per entry';
+  try {
+    const answer = await check({ ...checkContext, entries });
+    if (Array.isArray(answer) && answer.length === entries.length) {
+      return entries.filter((_entry, index) => answer[index] === true);
+    }
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  }
+  logger.error('Change feed visibility check failed; the read is refused', {
+    check: name,
+    error: failure,
+  });
+  // Can reach a client or an app's error hook, so it names nothing.
+  throw new Error('Change feed visibility could not be decided');
+}
+
+/** Tables already reported by {@link withoutUncheckedTables}. */
+const reportedUnchecked = new Set<string>();
+
+/** `entries` less those of tables whose declared check is not registered. */
+function withoutUncheckedTables<T extends ChangeFeedVisibilityEntry>(
+  entries: readonly T[],
+): T[] {
+  const unchecked = tablesMissingRequiredChecks(
+    new Set(entries.map(({ table }) => table)),
+    (name) => globalThis.__smrtChangeFeedVisibilityChecks?.has(name) ?? false,
+  );
+  for (const [table, check] of unchecked) {
+    if (reportedUnchecked.has(table)) continue;
+    reportedUnchecked.add(table);
+    logger.error(
+      'Change feed entries withheld: the visibility check of their table is not registered',
+      { table, check },
+    );
+  }
+  return entries.filter(({ table }) => !unchecked.has(table));
+}
+
+/**
+ * Whether `entry` is visible to the requester: every contributed
+ * {@link ChangeFeedVisibilityCheck} and the {@link ChangeFeedEntryVisibility}
+ * hook must allow it. `true` when none is registered — the unmodified default.
+ * A hook that throws hides the entry; a check that cannot decide throws (module
+ * docs, "Fail-closed"). Neither falls back to visible.
+ */
+export async function isChangeFeedEntryVisible(
+  ctx: ChangeFeedRequestContext,
+  entry: ChangeFeedVisibilityEntry,
+): Promise<boolean> {
+  return (await filterVisibleChangeFeedEntries(ctx, [entry])).length === 1;
+}
+
 /**
  * {@link isChangeFeedEntryVisible}, applied to a page of entries in order.
- * Returns `entries` unchanged (same array reference) when no hook is
- * registered.
+ * Contributed checks are asked first, each once for the whole page; the
+ * single hook is then asked per remaining entry. Returns `entries` unchanged
+ * (same array reference) when nothing is registered.
  */
 export async function filterVisibleChangeFeedEntries<
   T extends ChangeFeedVisibilityEntry,
 >(ctx: ChangeFeedRequestContext, entries: readonly T[]): Promise<T[]> {
-  if (entries.length === 0 || !globalThis.__smrtChangeFeedEntryVisibility) {
+  if (entries.length === 0 || !hasChangeFeedEntryVisibilityHook()) {
     return entries as T[];
   }
-  const visible: T[] = [];
-  for (const entry of entries) {
-    if (await isChangeFeedEntryVisible(ctx, entry)) visible.push(entry);
+  let visible: readonly T[] = withoutUncheckedTables(entries);
+  for (const [name, check] of [
+    ...(globalThis.__smrtChangeFeedVisibilityChecks ?? []),
+  ]) {
+    if (visible.length === 0) return [];
+    visible = await keptByCheck(name, check, ctx, visible);
   }
-  return visible;
+  const hook = globalThis.__smrtChangeFeedEntryVisibility;
+  if (!hook) return [...visible];
+  const allowed: T[] = [];
+  for (const entry of visible) {
+    if (await hookAllows(hook, ctx, entry)) allowed.push(entry);
+  }
+  return allowed;
 }
 
 interface AuthorizedChangesInput
-  extends Omit<GetChangesOptions, 'tables' | 'denyAllTables'>,
-    ChangeFeedRequestContext {
+  extends Omit<GetChangesOptions, 'tables' | 'denyAllTables' | 'until'>,
+    Omit<ChangeFeedRequestContext, 'db'> {
   tables?: string[];
 }
+
+/** Sequences one filtered request covers. */
+const FILTERED_RANGE = MAX_CHANGES_LIMIT;
+
+/** Smallest page a filtered read fetches; later ones double. */
+const MIN_FILTERED_PAGE = 100;
 
 /** Shared implementation behind {@link getAuthorizedChangesSince} and {@link getAuthorizedTenantScopedChangesSince}. */
 async function readAuthorized(
   ctx: ChangeFeedRequestContext,
   requestedTables: string[] | undefined,
-  read: (
-    tables: string[] | undefined,
-    denyAllTables: boolean,
-  ) => Promise<ChangeFeedPage>,
+  options: GetChangesOptions,
+  read: (options: GetChangesOptions) => Promise<ChangeFeedPage>,
 ): Promise<ChangeFeedPage> {
   const effectiveTables = await resolveAuthorizedChangeFeedTables(
     ctx,
     requestedTables,
   );
   const denyAllTables = isChangeFeedDenyAll(effectiveTables);
-  const page = await read(
-    denyAllTables ? undefined : effectiveTables,
+  const scoped = {
+    ...options,
+    tables: denyAllTables ? undefined : effectiveTables,
     denyAllTables,
-  );
-  if (page.changes.length === 0) return page;
-  const visibleChanges = await filterVisibleChangeFeedEntries(
-    ctx,
-    page.changes,
-  );
-  return visibleChanges.length === page.changes.length
-    ? page
-    : { ...page, changes: visibleChanges };
+  };
+  if (denyAllTables || !hasChangeFeedEntryVisibilityHook()) return read(scoped);
+
+  // Fill the page with visible entries (module docs, "Cursor correctness").
+  const limit = effectiveChangesLimit(options.limit);
+  const changes: ChangeFeedPage['changes'] = [];
+  const until = Math.floor(options.since) + FILTERED_RANGE;
+  let cursor = options.since;
+  let size = Math.max(limit, MIN_FILTERED_PAGE);
+  for (;;) {
+    const page = await read({ ...scoped, since: cursor, until, limit: size });
+    if (page.resyncRequired) return { ...page, cursor: options.since };
+    for (const entry of await filterVisibleChangeFeedEntries(
+      ctx,
+      page.changes,
+    )) {
+      changes.push(entry);
+      if (changes.length === limit) return { changes, cursor: entry.seq };
+    }
+    cursor = page.cursor;
+    if (page.changes.length < size || cursor >= until)
+      return { changes, cursor };
+    size = Math.min(size * 2, FILTERED_RANGE);
+  }
 }
 
 /**
@@ -409,14 +586,10 @@ export async function getAuthorizedChangesSince(
 ): Promise<ChangeFeedPage> {
   const { locals, request, readAccess, tables, ...rest } = options;
   return readAuthorized(
-    { locals, request, ...(readAccess ? { readAccess } : {}) },
+    { locals, request, db, ...(readAccess ? { readAccess } : {}) },
     tables,
-    (effectiveTables, denyAllTables) =>
-      getChangesSince(db, {
-        ...rest,
-        tables: effectiveTables,
-        denyAllTables,
-      }),
+    rest,
+    (scoped) => getChangesSince(db, scoped),
   );
 }
 
@@ -427,8 +600,8 @@ export async function getAuthorizedChangesSince(
  *
  * Table authorization narrows `tables` BEFORE the query runs (a denied table
  * is never queried, let alone returned); row visibility filters the fetched
- * page's `changes` AFTER. Neither touches `cursor`/`resyncRequired`/
- * `resyncCursor` — see the module docs' "Cursor correctness" section.
+ * page's `changes` AFTER, reading on until the page is full. See the module
+ * docs' "Cursor correctness" section.
  */
 export async function getAuthorizedTenantScopedChangesSince(
   db: DatabaseInterface,
@@ -436,13 +609,9 @@ export async function getAuthorizedTenantScopedChangesSince(
 ): Promise<ChangeFeedPage> {
   const { locals, request, readAccess, tables, ...rest } = options;
   return readAuthorized(
-    { locals, request, ...(readAccess ? { readAccess } : {}) },
+    { locals, request, db, ...(readAccess ? { readAccess } : {}) },
     tables,
-    (effectiveTables, denyAllTables) =>
-      getTenantScopedChangesSince(db, {
-        ...rest,
-        tables: effectiveTables,
-        denyAllTables,
-      }),
+    rest,
+    (scoped) => getTenantScopedChangesSince(db, scoped),
   );
 }

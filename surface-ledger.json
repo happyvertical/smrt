@@ -1926,6 +1926,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./metadata",
+    "issue": 6690,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-core#./app-models",
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./http",
     "issue": 5674,
     "nearest": [
@@ -8040,6 +8051,16 @@
     "kind": "model",
     "name": "@happyvertical/smrt-messages:EmailFolder",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-messages:MailDeletion",
+    "issue": 6675,
+    "nearest": [
+      "@happyvertical/smrt-messages:Message",
+      "@happyvertical/smrt-messages:Account"
+    ],
+    "reason": "Names the account of a mail row that no longer exists, so its change feed entries keep following the account rules. The feed table itself is shared by every package and holds no owner; a soft-delete marker on the mail tables would keep the content. Closed (no generated surface), sensitive, and pruned with the feed."
   },
   {
     "kind": "model",

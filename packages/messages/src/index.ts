@@ -111,6 +111,7 @@ import { ensureBuiltinMessagingProvidersRegistered } from './providers.js';
 export { AccountCollection } from './collections/AccountCollection';
 export { AttachmentCollection } from './collections/AttachmentCollection';
 export { CorrespondentCollection } from './collections/CorrespondentCollection.js';
+export { MailDeletionCollection } from './collections/MailDeletionCollection.js';
 // Base collections
 export { MessageCollection } from './collections/MessageCollection';
 export { MessagingEndpointCollection } from './collections/MessagingEndpointCollection.js';
@@ -124,6 +125,10 @@ export {
   Correspondent,
   type CorrespondentOptions,
 } from './models/Correspondent.js';
+export {
+  MailDeletion,
+  type MailDeletionOptions,
+} from './models/MailDeletion.js';
 // Base models
 export { Message } from './models/Message';
 export { MessagingEndpoint } from './models/MessagingEndpoint.js';

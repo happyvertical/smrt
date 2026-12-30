@@ -695,6 +695,62 @@ describe('createSmrtWebEventSubscriber — polling fallback', () => {
     }
   });
 
+  it('polls on over empty pages with an advanced cursor and repeats a failed read', async () => {
+    vi.useFakeTimers();
+    try {
+      const change = {
+        seq: 10_001,
+        table: 'products',
+        rowId: 'r1',
+        operation: 'update',
+        tenantId: null,
+        timestamp: 't',
+      };
+      const answers: Array<[number, unknown]> = [
+        [200, { changes: [], cursor: 5_000 }],
+        [500, { error: 'Internal server error' }],
+        [200, { changes: [], cursor: 10_000 }],
+        [200, { changes: [change], cursor: 10_001 }],
+      ];
+      const asked: Array<string | null> = [];
+      const fetchFn = vi.fn(async (input: RequestInfo | URL) => {
+        asked.push(searchParamsOf(String(input)).get('since'));
+        const [status, body] = answers.shift() ?? [
+          200,
+          { changes: [], cursor: 10_001 },
+        ];
+        return new Response(JSON.stringify(body), { status });
+      });
+      const scripted = makeScriptedFetchers([{ id: 'p1', name: 'Widget' }]);
+      const subscriber = trackSub(
+        createSmrtWebEventSubscriber({
+          eventsUrl: '/api/v1/_events',
+          changesUrl: '/api/v1/_changes',
+          eventSourceFactory: () => undefined,
+          fetchFn: fetchFn as unknown as typeof fetch,
+          pollIntervalMs: 1000,
+        }),
+      );
+      const collection = track(
+        createSmrtCollection(productDefinition('products'), {
+          fetchers: scripted.fetchers,
+          staleTimeMs: 60_000,
+          capabilities: [
+            liveInvalidation({ subscriber, tableName: 'products' }),
+          ],
+        }),
+      );
+      const sub = collection.subscribeChanges(() => {});
+      await collection.preload();
+      for (let i = 0; i < 5; i++) await vi.advanceTimersByTimeAsync(1000);
+      expect(asked).toEqual(['0', '5000', '5000', '10000', '10001']);
+      await waitFor(() => scripted.calls.list === 2);
+      sub.unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('skips polling with no registered tables and sends the current table filter when registered', async () => {
     vi.useFakeTimers();
     try {

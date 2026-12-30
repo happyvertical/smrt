@@ -15,6 +15,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   assertHydratedMailAccess,
   assertMailDraftWrite,
@@ -27,10 +28,15 @@ import {
   readStoredAttachmentFile,
   scopeAttachmentPath,
 } from '../attachment-storage.js';
+import { ensureMailChangeFeedCheckRegistered } from '../change-feed-visibility.js';
+import { recordMailDeletion } from '../mail-deletions.js';
 import type { AttachmentOptions } from '../types';
+
+ensureMailChangeFeedCheckRegistered();
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
+  changeFeedCheck: 'smrt-messages:account-access',
   api: { include: ['list', 'get', 'create', 'delete'] },
   mcp: { include: ['list', 'get'] },
   cli: { skipApiCheck: true },
@@ -122,6 +128,14 @@ export class Attachment extends SmrtObject {
   ): Promise<void> {
     await this.assertDraftParentWrite('delete');
     return super.delete(options);
+  }
+
+  /** @internal */
+  protected override async beforeRowDelete(
+    db: DatabaseInterface,
+  ): Promise<void> {
+    await super.beforeRowDelete(db);
+    await recordMailDeletion(this, 'attachment', db);
   }
 
   /**

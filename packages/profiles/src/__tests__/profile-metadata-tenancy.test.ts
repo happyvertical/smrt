@@ -14,6 +14,7 @@
  */
 
 import { getTestDatabase } from '@happyvertical/smrt-core';
+import { readMetadata } from '@happyvertical/smrt-core/metadata';
 import {
   disableTenancy,
   enableTenancy,
@@ -147,6 +148,62 @@ describe('profile metadata tenancy', () => {
       withSystemContext(() => globalProfile.addMetadata('phone', '555-0105')),
     ).rejects.toThrow("Metafield 'phone' not found");
     expect(await rowTenants('profile_metadata')).toEqual([]);
+  });
+
+  it('reads an existing text value as false without changing the stored profile', async () => {
+    const { profile } = await seed(TENANT_A);
+    const metadata = await ProfileMetadataCollection.create({ db });
+    await withTenant({ tenantId: TENANT_A }, async () => {
+      const definitions = await ProfileMetafieldCollection.create({ db });
+      const field = await definitions.create({
+        name: 'Available',
+        slug: 'available',
+        validation: { type: 'boolean' },
+      });
+      await field.save();
+      await profile.addMetadata('available', false);
+      const subject = {
+        tenantId: TENANT_A,
+        type: '@happyvertical/smrt-profiles:Profile',
+        id: profile.id as string,
+      };
+      const stored = await metadata.getByProfile(subject.id);
+      expect(stored).toHaveLength(1);
+      const [record] = stored;
+      expect(record.metafieldId).toBe(field.id);
+      const values = readMetadata(
+        {
+          subject,
+          field: {
+            id: 'available',
+            type: 'boolean',
+            subjectType: subject.type,
+          },
+          asOf: '2026-01-01T00:00:00Z',
+        },
+        [
+          {
+            subject: {
+              ...subject,
+              tenantId: record.tenantId as string,
+              id: record.profileId as string,
+            },
+            field: field.slug as string,
+            value: record.value,
+            encoding: 'text',
+          },
+        ],
+      );
+      expect(values).toEqual([{ value: false, evidence: [] }]);
+      expect(
+        (await metadata.getByProfile(subject.id)).map((r) => r.value),
+      ).toEqual(['false']);
+    });
+    expect(
+      await withTenant({ tenantId: TENANT_B }, () =>
+        metadata.getByProfile(profile.id as string),
+      ),
+    ).toEqual([]);
   });
 
   it('a cross-tenant read does not see the metadata', async () => {

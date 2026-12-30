@@ -30,10 +30,19 @@ export interface ResourceGrantDecision {
     | 'resource_grant_missing'
     | 'resource_grant_allowed';
   grant?: ResourceGrant;
+  /** Set when the tenant permission could not be resolved, so was denied. */
+  error?: unknown;
 }
 export interface ResourceOperationPermissionOptions
   extends OperationPermissionOptions {
   resource: ResourceIdentity;
+  verifyResource: ResourceIdentityVerifier;
+}
+/** Input to {@link checkResourceOperationPermissions}. */
+export interface ResourceOperationPermissionsOptions
+  extends OperationPermissionOptions {
+  /** All of one tenant and one resource type. */
+  resources: readonly ResourceIdentity[];
   verifyResource: ResourceIdentityVerifier;
 }
 export interface CreateResourceGrantOptions extends SmrtClassOptions {
@@ -64,42 +73,88 @@ export interface RevokeResourceGrantOptions {
 export async function checkResourceOperationPermission(
   options: ResourceOperationPermissionOptions,
 ): Promise<ResourceGrantDecision> {
-  if (!(await options.verifyResource(options.resource)))
-    return { allowed: false, reason: 'resource_not_verified' };
+  const { resource, ...rest } = options;
+  const [decision] = await checkResourceOperationPermissions({
+    ...rest,
+    resources: [resource],
+  });
+  return decision;
+}
+
+/**
+ * {@link checkResourceOperationPermission} for several resources of one tenant
+ * and type: one decision each, in order. The tenant permission is resolved
+ * once and the grants are read together, so the number of queries does not
+ * follow the number of resources.
+ */
+export async function checkResourceOperationPermissions(
+  options: ResourceOperationPermissionsOptions,
+): Promise<ResourceGrantDecision[]> {
+  const { resources, verifyResource, ...operation } = options;
+  if (resources.length === 0) return [];
+  const [{ tenantId, resourceType }] = resources;
+  if (
+    resources.some(
+      (resource) =>
+        resource.tenantId !== tenantId ||
+        resource.resourceType !== resourceType,
+    )
+  )
+    throw new Error('Resources must share one tenant and one type.');
+  const verified: boolean[] = [];
+  for (const resource of resources)
+    verified.push(Boolean(await verifyResource(resource)));
+  const decide = (
+    reason: ResourceGrantDecision['reason'],
+  ): ResourceGrantDecision[] =>
+    verified.map((ok) => ({
+      allowed: false,
+      reason: ok ? reason : 'resource_not_verified',
+    }));
+  if (!verified.includes(true)) return decide('resource_not_verified');
   const tenant = await assertOperationPermission({
-    ...options,
-    tenantId: options.resource.tenantId,
+    ...operation,
+    tenantId,
     onDeny: 'return',
   });
-  if (!tenant.allowed)
-    return { allowed: false, reason: 'tenant_permission_denied' };
-  if (!tenant.permission)
-    return { allowed: false, reason: 'tenant_permission_denied' };
+  if (!tenant.allowed || !tenant.permission)
+    return decide('tenant_permission_denied').map((decision) =>
+      tenant.reason === 'resolution_error'
+        ? { ...decision, error: tenant.error }
+        : decision,
+    );
   const userId = options.userId ?? getCurrentSessionPermissionContext()?.userId;
-  if (!userId) return { allowed: false, reason: 'resource_grant_missing' };
+  if (!userId) return decide('resource_grant_missing');
   // DENY wins only if every exact-tuple row is read: a list bound carried in
   // by the caller's options would drop a DENY past the bound while keeping a
   // GRANT, widening the decision (#3048).
   const collection = await ResourceGrantCollection.create(
-    withoutListBounds(options),
+    withoutListBounds(operation),
   );
-  const grants = await collection.findExact(
-    options.resource.tenantId,
-    userId,
-    options.resource.resourceType,
-    options.resource.resourceId,
-    tenant.permission,
+  const active = await withActiveAncestors(
+    collection,
+    await collection.findForResources(
+      tenantId,
+      userId,
+      resourceType,
+      resources
+        .filter((_, index) => verified[index])
+        .map(({ resourceId }) => resourceId),
+      tenant.permission,
+    ),
   );
-  const active: ResourceGrant[] = [];
-  for (const grant of grants)
-    if (await hasActiveAncestors(collection, grant)) active.push(grant);
-  const deny = active.find((grant) => grant.effect === 'deny');
-  if (deny)
-    return { allowed: false, reason: 'resource_grant_denied', grant: deny };
-  const grant = active.find((candidate) => candidate.effect === 'grant');
-  return grant
-    ? { allowed: true, reason: 'resource_grant_allowed', grant }
-    : { allowed: false, reason: 'resource_grant_missing' };
+  return resources.map(({ resourceId }, index) => {
+    if (!verified[index])
+      return { allowed: false, reason: 'resource_not_verified' };
+    const grants = active.filter((grant) => grant.resourceId === resourceId);
+    const deny = grants.find((grant) => grant.effect === 'deny');
+    if (deny)
+      return { allowed: false, reason: 'resource_grant_denied', grant: deny };
+    const grant = grants.find((candidate) => candidate.effect === 'grant');
+    return grant
+      ? { allowed: true, reason: 'resource_grant_allowed', grant }
+      : { allowed: false, reason: 'resource_grant_missing' };
+  });
 }
 
 /** Administration surface; generated ResourceGrant writes remain unavailable. */
@@ -202,32 +257,46 @@ export class ResourceGrantService {
   }
 }
 
-/** A child is never usable after any ancestor is revoked or malformed. */
-async function hasActiveAncestors(
+/**
+ * The grants whose every ancestor is active: a child is never usable after any
+ * ancestor is revoked or malformed. Each step reads one level of all chains.
+ */
+async function withActiveAncestors(
   collection: ResourceGrantCollection,
-  grant: ResourceGrant,
-): Promise<boolean> {
-  let cursor: ResourceGrant | null = grant;
-  const visited = new Set<string>();
-  let depth = 0;
-  while (cursor) {
-    if (
-      !cursor.isActive() ||
-      !cursor.id ||
-      visited.has(cursor.id) ||
-      depth++ > MAX_RESOURCE_GRANT_DELEGATION_DEPTH
-    )
-      return false;
-    visited.add(cursor.id);
-    if (!cursor.parentGrantId) {
-      cursor = null;
-      continue;
-    }
+  grants: ResourceGrant[],
+): Promise<ResourceGrant[]> {
+  const active = new Set<ResourceGrant>();
+  let chains = grants.map((grant) => ({
+    grant,
+    cursor: grant,
+    visited: new Set<string>(),
+  }));
+  for (
+    let depth = 0;
+    chains.length && depth <= MAX_RESOURCE_GRANT_DELEGATION_DEPTH;
+    depth++
+  ) {
+    const open = chains.filter(({ grant, cursor, visited }) => {
+      if (!cursor.isActive() || !cursor.id || visited.has(cursor.id))
+        return false;
+      visited.add(cursor.id);
+      if (!cursor.parentGrantId) active.add(grant);
+      return Boolean(cursor.parentGrantId);
+    });
+    const parents = new Map(
+      (
+        await collection.findByIds(
+          open.map(({ cursor }) => cursor.parentGrantId as string),
+        )
+      ).map((parent) => [parent.id, parent]),
+    );
     // A non-root record with an unresolved parent is malformed. Do not turn
     // that lookup failure into a root grant, even if stale data bypassed the
     // database foreign-key constraint.
-    cursor = await collection.get({ id: cursor.parentGrantId });
-    if (!cursor) return false;
+    chains = open.flatMap((chain) => {
+      const cursor = parents.get(chain.cursor.parentGrantId as string);
+      return cursor ? [{ ...chain, cursor }] : [];
+    });
   }
-  return true;
+  return grants.filter((grant) => active.has(grant));
 }

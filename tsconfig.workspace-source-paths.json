@@ -499,6 +499,9 @@
       "@happyvertical/smrt-core/mcp-serializer": [
         "./packages/core/src/mcp-serializer.ts"
       ],
+      "@happyvertical/smrt-core/metadata": [
+        "./packages/core/src/metadata.ts"
+      ],
       "@happyvertical/smrt-core/migrations": [
         "./packages/core/src/migrations.ts"
       ],
