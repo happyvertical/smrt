@@ -4853,7 +4853,31 @@ export class ObjectRegistry {
   ): RegisteredClass['tenantScopedConfig'] | undefined {
     ObjectRegistry.assertTenantScopedRegistrationValid(className);
     const registered = ObjectRegistry.findClass(className);
-    return registered?.tenantScopedConfig;
+    if (!registered) return undefined;
+    const key = registered.qualifiedName || registered.name || className;
+
+    if (ObjectRegistry.getTableStrategy(key) === 'sti') {
+      const chain = ObjectRegistry.getInheritanceChain(key);
+      for (let i = chain.length - 2; i >= 0; i--) {
+        const ancestorName = chain[i];
+        ObjectRegistry.assertTenantScopedRegistrationValid(ancestorName);
+        const ancestor = ObjectRegistry.findClass(ancestorName);
+        if (ancestor?.tenantScopedConfig) {
+          if (registered.config?.tenantScoped === false) {
+            throw new ConfigurationError(
+              `STI subclass '${key}' cannot set tenantScoped: false when shared-table ancestor '${ancestor.qualifiedName || ancestor.name}' is tenant-scoped.`,
+              'CONFIG_STI_MIXED_TENANCY',
+            );
+          }
+          if (!registered.tenantScopedConfig) {
+            return { ...ancestor.tenantScopedConfig };
+          }
+          break;
+        }
+      }
+    }
+
+    return registered.tenantScopedConfig;
   }
 
   /**

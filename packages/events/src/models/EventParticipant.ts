@@ -21,7 +21,6 @@ import type { EventParticipantOptions } from '../types';
   conflictColumns: ['event_id', 'profile_id', 'role'],
   api: { include: ['list', 'get', 'create', 'update', 'delete'] },
   mcp: { include: ['list', 'get', 'create', 'update'] },
-  cli: { skipApiCheck: true },
 })
 export class EventParticipant extends SmrtObject {
   @tenantId({ nullable: true })
@@ -124,22 +123,15 @@ export class EventParticipant extends SmrtObject {
   /**
    * Get the profile for this participant
    *
-   * @returns Profile instance or null
+   * @returns Profile instance or null when unset or missing
    */
   async getProfile() {
     if (!this.profileId) return null;
 
-    try {
-      const { ProfileCollection } = await import(
-        '@happyvertical/smrt-profiles'
-      );
-      const collection = await ProfileCollection.create(this.options);
+    const { ProfileCollection } = await import('@happyvertical/smrt-profiles');
+    const collection = await ProfileCollection.create(this.options);
 
-      return await collection.get({ id: this.profileId });
-    } catch {
-      // @happyvertical/smrt-profiles not available
-      return null;
-    }
+    return await collection.get({ id: this.profileId });
   }
 
   /**

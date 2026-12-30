@@ -1400,14 +1400,9 @@ export class Invoice extends SmrtObject {
   async getArJournal(): Promise<Journal | null> {
     if (!this.arJournalId) return null;
 
-    try {
-      const { JournalCollection } = await import('@happyvertical/smrt-ledgers');
-      const collection = await JournalCollection.create(this.options);
-      return await collection.get({ id: this.arJournalId });
-    } catch {
-      // smrt-ledgers not available
-      return null;
-    }
+    const { JournalCollection } = await import('@happyvertical/smrt-ledgers');
+    const collection = await JournalCollection.create(this.options);
+    return await collection.get({ id: this.arJournalId });
   }
 
   // ============================================================================

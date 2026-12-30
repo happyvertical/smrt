@@ -192,12 +192,22 @@ function explicitColumn(field: RegistryFieldShape): string | undefined {
 }
 
 function strictFormat(field: RegistryFieldShape): string | undefined {
-  // Manifests carry `@field({ ui: { format } })` as `_meta.ui.format`.
-  const ui = field._meta?.ui as { format?: unknown } | undefined;
+  // Manifests carry `@field({ ui: { format } })` as `_meta.ui.format`, and
+  // ratified minor-unit money fields carry `@field({ ui: { widget: 'currency' } })`
+  // on `integer` (#6627).
+  const ui = field._meta?.ui as
+    | { format?: unknown; widget?: unknown }
+    | undefined;
   const candidates = [field.format, field._meta?.format, ui?.format];
-  return candidates.find(
+  const explicit = candidates.find(
     (value): value is string => typeof value === 'string' && value.length > 0,
   );
+  if (explicit) return explicit;
+  const fieldType = field.type ?? field._meta?.type;
+  if (fieldType === 'integer' && ui?.widget === 'currency') {
+    return 'money';
+  }
+  return undefined;
 }
 
 /**

@@ -33,9 +33,12 @@ export const FIELD_UI_WIDGET_TYPES: Readonly<
   email: ['text'],
   url: ['text'],
   phone: ['text'],
-  // A currency CODE (ISO 4217, e.g. `currency: string = 'USD'`) picker, not an
-  // amount: amounts are integer minor units and need no widget hint.
-  currency: ['text'],
+  // Canonical presentation hint (#6627):
+  // - on `text`: ISO 4217 currency code picker (e.g. `currency: string = 'USD'`)
+  // - on `integer`: monetary amount in integer minor units (replaces deprecated
+  //   `ui: { format: 'money' }`; `decimal` remains rejected because money is
+  //   never floating-point/decimal).
+  currency: ['text', 'integer'],
 };
 
 export function isFieldUIWidget(value: unknown): value is FieldUIWidget {
@@ -45,7 +48,13 @@ export function isFieldUIWidget(value: unknown): value is FieldUIWidget {
   );
 }
 
-/** Presentation formats a field may declare via `@field({ ui: { format } })`. */
+/**
+ * Presentation formats a field may declare via `@field({ ui: { format } })`.
+ *
+ * @deprecated For monetary minor-unit integer fields, prefer
+ *   `ui: { widget: 'currency' }` (#6627). `format: 'money'` remains supported
+ *   as a backwards-compatible alias during the transition cycle.
+ */
 export const FIELD_UI_FORMATS = [
   'money',
   'date',
@@ -73,6 +82,21 @@ export function isFieldUIFormat(value: unknown): value is FieldUIFormat {
     typeof value === 'string' &&
     (FIELD_UI_FORMATS as readonly string[]).includes(value)
   );
+}
+
+/**
+ * True when an `integer` field's UI metadata declares minor-unit money
+ * presentation via either ratified `ui: { widget: 'currency' }` (#6627) or the
+ * deprecated `ui: { format: 'money' }` compatibility alias.
+ */
+export function isMoneyFieldUI(
+  fieldType: string | undefined,
+  ui: { widget?: unknown; format?: unknown } | undefined,
+): boolean {
+  if (fieldType !== 'integer' || !ui || typeof ui !== 'object') {
+    return false;
+  }
+  return ui.widget === 'currency' || ui.format === 'money';
 }
 
 /** Relationship roles a `foreignKey` / `crossPackageRef` may declare. */

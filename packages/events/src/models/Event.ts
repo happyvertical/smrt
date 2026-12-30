@@ -28,7 +28,6 @@ const eventMetadataJson = guardedJsonRecord({ fieldName: 'metadata' });
   tableStrategy: 'sti',
   api: { include: ['list', 'get', 'create', 'update', 'delete'] },
   mcp: { include: ['list', 'get', 'create', 'update'] },
-  cli: { skipApiCheck: true },
 })
 export class Event extends SmrtHierarchical {
   @tenantId({ nullable: true })
@@ -186,20 +185,15 @@ export class Event extends SmrtHierarchical {
   /**
    * Get the place for this event
    *
-   * @returns Place instance or null
+   * @returns Place instance or null when unset or missing
    */
   async getPlace() {
     if (!this.placeId) return null;
 
-    try {
-      const { PlaceCollection } = await import('@happyvertical/smrt-places');
-      const collection = await PlaceCollection.create(this.options);
+    const { PlaceCollection } = await import('@happyvertical/smrt-places');
+    const collection = await PlaceCollection.create(this.options);
 
-      return await collection.get({ id: this.placeId });
-    } catch {
-      // @happyvertical/smrt-places not available
-      return null;
-    }
+    return await collection.get({ id: this.placeId });
   }
 
   // Hierarchy traversal (getParent / getChildren / getAncestors /

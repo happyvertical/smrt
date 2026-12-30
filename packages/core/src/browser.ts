@@ -384,10 +384,13 @@ export {
   type ToolFieldMeta,
   type ToolJsonSchema,
 } from './generators/tool-schema';
-// Shared 4xx normalization for generated REST and SvelteKit transports.
+// Shared 4xx and cross-transport error normalization for REST, MCP, CLI, and SvelteKit.
 export {
   normalizeTypedHttpError,
+  type TransportErrorEnvelope,
+  type TransportErrorFallback,
   type TypedHttpFailure,
+  toTransportErrorEnvelope,
 } from './generators/typed-http-error';
 export {
   createGuestRequestPrincipal,

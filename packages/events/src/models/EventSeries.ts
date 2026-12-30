@@ -192,23 +192,15 @@ export class EventSeries extends SmrtObject {
   /**
    * Get the organizer profile for this series
    *
-   * @returns Profile instance or null
+   * @returns Profile instance or null when unset or missing
    */
   async getOrganizer() {
     if (!this.organizerId) return null;
 
-    // Import Profile from @happyvertical/smrt-profiles
-    try {
-      const { ProfileCollection } = await import(
-        '@happyvertical/smrt-profiles'
-      );
-      const collection = await ProfileCollection.create(this.options);
+    const { ProfileCollection } = await import('@happyvertical/smrt-profiles');
+    const collection = await ProfileCollection.create(this.options);
 
-      return await collection.get({ id: this.organizerId });
-    } catch {
-      // @happyvertical/smrt-profiles not available
-      return null;
-    }
+    return await collection.get({ id: this.organizerId });
   }
 
   /**

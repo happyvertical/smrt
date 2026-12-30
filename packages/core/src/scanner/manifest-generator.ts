@@ -2768,6 +2768,46 @@ export class ManifestGenerator {
             'CONFIG_STI_MIXED_SENSITIVITY',
           );
         }
+
+        // Deterministic STI `@TenantScoped` inheritance (#6627): shared-table
+        // descendants automatically inherit their nearest tenant-scoped STI
+        // ancestor's configuration unless they declare their own compatible
+        // `@TenantScoped(...)`, and may never opt out (`tenantScoped: false`).
+        let inheritedTenantScoped:
+          | SmartObjectDefinition['decoratorConfig']['tenantScoped']
+          | undefined;
+        for (let i = ancestorDefs.length - 1; i >= 0; i--) {
+          const ancestorTenant = ancestorDefs[i]?.decoratorConfig?.tenantScoped;
+          if (ancestorTenant !== undefined && ancestorTenant !== false) {
+            inheritedTenantScoped = ancestorTenant;
+            break;
+          }
+        }
+        if (
+          inheritedTenantScoped === undefined &&
+          stiBase.decoratorConfig?.tenantScoped !== undefined &&
+          stiBase.decoratorConfig?.tenantScoped !== false
+        ) {
+          inheritedTenantScoped = stiBase.decoratorConfig.tenantScoped;
+        }
+        if (inheritedTenantScoped !== undefined) {
+          if (obj.decoratorConfig?.tenantScoped === false) {
+            throw new ConfigurationError(
+              `STI hierarchy ${stiBase.className} has mixed tenancy; STI subclass ${obj.className} cannot set tenantScoped: false when a shared-table ancestor is tenant-scoped.`,
+              'CONFIG_STI_MIXED_TENANCY',
+            );
+          }
+          if (obj.decoratorConfig?.tenantScoped === undefined) {
+            obj.decoratorConfig = obj.decoratorConfig || {};
+            obj.decoratorConfig.tenantScoped = structuredClone(
+              inheritedTenantScoped,
+            );
+            logger.debug(
+              `[manifest-generator] ${obj.className} inherits tenantScoped from STI ancestor in ${stiBase.className} hierarchy`,
+            );
+          }
+        }
+
         // Inherit tableName from STI base
         obj.decoratorConfig = obj.decoratorConfig || {};
         obj.decoratorConfig.tableName = baseTableName;
