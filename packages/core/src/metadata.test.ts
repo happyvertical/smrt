@@ -204,26 +204,67 @@ describe('metadata from authorized owner observations', () => {
       );
     }
   });
-  it('orders by instant when a timezone offset crosses a UTC year boundary', () => {
-    const boundary = '9999-12-31T23:00:00Z';
-    const later = '9999-12-31T23:00:00-02:00';
+  it('requires an exact scope even for explicitly shared records', () => {
+    const shared = { ...subject, tenantId: null };
+    const read = { ...request, subject: shared };
+    const globalRow = { ...row, subject: shared };
+    expect(readMetadata(read, [globalRow])).toEqual([
+      { value: 10001, evidence: ['e1'] },
+    ]);
+    expect(() => readMetadata(request, [globalRow])).toThrow(/subject/i);
+    expect(() => readMetadata(read, [row])).toThrow(/subject/i);
+    expect(() =>
+      readMetadata(
+        {
+          ...read,
+          subject: {
+            ...shared,
+            tenantId: undefined,
+          } as unknown as MetadataObservation['subject'],
+        },
+        [],
+      ),
+    ).toThrow(/identifier/i);
+  });
+  it('keeps normalized dates within the range the reader can consume', () => {
     const when = {
       id: 'opened',
       type: 'datetime',
       subjectType: subject.type,
     } as const;
-    const result = readMetadata(
-      {
-        subject,
-        field: when,
-        asOf: boundary,
-        condition: { ...greater, field: when.id, value: boundary },
-      },
-      [{ subject, field: when.id, value: later, from: boundary, until: later }],
-    );
-    expect(result).toEqual([
-      { value: '+010000-01-01T01:00:00.000Z', evidence: [] },
+    const read = { subject, field: when, asOf };
+    const observation = {
+      subject,
+      field: when.id,
+      value: '9999-12-31T23:00:00Z',
+    };
+    const [latest] = readMetadata(read, [observation]);
+    const condition = {
+      ...greater,
+      field: when.id,
+      operator: 'eq',
+      value: latest.value,
+    } as const;
+    expect(readMetadata({ ...read, condition }, [observation])).toEqual([
+      latest,
     ]);
+    for (const value of [
+      '9999-12-31T23:00:00-02:00',
+      '0000-01-01T00:00:00+01:00',
+    ]) {
+      expect(() => readMetadata(read, [{ ...observation, value }])).toThrow(
+        /year/i,
+      );
+      expect(() =>
+        readMetadata({ ...read, condition: { ...condition, value } }, []),
+      ).toThrow(/year/i);
+      expect(() => readMetadata({ ...read, asOf: value }, [])).toThrow(/year/i);
+      for (const bound of ['from', 'until']) {
+        expect(() =>
+          readMetadata(read, [{ ...observation, [bound]: value }]),
+        ).toThrow(/year/i);
+      }
+    }
   });
   it('validates the predicate even on empty input', () => {
     for (const patch of [

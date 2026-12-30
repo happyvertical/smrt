@@ -14,6 +14,7 @@ import { GlobalInterceptors } from '@happyvertical/smrt-core';
 import { readMetadata } from '@happyvertical/smrt-core/metadata';
 import {
   createTenantInterceptor,
+  withSystemContext,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import {
@@ -78,6 +79,49 @@ describePostgres('picture links on PostgreSQL', () => {
     );
   }
 
+  it('preserves the scope of an authorized shared place', async () => {
+    const id = await withSystemContext(async () => {
+      const place = await places.create({
+        name: 'Shared town',
+        tenantId: null,
+      });
+      place.setMetadata({ population: 0 });
+      await place.save();
+      return place.id;
+    });
+    if (!id) throw new Error('Missing shared place ID');
+    const [place] = await withTenant({ tenantId: randomUUID() }, () =>
+      places.findGlobal(),
+    );
+    expect(place.tenantId).toBeNull();
+    const subject = {
+      tenantId: null,
+      type: '@happyvertical/smrt-places:Place',
+      id,
+    };
+    const field = {
+      id: 'population',
+      type: 'number',
+      subjectType: subject.type,
+    } as const;
+    if (!place.id) throw new Error('Missing persisted ID');
+    const values = readMetadata(
+      { subject, field, asOf: '2026-01-01T00:00:00Z' },
+      [
+        {
+          subject: {
+            type: subject.type,
+            tenantId: place.tenantId,
+            id: place.id,
+          },
+          field: field.id,
+          value: place.getMetadata().population,
+        },
+      ],
+    );
+    expect(values).toEqual([{ value: 0, evidence: [] }]);
+  });
+
   it('reads typed place metadata from PostgreSQL under the owning tenant', async () => {
     const tenantId = randomUUID();
     const id = await withTenant({ tenantId }, async () => {
@@ -116,7 +160,7 @@ describePostgres('picture links on PostgreSQL', () => {
             subject: {
               ...subject,
               id: place.id as string,
-              tenantId: place.tenantId as string,
+              tenantId: place.tenantId,
             },
             field: 'population',
             unit: 'people',

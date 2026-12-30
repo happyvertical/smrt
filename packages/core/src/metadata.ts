@@ -14,7 +14,8 @@ import {
 } from './data-query';
 
 export interface MetadataSubject {
-  tenantId: string;
+  /** Explicit null denotes a shared record. It never matches a tenant. */
+  tenantId: string | null;
   /** Qualified model name from the owner. */
   type: string;
   id: string;
@@ -87,6 +88,14 @@ function descriptorFor(field: MetadataDefinition): DataQueryFieldDescriptor {
   };
 }
 
+// UTC conversion can move an RFC 3339 instant into a signed, expanded
+// year. Keep canonical output valid as input to the same DataQuery parser.
+function requireFourDigitYear(instant: string): string {
+  if (instant.startsWith('+') || instant.startsWith('-'))
+    throw new RangeError('Metadata requires a four-digit UTC year');
+  return instant;
+}
+
 function decode(
   row: MetadataObservation,
   descriptor: DataQueryFieldDescriptor,
@@ -124,7 +133,9 @@ function decode(
       'Expected a non-null scalar with safe integer precision',
     );
   }
-  return scalar;
+  return descriptor.type === 'datetime' && typeof scalar === 'string'
+    ? requireFourDigitYear(scalar)
+    : scalar;
 }
 
 function predicate(
@@ -144,24 +155,22 @@ function predicate(
     throw new RangeError('Unsafe metadata comparison integer');
   }
   if (test.operator === 'isNotNull') return () => true;
+  if (field.type === 'datetime' && typeof right === 'string')
+    requireFourDigitYear(right);
   if (test.operator === 'eq') return (left: Value) => left === right;
   if (typeof right !== 'number' && typeof right !== 'string')
     throw new TypeError('Expected an ordered metadata value');
-  const threshold = typeof right === 'string' ? Date.parse(right) : right;
-  return (value: Value) => {
-    if (typeof value === 'boolean') return false;
-    // Only numbers and normalized datetimes permit ordering. UTC offsets
-    // can move an instant into an expanded year that sorts before year 9999.
-    const left = typeof value === 'string' ? Date.parse(value) : value;
+  return (left: Value) => {
+    if (typeof left === 'boolean') return false;
     switch (test.operator) {
       case 'gt':
-        return left > threshold;
+        return left > right;
       case 'gte':
-        return left >= threshold;
+        return left >= right;
       case 'lt':
-        return left < threshold;
+        return left < right;
       case 'lte':
-        return left <= threshold;
+        return left <= right;
       default:
         throw new TypeError('Unsupported metadata predicate');
     }
@@ -178,12 +187,14 @@ export function readMetadata(
   rows: readonly MetadataObservation[],
 ): MetadataValue[] {
   const descriptor = descriptorFor(field);
-  requireKey(subject.tenantId);
+  if (subject.tenantId !== null) requireKey(subject.tenantId);
   requireKey(subject.id);
   if (field.subjectType !== subject.type)
     throw new TypeError('Wrong metadata subject type');
   const matches = predicate(condition, descriptor);
-  const instant = Date.parse(normalizedInstant(asOf, 'Metadata asOf'));
+  const instant = requireFourDigitYear(
+    normalizedInstant(asOf, 'Metadata asOf'),
+  );
   const values = new Map<Value, Set<string>>();
   for (const row of rows) {
     if (
@@ -197,14 +208,15 @@ export function readMetadata(
     if (field.unit !== row.unit) throw new TypeError('Metadata unit mismatch');
     const from =
       row.from === undefined
-        ? -Infinity
-        : Date.parse(normalizedInstant(row.from, 'Metadata from'));
+        ? undefined
+        : requireFourDigitYear(normalizedInstant(row.from, 'Metadata from'));
     const until =
       row.until === undefined
-        ? Infinity
-        : Date.parse(normalizedInstant(row.until, 'Metadata until'));
-    if (from >= until) throw new TypeError('Invalid metadata interval');
-    if (instant < from || instant >= until) continue;
+        ? undefined
+        : requireFourDigitYear(normalizedInstant(row.until, 'Metadata until'));
+    if (from && until && from >= until)
+      throw new TypeError('Invalid metadata interval');
+    if ((from && instant < from) || (until && instant >= until)) continue;
     const value = decode(row, descriptor);
     const evidence = values.get(value) ?? new Set<string>();
     if (row.evidence !== undefined) {

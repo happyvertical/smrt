@@ -23,7 +23,10 @@ and adds no tables, routes, global registry or migration.
 | Accepted facts and provenance | [Facts](../facts/README.md) |
 
 Keep using those write paths. A host adapter supplies the field definition
-and expected identity from trusted configuration and the active tenant.
+and expected identity from trusted configuration and the caller's authorized
+scope. For an explicitly shared record such as a global Place, use
+`tenantId: null` for the subject and all its rows. Shared and tenant-specific
+observations cannot be mixed. An omitted tenant ID is invalid.
 Load values and evidence through the owner's access checks. Derive each
 row's identity from its persisted owner. Do not stamp an expected identity
 onto unverified rows. The reader checks that the scopes agree but cannot
@@ -65,7 +68,7 @@ const matches = readMetadata(
   text count as present. Omit the condition to read all effective values.
   `isNotNull` and `eq` work on all types. Numbers and datetimes also support
   `gt`, `gte`, `lt` and `lte`. A condition uses the definition's unit.
-- Times are normalized to UTC milliseconds. An interval includes `from`
+- Times are normalized to UTC milliseconds and must retain a four-digit UTC year. An interval includes `from`
   and excludes `until`. Missing bounds are open. Close the earlier interval
   when supplying a correction. Equal active values combine distinct evidence
   references in input order. Different active values require `multiple: true`
