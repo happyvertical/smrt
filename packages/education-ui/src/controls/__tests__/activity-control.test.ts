@@ -108,6 +108,7 @@ describe('ActivityControl', () => {
     const destination = screen.getByRole('button', {
       name: 'Place in Group A',
     });
+    expect(destination).toHaveTextContent('Place in Group A');
     expect(destination.getAttribute('aria-disabled')).toBe('false');
     destination.focus();
     await user.keyboard('{Enter}');

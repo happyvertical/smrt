@@ -151,13 +151,12 @@ async function move(groupId: string, button: HTMLButtonElement) {
           <Button
             variant="secondary"
             density="touch"
-            aria-label={`Place in ${group.label}`}
             aria-disabled={!activeId || assigned.get(activeId) === group.id || isFull(group, placed.length, activeId)}
             {disabled}
             onclick={(event) => {
               if (activeId && assigned.get(activeId) !== group.id) void move(group.id, event.currentTarget);
             }}
-          >Place here</Button>
+          >Place in {group.label}</Button>
         {/if}
       </div>
     {/each}
