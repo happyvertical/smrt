@@ -693,6 +693,38 @@ test('smoke-support isolates and restores the home directory', async () => {
   assert.ok(!existsSync(home));
 });
 
+test('hosted Mac smoke creates and deletes only its disposable login Keychain', async () => {
+  const { installIsolatedHome } = await import('./smoke-support.mjs');
+  const before = process.env.HOME;
+  for (const failAt of [undefined, 'create-keychain', 'unlock-keychain', 'delete-keychain']) {
+    const calls = [];
+    let home;
+    const exercise = () => {
+      const dispose = installIsolatedHome({
+        macKeychain: true,
+        run(command, args, options) {
+          home = process.env.HOME;
+          assert.notEqual(home, before);
+          assert.equal(command, '/usr/bin/security');
+          assert.equal(options.stdio, 'ignore');
+          assert.equal(args.at(-1), join(home, 'Library', 'Keychains', 'login.keychain-db'));
+          calls.push(args[0]);
+          if (args[0] === failAt) throw new Error('private failure');
+        },
+      });
+      dispose();
+      dispose();
+    };
+    if (failAt) assert.throws(exercise, /^Error: isolated smoke Keychain operation failed$/);
+    else exercise();
+    assert.deepEqual(calls, failAt === 'create-keychain'
+      ? ['create-keychain']
+      : ['create-keychain', 'unlock-keychain', 'delete-keychain']);
+    assert.equal(process.env.HOME, before);
+    assert.ok(!existsSync(home));
+  }
+});
+
 test('the isolated home keeps the Windows data root within the runtime path budget (smrt#6323)', async () => {
   const { win32 } = await import('node:path');
   const { ISOLATED_HOME_PREFIX } = await import('./smoke-support.mjs');

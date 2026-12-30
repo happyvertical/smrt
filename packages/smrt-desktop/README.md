@@ -1758,6 +1758,12 @@ scripts are disabled for this invocation. A missing or failed `build` script
 stops the job before bundling. This option applies to the unsigned build job
 in both pull-request and release runs.
 
+On a GitHub-hosted Mac, `smrt desktop build --smoke` creates a temporary
+login Keychain inside the smoke test’s private home directory. It contains
+only test data. The smoke deletes it before removing the directory, even
+after a failed launch. This exercises native Keychain storage independently
+of the signing job. Local and self-hosted builds skip this setup.
+
 With `release: true` (default branch only) it builds, signs, notarizes and
 publishes. The table shows the default `desktop-release` environment.
 

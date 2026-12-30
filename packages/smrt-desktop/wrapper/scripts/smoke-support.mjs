@@ -7,6 +7,7 @@
 // them from; launch-smoke.test.mjs asserts equal output on a corpus so the
 // copy cannot drift silently. Node built-ins only.
 
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -144,7 +145,7 @@ export const ISOLATED_HOME_PREFIX = 'sh-';
  * and return a function that restores them and removes the directory. The
  * smoke never reads or writes the real user profile.
  */
-export function installIsolatedHome() {
+export function installIsolatedHome({ macKeychain = false, run = execFileSync } = {}) {
   const base = realpathSync.native(tmpdir());
   const home = mkdtempSync(join(base, ISOLATED_HOME_PREFIX));
   const environment = {
@@ -164,17 +165,44 @@ export function installIsolatedHome() {
     Object.keys(environment).map((name) => [name, process.env[name]]),
   );
   Object.assign(process.env, environment);
+  // Only the unsigned GitHub-hosted Mac smoke opts in. This throwaway
+  // login Keychain holds synthetic test data inside the private test home.
+  // Never select or unlock an existing Keychain or change the default.
+  const keychain = join(home, 'Library', 'Keychains', 'login.keychain-db');
+  const security = (args) => {
+    try {
+      run('/usr/bin/security', [...args, keychain], { stdio: 'ignore', timeout: 15000 });
+    } catch {
+      throw new Error('isolated smoke Keychain operation failed');
+    }
+  };
+  let created = false;
   let disposed = false;
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     process.removeListener('exit', dispose);
-    for (const [name, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[name];
-      else process.env[name] = value;
+    try {
+      if (created) security(['delete-keychain']);
+    } finally {
+      for (const [name, value] of Object.entries(original)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+      rmSync(home, REMOVE);
     }
-    rmSync(home, REMOVE);
   };
   process.once('exit', dispose);
+  if (macKeychain) {
+    try {
+      mkdirSync(join(home, 'Library', 'Keychains'), { recursive: true, mode: 0o700 });
+      security(['create-keychain', '-p', '']);
+      created = true;
+      security(['unlock-keychain', '-p', '']);
+    } catch (error) {
+      dispose();
+      throw error;
+    }
+  }
   return dispose;
 }
