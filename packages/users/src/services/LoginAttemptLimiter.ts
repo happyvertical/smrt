@@ -59,8 +59,9 @@
  * @packageDocumentation
  */
 
-import { createHash } from 'node:crypto';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { UsersLoginAttemptCollection } from '../collections/LoginAttemptCollection.js';
 import { UsersLoginAuditEventCollection } from '../collections/LoginAuditEventCollection.js';
 import type { LoginAttemptScope } from '../models/LoginAttempt.js';
@@ -407,11 +408,13 @@ export class LoginAttemptLimiter {
 
   /** Stable, peppered hash for a key. Exposed so hosts can correlate audit rows. */
   hashKey(scope: LoginAttemptScope, raw: string): string {
-    return createHash('sha256')
-      .update(
-        `${this.options.keyPepper ?? ''}\u0000${scope}:${normalizeKey(scope, raw)}`,
-      )
-      .digest('hex');
+    return bytesToHex(
+      sha256(
+        new TextEncoder().encode(
+          `${this.options.keyPepper ?? ''}\u0000${scope}:${normalizeKey(scope, raw)}`,
+        ),
+      ),
+    );
   }
 
   /**

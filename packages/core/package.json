@@ -258,6 +258,11 @@
       "types": "./dist/i18n/catalogs.d.ts",
       "import": "./dist/i18n/catalogs.js",
       "default": "./dist/i18n/catalogs.js"
+    },
+    "./backfills": {
+      "types": "./dist/backfills.d.ts",
+      "import": "./dist/backfills.js",
+      "default": "./dist/backfills.js"
     }
   },
   "browser": {

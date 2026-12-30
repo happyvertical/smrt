@@ -46,14 +46,15 @@
  * @packageDocumentation
  */
 
-import { randomBytes } from 'node:crypto';
 import {
   isEmbeddedDatabase,
   type SmrtClassOptions,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
+import { randomBytes } from '@happyvertical/smrt-users/credential-crypto';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { bytesToHex } from '@noble/hashes/utils.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { UsersPasswordCredentialCollection } from '../collections/PasswordCredentialCollection.js';
 import {
@@ -332,6 +333,8 @@ export interface PasswordRecoveryOptions {
 }
 
 export interface PasswordCredentialServiceOptions extends SmrtClassOptions {
+  /** Trusted local dataset tenant; never accept this option from login input. */
+  localTenantId?: string;
   /** Lifetime of a password session in seconds. Default seven days. */
   sessionTtl?: SessionTtl;
   /**
@@ -360,10 +363,14 @@ export interface PasswordSignInInput {
   password: string;
   /**
    * Tenant to sign into. When set, the person must hold an ACTIVE membership
-   * in it; when null/omitted the session carries no tenant context (and so
-   * no tenant permissions) until `switchSessionTenant`.
+   * in it. A trusted callback runs only after credential verification and
+   * must return a tenant with an ACTIVE direct membership. A null callback
+   * result refuses sign-in. A null/omitted option keeps the existing
+   * tenantless sign-in behavior.
    */
-  tenantId?: string | null | 'unique-active-membership';
+  tenantId?: string | null | PasswordSignInTenantResolver;
+  /** Server-selected transport marker for a session issued to a bearer client. */
+  bearerOnly?: boolean;
   ipAddress?: string;
   userAgent?: string;
   /**
@@ -373,6 +380,10 @@ export interface PasswordSignInInput {
    */
   replaceSessionToken?: string | null;
 }
+
+export type PasswordSignInTenantResolver = (context: {
+  userId: string;
+}) => string | null | Promise<string | null>;
 
 export interface PasswordStepUpInput {
   /** Row id of the signed-in session to step up (`locals.sessionId`). */
@@ -391,7 +402,7 @@ export interface PasswordStepUpResult {
 export interface PasswordSignInResult {
   /** The new session's row id: a reference, not a credential. */
   sessionId: string;
-  /** The cookie value. Never store it or send it to client script. */
+  /** Credential issued once. Browser sign-in sets it only as an httpOnly cookie. */
   sessionToken: string;
   userId: string;
   tenantId: string | null;
@@ -644,7 +655,7 @@ export class PasswordCredentialService {
     // Derived once per service under the current policy, so a missing user
     // or credential costs the same scrypt call as a present one.
     this.dummyHash = await hashSecret(
-      randomBytes(16).toString('hex'),
+      bytesToHex(randomBytes(16)),
       this.policy.pepper,
       this.policy.scrypt,
     );
@@ -689,9 +700,10 @@ export class PasswordCredentialService {
       // source hashes already correlate the attempt.
       metadata: {
         tenantId:
-          requestedTenantId === 'unique-active-membership'
-            ? null
-            : requestedTenantId,
+          typeof requestedTenantId === 'string' &&
+          requestedTenantId !== 'unique-active-membership'
+            ? requestedTenantId
+            : null,
       },
     });
     if (!lease.allowed) throw new LoginRateLimitError(lease);
@@ -727,11 +739,21 @@ export class PasswordCredentialService {
       }
       const userId = user.id;
 
-      const tenantId =
-        requestedTenantId === 'unique-active-membership'
+      const resolveTenant = typeof requestedTenantId === 'function';
+      const uniqueTenant = requestedTenantId === 'unique-active-membership';
+      const tenantId = resolveTenant
+        ? await requestedTenantId({ userId })
+        : uniqueTenant
           ? await this.resolveUniqueActiveMembershipTenant(userId)
           : requestedTenantId;
-      if (!tenantId && requestedTenantId === 'unique-active-membership') {
+      if (
+        this.options.localTenantId !== undefined &&
+        tenantId !== this.options.localTenantId
+      ) {
+        credentialFailed = true;
+        throw new PasswordCredentialError();
+      }
+      if (!tenantId && (resolveTenant || uniqueTenant || input.bearerOnly)) {
         credentialFailed = true;
         throw new PasswordCredentialError();
       }
@@ -759,9 +781,10 @@ export class PasswordCredentialService {
           // A temporary password from an administrative reset authenticates
           // the person only far enough to choose a new one: an empty ceiling
           // (no permissions, no bypass), and `changePassword` ends it.
-          ...(mustChange && {
-            data: { [SESSION_DATA_KEYS.permissionCeiling]: [] },
-          }),
+          data: {
+            ...(mustChange && { [SESSION_DATA_KEYS.permissionCeiling]: [] }),
+            ...(input.bearerOnly && { [SESSION_DATA_KEYS.bearerOnly]: true }),
+          },
         },
       );
       const { sessionId, token: sessionToken } = issued;
@@ -1232,13 +1255,24 @@ export class PasswordCredentialService {
    * callers never need a tenant locator before sign-in, and ambiguity cannot
    * turn a successful password check into an unscoped session.
    */
+  private withMembershipReadScope<T>(callback: () => Promise<T>): Promise<T> {
+    // Local membership models are unscoped, so complete membership checks still
+    // see foreign memberships and deny them; no elevated tenant context is needed.
+    return this.options.localTenantId === undefined
+      ? withSystemContext(callback)
+      : callback();
+  }
+
   private async resolveUniqueActiveMembershipTenant(
     userId: string,
   ): Promise<string | null> {
-    const memberships = await withSystemContext(() =>
+    const memberships = await this.withMembershipReadScope(() =>
       this.memberships.findActiveByUser(userId),
     );
-    return memberships.length === 1 && memberships[0]?.tenantId
+    return memberships.length === 1 &&
+      memberships[0]?.tenantId &&
+      (this.options.localTenantId === undefined ||
+        memberships[0].tenantId === this.options.localTenantId)
       ? memberships[0].tenantId
       : null;
   }
@@ -1327,7 +1361,7 @@ export class PasswordCredentialService {
     const active =
       actor.tenantId && UUID_PATTERN.test(targetUserId)
         ? (
-            await withSystemContext(() =>
+            await this.withMembershipReadScope(() =>
               this.memberships.findByUser(targetUserId),
             )
           ).filter((membership) => membership.isActive())

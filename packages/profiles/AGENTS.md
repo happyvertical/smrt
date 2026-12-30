@@ -12,6 +12,11 @@ Central identity system with multi-auth, relationships, controlled metadata, and
 - **ProfileMetafield**: controlled vocabulary with `validationSchema`. **ProfileMetadata**: per-profile values linked to metafields. `addMetadata()` stamps new rows with the profile's `tenantId` (never rely on auto-population, which super-admin/system context skips, #3235) and resolves the metafield as profile-tenant first, then global, never another tenant's.
 - **AuditLog**: sensitive audit persistence with actor, action, reason, before/after `changes`, indexed `occurredAt`, resourceType/Id, source, and delegated identity, and `actorKind` (`user` default, `guest` with null `profileId` for the core guest marker; both columns are nullable/defaulted, so existing databases take a normal schema migration; the guest entry is a plain INSERT with no upsert/`RETURNING` and no `initialize()`, inside the guest create's savepoint, and guest creates need the audit table protected and migrated (`actor_kind`, nullable `profile_id`; run `smrt doctor --db`) as in [users guest creates](../users/agents/permissions.md#guest-creates-a-contact-form)). No generated read routes. `createAuditWriter`, consumer-authorized `readAuditTrail`, and bounded `pruneAuditTrail` live in `src/audit-trail.ts`; see [audit contract](../../docs/content/audit-trail.md).
 
+The `./identity` entry exposes canonical Person and relationship operations without
+loading external authentication providers. Profile API-key and Nostr methods load
+`./server-auth`; its browser export refuses these server-only operations. Node
+behavior remains unchanged. `./identity-normalization` is a pure helper entry.
+
 ## Auth Methods
 
 | Model | Pattern |

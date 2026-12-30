@@ -13,6 +13,7 @@ import { MembershipCollection } from '../collections/MembershipCollection.js';
 import {
   type CreateSessionOptions,
   SessionCollection,
+  SessionMembershipError,
 } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
@@ -202,6 +203,8 @@ function withoutStepUpIntent(
  * Options for SessionService
  */
 export interface SessionServiceOptions extends SmrtClassOptions {
+  /** Trusted local dataset scope, never a browser-supplied tenant selector. */
+  localTenantId?: string;
   /**
    * Lifetime of sessions this service mints and renews, in seconds, or the
    * explicit `'never'` (default: 7 days).
@@ -269,7 +272,9 @@ export class SessionService {
     this.userCollection = await UserCollection.create(this.options);
     this.membershipCollection = await MembershipCollection.create(this.options);
     this.tenantCollection = await TenantCollection.create(this.options);
-    this.permissionResolver = await PermissionResolver.create(this.options);
+    this.permissionResolver = await PermissionResolver.create(this.options, {
+      localTenantId: this.options.localTenantId,
+    });
   }
 
   /**
@@ -285,6 +290,17 @@ export class SessionService {
     tenantId?: string,
     options?: Partial<CreateSessionOptions>,
   ): Promise<IssuedSession> {
+    if (this.options.localTenantId !== undefined) {
+      if (!tenantId || tenantId !== this.options.localTenantId)
+        throw new SessionMembershipError();
+      const tenant = await this.tenantCollection.get({ id: tenantId });
+      if (
+        tenant?.status !== 'active' ||
+        tenant.parentTenantId ||
+        tenant.hierarchyPath
+      )
+        throw new SessionMembershipError();
+    }
     const { session, token } = await this.sessionCollection.createSession({
       userId,
       tenantId,
