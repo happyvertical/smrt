@@ -63,7 +63,10 @@ export interface CatalogAcquisitionRequest {
 }
 
 async function digest(bytes: Uint8Array): Promise<string> {
-  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const hash = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    new Uint8Array(bytes),
+  );
   return Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
