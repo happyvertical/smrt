@@ -80,6 +80,9 @@ public final class UploadPolicyTest {
         Map<String, Object> moved = protocol("https://api.example.test");
         moved.put("commitUrl", "https://evil.example.test/uploads/{uploadId}/commit");
         check(refuses(moved, false), "refuses an API URL on another origin");
+        Map<String, Object> hostId = protocol("https://x.example.test");
+        hostId.put("statusUrl", "https://{uploadId}.example.test/uploads");
+        check(refuses(hostId, false), "refuses an upload ID in the host");
         Map<String, Object> port = protocol("https://api.example.test");
         port.put("statusUrl", "https://api.example.test:8443/uploads/{uploadId}");
         check(refuses(port, false), "another port is another origin");

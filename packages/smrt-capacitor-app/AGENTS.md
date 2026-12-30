@@ -23,6 +23,9 @@ WebView cookie shells).
 - `src/local.ts` and `src/sqlite.ts` own the on-device profile, recovery
   and Android database. Use the current transaction for every app write and
   attachment. A change of destination never authorizes a data transfer.
+- `src/upload.ts` (`./upload`): web-safe `UploadQueue` for large media
+  files (resumable multipart upload from a `DeviceFileRef`, server contract in
+  the file header) with a native `SmrtUpload` plugin and a browser fallback.
 - `src/release.ts` (`./release`) and `scripts/sign-apk.sh`: signed APK
   helpers (v2+v3 signing from env/file secrets without printing them, streaming
   SHA-256, and version manifest JSON matching `smrt-capacitor-session`).

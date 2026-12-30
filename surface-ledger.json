@@ -5593,6 +5593,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./upload",
+    "issue": 6664,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-app#./device"
+    ],
+    "reason": "The device bridge hands back durable file references and reads them into page memory; it has no way to send a large file. This entry adds the upload queue: resumable multipart sending from a file reference through a native plugin that works with no WebView alive, with a browser fallback and a documented server contract."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./validate",
     "issue": 6569,
     "nearest": [

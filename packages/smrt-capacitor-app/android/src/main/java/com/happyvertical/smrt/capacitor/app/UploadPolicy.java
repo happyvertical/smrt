@@ -118,7 +118,9 @@ final class UploadPolicy {
             if (template == null || !template.contains(UPLOAD_ID_TOKEN)) {
                 throw new IllegalArgumentException(key + " must contain " + UPLOAD_ID_TOKEN + ".");
             }
-            if (!origin.equals(origin(parse(fillUploadId(template, "x"), key, allowInsecure)))) {
+            // Two different stand-ins: an upload ID inside the host would give two origins.
+            if (!origin.equals(origin(parse(fillUploadId(template, "x"), key, allowInsecure)))
+                || !origin.equals(origin(parse(fillUploadId(template, "y-1"), key, allowInsecure)))) {
                 throw new IllegalArgumentException(key + " must share the origin of createUrl.");
             }
         }
