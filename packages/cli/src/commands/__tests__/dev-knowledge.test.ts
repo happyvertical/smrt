@@ -23,5 +23,10 @@ describe('dev:knowledge commands', () => {
       devKnowledgeCommands['dev:knowledge-architecture-context'].options
         ?.package,
     ).toBeDefined();
+    expect(devKnowledgeCommands['knowledge:find']).toBeDefined();
+    expect(devKnowledgeCommands['knowledge:find'].aliases).toContain(
+      'dev:knowledge-find',
+    );
+    expect(devKnowledgeCommands['knowledge:find'].options?.json).toBeDefined();
   });
 });

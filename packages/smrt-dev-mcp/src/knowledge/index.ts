@@ -70,6 +70,7 @@ import { checkOkfBundleFreshness } from './okf-bundle.js';
 import { summarizeSdkCatalog } from './sdk-catalog.js';
 
 export * from './capability-discovery.js';
+export * from './find-capability.js';
 export { discoverIntents, type IntentMatch } from './intent-discovery.js';
 export * from './okf-bundle.js';
 

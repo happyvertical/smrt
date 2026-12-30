@@ -490,6 +490,57 @@ const TOOL_DEFINITIONS: Array<
     },
   },
   {
+    name: 'find-capability',
+    description:
+      'Search across SMRT packages, @smrt() models, services, recipes, UI slots (./ui), CLI commands, MCP tools, SDK capabilities, and developer intents; returns deterministic ranked matches with owning package home, install status/hint, entrypoint, and summary (read-only)',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description:
+            'Capability search query (e.g. "webhook signature", "tenant field overrides", "nightly job", "invoice line item money")',
+        },
+        rootDir: {
+          type: 'string',
+          description: 'Project root directory (default: cwd)',
+        },
+        kinds: {
+          type: 'array',
+          items: {
+            type: 'string',
+            enum: [
+              'intent',
+              'package',
+              'model',
+              'service',
+              'recipe',
+              'ui-slot',
+              'cli-command',
+              'mcp-tool',
+              'sdk-capability',
+            ],
+          },
+          description: 'Optional filter restricting entity kinds returned',
+        },
+        package: {
+          type: 'string',
+          description: 'Optional package name or short substring filter',
+        },
+        installedOnly: {
+          type: 'boolean',
+          description:
+            'When true, omit uninstalled upstream packages (default: false)',
+        },
+        limit: {
+          type: 'number',
+          description: 'Maximum ranked matches to return (default 15, max 100)',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
     name: 'smrt-architecture',
     description:
       'Deprecated compatibility name for build-context with task: "architecture"; removed in the next minor release.',

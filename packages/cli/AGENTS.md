@@ -49,6 +49,7 @@ smrt onboard [--format json] # Short versioned orientation for coding agents
 smrt catalog:browse|search|suggest # Project and shipped release discovery (README)
 smrt docs:agents             # Generate .agents/smrt-framework.md
 smrt docs:claude             # Deprecated alias writing .claude/smrt-framework.md
+smrt knowledge:find <query> [--json] # Capability search across packages, models, services, recipes, UI slots, CLI/MCP, intents
 smrt dev:knowledge-*         # Deterministic agent knowledge index/check/diff
 smrt dev:knowledge-index --scope installed # Installed @happyvertical/* deps, versions, AGENTS.md hashes
 smrt knowledge:review-context --scope package --package <name>

@@ -100,6 +100,36 @@ function shipCliCatalog(rootDir, packageDir, cliVersion) {
         summary: surface.description ?? surface.operation, exposure: 'unknown',
       });
     }
+    if (exports?.['./ui'] && existsSync(join(dir, 'src/ui.ts'))) {
+      const uiSrc = readFileSync(join(dir, 'src/ui.ts'), 'utf8');
+      const slotPattern =
+        /(?:['"]([a-z0-9-]+)['"]|([a-zA-Z0-9_]+))\s*:\s*\{([^{}]*?id\s*:\s*['"]([a-z0-9-]+)['"][^{}]*?)\}/gms;
+      const seenSlots = new Set();
+      for (const m of uiSrc.matchAll(slotPattern)) {
+        const slotId = m[4];
+        if (!slotId || seenSlots.has(slotId)) continue;
+        seenSlots.add(slotId);
+        const body = m[3];
+        const label = /label\s*:\s*['"]([^'"]+)['"]/.exec(body)?.[1] ?? slotId;
+        const slotSummary =
+          /description\s*:\s*['"]([^'"]+)['"]/.exec(body)?.[1] ??
+          `UI slot ${slotId} exported by ${name}/ui`;
+        const category = /category\s*:\s*['"]([^'"]+)['"]/.exec(body)?.[1];
+        const propsInterface = /propsInterface\s*:\s*['"]([^'"]+)['"]/.exec(
+          body,
+        )?.[1];
+        entries.push({
+          ...meta,
+          category: 'ui-slot',
+          id: `${name}/ui#${slotId}`,
+          title: `${label} (${slotId})`,
+          summary: slotSummary,
+          entrypoint: `${name}/ui (${slotId}${propsInterface ? `: ${propsInterface}` : ''})`,
+          keywords: [category, propsInterface, 'ui slot svelte'].filter(Boolean).join(' '),
+          source: `${source}/src/ui.ts`,
+        });
+      }
+    }
   }
   const target = join(packageDir, 'dist', SHIPPED_CATALOG);
   mkdirSync(dirname(target), { recursive: true });
@@ -147,7 +177,7 @@ export function shipPackageKnowledge(packageDir, rootDir = defaultRoot) {
       written.push(join('dist', SHIPPED_INTENTS_DIR, name));
     }
   }
-  if (pkg.name === '@happyvertical/smrt-cli' && typeof pkg.version === 'string') {
+  if (INTENT_HOME_PACKAGES.includes(pkg.name) && typeof pkg.version === 'string') {
     shipCliCatalog(rootDir, packageDir, pkg.version);
     written.push(join('dist', SHIPPED_CATALOG));
   }

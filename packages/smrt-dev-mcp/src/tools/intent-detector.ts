@@ -62,6 +62,148 @@ type SignalCompiler = (
 
 const COMMENT_LINE = /^\s*(\/\/|\/\*|\*|<!--)/;
 
+/**
+ * Broad foundation/UI packages that nearly every SMRT app imports at the
+ * package root (`SmrtObject`, `@smrt()`, `AppShell`, `createSmrtSvelteKitRuntime`).
+ * Importing one of these roots must NOT suppress duplicate-detection findings
+ * unless the project actually imports or references the specific subpath or
+ * capability symbol named in the intent row's `entryPoint` (#6630).
+ */
+const BROAD_UMBRELLA_HOME_PACKAGES = new Set([
+  '@happyvertical/smrt-core',
+  '@happyvertical/smrt-svelte',
+  '@happyvertical/smrt-cli',
+  '@happyvertical/smrt-app-runtime',
+]);
+
+/**
+ * Ubiquitous baseline framework tokens that appear in ordinary model/app files
+ * and therefore do not prove adoption of a specific intent capability.
+ */
+const BASELINE_FRAMEWORK_TOKENS = new Set([
+  'SmrtObject',
+  'SmrtCollection',
+  'SmrtClass',
+  'smrt',
+  'field',
+  'method',
+  'foreignKey',
+  'crossPackageRef',
+  'oneToMany',
+  'manyToMany',
+  'amount',
+  'rate',
+  'price',
+  'models',
+  'true',
+  'false',
+]);
+
+interface HomeCapabilityMatchers {
+  /** Explicit package subpaths for `packageName` named in `row.entryPoint`. */
+  subpaths: string[];
+  /** Specific capability symbols or decorator/config regexes from `row.entryPoint`. */
+  symbolPatterns: RegExp[];
+}
+
+function extractHomeMatchers(
+  row: IntentRow,
+  packageName: string,
+): HomeCapabilityMatchers {
+  const subpaths: string[] = [];
+  const symbols = new Set<string>();
+  const configPatterns: RegExp[] = [];
+
+  for (const spanMatch of row.entryPoint.matchAll(/`([^`]+)`/g)) {
+    const rawSpan = spanMatch[1].trim();
+    if (rawSpan.startsWith(`${packageName}/`)) {
+      subpaths.push(rawSpan);
+      continue;
+    }
+    if (rawSpan.startsWith('./') && row.homePackages.length === 1) {
+      subpaths.push(`${packageName}/${rawSpan.slice(2)}`);
+      continue;
+    }
+    if (/\baudit\s*:\s*true\b/.test(rawSpan)) {
+      configPatterns.push(/\baudit\s*:\s*true\b/);
+    }
+    for (const idMatch of rawSpan.matchAll(/@?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      const ident = idMatch[1];
+      if (ident.length < 3 || BASELINE_FRAMEWORK_TOKENS.has(ident)) continue;
+      if (
+        /^[A-Z][A-Za-z0-9]+$/.test(ident) ||
+        /^(?:create|register|resolve|open|mount|define|with|enable|allow|get|run|serve|validate|check|can|is)[A-Z][A-Za-z0-9]*$/.test(
+          ident,
+        ) ||
+        ident === 'bg' ||
+        ident === 'background' ||
+        ident === 'semanticSearch' ||
+        ident === 'tenantId'
+      ) {
+        symbols.add(ident);
+      }
+    }
+  }
+
+  const symbolPatterns = [
+    ...configPatterns,
+    ...[...symbols].map(
+      (sym) => new RegExp(`(?<![\\w$])${escapeRegExp(sym)}(?![\\w$])`),
+    ),
+  ];
+  return { subpaths: [...new Set(subpaths)], symbolPatterns };
+}
+
+function fileImportsRawSubpath(content: string, subpath: string): boolean {
+  const pattern = new RegExp(`['"]${escapeRegExp(subpath)}(?:/[^'"]*)?['"]`);
+  return content
+    .split('\n')
+    .some((line) => !COMMENT_LINE.test(line) && pattern.test(line));
+}
+
+function packageAdoptsIntentHome(
+  row: IntentRow,
+  homePackageName: string,
+  pkg: DetectorPackage,
+): boolean {
+  const importsPackage = pkg.files.some((file) =>
+    file.imports.includes(homePackageName),
+  );
+  if (!importsPackage) return false;
+
+  const matchers = extractHomeMatchers(row, homePackageName);
+  const isBroad = BROAD_UMBRELLA_HOME_PACKAGES.has(homePackageName);
+
+  // Dedicated capability package with no explicit subpath requirement:
+  // importing the package counts as adopting it.
+  if (!isBroad && matchers.subpaths.length === 0) {
+    return true;
+  }
+
+  // Subpath-scoped or broad umbrella package: require either an explicit
+  // subpath import or a non-comment reference to one of the row's capability
+  // symbols/config flags.
+  if (
+    matchers.subpaths.some((subpath) =>
+      pkg.files.some((file) => fileImportsRawSubpath(file.content, subpath)),
+    )
+  ) {
+    return true;
+  }
+  if (matchers.symbolPatterns.length === 0) {
+    return false;
+  }
+  return pkg.files.some((file) =>
+    file.content
+      .split('\n')
+      .some(
+        (line) =>
+          !COMMENT_LINE.test(line) &&
+          matchers.symbolPatterns.some((pattern) => pattern.test(line)),
+      ),
+  );
+}
+
 function normalizeSpecifier(value: string): string {
   if (value.startsWith('@')) {
     const [scope, name] = value.split('/');
@@ -201,10 +343,10 @@ export function detectHandRolled(
 
     for (const pkg of packages) {
       if (pkg.name && homeNames.includes(pkg.name)) continue;
-      const importsHome = pkg.files.some((file) =>
-        file.imports.some((specifier) => homeNames.includes(specifier)),
+      const adoptsHomeCapability = homeNames.some((homeName) =>
+        packageAdoptsIntentHome(row, homeName, pkg),
       );
-      if (importsHome) continue;
+      if (adoptsHomeCapability) continue;
 
       const evidence: SignalEvidence[] = [];
       const matched = new Set<string>();

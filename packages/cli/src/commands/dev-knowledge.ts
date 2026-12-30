@@ -10,10 +10,14 @@ import {
   buildArchitectureContext,
   buildKnowledgeIndex,
   buildReviewContext,
+  CAPABILITY_ENTITY_KINDS,
+  type CapabilityEntityKind,
   checkKnowledgeFreshness,
   compactContextResult,
   diffKnowledgeIndex,
+  findCapability,
   type KnowledgeScope,
+  renderFindCapabilityMarkdown,
   renderFreshnessResult,
   renderKnowledgeIndexMarkdown,
 } from '@happyvertical/smrt-dev-mcp/knowledge';
@@ -52,6 +56,15 @@ interface KnowledgeContextOptions extends KnowledgeScopeOptions {
   json?: boolean;
   focus?: string;
   idea?: string;
+}
+
+interface KnowledgeFindOptions {
+  format?: string;
+  json?: boolean;
+  kind?: string;
+  package?: string;
+  'installed-only'?: boolean;
+  limit?: number;
 }
 
 export const devKnowledgeCommands: Record<string, CLICommand> = {
@@ -261,6 +274,83 @@ export const devKnowledgeCommands: Record<string, CLICommand> = {
         return;
       }
       console.log(renderContextMarkdown(result));
+    },
+  },
+
+  'knowledge:find': {
+    name: 'knowledge:find',
+    description:
+      'Search SMRT packages, @smrt() models, services, recipes, UI slots, CLI commands, MCP tools, and intents',
+    aliases: ['dev:knowledge-find'],
+    args: ['[query...]'],
+    options: {
+      format: {
+        type: 'string',
+        description: 'Output format: markdown or json',
+        default: 'markdown',
+        short: 'f',
+      },
+      json: {
+        type: 'boolean',
+        description: 'Output JSON (alias for --format json)',
+        default: false,
+      },
+      kind: {
+        type: 'string',
+        description: `Comma-separated entity kinds (${CAPABILITY_ENTITY_KINDS.join(', ')})`,
+      },
+      package: {
+        type: 'string',
+        description: 'Optional package name or substring filter',
+      },
+      'installed-only': {
+        type: 'boolean',
+        description: 'Omit uninstalled upstream packages',
+        default: false,
+      },
+      limit: {
+        type: 'number',
+        description: 'Maximum ranked matches to return (1–100)',
+        default: 15,
+      },
+    },
+    handler: async (args: string[], options: KnowledgeFindOptions) => {
+      const query = args.join(' ').trim();
+      if (!query) {
+        console.error(
+          'Usage: smrt knowledge:find <query> [--json] [--kind intent,model,...] [--limit N]',
+        );
+        process.exit(1);
+      }
+      let kinds: CapabilityEntityKind[] | undefined;
+      if (options.kind) {
+        const valid = new Set<string>(CAPABILITY_ENTITY_KINDS);
+        const requested = options.kind
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean);
+        const invalid = requested.filter((item) => !valid.has(item));
+        if (invalid.length > 0) {
+          console.error(
+            `Unknown --kind value(s): ${invalid.join(', ')}. Expected: ${CAPABILITY_ENTITY_KINDS.join(', ')}`,
+          );
+          process.exit(1);
+        }
+        kinds = requested as CapabilityEntityKind[];
+      }
+      const result = await findCapability({
+        query,
+        kinds,
+        package: options.package,
+        installedOnly: Boolean(options['installed-only']),
+        limit: options.limit,
+      });
+      const format = options.json ? 'json' : (options.format ?? 'markdown');
+      if (format === 'json') {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      console.log(renderFindCapabilityMarkdown(result));
     },
   },
 };
