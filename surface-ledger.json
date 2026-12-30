@@ -289,6 +289,13 @@
     "kind": "package",
     "name": "@happyvertical/smrt-education-ui",
     "issue": 6654,
+    "summary": "Browser-side Svelte controls, authoring and print views for versioned Education activities.",
+    "graduation": {
+      "tier": "T3",
+      "owners": ["@willgriffin", "@happyvertical/maintainers"],
+      "consumers": ["happyvertical/hearthed.org"],
+      "consumerExemption": "Owner-approved standalone preview in #6654 for the Svelte rendering boundary. The initial consumer is Hearth (#497). Model and service hosts must not load the Svelte compiler or component tree, and the generic UI kernel cannot depend on Education."
+    },
     "nearest": [
       "@happyvertical/smrt-education",
       "@happyvertical/smrt-ui"
