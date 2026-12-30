@@ -297,12 +297,15 @@ test('CLI --list-checked runs without pnpm on PATH (bare runner Node in coverage
     assert.equal(run.status, 0, run.stderr);
     assert.equal(run.stdout.trim(), 'core');
 
+    const headSha = execFileSync(gitPath, ['rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
     const diffRun = spawnSync(
       process.execPath,
       [CHECK_COVERAGE_SCRIPT, '--only', 'core', '--list-checked'],
       {
         encoding: 'utf8',
-        env: { ...process.env, PATH: binDir, BASE_REF: '' },
+        env: { ...process.env, PATH: binDir, BASE_REF: headSha },
       },
     );
     assert.equal(diffRun.status, 0, diffRun.stderr);
