@@ -469,7 +469,8 @@ state. Its bounded proof includes examined and loaded counts, excluded subtotal
 rows and hidden sheets, verified quantity totals and the exact selectable source
 headings. It also reports the current Changes check result. A revision accepts a bounded instruction such as
 `Rename column: Sales / Qty / Units sold` using the exact source sheet and
-heading. A successful revision stages a new copy and requires fresh review.
+heading. A successful revision keeps other accepted renames, stages a new copy
+and requires fresh review.
 
 The workbook source is eligible for revision and approval for 24 hours.
 Publication clears it in the same transaction as the version and draft

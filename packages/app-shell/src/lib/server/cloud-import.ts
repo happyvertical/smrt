@@ -177,7 +177,51 @@ function salesReport(plan: ImportPlan, catalog: WorkbookCatalog) {
   ];
 }
 
-function cloudWorkbookPlan(book: Workbook, revision = ''): ImportPlan {
+interface ColumnRename {
+  sheet: string;
+  heading: string;
+  label: string;
+}
+
+const MAX_COLUMN_RENAMES = 20;
+
+function parseColumnRename(note: string): ColumnRename {
+  const parts =
+    /^rename column:\s*([^/\p{Cc}]+)\s*\/\s*([^/\p{Cc}]+)\s*\/\s*([^/\p{Cc}]+)$/iu
+      .exec(note)
+      ?.slice(1)
+      .map((part) => part.trim());
+  if (!parts?.every(Boolean) || parts[2].length > PLAN_VALUE_LIMITS.maxLabel)
+    throw new HttpError(422, CLOUD_IMPORT_REVISION_INSTRUCTIONS);
+  const [sheet, heading, label] = parts;
+  return { sheet, heading, label };
+}
+
+function storedRenameNotes(value: string): string[] {
+  if (!value) return [];
+  // Earlier rows saved one instruction as plain text.
+  if (!value.startsWith('[')) return [value];
+  try {
+    const notes: unknown = JSON.parse(value);
+    if (
+      Array.isArray(notes) &&
+      notes.length <= MAX_COLUMN_RENAMES &&
+      notes.every(
+        (note) =>
+          typeof note === 'string' && note.length <= CLOUD_IMPORT_MAX_NOTE,
+      )
+    )
+      return notes;
+  } catch {
+    // A malformed saved plan must not be replayed over the workbook.
+  }
+  throw new HttpError(409, 'The saved workbook revisions could not be read.');
+}
+
+function cloudWorkbookPlan(
+  book: Workbook,
+  renames: readonly ColumnRename[] = [],
+): ImportPlan {
   try {
     const visible = {
       ...book,
@@ -212,18 +256,9 @@ function cloudWorkbookPlan(book: Workbook, revision = ''): ImportPlan {
       }),
     };
     salesReport(plan, catalog);
-    if (revision) {
-      const parts =
-        /^rename column:\s*([^/\p{Cc}]+)\s*\/\s*([^/\p{Cc}]+)\s*\/\s*([^/\p{Cc}]+)$/iu
-          .exec(revision)
-          ?.slice(1)
-          .map((part) => part.trim());
-      if (
-        !parts?.every(Boolean) ||
-        parts[2].length > PLAN_VALUE_LIMITS.maxLabel
-      )
-        throw new HttpError(422, CLOUD_IMPORT_REVISION_INSTRUCTIONS);
-      const [sheet, heading, label] = parts;
+    // Resolve every override against its original heading before changing any
+    // labels. An earlier rename may otherwise shadow a different source column.
+    const overrides = renames.map(({ sheet, heading, label }) => {
       const fields = plan.tables
         .filter((table) => table.source.sheet === sheet)
         .flatMap((table) =>
@@ -231,8 +266,9 @@ function cloudWorkbookPlan(book: Workbook, revision = ''): ImportPlan {
         );
       if (fields.length !== 1)
         throw new HttpError(422, 'Name an exact sheet and a unique heading.');
-      fields[0].label = label;
-    }
+      return { field: fields[0], label };
+    });
+    for (const { field, label } of overrides) field.label = label;
     return validatePlan(plan);
   } catch (error) {
     if (error instanceof HttpError) throw error;
@@ -660,7 +696,10 @@ export async function startCloudImport(
               owner,
               row,
               book,
-              cloudWorkbookPlan(book, row.revisionNote),
+              cloudWorkbookPlan(
+                book,
+                storedRenameNotes(row.revisionNote).map(parseColumnRename),
+              ),
             );
           if (row.status === 'review' || row.status === 'pending')
             throw new HttpError(
@@ -867,9 +906,23 @@ export async function reviseCloudImport(
               throw changed();
             assertEmpty(await getHost(), Number(row.baseVersion));
             const book = await retained(row);
-            const plan = cloudWorkbookPlan(book, revisionNote);
+            const rename = parseColumnRename(revisionNote);
+            const notes = storedRenameNotes(row.revisionNote).filter((note) => {
+              const previous = parseColumnRename(note);
+              return (
+                previous.sheet !== rename.sheet ||
+                previous.heading !== rename.heading
+              );
+            });
+            if (notes.length >= MAX_COLUMN_RENAMES)
+              throw new HttpError(
+                422,
+                'You can revise up to 20 source headings per workbook.',
+              );
+            notes.push(revisionNote);
+            const plan = cloudWorkbookPlan(book, notes.map(parseColumnRename));
             row.revision = randomUUID();
-            row.revisionNote = revisionNote;
+            row.revisionNote = JSON.stringify(notes);
             row.status = 'pending';
             await saveCloudWorkbookImport(row);
             return { book, plan };

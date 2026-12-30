@@ -40,8 +40,10 @@ import {
   startCloudImport,
 } from './cloud-import.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
+import { discardNow } from './drafts.ts';
 import {
   closeOwnApp,
+  getDraftSlot,
   getHost,
   getLiveStore,
   getShellDb,
@@ -799,22 +801,6 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       expect(
         (await runAs(owner, changesState)).orphanWorkbookRevision,
       ).toBeUndefined();
-      const expired = await startCloudImport(owner, bytes, pin);
-      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
-        'unexpired',
-      );
-      await expect(
-        cleanupExpiredCloudWorkbookSource(h.b, pin),
-      ).rejects.toMatchObject({ status: 404 });
-      await expect(
-        cleanupExpiredCloudWorkbookSource({ ...owner, id: h.b.id }, pin),
-      ).rejects.toMatchObject({ status: 403 });
-
-      await rawAs(
-        owner,
-        'UPDATE cloud_workbook_imports SET expires_ms = 0 WHERE id = ?',
-        [pin.appId],
-      );
       const other = await runAs(h.b, async () => {
         const app = await (await getLiveStore()).appRow();
         const appId = app.id as string;
@@ -833,6 +819,53 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         await row.save();
         return appId;
       });
+      const interrupted = await startCloudImport(owner, bytes, pin);
+      expect(interrupted.status).toBe('review');
+      await flushChecks();
+      // Stop after the engine journals the discard, before Changes can clear the upload.
+      await runAs(owner, async () => {
+        const slot = await getDraftSlot();
+        expect(slot).not.toBeNull();
+        await discardNow(slot?.id);
+        await closeOwnApp();
+      });
+      const sourceState = () =>
+        rawAs(
+          owner,
+          "SELECT status, workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
+          [pin.appId],
+        );
+      expect(await sourceState()).toEqual([
+        { status: 'review', retained: true },
+      ]);
+      expect((await runAs(owner, changesState)).status).toBe('none');
+      expect(await sourceState()).toEqual([
+        { status: 'discarded', retained: false },
+      ]);
+      expect(
+        await rawAs(
+          h.b,
+          "SELECT workbook <> '' AS retained FROM cloud_workbook_imports WHERE id = ?",
+          [other],
+        ),
+      ).toEqual([{ retained: true }]);
+
+      const expired = await startCloudImport(owner, bytes, pin);
+      expect(await cleanupExpiredCloudWorkbookSource(owner, pin)).toBe(
+        'unexpired',
+      );
+      await expect(
+        cleanupExpiredCloudWorkbookSource(h.b, pin),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        cleanupExpiredCloudWorkbookSource({ ...owner, id: h.b.id }, pin),
+      ).rejects.toMatchObject({ status: 403 });
+
+      await rawAs(
+        owner,
+        'UPDATE cloud_workbook_imports SET expires_ms = 0 WHERE id = ?',
+        [pin.appId],
+      );
       await flushChecks();
       await runAs(owner, closeOwnApp);
       expect(await runAs(owner, async () => openHost())).toBeNull();
@@ -971,19 +1004,6 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         reviewCloudImport({ ...owner, id: h.b.id }, staged.importId, pin),
       ).rejects.toMatchObject({ status: 403 });
 
-      // Recreate a process stop just before the durable proof marker. No read
-      // may resume or publish it. Repeating the source resumes the same revision.
-      await runAs(owner, closeOwnApp);
-      await rawAs(
-        owner,
-        "UPDATE cloud_workbook_imports SET status = 'pending' WHERE id = ?",
-        [pin.appId],
-      );
-      expect(
-        (await reviewCloudImport(owner, staged.importId, pin)).status,
-      ).toBe('pending');
-      expect(await startCloudImport(owner, bytes, pin)).toEqual(staged);
-
       const review = async () => {
         await runAs(owner, changesState);
         await flushChecks();
@@ -1029,6 +1049,32 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
           pin,
         ),
       ).rejects.toMatchObject({ status: 409 });
+      const renamedAgain = await reviseCloudImport(
+        owner,
+        staged.importId,
+        revised.revision,
+        'Rename column: Products / Product Name / Item',
+        pin,
+      );
+      expect(renamedAgain.revision).not.toBe(revised.revision);
+      expect(renamedAgain.review?.quantity).toMatchObject({
+        heading: 'Units sold',
+        total: 9,
+      });
+      await flushChecks();
+      // Recreate a process stop just before the durable proof marker. No read
+      // may resume or publish it. Repeating the source resumes the same revision.
+      await runAs(owner, closeOwnApp);
+      await rawAs(
+        owner,
+        "UPDATE cloud_workbook_imports SET status = 'pending' WHERE id = ?",
+        [pin.appId],
+      );
+      expect(
+        (await reviewCloudImport(owner, staged.importId, pin)).status,
+      ).toBe('pending');
+      expect(await startCloudImport(owner, bytes, pin)).toEqual(renamedAgain);
+
       const after = await review();
       expect(after.canApply).toBe(true);
 
@@ -1096,7 +1142,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
       ).toBe(404);
       expect(await startCloudImport(owner, bytes, pin)).toMatchObject({
         status: 'published',
-        revision: revised.revision,
+        revision: renamedAgain.revision,
       });
       expect(
         await rawAs(
@@ -1112,6 +1158,7 @@ describe.each(backends)('shell tables, forced RLS (%s)', (backend) => {
         expect(await live.countRows(principal, 'Products')).toBe(2);
         expect(await live.countRows(principal, 'Sales')).toBe(3);
         expect(live.def.models.Sales.fields.qty.label).toBe('Units sold');
+        expect(live.def.models.Products.fields.productName.label).toBe('Item');
         const products = await live.list(principal, 'Products');
         return {
           reportId: Object.keys(live.def.reports ?? {})[0],

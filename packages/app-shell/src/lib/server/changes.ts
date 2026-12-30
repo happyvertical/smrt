@@ -1059,6 +1059,46 @@ async function discardCloudWorkbookSource(row: CloudWorkbookImport) {
   await saveCloudWorkbookImport(row);
 }
 
+/** Finish the source clear if the draft discard was persisted before an interruption. */
+async function reconcileDiscardedCloudWorkbook(owner: Principal) {
+  if ((await shellProfile()) !== 'cloud') return;
+  const app = await (await getLiveStore()).appRow();
+  if (typeof app.id !== 'string') return;
+  const collection = await CloudWorkbookImportCollection.create({
+    db: await getShellDb(),
+  });
+  const [candidate] = await collection.list({
+    where: {
+      id: app.id,
+      ownerId: owner.id,
+      tenantId: owner.tenantId,
+      status: 'review',
+    },
+    select: ['draftId', 'revision', 'baseVersion'],
+    limit: 1,
+  });
+  if (!candidate?.draftId) return;
+  const draft = await (await drafts()).get(candidate.draftId);
+  if (
+    draft?.status !== 'discarded' ||
+    draft.note !== 'discarded' ||
+    draft.createdBy !== owner.id ||
+    Number(draft.baseVersion) !== Number(candidate.baseVersion)
+  )
+    return;
+  const row = await collection.get(app.id);
+  if (
+    !row ||
+    row.ownerId !== owner.id ||
+    row.tenantId !== owner.tenantId ||
+    row.status !== 'review' ||
+    row.revision !== candidate.revision ||
+    row.draftId !== candidate.draftId
+  )
+    return;
+  await discardCloudWorkbookSource(row);
+}
+
 async function orphanCloudWorkbook(owner: Principal) {
   if ((await shellProfile()) !== 'cloud') return null;
   const app = await (await getLiveStore()).appRow();
@@ -1083,6 +1123,7 @@ async function orphanCloudWorkbook(owner: Principal) {
 async function stateOf(owner: Principal): Promise<ChangesState> {
   const live = await getHost();
   let batch = await syncBatch(owner);
+  await reconcileDiscardedCloudWorkbook(owner);
   if (batch) {
     const workbook = await cloudWorkbookForBatch(owner, batch);
     if (
