@@ -1,3 +1,8 @@
+import type {
+  ActivityAnswer,
+  ActivityDefinition,
+  ActivityEvaluation,
+} from './activity.js';
 import { CourseAuthoringError } from './course-authoring-contracts.js';
 import type {
   GuardianWorksheetBundle,
@@ -12,6 +17,8 @@ import type {
  * choices and `parts` keys its subparts.
  */
 export interface QuestionResponseContent {
+  /** Structured state submitted through Check or a guardian correction. */
+  activity?: ActivityAnswer;
   text?: string;
   numeric?: number;
   choiceIds?: string[];
@@ -19,6 +26,51 @@ export interface QuestionResponseContent {
     string,
     { text?: string; numeric?: number; choiceIds?: string[] }
   >;
+}
+
+/** An earned practice target in the learner's assigned edition. */
+export interface PreparedActivityReference {
+  lessonId: string;
+  lessonRevisionId: string;
+  questionRevisionId: string;
+  worksheetVersionId: string;
+}
+
+/** One currently assigned opportunity, linked to its original Check receipt. */
+export interface PreparedActivityAssignment extends PreparedActivityReference {
+  sourceResponseId: string;
+  position: 'sameLesson' | 'laterLesson';
+}
+
+/** The two practice opportunities earned by seeing a worked solution. */
+export interface PreparedActivityFollowUps {
+  sameLesson: PreparedActivityReference;
+  laterLesson: PreparedActivityReference;
+}
+
+/** Safe to render only after checking the source response and target scope. */
+export interface PreparedActivityView extends PreparedActivityReference {
+  prompt: string;
+  definition: ActivityDefinition;
+}
+
+export type ActivityCheckAssistance =
+  | { type: 'hint'; index: number; text: string }
+  | {
+      type: 'solution';
+      text: string;
+      followUps?: PreparedActivityFollowUps;
+    };
+
+/** Immutable public snapshot with the outcome and any help shown on this Check. */
+export interface ActivityCheckReceipt {
+  prompt: string;
+  definition: ActivityDefinition;
+  outcome: ActivityEvaluation;
+  reviewFlagged: boolean;
+  /** The source Check that earned this optional practice attempt. */
+  practiceSourceResponseId?: string;
+  assistanceShown?: ActivityCheckAssistance;
 }
 
 /** Data-only view of one append-only response row. It carries no key or rubric. */
@@ -37,6 +89,7 @@ export interface QuestionResponseView {
   completionMode: QuestionCompletionMode;
   assistance: QuestionAssistance;
   response: QuestionResponseContent;
+  activityCheck?: ActivityCheckReceipt;
   actorUserId: string;
   /** True when the author is not the learner (a guardian correction). */
   byGuardian: boolean;
@@ -47,6 +100,7 @@ export interface QuestionResponseView {
 export interface LessonQuestionResponses {
   worksheet: LearnerWorksheetBundle | GuardianWorksheetBundle;
   responses: QuestionResponseView[];
+  preparedActivities?: PreparedActivityAssignment[];
 }
 
 export class QuestionResponseValidationError extends CourseAuthoringError {
