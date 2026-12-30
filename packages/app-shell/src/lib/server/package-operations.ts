@@ -92,7 +92,7 @@ export async function runPackageOperation(
     // checked now, by the rule the package itself runs with (a wrong request must not sit there to fail on approval)
     // and it never holds a credential.
     const wrong = validateOperationInput(
-      info.inputSchema as OperationSchema,
+      info.inputSchema as unknown as OperationSchema,
       details,
       'details',
     );

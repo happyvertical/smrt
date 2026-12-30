@@ -121,7 +121,9 @@ it('lists each recipe’s actions, or says there are none', async () => {
 it('sends what was typed, says it is done, and takes a new key', async () => {
   const sent = vi.fn(
     async (_path: string, _init: RequestInit) =>
-      new Response(JSON.stringify({ status: 'done', result: {} })),
+      new Response(
+        JSON.stringify({ status: 'done', result: { skuCode: 'MUG-1' } }),
+      ),
   );
   vi.stubGlobal('fetch', sent);
   component = mount(ActionPage, {
@@ -149,10 +151,16 @@ it('sends what was typed, says it is done, and takes a new key', async () => {
     qty: 5,
   });
   await vi.waitFor(() =>
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(
-      'Done.',
-    ),
+    expect(
+      container.querySelector('[role="status"] p')?.textContent?.trim(),
+    ).toBe('Done.'),
   );
+  // What the action answered is there to read: the next one may ask for it.
+  expect(
+    [...container.querySelectorAll('[role="status"] li')].map(
+      (line) => line.textContent,
+    ),
+  ).toEqual(['Sku code: MUG-1']);
   // The next thing recorded is a new request.
   expect(field('operationId')?.value).toMatch(/^[\da-f-]{36}$/);
   expect(field('operationId')?.value).not.toBe(KEY);
