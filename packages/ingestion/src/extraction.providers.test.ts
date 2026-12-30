@@ -448,6 +448,7 @@ describe('host-bound vision with a disposable decoder', () => {
   it('authorizes one bounded, oriented photo and preserves pinned observations', async () => {
     const create = await hostFactory();
     const input = await photo();
+    input.evidence.mediaType = ' IMAGE/JPEG; name=photo.jpg ';
     const calls: string[] = [];
     input.beforeProviderCall = async () => {
       calls.push('authorized');

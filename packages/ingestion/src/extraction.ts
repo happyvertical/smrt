@@ -545,7 +545,7 @@ function validateAndNormalizeExtractionOutput(
   for (const segment of result.segments) {
     segment.provenance = providerIdentity(segment.provenance);
     const regions =
-      request.evidence.mediaType.startsWith('image/') &&
+      request.evidence.mediaType.trim().toLowerCase().startsWith('image/') &&
       segment.kind === 'observation' &&
       segment.location.kind === 'source'
         ? normalizeObservedImageRegions(segment.observedRegions)

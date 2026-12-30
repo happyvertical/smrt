@@ -398,7 +398,7 @@ export async function extractWithProviders(
     });
     const observeRegions =
       providers.observeAnswerRegions === true &&
-      request.evidence.mediaType.startsWith('image/') &&
+      request.evidence.mediaType.trim().toLowerCase().startsWith('image/') &&
       location.kind === 'source';
     let output: AIResponse;
     let identity: ProviderIdentity;
