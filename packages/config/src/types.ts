@@ -764,13 +764,16 @@ export interface SmrtConfig {
 
   /**
    * Build-time declaration of the SMRT packages whose object manifests this
-   * app consumes. Read by the `@happyvertical/smrt-core/vite` preset so runtime
-   * registration is deterministic; tooling and UI packages are never inferred
-   * as model providers.
+   * app consumes, the dependency REST routes it hosts, and the package presets
+   * it mounts (ADR 0003 / #6625). Read by `@happyvertical/smrt-core/vite`.
    */
-  consumer?: {
-    packages?: string[];
-  };
+  consumer?: SmrtConsumerConfig;
+
+  /**
+   * Application-level assistant tool grants (ADR 0003 / #6625). Fail-closed:
+   * absent or empty grants no tools unless an explicit route option overrides.
+   */
+  assistant?: SmrtAssistantConfig;
 
   /**
    * Assistant model declaration, read by {@link resolveAIProviderConfig}.
@@ -793,6 +796,29 @@ export interface SmrtConfig {
   packages?: {
     [packageName: string]: Record<string, unknown>;
   };
+}
+
+/** Per-package mount configuration under `consumer.mount[packageName]` (ADR 0003). */
+export interface SmrtConsumerMountEntry {
+  preset?: string;
+  paths?: Record<string, string>;
+  exclude?: string[];
+}
+
+/** Declarative consumer package, route, and mount configuration in `smrt.config` (ADR 0003). */
+export interface SmrtConsumerConfig {
+  /** Explicit SMRT packages whose object manifests this app consumes. */
+  packages?: string[];
+  /** Provider-qualified objects (`@scope/pkg:Model`) whose generated REST routes the app hosts. */
+  routes?: string[];
+  /** Mounted package presets and per-page path/exclude overrides, keyed by package name. */
+  mount?: Record<string, SmrtConsumerMountEntry>;
+}
+
+/** Fail-closed assistant tool grant configuration in `smrt.config` (ADR 0003). */
+export interface SmrtAssistantConfig {
+  /** Allowed tool permission slugs; absent or empty means no tools are granted. */
+  allowedTools?: string[];
 }
 
 /**

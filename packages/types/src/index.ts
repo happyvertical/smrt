@@ -164,6 +164,17 @@ export type {
   SmrtModuleMeta,
 } from './module.js';
 export type {
+  SmrtDescriptorDockTool,
+  SmrtDescriptorExtension,
+  SmrtDescriptorPage,
+  SmrtDescriptorPermission,
+  SmrtDescriptorPreset,
+  SmrtDescriptorToolSuggestion,
+  SmrtExportRef,
+  SmrtMountValue,
+  SmrtPackageDescriptor,
+} from './package-descriptor.js';
+export type {
   PackageBrowserCapability,
   RecipeBindingSlot,
   RecipeDefinition,

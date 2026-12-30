@@ -80,6 +80,8 @@ export class CookbookStore {
    * page's `createOverview` reads its entry and writes edits back here.
    */
   overviews = $state.raw<Record<string, OverviewOverride>>({});
+  models = $state.raw<Cookbook['models']>(undefined);
+  links = $state.raw<Cookbook['links']>(undefined);
   persist = $state<PersistState>('unknown');
   /** False until the saved cookbook has been read; nothing saves before. */
   loaded = $state(false);
@@ -124,6 +126,8 @@ export class CookbookStore {
       name: this.name,
       description: this.description,
       specs: this.specs,
+      models: $state.snapshot(this.models) as Cookbook['models'],
+      links: $state.snapshot(this.links) as Cookbook['links'],
     });
   }
 
@@ -164,6 +168,10 @@ export class CookbookStore {
     this.description = cookbook.description;
     this.specs = cookbook.specs;
     this.overviews = { ...(cookbook.overviews ?? {}) };
+    this.models = cookbook.models
+      ? structuredClone(cookbook.models)
+      : undefined;
+    this.links = cookbook.links ? structuredClone(cookbook.links) : undefined;
     followSettings(cookbook);
   }
 
@@ -235,6 +243,8 @@ export class CookbookStore {
     this.description = undefined;
     this.specs = undefined;
     this.overviews = {};
+    this.models = undefined;
+    this.links = undefined;
     this.saveBlocked = false;
     this.keepLegacyUrl = false;
   }

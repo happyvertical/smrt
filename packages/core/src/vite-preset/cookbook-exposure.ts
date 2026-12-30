@@ -1,14 +1,16 @@
 /**
- * Which consumed package models an app hosts over REST, derived from its
- * cookbook (#3749).
+ * Which consumed package models an opted-in cookbook host exposes over REST,
+ * derived from its `smrt.cookbook.json` (#3749, quarantined behind opt-in
+ * `smrt({ cookbookExposure: true })` / `cookbookHostVite` in #6623).
  *
- * `smrtConsumer({ svelteKit: { objects } })` already generates routes for an
- * explicit, provider-qualified allowlist and honours each model's `api` config
- * (an `api: false` or empty-include model gets no route). The cookbook is that
- * allowlist: the models of its recipes plus its `features`. The cookbook's own
- * `exposure` (surfaces switched off per model) and a recipe's
- * `options[model].exposure.api === false` withdraw a model; nothing here widens
- * what a model declares.
+ * `smrtConsumer({ svelteKit: { objects } })` generates routes for an explicit,
+ * provider-qualified allowlist and honours each model's `api` config (an
+ * `api: false` or empty-include model gets no route). When opted in, the
+ * cookbook supplies that allowlist: the models of its recipes plus its
+ * `features`. The cookbook's own `exposure` (surfaces switched off per model)
+ * and a recipe's `options[model].exposure.api === false` withdraw a model;
+ * nothing here widens what a model declares. Ordinary code-first `smrt()`
+ * builds never call this helper implicitly.
  */
 import fs from 'node:fs';
 import path from 'node:path';

@@ -14,7 +14,10 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createAppModelHistory } from '@happyvertical/smrt-core/app-models';
+import { COOKBOOK_SCHEMA_URL } from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import { getDatabase } from '@happyvertical/sql';
 import { create } from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../../../vitest/src/test-home.js';
@@ -33,6 +36,10 @@ import {
   resolveRecipeIndex,
 } from '../cookbook/recipe-index.js';
 import { downloadPackage, lookupPackage } from '../cookbook/registry.js';
+import {
+  exportLiveCookbook,
+  inspectCookbookStatus,
+} from '../cookbook/status-export.js';
 import {
   parseForResolution,
   validateCookbookText,
@@ -1425,6 +1432,282 @@ describe('source-checkout SDK identity', () => {
       );
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('cookbook custom models, starter parity, and status/export (#6624)', () => {
+  const loanerMatFixture: Cookbook = {
+    $schema: COOKBOOK_SCHEMA_URL,
+    version: 1,
+    recipes: [],
+    features: ['@fixture/models:LoanerMat'],
+    policies: [
+      {
+        objectRef: '@fixture/models:LoanerMat',
+        fieldName: 'feeCurrency',
+        scopeType: 'app',
+        readOnly: true,
+      },
+    ],
+    models: {
+      version: 1,
+      packageName: '@fixture/models',
+      fields: {},
+      lists: {
+        LoanerMat: {
+          label: 'Mats',
+          icon: 'layers',
+          displayField: 'size',
+          fields: {
+            size: { type: 'text' },
+            fee: { type: 'money', currency: 'CAD' },
+            condition: { type: 'choice', choices: ['new', 'used'] },
+          },
+        },
+      },
+    },
+  };
+
+  it('validates Core LoanerMat custom models, money currency companions, and custom field extensions', async () => {
+    const report = await validate(JSON.stringify(loanerMatFixture));
+    expect(report.errors).toEqual([]);
+    expect(report.ok).toBe(true);
+    expect(report.packages).toEqual([]);
+    expect(report.hostedModels).toEqual([]);
+
+    // Custom field extension on a manifest model + reference to a custom list.
+    const extended: Cookbook = {
+      ...loanerMatFixture,
+      recipes: ['commerce.customers'],
+      policies: [
+        ...loanerMatFixture.policies,
+        {
+          objectRef: '@happyvertical/smrt-commerce:Customer',
+          fieldName: 'preferredMat',
+          scopeType: 'app',
+          label: 'Preferred mat',
+        },
+      ],
+      models: {
+        ...loanerMatFixture.models!,
+        fields: {
+          '@happyvertical/smrt-commerce:Customer': {
+            preferredMat: { type: 'reference', target: 'LoanerMat' },
+          },
+        },
+      },
+    };
+    const extReport = await validate(JSON.stringify(extended));
+    expect(extReport.errors).toEqual([]);
+    expect(extReport.ok).toBe(true);
+    expect(extReport.packages).toContain('@happyvertical/smrt-commerce');
+
+    // Undeclared local list and unknown reference target fail validation.
+    const missingList = await validate(
+      JSON.stringify({
+        ...loanerMatFixture,
+        features: ['@fixture/models:MissingMat'],
+      }),
+    );
+    expect(missingList.ok).toBe(false);
+    expect(missingList.errors[0]).toContain('does not exist in models.lists');
+  });
+
+  it('rebinds portable models.packageName on new apply and fails closed before writing on conflicting --into models', async () => {
+    const newDir = join(work, 'loaner-app');
+    const report = await validate(JSON.stringify(loanerMatFixture));
+    expect(report.ok).toBe(true);
+
+    const applied = applyCookbook({
+      cookbook: report.cookbook!,
+      packages: report.packages,
+      hostedModels: report.hostedModels,
+      dir: newDir,
+      template,
+      install: false,
+      cliVersion: '9.9.9',
+      cwd: work,
+    });
+    expect(applied.plan.projectName).toBe('@smrt-app/loaner-app');
+    const writtenCookbook = readJson(join(newDir, 'smrt.cookbook.json'));
+    expect(writtenCookbook.models.packageName).toBe('@smrt-app/loaner-app');
+    expect(writtenCookbook.features).toEqual([
+      '@smrt-app/loaner-app:LoanerMat',
+    ]);
+    expect(writtenCookbook.policies[0].objectRef).toBe(
+      '@smrt-app/loaner-app:LoanerMat',
+    );
+
+    // Conflicting models.packageName on --into fails BEFORE writing package.json or smrt.cookbook.json.
+    const pkgBefore = readFileSync(join(newDir, 'package.json'), 'utf-8');
+    const cookbookBefore = readFileSync(
+      join(newDir, 'smrt.cookbook.json'),
+      'utf-8',
+    );
+    expect(() =>
+      applyCookbook({
+        cookbook: loanerMatFixture,
+        packages: ['@happyvertical/smrt-commerce'],
+        dir: newDir,
+        into: true,
+        install: false,
+        cliVersion: '9.9.9',
+        cwd: work,
+      }),
+    ).toThrow(/Cannot apply cookbook models/);
+    expect(readFileSync(join(newDir, 'package.json'), 'utf-8')).toBe(pkgBefore);
+    expect(readFileSync(join(newDir, 'smrt.cookbook.json'), 'utf-8')).toBe(
+      cookbookBefore,
+    );
+  });
+
+  it('keeps Planner library.json, CLI cookbooks, and Core fixtures in exact parity', () => {
+    const cliCookbooksDir = join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../cookbooks',
+    );
+    const plannerLibraryFile = join(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../planner/src/lib/library/library.json',
+    );
+    const plannerLibrary = JSON.parse(
+      readFileSync(plannerLibraryFile, 'utf-8'),
+    ) as { cookbooks: Array<{ id: string; document: Cookbook }> };
+
+    for (const name of FIXTURES) {
+      const plannerDoc = plannerLibrary.cookbooks.find(
+        (entry) => entry.id === name,
+      )?.document;
+      const cliDoc = readJson(join(cliCookbooksDir, `${name}.cookbook.json`));
+      const coreDoc = JSON.parse(readFixture(name));
+      expect(cliDoc, `${name} CLI vs Planner`).toEqual(plannerDoc);
+      expect(coreDoc, `${name} Core vs Planner`).toEqual(plannerDoc);
+    }
+  });
+
+  it('inspects and round-trip exports live _smrt_app_model_changes via cookbook and app-def status/export', async () => {
+    const appDir = join(work, 'journal-app');
+    mkdirSync(appDir, { recursive: true });
+    const seedDoc: Cookbook = JSON.parse(readFixture('yoga-studio'));
+    const seedPath = join(appDir, 'smrt.cookbook.json');
+    writeFileSync(seedPath, `${JSON.stringify(seedDoc, null, 2)}\n`);
+
+    const dbPath = join(appDir, 'app.sqlite');
+    const db = await getDatabase({ type: 'sqlite', url: dbPath });
+    try {
+      // Fresh DB with no journal table yet -> in sync with seed.
+      const freshStatus = await inspectCookbookStatus({
+        cwd: appDir,
+        db: dbPath,
+      });
+      expect(freshStatus.inSync).toBe(true);
+      expect(freshStatus.liveSource).toBe('none');
+
+      const history = await createAppModelHistory({
+        db,
+        application: '@smrt-app/journal-app',
+        tenantId: '00000000-0000-4000-8000-000000000001',
+      });
+
+      const liveDoc: Cookbook = {
+        ...seedDoc,
+        recipes: [...seedDoc.recipes, 'commerce.wholesale'].sort(),
+        features: ['@smrt-app/journal-app:LoanerMat'],
+        models: {
+          ...loanerMatFixture.models!,
+          packageName: '@smrt-app/journal-app',
+        },
+      };
+      await history.append(
+        {
+          revision: 1,
+          requestId: 'req-1',
+          actor: 'owner-1',
+          command: 'app.addList',
+          before: seedDoc,
+          after: liveDoc,
+          status: 'pending',
+        },
+        0,
+      );
+
+      // Pending revision reports not inSync and surfaces pendingRevision.
+      const pendingStatus = await inspectCookbookStatus({
+        cwd: appDir,
+        db: dbPath,
+      });
+      expect(pendingStatus.inSync).toBe(false);
+      expect(pendingStatus.pendingRevision).toBe(1);
+
+      await history.complete(1, 12);
+
+      // Append and abandon revision 2 -> status ignores abandoned row and uses revision 1.
+      await history.append(
+        {
+          revision: 2,
+          requestId: 'req-2',
+          actor: 'owner-1',
+          command: 'app.removeList',
+          before: liveDoc,
+          after: seedDoc,
+          status: 'pending',
+        },
+        1,
+      );
+      await history.abandon!(2, { actor: 'operator', reason: 'test' });
+
+      const driftedStatus = await inspectCookbookStatus({
+        cwd: appDir,
+        db: dbPath,
+      });
+      expect(driftedStatus.inSync).toBe(false);
+      expect(driftedStatus.revision).toBe(1);
+      expect(driftedStatus.pendingRevision).toBeNull();
+      expect(driftedStatus.diff.recipes.added).toEqual(['commerce.wholesale']);
+      expect(driftedStatus.diff.models.addedLists).toEqual(['LoanerMat']);
+
+      // Export via CLI alias `app-def export --write` and verify round-trip validation + inSync.
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      await cookbookCommands['app-def export'].handler?.([], {
+        db: dbPath,
+        file: seedPath,
+        write: true,
+        json: true,
+      });
+      const exportReceipt = JSON.parse(logSpy.mock.calls.at(-1)?.[0] as string);
+      expect(exportReceipt).toMatchObject({
+        ok: true,
+        source: 'app_model_changes',
+        revision: 1,
+      });
+
+      const exportedReport = await validateReal(
+        readFileSync(seedPath, 'utf-8'),
+      );
+      expect(exportedReport.errors).toEqual([]);
+      expect(exportedReport.ok).toBe(true);
+
+      await cookbookCommands['app-def status'].handler?.([], {
+        db: dbPath,
+        file: seedPath,
+        json: true,
+      });
+      const syncedStatus = JSON.parse(logSpy.mock.calls.at(-1)?.[0] as string);
+      expect(syncedStatus.inSync).toBe(true);
+      expect(syncedStatus.revision).toBe(1);
+
+      // Export to explicit --output file also round-trips cleanly.
+      const standaloneOut = join(appDir, 'exported.cookbook.json');
+      const exported = await exportLiveCookbook({
+        cwd: appDir,
+        db: dbPath,
+        output: standaloneOut,
+      });
+      expect(exported.writtenTo).toBe(standaloneOut);
+      expect(readJson(standaloneOut).models.lists.LoanerMat.label).toBe('Mats');
+    } finally {
+      await (db as { close?: () => Promise<void> }).close?.();
     }
   });
 });

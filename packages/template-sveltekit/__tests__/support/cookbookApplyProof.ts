@@ -231,7 +231,13 @@ for (const entry of expected.entries) {
   }
   assert.equal(screen.status, 200, entry.path);
   const body = await screen.text();
-  const title = body.match(/<title>([^<]*)<[/]title>/)?.[1];
+  const rawTitle = body.match(/<title>([^<]*)<[/]title>/)?.[1];
+  const title = rawTitle
+    ?.replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0*39;|&#x0*27;/gi, "'");
   assert.equal(title, entry.label, entry.path);
   // SSR uses the actual generated web definition and shared screen column derivation.
   if (entry.path.includes('/commerce/Customer')) {

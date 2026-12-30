@@ -16,6 +16,14 @@ _Avoid_: living cookbook, dual `smrt.cookbook.json` + `smrt.config.ts` build aut
 The explicit opt-in mutable-schema and hosted no-code runtime mode (`cookbookHostVite`, `createCookbookApplication`, `app-shell`), backed by the `_smrt_app_model_changes` durable revision journal and reconciled via `smrt cookbook status|export` (`smrt app-def status|export`).
 _Avoid_: default SvelteKit runtime behavior, silent journal-vs-file drift
 
+**Cookbook Lifecycle Verbs (`scaffold`, `import`, `update-project`, `apply-runtime-revision`)**:
+The four distinct operations previously conflated under "apply":
+- **`scaffold` (`create`)**: Creating a new project directory from a template and initial cookbook (`smrt cookbook apply <file> <dir>` / `smrt app:create`).
+- **`import`**: Loading or replacing a Cookbook JSON document inside the design-time planner or command engine (`import_cookbook`).
+- **`update-project`**: Additively merging missing dependencies and unconfigured field policies into an existing runtime-composed project (`smrt cookbook apply --into`).
+- **`apply-runtime-revision`**: Committing an owner-approved live recipe or model revision into the `_smrt_app_model_changes` / `_smrt_cookbook_host` journal (`cookbook.apply` tool / `AppModelEditor`).
+_Avoid_: ambiguous "apply" prose that conflates disk scaffolding with live database revisions
+
 **Local Feature Module (`src/lib/modules/<domain>/`)**:
 A cohesive, graduation-ready domain boundary inside a downstream application that keeps models and services free of `$app/*` and `$env/*` imports and re-exports `@smrt()` classes through `src/lib/objects/index.ts`.
 _Avoid_: scattered route-coupled models, premature single-consumer upstream packages
@@ -102,7 +110,7 @@ _Avoid_: mobile shell, separate phone shell
 - A **System Panel** can mirror selected runtime items into **Shell Activities**, but the concepts are distinct.
 - **Activity Toasts** subscribe to **Shell Activity** events; they are not required for the activity registry to work.
 - **Responsive Shell Presentation** is part of the **Admin Shell**, not a separate shell implementation.
-- A **Cookbook (`*.cookbook.json`)** scaffolds a new project or seeds an explicit **Application Definition Host**, never overriding `smrt.config.ts` as an implicit ongoing build authority in standard apps (until `#6623` removes the legacy fallback in `@happyvertical/smrt-core/vite`, code-first apps mounting `consumer.packages` pass explicit `smrt({ expose: [...] })` before deleting `smrt.cookbook.json`).
+- A **Cookbook (`*.cookbook.json`)** scaffolds a new project (`scaffold` / `create`) or seeds an explicit **Application Definition Host**, never overriding `smrt.config.ts` as an implicit ongoing build authority in standard apps (`@happyvertical/smrt-core/vite`'s `smrt()` ignores `smrt.cookbook.json` unless `cookbookExposure: true` or `cookbookHostVite()` is explicitly selected, `#6623`).
 - Standard applications use the **Code-First Project Definition (`smrt.config.ts` + TypeScript)** and organize local business domains into **Local Feature Modules (`src/lib/modules/<domain>/`)** until multi-consumer graduation criteria are met.
 - An **Application Definition Host (`ApplicationDefinition` / `cookbookHost`)** persists schema and recipe mutations in `_smrt_app_model_changes` and uses explicit `status` and `export` commands to surface file-versus-journal drift.
 

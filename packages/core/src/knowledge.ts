@@ -50,6 +50,7 @@ import type {
   DomainKnowledgeSurface,
   DomainKnowledgeTenant,
   DomainKnowledgeWithheldSurface,
+  SmrtPackageDescriptor,
 } from '@happyvertical/smrt-types';
 import {
   type ApiMethodExposure,
@@ -62,6 +63,7 @@ import {
   resolveCustomActionMetadata,
   resolveEffectiveActionMetadata,
 } from './generators/custom-action.js';
+import { validatePackageDescriptor } from './manifest/package-descriptor.js';
 import { isFrameworkBaseClass } from './registry/framework-base-classes.js';
 import type {
   SmartObjectDefinition,
@@ -181,6 +183,19 @@ export function buildDomainKnowledgeManifest(
   const manifestJson = stableJson(normalizeManifestForHash(options.manifest));
   const agentSurface = normalizeAgentSurface(options.agentSurface);
   const relationshipsV2 = summarizeRelationships(objects, manifestObjects);
+  const descriptorPath = existingPath(rootDir, 'smrt-package.json');
+  let descriptor: SmrtPackageDescriptor | undefined;
+  if (descriptorPath) {
+    try {
+      const rawDescriptor = JSON.parse(readFileSync(descriptorPath, 'utf8'));
+      const validated = validatePackageDescriptor(rawDescriptor, {
+        ...(packageName ? { expectedPackageName: packageName } : {}),
+      });
+      if (validated.ok) descriptor = validated.descriptor;
+    } catch {
+      // Malformed descriptors are surfaced by `smrt doctor --packages`
+    }
+  }
 
   return {
     schemaVersion: 1,
@@ -195,6 +210,9 @@ export function buildDomainKnowledgeManifest(
     sourceHashes: sourceHashes({
       manifest: { content: manifestJson },
       packageJson: fileHashSource(existingPath(rootDir, 'package.json')),
+      ...(descriptorPath
+        ? { packageDescriptor: fileHashSource(descriptorPath) }
+        : {}),
       agents: fileHashSource(agentDocPath),
       ...Object.fromEntries(
         moduleDocPaths.map((path) => [
@@ -249,6 +267,7 @@ export function buildDomainKnowledgeManifest(
       ? { recipes: options.manifest.recipes }
       : {}),
     ...(options.manifest.browser ? { browser: options.manifest.browser } : {}),
+    ...(descriptor ? { descriptor } : {}),
   };
 }
 

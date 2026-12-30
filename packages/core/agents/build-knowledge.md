@@ -571,22 +571,30 @@ externalize app-runtime in an app config. The production regression in
 `packages/app-runtime/src/sveltekit-production.test.ts` exercises the final
 adapter-node HTTP handler using an installed copy of the published dist entry.
 
-**Package models over REST (#3749).** `consumer.packages` registers a package's
+**Package models over REST (#3749, #6623).** `consumer.packages` registers a package's
 models and gives `@smrt/web` (the consumer's `collectionDefinitions`, one per
 list-capable model, endpoint `/<collection>`) their definitions, but a package
 model gets generated REST routes only when it is on the consumer's hosting
 allowlist (`smrtConsumer({ svelteKit: { objects } })`, #2850: an HTTP exposure
 boundary, each model's own `api` config still applies, so `api: false` and
-empty-include models stay closed, tenancy comes with the generated route). The
-preset fills that allowlist: with `smrt.cookbook.json` present it is the models
-of the cookbook's recipes plus `features`, minus models the cookbook `exposure`
-turns off for `api` or a recipe's `options[model].exposure.api === false`
-(`vite-preset/cookbook-exposure.ts`; recipe `{ exclude }` narrowing is not
-applied by the build yet). Each consumed package's manifest is read from the
-nearest `node_modules` at or above the project, as the consumer plugin does,
-so hoisted and workspace installs host too; a package without a readable JSON
-manifest is named in a warning rather than silently hosting nothing. `smrt({ expose })` replaces the derived list. No
-cookbook and no `expose` keeps `svelteKit: true` (nothing hosted) unless the host opts into `requireExposure: true`, which rejects a missing source. Startup reports whether exposure came from `expose` or the cookbook. An explicit `[]` closes consumed-package REST routes. The producer's
+empty-include models stay closed, tenancy comes with the generated route).
+Ordinary code-first `smrt()` builds take that allowlist only from explicit
+`smrt({ expose })` (defaulting to `[]` — nothing hosted — and logging a
+migration warning if a leftover `smrt.cookbook.json` sits on disk without
+`expose`). Only explicit hosted cookbook mode (`cookbookHostVite()` or
+`smrt({ cookbookExposure: true })`) derives the allowlist from
+`smrt.cookbook.json` (`vite-preset/cookbook-exposure.ts`: the models of the
+cookbook's recipes plus `features`, minus models the cookbook `exposure` turns
+off for `api` or a recipe's `options[model].exposure.api === false`; recipe
+`{ exclude }` narrowing is not applied by the build yet). Each consumed
+package's manifest is read from the nearest `node_modules` at or above the
+project, as the consumer plugin does, so hoisted and workspace installs host
+too; a package without a readable JSON manifest is named in a warning rather
+than silently hosting nothing. `smrt({ expose })` always takes precedence. No
+opted-in cookbook and no `expose` keeps `svelteKit: true` (nothing hosted)
+unless the host opts into `requireExposure: true`, which rejects a missing
+source. Startup reports whether exposure came from `expose` or the opted-in
+cookbook. An explicit `[]` closes consumed-package REST routes. The producer's
 `@happyvertical/smrt-virt-web` still covers only the app's own models; read
 package models from `@smrt/web`. `smrt({ objectsDir })` is passed to the hosting
 contribution too: the producer and consumer share one `routesDir`, and the

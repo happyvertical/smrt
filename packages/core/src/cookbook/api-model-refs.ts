@@ -20,10 +20,21 @@ export function cookbookApiModelRefs(
       if (options[model]?.exposure?.api === false) withdrawn.add(model);
     }
   }
-  for (const feature of cookbook.features ?? []) hosted.add(feature);
+  const customLists = new Set(
+    cookbook.models
+      ? Object.keys(cookbook.models.lists).map(
+          (name) => `${cookbook.models!.packageName}:${name}`,
+        )
+      : [],
+  );
+  for (const feature of cookbook.features ?? []) {
+    if (!customLists.has(feature)) hosted.add(feature);
+  }
   for (const [model, surfaces] of Object.entries(cookbook.exposure ?? {})) {
     if (surfaces.includes('api')) withdrawn.add(model);
   }
 
-  return [...hosted].filter((ref) => !withdrawn.has(ref)).sort();
+  return [...hosted]
+    .filter((ref) => !withdrawn.has(ref) && !customLists.has(ref))
+    .sort();
 }

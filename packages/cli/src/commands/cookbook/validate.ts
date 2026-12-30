@@ -74,10 +74,43 @@ export function validateCookbookText(
     }
   }
 
+  const localModelPackage = cookbook.models?.packageName ?? null;
+  const localLists = new Map<string, Set<string>>();
+  const modelFieldExtensions = new Map<string, Set<string>>();
+  if (cookbook.models) {
+    for (const [listName, list] of Object.entries(cookbook.models.lists)) {
+      const fieldSet = new Set<string>();
+      for (const [fieldName, field] of Object.entries(list.fields)) {
+        fieldSet.add(fieldName);
+        if (field.type === 'money') fieldSet.add(`${fieldName}Currency`);
+      }
+      localLists.set(`${cookbook.models.packageName}:${listName}`, fieldSet);
+    }
+    for (const [targetRef, fields] of Object.entries(cookbook.models.fields)) {
+      const ext = modelFieldExtensions.get(targetRef) ?? new Set<string>();
+      for (const [fieldName, field] of Object.entries(fields)) {
+        ext.add(fieldName);
+        if (field.type === 'money') ext.add(`${fieldName}Currency`);
+      }
+      modelFieldExtensions.set(targetRef, ext);
+    }
+  }
+
   const checkObject = (ref: string, at: string): Set<string> | null => {
+    const local = localLists.get(ref);
+    if (local) {
+      const ext = modelFieldExtensions.get(ref);
+      return ext ? new Set([...local, ...ext]) : local;
+    }
     const pkg = packageOfQualifiedName(ref);
     if (!pkg) {
       errors.push(`${at}: "${ref}" is not a qualified name (@scope/pkg:Class)`);
+      return null;
+    }
+    if (localModelPackage && pkg === localModelPackage) {
+      errors.push(
+        `${at}: custom list "${ref}" does not exist in models.lists (${localModelPackage})`,
+      );
       return null;
     }
     const info = index.packages.get(pkg);
@@ -93,8 +126,45 @@ export function validateCookbookText(
       errors.push(`${at}: object "${ref}" does not exist in ${pkg}`);
       return null;
     }
-    return fields;
+    const ext = modelFieldExtensions.get(ref);
+    return ext ? new Set([...fields, ...ext]) : fields;
   };
+
+  if (cookbook.models) {
+    for (const [listName, list] of Object.entries(cookbook.models.lists)) {
+      for (const [fieldName, field] of Object.entries(list.fields)) {
+        if (field.type === 'reference' && typeof field.target === 'string') {
+          const at = `models.lists.${listName}.fields.${fieldName}.target`;
+          if (!field.target.includes(':')) {
+            if (!Object.hasOwn(cookbook.models.lists, field.target)) {
+              errors.push(
+                `${at}: custom list "${field.target}" does not exist in models.lists`,
+              );
+            }
+          } else {
+            checkObject(field.target, at);
+          }
+        }
+      }
+    }
+    for (const [targetRef, fields] of Object.entries(cookbook.models.fields)) {
+      checkObject(targetRef, `models.fields.${targetRef}`);
+      for (const [fieldName, field] of Object.entries(fields)) {
+        if (field.type === 'reference' && typeof field.target === 'string') {
+          const at = `models.fields.${targetRef}.${fieldName}.target`;
+          if (!field.target.includes(':')) {
+            if (!Object.hasOwn(cookbook.models.lists, field.target)) {
+              errors.push(
+                `${at}: custom list "${field.target}" does not exist in models.lists`,
+              );
+            }
+          } else {
+            checkObject(field.target, at);
+          }
+        }
+      }
+    }
+  }
 
   (cookbook.features ?? []).forEach((ref, i) => {
     checkObject(ref, `features[${i}]`);
@@ -151,6 +221,14 @@ export function parseForResolution(text: string): {
   recipes: string[];
   features: string[];
   policies: Array<{ objectRef?: string }>;
+  models?: {
+    packageName?: string;
+    lists?: Record<
+      string,
+      { fields?: Record<string, { type?: string; target?: string }> }
+    >;
+    fields?: Record<string, Record<string, { type?: string; target?: string }>>;
+  };
 } {
   try {
     const raw = JSON.parse(text) as Record<string, unknown>;
@@ -158,6 +236,12 @@ export function parseForResolution(text: string): {
       Array.isArray(v)
         ? v.filter((x): x is string => typeof x === 'string')
         : [];
+    const models =
+      typeof raw.models === 'object' &&
+      raw.models !== null &&
+      !Array.isArray(raw.models)
+        ? (raw.models as ReturnType<typeof parseForResolution>['models'])
+        : undefined;
     return {
       recipes: strings(raw.recipes),
       features: strings(raw.features),
@@ -167,6 +251,7 @@ export function parseForResolution(text: string): {
               typeof p === 'object' && p !== null,
           )
         : [],
+      ...(models ? { models } : {}),
     };
   } catch {
     return { recipes: [], features: [], policies: [] };

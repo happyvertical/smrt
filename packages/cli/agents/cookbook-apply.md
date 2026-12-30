@@ -33,7 +33,9 @@ products), falling back to `dist/manifest.json`, `dist/lib/manifest.json`, `mani
 cookbook, a `requiresAny` group with none present, a `features`/`policies`
 object that is not in its package's manifest, or a policy field the object lacks.
 
-## `apply <file|url> [dir]`
+## `apply <file|url> [dir]` (`scaffold` vs. `update-project`)
+
+The CLI command `smrt cookbook apply` covers two project-disk operations — **`scaffold` (`create`)** for a new directory and **`update-project`** for an existing runtime-composed directory (`--into`) — kept distinct from design-time **`import`** (`import_cookbook`) and live hosted **`apply-runtime-revision`** (`cookbook.apply` tool / `_smrt_app_model_changes`):
 
 - **New project** (default): `[dir]` (or the slug of `cookbook.name`) must be absent or empty. The template is
   copied (`--template <path|github:owner/repo[#ref]|git URL>`, default

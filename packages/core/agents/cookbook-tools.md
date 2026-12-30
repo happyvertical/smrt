@@ -17,10 +17,14 @@ schemas and execution are defined once by `createCookbookToolService`:
 | `cookbook.apply({id, apply?, expectedRevision?, previewToken?, approvalId?})` | Default: preview, with before/after documents and added/removed recipes. Applying requires the same actor, tenant, revision, template content and preview token. Replacement requires approval except trusted first-run setup with no application records. |
 
 Templates select installed blocks; eager hosts must migrate them before serving.
-Lazy SQLite/PostgreSQL hosts pass their `ActivationCoordinator` as `options.activation`;
+Lazy SQLite/PostgreSQL hosts pass their `ActivationCoordinator` as `options.activation`
+(and store revision history in `_smrt_app_model_changes` via `createAppModelHistory`);
 enable and template apply await its full model closure before committing any
-cookbook state. These tools do not install packages, generate code or rebuild an
-app. Tokens last 15 minutes,
+cookbook state. Note: while core's `createCookbookToolService` and `createAppModelHistory`
+support both SQLite and PostgreSQL, `@happyvertical/smrt-template-sveltekit`'s
+bundled `createCookbookHost` intentionally targets only the local single-owner
+SQLite profile and conservatively requires owner approval on template replacement.
+These tools do not install packages, generate code or rebuild an app. Tokens last 15 minutes,
 are bounded to 500 per service and are process-local; after restart/replacement
 of the service, preview again. Durable holds remain in the host approval ledger.
 The engine remains the sole owner of dependency and document validation rules.

@@ -32,6 +32,7 @@ export interface FieldPolicyRow {
   label?: string | null;
   displayOrder?: number | null;
   locked?: boolean | null;
+  readOnly?: boolean | null;
 }
 
 /** A field's merged policy: catalog hints, then recipe hints, then rows. */

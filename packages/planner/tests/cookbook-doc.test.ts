@@ -697,3 +697,109 @@ describe('malformed layouts', () => {
     }
   });
 });
+
+describe('custom models, readOnly policies, and links parity (#6624)', () => {
+  const loanerMatDoc = {
+    $schema: COOKBOOK_SCHEMA,
+    version: 1 as const,
+    recipes: [],
+    features: ['@fixture/models:LoanerMat'],
+    policies: [
+      {
+        objectRef: '@fixture/models:LoanerMat',
+        fieldName: 'size',
+        scopeType: 'app' as const,
+        label: 'Mat size',
+        readOnly: true,
+      },
+    ],
+    models: {
+      version: 1 as const,
+      packageName: '@fixture/models',
+      fields: {},
+      lists: {
+        LoanerMat: {
+          label: 'Mats',
+          icon: 'layers',
+          displayField: 'size',
+          fields: {
+            size: { type: 'text' as const },
+            fee: { type: 'money' as const, currency: 'CAD' },
+            condition: {
+              type: 'choice' as const,
+              choices: ['new', 'used'],
+            },
+          },
+        },
+      },
+    },
+    links: [
+      {
+        id: 'studio-rules',
+        label: 'Studio rules',
+        href: 'https://example.com/rules',
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    recipeState.clear();
+  });
+
+  it('preserves models, readOnly policy flags, and links across parseCookbookText and CookbookStore', () => {
+    const parsed = parseCookbookText(JSON.stringify(loanerMatDoc));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.cookbook.models).toEqual(loanerMatDoc.models);
+    expect(parsed.cookbook.policies).toEqual(loanerMatDoc.policies);
+    expect(parsed.cookbook.links).toEqual(loanerMatDoc.links);
+
+    const store = new CookbookStore();
+    expect(store.importText(JSON.stringify(loanerMatDoc)).ok).toBe(true);
+    expect(store.snapshot()).toEqual(loanerMatDoc);
+
+    store.reset();
+    expect(store.snapshot().models).toBeUndefined();
+    expect(store.snapshot().links).toBeUndefined();
+  });
+
+  it('rejects malformed models, readOnly values, and links', () => {
+    expect(
+      parseCookbook({
+        ...loanerMatDoc,
+        policies: [
+          {
+            ...loanerMatDoc.policies[0],
+            readOnly: 'yes',
+          },
+        ],
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseCookbook({
+        ...loanerMatDoc,
+        models: { ...loanerMatDoc.models, packageName: 'unscoped' },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseCookbook({
+        ...loanerMatDoc,
+        models: {
+          ...loanerMatDoc.models,
+          lists: {
+            LoanerMat: {
+              ...loanerMatDoc.models.lists.LoanerMat,
+              fields: { order: { type: 'text' } },
+            },
+          },
+        },
+      }).ok,
+    ).toBe(false);
+    expect(
+      parseCookbook({
+        ...loanerMatDoc,
+        links: [{ id: 'bad', label: 'Bad', href: 'javascript:alert(1)' }],
+      }).ok,
+    ).toBe(false);
+  });
+});
