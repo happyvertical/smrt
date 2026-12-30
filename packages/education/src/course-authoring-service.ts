@@ -8,6 +8,7 @@ import {
 } from '@happyvertical/smrt-core';
 import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import type { ActivityTeachingMaterial } from './activity.js';
 import {
   COURSE_VISIBILITIES,
   type CourseLicenseKind,
@@ -408,7 +409,13 @@ function license(
   return result as CourseLicenseKind;
 }
 
-const REF_KEYS = ['questionRevisionId', 'section', 'column', 'anchor'];
+const REF_KEYS = [
+  'questionRevisionId',
+  'section',
+  'column',
+  'anchor',
+  'purpose',
+];
 function prepareQuestionRefs(value: unknown): LessonQuestionRefInput[] {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > 500)
@@ -423,6 +430,7 @@ function prepareQuestionRefs(value: unknown): LessonQuestionRefInput[] {
       !ref.questionRevisionId ||
       ref.questionRevisionId.length > 200 ||
       seen.has(ref.questionRevisionId) ||
+      (ref.purpose !== undefined && ref.purpose !== 'practice') ||
       (ref.section !== undefined &&
         (typeof ref.section !== 'string' ||
           !LESSON_KEY_PATTERN.test(ref.section))) ||
@@ -460,6 +468,7 @@ function prepareQuestionRefs(value: unknown): LessonQuestionRefInput[] {
       ...(ref.section !== undefined ? { section: ref.section } : {}),
       ...(ref.column !== undefined ? { column: ref.column } : {}),
       ...(anchor !== undefined ? { anchor } : {}),
+      ...(ref.purpose !== undefined ? { purpose: ref.purpose } : {}),
     };
   });
 }
@@ -1428,6 +1437,88 @@ export class CourseAuthoringService {
     if (missing.length) throw new QuestionReferenceError(missing);
   }
 
+  /** Prepared practice is ordered with the release and kept out of ordinary worksheets. */
+  private async validateReleasedActivityPractice(
+    tx: Tx,
+    tenantId: string,
+    lessons: readonly CourseLessonRevisionView[],
+  ) {
+    const positions = lessons.flatMap((lesson, lessonIndex) =>
+      lesson.questions.map((ref, position) => ({ ref, lessonIndex, position })),
+    );
+    const ids = [
+      ...new Set(positions.map(({ ref }) => ref.questionRevisionId)),
+    ];
+    const revisions = new Map<string, Row>();
+    for (let i = 0; i < ids.length; i += 200) {
+      const batch = ids.slice(i, i + 200);
+      const rows = (await tx.list('question_revisions', {
+        tenant_id: tenantId,
+        'id in': batch,
+      })) as Row[];
+      for (const row of rows) revisions.set(String(row.id), row);
+    }
+
+    const practice = new Map<string, (typeof positions)[number]>();
+    const requiredIdentities = new Set<string>();
+    for (const entry of positions) {
+      const { ref } = entry;
+      const row = revisions.get(ref.questionRevisionId);
+      if (!row) throw new QuestionReferenceError([ref.questionRevisionId]);
+      if (ref.purpose !== 'practice') {
+        requiredIdentities.add(String(row.question_id));
+        continue;
+      }
+      if (
+        row.response_type !== 'activity' ||
+        practice.has(ref.questionRevisionId)
+      )
+        throw new CourseAuthoringValidationError(
+          `Practice revision ${ref.questionRevisionId} needs one activity placement in the release`,
+        );
+      practice.set(ref.questionRevisionId, entry);
+    }
+
+    const scheduled = new Set<string>();
+    for (const { ref, lessonIndex, position } of positions) {
+      const row = revisions.get(ref.questionRevisionId) as Row;
+      const material: ActivityTeachingMaterial | null =
+        row.teaching_material_json
+          ? JSON.parse(String(row.teaching_material_json))
+          : null;
+      const followUps = material?.followUps;
+      if (
+        ref.purpose === 'practice' &&
+        (followUps || requiredIdentities.has(String(row.question_id)))
+      )
+        throw new CourseAuthoringValidationError(
+          `Practice revision ${ref.questionRevisionId} must be reserved for follow-up only`,
+        );
+      if (!followUps) continue;
+      const same = practice.get(followUps.sameLessonQuestionRevisionId);
+      const later = practice.get(followUps.laterQuestionRevisionId);
+      if (
+        !same ||
+        same.lessonIndex !== lessonIndex ||
+        same.position <= position
+      )
+        throw new CourseAuthoringValidationError(
+          `Activity ${ref.questionRevisionId} needs a prepared practice revision after it in the same lesson`,
+        );
+      if (!later || later.lessonIndex <= lessonIndex)
+        throw new CourseAuthoringValidationError(
+          `Activity ${ref.questionRevisionId} needs a prepared practice revision in a later lesson`,
+        );
+      scheduled.add(followUps.sameLessonQuestionRevisionId);
+      scheduled.add(followUps.laterQuestionRevisionId);
+    }
+    for (const id of practice.keys())
+      if (!scheduled.has(id))
+        throw new CourseAuthoringValidationError(
+          `Practice revision ${id} needs an activity that schedules it`,
+        );
+  }
+
   protected async revisionView(
     tx: Tx,
     tenantId: string,
@@ -2263,6 +2354,7 @@ export class CourseAuthoringService {
   ): Promise<CourseRelease> {
     const { view } = input;
     const lessons = view.sections.flatMap((s) => s.lessons);
+    await this.validateReleasedActivityPractice(tx, actor.tenantId, lessons);
     const personal = view.licenseKind === 'personal-use-copy';
     const modalities = new Set(lessons.map((l) => l.modality));
     // The cover is snapshotted onto the immutable release row. It is re-checked

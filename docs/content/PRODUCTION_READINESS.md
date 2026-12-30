@@ -50,15 +50,15 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **102** workspace members (**100**
-`packages/*` directories plus **2** nested host workspaces). Of these, **59** have
+and subsequent activations, the inventory covers **103** workspace members (**101**
+`packages/*` directories plus **2** nested host workspaces). Of these, **60** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
 at 11%), **25** have assigned tiers and are awaiting floor activation, **10** use
 alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
-- **Enforced (59):** packages use their tier floor or a measured interim floor
-  (recent activations include `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
+- **Enforced (60):** packages use their tier floor or a measured interim floor
+  (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
   `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3).
 - **Pending (25):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor

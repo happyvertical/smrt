@@ -5,8 +5,13 @@ import {
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
+import {
+  createIsolatedTestDbFromManifest,
+  isPostgresAvailable,
+} from '@happyvertical/smrt-vitest';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type { ActivityAnswer, ActivityDefinition } from '../activity.js';
 import {
   COURSE_AUTHORING_ACTIONS,
   type CourseAuthoringActor,
@@ -20,7 +25,9 @@ import {
   QuestionResponseScopeError,
   QuestionResponseService,
   QuestionResponseValidationError,
+  worksheetVersionId,
 } from '../index.js';
+import type { LessonQuestionRefInput } from '../question-contracts.js';
 import { learnerFixture } from './learner-workflows.js';
 import { submissionClasses } from './submission-workflows.js';
 
@@ -71,9 +78,9 @@ const classes = [
 
 beforeAll(() => enableTenancy());
 afterAll(() => disableTenancy());
-const opened: DatabaseInterface[] = [];
+const cleanup: Array<() => Promise<unknown>> = [];
 afterEach(async () => {
-  for (const db of opened.splice(0)) await db.close?.();
+  for (const close of cleanup.splice(0)) await close();
 });
 
 const SECRET = 'SECRET-KEY-7';
@@ -91,13 +98,18 @@ const mcq = (prompt: string, extra: Partial<QuestionContentInput> = {}) =>
     ...extra,
   }) as QuestionContentInput;
 
-async function setup() {
-  const db = await getTestDatabase({
-    type: 'sqlite',
-    url: ':memory:',
-    classes,
-  });
-  opened.push(db);
+async function setup(type: 'sqlite' | 'postgres' = 'sqlite') {
+  let db: DatabaseInterface;
+  if (type === 'postgres') {
+    const isolated = await createIsolatedTestDbFromManifest({
+      includeObjects: classes,
+    });
+    db = isolated.baseDb;
+    cleanup.push(isolated.cleanup);
+  } else {
+    db = await getTestDatabase({ type, url: ':memory:', classes });
+    cleanup.push(async () => db.close?.());
+  }
   const f = await learnerFixture(db);
   const calls: Array<Parameters<LearnerAuthorizer>[0]> = [];
   const authorize: LearnerAuthorizer = (call) => {
@@ -141,7 +153,7 @@ async function setup() {
   );
   let expected = course.headRevisionId;
   const publish = async (
-    lessons: Array<[string, string[]]>,
+    lessons: Array<[string, Array<string | LessonQuestionRefInput>]>,
   ): Promise<{
     id: string;
     releaseCourseId: string;
@@ -167,9 +179,9 @@ async function setup() {
                 lessonKey,
                 title: lessonKey.toUpperCase(),
                 lessonType: 'worksheet' as const,
-                questions: ids.map((questionRevisionId) => ({
-                  questionRevisionId,
-                })),
+                questions: ids.map((ref) =>
+                  typeof ref === 'string' ? { questionRevisionId: ref } : ref,
+                ),
                 layoutParams: { columns: 2 },
               })),
             },
@@ -272,6 +284,7 @@ async function setup() {
     calls,
     responses,
     authoring,
+    courseId: course.courseId,
     guardian,
     as,
     key,
@@ -695,3 +708,599 @@ describe('QuestionResponseService', () => {
     expect(await s.db.list('question_responses', {})).toHaveLength(1);
   });
 });
+
+const grouping: ActivityDefinition = {
+  version: 1,
+  component: 'equal-groups',
+  componentVersion: 1,
+  instructions: 'Distribute the ice time.',
+  theme: { id: 'hockey', revision: 'rink-v1' },
+  paper: {
+    reference: 'Time strips A',
+    instructions: 'Shade and label the minutes for each line.',
+  },
+  settings: {
+    items: Array.from({ length: 12 }, (_, index) => ({
+      id: `m${index + 1}`,
+      label: `Minute ${index + 1}`,
+    })),
+    groups: ['a', 'b', 'c'].map((id) => ({ id, label: `Line ${id}` })),
+  },
+};
+const placement = (first: number, second: number): ActivityAnswer => ({
+  kind: 'placement',
+  placements: Object.fromEntries(
+    grouping.settings.items.map(({ id }, index) => [
+      id,
+      index < first ? 'a' : index < first + second ? 'b' : 'c',
+    ]),
+  ),
+});
+const groupingQuestion = (
+  prompt: string,
+  teachingMaterial?: QuestionContentInput['teachingMaterial'],
+): QuestionContentInput => ({
+  prompt,
+  responseType: 'activity',
+  provenance: 'supplied',
+  activity: grouping,
+  teachingMaterial,
+});
+const groupingMarking = {
+  kind: 'group-counts',
+  counts: { a: 4, b: 4, c: 4 },
+} as const;
+
+async function setupActivity(type: 'sqlite' | 'postgres') {
+  const s = await setup(type);
+  const objective = await s.as(s.guardian, () =>
+    s.authoring.createLearningObjective({
+      ...s.guardian,
+      requestKey: s.key('obj'),
+      externalKey: 'share-equally',
+      objective: { statement: 'Share a quantity equally among groups.' },
+    }),
+  );
+  const question = (content: QuestionContentInput) =>
+    s.question({ ...content, objectiveIds: [objective.id] });
+  const same = await question(
+    groupingQuestion('Try another time strip.', {
+      marking: groupingMarking,
+    }),
+  );
+  const later = await question(
+    groupingQuestion('Compare a later schedule.', {
+      marking: groupingMarking,
+    }),
+  );
+  const activity = await question(
+    groupingQuestion('Share 12 minutes fairly.', {
+      marking: groupingMarking,
+      hints: ['Read each line label.', 'Check the minutes in each line.'],
+      workedSolution:
+        'Twelve shared among three lines gives four minutes apiece.',
+      followUps: {
+        sameLessonQuestionRevisionId: same,
+        laterQuestionRevisionId: later,
+      },
+    }),
+  );
+  const manual = await question(groupingQuestion('Show your own strategy.'));
+  const release = await s.publish([
+    [
+      'a',
+      [activity, { questionRevisionId: same, purpose: 'practice' }, manual],
+    ],
+    ['b', [s.q3, { questionRevisionId: later, purpose: 'practice' }]],
+    ['c', [manual]],
+  ]);
+  await s.upgrade(release.id);
+  const lessons = s.ids(release);
+  const lesson = (lessonId: string) => s.learnerCall(lessonId);
+  const a = await s.f.as(s.f.own, () =>
+    s.responses.readReleasedLesson(lesson(lessons.a)),
+  );
+  const b = await s.f.as(s.f.own, () =>
+    s.responses.readReleasedLesson(lesson(lessons.b)),
+  );
+  const c = await s.f.as(s.f.own, () =>
+    s.responses.readReleasedLesson(lesson(lessons.c)),
+  );
+  const input = {
+    ...lesson(lessons.a),
+    worksheetVersionId: a.worksheet.worksheetVersionId,
+    questionRevisionId: activity,
+    answer: placement(5, 4),
+  };
+  const check = (
+    over: Partial<Parameters<QuestionResponseService['checkActivity']>[0]> = {},
+  ) =>
+    s.f.as(s.f.own, () =>
+      s.responses.checkActivity({
+        ...input,
+        requestKey: s.key('check'),
+        ...over,
+      }),
+    );
+  const prepare = (
+    questionRevisionId: string,
+    sourceResponseId: string,
+    lessonId = lessons.a,
+  ) =>
+    s.f.as(s.f.own, () =>
+      s.responses.readPreparedActivity({
+        ...lesson(lessonId),
+        questionRevisionId,
+        sourceResponseId,
+      }),
+    );
+  return {
+    ...s,
+    question,
+    a,
+    b,
+    c,
+    lessons,
+    activity,
+    manual,
+    same,
+    later,
+    input,
+    check,
+    prepare,
+    attemptRows: () =>
+      s.db.list('question_responses', {
+        tenant_id: input.tenantId,
+        learner_id: input.learnerId,
+        enrollment_id: input.enrollmentId,
+      }),
+  };
+}
+
+function activityChecks(type: 'sqlite' | 'postgres') {
+  describe.skipIf(type === 'postgres' && !isPostgresAvailable())(
+    `QuestionResponseService structured Check (${type})`,
+    () => {
+      it('stores original arrangements, result and exact visible revision through later Checks and guardian correction', async () => {
+        const s = await setupActivity(type);
+        const requestKey = s.key();
+        const first = await s.check({ requestKey });
+        expect(first).toMatchObject({
+          completionMode: 'interactive',
+          assistance: 'unknown',
+          attemptNumber: 1,
+          response: { activity: placement(5, 4) },
+          activityCheck: {
+            prompt: 'Share 12 minutes fairly.',
+            definition: grouping,
+            outcome: 'incorrect',
+            reviewFlagged: true,
+            assistanceShown: {
+              type: 'hint',
+              index: 0,
+              text: 'Read each line label.',
+            },
+          },
+        });
+        const second = await s.check();
+        expect(second.episodeId).not.toBe(first.episodeId);
+        expect(second.attemptNumber).toBe(2);
+        expect(second.response).toEqual(first.response);
+        expect(second.activityCheck?.assistanceShown).toMatchObject({
+          type: 'hint',
+          index: 1,
+        });
+        const third = await s.check({ answer: placement(4, 4) });
+        expect(third).toMatchObject({
+          attemptNumber: 3,
+          assistance: 'assisted',
+          response: { activity: placement(4, 4) },
+          activityCheck: { outcome: 'correct', reviewFlagged: false },
+        });
+        expect(third.activityCheck?.assistanceShown).toBeUndefined();
+        const corrected = await s.correct({
+          lessonId: s.lessons.a,
+          questionRevisionId: s.activity,
+          correctsResponseId: first.id,
+          response: { activity: placement(4, 4) },
+          assistance: 'assisted',
+        });
+        expect(corrected).toMatchObject({
+          previousResponseId: first.id,
+          episodeId: first.episodeId,
+          byGuardian: true,
+          attemptNumber: 1,
+          response: { activity: placement(4, 4) },
+          activityCheck: { outcome: 'correct', reviewFlagged: false },
+        });
+        expect(corrected.activityCheck?.assistanceShown).toBeUndefined();
+        expect(
+          await s.check({
+            requestKey,
+            assistance: 'independent',
+            practice: { hintsEnabled: false, reviewFlagsEnabled: false },
+          }),
+        ).toEqual(first);
+        await expect(
+          s.check({ requestKey, answer: placement(4, 4) }),
+        ).rejects.toBeInstanceOf(CourseRequestKeyConflictError);
+        const parent = await s.readAs(s.f.parent, s.lessons.a);
+        const learner = await s.readAs(s.f.own, s.lessons.a);
+        expect(parent.responses).toEqual([first, corrected, second, third]);
+        expect(learner.responses).toEqual(parent.responses);
+        expect(JSON.stringify(learner)).not.toMatch(
+          /workedSolution|marking|group-counts|followUps/,
+        );
+      });
+
+      it('unlocks only authored same-lesson and later practice from an eligible worked solution', async () => {
+        const s = await setupActivity(type);
+        const source = await s.check({
+          practice: { hintsEnabled: false, reviewFlagsEnabled: false },
+        });
+        expect(source.activityCheck).toMatchObject({
+          outcome: 'incorrect',
+          reviewFlagged: false,
+        });
+        expect(source.activityCheck?.assistanceShown).toBeUndefined();
+        expect(
+          s.a.worksheet.items.map((item) => item.questionRevisionId),
+        ).toEqual([s.activity, s.manual]);
+        expect(
+          s.b.worksheet.items.map((item) => item.questionRevisionId),
+        ).toEqual([s.q3]);
+        expect(s.a.worksheet.worksheetVersionId).toBe(
+          worksheetVersionId(
+            s.a.worksheet.items.map(
+              ({ questionRevisionId, section, column }) => ({
+                questionRevisionId,
+                section,
+                column,
+              }),
+            ),
+            s.a.worksheet.layoutParams,
+          ),
+        );
+        for (const id of [s.same, s.later])
+          expect(JSON.stringify(s.a)).not.toContain(id);
+        await expect(s.prepare(s.same, source.id)).rejects.toBeInstanceOf(
+          QuestionResponseScopeError,
+        );
+        const sameLessonAttempt = {
+          questionRevisionId: s.same,
+          answer: placement(4, 4),
+        };
+        await expect(s.check(sameLessonAttempt)).rejects.toBeInstanceOf(
+          QuestionResponseScopeError,
+        );
+        await expect(
+          s.check({ ...sameLessonAttempt, sourceResponseId: source.id }),
+        ).rejects.toBeInstanceOf(QuestionResponseScopeError);
+        expect((await s.check()).activityCheck?.assistanceShown).toMatchObject({
+          type: 'hint',
+          index: 0,
+        });
+        expect((await s.check()).activityCheck?.assistanceShown).toMatchObject({
+          type: 'hint',
+          index: 1,
+        });
+        const requestKey = s.key('solution');
+        const fresh = await s.check({ requestKey });
+        expect(fresh.activityCheck?.assistanceShown).toEqual({
+          type: 'solution',
+          text: 'Twelve shared among three lines gives four minutes apiece.',
+          followUps: {
+            sameLesson: {
+              lessonId: s.lessons.a,
+              lessonRevisionId: s.a.lessonRevisionId,
+              questionRevisionId: s.same,
+              worksheetVersionId: s.a.worksheet.worksheetVersionId,
+            },
+            laterLesson: {
+              lessonId: s.lessons.b,
+              lessonRevisionId: s.b.lessonRevisionId,
+              questionRevisionId: s.later,
+              worksheetVersionId: s.b.worksheet.worksheetVersionId,
+            },
+          },
+        });
+        expect(
+          (await s.readAs(s.f.own, s.lessons.a)).preparedActivities,
+        ).toEqual([
+          {
+            lessonId: s.lessons.a,
+            lessonRevisionId: s.a.lessonRevisionId,
+            questionRevisionId: s.same,
+            worksheetVersionId: s.a.worksheet.worksheetVersionId,
+            sourceResponseId: fresh.id,
+            position: 'sameLesson',
+          },
+        ]);
+        expect(
+          (await s.readAs(s.f.own, s.lessons.b)).preparedActivities,
+        ).toEqual([
+          {
+            lessonId: s.lessons.b,
+            lessonRevisionId: s.b.lessonRevisionId,
+            questionRevisionId: s.later,
+            worksheetVersionId: s.b.worksheet.worksheetVersionId,
+            sourceResponseId: fresh.id,
+            position: 'laterLesson',
+          },
+        ]);
+        expect(
+          (await s.readAs(s.f.parent, s.lessons.b)).preparedActivities,
+        ).toBeUndefined();
+        expect(await s.check({ requestKey })).toEqual(fresh);
+        expect(
+          (await s.check()).activityCheck?.assistanceShown,
+        ).toBeUndefined();
+        expect(await s.prepare(s.same, fresh.id)).toMatchObject({
+          prompt: 'Try another time strip.',
+          definition: grouping,
+        });
+        expect(await s.prepare(s.later, fresh.id, s.lessons.b)).toMatchObject({
+          prompt: 'Compare a later schedule.',
+          definition: grouping,
+        });
+        await expect(s.prepare(s.later, fresh.id)).rejects.toBeInstanceOf(
+          QuestionResponseScopeError,
+        );
+        await expect(
+          s.prepare(s.q3, fresh.id, s.lessons.b),
+        ).rejects.toBeInstanceOf(QuestionResponseScopeError);
+        const attempt = await s.check({
+          ...sameLessonAttempt,
+          sourceResponseId: fresh.id,
+        });
+        expect(attempt.activityCheck).toMatchObject({
+          outcome: 'correct',
+          practiceSourceResponseId: fresh.id,
+        });
+        const past = await s.readAs(s.f.parent, s.lessons.a);
+        expect(past.responses.find(({ id }) => id === attempt.id)).toEqual(
+          attempt,
+        );
+      });
+
+      it('rejects invalid values, worksheet and lesson mismatches, legacy bypasses and unauthorized actors', async () => {
+        const s = await setupActivity(type);
+        const stale = s.b.worksheet.worksheetVersionId;
+        await expect(
+          s.check({ worksheetVersionId: stale }),
+        ).rejects.toBeInstanceOf(QuestionResponseScopeError);
+        await expect(
+          s.check({ lessonId: s.lessons.b, worksheetVersionId: stale }),
+        ).rejects.toBeInstanceOf(QuestionResponseScopeError);
+        await expect(
+          s.check({
+            questionRevisionId: s.q3,
+            lessonId: s.lessons.b,
+            worksheetVersionId: stale,
+          }),
+        ).rejects.toBeInstanceOf(QuestionResponseValidationError);
+        await expect(
+          s.check({
+            answer: { kind: 'placement', placements: { unknown: 'a' } },
+          }),
+        ).rejects.toBeInstanceOf(QuestionResponseValidationError);
+        await expect(
+          s.record({
+            lessonId: s.lessons.a,
+            questionRevisionId: s.activity,
+            response: { text: 'skip Check' },
+          }),
+        ).rejects.toBeInstanceOf(QuestionResponseValidationError);
+        const { f } = s;
+        for (const actor of [
+          f.parent,
+          { ...f.own, learnerId: String(f.sibling.id) },
+          { ...f.own, tenantId: String(f.foreign.tenantId) },
+        ]) {
+          await expect(
+            f.as(actor, () =>
+              s.responses.checkActivity({
+                ...s.input,
+                ...actor,
+                requestKey: s.key(),
+              }),
+            ),
+          ).rejects.toBeInstanceOf(LearnerAuthorizationError);
+        }
+        expect(await s.attemptRows()).toHaveLength(0);
+        const original = await s.check({ questionRevisionId: s.manual });
+        expect(original.activityCheck).toMatchObject({
+          outcome: 'ungraded',
+          reviewFlagged: false,
+        });
+        expect(original.activityCheck?.assistanceShown).toBeUndefined();
+        const corrects = {
+          questionRevisionId: s.manual,
+          correctsResponseId: original.id,
+        };
+        await expect(
+          s.correct({
+            ...corrects,
+            lessonId: s.lessons.c,
+          }),
+        ).rejects.toBeInstanceOf(QuestionResponseNotFoundError);
+        expect((await s.readAs(s.f.parent, s.lessons.c)).responses).toEqual([]);
+        await expect(
+          s.correct({
+            ...corrects,
+            lessonId: s.lessons.a,
+            response: { text: 'skip evaluation' },
+          }),
+        ).rejects.toBeInstanceOf(QuestionResponseValidationError);
+        expect(await s.attemptRows()).toHaveLength(1);
+      });
+
+      it('paginates only effective assigned lessons with activity Checks for an authorized guardian', async () => {
+        const s = await setupActivity(type);
+        const { f } = s;
+        const list = (over: { cursor?: string; limit?: number } = {}) =>
+          f.as(f.parent, () =>
+            s.responses.listActivityResponseLessons({
+              ...f.parent,
+              enrollmentId: s.enrollmentId,
+              ...over,
+            }),
+          );
+        const empty = { lessons: [], nextCursor: null };
+        const lesson = (lessonId: string) => ({
+          enrollmentId: s.enrollmentId,
+          lessonId,
+        });
+        expect(await list()).toEqual(empty);
+        await s.record({
+          lessonId: s.lessons.b,
+          questionRevisionId: s.q3,
+        });
+        expect(await list()).toEqual(empty);
+        await f.as(f.own, () =>
+          f.service.startLesson(s.learnerCall(s.lessons.a)),
+        );
+        const first = await s.check({
+          assistance: 'independent',
+          answer: placement(4, 4),
+        });
+        expect(first.assistance).toBe('independent');
+        await s.check({ answer: placement(4, 4) });
+        await s.correct({
+          lessonId: s.lessons.a,
+          questionRevisionId: s.activity,
+          correctsResponseId: first.id,
+          assistance: 'assisted',
+        });
+        await s.check({
+          lessonId: s.lessons.c,
+          worksheetVersionId: s.c.worksheet.worksheetVersionId,
+          questionRevisionId: s.manual,
+        });
+
+        const [firstId, secondId] = [s.lessons.a, s.lessons.c].sort();
+        const page = await list({ limit: 1 });
+        expect(page).toEqual({
+          lessons: [lesson(firstId)],
+          nextCursor: firstId,
+        });
+        expect(
+          await list({ limit: 1, cursor: page.nextCursor ?? undefined }),
+        ).toEqual({
+          lessons: [lesson(secondId)],
+          nextCursor: null,
+        });
+        expect(await list({ cursor: secondId })).toEqual(empty);
+        await expect(list({ limit: 101 })).rejects.toBeInstanceOf(
+          QuestionResponseValidationError,
+        );
+        await expect(list({ cursor: 'bad cursor' })).rejects.toBeInstanceOf(
+          QuestionResponseValidationError,
+        );
+
+        for (const actor of [
+          f.own,
+          { ...f.parent, guardianRelationshipId: randomUUID() },
+          { ...f.parent, learnerId: String(f.sibling.id) },
+          { ...f.parent, tenantId: String(f.foreign.tenantId) },
+        ]) {
+          await expect(
+            f.as(actor, () =>
+              s.responses.listActivityResponseLessons({
+                ...actor,
+                enrollmentId: s.enrollmentId,
+              }),
+            ),
+          ).rejects.toBeInstanceOf(LearnerAuthorizationError);
+        }
+        const next = await s.publish([
+          ['a', [s.q1]],
+          ['b', [s.q3]],
+        ]);
+        await s.upgrade(next.id);
+        await s.as(s.guardian, () =>
+          s.authoring.archive({
+            ...s.guardian,
+            courseId: s.courseId,
+            requestKey: s.key('archive'),
+          }),
+        );
+        expect(await list()).toEqual({
+          lessons: [lesson(s.lessons.a)],
+          nextCursor: null,
+        });
+      });
+
+      it('rolls back attempts and prepared assistance together and replays the original after an edition upgrade', async () => {
+        const s = await setupActivity(type);
+        const requestKey = s.key();
+        await expect(
+          s.f.as(s.f.own, () =>
+            s.responses.withTransaction(async (transaction) => {
+              await transaction.checkActivity({ ...s.input, requestKey });
+              throw new Error('roll back the first hint');
+            }),
+          ),
+        ).rejects.toThrow('roll back the first hint');
+        expect(await s.attemptRows()).toHaveLength(0);
+        const first = await s.check({ requestKey });
+        expect(first.activityCheck?.assistanceShown).toMatchObject({
+          type: 'hint',
+          index: 0,
+        });
+        await s.f.as(s.f.own, () =>
+          s.f.service.startLesson(s.learnerCall(s.lessons.a)),
+        );
+        const unstarted = {
+          lessonId: s.lessons.c,
+          worksheetVersionId: s.c.worksheet.worksheetVersionId,
+          questionRevisionId: s.manual,
+        };
+        const unstartedKey = s.key();
+        const unstartedAttempt = await s.check({
+          ...unstarted,
+          requestKey: unstartedKey,
+        });
+        const nextQuestion = await s.question({
+          ...groupingQuestion('Share in a new rink.', {
+            marking: groupingMarking,
+          }),
+          activity: {
+            ...grouping,
+            theme: { id: 'hockey', revision: 'rink-v2' },
+          },
+        });
+        const replacement = await s.publish([
+          ['a', [nextQuestion]],
+          ['b', [nextQuestion]],
+        ]);
+        await s.upgrade(replacement.id);
+        await expect(s.check(unstarted)).rejects.toBeInstanceOf(
+          QuestionResponseScopeError,
+        );
+        expect(
+          await s.check({ ...unstarted, requestKey: unstartedKey }),
+        ).toEqual(unstartedAttempt);
+        expect(await s.check({ requestKey })).toEqual(first);
+        expect((await s.readAs(s.f.parent, s.lessons.a)).responses).toEqual([
+          first,
+        ]);
+        const nextLessonId = s.ids(replacement).b;
+        const nextLesson = await s.f.as(s.f.own, () =>
+          s.responses.readReleasedLesson(s.learnerCall(nextLessonId)),
+        );
+        const newer = await s.check({
+          questionRevisionId: nextQuestion,
+          lessonId: nextLessonId,
+          worksheetVersionId: nextLesson.worksheet.worksheetVersionId,
+        });
+        expect(newer.activityCheck?.definition.theme?.revision).toBe('rink-v2');
+        expect(first.activityCheck?.definition.theme?.revision).toBe('rink-v1');
+        expect(await s.attemptRows()).toHaveLength(3);
+      });
+    },
+  );
+}
+
+activityChecks('sqlite');
+activityChecks('postgres');

@@ -140,6 +140,11 @@
     "name": "@happyvertical/smrt-education"
   },
   {
+    "path": "packages/education-ui",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
     "path": "packages/events",
     "tier": "T3",
     "status": "enforced"

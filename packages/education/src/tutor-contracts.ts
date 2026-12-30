@@ -100,6 +100,14 @@ export type TutorContext = Readonly<{
   questions: ReadonlyArray<TutorQuestionItem>;
   /** The question the tutor is asked about, when one was requested. */
   focusQuestionRevisionId: string | null;
+  /**
+   * Activity affinity for an authorized worksheet. Calculated before the tutor
+   * question limits are applied. Prepared practice questions are excluded.
+   */
+  practice?: Readonly<{
+    worksheetVersionId: string;
+    focusIsActivity: boolean;
+  }>;
   submissions: Readonly<{ count: number; latestStatus: string | null }>;
   /** Latest explicitly released feedback text for the lesson, if any. */
   feedback: Readonly<{ text: string }> | null;

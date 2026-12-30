@@ -287,6 +287,23 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-education-ui",
+    "issue": 6654,
+    "summary": "Browser-side Svelte controls, authoring and print views for versioned Education activities.",
+    "graduation": {
+      "tier": "T3",
+      "owners": ["@willgriffin", "@happyvertical/maintainers"],
+      "consumers": ["happyvertical/hearthed.org"],
+      "consumerExemption": "Owner-approved standalone preview in #6654 for the Svelte rendering boundary. The initial consumer is Hearth (#497). Model and service hosts must not load the Svelte compiler or component tree, and the generic UI kernel cannot depend on Education."
+    },
+    "nearest": [
+      "@happyvertical/smrt-education",
+      "@happyvertical/smrt-ui"
+    ],
+    "reason": "Activity controls reuse SMRT UI primitives, but depend on Education contracts. The component package keeps those dependencies out of the generic UI layer and keeps Svelte out of the Education runtime."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-events",
     "grandfathered": true
   },
@@ -2240,6 +2257,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-education#./activity",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Activity definitions, answer validation and local preview evaluation run in the browser. The main Education entry registers models and loads server dependencies."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-education#./i18n/catalog",
     "issue": 5813,
     "nearest": [
@@ -2277,6 +2303,26 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-education#./node",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education-ui#.",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-ui#.",
+      "@happyvertical/smrt-education#."
+    ],
+    "reason": "Controls, the player, author preview and printable views share one Svelte barrel. Generic UI has no Education dependency and the Education server root has no Svelte imports."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-education-ui#./i18n/catalog",
+    "issue": 6654,
+    "nearest": [
+      "@happyvertical/smrt-ui#./i18n/catalog",
+      "@happyvertical/smrt-education-ui#."
+    ],
+    "reason": "Education activity controls own interface labels that a host includes in its locale inventory. A data-only catalog lets the host load this copy during SSR independently of the Svelte components."
   },
   {
     "kind": "entry-point",

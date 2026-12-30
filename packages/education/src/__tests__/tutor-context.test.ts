@@ -98,6 +98,7 @@ async function tutorSetup(
     questionCount?: number;
     withKey?: boolean;
     huge?: boolean;
+    activityIndex?: number;
   } = {},
 ) {
   const db = await getTestDatabase({
@@ -138,33 +139,61 @@ async function tutorSetup(
   );
   const withKey = options.withKey ?? true;
   const big = (n: number) => options.huge === true && n === 0;
-  const content = (n: number): QuestionContentInput => ({
-    prompt: big(n)
-      ? 'q'.repeat(MAX_TUTOR_PROMPT_CHARS)
-      : n === 0 && options.prompt
-        ? options.prompt
-        : `Question ${n + 1}`,
-    responseType: 'multiple-choice',
-    choices: big(n)
-      ? Array.from({ length: MAX_TUTOR_CHOICES }, (_, i) => ({
-          id: i === 0 ? 'a' : `c${i}`,
-          label: '\\"'.repeat(MAX_TUTOR_PROMPT_CHARS / 2),
-        }))
-      : [
-          { id: 'a', label: 'One' },
-          { id: 'b', label: 'Two' },
-        ],
-    objectiveIds: [String(objective.id)],
-    ...(withKey
-      ? {
-          answerKey: { correctChoiceIds: ['a'], explanation: S.key },
-          rubric: {
-            criteria: [{ id: 'm', label: S.rubric, maxPoints: 2 }],
+  const content = (n: number): QuestionContentInput => {
+    if (n === options.activityIndex) {
+      return {
+        prompt: 'Arrange the fractions.',
+        responseType: 'activity',
+        activity: {
+          version: 1,
+          componentVersion: 1,
+          component: 'fraction-bar',
+          instructions: 'Choose segments.',
+          settings: { segments: 4 },
+          paper: {
+            reference: 'fractions-print',
+            instructions: 'Shade the same fractions.',
           },
-        }
-      : {}),
-    provenance: 'supplied',
-  });
+        },
+        teachingMaterial: {
+          marking: {
+            kind: 'accepted',
+            answers: [{ kind: 'segments', indices: [0, 2] }],
+          },
+          hints: [S.key],
+        },
+        objectiveIds: [String(objective.id)],
+        provenance: 'supplied',
+      };
+    }
+    return {
+      prompt: big(n)
+        ? 'q'.repeat(MAX_TUTOR_PROMPT_CHARS)
+        : n === 0 && options.prompt
+          ? options.prompt
+          : `Question ${n + 1}`,
+      responseType: 'multiple-choice',
+      choices: big(n)
+        ? Array.from({ length: MAX_TUTOR_CHOICES }, (_, i) => ({
+            id: i === 0 ? 'a' : `c${i}`,
+            label: '\\"'.repeat(MAX_TUTOR_PROMPT_CHARS / 2),
+          }))
+        : [
+            { id: 'a', label: 'One' },
+            { id: 'b', label: 'Two' },
+          ],
+      objectiveIds: [String(objective.id)],
+      ...(withKey
+        ? {
+            answerKey: { correctChoiceIds: ['a'], explanation: S.key },
+            rubric: {
+              criteria: [{ id: 'm', label: S.rubric, maxPoints: 2 }],
+            },
+          }
+        : {}),
+      provenance: 'supplied',
+    };
+  };
   const questionIds: string[] = [];
   for (let i = 0; i < (options.questionCount ?? 2); i++)
     questionIds.push(
@@ -290,6 +319,35 @@ async function tutorSetup(
 }
 
 describe('TutorContextService', () => {
+  it('reports exact activity affinity before applying tutor question limits', async () => {
+    const { compose, f, tutor, questionIds, enrollmentId, lessonId } =
+      await tutorSetup({
+        questionCount: MAX_TUTOR_QUESTIONS + 1,
+        activityIndex: MAX_TUTOR_QUESTIONS,
+        withKey: false,
+      });
+    const released = await f.as(f.own, () =>
+      tutor.readReleasedLesson({ ...f.own, enrollmentId, lessonId }),
+    );
+    const ordinary = await compose(f.own, 'learner');
+    expect(ordinary.truncated).toBe(true);
+    expect(ordinary.questions).not.toContainEqual(
+      expect.objectContaining({ responseType: 'activity' }),
+    );
+    expect(ordinary.practice).toEqual({
+      worksheetVersionId: released.worksheet.worksheetVersionId,
+      focusIsActivity: false,
+    });
+    const focused = await compose(f.own, 'learner', {
+      questionRevisionId: questionIds[MAX_TUTOR_QUESTIONS],
+    });
+    expect(focused.practice).toEqual({
+      worksheetVersionId: released.worksheet.worksheetVersionId,
+      focusIsActivity: true,
+    });
+    expect(JSON.stringify(focused)).not.toContain(S.key);
+  });
+
   it('sentinels: the learner audience carries no key, rubric, note, asset or other learner', async () => {
     const s = await tutorSetup();
     // A private answer-key asset joined to the lesson.

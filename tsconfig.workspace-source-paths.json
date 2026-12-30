@@ -616,6 +616,15 @@
       "@happyvertical/smrt-education": [
         "./packages/education/src/index.ts"
       ],
+      "@happyvertical/smrt-education-ui": [
+        "./packages/education-ui/src/index.ts"
+      ],
+      "@happyvertical/smrt-education-ui/i18n/catalog": [
+        "./packages/education-ui/src/i18n/catalog.ts"
+      ],
+      "@happyvertical/smrt-education/activity": [
+        "./packages/education/src/activity.ts"
+      ],
       "@happyvertical/smrt-education/i18n/catalog": [
         "./packages/education/src/i18n/catalog.ts"
       ],
