@@ -15,7 +15,7 @@ registry instead of running from a checkout. Cloud-profile behaviour
 | `smrt-app-shell migrate-schema [--json]` | Migrates the hosted shell's complete schema and exits (`build/migrate.js`, #5767; [Migrating the hosted schema](#migrating-the-hosted-schema)). 0 migrated or already current, 1 refused or failed, 2 usage. Hosted profile only. |
 | `@happyvertical/smrt-app-shell/start` | `build/index.js`, importable as a start entry (importing it starts listening). |
 | `build/` | The SvelteKit adapter-node output (`build/index.js` raises `BODY_SIZE_LIMIT`, then imports `server-start.js`). Published in `files`; a `turbo.json` output and the release workspace archive carry it (without them the published 0.62.1 to 0.66.1 had `dist/` only: the release job archived `*/dist/*` and prepack reused it). |
-| `@happyvertical/smrt-app-shell/embed` | `build/embed.js`: `handler` (Node request listener, also Express/Connect middleware), `drain` and the cloud remote MCP and workbook retention controls. Importing it initialises the shell and listens on nothing (below). |
+| `@happyvertical/smrt-app-shell/embed` | `build/embed.js`: `handler` (Node request listener, also Express/Connect middleware), `drain`, `getVerifiedSessionId`, and the cloud remote MCP and workbook retention controls. Importing it initialises the shell and listens on nothing (below). |
 | `@happyvertical/smrt-app-shell/shutdown` | `installShutdown`, `shutdown`, `createDrain`, `resolveDeadlineMs` (below). |
 
 `./start` is built on the two `./embed` pieces: `build/index.js` (from `tools/start-entry.js`) loads the handler, lets adapter-node start its listener (`build/server-start.js`), takes over adapter-node's SIGTERM/SIGINT handler as the drain's listener step, and exits with the drain's code. `build/embed.js` is `tools/embed-entry.js`; its types are `src/lib/server/embed.ts`. `hooks.server.ts` installs no signal handler: it publishes the drain (`registerEmbeddedDrain`, a `Symbol.for` slot, because the server bundle and the entries are separate module instances).
@@ -280,6 +280,20 @@ browser sign-in, consent, approval and grant management. See the
 [OAuth authorization guide](../../users/agents/oauth-authorization.md) for the
 host's route contracts and secure client registration.
 
+On a host-owned browser consent request, call
+`await getVerifiedSessionId(req)` with the original Node `IncomingMessage`
+from the listener. The packed `@happyvertical/smrt-app-shell/embed` export
+shares the Shell's browser cookie and live membership verification and returns
+the session row ID used by Shell `locals.sessionId`, or `null`. Keep the ID
+in process for the current request and pass it to the OAuth authorization
+service as session evidence. Let that service enforce consent and scope.
+The resolver leaves the request body available to the host and refuses
+bearer-only credentials, skipped session paths, foreign tenant hosts,
+inactive tenants, and failed session lookups. `ORIGIN` fixes the request's
+public host. To serve tenant subdomains, configure `HOST_HEADER` and any
+protocol or port headers through a trusted proxy that overwrites client input.
+Use canonical hostnames without a trailing dot.
+
 Use `consent: 'durable'` only with an explicit durable-consent decision and
 the issuer's exact client ID, resource and scope allowlist. The host supplies
 the live authority generation for the user's direct membership. In the
@@ -315,14 +329,15 @@ SMRT_REMOTE_MCP_TOOLS_LIST_OUT=/tmp/smrt-remote-tools.json \
   pnpm --filter @happyvertical/smrt-app-shell exec vitest run src/lib/server/remote-mcp.test.ts
 ```
 
-The packed smoke starts the build through the public embed entry and checks the
-exact challenge and both discovery documents. Build the package first, then
+The packed smoke starts the build through the public embed entry and checks
+browser session admission on the host listener, tenant isolation, the exact
+challenge and both discovery documents. Build the package first, then
 run the smoke with `SMRT_TEST_POSTGRES_URL` set to a disposable PostgreSQL
 server whose test login can create databases and roles:
 
 ```sh
 pnpm --filter @happyvertical/smrt-app-shell build
-pnpm --filter @happyvertical/smrt-app-shell test:packed -t 'configured OAuth resource'
+pnpm --filter @happyvertical/smrt-app-shell test:packed -t 'packed cloud listener'
 ```
 
 For a running embed, connect an MCP client using the existing stdio bridge

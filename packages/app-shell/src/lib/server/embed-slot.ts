@@ -6,6 +6,7 @@
  * bundle publishes its host controls under a registry symbol and the entries
  * read them after the handler has initialised.
  */
+import type { SmrtSvelteKitRuntime } from '@happyvertical/smrt-app-runtime/sveltekit';
 import type { LanRequestHandler } from '@happyvertical/smrt-desktop/lan';
 import type {
   RemoteMcpOptions,
@@ -25,6 +26,7 @@ export interface DesktopSupportMenuOptions {
 
 export interface EmbedSlot {
   drain: Drain;
+  getVerifiedSessionId: SmrtSvelteKitRuntime['getVerifiedSessionId'];
   enableDesktopSupportMenu(options?: DesktopSupportMenuOptions): void;
   configureRemoteMcp(options: RemoteMcpOptions): Promise<void>;
   cleanupExpiredRemoteWorkbookSource(
@@ -62,17 +64,20 @@ export function registerEmbeddedDrain(
   drain: Drain,
   operator?: EmbedSlot['operator'],
   servePhones?: EmbedSlot['servePhones'],
-  remoteMcp: Pick<
+  hostControls: Pick<
     EmbedSlot,
-    'configureRemoteMcp' | 'cleanupExpiredRemoteWorkbookSource'
+    | 'getVerifiedSessionId'
+    | 'configureRemoteMcp'
+    | 'cleanupExpiredRemoteWorkbookSource'
   > = {
+    getVerifiedSessionId: async () => null,
     configureRemoteMcp: remoteMcpUnavailable,
     cleanupExpiredRemoteWorkbookSource: remoteMcpUnavailable,
   },
 ): void {
   (globalThis as Record<symbol, unknown>)[EMBED_SLOT] = {
     drain,
-    ...remoteMcp,
+    ...hostControls,
     enableDesktopSupportMenu: (options) => {
       desktopSupportMenu ??= {
         hideFooterByDefault: options?.hideFooterByDefault,

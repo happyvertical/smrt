@@ -51,12 +51,14 @@ import {
 import {
   getCurrentSessionPermissionContext,
   getRequestScopedDatabase,
+  isBearerOnlySession,
   MembershipCollection,
   type PasswordPolicyOptions,
   PermissionResolver,
   type SessionContext,
   SessionService,
   type SessionServiceOptions,
+  TenantCollection,
   UserCollection,
   UserStatus,
   withPrincipalPermissionContext,
@@ -137,6 +139,7 @@ import {
 import {
   createSubdomainTenantSelector,
   normalizeTenantSelection,
+  type TenantSelectionEvent,
   type TenantSelector,
 } from './tenancy.js';
 
@@ -542,6 +545,11 @@ export interface SmrtSvelteKitRuntime {
   readonly init: ServerInit;
   /** Session cookie attributes shared with owner setup. */
   readonly sessionCookie: SmrtRuntimeSessionCookie;
+  /** Resolve an admitted browser cookie for a trusted listener, without dispatching a route. */
+  getVerifiedSessionId(
+    event: TenantSelectionEvent,
+    getCookie: (name: string) => string | undefined,
+  ): Promise<string | null>;
   /** Resolve the runtime profile (memoized; retried after failure). */
   resolvedRuntime(): Promise<ResolvedApplicationRuntime>;
   /** Await profile-specific startup (same promise as `init`). */
@@ -1332,6 +1340,8 @@ export function composeSmrtSvelteKitRuntime(
       baseDomain: options.tenantBaseDomain ?? env.TENANT_BASE_DOMAIN,
       classOptions: () => baseClassOptions('Tenant'),
     });
+  const requestTenant = async (event: TenantSelectionEvent) =>
+    normalizeTenantSelection(await selectTenant(event));
 
   const readinessHandle: Handle = async ({ event, resolve }) => {
     await ready();
@@ -1340,9 +1350,7 @@ export function composeSmrtSvelteKitRuntime(
 
   const tenantSelectionHandle: Handle = async ({ event, resolve }) => {
     const locals = runtimeLocals(event.locals);
-    const selection = normalizeTenantSelection(
-      await selectTenant({ url: event.url, request: event.request }),
-    );
+    const selection = await requestTenant(event);
     locals.selectedTenantId = selection.tenantId;
     locals.selectedTenantSlug = selection.tenantSlug;
     return resolve(event);
@@ -1364,6 +1372,19 @@ export function composeSmrtSvelteKitRuntime(
       .digest('hex')
       .slice(0, 24)}_sid`;
   const sessionSkipPaths = options.session?.skipPaths ?? [];
+  const skipsSession = (url: URL) =>
+    sessionSkipPaths.some((path) => url.pathname.startsWith(path));
+  const requestSessionCookie = (
+    getCookie: (name: string) => string | undefined,
+  ) => {
+    const scopedSession = getCookie(sessionCookieName());
+    // Never replace an existing scoped cookie with a different app's legacy sid.
+    const legacySession =
+      !scopedSession && !options.session?.cookieName
+        ? getCookie('sid')
+        : undefined;
+    return { cookieToken: scopedSession ?? legacySession, legacySession };
+  };
   const sessionServiceOptions = (): SessionServiceOptions => ({
     ...baseClassOptions('Session'),
     ...options.session,
@@ -1686,6 +1707,76 @@ export function composeSmrtSvelteKitRuntime(
     return sessionServicePromise;
   };
 
+  const admitSessionCookie = async (
+    service: SessionService,
+    cookieToken: string | undefined,
+    policy = options.session?.refuseCookieSessions,
+  ) =>
+    cookieToken &&
+    (await shouldRefuseSessionCookie(service, cookieToken, policy))
+      ? undefined
+      : cookieToken;
+
+  // The listener consumes browser cookies exclusively, even when the app
+  // accepts a bearer-only session through its own authenticated paths.
+  const configuredCookiePolicy = options.session?.refuseCookieSessions;
+  const listenerCookiePolicy =
+    typeof configuredCookiePolicy === 'function'
+      ? (session: Parameters<typeof isBearerOnlySession>[0]) =>
+          isBearerOnlySession(session) || configuredCookiePolicy(session)
+      : true;
+
+  const requestSessionOptions = (service: SessionService, token?: string) => ({
+    ...sessionServiceOptions(),
+    enterTenantContext: true,
+    postgresRls: postgresRls(),
+    sessionToken: token ?? null,
+    sessionService: service,
+  });
+
+  const getVerifiedSessionId: SmrtSvelteKitRuntime['getVerifiedSessionId'] =
+    async (event, getCookie) => {
+      try {
+        await ready();
+        if (skipsSession(event.url)) return null;
+        const { cookieToken } = requestSessionCookie(getCookie);
+        if (!cookieToken) return null;
+        const selected = await requestTenant(event);
+        const service = await sessionService();
+        const token = await admitSessionCookie(
+          service,
+          cookieToken,
+          listenerCookiePolicy,
+        );
+        if (!token) return null;
+        return await withSessionPermissionContext(
+          requestSessionOptions(service, token),
+          async ({ sessionId, tenantId }) => {
+            // A named (possibly inactive or unknown) host must match. A neutral
+            // host can use the caller's own tenant from the authenticated row.
+            if (!sessionId) return null;
+            if (
+              (selected.tenantSlug || selected.tenantId) &&
+              (!selected.tenantId || selected.tenantId !== tenantId)
+            )
+              return null;
+            if (tenantId) {
+              const tenant = await withSystemContext(async () => {
+                const tenants = await TenantCollection.create(
+                  classOptions('Tenant'),
+                );
+                return tenants.get({ id: tenantId });
+              });
+              if (!tenant?.isActive()) return null;
+            }
+            return sessionId;
+          },
+        );
+      } catch {
+        return null;
+      }
+    };
+
   /**
    * The linked profile's display name (layout greeting; display only) and the
    * user's principal kind. Never throws; the kind is `null` (fail closed)
@@ -1746,35 +1837,18 @@ export function composeSmrtSvelteKitRuntime(
     const rls = postgresRls();
     // A skipped path skips session loading only. Under RLS it still runs in
     // the request transaction, as an anonymous principal.
-    const skipped = sessionSkipPaths.some((path) =>
-      event.url.pathname.startsWith(path),
-    );
+    const skipped = skipsSession(event.url);
     if (skipped && !rls) return resolve(event);
-    const scopedSession = skipped
-      ? undefined
-      : event.cookies.get(sessionCookieName());
-    // Never replace an existing scoped cookie with a different app's legacy sid.
-    const legacySession =
-      !skipped && !scopedSession && !options.session?.cookieName
-        ? event.cookies.get('sid')
-        : undefined;
-    const cookieToken = scopedSession ?? legacySession;
+    const { cookieToken, legacySession } = skipped
+      ? {}
+      : requestSessionCookie((name) => event.cookies.get(name));
     if (!cookieToken && !rls) return resolve(event);
 
     let resolveEntered = false;
     let downstream: { error: unknown } | undefined;
     try {
       const service = await sessionService();
-      const sessionToken =
-        cookieToken &&
-        options.session?.refuseCookieSessions &&
-        (await shouldRefuseSessionCookie(
-          service,
-          cookieToken,
-          options.session.refuseCookieSessions,
-        ))
-          ? undefined
-          : cookieToken;
+      const sessionToken = await admitSessionCookie(service, cookieToken);
       // Guests (#5196) apply only when there is NO valid session. A session
       // the tenant check rejected belongs to a signed-in caller and keeps
       // today's behaviour (no guest fallback); a skipped path never loads a
@@ -1830,13 +1904,7 @@ export function composeSmrtSvelteKitRuntime(
         );
       }
       return await withSessionPermissionContext(
-        {
-          ...sessionServiceOptions(),
-          enterTenantContext: true,
-          postgresRls: rls,
-          sessionToken: sessionToken ?? null,
-          sessionService: service,
-        },
+        requestSessionOptions(service, sessionToken),
         async (context) => {
           if (context.session) {
             if (legacySession) {
@@ -1936,6 +2004,7 @@ export function composeSmrtSvelteKitRuntime(
     ),
     init,
     sessionCookie,
+    getVerifiedSessionId,
     resolvedRuntime,
     ready,
     applicationId,

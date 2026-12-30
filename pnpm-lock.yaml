@@ -618,6 +618,9 @@ importers:
       ajv:
         specifier: 8.20.0
         version: 8.20.0
+      cookie:
+        specifier: 2.0.2
+        version: 2.0.2
       libsql:
         specifier: 0.5.29
         version: 0.5.29
