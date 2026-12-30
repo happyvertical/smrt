@@ -417,3 +417,223 @@ describe('real local SDK provider integration (no remote quality claims)', () =>
     ).toBe('unsupported');
   });
 });
+const hostConfig = {
+  nativeMemoryIsolation: 'host-enforced',
+  imageMode: 'vision',
+  vision: { identity: fixtureIdentity },
+  observeAnswerRegions: true,
+  visionImageLimits: { maxEdge: 256, maxEncodedBytes: 32768 },
+} as const;
+async function hostFactory(): Promise<
+  typeof import('./extraction.js').createHostVisionExtractionAdapter
+> {
+  return (
+    await import(
+      /* @vite-ignore */ pathToFileURL(resolve('dist/server.js')).href
+    )
+  ).createHostVisionExtractionAdapter;
+}
+async function photo() {
+  return extractionRequest(
+    await sharp({
+      create: { width: 640, height: 320, channels: 3, background: 'white' },
+    })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer(),
+    'image/jpeg',
+  );
+}
+describe('host-bound vision with a disposable decoder', () => {
+  it('authorizes one bounded, oriented photo and preserves pinned observations', async () => {
+    const create = await hostFactory();
+    const input = await photo();
+    const calls: string[] = [];
+    input.beforeProviderCall = async () => {
+      calls.push('authorized');
+    };
+    let sent = '';
+    const result = await create(hostConfig, {
+      visionClient: {
+        async chat(messages, options) {
+          calls.push('chat');
+          sent = JSON.stringify({ messages, options });
+          return {
+            finishReason: 'stop',
+            model: fixtureIdentity.model,
+            reasoning: 'private model metadata',
+            content: JSON.stringify({
+              observations: 'handwritten 7',
+              observedRegions: {
+                version: 1,
+                coordinateSpace: 'display-oriented',
+                regions: [{ id: 'a', text: '7', rect: [0.1, 0.1, 0.2, 0.2] }],
+              },
+            }),
+          };
+        },
+      },
+    }).extract(input);
+    expect(result.errors).toEqual([]);
+    expect(calls).toEqual(['authorized', 'chat']);
+    const { messages, options } = JSON.parse(sent);
+    expect(options).toEqual({
+      signal: {},
+      model: fixtureIdentity.model,
+      maxTokens: input.limits.maxTokens,
+    });
+    expect(messages).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: expect.stringContaining('observedRegions') },
+          {
+            type: 'image_url',
+            image_url: {
+              url: expect.stringMatching(/^data:image\/jpeg;base64,/),
+            },
+          },
+        ],
+      },
+    ]);
+    const encoded = Buffer.from(
+      messages[0].content[1].image_url.url.split(',')[1],
+      'base64',
+    );
+    expect(encoded.length).toBeLessThanOrEqual(32768);
+    expect(await sharp(encoded).metadata()).toMatchObject({
+      width: 128,
+      height: 256,
+    });
+    expect(result).toMatchObject({
+      status: 'complete',
+      evidence: input.evidence,
+      imagePreparations: [
+        {
+          width: 128,
+          height: 256,
+          sourceOrientation: 6,
+          encodedBytes: encoded.length,
+        },
+      ],
+      segments: [
+        {
+          kind: 'observation',
+          text: 'handwritten 7',
+          provenance: fixtureIdentity,
+          observedRegions: { regions: [{ text: '7' }] },
+        },
+      ],
+    });
+    expect(JSON.stringify(result)).not.toContain('private model metadata');
+  });
+  it('never calls chat for forged content, PDFs, denied authority or plain text', async () => {
+    const create = await hostFactory();
+    let calls = 0;
+    const adapter = create(hostConfig, {
+      visionClient: {
+        chat: async () => {
+          calls++;
+          throw new Error('Unexpected chat');
+        },
+      },
+    });
+    for (const type of ['image/jpeg', 'application/pdf']) {
+      expect(
+        (await adapter.extract(extractionRequest(embeddedPDF(), type))).status,
+      ).toBe('unsupported');
+    }
+    const input = await photo();
+    input.beforeProviderCall = async () => {
+      throw new Error('revoked');
+    };
+    expect((await adapter.extract(input)).errors[0].category).toBe('cancelled');
+    expect((await adapter.extract(extractionRequest())).status).toBe(
+      'complete',
+    );
+    expect(calls).toBe(0);
+  });
+  it('cancels an in-flight host call and reports no observations', async () => {
+    const create = await hostFactory();
+    const controller = new AbortController();
+    let cancelled = false;
+    const result = await create(hostConfig, {
+      visionClient: {
+        async chat(_messages, options) {
+          options?.signal?.addEventListener('abort', () => {
+            cancelled = true;
+          });
+          controller.abort();
+          return { content: 'too late', finishReason: 'stop' };
+        },
+      },
+    }).extract({ ...(await photo()), signal: controller.signal });
+    expect(cancelled).toBe(true);
+    expect(result.errors[0].category).toBe('cancelled');
+    expect(result.segments).toEqual([]);
+  });
+  it.each([
+    ['limit', { content: 'partial', finishReason: 'length' }],
+    ['limit', { content: 'x'.repeat(65537), finishReason: 'stop' }],
+    [
+      'malformed_output',
+      { content: 'wrong', model: 'silent-fallback', finishReason: 'stop' },
+    ],
+    ['malformed_output', { content: 'wrong', finishReason: 'tool_calls' }],
+  ] as const)('rejects incomplete or misrouted observations (%s)', async (category, reply) => {
+    const create = await hostFactory();
+    const result = await create(hostConfig, {
+      visionClient: { chat: async () => reply },
+    }).extract(await photo());
+    expect(result.errors[0].category).toBe(category);
+    expect(result.segments).toEqual([]);
+  });
+  it('restricts advisory budgets to desktop photo decoding with sufficient headroom', async () => {
+    const create = await hostFactory();
+    const sdk = await builtAdapter();
+    const client = {
+      visionClient: {
+        chat: async () => ({
+          content: 'visible',
+          finishReason: 'stop' as const,
+        }),
+      },
+    };
+    const config = {
+      ...hostConfig,
+      nativeMemoryIsolation: {
+        enforcement: 'advisory-host-budget' as const,
+        memoryLimitBytes: 512 * 1024 * 1024,
+      },
+    };
+    expect(() => sdk(config)).toThrow();
+    expect(() => sdk(hostConfig)).toThrow();
+    expect(() =>
+      create(
+        {
+          ...hostConfig,
+          vision: { ...hostConfig.vision, options: { type: 'openai' } },
+        },
+        client,
+      ),
+    ).toThrow();
+    expect(() =>
+      create({ ...config, maxConcurrentProcesses: 2 }, client),
+    ).toThrow();
+    expect(() =>
+      create({ ...config, ocr: { identity: fixtureIdentity } }, client),
+    ).toThrow();
+    if (!['darwin', 'win32'].includes(process.platform)) {
+      expect(() => create(config, client)).toThrow();
+      return;
+    }
+    const input = await photo();
+    expect((await create(config, client).extract(input)).status).toBe(
+      'complete',
+    );
+    config.nativeMemoryIsolation.memoryLimitBytes = 128 * 1024 * 1024;
+    expect(
+      (await create(config, client).extract(input)).errors[0].category,
+    ).toBe('limit');
+  });
+});

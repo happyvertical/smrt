@@ -1,8 +1,9 @@
 import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { GetAIOptions } from '@happyvertical/ai';
+import type { AIInterface, GetAIOptions } from '@happyvertical/ai';
 import type { PDFReaderOptions } from '@happyvertical/pdf';
 import type { GetTranscriberOptions } from '@happyvertical/speech';
 import type { AnalysisOutput } from './dto.js';
@@ -10,6 +11,7 @@ import {
   ExtractionFailure,
   emptyExtraction,
   validateExtractionRequest,
+  visionChat,
   visionImageLimits,
 } from './extraction-providers.js';
 import type {
@@ -33,7 +35,8 @@ export interface ExtractionSDKConfiguration {
   };
   ocr?: { identity: ProviderIdentity; options?: Record<string, unknown> };
   speech?: { identity: ProviderIdentity; options: GetTranscriberOptions };
-  vision?: { identity: ProviderIdentity; options: GetAIOptions };
+  /** Omit options only when supplying a host-bound visionClient. */
+  vision?: { identity: ProviderIdentity; options?: GetAIOptions };
   imageMode?: 'ocr' | 'vision';
   /** Vision derivatives only. Optional bounds may tighten the safe versioned defaults. */
   visionImageLimits?: VisionImageLimits;
@@ -41,14 +44,62 @@ export interface ExtractionSDKConfiguration {
   observeAnswerRegions?: boolean;
   /** Maximum concurrent child processes for this adapter instance (default 1). */
   maxConcurrentProcesses?: number;
-  /** The deployment enforces a native-memory ceiling outside Node (e.g. container).
-   * Required for native decoders: Node's heap cap does not bound native allocation. */
-  nativeMemoryIsolation: 'host-enforced';
+  /** An OS-enforced ceiling, or explicitly advisory single-user Mac/Windows
+   * budgeting for an isolated photo decoder with a host-bound client. */
+  nativeMemoryIsolation:
+    | 'host-enforced'
+    | {
+        enforcement: 'advisory-host-budget';
+        memoryLimitBytes: number;
+      };
+}
+
+const pngSignature = Buffer.from('89504e470d0a1a0a', 'hex');
+const jpegSignature = Buffer.from('ffd8ff', 'hex');
+
+function matchesImage(format: unknown, data: Buffer) {
+  const signature =
+    format === 'jpeg'
+      ? jpegSignature
+      : format === 'png'
+        ? pngSignature
+        : undefined;
+  return signature && data.subarray(0, signature.length).equals(signature);
+}
+
+// Reject other native formats before invoking sharp, even if the source MIME was forged.
+function supportedPhoto(mime: string, bytes: Uint8Array) {
+  const head = Buffer.from(bytes.subarray(0, 12));
+  if (mime === 'image/jpeg' || mime === 'image/png')
+    return matchesImage(mime.slice(6), head);
+  if (mime === 'image/webp')
+    return (
+      head.toString('latin1', 0, 4) === 'RIFF' &&
+      head.toString('latin1', 8) === 'WEBP'
+    );
+  if (mime === 'image/gif') return /^GIF8[79]a/.test(head.toString('latin1'));
+  return mime === 'image/bmp' && head.toString('latin1', 0, 2) === 'BM';
 }
 
 /** Production adapter: bounded per-evidence child, terminated on deadline/abort. */
 export function createSDKExtractionAdapter(
   configuration: ExtractionSDKConfiguration,
+): ExtractionAdapter {
+  return createIsolatedAdapter(configuration);
+}
+
+/** One prepared photo per host chat. The injected client never enters the child. */
+export function createHostVisionExtractionAdapter(
+  configuration: ExtractionSDKConfiguration,
+  { visionClient }: { visionClient: Pick<AIInterface, 'chat'> },
+): ExtractionAdapter {
+  if (!visionClient) throw new Error('A host vision client is required');
+  return createIsolatedAdapter(configuration, visionClient);
+}
+
+function createIsolatedAdapter(
+  configuration: ExtractionSDKConfiguration,
+  visionClient?: Pick<AIInterface, 'chat'>,
 ): ExtractionAdapter {
   try {
     configuration = structuredClone(configuration);
@@ -58,14 +109,24 @@ export function createSDKExtractionAdapter(
   const maximum = configuration.maxConcurrentProcesses ?? 1;
   if (!Number.isSafeInteger(maximum) || maximum < 1 || maximum > 32)
     throw new Error('Invalid extraction concurrency');
-  visionImageLimits(configuration.visionImageLimits);
+  const imageLimits = visionImageLimits(configuration.visionImageLimits);
   if (
     configuration.observeAnswerRegions !== undefined &&
     typeof configuration.observeAnswerRegions !== 'boolean'
   )
     throw new Error('Invalid observed region configuration');
   let running = 0;
-  if (configuration.nativeMemoryIsolation !== 'host-enforced')
+  const isolation = configuration.nativeMemoryIsolation;
+  if (
+    isolation !== 'host-enforced' &&
+    (isolation?.enforcement !== 'advisory-host-budget' ||
+      !['darwin', 'win32'].includes(process.platform) ||
+      !Number.isSafeInteger(isolation.memoryLimitBytes) ||
+      isolation.memoryLimitBytes < 1 ||
+      isolation.memoryLimitBytes > totalmem() ||
+      maximum !== 1 ||
+      !visionClient)
+  )
     throw new Error('Native memory isolation is required');
   for (const provider of [
     configuration.pdf,
@@ -80,6 +141,38 @@ export function createSDKExtractionAdapter(
     configuration.ocr?.identity.provider === 'auto'
   )
     throw new Error('Pin extraction providers');
+  const identity = configuration.vision?.identity;
+  if (visionClient) {
+    if (
+      !identity ||
+      identity.model === 'unknown' ||
+      typeof visionClient.chat !== 'function' ||
+      configuration.imageMode !== 'vision' ||
+      configuration.vision?.options !== undefined ||
+      configuration.pdf ||
+      configuration.ocr ||
+      configuration.speech
+    )
+      throw new Error(
+        'Host vision requires a pinned, photo-only configuration without SDK options',
+      );
+    // Pass only the projected identity and policy to the decoder. Never send
+    // SDK options, unknown configuration fields or the client itself over IPC.
+    configuration = {
+      nativeMemoryIsolation:
+        isolation === 'host-enforced'
+          ? isolation
+          : {
+              enforcement: isolation.enforcement,
+              memoryLimitBytes: isolation.memoryLimitBytes,
+            },
+      imageMode: 'vision',
+      observeAnswerRegions: configuration.observeAnswerRegions,
+      visionImageLimits: imageLimits,
+      vision: { identity },
+    };
+  } else if (configuration.vision && !configuration.vision.options)
+    throw new Error('Vision requires SDK options or a host client');
   return {
     async extract(request) {
       let latest = emptyExtraction(request);
@@ -93,7 +186,17 @@ export function createSDKExtractionAdapter(
         });
         return latest;
       }
-      if (request.evidence.mediaType.toLowerCase().startsWith('video/')) {
+      const mime = request.evidence.mediaType
+        .split(';')[0]
+        .trim()
+        .toLowerCase();
+      const photo = visionClient && supportedPhoto(mime, request.bytes);
+      if (
+        mime.startsWith('video/') ||
+        (visionClient &&
+          !photo &&
+          !['text/plain', 'text/html', 'application/json'].includes(mime))
+      ) {
         latest.status = 'unsupported';
         latest.errors.push({
           category: 'unsupported_type',
@@ -108,7 +211,18 @@ export function createSDKExtractionAdapter(
         });
         return latest;
       }
-      if (running >= maximum) {
+      // Admission estimate for the child heap, input/output and two RGBA
+      // rasters. Native allocation can exceed this on an advisory desktop.
+      const { workerHeapMb, maxPixels, maxOutputBytes } = request.limits;
+      if (
+        running >= maximum ||
+        (isolation !== 'host-enforced' &&
+          workerHeapMb * 1024 * 1024 +
+            request.bytes.byteLength +
+            maxOutputBytes +
+            (photo ? 8 * maxPixels : 0) >
+            isolation.memoryLimitBytes)
+      ) {
         latest.errors.push({ category: 'limit', location: { kind: 'source' } });
         return latest;
       }
@@ -127,12 +241,20 @@ export function createSDKExtractionAdapter(
           [],
           {
             serialization: 'advanced',
+            // Host credentials (including environment credentials) stay in the host.
+            env: visionClient
+              ? process.platform === 'win32'
+                ? { SystemRoot: process.env.SystemRoot }
+                : {}
+              : process.env,
             stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
             execArgv: [`--max-old-space-size=${request.limits.workerHeapMb}`],
             detached: process.platform !== 'win32',
           },
         );
         let done = false;
+        let dispatched = false;
+        const controller = new AbortController();
         const stop = () => {
           try {
             if (process.platform !== 'win32' && child.pid)
@@ -143,10 +265,16 @@ export function createSDKExtractionAdapter(
           }
         };
         const finish = (
-          category?: 'timeout' | 'cancelled' | 'unavailable' | 'limit',
+          category?:
+            | 'timeout'
+            | 'cancelled'
+            | 'unavailable'
+            | 'limit'
+            | 'malformed_output',
         ) => {
           if (done) return;
           done = true;
+          controller.abort();
           running--;
           clearTimeout(timer);
           request.signal?.removeEventListener('abort', abort);
@@ -180,8 +308,62 @@ export function createSDKExtractionAdapter(
             kind: string;
             id?: number;
             result?: ExtractionResult;
+            format?: 'png' | 'jpeg';
+            data?: Buffer;
           }) => {
             if (done) return;
+            if (message.kind === 'vision') {
+              const { format, data } = message;
+              if (
+                !photo ||
+                !identity ||
+                !visionClient ||
+                dispatched ||
+                !format ||
+                !Buffer.isBuffer(data) ||
+                data.byteLength > imageLimits.maxEncodedBytes ||
+                !matchesImage(format, data)
+              )
+                return finish('malformed_output');
+              dispatched = true;
+              try {
+                await request.beforeProviderCall?.();
+              } catch {
+                return finish('cancelled');
+              }
+              if (done) return;
+              try {
+                const reply = await visionChat(
+                  visionClient,
+                  { ...request, signal: controller.signal },
+                  identity,
+                  format,
+                  data,
+                  configuration.observeAnswerRegions === true,
+                );
+                if (done) return;
+                if (reply?.truncated || reply?.finishReason === 'length')
+                  return finish('limit');
+                if (
+                  reply?.finishReason !== 'stop' ||
+                  reply.refusal ||
+                  (reply.toolCalls !== undefined &&
+                    (!Array.isArray(reply.toolCalls) ||
+                      reply.toolCalls.length)) ||
+                  (reply.model !== undefined &&
+                    reply.model !== identity.model) ||
+                  typeof reply.content !== 'string' ||
+                  !reply.content.trim()
+                )
+                  return finish('malformed_output');
+                if (Buffer.byteLength(reply.content) > maxOutputBytes)
+                  return finish('limit');
+                child.send({ kind: 'observation', content: reply.content });
+              } catch {
+                finish('unavailable');
+              }
+              return;
+            }
             if (
               message.kind === 'authorize' &&
               Number.isSafeInteger(message.id)
