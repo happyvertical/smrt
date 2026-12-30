@@ -19,22 +19,31 @@
       ],
       "cache": false
     },
+    "test": {
+      "dependsOn": [
+        "$TURBO_EXTENDS$",
+        "@happyvertical/smrt-commerce#build"
+      ]
+    },
     "test:unit:1of2": {
       "dependsOn": [
         "$TURBO_EXTENDS$",
-        "sync:kit"
+        "sync:kit",
+        "@happyvertical/smrt-commerce#build"
       ]
     },
     "test:unit:2of2": {
       "dependsOn": [
         "$TURBO_EXTENDS$",
-        "sync:kit"
+        "sync:kit",
+        "@happyvertical/smrt-commerce#build"
       ]
     },
     "test:configs": {
       "dependsOn": [
         "$TURBO_EXTENDS$",
-        "sync:kit"
+        "sync:kit",
+        "@happyvertical/smrt-commerce#build"
       ]
     },
     "test:integration": {

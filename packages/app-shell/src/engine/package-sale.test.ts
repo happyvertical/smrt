@@ -28,6 +28,8 @@ import { OWNER_SLUG } from './principal.ts';
 
 // App Shell depends on no business package. The packages are found from a
 // workspace package that has all four (as a product's own host would be).
+// Commerce's build is a prerequisite of App Shell's test tasks in
+// `turbo.json` for this suite.
 const PACKAGES_FROM = pathToFileURL(
   join(
     dirname(fileURLToPath(import.meta.url)),
@@ -553,6 +555,13 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
         settings: null,
       },
     ]);
+    await expect(
+      op('commerce.purchase-stock', 'issueStockedPurchaseOrder', {
+        operationId: randomUUID(),
+        effectiveAt: AT,
+        contractId: randomUUID(),
+      }),
+    ).rejects.toMatchObject({ details: { code: 'unavailable' } });
     const before = await onHand(carrots);
     const order = await draft([
       { skuId: carrots, quantity: 1, unitPrice: 350 },
@@ -575,9 +584,18 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
       'stock',
       approved,
     );
+    const standing = await orders();
     await expect(post(next.contractId)).rejects.toMatchObject({
       details: { code: 'unavailable' },
     });
+    await expect(
+      op('commerce.warehouse-stock', 'acceptWarehouseSale', {
+        operationId: randomUUID(),
+        effectiveAt: AT,
+        contractId: next.contractId,
+      }),
+    ).rejects.toMatchObject({ details: { code: 'unavailable' } });
+    expect(await orders()).toEqual(standing);
     expect(await onHand(carrots)).toBe(before - 1);
   });
 });
