@@ -1758,6 +1758,12 @@ scripts are disabled for this invocation. A missing or failed `build` script
 stops the job before bundling. This option applies to the unsigned build job
 in both pull-request and release runs.
 
+The unsigned launch check on a GitHub-hosted Mac uses an empty temporary
+user Keychain. The job selects and unlocks it before running the wrapper and
+deletes it on exit, including on a failed launch. This keeps the native
+Keychain path active without a desktop login or a signing identity. The
+separate signing job uses its own Keychain.
+
 With `release: true` (default branch only) it builds, signs, notarizes and
 publishes. The table shows the default `desktop-release` environment.
 
