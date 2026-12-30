@@ -1926,6 +1926,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./metadata",
+    "issue": 6690,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-core#./app-models",
+      "@happyvertical/smrt-profiles#."
+    ],
+    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./http",
     "issue": 5674,
     "nearest": [

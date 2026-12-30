@@ -7,6 +7,73 @@ generating interfaces, or extending the framework runtime. If you want a full
 application scaffold with users and tenancy already wired, start with
 [`smrt-template-sveltekit`](../template-sveltekit/README.md).
 
+## Typed metadata reads
+
+Use `@happyvertical/smrt-core/metadata` to interpret **one field on one
+subject** after loading a bounded set of authorized observations. This helper
+uses Core's DataQuery scalar, predicate and timestamp rules. It does no I/O
+and adds no tables, routes, global registry or migration.
+
+| Need | Existing owner |
+| --- | --- |
+| Declared subclass field in the shared STI table | `@meta()` or `Meta<T>` and the model's save path |
+| An app-defined field or list with its own schema | [App model editor](agents/app-models.md) |
+| Scoped working memory | [Object memory](agents/memory.md) |
+| Stored profile, place or asset values | Their respective model APIs |
+| Accepted facts and provenance | [Facts](../facts/README.md) |
+
+Keep using those write paths. A host adapter supplies the field definition
+and expected identity from trusted configuration and the active tenant.
+Load values and evidence through the owner's access checks. Derive each
+row's identity from its persisted owner. Do not stamp an expected identity
+onto unverified rows. The reader checks that the scopes agree but cannot
+authorize a caller, verify a source or detect an omitted observation.
+
+```ts
+import { readMetadata } from '@happyvertical/smrt-core/metadata';
+
+const subject = {
+  tenantId: 'example-tenant',
+  type: '@happyvertical/smrt-places:Place',
+  id: 'town-42',
+};
+const matches = readMetadata(
+  {
+    subject,
+    field: {
+      id: 'population',
+      subjectType: subject.type,
+      type: 'number',
+      unit: 'people',
+    },
+    asOf: '2026-01-01T00:00:00Z',
+    condition: {
+      kind: 'condition', field: 'population', operator: 'gt', value: 10000,
+    },
+  },
+  [{ subject, field: 'population', value: 10001, unit: 'people',
+     from: '2025-01-01T00:00:00Z', evidence: ['observation-1'] }],
+);
+// [{ value: 10001, evidence: ['observation-1'] }]
+```
+
+- Values are native strings, booleans, finite numbers or RFC 3339 datetime
+  strings. For text-backed storage supply `encoding: 'text'` to decode
+  JSON-format numbers or the exact strings `true` and `false`. Numeric
+  comparisons use JavaScript number precision. Units must match exactly.
+- Supply no row for an absent value. Null is rejected. Zero, false and empty
+  text count as present. Omit the condition to read all effective values.
+  `isNotNull` and `eq` work on all types. Numbers and datetimes also support
+  `gt`, `gte`, `lt` and `lte`. A condition uses the definition's unit.
+- Times are normalized to UTC milliseconds. An interval includes `from`
+  and excludes `until`. Missing bounds are open. Close the earlier interval
+  when supplying a correction. Equal active values combine distinct evidence
+  references in input order. Different active values require `multiple: true`
+  or the read throws before filtering.
+- An empty result means no supplied value matched. Track missing or incomplete
+  coverage separately. For searches across a collection, apply access,
+  filtering and distinct-subject counting before paging at the data owner.
+
 ## Live cookbook exposure
 
 Generate the installed superset once with explicit `smrt({ expose })`, then install

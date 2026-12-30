@@ -4,12 +4,14 @@
  * with the links going when the picture or the place is deleted. Gated on
  * `DATABASE_URL` (see `scripts/run-with-ci-postgres.mjs`).
  */
+
 import { randomUUID } from 'node:crypto';
 import {
   AssetCollection,
   AssetTagCollection,
 } from '@happyvertical/smrt-assets';
 import { GlobalInterceptors } from '@happyvertical/smrt-core';
+import { readMetadata } from '@happyvertical/smrt-core/metadata';
 import {
   createTenantInterceptor,
   withTenant,
@@ -75,6 +77,59 @@ describePostgres('picture links on PostgreSQL', () => {
       }),
     );
   }
+
+  it('reads typed place metadata from PostgreSQL under the owning tenant', async () => {
+    const tenantId = randomUUID();
+    const id = await withTenant({ tenantId }, async () => {
+      const place = await places.create({ name: 'Example Town', tenantId });
+      place.setMetadata({ population: 10001 });
+      await place.save();
+      return place.id as string;
+    });
+    await withTenant({ tenantId }, async () => {
+      const place = await places.get({ id });
+      if (!place) throw new Error('Place was not persisted');
+      const subject = {
+        tenantId,
+        type: '@happyvertical/smrt-places:Place',
+        id,
+      };
+      const values = readMetadata(
+        {
+          subject,
+          field: {
+            id: 'population',
+            subjectType: subject.type,
+            type: 'number',
+            unit: 'people',
+          },
+          asOf: '2026-01-01T00:00:00Z',
+          condition: {
+            kind: 'condition',
+            field: 'population',
+            operator: 'gt',
+            value: 10000,
+          },
+        },
+        [
+          {
+            subject: {
+              ...subject,
+              id: place.id as string,
+              tenantId: place.tenantId as string,
+            },
+            field: 'population',
+            unit: 'people',
+            value: place.getMetadata().population,
+          },
+        ],
+      );
+      expect(values).toEqual([{ value: 10001, evidence: [] }]);
+    });
+    expect(
+      await withTenant({ tenantId: randomUUID() }, () => places.get({ id })),
+    ).toBeNull();
+  });
 
   it('links pictures to a place, keeps one main picture, refuses other towns, cascades', async () => {
     const townA = randomUUID();
