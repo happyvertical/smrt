@@ -1,140 +1,146 @@
 <script lang="ts">
-  import { type InboxEntry, uploadRefusalMessage } from '@happyvertical/smrt-ingestion/svelte';
-  import { Alert } from '@happyvertical/smrt-ui/feedback';
-  import { Field, FilePicker, Input } from '@happyvertical/smrt-ui/forms';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
-  import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
-  import { onMount } from 'svelte';
-  import { goto, invalidateAll } from '$app/navigation';
-  import { M } from '../../lib/i18n/cookbook.js';
-  import {
-    createIntakeClient,
-    INTAKE_MAX_UPLOAD_BYTES,
-    type IntakeReason,
-  } from '../../lib/intake-client.js';
+import {
+  type InboxEntry,
+  uploadRefusalMessage,
+} from '@happyvertical/smrt-ingestion/svelte';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { Field, FilePicker, Input } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
+import { onMount } from 'svelte';
+import { goto, invalidateAll } from '$app/navigation';
+import { M } from '../../lib/i18n/cookbook.js';
+import {
+  createIntakeClient,
+  INTAKE_MAX_UPLOAD_BYTES,
+  type IntakeReason,
+} from '../../lib/intake-client.js';
 
-  const { t } = useI18n();
+const { t } = useI18n();
 
-  const POLL_MS = 3000;
-  const size = INTAKE_MAX_UPLOAD_BYTES / (1024 * 1024);
-  // Why each failed row failed, as the host last reported it.
-  let reasons = $state<Record<string, IntakeReason>>({});
+const POLL_MS = 3000;
+const size = INTAKE_MAX_UPLOAD_BYTES / (1024 * 1024);
+// Why each failed row failed, as the host last reported it.
+let reasons = $state<Record<string, IntakeReason>>({});
 
-  const client = createIntakeClient({
-    refusals: {
-      tooLarge: t(M['cookbook.intake.refuse_too_large'], { size }),
-      unsupported: t(M['cookbook.intake.refuse_unsupported']),
-      invalid: t(M['cookbook.intake.refuse_invalid']),
-    },
-    // Each read reports its own page only.
-    onreasons: (next) => (reasons = { ...reasons, ...next }),
-  });
+const client = createIntakeClient({
+  refusals: {
+    tooLarge: t(M['cookbook.intake.refuse_too_large'], { size }),
+    unsupported: t(M['cookbook.intake.refuse_unsupported']),
+    invalid: t(M['cookbook.intake.refuse_invalid']),
+  },
+  // Each read reports its own page only.
+  onreasons: (next) => (reasons = { ...reasons, ...next }),
+});
 
-  let items = $state<InboxEntry[]>([]);
-  let cursor = $state<string>();
-  let loading = $state(true);
-  let failed = $state(false);
-  let extended = false;
-  let latest = 0;
+let items = $state<InboxEntry[]>([]);
+let cursor = $state<string>();
+let loading = $state(true);
+let failed = $state(false);
+let extended = false;
+let latest = 0;
 
-  /** Read the first page again, or add the next one. A newer read wins. */
-  async function load(more = false) {
-    const mine = ++latest;
-    loading = true;
-    try {
-      const read = await client.list(more ? { cursor } : {});
-      if (mine !== latest) return;
-      const shown = new Set(more ? items.map((entry) => entry.item.id) : []);
-      const added = read.items.filter((entry) => !shown.has(entry.item.id));
-      items = more ? [...items, ...added] : added;
-      cursor = read.nextCursor;
-      extended = more;
-      failed = false;
-    } catch {
-      if (mine !== latest) return;
-      // Whether this was a passing fault or access that ended is not known,
-      // so nothing read earlier stays on screen.
-      items = [];
-      cursor = undefined;
-      failed = true;
-    }
-    loading = false;
+/** Read the first page again, or add the next one. A newer read wins. */
+async function load(more = false) {
+  const mine = ++latest;
+  loading = true;
+  try {
+    const read = await client.list(more ? { cursor } : {});
+    if (mine !== latest) return;
+    const shown = new Set(more ? items.map((entry) => entry.item.id) : []);
+    const added = read.items.filter((entry) => !shown.has(entry.item.id));
+    items = more ? [...items, ...added] : added;
+    cursor = read.nextCursor;
+    extended = more;
+    failed = false;
+  } catch {
+    if (mine !== latest) return;
+    // Whether this was a passing fault or access that ended is not known,
+    // so nothing read earlier stays on screen.
+    items = [];
+    cursor = undefined;
+    failed = true;
   }
-  onMount(() => {
-    void load();
-    // Follow a document while it is read. Reading again would drop added pages.
-    const timer = setInterval(() => {
-      if (!loading && !adding && !extended && items.some(reading)) void load();
-    }, POLL_MS);
-    return () => {
-      latest += 1;
-      clearInterval(timer);
-    };
-  });
+  loading = false;
+}
+onMount(() => {
+  void load();
+  // Follow a document while it is read. Reading again would drop added pages.
+  const timer = setInterval(() => {
+    if (!loading && !adding && !extended && items.some(reading)) void load();
+  }, POLL_MS);
+  return () => {
+    latest += 1;
+    clearInterval(timer);
+  };
+});
 
-  let picker = $state<ReturnType<typeof FilePicker>>();
-  let adding = $state(false);
-  let problem = $state('');
-  let dropped = 0;
+let picker = $state<ReturnType<typeof FilePicker>>();
+let adding = $state(false);
+let problem = $state('');
+let dropped = 0;
 
-  async function add(files: File[]) {
-    // The picker takes one file, so a drop of several would lose the others.
-    const several = dropped > 1;
-    dropped = 0;
-    if (adding || !files.length) return;
-    problem = several ? t(M['cookbook.intake.refuse_invalid']) : '';
-    let kept: { itemId: string } | undefined;
-    if (!several) {
-      adding = true;
-      try {
-        kept = await client.upload(files, crypto.randomUUID());
-      } catch (error) {
-        problem = uploadRefusalMessage(error) ?? t(M['cookbook.intake.add_failed']);
-        // It may have arrived even without an answer: show what is there.
-        if (!uploadRefusalMessage(error)) void load();
-      }
-    }
-    picker?.clear();
+async function add(files: File[]) {
+  // The picker takes one file, so a drop of several would lose the others.
+  const several = dropped > 1;
+  dropped = 0;
+  if (adding || !files.length) return;
+  problem = several ? t(M['cookbook.intake.refuse_invalid']) : '';
+  let kept: { itemId: string } | undefined;
+  if (!several) {
+    adding = true;
     try {
-      if (!kept) return;
-      // A kept document changes the nav count, so the layout reads again.
-      await invalidateAll().catch(() => undefined);
-      await goto(`/intake/${encodeURIComponent(kept.itemId)}`);
-    } finally {
-      adding = false;
+      kept = await client.upload(files, crypto.randomUUID());
+    } catch (error) {
+      problem =
+        uploadRefusalMessage(error) ?? t(M['cookbook.intake.add_failed']);
+      // It may have arrived even without an answer: show what is there.
+      if (!uploadRefusalMessage(error)) void load();
     }
   }
+  picker?.clear();
+  try {
+    if (!kept) return;
+    // A kept document changes the nav count, so the layout reads again.
+    await invalidateAll().catch(() => undefined);
+    await goto(`/intake/${encodeURIComponent(kept.itemId)}`);
+  } finally {
+    adding = false;
+  }
+}
 
-  const reading = (entry: InboxEntry) => entry.state === 'processing';
-  const label = (entry: InboxEntry) =>
-    entry.labelFallback?.kind === 'intake'
-      ? t(M['cookbook.intake.unnamed'], { id: entry.labelFallback.shortId })
-      : entry.label;
-  const stateText = (entry: InboxEntry) =>
-    t(
-      entry.state === 'unresolved'
-        ? M['cookbook.intake.state_unresolved']
-        : entry.state === 'resolved'
-          ? M['cookbook.intake.state_closed']
-          : `ingestion.${entry.state}`,
-    );
-  const reasonText = (reason: IntakeReason | undefined) =>
-    t(
-      reason === 'no_text'
-        ? M['cookbook.intake.reason_no_text']
-        : reason === 'some_pages_no_text'
-          ? M['cookbook.intake.reason_some_pages']
-          : reason === 'cut_short'
-            ? M['cookbook.intake.reason_cut_short']
-            : M['cookbook.intake.reason_failed'],
-    );
-
-  let query = $state('');
-  const wanted = $derived(query.trim().toLocaleLowerCase());
-  const found = $derived(
-    wanted ? items.filter((entry) => label(entry).toLocaleLowerCase().includes(wanted)) : items,
+const reading = (entry: InboxEntry) => entry.state === 'processing';
+const label = (entry: InboxEntry) =>
+  entry.labelFallback?.kind === 'intake'
+    ? t(M['cookbook.intake.unnamed'], { id: entry.labelFallback.shortId })
+    : entry.label;
+const stateText = (entry: InboxEntry) =>
+  t(
+    entry.state === 'unresolved'
+      ? M['cookbook.intake.state_unresolved']
+      : entry.state === 'resolved'
+        ? M['cookbook.intake.state_closed']
+        : `ingestion.${entry.state}`,
   );
+const reasonText = (reason: IntakeReason | undefined) =>
+  t(
+    reason === 'no_text'
+      ? M['cookbook.intake.reason_no_text']
+      : reason === 'some_pages_no_text'
+        ? M['cookbook.intake.reason_some_pages']
+        : reason === 'cut_short'
+          ? M['cookbook.intake.reason_cut_short']
+          : M['cookbook.intake.reason_failed'],
+  );
+
+let query = $state('');
+const wanted = $derived(query.trim().toLocaleLowerCase());
+const found = $derived(
+  wanted
+    ? items.filter((entry) => label(entry).toLocaleLowerCase().includes(wanted))
+    : items,
+);
 </script>
 
 <svelte:head><title>{t(M['cookbook.intake.title'])}</title></svelte:head>

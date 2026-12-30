@@ -19,7 +19,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, matchesGlob, relative, resolve } from 'node:path';
 import { discoverWorkspaces } from './workspaces.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -131,7 +131,8 @@ const LEGACY_APP_BRANDED_SOURCE_SHIMS = new Map([
     ]),
   ],
 ]);
-const SINGLE_APP_BRAND_PATH_RE = /(?:^|[/.-])(?:hearth|crunchlabs)(?:[/.-]|$)/i;
+const SINGLE_APP_BRAND_PATH_RE =
+  /(?:^|[/._-])(?:hearth|crunchlabs|easy[-_.]?peasy[-_.]?grade[-_.]?4)(?:[/._-]|$)/i;
 
 // Frozen Biome strictness ratchet ceilings (#6633). Every newly admitted
 // package inherits `noExplicitAny: "error"`, `noUnusedVariables: "error"`, and
@@ -624,6 +625,28 @@ function stripVitestCommentsAndNonTestBlocks(source) {
   return out;
 }
 
+function globPatternMatchesTsKind(pattern, kind) {
+  // Match real sample TypeScript test/spec paths (`*.test.ts` / `*.spec.ts`)
+  // within the pattern's static directory prefix so `.spec.js`, `.spec.mts`,
+  // and `.spec.js.ts` cannot satisfy the `.ts` gate.
+  const normalized = pattern.trim().replace(/^\.\//, '');
+  if (!normalized || normalized.startsWith('!')) return false;
+  const firstWildcard = normalized.search(/[*?{[]/);
+  const slashBeforeWildcard =
+    firstWildcard === -1
+      ? normalized.lastIndexOf('/')
+      : normalized.lastIndexOf('/', firstWildcard);
+  const prefix =
+    slashBeforeWildcard === -1
+      ? ''
+      : normalized.slice(0, slashBeforeWildcard + 1);
+  return (
+    matchesGlob(`${prefix}example.${kind}.ts`, normalized) ||
+    matchesGlob(`${prefix}nested/example.${kind}.ts`, normalized) ||
+    matchesGlob(`${prefix}example.dom.${kind}.ts`, normalized)
+  );
+}
+
 function findVitestIncludeViolations(name, content) {
   if (EXEMPTIONS.vitestSpecOnlyPackages.has(name)) return [];
   const cleaned = stripVitestCommentsAndNonTestBlocks(content);
@@ -632,11 +655,14 @@ function findVitestIncludeViolations(name, content) {
   const issues = [];
   for (const raw of matches) {
     const compact = raw.replace(/\s+/g, ' ');
-    const hasTest = /\.test\b|\{[^}]*\btest\b[^}]*\}/.test(compact);
-    const hasSpec = /\.spec\b|\{[^}]*\bspec\b[^}]*\}/.test(compact);
-    if (!hasTest || !hasSpec) {
+    const patterns = [...raw.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)].map(
+      (m) => m[2],
+    );
+    const hasTestTs = patterns.some((p) => globPatternMatchesTsKind(p, 'test'));
+    const hasSpecTs = patterns.some((p) => globPatternMatchesTsKind(p, 'spec'));
+    if (!hasTestTs || !hasSpecTs) {
       issues.push(
-        `vitest.config.ts test ${compact} must include both *.test.ts and *.spec.ts patterns`,
+        `vitest.config.ts test ${compact} must include both *.test.ts and *.spec.ts TypeScript patterns`,
       );
     }
   }
@@ -689,6 +715,66 @@ function findSingleAppBrandingViolations(name) {
   return issues;
 }
 
+function ruleSettingLevel(setting) {
+  if (typeof setting === 'string') return setting;
+  if (setting && typeof setting === 'object' && typeof setting.level === 'string') {
+    return setting.level;
+  }
+  return undefined;
+}
+
+function biomeIncludesMatchesPath(includes, candidatePath) {
+  if (!Array.isArray(includes) || includes.length === 0) return false;
+  let matched = false;
+  for (const raw of includes) {
+    const pat = String(raw).trim();
+    if (!pat) continue;
+    if (pat.startsWith('!!')) {
+      const inner = pat.slice(2);
+      if (matchesGlob(candidatePath, inner) || matchesGlob(candidatePath, `${inner}/**`)) {
+        return false;
+      }
+      continue;
+    }
+    if (pat.startsWith('!')) {
+      const inner = pat.slice(1);
+      if (matchesGlob(candidatePath, inner) || matchesGlob(candidatePath, `${inner}/**`)) {
+        matched = false;
+      }
+      continue;
+    }
+    if (matchesGlob(candidatePath, pat) || matchesGlob(candidatePath, `${pat}/**`)) {
+      matched = true;
+    }
+  }
+  return matched;
+}
+
+function effectiveBiomeRuleLevelsForPath(biome, candidatePath) {
+  const effective = new Map();
+  const applyRulesObject = (rules) => {
+    if (!rules || typeof rules !== 'object') return;
+    for (const [group, groupRules] of Object.entries(rules)) {
+      if (!groupRules || typeof groupRules !== 'object') continue;
+      for (const [ruleName, setting] of Object.entries(groupRules)) {
+        const level = ruleSettingLevel(setting);
+        if (level) {
+          effective.set(`${group}.${ruleName}`, level);
+        }
+      }
+    }
+  };
+
+  applyRulesObject(biome.linter?.rules);
+  const overrides = Array.isArray(biome.overrides) ? biome.overrides : [];
+  for (const ov of overrides) {
+    if (biomeIncludesMatchesPath(ov?.includes, candidatePath)) {
+      applyRulesObject(ov?.linter?.rules);
+    }
+  }
+  return effective;
+}
+
 function checkBiomeRatchet() {
   const biomePath = join(ROOT, 'biome.json');
   if (!existsSync(biomePath)) return [];
@@ -700,8 +786,75 @@ function checkBiomeRatchet() {
   }
   const issues = [];
   const overrides = Array.isArray(biome.overrides) ? biome.overrides : [];
-  let sawDefaultAnyError = false;
-  let sawDefaultUnusedError = false;
+
+  // 1. Evaluate effective Biome rule cascade on a hypothetical newly admitted
+  //    package (`packages/__ratchet_probe__/src/{index.ts,Component.tsx,Component.svelte}`)
+  //    so no glob form (`packages/*/src/**/*.{ts,tsx}`, `packages/**`, etc.) can
+  //    downgrade default strictness below "error".
+  const probeTs = effectiveBiomeRuleLevelsForPath(
+    biome,
+    'packages/__ratchet_probe__/src/index.ts',
+  );
+  const probeTsx = effectiveBiomeRuleLevelsForPath(
+    biome,
+    'packages/__ratchet_probe__/src/Component.tsx',
+  );
+  const probeSvelte = effectiveBiomeRuleLevelsForPath(
+    biome,
+    'packages/__ratchet_probe__/src/Component.svelte',
+  );
+
+  if (
+    probeTs.get('suspicious.noExplicitAny') !== 'error' ||
+    probeTsx.get('suspicious.noExplicitAny') !== 'error' ||
+    probeSvelte.get('suspicious.noExplicitAny') !== 'error'
+  ) {
+    issues.push(
+      'biome.json must enforce suspicious.noExplicitAny = "error" across packages/*/src/**/*.{ts,tsx,svelte} by default (#6633)',
+    );
+  }
+  if (
+    probeTs.get('correctness.noUnusedVariables') !== 'error' ||
+    probeTsx.get('correctness.noUnusedVariables') !== 'error'
+  ) {
+    issues.push(
+      'biome.json must enforce correctness.noUnusedVariables = "error" across packages/*/src/**/*.{ts,tsx} by default (#6633)',
+    );
+  }
+  if (
+    probeTs.get('style.useNamingConvention') !== 'error' ||
+    probeTsx.get('style.useNamingConvention') !== 'error'
+  ) {
+    issues.push(
+      'biome.json must enforce style.useNamingConvention = "error" across packages/*/src/**/*.{ts,tsx} by default (#6633)',
+    );
+  }
+
+  for (const ov of overrides) {
+    const includes = Array.isArray(ov?.includes) ? ov.includes : [];
+    const matchesProbeTs =
+      biomeIncludesMatchesPath(includes, 'packages/__ratchet_probe__/src/index.ts') ||
+      biomeIncludesMatchesPath(includes, 'packages/__ratchet_probe__/src/Component.tsx');
+    if (!matchesProbeTs) continue;
+    const rules = ov?.linter?.rules ?? {};
+    for (const [group, groupRules] of Object.entries(rules)) {
+      if (!groupRules || typeof groupRules !== 'object') continue;
+      for (const [ruleName, setting] of Object.entries(groupRules)) {
+        const level = ruleSettingLevel(setting);
+        if (!level || level === 'error') continue;
+        const qualified = `${group}.${ruleName}`;
+        if (!BIOME_GLOBAL_SRC_OFF_RULES_CEILING.has(qualified)) {
+          issues.push(
+            `blanket packages/*/src/** override "${qualified}: ${level}" is forbidden — use a shrinking per-package ratchet instead (#6633)`,
+          );
+        }
+      }
+    }
+  }
+
+  // 2. Check effective levels across every workspace package and every
+  //    override-referenced package (`packages/<pkg>/src/...`).
+  const candidatePkgs = new Set(listPackages());
   const anyExemptPkgs = new Set();
   const unusedExemptPkgs = new Set();
   const namingExemptPkgs = new Set();
@@ -709,94 +862,81 @@ function checkBiomeRatchet() {
   for (const ov of overrides) {
     const includes = Array.isArray(ov?.includes) ? ov.includes : [];
     const rules = ov?.linter?.rules ?? {};
-    const isBlanketPkgTsSrc = includes.some(
-      (p) =>
-        p === 'packages/*/src/**/*.ts' || p === 'packages/*/src/**/*.tsx',
-    );
-    const isBlanketPkgSvelteSrc = includes.includes(
-      'packages/*/src/**/*.svelte',
-    ) && !isBlanketPkgTsSrc && !includes.some((p) => String(p).includes('vite-plugin'));
-
-    if (isBlanketPkgTsSrc && rules.suspicious?.noExplicitAny === 'error') {
-      sawDefaultAnyError = true;
-    }
-    if (isBlanketPkgTsSrc && rules.correctness?.noUnusedVariables === 'error') {
-      sawDefaultUnusedError = true;
-    }
-
-    if (isBlanketPkgTsSrc) {
-      for (const [group, groupRules] of Object.entries(rules)) {
-        if (!groupRules || typeof groupRules !== 'object') continue;
-        for (const [ruleName, setting] of Object.entries(groupRules)) {
-          const level =
-            typeof setting === 'string' ? setting : setting?.level;
-          if (level !== 'off') continue;
-          const qualified = `${group}.${ruleName}`;
-          if (!BIOME_GLOBAL_SRC_OFF_RULES_CEILING.has(qualified)) {
-            issues.push(
-              `blanket packages/*/src/** override "${qualified}: off" is forbidden — use a shrinking per-package ratchet instead (#6633)`,
-            );
-          }
-        }
-      }
-    }
-    if (isBlanketPkgSvelteSrc && rules.suspicious?.noExplicitAny === 'off') {
-      issues.push(
-        'blanket packages/*/src/**/*.svelte override "suspicious.noExplicitAny: off" is forbidden (#6633)',
-      );
-    }
-
     const targetedPkgs = new Set();
     for (const pattern of includes) {
       const m = /^packages\/([^/*]+)\/src\//.exec(String(pattern));
-      if (m) targetedPkgs.add(m[1]);
+      if (m) {
+        targetedPkgs.add(m[1]);
+        candidatePkgs.add(m[1]);
+      }
     }
     if (targetedPkgs.size === 0) continue;
-
-    if (rules.suspicious?.noExplicitAny === 'off') {
+    const anyLevel = ruleSettingLevel(rules.suspicious?.noExplicitAny);
+    if (anyLevel && anyLevel !== 'error') {
       for (const pkg of targetedPkgs) anyExemptPkgs.add(pkg);
     }
-    if (rules.correctness?.noUnusedVariables === 'off') {
+    const unusedLevel = ruleSettingLevel(rules.correctness?.noUnusedVariables);
+    if (unusedLevel && unusedLevel !== 'error') {
       for (const pkg of targetedPkgs) unusedExemptPkgs.add(pkg);
     }
-    const namingLevel =
-      typeof rules.style?.useNamingConvention === 'string'
-        ? rules.style.useNamingConvention
-        : rules.style?.useNamingConvention?.level;
-    if (namingLevel === 'off') {
+    const namingLevel = ruleSettingLevel(rules.style?.useNamingConvention);
+    if (namingLevel && namingLevel !== 'error') {
       for (const pkg of targetedPkgs) namingExemptPkgs.add(pkg);
     }
   }
 
-  if (!sawDefaultAnyError) {
-    issues.push(
-      'biome.json must enforce suspicious.noExplicitAny = "error" across packages/*/src/** by default (#6633)',
+  for (const pkg of candidatePkgs) {
+    const pkgTs = effectiveBiomeRuleLevelsForPath(
+      biome,
+      `packages/${pkg}/src/index.ts`,
     );
-  }
-  if (!sawDefaultUnusedError) {
-    issues.push(
-      'biome.json must enforce correctness.noUnusedVariables = "error" across packages/*/src/**/*.{ts,tsx} by default (#6633)',
+    const pkgTsx = effectiveBiomeRuleLevelsForPath(
+      biome,
+      `packages/${pkg}/src/Component.tsx`,
     );
+    const pkgSvelte = effectiveBiomeRuleLevelsForPath(
+      biome,
+      `packages/${pkg}/src/Component.svelte`,
+    );
+    if (
+      pkgTs.get('suspicious.noExplicitAny') !== 'error' ||
+      pkgTsx.get('suspicious.noExplicitAny') !== 'error' ||
+      pkgSvelte.get('suspicious.noExplicitAny') !== 'error'
+    ) {
+      anyExemptPkgs.add(pkg);
+    }
+    if (
+      pkgTs.get('correctness.noUnusedVariables') !== 'error' ||
+      pkgTsx.get('correctness.noUnusedVariables') !== 'error'
+    ) {
+      unusedExemptPkgs.add(pkg);
+    }
+    if (
+      pkgTs.get('style.useNamingConvention') !== 'error' ||
+      pkgTsx.get('style.useNamingConvention') !== 'error'
+    ) {
+      namingExemptPkgs.add(pkg);
+    }
   }
 
   for (const pkg of [...anyExemptPkgs].sort()) {
     if (!BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING.has(pkg)) {
       issues.push(
-        `package "${pkg}" cannot be added to noExplicitAny: "off" — exemptions may only shrink (allowed legacy ceiling: ${[...BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING].join(', ')})`,
+        `package "${pkg}" cannot be added to noExplicitAny exemption — exemptions may only shrink (allowed legacy ceiling: ${[...BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING].join(', ')})`,
       );
     }
   }
   for (const pkg of [...unusedExemptPkgs].sort()) {
     if (!BIOME_NO_UNUSED_VARIABLES_EXEMPT_CEILING.has(pkg)) {
       issues.push(
-        `package "${pkg}" cannot be added to noUnusedVariables: "off" — exemptions may only shrink`,
+        `package "${pkg}" cannot be added to noUnusedVariables exemption — exemptions may only shrink`,
       );
     }
   }
   for (const pkg of [...namingExemptPkgs].sort()) {
     if (!BIOME_USE_NAMING_CONVENTION_EXEMPT_CEILING.has(pkg)) {
       issues.push(
-        `package "${pkg}" cannot be added to useNamingConvention: "off" — exemptions may only shrink`,
+        `package "${pkg}" cannot be added to useNamingConvention exemption — exemptions may only shrink`,
       );
     }
   }

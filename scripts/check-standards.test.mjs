@@ -319,6 +319,23 @@ test('standards rejects single-app branded source modules outside frozen legacy 
     failed.stderr,
     /single-app branded module "src\/hearth-custom-preset\.ts" is forbidden/,
   );
+
+  rmSync(join(root, 'packages/example/src/hearth-custom-preset.ts'));
+  writeFixture(
+    root,
+    'packages/example/src/easy_peasy_grade_4_profile.ts',
+    'export {};\n',
+  );
+  const easyPeasyFailed = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(easyPeasyFailed.status, 1);
+  assert.match(
+    easyPeasyFailed.stderr,
+    /single-app branded module "src\/easy_peasy_grade_4_profile\.ts" is forbidden/,
+  );
 });
 
 test('standards requires custom vitest.config.ts include globs to cover both *.test.ts and *.spec.ts', (t) => {
@@ -367,8 +384,52 @@ test('standards requires custom vitest.config.ts include globs to cover both *.t
   assert.equal(missingSpec.status, 1);
   assert.match(
     missingSpec.stderr,
-    /must include both \*\.test\.ts and \*\.spec\.ts patterns/,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
   );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.js'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const jsOnlySpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(jsOnlySpec.status, 1);
+  assert.match(
+    jsOnlySpec.stderr,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
+  );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.js.ts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const jsDotTsSpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(jsDotTsSpec.status, 1);
+  assert.match(
+    jsDotTsSpec.stderr,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
+  );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.mts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const mtsOnlySpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(mtsOnlySpec.status, 1);
 
   writeFixture(
     root,
@@ -422,11 +483,16 @@ test('standards enforces Biome noExplicitAny / noUnusedVariables ratchet ceiling
     JSON.stringify({
       overrides: [
         {
-          includes: ['packages/*/src/**/*.ts'],
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
           linter: {
             rules: {
               suspicious: { noExplicitAny: 'error' },
               correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
             },
           },
         },
@@ -450,7 +516,49 @@ test('standards enforces Biome noExplicitAny / noUnusedVariables ratchet ceiling
   assert.equal(expanded.status, 1);
   assert.match(
     expanded.stderr,
-    /package "new-regression-pkg" cannot be added to noExplicitAny: "off"/,
+    /package "new-regression-pkg" cannot be added to noExplicitAny/,
+  );
+
+  // Severity downgrade (`"warn"`) via brace-expansion blanket glob (`packages/*/src/**/*.{ts,tsx}`) must also fail.
+  writeFixture(
+    root,
+    'biome.json',
+    JSON.stringify({
+      overrides: [
+        {
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'error' },
+              correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
+            },
+          },
+        },
+        {
+          includes: ['packages/*/src/**/*.{ts,tsx}'],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'warn' },
+            },
+          },
+        },
+      ],
+    }),
+  );
+  const downgraded = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(downgraded.status, 1);
+  assert.match(
+    downgraded.stderr,
+    /noExplicitAny/,
   );
 
   writeFixture(
@@ -459,11 +567,16 @@ test('standards enforces Biome noExplicitAny / noUnusedVariables ratchet ceiling
     JSON.stringify({
       overrides: [
         {
-          includes: ['packages/*/src/**/*.ts'],
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
           linter: {
             rules: {
               suspicious: { noExplicitAny: 'error' },
               correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
             },
           },
         },

@@ -1,9 +1,16 @@
-import { M } from '../i18n/cookbook.js';
+import type { M } from '../i18n/cookbook.js';
 
 /** One value in a records list, before it is written in the person's language. */
-export type ListCell = { text: string; amount?: number; currency?: string; direction?: string };
+export type ListCell = {
+  text: string;
+  amount?: number;
+  currency?: string;
+  direction?: string;
+};
 
-const words: Readonly<Record<string, Readonly<Record<string, keyof typeof M>>>> = {
+const words: Readonly<
+  Record<string, Readonly<Record<string, keyof typeof M>>>
+> = {
   state: {
     available: 'cookbook.list.state_available',
     allocated: 'cookbook.list.state_allocated',

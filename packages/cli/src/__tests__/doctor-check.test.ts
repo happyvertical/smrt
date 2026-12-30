@@ -97,13 +97,19 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
       ].join('\n'),
     );
 
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Invoice } from '../modules/billing/models/Invoice.js';\n",
+    );
+
     const report = runDoctorStaticCheck(root);
     expect(report.ok).toBe(true);
     expect(report.findings).toEqual([]);
-    expect(report.scannedFiles).toBe(3);
+    expect(report.scannedFiles).toBe(4);
     expect(report.summary).toEqual({ errors: 0, warnings: 0, info: 0 });
     expect(formatDoctorStaticCheckReport(report)[0]).toContain(
-      'Static source guardrails passed (3 file(s) scanned)',
+      'Static source guardrails passed (4 file(s) scanned)',
     );
   });
 
@@ -185,6 +191,12 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
 
     writeProjectFile(
       root,
+      'src/lib/objects/index.ts',
+      "export { Invoice } from '../models/Invoice.js';\n",
+    );
+
+    writeProjectFile(
+      root,
       'src/lib/services/billing.ts',
       [
         "import { Customer, CustomerCollection, BillingService } from '@happyvertical/smrt-crm';",
@@ -249,6 +261,12 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
       ].join('\n'),
     );
 
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Ticket } from '../models/Ticket.js';\n",
+    );
+
     const report = runDoctorStaticCheck(root);
     expect(report.ok).toBe(false);
     expect(report.findings.map((f) => [f.code, f.symbol])).toEqual([
@@ -285,6 +303,12 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
         '}',
         '',
       ].join('\n'),
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Order } from '../models/Order.js';\n",
     );
 
     const report = runDoctorStaticCheck(root);
@@ -328,6 +352,12 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
         '}',
         '',
       ].join('\n'),
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Order } from '../modules/orders/models/Order.js';\n",
     );
 
     writeProjectFile(
@@ -424,6 +454,12 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
       ].join('\n'),
     );
 
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Note } from '../models/Note.js';\n",
+    );
+
     const originalCwd = process.cwd();
     process.chdir(root);
     try {
@@ -450,6 +486,257 @@ describe('smrt doctor --check static source guardrails (#6633)', () => {
         'Static source guardrails passed',
       );
       expect(exitSpy).not.toHaveBeenCalled();
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
+  it('flags eager runtime.classOptions/getCollection inside module-level object/array initializers, static fields, and IIFEs while allowing deferred methods/arrows', () => {
+    const root = createTempProject();
+
+    writeProjectFile(
+      root,
+      'src/lib/server/retained.ts',
+      [
+        'declare const runtime: {',
+        '  classOptions: (name: string) => unknown;',
+        '  getCollection: (name: string) => Promise<unknown>;',
+        '};',
+        '',
+        "export const eagerObj = { invoice: runtime.classOptions('Invoice') };",
+        "export const eagerArr = [runtime.getCollection('Invoice')];",
+        "export const eagerIife = (() => runtime.classOptions('Invoice'))();",
+        "export const eagerCallIife = (function () { return runtime.classOptions('Invoice'); }).call(null);",
+        "export const suspendedGen = (function* () { yield runtime.classOptions('Invoice'); })();",
+        '',
+        'export class ServiceHolder {',
+        "  static eagerStatic = runtime.classOptions('Invoice');",
+        "  deferredInstance = runtime.classOptions('Invoice');",
+        '  load() {',
+        "    return runtime.getCollection('Invoice');",
+        '  }',
+        '}',
+        '',
+        'export const deferredObj = {',
+        '  getOptions() {',
+        "    return runtime.classOptions('Invoice');",
+        '  },',
+        "  arrow: () => ({ invoice: runtime.classOptions('Invoice') }),",
+        '};',
+        '',
+      ].join('\n'),
+    );
+
+    const report = runDoctorStaticCheck(root);
+    expect(report.ok).toBe(false);
+    expect(report.findings.map((f) => [f.code, f.symbol, f.line])).toEqual([
+      ['retained-request-collection', 'runtime.classOptions', 6],
+      ['retained-request-collection', 'runtime.getCollection', 7],
+      ['retained-request-collection', 'runtime.classOptions', 8],
+      ['retained-request-collection', 'runtime.classOptions', 9],
+      ['retained-request-collection', 'runtime.classOptions', 13],
+    ]);
+  });
+
+  it('flags namespace property-access construction (new models.Invoice()) for local and manifest models', () => {
+    const root = createTempProject();
+
+    writeProjectFile(
+      root,
+      '.smrt/manifest.json',
+      JSON.stringify({
+        objects: {
+          '@happyvertical/smrt-crm:Customer': {
+            className: 'Customer',
+            qualifiedName: '@happyvertical/smrt-crm:Customer',
+          },
+        },
+      }),
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/models/Invoice.ts',
+      [
+        "import { smrt, SmrtCollection, SmrtObject } from '@happyvertical/smrt-core';",
+        '@smrt()',
+        'export class Invoice extends SmrtObject {}',
+        'export class InvoiceCollection extends SmrtCollection<Invoice> {}',
+        'export class BillingHelper {}',
+        '',
+      ].join('\n'),
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/models/index.ts',
+      "export * from './Invoice.js';\n",
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export { Invoice, InvoiceCollection } from '../modules/billing/models/index.js';\n",
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/services/create.ts',
+      [
+        "import * as models from '../models/index.js';",
+        '',
+        'export async function badNamespaceConstruct() {',
+        "  const crm = await import('@happyvertical/smrt-crm');",
+        '  const inv = new models.Invoice();',
+        '  const col = new models.InvoiceCollection();',
+        '  const helper = new models.BillingHelper();',
+        '  const cust = new crm.Customer();',
+        '  return { inv, col, helper, cust };',
+        '}',
+        '',
+        'export async function scopedShadowedDynamicImport() {',
+        "  const scoped = await import('../models/index.js');",
+        '  return new scoped.Invoice();',
+        '}',
+        '',
+        'export async function unrelatedSameNameDynamicImport() {',
+        "  const scoped = await import('./nonexistent-utils.js');",
+        '  return new scoped.BillingHelper();',
+        '}',
+        '',
+      ].join('\n'),
+    );
+
+    const report = runDoctorStaticCheck(root);
+    expect(report.ok).toBe(false);
+    expect(report.findings.map((f) => [f.code, f.symbol, f.line])).toEqual([
+      ['direct-model-construction', 'Invoice', 5],
+      ['direct-model-construction', 'Customer', 8],
+      ['direct-model-construction', 'Invoice', 14],
+    ]);
+  });
+
+  it('enforces src/lib/objects/index.ts barrel reachability for local @smrt() models and SmrtCollection subclasses', () => {
+    const root = createTempProject();
+
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/models/Invoice.ts',
+      [
+        "import * as core from '@happyvertical/smrt-core';",
+        '@core.smrt()',
+        'export default class Invoice extends core.SmrtObject {}',
+        'export class InvoiceCollection extends core.SmrtCollection<Invoice> {}',
+        '',
+      ].join('\n'),
+    );
+
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/index.ts',
+      "export * from './models/Invoice.js';\n",
+    );
+
+    // Without src/lib/objects/index.ts, both Invoice and InvoiceCollection fail.
+    const missingBarrel = runDoctorStaticCheck(root);
+    expect(missingBarrel.ok).toBe(false);
+    expect(missingBarrel.findings.map((f) => [f.code, f.symbol])).toEqual([
+      ['missing-objects-barrel-export', 'Invoice'],
+      ['missing-objects-barrel-export', 'InvoiceCollection'],
+    ]);
+
+    // `export *` forwards named `InvoiceCollection` but NOT `export default class Invoice`!
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export * from '../modules/billing/index.js';\n",
+    );
+    const starWithoutDefault = runDoctorStaticCheck(root);
+    expect(starWithoutDefault.ok).toBe(false);
+    expect(starWithoutDefault.findings.map((f) => [f.code, f.symbol])).toEqual([
+      ['missing-objects-barrel-export', 'Invoice'],
+    ]);
+
+    // Type-only export in src/lib/objects/index.ts does not satisfy runtime/scanner barrel registration.
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export type { default as Invoice, InvoiceCollection } from '../modules/billing/models/Invoice.js';\n",
+    );
+    const typeOnlyBarrel = runDoctorStaticCheck(root);
+    expect(typeOnlyBarrel.ok).toBe(false);
+    expect(typeOnlyBarrel.findings).toHaveLength(2);
+
+    // Forwarding default + named exports through module barrel passes cleanly.
+    writeProjectFile(
+      root,
+      'src/lib/modules/billing/index.ts',
+      "export { default as Invoice, InvoiceCollection } from './models/Invoice.js';\n",
+    );
+    writeProjectFile(
+      root,
+      'src/lib/objects/index.ts',
+      "export * from '../modules/billing/index.js';\n",
+    );
+    const cleanBarrel = runDoctorStaticCheck(root);
+    expect(cleanBarrel.ok).toBe(true);
+    expect(cleanBarrel.findings).toEqual([]);
+  });
+
+  it('aggregates --check --packages --json and rejects unsupported --json flag combinations', async () => {
+    const root = createTempProject();
+    writeProjectFile(
+      root,
+      'package.json',
+      JSON.stringify({ name: '@app/demo', private: true }),
+    );
+    writeProjectFile(
+      root,
+      'src/lib/server/bad.ts',
+      "export const sql = 'CREATE TABLE unauthorized_tbl (id TEXT)';\n",
+    );
+
+    const originalCwd = process.cwd();
+    process.chdir(root);
+    try {
+      const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const exitSpy = vi.spyOn(process, 'exit').mockImplementation(((
+        code?: string | number | null,
+      ) => {
+        throw new Error(`exit:${code ?? ''}`);
+      }) as typeof process.exit);
+
+      const handler = utilityCommands.doctor.handler;
+      if (!handler) throw new Error('doctor handler missing');
+
+      // Combined --check --packages --json must run both and fail when check fails
+      await expect(
+        handler([], { check: true, packages: true, json: true }),
+      ).rejects.toThrow('exit:1');
+      const combined = JSON.parse(logSpy.mock.calls.flat().join('\n')) as {
+        ok: boolean;
+        packages: { ok: boolean };
+        check: { ok: boolean; findings: Array<{ code: string }> };
+      };
+      expect(combined.ok).toBe(false);
+      expect(combined.packages.ok).toBe(true);
+      expect(combined.check.ok).toBe(false);
+      expect(combined.check.findings[0]?.code).toBe('hand-written-ddl');
+
+      // Unsupported --check --db --json must fail closed instead of dropping --db
+      logSpy.mockClear();
+      await expect(
+        handler([], { check: true, db: true, json: true }),
+      ).rejects.toThrow('exit:1');
+      const unsupported = JSON.parse(logSpy.mock.calls.flat().join('\n')) as {
+        ok: boolean;
+        error: string;
+      };
+      expect(unsupported.ok).toBe(false);
+      expect(unsupported.error).toContain('--db');
+
+      exitSpy.mockRestore();
+      logSpy.mockRestore();
     } finally {
       process.chdir(originalCwd);
     }

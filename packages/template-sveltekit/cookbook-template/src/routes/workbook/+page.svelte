@@ -1,19 +1,18 @@
 <script lang="ts">
+import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { onMount, tick } from 'svelte';
 import { applyAction, enhance, type SubmitFunction } from '$app/forms';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-
-import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
-import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { Alert } from '@happyvertical/smrt-ui/feedback';
-import { Button, Card } from '@happyvertical/smrt-ui/ui';
-import { onMount, tick } from 'svelte';
 import WorkbookDesignerProgress from '../../lib/components/WorkbookDesignerProgress.svelte';
 import { M } from '../../lib/i18n/cookbook.js';
+import type { PageProps } from './$types';
 import WorkbookFields from './workbook-fields.svelte';
 import WorkbookQuestions from './workbook-questions.svelte';
-import type { PageProps } from './$types';
 
 let { data, form }: PageProps = $props();
 const i18n = useI18n();
@@ -28,22 +27,44 @@ let stopped = $state(false);
 let importPercent = $state<number | null>(null);
 const applying = $derived(working === 'import');
 const values = $derived(form?.values ?? data.values);
-const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
+const review = $derived(
+  form?.review ??
+    (!data.upload && !data.refreshing ? data.saved?.review : undefined),
+);
 const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
-const reviewingSaved = $derived(!data.upload && !data.refreshing && !!data.saved);
+const reviewingSaved = $derived(
+  !data.upload && !data.refreshing && !!data.saved,
+);
 const questions = $derived(form?.review ? form.questions : null);
 const canSave = $derived(!!form?.review && !!form.canSave && !!form.digest);
 const fileName = $derived(data.upload?.filename ?? data.saved?.filename);
 const receipt = $derived(reviewingSaved ? data.saved?.receipt : null);
-const number = $derived(new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }));
+const number = $derived(
+  new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }),
+);
 // A sheet's day is a calendar day, whatever the time zone.
 function day(value: string) {
   const at = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(at);
+  return Number.isNaN(at.getTime())
+    ? value
+    : new Intl.DateTimeFormat(i18n.locale, {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(at);
 }
 const common = $derived([
-  { key: 'quantity', label: t(M['cookbook.workbook.quantity']), required: true },
-  { key: 'unit', label: t(M['cookbook.workbook.unit']), question: t(M['cookbook.workbook.unit_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
+  {
+    key: 'quantity',
+    label: t(M['cookbook.workbook.quantity']),
+    required: true,
+  },
+  {
+    key: 'unit',
+    label: t(M['cookbook.workbook.unit']),
+    question: t(M['cookbook.workbook.unit_question']),
+    required: true,
+    alternative: t(M['cookbook.workbook.fixed_value']),
+  },
   { key: 'productKey', label: t(M['cookbook.workbook.productKey']) },
   { key: 'sku', label: t(M['cookbook.workbook.sku']) },
 ]);
@@ -51,44 +72,96 @@ const openingFields = $derived([
   { key: 'product', label: t(M['cookbook.workbook.product']), required: true },
   ...common,
   { key: 'rowKey', label: t(M['cookbook.workbook.rowKey']) },
-  { key: 'location', label: t(M['cookbook.workbook.location']), question: t(M['cookbook.workbook.location_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
+  {
+    key: 'location',
+    label: t(M['cookbook.workbook.location']),
+    question: t(M['cookbook.workbook.location_question']),
+    required: true,
+    alternative: t(M['cookbook.workbook.fixed_value']),
+  },
 ]);
 const salesFields = $derived([
-  { key: 'product', label: t(M['cookbook.workbook.product']), question: t(M['cookbook.workbook.sale_product_hint']) },
+  {
+    key: 'product',
+    label: t(M['cookbook.workbook.product']),
+    question: t(M['cookbook.workbook.sale_product_hint']),
+  },
   ...common,
-  { key: 'rowKey', label: t(M['cookbook.workbook.sale_row_key']), question: t(M['cookbook.workbook.sale_row_key_hint']) },
+  {
+    key: 'rowKey',
+    label: t(M['cookbook.workbook.sale_row_key']),
+    question: t(M['cookbook.workbook.sale_row_key_hint']),
+  },
   { key: 'date', label: t(M['cookbook.workbook.date']), required: true },
-  { key: 'unitPrice', label: t(M['cookbook.workbook.unitPrice']), required: true },
+  {
+    key: 'unitPrice',
+    label: t(M['cookbook.workbook.unitPrice']),
+    required: true,
+  },
   { key: 'lineTotal', label: t(M['cookbook.workbook.lineTotal']) },
-  { key: 'currency', label: t(M['cookbook.workbook.currency']), question: t(M['cookbook.workbook.currency_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
-  { key: 'transaction', label: t(M['cookbook.workbook.transaction']), question: t(M['cookbook.workbook.transaction_hint']), required: true, alternative: t(M['cookbook.workbook.one_row_one_sale']) },
+  {
+    key: 'currency',
+    label: t(M['cookbook.workbook.currency']),
+    question: t(M['cookbook.workbook.currency_question']),
+    required: true,
+    alternative: t(M['cookbook.workbook.fixed_value']),
+  },
+  {
+    key: 'transaction',
+    label: t(M['cookbook.workbook.transaction']),
+    question: t(M['cookbook.workbook.transaction_hint']),
+    required: true,
+    alternative: t(M['cookbook.workbook.one_row_one_sale']),
+  },
   { key: 'counterparty', label: t(M['cookbook.workbook.counterparty']) },
   { key: 'location', label: t(M['cookbook.workbook.sale_location']) },
 ]);
-const regions = $derived((data.upload?.regions ?? []).map((region) => ({
-  key: region.key,
-  label: t(M['cookbook.workbook.region'], { sheet: region.sheet, row: region.headerRow }),
-  columns: region.columns.map(({ column, header }) => ({
-    value: String(column),
-    header,
-    label: [t(M['cookbook.workbook.column'], { column }), header].filter(Boolean).join(' · '),
+const regions = $derived(
+  (data.upload?.regions ?? []).map((region) => ({
+    key: region.key,
+    label: t(M['cookbook.workbook.region'], {
+      sheet: region.sheet,
+      row: region.headerRow,
+    }),
+    columns: region.columns.map(({ column, header }) => ({
+      value: String(column),
+      header,
+      label: [t(M['cookbook.workbook.column'], { column }), header]
+        .filter(Boolean)
+        .join(' · '),
+    })),
   })),
-})));
+);
 
 const failure = $derived(
-  form?.message ? form.message
-  : form?.invalidFile ? t(M['cookbook.workbook.upload_invalid'])
-  : form?.tooLarge ? t(M['cookbook.workbook.file_limit'], { size: data.maxWorkbookBytes / (1024 * 1024) })
-  : form?.missingRole ? t(M['cookbook.workbook.select_roles'])
-  : form?.reviewFailed ? t(M['cookbook.workbook.review_failed'])
-  : form?.applyFailed ? t(M['cookbook.workbook.apply_failed'])
-  : form?.mustFinishSetup ? t(M['cookbook.workbook.finish_saved_setup'])
-  : data.expired || form?.expired ? t(M['cookbook.workbook.expired'])
-  : stopped ? t(M['cookbook.workbook.connection_lost'])
-  : data.importFailure && !working ? data.importFailure.message ?? t(M['cookbook.workbook.apply_failed'])
-  : null,
+  form?.message
+    ? form.message
+    : form?.invalidFile
+      ? t(M['cookbook.workbook.upload_invalid'])
+      : form?.tooLarge
+        ? t(M['cookbook.workbook.file_limit'], {
+            size: data.maxWorkbookBytes / (1024 * 1024),
+          })
+        : form?.missingRole
+          ? t(M['cookbook.workbook.select_roles'])
+          : form?.reviewFailed
+            ? t(M['cookbook.workbook.review_failed'])
+            : form?.applyFailed
+              ? t(M['cookbook.workbook.apply_failed'])
+              : form?.mustFinishSetup
+                ? t(M['cookbook.workbook.finish_saved_setup'])
+                : data.expired || form?.expired
+                  ? t(M['cookbook.workbook.expired'])
+                  : stopped
+                    ? t(M['cookbook.workbook.connection_lost'])
+                    : data.importFailure && !working
+                      ? (data.importFailure.message ??
+                        t(M['cookbook.workbook.apply_failed']))
+                      : null,
 );
-const importRows = $derived((review?.summary.openingRows ?? 0) + (review?.summary.saleLines ?? 0));
+const importRows = $derived(
+  (review?.summary.openingRows ?? 0) + (review?.summary.saleLines ?? 0),
+);
 
 /** Runs one of the page's actions in place, saying what is happening and how it ended. */
 function submit(kind: Work): SubmitFunction {
@@ -145,15 +218,23 @@ async function follow(proposalId: string) {
   let misses = 0;
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    const response = await fetch('/workbook/progress?' + new URLSearchParams({ proposal: proposalId })).catch(() => null);
+    const response = await fetch(
+      '/workbook/progress?' + new URLSearchParams({ proposal: proposalId }),
+    ).catch(() => null);
     if (!response?.ok) {
       if (++misses < 5) continue;
       stopped = true;
       return;
     }
     const run = await response.json();
-    importPercent = run.total ? Math.min(99, Math.floor((run.done * 100) / run.total)) : 0;
-    if (run.state === 'done') return goto('/workbook?' + new URLSearchParams({ proposal: run.proposalId }), { invalidateAll: true });
+    importPercent = run.total
+      ? Math.min(99, Math.floor((run.done * 100) / run.total))
+      : 0;
+    if (run.state === 'done')
+      return goto(
+        '/workbook?' + new URLSearchParams({ proposal: run.proposalId }),
+        { invalidateAll: true },
+      );
     if (run.state === 'failed') {
       const { status, message, recovery } = run.failure;
       return applyAction({
@@ -163,7 +244,9 @@ async function follow(proposalId: string) {
         data: {
           ...(message ? { message } : { applyFailed: true }),
           showSavedImports: status === 409,
-          recoveryHref: recovery ? '/workbook?' + new URLSearchParams({ proposal: recovery }) : null,
+          recoveryHref: recovery
+            ? '/workbook?' + new URLSearchParams({ proposal: recovery })
+            : null,
         },
       });
     }
@@ -175,9 +258,13 @@ const applySaved: SubmitFunction = ({ cancel, formData }) => {
   working = 'import';
   stopped = false;
   importPercent = null;
-  formData.set('waiting', t(M['cookbook.workbook.still_importing'], { percent: '{percent}' }));
+  formData.set(
+    'waiting',
+    t(M['cookbook.workbook.still_importing'], { percent: '{percent}' }),
+  );
   return async ({ result }) => {
-    if (result.type === 'redirect') await goto(result.location, { invalidateAll: true });
+    if (result.type === 'redirect')
+      await goto(result.location, { invalidateAll: true });
     else if (result.type === 'error') stopped = true;
     else if (result.type === 'success' && result.data?.running) {
       importPercent = 0;
@@ -195,12 +282,14 @@ const addFeatures: SubmitFunction = ({ cancel }) => {
   working = 'features';
   stopped = false;
   return async ({ result }) => {
-    if (result.type === 'redirect') await goto(result.location, { invalidateAll: true });
+    if (result.type === 'redirect')
+      await goto(result.location, { invalidateAll: true });
     else if (result.type === 'error') stopped = true;
     else await applyAction(result);
     working = null;
     await tick();
-    if (result.type === 'redirect' && mappingForm?.matches(':valid')) mappingForm.requestSubmit();
+    if (result.type === 'redirect' && mappingForm?.matches(':valid'))
+      mappingForm.requestSubmit();
     else (failure ? problem : reviewCard)?.focus();
   };
 };
@@ -213,11 +302,18 @@ const submitMapping: SubmitFunction = (input) =>
 onMount(async () => {
   await tick();
   const matched: Record<string, string> = values;
-  if (!data.upload || form || !(matched['opening.region'] || matched['sales.region'])) return;
+  if (
+    !data.upload ||
+    form ||
+    !(matched['opening.region'] || matched['sales.region'])
+  )
+    return;
   if (mappingForm?.matches(':valid')) mappingForm.requestSubmit();
 });
 
-function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers' | 'features') {
+function post(
+  name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers' | 'features',
+) {
   const query = new URLSearchParams(page.url.search);
   for (const key of query.keys()) if (key.startsWith('/')) query.delete(key);
   return '/workbook?' + (query.size ? query + '&' : '') + '/' + name;

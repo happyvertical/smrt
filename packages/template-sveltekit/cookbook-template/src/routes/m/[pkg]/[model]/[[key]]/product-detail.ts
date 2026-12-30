@@ -15,7 +15,10 @@ export interface ProductItem {
 export function productDetail(
   name: string,
   items: readonly OrderRow[],
-  known: (id: string, hidden: boolean) => Pick<ProductItem, 'unit' | 'unitLocked' | 'tasks'>,
+  known: (
+    id: string,
+    hidden: boolean,
+  ) => Pick<ProductItem, 'unit' | 'unitLocked' | 'tasks'>,
 ) {
   return {
     name,

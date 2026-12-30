@@ -1,30 +1,66 @@
 <script lang="ts">
-import { deserialize } from '$app/forms';
-import { goto } from '$app/navigation';
-import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
-import { ConnectAi, connectAiNavigation, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
-import { AppearancePicker, createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingAiDisclosure, type OnboardingAiOperation, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
+import {
+  AssistantApprovalCard,
+  createAssistantHttpTransport,
+} from '@happyvertical/smrt-chat/svelte';
+import {
+  ConnectAi,
+  type ConnectAiState,
+  connectAiNavigation,
+  createConnectAiClient,
+  engineReady,
+} from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  AppearancePicker,
+  createOnboardingClient,
+  FirstRunOnboarding,
+  type OnboardingAction,
+  type OnboardingAiDisclosure,
+  type OnboardingAiOperation,
+  type OnboardingProposal,
+  type OnboardingState,
+} from '@happyvertical/smrt-svelte/onboarding';
+import { Stepper } from '@happyvertical/smrt-ui';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { Stepper } from '@happyvertical/smrt-ui';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { onMount, tick, untrack } from 'svelte';
+import { deserialize } from '$app/forms';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import ApiKeyForm from '../../lib/components/ApiKeyForm.svelte';
 import WorkbookDesigner from '../../lib/components/WorkbookDesigner.svelte';
-import { Button, Card } from '@happyvertical/smrt-ui/ui';
-import { onMount, tick, untrack } from 'svelte';
 import { M } from '../../lib/i18n/cookbook.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
 const { t } = useI18n();
 const client = createOnboardingClient({ endpoint: '/api/onboarding' });
-const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true, builtInModel: true });
-const appName = $derived(data.productName ?? t(M['template_sveltekit.onboarding.app_name']));
-const approvalTransport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
+const connectAi = createConnectAiClient({
+  endpoint: '/api/connect-ai',
+  localServers: untrack(() => data.workbookAvailable),
+  managedLocalModel: true,
+  builtInModel: true,
+});
+const appName = $derived(
+  data.productName ?? t(M['template_sveltekit.onboarding.app_name']),
+);
+const approvalTransport = createAssistantHttpTransport({
+  endpoint: '/api/assistant',
+});
 let progress = $state<OnboardingState | null>(untrack(() => data.onboarding));
 let requestedUploadId = $state<string | null>(untrack(() => data.uploadId));
-let recipeIds = $state<string[]>(untrack(() => data.onboarding?.proposal?.recipes.filter((recipe) => recipe.selected).map(({id}) => id) ?? []));
-let hints = $state<OnboardingProposal['mappingHints']>(untrack(() => structuredClone(data.onboarding?.proposal?.mappingHints ?? [])));
+let recipeIds = $state<string[]>(
+  untrack(
+    () =>
+      data.onboarding?.proposal?.recipes
+        .filter((recipe) => recipe.selected)
+        .map(({ id }) => id) ?? [],
+  ),
+);
+let hints = $state<OnboardingProposal['mappingHints']>(
+  untrack(() => structuredClone(data.onboarding?.proposal?.mappingHints ?? [])),
+);
 let dirty = $state(false);
 let busy = $state(false);
 let failed = $state(false);
@@ -32,10 +68,17 @@ let heading = $state<HTMLHeadingElement>();
 let notice = $state<HTMLElement>();
 let reviewHeading = $state<HTMLHeadingElement>();
 let consentHeading = $state<HTMLHeadingElement>();
-let aiReview = $state<{ disclosure: OnboardingAiDisclosure; note?: string } | null>(null);
+let aiReview = $state<{
+  disclosure: OnboardingAiDisclosure;
+  note?: string;
+} | null>(null);
 let aiFailed = $state(false);
 let revisionNote = $state('');
-const pending = $derived(!!progress?.approvalId && (!progress.approval || ['pending', 'approved', 'executing'].includes(progress.approval.status)));
+const pending = $derived(
+  !!progress?.approvalId &&
+    (!progress.approval ||
+      ['pending', 'approved', 'executing'].includes(progress.approval.status)),
+);
 const proposal = $derived(progress?.proposal);
 /** Lists on the menu now that the reviewed app no longer has. */
 const leaving = $derived.by(() => {
@@ -47,9 +90,19 @@ const leaving = $derived.by(() => {
     return at < 0;
   });
 });
-const offWithRecords = $derived(progress?.rerunning ? proposal?.recipes.filter(({ id, holdsRecords }) => holdsRecords && !recipeIds.includes(id)).map(({ label }) => label) ?? [] : []);
+const offWithRecords = $derived(
+  progress?.rerunning
+    ? (proposal?.recipes
+        .filter(
+          ({ id, holdsRecords }) => holdsRecords && !recipeIds.includes(id),
+        )
+        .map(({ label }) => label) ?? [])
+    : [],
+);
 const unavailable = $derived(!!proposal?.uploadId && !proposal.sourceAvailable);
-const hasUnreviewedUpload = $derived(!!requestedUploadId && requestedUploadId !== proposal?.uploadId);
+const hasUnreviewedUpload = $derived(
+  !!requestedUploadId && requestedUploadId !== proposal?.uploadId,
+);
 const needsRestart = $derived(progress?.completed && !progress.rerunning);
 const active = new AbortController();
 const appearanceLabels = $derived({
@@ -72,8 +125,10 @@ const appearanceLabels = $derived({
   colour_default: t(M['cookbook.wizard.colour_default']),
   colour_fixed: t(M['cookbook.wizard.colour_fixed']),
   colour_default_help: t(M['cookbook.wizard.colour_default_help']),
- });
-const step = $derived(progress?.step === 'welcome' ? 1 : progress?.step === 'ai' ? 2 : 3);
+});
+const step = $derived(
+  progress?.step === 'welcome' ? 1 : progress?.step === 'ai' ? 2 : 3,
+);
 // The open Connect AI screen is `?ai=` in the address; leaving step 2 clears it.
 const ai = connectAiNavigation(() => page.url, goto);
 let savingKey = $state(false);
@@ -81,7 +136,9 @@ let ready = $state(false);
 /** The connected AI answers in the chat but has none of the app's tools. */
 let answersOnly = $state(false);
 let connectionSeen: string | null | undefined;
-let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'import' : 'options'));
+let startView = $state<'options' | 'import'>(
+  untrack(() => (data.uploadId ? 'import' : 'options')),
+);
 let dragging = $state(false);
 let reading = $state(false);
 let readingSlowly = $state(false);
@@ -94,13 +151,32 @@ $effect(() => {
 let fileInput = $state<HTMLInputElement>();
 let uploadForm = $state<HTMLFormElement>();
 let fileError = $state<'invalid' | 'size' | null>(null);
-const wizardTitle = $derived(step === 1 ? t(M['cookbook.wizard.look']) : step === 2 ? t(M['cookbook.wizard.connect']) : t(M[startView === 'import' ? 'cookbook.wizard.import' : 'cookbook.wizard.start_title']));
+const wizardTitle = $derived(
+  step === 1
+    ? t(M['cookbook.wizard.look'])
+    : step === 2
+      ? t(M['cookbook.wizard.connect'])
+      : t(
+          M[
+            startView === 'import'
+              ? 'cookbook.wizard.import'
+              : 'cookbook.wizard.start_title'
+          ],
+        ),
+);
 
 function reportConnection(info: ConnectAiState, configured: boolean) {
   ready = configured;
   answersOnly = info.managedModelActive === true;
   const key = configured ? info.engine : null;
-  if (connectionSeen !== undefined && key && key !== connectionSeen && step === 2 && !busy) void run({ action: 'continue' });
+  if (
+    connectionSeen !== undefined &&
+    key &&
+    key !== connectionSeen &&
+    step === 2 &&
+    !busy
+  )
+    void run({ action: 'continue' });
   connectionSeen = key;
 }
 async function keyReady() {
@@ -119,27 +195,48 @@ async function onUpload(event: SubmitEvent) {
   if (busy) return;
   const input = form.querySelector<HTMLInputElement>('input[type=file]');
   const file = input?.files?.[0];
-  const refuse = (reason: 'invalid' | 'size') => { fileError = reason; if (input) input.value = ''; };
-  if (!file?.name.toLowerCase().endsWith('.xlsx') || !file.size) return refuse('invalid');
+  const refuse = (reason: 'invalid' | 'size') => {
+    fileError = reason;
+    if (input) input.value = '';
+  };
+  if (!file?.name.toLowerCase().endsWith('.xlsx') || !file.size)
+    return refuse('invalid');
   if (file.size > data.maxWorkbookBytes) return refuse('size');
   await sendWorkbook(form.action, file, refuse);
 }
-async function sendWorkbook(action: string, file: File, refuse: (reason: 'invalid' | 'size') => void) {
+async function sendWorkbook(
+  action: string,
+  file: File,
+  refuse: (reason: 'invalid' | 'size') => void,
+) {
   fileError = null;
   failed = false;
   busy = true;
   reading = true;
   readingSlowly = false;
-  resend = () => { sending?.abort(); void sendWorkbook(action, file, refuse); };
-  const attempt = (sending = new AbortController());
+  resend = () => {
+    sending?.abort();
+    void sendWorkbook(action, file, refuse);
+  };
+  const attempt = new AbortController();
+  sending = attempt;
   try {
     const body = new FormData();
     body.set('workbook', file);
-    const response = await fetch(action, { method: 'POST', body, headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }, signal: attempt.signal });
+    const response = await fetch(action, {
+      method: 'POST',
+      body,
+      headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
+      signal: attempt.signal,
+    });
     const result = deserialize(await response.text());
     // A whole page load, so the review starts from what the app saved.
-    if (result.type === 'redirect') { location.assign(result.location); return; }
-    if (result.type === 'failure' && result.data?.invalidFile) refuse('invalid');
+    if (result.type === 'redirect') {
+      location.assign(result.location);
+      return;
+    }
+    if (result.type === 'failure' && result.data?.invalidFile)
+      refuse('invalid');
     else if (result.type === 'failure' && result.data?.tooLarge) refuse('size');
     else failed = true;
   } catch {
@@ -165,23 +262,45 @@ async function navigateStep(id: string) {
   }
 }
 
-
 /** Whether creating this app leads on to importing the workbook's rows. */
 function importsRows(from: OnboardingProposal | null | undefined): boolean {
-  return !!from?.uploadId && recipeIds.includes('commerce.market-stock') &&
-    from.mappingHints.some((hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId));
+  return (
+    !!from?.uploadId &&
+    recipeIds.includes('commerce.market-stock') &&
+    from.mappingHints.some(
+      (hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId),
+    )
+  );
 }
 async function accept(next: OnboardingState, cancelled = false) {
-  requestedUploadId = next.proposal ? next.proposal.uploadId : progress?.proposal ? null : requestedUploadId;
+  requestedUploadId = next.proposal
+    ? next.proposal.uploadId
+    : progress?.proposal
+      ? null
+      : requestedUploadId;
   progress = next;
   if (next.step !== 'ai') ai.screen = 'choices';
-  recipeIds = next.proposal?.recipes.filter(({selected}) => selected).map(({id}) => id) ?? [];
+  recipeIds =
+    next.proposal?.recipes
+      .filter(({ selected }) => selected)
+      .map(({ id }) => id) ?? [];
   hints = structuredClone(next.proposal?.mappingHints ?? []);
   dirty = false;
   if (next.completed && !next.rerunning) {
     // Cancelling puts the earlier setup back; it does not start its next step.
-    const href = cancelled ? '/' : next.proposal?.uploadId && importsRows(next.proposal) ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready && !answersOnly ? '/?assistant=1' : '/';
-    await goto(data.returnToWorkbook?.includes('proposal=') ? data.returnToWorkbook : href, { invalidateAll: true });
+    const href = cancelled
+      ? '/'
+      : next.proposal?.uploadId && importsRows(next.proposal)
+        ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId })
+        : next.proposal?.uploadId === null && ready && !answersOnly
+          ? '/?assistant=1'
+          : '/';
+    await goto(
+      data.returnToWorkbook?.includes('proposal=')
+        ? data.returnToWorkbook
+        : href,
+      { invalidateAll: true },
+    );
     return;
   }
   await tick();
@@ -194,15 +313,37 @@ async function run(action?: OnboardingAction, preview = false) {
   failed = false;
   aiReview = null;
   aiFailed = false;
-  if (action && ['back', 'blank', 'propose', 'restart', 'cancel'].includes(action.action)) revisionNote = '';
+  if (
+    action &&
+    ['back', 'blank', 'propose', 'restart', 'cancel'].includes(action.action)
+  )
+    revisionNote = '';
   try {
     let next = progress;
     if (preview && dirty) {
-      const mappingHints = $state.snapshot(hints).map(({sheet, headerRow, role, recipeId, fields}) => ({sheet, headerRow, role, recipeId, fields}));
-      next = await client.change({ action: 'edit', recipeIds: [...recipeIds], mappingHints }, next.revision, active.signal);
+      const mappingHints = $state
+        .snapshot(hints)
+        .map(({ sheet, headerRow, role, recipeId, fields }) => ({
+          sheet,
+          headerRow,
+          role,
+          recipeId,
+          fields,
+        }));
+      next = await client.change(
+        { action: 'edit', recipeIds: [...recipeIds], mappingHints },
+        next.revision,
+        active.signal,
+      );
     }
-    if (preview && next.proposal) action = { action: 'preview', id: next.proposal.id };
-    await accept(action ? await client.change(action, next.revision, active.signal) : await client.state(active.signal), action?.action === 'cancel');
+    if (preview && next.proposal)
+      action = { action: 'preview', id: next.proposal.id };
+    await accept(
+      action
+        ? await client.change(action, next.revision, active.signal)
+        : await client.state(active.signal),
+      action?.action === 'cancel',
+    );
   } catch {
     if (!active.signal.aborted) {
       failed = true;
@@ -219,7 +360,11 @@ async function prepareAi(operation: OnboardingAiOperation, note?: string) {
   busy = true;
   aiFailed = false;
   try {
-    const next = await client.change({ action: 'prepare_ai', operation, note }, progress.revision, active.signal);
+    const next = await client.change(
+      { action: 'prepare_ai', operation, note },
+      progress.revision,
+      active.signal,
+    );
     if (!next.aiDisclosure) throw new Error('Missing request disclosure');
     aiReview = { disclosure: next.aiDisclosure, note };
     await tick();
@@ -233,13 +378,20 @@ async function prepareAi(operation: OnboardingAiOperation, note?: string) {
 
 async function decideAi(approve: boolean) {
   if (busy || !progress || !aiReview) return;
-  const { disclosure: { consentId, operation }, note } = aiReview;
+  const {
+    disclosure: { consentId, operation },
+    note,
+  } = aiReview;
   busy = true;
   aiFailed = false;
   try {
-    const next = await client.change(approve
-      ? { action: 'confirm_ai', consentId, operation, note }
-      : { action: 'cancel_ai', consentId }, progress.revision, active.signal);
+    const next = await client.change(
+      approve
+        ? { action: 'confirm_ai', consentId, operation, note }
+        : { action: 'cancel_ai', consentId },
+      progress.revision,
+      active.signal,
+    );
     if (approve) {
       revisionNote = '';
       await accept(next);
@@ -255,17 +407,32 @@ async function decideAi(approve: boolean) {
 }
 
 function toggle(id: string, checked: boolean) {
-  recipeIds = checked ? [...recipeIds.filter((value) => value !== id), id] : recipeIds.filter((value) => value !== id);
+  recipeIds = checked
+    ? [...recipeIds.filter((value) => value !== id), id]
+    : recipeIds.filter((value) => value !== id);
   dirty = true;
 }
 function mapField(index: number, field: string, value: string) {
   const hint = hints[index];
   if (value) hint.fields[field] = Number(value);
   else delete hint.fields[field];
-  hint.missing = value ? hint.missing.filter((entry) => entry !== field) : [...new Set([...hint.missing, field])];
+  hint.missing = value
+    ? hint.missing.filter((entry) => entry !== field)
+    : [...new Set([...hint.missing, field])];
   dirty = true;
 }
-onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.state(active.signal).then((state) => { ready = engineReady(state); answersOnly = state.managedModelActive === true; }).catch(() => {}); return () => active.abort(); });
+onMount(() => {
+  heading?.focus();
+  if (data.workbookAvailable)
+    void connectAi
+      .state(active.signal)
+      .then((state) => {
+        ready = engineReady(state);
+        answersOnly = state.managedModelActive === true;
+      })
+      .catch(() => {});
+  return () => active.abort();
+});
 </script>
 
 {#snippet uploadStatus()}

@@ -6,7 +6,9 @@
  */
 
 import { type Dirent, existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type DoctorCheckSeverity = 'error' | 'warning' | 'info';
 
@@ -17,7 +19,8 @@ export type DoctorCheckCode =
   | 'invalid-required-for'
   | 'decimal-money-field'
   | 'module-framework-leak'
-  | 'retained-request-collection';
+  | 'retained-request-collection'
+  | 'missing-objects-barrel-export';
 
 export interface DoctorCheckFinding {
   code: DoctorCheckCode;
@@ -499,12 +502,130 @@ function checkHandWrittenDdl(
 // Shared SMRT model + property parsing
 // ============================================================================
 
+type AstNode = Record<string, unknown> & {
+  type: string;
+  start?: number;
+  end?: number;
+};
+
+type OxcParseFn = (
+  filename: string,
+  sourceText: string,
+  options?: {
+    lang?: 'js' | 'jsx' | 'ts' | 'tsx';
+    sourceType?: 'module' | 'script' | 'unambiguous';
+  },
+) => { program: AstNode; errors: unknown[] };
+
+let cachedOxcParseSync: OxcParseFn | undefined;
+
+function getOxcParseSync(): OxcParseFn {
+  if (!cachedOxcParseSync) {
+    const scannerEntry = fileURLToPath(
+      import.meta.resolve('@happyvertical/smrt-scanner'),
+    );
+    const scannerRequire = createRequire(scannerEntry);
+    const oxc = scannerRequire('oxc-parser') as { parseSync: OxcParseFn };
+    cachedOxcParseSync = oxc.parseSync;
+  }
+  return cachedOxcParseSync;
+}
+
+function parseProgramAst(filePath: string, sourceText: string): AstNode {
+  const parseFilename = filePath.endsWith('.svelte')
+    ? `${filePath}.ts`
+    : filePath;
+  return getOxcParseSync()(parseFilename, sourceText, {
+    sourceType: 'module',
+  }).program;
+}
+
+function isAstNode(value: unknown): value is AstNode {
+  return (
+    Boolean(value) &&
+    typeof value === 'object' &&
+    typeof (value as { type?: unknown }).type === 'string'
+  );
+}
+
+function astIdentifierOrStringName(node: unknown): string | undefined {
+  if (!isAstNode(node)) return undefined;
+  if (node.type === 'Identifier' && typeof node.name === 'string') {
+    return node.name;
+  }
+  if (node.type === 'Literal' && typeof node.value === 'string') {
+    return node.value;
+  }
+  return undefined;
+}
+
+function unwrapAstExpression(node: unknown): AstNode | undefined {
+  let cur = node;
+  while (isAstNode(cur)) {
+    if (
+      cur.type === 'ParenthesizedExpression' ||
+      cur.type === 'TSAsExpression' ||
+      cur.type === 'TSSatisfiesExpression' ||
+      cur.type === 'TSNonNullExpression' ||
+      cur.type === 'TSTypeAssertion' ||
+      cur.type === 'TSInstantiationExpression' ||
+      cur.type === 'ChainExpression'
+    ) {
+      cur = cur.expression;
+      continue;
+    }
+    return cur;
+  }
+  return undefined;
+}
+
+const TYPE_ONLY_AST_NODE_TYPES = new Set([
+  'TSTypeAnnotation',
+  'TSTypeAliasDeclaration',
+  'TSInterfaceDeclaration',
+  'TSTypeParameterDeclaration',
+  'TSTypeParameterInstantiation',
+  'TSDeclareFunction',
+  'TSModuleDeclaration',
+]);
+
+interface ImportBinding {
+  local: string;
+  imported: string;
+  specifier: string;
+}
+
+interface ReExportEntry {
+  exported: string;
+  imported: string;
+  specifier: string;
+}
+
+interface NamespaceReExportEntry {
+  exported: string;
+  specifier: string;
+}
+
+interface ModuleGraphInfo {
+  imports: ImportBinding[];
+  staticImports: ImportBinding[];
+  localExports: Map<string, string>;
+  reExports: ReExportEntry[];
+  starReExports: string[];
+  namespaceReExports: NamespaceReExportEntry[];
+  classLines: Map<string, number>;
+  astDeclaredClasses: Map<string, string | undefined>;
+}
+
 interface ScannedFile {
   rel: string;
   abs: string;
   raw: string;
+  effectiveSource: string;
   commentMasked: string;
   codeOnly: string;
+  program: AstNode;
+  moduleGraph: ModuleGraphInfo;
   decoratedModels: Set<string>;
   declaredClasses: Map<string, string | undefined>;
 }
@@ -661,105 +782,245 @@ function loadManifestModelNames(projectRoot: string): Set<string> {
 }
 
 // ============================================================================
-// (b) Direct model construction check
+// Module import/export graph, (b) Direct model construction & barrel checks
 // ============================================================================
 
-interface ImportBinding {
-  local: string;
-  imported: string;
-  specifier: string;
+function extractDynamicImportBindingsFromDeclarator(
+  decl: AstNode,
+): ImportBinding[] {
+  let init = unwrapAstExpression(decl.init);
+  if (init?.type === 'AwaitExpression') {
+    init = unwrapAstExpression(init.argument);
+  }
+  if (init?.type !== 'ImportExpression') return [];
+  const specifier = astIdentifierOrStringName(init.source);
+  if (!specifier) return [];
+
+  const id = decl.id;
+  if (!isAstNode(id)) return [];
+  if (id.type === 'Identifier' && typeof id.name === 'string') {
+    return [{ local: id.name, imported: '*', specifier }];
+  }
+  const out: ImportBinding[] = [];
+  if (id.type === 'ObjectPattern' && Array.isArray(id.properties)) {
+    for (const prop of id.properties) {
+      if (!isAstNode(prop) || prop.type !== 'Property') continue;
+      const imported = astIdentifierOrStringName(prop.key);
+      const valueNode = isAstNode(prop.value)
+        ? prop.value.type === 'AssignmentPattern'
+          ? prop.value.left
+          : prop.value
+        : undefined;
+      const local = astIdentifierOrStringName(valueNode);
+      if (imported && local) {
+        out.push({ local, imported, specifier });
+      }
+    }
+  }
+  return out;
 }
 
-function extractImportBindings(
-  commentMasked: string,
-  codeOnly: string,
-): ImportBinding[] {
-  const bindings: ImportBinding[] = [];
+function extractModuleGraphInfo(
+  program: AstNode,
+  sourceForLines: string,
+): ModuleGraphInfo {
+  const imports: ImportBinding[] = [];
+  const staticImports: ImportBinding[] = [];
+  const localExports = new Map<string, string>();
+  const reExports: ReExportEntry[] = [];
+  const starReExports: string[] = [];
+  const namespaceReExports: NamespaceReExportEntry[] = [];
+  const classLines = new Map<string, number>();
+  const astDeclaredClasses = new Map<string, string | undefined>();
 
-  // Static imports: match in codeOnly so string literals don't create false matches,
-  // then read the module specifier from commentMasked at the matching index.
-  const staticImportRe = /\bimport\s+([^;]*?)\s+from\s*(['"])/g;
-  for (const m of codeOnly.matchAll(staticImportRe)) {
-    const clause = m[1].trim();
-    if (/^type\s+/.test(clause)) continue;
-    const quoteIdx = (m.index ?? 0) + m[0].length - 1;
-    const endQuote = skipString(commentMasked, quoteIdx);
-    const specifier = commentMasked.slice(quoteIdx + 1, endQuote - 1);
+  const walkForDynamicImportsAndClasses = (node: unknown) => {
+    if (!isAstNode(node) || TYPE_ONLY_AST_NODE_TYPES.has(node.type)) return;
+    if (node.type === 'ClassDeclaration' && isAstNode(node.id)) {
+      const name = astIdentifierOrStringName(node.id);
+      if (name) {
+        if (!classLines.has(name)) {
+          classLines.set(name, lineNumberAt(sourceForLines, node.start ?? 0));
+        }
+        const superChain = isAstNode(node.superClass)
+          ? extractCalleeChain(node.superClass)?.display
+          : undefined;
+        astDeclaredClasses.set(name, superChain);
+      }
+    } else if (node.type === 'VariableDeclarator') {
+      imports.push(...extractDynamicImportBindingsFromDeclarator(node));
+    }
+    for (const val of Object.values(node)) {
+      if (Array.isArray(val)) {
+        for (const child of val) walkForDynamicImportsAndClasses(child);
+      } else if (isAstNode(val)) {
+        walkForDynamicImportsAndClasses(val);
+      }
+    }
+  };
 
-    const namedMatch = /\{([^}]*)\}/.exec(clause);
-    if (namedMatch) {
-      for (const part of namedMatch[1].split(',')) {
-        const trimmed = part.trim();
-        if (!trimmed || /^type\s+/.test(trimmed)) continue;
-        const asMatch = /^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/.exec(
-          trimmed,
-        );
-        if (asMatch) {
-          bindings.push({
-            imported: asMatch[1],
-            local: asMatch[2],
-            specifier,
-          });
-        } else if (/^[A-Za-z_$][\w$]*$/.test(trimmed)) {
-          bindings.push({ imported: trimmed, local: trimmed, specifier });
+  walkForDynamicImportsAndClasses(program);
+
+  const body = Array.isArray(program.body) ? program.body : [];
+  for (const stmt of body) {
+    if (!isAstNode(stmt)) continue;
+
+    if (stmt.type === 'ImportDeclaration') {
+      if (stmt.importKind === 'type') continue;
+      const specifier = astIdentifierOrStringName(stmt.source);
+      if (!specifier || !Array.isArray(stmt.specifiers)) continue;
+      for (const spec of stmt.specifiers) {
+        if (!isAstNode(spec)) continue;
+        if (spec.type === 'ImportSpecifier') {
+          if (spec.importKind === 'type') continue;
+          const imported = astIdentifierOrStringName(spec.imported);
+          const local = astIdentifierOrStringName(spec.local);
+          if (imported && local) {
+            const binding = { local, imported, specifier };
+            imports.push(binding);
+            staticImports.push(binding);
+          }
+        } else if (spec.type === 'ImportDefaultSpecifier') {
+          const local = astIdentifierOrStringName(spec.local);
+          if (local) {
+            const binding = { local, imported: 'default', specifier };
+            imports.push(binding);
+            staticImports.push(binding);
+          }
+        } else if (spec.type === 'ImportNamespaceSpecifier') {
+          const local = astIdentifierOrStringName(spec.local);
+          if (local) {
+            const binding = { local, imported: '*', specifier };
+            imports.push(binding);
+            staticImports.push(binding);
+          }
         }
       }
+      continue;
     }
 
-    const withoutNamed = clause.replace(/\{[^}]*\}/, '').trim();
-    const defaultMatch = /^([A-Za-z_$][\w$]*)(?:\s*,)?/.exec(withoutNamed);
-    if (defaultMatch && defaultMatch[1] !== 'type') {
-      bindings.push({
-        imported: defaultMatch[1],
-        local: defaultMatch[1],
-        specifier,
-      });
-    }
-  }
+    if (stmt.type === 'ExportNamedDeclaration') {
+      if (stmt.exportKind === 'type') continue;
+      const sourceSpecifier = astIdentifierOrStringName(stmt.source);
+      const specifiers = Array.isArray(stmt.specifiers) ? stmt.specifiers : [];
 
-  // Dynamic destructuring imports: `const { Foo, Bar as Baz } = await import('...')`
-  const dynamicRe = /\{([^}]*)\}\s*=\s*(?:await\s+)?import\s*\(\s*(['"])/g;
-  for (const m of codeOnly.matchAll(dynamicRe)) {
-    const quoteIdx = (m.index ?? 0) + m[0].length - 1;
-    const endQuote = skipString(commentMasked, quoteIdx);
-    const specifier = commentMasked.slice(quoteIdx + 1, endQuote - 1);
-    for (const part of m[1].split(',')) {
-      const trimmed = part.trim();
-      if (!trimmed) continue;
-      const asMatch = /^([A-Za-z_$][\w$]*)\s*:\s*([A-Za-z_$][\w$]*)$/.exec(
-        trimmed,
-      );
-      if (asMatch) {
-        bindings.push({
-          imported: asMatch[1],
-          local: asMatch[2],
-          specifier,
+      if (sourceSpecifier) {
+        for (const spec of specifiers) {
+          if (!isAstNode(spec) || spec.type !== 'ExportSpecifier') continue;
+          if (spec.exportKind === 'type') continue;
+          const imported = astIdentifierOrStringName(spec.local);
+          const exported = astIdentifierOrStringName(spec.exported);
+          if (imported && exported) {
+            reExports.push({
+              exported,
+              imported,
+              specifier: sourceSpecifier,
+            });
+          }
+        }
+        continue;
+      }
+
+      if (isAstNode(stmt.declaration)) {
+        const decl = stmt.declaration;
+        if (
+          (decl.type === 'ClassDeclaration' ||
+            decl.type === 'FunctionDeclaration') &&
+          isAstNode(decl.id)
+        ) {
+          const name = astIdentifierOrStringName(decl.id);
+          if (name) localExports.set(name, name);
+        } else if (
+          decl.type === 'VariableDeclaration' &&
+          Array.isArray(decl.declarations)
+        ) {
+          for (const d of decl.declarations) {
+            if (!isAstNode(d)) continue;
+            const name = astIdentifierOrStringName(d.id);
+            if (name) localExports.set(name, name);
+          }
+        }
+      }
+
+      for (const spec of specifiers) {
+        if (!isAstNode(spec) || spec.type !== 'ExportSpecifier') continue;
+        if (spec.exportKind === 'type') continue;
+        const local = astIdentifierOrStringName(spec.local);
+        const exported = astIdentifierOrStringName(spec.exported);
+        if (local && exported) {
+          localExports.set(exported, local);
+        }
+      }
+      continue;
+    }
+
+    if (stmt.type === 'ExportDefaultDeclaration') {
+      const decl = unwrapAstExpression(stmt.declaration);
+      if (!decl) continue;
+      if (decl.type === 'ClassDeclaration' && isAstNode(decl.id)) {
+        const name = astIdentifierOrStringName(decl.id);
+        if (name) localExports.set('default', name);
+      } else if (decl.type === 'Identifier' && typeof decl.name === 'string') {
+        localExports.set('default', decl.name);
+      }
+      continue;
+    }
+
+    if (stmt.type === 'ExportAllDeclaration') {
+      if (stmt.exportKind === 'type') continue;
+      const sourceSpecifier = astIdentifierOrStringName(stmt.source);
+      if (!sourceSpecifier) continue;
+      const exportedNs = astIdentifierOrStringName(stmt.exported);
+      if (exportedNs) {
+        namespaceReExports.push({
+          exported: exportedNs,
+          specifier: sourceSpecifier,
         });
-      } else if (/^[A-Za-z_$][\w$]*$/.test(trimmed)) {
-        bindings.push({ imported: trimmed, local: trimmed, specifier });
+      } else {
+        starReExports.push(sourceSpecifier);
       }
     }
   }
 
-  return bindings;
+  return {
+    imports,
+    staticImports,
+    localExports,
+    reExports,
+    starReExports,
+    namespaceReExports,
+    classLines,
+    astDeclaredClasses,
+  };
 }
 
-function checkDirectModelConstruction(
+interface ResolvedExportTarget {
+  kind: 'local-decl' | 'external' | 'namespace';
+  file?: ScannedFile;
+  symbolName: string;
+  specifier?: string;
+}
+
+function createProjectModuleResolver(
   projectRoot: string,
   scanned: ScannedFile[],
-  manifestModels: Set<string>,
-  allModelNames: Set<string>,
-  modelFiles: Map<string, Set<string>>,
-  findings: DoctorCheckFinding[],
-): void {
+) {
   const byAbs = new Map<string, ScannedFile>();
   for (const item of scanned) byAbs.set(item.abs, item);
 
-  const resolveRelativeCandidate = (
+  const isLocalSpecifier = (specifier: string): boolean =>
+    specifier.startsWith('.') ||
+    specifier.startsWith('$lib/') ||
+    specifier.startsWith('#lib/');
+
+  const isExternalSmrtSpecifier = (specifier: string): boolean =>
+    /^@happyvertical\/(?:smrt-|smrter(?:\/|$))/.test(specifier);
+
+  const resolveLocalModule = (
     specifier: string,
     fromFile: string,
   ): ScannedFile | undefined => {
-    const stripped = specifier.replace(/\.[cm]?[jt]s$/, '');
+    if (!isLocalSpecifier(specifier)) return undefined;
+    const stripped = specifier.replace(/\.[cm]?[jt]sx?$/, '');
     const base = specifier.startsWith('$lib/')
       ? resolve(projectRoot, 'src/lib', stripped.slice('$lib/'.length))
       : specifier.startsWith('#lib/')
@@ -781,81 +1042,542 @@ function checkDirectModelConstruction(
     return undefined;
   };
 
-  const isExternalSmrtSpecifier = (specifier: string): boolean =>
-    /^@happyvertical\/(?:smrt-|smrter(?:\/|$))/.test(specifier);
+  const resolveExportInFile = (
+    file: ScannedFile,
+    exportedName: string,
+    visited = new Set<string>(),
+  ): ResolvedExportTarget | undefined => {
+    const visitKey = `${file.abs}::${exportedName}`;
+    if (visited.has(visitKey)) return undefined;
+    visited.add(visitKey);
 
-  const isModelBinding = (
-    binding: ImportBinding,
-    fromFile: string,
-  ): boolean => {
-    if (NON_MODEL_SUFFIX_RE.test(binding.imported)) return false;
-
-    if (isExternalSmrtSpecifier(binding.specifier)) {
-      return (
-        manifestModels.has(binding.imported) ||
-        allModelNames.has(binding.imported)
+    const localSym = file.moduleGraph.localExports.get(exportedName);
+    if (localSym) {
+      // A file may do `import { X } from '...'; export { X };`
+      const forwardedImport = file.moduleGraph.imports.find(
+        (b) => b.local === localSym,
       );
-    }
-
-    if (
-      binding.specifier.startsWith('.') ||
-      binding.specifier.startsWith('$lib/') ||
-      binding.specifier.startsWith('#lib/')
-    ) {
-      const target = resolveRelativeCandidate(binding.specifier, fromFile);
-      if (target) {
-        if (target.declaredClasses.has(binding.imported)) {
-          return modelFiles.get(binding.imported)?.has(target.abs) === true;
-        }
-        // Barrel / re-export file
-        return (
-          allModelNames.has(binding.imported) ||
-          manifestModels.has(binding.imported)
+      if (forwardedImport) {
+        return resolveSpecifierSymbol(
+          forwardedImport.specifier,
+          forwardedImport.imported,
+          file.abs,
+          visited,
         );
       }
-      return (
-        allModelNames.has(binding.imported) ||
-        manifestModels.has(binding.imported)
-      );
+      return { kind: 'local-decl', file, symbolName: localSym };
     }
 
-    return false;
+    for (const re of file.moduleGraph.reExports) {
+      if (re.exported === exportedName) {
+        return resolveSpecifierSymbol(
+          re.specifier,
+          re.imported,
+          file.abs,
+          visited,
+        );
+      }
+    }
+
+    for (const nsRe of file.moduleGraph.namespaceReExports) {
+      if (nsRe.exported === exportedName) {
+        const target = resolveLocalModule(nsRe.specifier, file.abs);
+        if (target) {
+          return { kind: 'namespace', file: target, symbolName: exportedName };
+        }
+        return {
+          kind: 'external',
+          symbolName: '*',
+          specifier: nsRe.specifier,
+        };
+      }
+    }
+
+    if (exportedName !== 'default') {
+      for (const starSpec of file.moduleGraph.starReExports) {
+        const resolved = resolveSpecifierSymbol(
+          starSpec,
+          exportedName,
+          file.abs,
+          visited,
+        );
+        if (resolved) return resolved;
+      }
+    }
+
+    return undefined;
   };
 
-  const newRe = /\bnew\s+([A-Z]\w*)\s*(?:<[^()]*?>)?\s*\(/g;
+  const resolveSpecifierSymbol = (
+    specifier: string,
+    importedName: string,
+    fromFile: string,
+    visited = new Set<string>(),
+  ): ResolvedExportTarget | undefined => {
+    if (isExternalSmrtSpecifier(specifier)) {
+      return {
+        kind: 'external',
+        symbolName: importedName,
+        specifier,
+      };
+    }
+
+    if (isLocalSpecifier(specifier)) {
+      const target = resolveLocalModule(specifier, fromFile);
+      if (!target) return undefined;
+      if (importedName === '*') {
+        return { kind: 'namespace', file: target, symbolName: '*' };
+      }
+      return resolveExportInFile(target, importedName, visited);
+    }
+
+    return undefined;
+  };
+
+  const collectReachableLocalDeclarations = (
+    entryFile: ScannedFile,
+  ): Set<string> => {
+    const reachable = new Set<string>();
+    const visitedModules = new Set<string>();
+
+    const recordTarget = (
+      target: ResolvedExportTarget | undefined,
+      seen = new Set<string>(),
+    ) => {
+      if (!target) return;
+      if (target.kind === 'local-decl' && target.file) {
+        reachable.add(`${target.file.abs}::${target.symbolName}`);
+      } else if (target.kind === 'namespace' && target.file) {
+        visitAllExports(target.file, seen, true);
+      }
+    };
+
+    const visitAllExports = (
+      file: ScannedFile,
+      seen = new Set<string>(),
+      includeDefault = true,
+    ) => {
+      const visitKey = `${file.abs}::${includeDefault ? 'all' : 'named'}`;
+      if (visitedModules.has(visitKey)) return;
+      visitedModules.add(visitKey);
+
+      for (const exportedName of file.moduleGraph.localExports.keys()) {
+        if (!includeDefault && exportedName === 'default') continue;
+        recordTarget(
+          resolveExportInFile(file, exportedName, new Set(seen)),
+          seen,
+        );
+      }
+      for (const re of file.moduleGraph.reExports) {
+        if (!includeDefault && re.exported === 'default') continue;
+        recordTarget(
+          resolveSpecifierSymbol(
+            re.specifier,
+            re.imported,
+            file.abs,
+            new Set(seen),
+          ),
+          seen,
+        );
+      }
+      for (const nsRe of file.moduleGraph.namespaceReExports) {
+        const target = resolveLocalModule(nsRe.specifier, file.abs);
+        if (target) visitAllExports(target, seen, true);
+      }
+      for (const starSpec of file.moduleGraph.starReExports) {
+        const target = resolveLocalModule(starSpec, file.abs);
+        // ESM `export * from '...'` never forwards `default` exports.
+        if (target) visitAllExports(target, seen, false);
+      }
+    };
+
+    visitAllExports(entryFile, new Set(), true);
+    return reachable;
+  };
+
+  return {
+    byAbs,
+    isLocalSpecifier,
+    isExternalSmrtSpecifier,
+    resolveLocalModule,
+    resolveExportInFile,
+    resolveSpecifierSymbol,
+    collectReachableLocalDeclarations,
+  };
+}
+
+function extractCalleeChain(
+  calleeNode: unknown,
+): { chain: string[]; display: string } | undefined {
+  const unwrapped = unwrapAstExpression(calleeNode);
+  if (!unwrapped) return undefined;
+  if (unwrapped.type === 'Identifier' && typeof unwrapped.name === 'string') {
+    return { chain: [unwrapped.name], display: unwrapped.name };
+  }
+  if (unwrapped.type === 'MemberExpression') {
+    const prop = unwrapped.computed
+      ? astIdentifierOrStringName(unwrapped.property)
+      : isAstNode(unwrapped.property) &&
+          unwrapped.property.type === 'Identifier' &&
+          typeof unwrapped.property.name === 'string'
+        ? unwrapped.property.name
+        : undefined;
+    if (!prop) return undefined;
+    const left = extractCalleeChain(unwrapped.object);
+    if (!left) return undefined;
+    return {
+      chain: [...left.chain, prop],
+      display: `${left.display}.${prop}`,
+    };
+  }
+  return undefined;
+}
+
+function checkDirectModelConstruction(
+  resolver: ReturnType<typeof createProjectModuleResolver>,
+  scanned: ScannedFile[],
+  manifestModels: Set<string>,
+  allModelNames: Set<string>,
+  modelFiles: Map<string, Set<string>>,
+  collectionFiles: Map<string, Set<string>>,
+  findings: DoctorCheckFinding[],
+): void {
+  const isKnownModelTarget = (
+    target: ResolvedExportTarget | undefined,
+    fallbackName: string,
+    specifier?: string,
+    fromFile?: string,
+  ): string | undefined => {
+    const candidateName =
+      target && target.symbolName !== '*' && target.symbolName !== 'default'
+        ? target.symbolName
+        : fallbackName;
+    if (NON_MODEL_SUFFIX_RE.test(candidateName)) return undefined;
+
+    if (target?.kind === 'local-decl' && target.file) {
+      if (
+        collectionFiles.get(target.symbolName)?.has(target.file.abs) === true
+      ) {
+        return undefined;
+      }
+      return modelFiles.get(target.symbolName)?.has(target.file.abs) === true
+        ? target.symbolName
+        : undefined;
+    }
+
+    if (target?.kind === 'external') {
+      const sym =
+        target.symbolName === '*' || target.symbolName === 'default'
+          ? fallbackName
+          : target.symbolName;
+      if (NON_MODEL_SUFFIX_RE.test(sym)) return undefined;
+      return manifestModels.has(sym) || allModelNames.has(sym)
+        ? sym
+        : undefined;
+    }
+
+    // Fallback when a local file specifier does not exist on disk in partial fixtures
+    if (
+      specifier &&
+      fromFile &&
+      resolver.isLocalSpecifier(specifier) &&
+      !resolver.resolveLocalModule(specifier, fromFile)
+    ) {
+      return allModelNames.has(candidateName) ||
+        manifestModels.has(candidateName)
+        ? candidateName
+        : undefined;
+    }
+
+    return undefined;
+  };
+
+  const LEXICAL_SCOPE_TYPES = new Set([
+    'Program',
+    'BlockStatement',
+    'FunctionDeclaration',
+    'FunctionExpression',
+    'ArrowFunctionExpression',
+    'ForStatement',
+    'ForInStatement',
+    'ForOfStatement',
+    'SwitchStatement',
+    'CatchClause',
+    'StaticBlock',
+  ]);
+
+  interface ScopeFrame {
+    direct: Map<string, ImportBinding>;
+    namespace: Map<string, ImportBinding>;
+  }
+
+  const collectImmediateDynamicImports = (scopeNode: AstNode): ScopeFrame => {
+    const direct = new Map<string, ImportBinding>();
+    const namespace = new Map<string, ImportBinding>();
+
+    const recordFromVarDecl = (stmt: unknown) => {
+      if (!isAstNode(stmt)) return;
+      const declNode =
+        stmt.type === 'ExportNamedDeclaration' ? stmt.declaration : stmt;
+      if (
+        !isAstNode(declNode) ||
+        declNode.type !== 'VariableDeclaration' ||
+        !Array.isArray(declNode.declarations)
+      ) {
+        return;
+      }
+      for (const d of declNode.declarations) {
+        if (!isAstNode(d)) continue;
+        for (const b of extractDynamicImportBindingsFromDeclarator(d)) {
+          if (b.imported === '*') namespace.set(b.local, b);
+          else direct.set(b.local, b);
+        }
+      }
+    };
+
+    if (
+      (scopeNode.type === 'Program' ||
+        scopeNode.type === 'BlockStatement' ||
+        scopeNode.type === 'StaticBlock') &&
+      Array.isArray(scopeNode.body)
+    ) {
+      for (const stmt of scopeNode.body) recordFromVarDecl(stmt);
+    } else if (
+      scopeNode.type === 'SwitchStatement' &&
+      Array.isArray(scopeNode.cases)
+    ) {
+      for (const c of scopeNode.cases) {
+        if (isAstNode(c) && Array.isArray(c.consequent)) {
+          for (const stmt of c.consequent) recordFromVarDecl(stmt);
+        }
+      }
+    } else if (
+      scopeNode.type === 'ForStatement' ||
+      scopeNode.type === 'ForInStatement' ||
+      scopeNode.type === 'ForOfStatement'
+    ) {
+      recordFromVarDecl(scopeNode.init ?? scopeNode.left);
+    }
+
+    return { direct, namespace };
+  };
 
   for (const item of scanned) {
-    const bindings = extractImportBindings(item.commentMasked, item.codeOnly);
-    const importedModels = new Map<string, string>();
-    for (const b of bindings) {
-      if (isModelBinding(b, item.abs)) {
-        importedModels.set(b.local, b.imported);
+    const moduleDirect = new Map<string, ImportBinding>();
+    const moduleNamespace = new Map<string, ImportBinding>();
+
+    for (const b of item.moduleGraph.staticImports) {
+      if (b.imported === '*') {
+        moduleNamespace.set(b.local, b);
+      } else {
+        moduleDirect.set(b.local, b);
       }
     }
 
-    for (const match of item.codeOnly.matchAll(newRe)) {
-      const localName = match[1];
-      if (NON_MODEL_SUFFIX_RE.test(localName)) continue;
+    const scopeStack: ScopeFrame[] = [
+      { direct: moduleDirect, namespace: moduleNamespace },
+    ];
 
-      let resolvedModel: string | undefined;
-      if (item.declaredClasses.has(localName)) {
-        if (modelFiles.get(localName)?.has(item.abs) === true) {
-          resolvedModel = localName;
+    const lookupDirect = (name: string): ImportBinding | undefined => {
+      for (let idx = scopeStack.length - 1; idx >= 0; idx--) {
+        const hit = scopeStack[idx].direct.get(name);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    const lookupNamespace = (name: string): ImportBinding | undefined => {
+      for (let idx = scopeStack.length - 1; idx >= 0; idx--) {
+        const hit = scopeStack[idx].namespace.get(name);
+        if (hit) return hit;
+      }
+      return undefined;
+    };
+
+    const resolveNewChain = (chain: string[]): string | undefined => {
+      if (chain.length === 1) {
+        const localName = chain[0];
+        if (NON_MODEL_SUFFIX_RE.test(localName)) return undefined;
+        if (item.declaredClasses.has(localName)) {
+          if (collectionFiles.get(localName)?.has(item.abs) === true) {
+            return undefined;
+          }
+          return modelFiles.get(localName)?.has(item.abs) === true
+            ? localName
+            : undefined;
         }
-      } else {
-        resolvedModel = importedModels.get(localName);
+        const binding = lookupDirect(localName);
+        if (!binding) return undefined;
+        const resolved = resolver.resolveSpecifierSymbol(
+          binding.specifier,
+          binding.imported,
+          item.abs,
+        );
+        return isKnownModelTarget(
+          resolved,
+          binding.imported === 'default' ? localName : binding.imported,
+          binding.specifier,
+          item.abs,
+        );
       }
 
-      if (!resolvedModel) continue;
+      // Namespace / property-access construction: `new ns.Model()` or `new ns.sub.Model()`
+      const [rootName, ...props] = chain;
+      const nsBinding = lookupNamespace(rootName);
+      if (!nsBinding || props.length === 0) return undefined;
+      const finalProp = props[props.length - 1];
+      if (NON_MODEL_SUFFIX_RE.test(finalProp)) return undefined;
 
+      if (resolver.isExternalSmrtSpecifier(nsBinding.specifier)) {
+        return manifestModels.has(finalProp) || allModelNames.has(finalProp)
+          ? finalProp
+          : undefined;
+      }
+
+      if (resolver.isLocalSpecifier(nsBinding.specifier)) {
+        let curModule = resolver.resolveLocalModule(
+          nsBinding.specifier,
+          item.abs,
+        );
+        if (!curModule) {
+          return allModelNames.has(finalProp) || manifestModels.has(finalProp)
+            ? finalProp
+            : undefined;
+        }
+
+        for (let idx = 0; idx < props.length - 1; idx++) {
+          const stepTarget = resolver.resolveExportInFile(
+            curModule,
+            props[idx],
+          );
+          if (stepTarget?.kind === 'namespace' && stepTarget.file) {
+            curModule = stepTarget.file;
+          } else if (stepTarget?.kind === 'external') {
+            return manifestModels.has(finalProp) || allModelNames.has(finalProp)
+              ? finalProp
+              : undefined;
+          } else {
+            return undefined;
+          }
+        }
+
+        const finalTarget = resolver.resolveExportInFile(curModule, finalProp);
+        return isKnownModelTarget(finalTarget, finalProp);
+      }
+
+      return undefined;
+    };
+
+    const walkNewExpressions = (node: unknown) => {
+      if (!isAstNode(node) || TYPE_ONLY_AST_NODE_TYPES.has(node.type)) return;
+      const pushedScope = LEXICAL_SCOPE_TYPES.has(node.type);
+      if (pushedScope) {
+        scopeStack.push(collectImmediateDynamicImports(node));
+      }
+      try {
+        if (node.type === 'NewExpression') {
+          const extracted = extractCalleeChain(node.callee);
+          if (extracted) {
+            const resolvedModel = resolveNewChain(extracted.chain);
+            if (resolvedModel) {
+              findings.push({
+                code: 'direct-model-construction',
+                severity: 'error',
+                file: item.rel,
+                line: lineNumberAt(item.effectiveSource, node.start ?? 0),
+                symbol: resolvedModel,
+                message: `Direct construction \`new ${extracted.display}(...)\` bypasses SMRT subclass and hook resolution.`,
+                fix: 'Use collection.create(...) or resolve the constructor via ObjectRegistry.getEffectiveClassByConstructor() / resolveEffectiveConstructor().',
+              });
+            }
+          }
+        }
+        for (const val of Object.values(node)) {
+          if (Array.isArray(val)) {
+            for (const child of val) walkNewExpressions(child);
+          } else if (isAstNode(val)) {
+            walkNewExpressions(val);
+          }
+        }
+      } finally {
+        if (pushedScope) {
+          scopeStack.pop();
+        }
+      }
+    };
+
+    walkNewExpressions(item.program);
+  }
+}
+
+function checkObjectsBarrelReachability(
+  projectRoot: string,
+  resolver: ReturnType<typeof createProjectModuleResolver>,
+  scanned: ScannedFile[],
+  modelFiles: Map<string, Set<string>>,
+  collectionFiles: Map<string, Set<string>>,
+  findings: DoctorCheckFinding[],
+): void {
+  const hasAnyLocalModelsOrCollections =
+    modelFiles.size > 0 || collectionFiles.size > 0;
+  if (!hasAnyLocalModelsOrCollections) return;
+
+  // Determine canonical barrel: standalone library packages without `src/lib/`
+  // use `src/index.ts`; downstream applications use `src/lib/objects/index.ts`.
+  const hasSrcLib = existsSync(join(projectRoot, 'src', 'lib'));
+  const libIndexAbs = resolve(projectRoot, 'src', 'index.ts');
+  const usePackageRootIndex = !hasSrcLib && resolver.byAbs.has(libIndexAbs);
+
+  const expectedBarrelRel = usePackageRootIndex
+    ? 'src/index.ts'
+    : 'src/lib/objects/index.ts';
+  const barrelFile = usePackageRootIndex
+    ? resolver.byAbs.get(libIndexAbs)
+    : (resolver.byAbs.get(
+        resolve(projectRoot, 'src', 'lib', 'objects', 'index.ts'),
+      ) ??
+      resolver.byAbs.get(
+        resolve(projectRoot, 'src', 'lib', 'objects', 'index.js'),
+      ));
+
+  // Cookbook-host scaffolds without `src/lib/objects/index.ts` scan
+  // `src/lib/objects/**/*.ts` directly via `cookbookHostVite()`, whereas any
+  // model outside `src/lib/objects/` still requires the barrel.
+  const isCookbookHostWithoutBarrel =
+    !barrelFile &&
+    (existsSync(join(projectRoot, 'smrt.cookbook.json')) ||
+      existsSync(join(projectRoot, 'smrt.application.json')));
+
+  const reachable = barrelFile
+    ? resolver.collectReachableLocalDeclarations(barrelFile)
+    : new Set<string>();
+
+  for (const item of scanned) {
+    if (
+      isCookbookHostWithoutBarrel &&
+      item.rel.startsWith('src/lib/objects/')
+    ) {
+      continue;
+    }
+
+    for (const [className] of item.declaredClasses) {
+      const isModel = modelFiles.get(className)?.has(item.abs) === true;
+      const isCollection =
+        collectionFiles.get(className)?.has(item.abs) === true;
+      if (!isModel && !isCollection) continue;
+
+      if (reachable.has(`${item.abs}::${className}`)) continue;
+
+      const kindLabel = isCollection ? 'collection' : 'model';
+      const line = item.moduleGraph.classLines.get(className) ?? 1;
       findings.push({
-        code: 'direct-model-construction',
+        code: 'missing-objects-barrel-export',
         severity: 'error',
         file: item.rel,
-        line: lineNumberAt(item.commentMasked, match.index ?? 0),
-        symbol: resolvedModel,
-        message: `Direct construction \`new ${localName}(...)\` bypasses SMRT subclass and hook resolution.`,
-        fix: 'Use collection.create(...) or resolve the constructor via ObjectRegistry.getEffectiveClassByConstructor() / resolveEffectiveConstructor().',
+        line,
+        symbol: className,
+        message: `Local SMRT ${kindLabel} \`${className}\` is not exported through \`${expectedBarrelRel}\`, so the scanner entry point will not register it.`,
+        fix: `Re-export \`${className}\` from \`${expectedBarrelRel}\` (directly or through your module's index.ts barrel).`,
       });
     }
   }
@@ -1416,93 +2138,173 @@ function checkModuleFrameworkLeak(
   }
 }
 
-function checkRetainedRequestCollection(
-  rel: string,
-  commentMasked: string,
-  codeOnly: string,
-  findings: DoctorCheckFinding[],
-): void {
-  if (!codeOnly.includes('runtime')) return;
+function isRuntimeObjectExpression(node: unknown): boolean {
+  const cur = unwrapAstExpression(node);
+  if (!cur) return false;
+  if (cur.type === 'Identifier') return cur.name === 'runtime';
+  if (cur.type === 'MemberExpression') {
+    const prop = cur.computed
+      ? astIdentifierOrStringName(cur.property)
+      : isAstNode(cur.property) && cur.property.type === 'Identifier'
+        ? (cur.property.name as string | undefined)
+        : undefined;
+    return prop === 'runtime';
+  }
+  return false;
+}
 
-  // Track brace depth across codeOnly; at depth 0, check if we are inside a
-  // concise (braceless) arrow function body (`=> ...`).
-  let braceDepth = 0;
-  let inConciseArrow = false;
-  let parenDepth = 0;
-  let arrowParenDepth = 0;
+function matchRuntimeRequestCall(
+  callNode: AstNode,
+): 'getCollection' | 'classOptions' | undefined {
+  const callee = unwrapAstExpression(callNode.callee);
+  if (!callee || callee.type !== 'MemberExpression') return undefined;
+  const prop = callee.computed
+    ? astIdentifierOrStringName(callee.property)
+    : isAstNode(callee.property) && callee.property.type === 'Identifier'
+      ? (callee.property.name as string | undefined)
+      : undefined;
+  if (prop !== 'getCollection' && prop !== 'classOptions') return undefined;
+  return isRuntimeObjectExpression(callee.object) ? prop : undefined;
+}
 
-  const callRe =
-    /\b(?:[A-Za-z_$][\w$]*\.)?runtime\s*\.\s*(getCollection|classOptions)\s*(?:<[^()]*?>)?\s*\(/y;
-
-  for (let i = 0; i < codeOnly.length; i++) {
-    const c = codeOnly[i];
-    if (c === '{') {
-      if (inConciseArrow && braceDepth === 0) {
-        inConciseArrow = false;
-      }
-      braceDepth++;
-      continue;
-    }
-    if (c === '}') {
-      braceDepth = Math.max(0, braceDepth - 1);
-      continue;
-    }
-    if (c === '(') {
-      parenDepth++;
-      continue;
-    }
-    if (c === ')') {
-      parenDepth = Math.max(0, parenDepth - 1);
-      if (inConciseArrow && parenDepth < arrowParenDepth) {
-        inConciseArrow = false;
-      }
-      continue;
-    }
-    if (c === ';') {
-      if (braceDepth === 0) inConciseArrow = false;
-      continue;
-    }
-    if (c === '=' && codeOnly[i + 1] === '>' && braceDepth === 0) {
-      // Look ahead past whitespace to see if `{` follows (block arrow vs concise arrow).
-      let j = i + 2;
-      while (j < codeOnly.length && /\s/.test(codeOnly[j])) j++;
-      if (codeOnly[j] !== '{') {
-        inConciseArrow = true;
-        arrowParenDepth = parenDepth;
-      }
-      i++;
-      continue;
-    }
-    if (c === '\n' && inConciseArrow && braceDepth === 0 && parenDepth === 0) {
-      // Newline ends a braceless arrow expression unless trailing continuation operator
-      const prev = prevSignificant(codeOnly, i);
-      const rest = codeOnly.slice(i + 1).trimStart();
+function extractEagerIifeFunction(calleeNode: unknown): AstNode | undefined {
+  const unwrapped = unwrapAstExpression(calleeNode);
+  if (!unwrapped) return undefined;
+  if (
+    unwrapped.type === 'FunctionExpression' ||
+    unwrapped.type === 'ArrowFunctionExpression'
+  ) {
+    // Calling a generator function returns a suspended iterator without running its body.
+    return unwrapped.generator === true ? undefined : unwrapped;
+  }
+  if (unwrapped.type === 'MemberExpression') {
+    const prop = unwrapped.computed
+      ? astIdentifierOrStringName(unwrapped.property)
+      : isAstNode(unwrapped.property) &&
+          unwrapped.property.type === 'Identifier'
+        ? (unwrapped.property.name as string | undefined)
+        : undefined;
+    if (prop === 'call' || prop === 'apply') {
+      const targetFn = unwrapAstExpression(unwrapped.object);
       if (
-        !'(.?:+-*/%&|<>=,'.includes(prev) &&
-        !/^[.?:+\-*/%&|<>=]/.test(rest)
+        targetFn &&
+        (targetFn.type === 'FunctionExpression' ||
+          targetFn.type === 'ArrowFunctionExpression') &&
+        targetFn.generator !== true
       ) {
-        inConciseArrow = false;
-      }
-    }
-
-    if (braceDepth === 0 && !inConciseArrow) {
-      callRe.lastIndex = i;
-      const hit = callRe.exec(codeOnly);
-      if (hit) {
-        const method = hit[1];
-        findings.push({
-          code: 'retained-request-collection',
-          severity: 'error',
-          file: rel,
-          line: lineNumberAt(commentMasked, i),
-          symbol: `runtime.${method}`,
-          message: `Top-level module-scope call to runtime.${method}() retains a request-scoped (RLS) handle across requests.`,
-          fix: `Call runtime.${method}() inside a request handler, service method, or transaction scope instead of at module top level.`,
-        });
-        i += hit[0].length - 1;
+        return targetFn;
       }
     }
   }
+  return undefined;
+}
+
+function checkRetainedRequestCollection(
+  item: ScannedFile,
+  findings: DoctorCheckFinding[],
+): void {
+  if (!item.codeOnly.includes('runtime')) return;
+
+  const visit = (node: unknown, deferredDepth: number) => {
+    if (!isAstNode(node) || TYPE_ONLY_AST_NODE_TYPES.has(node.type)) return;
+
+    if (node.type === 'CallExpression') {
+      if (deferredDepth === 0) {
+        const method = matchRuntimeRequestCall(node);
+        if (method) {
+          findings.push({
+            code: 'retained-request-collection',
+            severity: 'error',
+            file: item.rel,
+            line: lineNumberAt(item.effectiveSource, node.start ?? 0),
+            symbol: `runtime.${method}`,
+            message: `Top-level module-scope call to runtime.${method}() retains a request-scoped (RLS) handle across requests.`,
+            fix: `Call runtime.${method}() inside a request handler, service method, or transaction scope instead of at module top level.`,
+          });
+        }
+      }
+
+      const eagerIifeFn =
+        deferredDepth === 0 ? extractEagerIifeFunction(node.callee) : undefined;
+
+      if (eagerIifeFn) {
+        if (Array.isArray(eagerIifeFn.params)) {
+          for (const param of eagerIifeFn.params) visit(param, 0);
+        }
+        visit(eagerIifeFn.body, 0);
+      } else {
+        visit(node.callee, deferredDepth);
+      }
+      if (Array.isArray(node.arguments)) {
+        for (const arg of node.arguments) visit(arg, deferredDepth);
+      }
+      return;
+    }
+
+    if (
+      node.type === 'FunctionDeclaration' ||
+      node.type === 'FunctionExpression' ||
+      node.type === 'ArrowFunctionExpression'
+    ) {
+      if (Array.isArray(node.decorators)) {
+        for (const dec of node.decorators) visit(dec, deferredDepth);
+      }
+      if (Array.isArray(node.params)) {
+        for (const param of node.params) visit(param, deferredDepth + 1);
+      }
+      visit(node.body, deferredDepth + 1);
+      return;
+    }
+
+    if (
+      node.type === 'PropertyDefinition' ||
+      node.type === 'AccessorProperty'
+    ) {
+      if (Array.isArray(node.decorators)) {
+        for (const dec of node.decorators) visit(dec, deferredDepth);
+      }
+      if (node.computed === true) {
+        visit(node.key, deferredDepth);
+      }
+      // Static field initializers run eagerly when the class is evaluated;
+      // instance field initializers run when an instance is constructed.
+      const valueDepth =
+        node.static === true ? deferredDepth : deferredDepth + 1;
+      visit(node.value, valueDepth);
+      return;
+    }
+
+    if (node.type === 'MethodDefinition') {
+      if (Array.isArray(node.decorators)) {
+        for (const dec of node.decorators) visit(dec, deferredDepth);
+      }
+      if (node.computed === true) {
+        visit(node.key, deferredDepth);
+      }
+      visit(node.value, deferredDepth);
+      return;
+    }
+
+    for (const [key, val] of Object.entries(node)) {
+      if (
+        key === 'typeAnnotation' ||
+        key === 'typeParameters' ||
+        key === 'typeArguments' ||
+        key === 'returnType' ||
+        key === 'superTypeArguments' ||
+        key === 'implements'
+      ) {
+        continue;
+      }
+      if (Array.isArray(val)) {
+        for (const child of val) visit(child, deferredDepth);
+      } else if (isAstNode(val)) {
+        visit(val, deferredDepth);
+      }
+    }
+  };
+
+  visit(item.program, 0);
 }
 
 // ============================================================================
@@ -1536,25 +2338,36 @@ export function runDoctorStaticCheck(projectRoot: string): DoctorCheckReport {
       : raw;
     const commentMasked = maskComments(effectiveSource);
     const codeOnly = blankLiterals(commentMasked);
+    const program = parseProgramAst(filePath, effectiveSource);
+    const moduleGraph = extractModuleGraphInfo(program, effectiveSource);
     const decoratedModels = findDecoratedModelClasses(codeOnly);
-    const declaredClasses = findDeclaredClasses(codeOnly);
+    const declaredClasses = new Map(findDeclaredClasses(codeOnly));
+    for (const [cls, superRef] of moduleGraph.astDeclaredClasses) {
+      declaredClasses.set(cls, superRef);
+    }
 
     scanned.push({
       rel: toPosixRelative(cwd, filePath),
       abs: resolve(filePath),
       raw,
+      effectiveSource,
       commentMasked,
       codeOnly,
+      program,
+      moduleGraph,
       decoratedModels,
       declaredClasses,
     });
   }
 
   const manifestModels = loadManifestModelNames(cwd);
+  const resolver = createProjectModuleResolver(cwd, scanned);
 
-  // Build Pass-1 model registry across project files (decorated + subclass closure)
+  // Build Pass-1 model & collection registries across project files
   const allModelNames = new Set<string>();
   const modelFiles = new Map<string, Set<string>>();
+  const collectionFiles = new Map<string, Set<string>>();
+
   const addModel = (name: string, abs: string) => {
     allModelNames.add(name);
     let set = modelFiles.get(name);
@@ -1565,18 +2378,92 @@ export function runDoctorStaticCheck(projectRoot: string): DoctorCheckReport {
     set.add(abs);
   };
 
+  const addCollection = (name: string, abs: string) => {
+    let set = collectionFiles.get(name);
+    if (!set) {
+      set = new Set();
+      collectionFiles.set(name, set);
+    }
+    set.add(abs);
+  };
+
+  const isExternalCollectionParent = (
+    item: ScannedFile,
+    parentRef: string,
+  ): boolean => {
+    if (parentRef === 'SmrtCollection') return true;
+    if (parentRef.includes('.')) {
+      const [nsLocal, ...rest] = parentRef.split('.');
+      const finalName = rest[rest.length - 1];
+      if (!finalName) return false;
+      const nsBinding = item.moduleGraph.imports.find(
+        (b) => b.local === nsLocal && b.imported === '*',
+      );
+      if (!nsBinding) return false;
+      if (resolver.isExternalSmrtSpecifier(nsBinding.specifier)) {
+        return (
+          finalName === 'SmrtCollection' || finalName.endsWith('Collection')
+        );
+      }
+      const resolved = resolver.resolveSpecifierSymbol(
+        nsBinding.specifier,
+        finalName,
+        item.abs,
+      );
+      if (resolved?.kind === 'external') {
+        return (
+          resolved.symbolName === 'SmrtCollection' ||
+          resolved.symbolName.endsWith('Collection')
+        );
+      }
+      return false;
+    }
+    const binding = item.moduleGraph.imports.find(
+      (b) => b.local === parentRef && b.imported !== '*',
+    );
+    if (!binding) return false;
+    if (!resolver.isExternalSmrtSpecifier(binding.specifier)) return false;
+    return (
+      binding.imported === 'SmrtCollection' ||
+      binding.imported.endsWith('Collection')
+    );
+  };
+
+  const resolveParentSimpleName = (
+    item: ScannedFile,
+    parentRef: string,
+  ): string => {
+    if (!parentRef.includes('.')) return parentRef;
+    const [nsLocal, ...rest] = parentRef.split('.');
+    const finalName = rest[rest.length - 1] ?? parentRef;
+    const nsBinding = item.moduleGraph.imports.find(
+      (b) => b.local === nsLocal && b.imported === '*',
+    );
+    if (nsBinding && resolver.isLocalSpecifier(nsBinding.specifier)) {
+      const target = resolver.resolveSpecifierSymbol(
+        nsBinding.specifier,
+        finalName,
+        item.abs,
+      );
+      if (target?.kind === 'local-decl') return target.symbolName;
+    }
+    return finalName;
+  };
+
   const pendingSubclasses: Array<{
     name: string;
     parent: string;
-    abs: string;
+    item: ScannedFile;
   }> = [];
 
   for (const item of scanned) {
     for (const [name, parent] of item.declaredClasses) {
-      if (item.decoratedModels.has(name)) {
+      if (parent && isExternalCollectionParent(item, parent)) {
+        addCollection(name, item.abs);
+      } else if (item.decoratedModels.has(name)) {
         addModel(name, item.abs);
       } else if (parent) {
-        pendingSubclasses.push({ name, parent, abs: item.abs });
+        pendingSubclasses.push({ name, parent, item });
       }
     }
   }
@@ -1584,11 +2471,21 @@ export function runDoctorStaticCheck(projectRoot: string): DoctorCheckReport {
   for (let changed = true; changed; ) {
     changed = false;
     for (const sub of pendingSubclasses) {
+      const { name, parent, item } = sub;
+      const simpleParent = resolveParentSimpleName(item, parent);
       if (
-        (allModelNames.has(sub.parent) || manifestModels.has(sub.parent)) &&
-        !modelFiles.get(sub.name)?.has(sub.abs)
+        collectionFiles.has(simpleParent) &&
+        !collectionFiles.get(name)?.has(item.abs)
       ) {
-        addModel(sub.name, sub.abs);
+        addCollection(name, item.abs);
+        changed = true;
+        continue;
+      }
+      if (
+        (allModelNames.has(simpleParent) || manifestModels.has(simpleParent)) &&
+        !modelFiles.get(name)?.has(item.abs)
+      ) {
+        addModel(name, item.abs);
         changed = true;
       }
     }
@@ -1604,12 +2501,7 @@ export function runDoctorStaticCheck(projectRoot: string): DoctorCheckReport {
       item.codeOnly,
       findings,
     );
-    checkRetainedRequestCollection(
-      item.rel,
-      item.commentMasked,
-      item.codeOnly,
-      findings,
-    );
+    checkRetainedRequestCollection(item, findings);
 
     if (item.declaredClasses.size > 0) {
       const members = extractModelMembers(item, modelFiles);
@@ -1621,11 +2513,21 @@ export function runDoctorStaticCheck(projectRoot: string): DoctorCheckReport {
   }
 
   checkDirectModelConstruction(
-    cwd,
+    resolver,
     scanned,
     manifestModels,
     allModelNames,
     modelFiles,
+    collectionFiles,
+    findings,
+  );
+
+  checkObjectsBarrelReachability(
+    cwd,
+    resolver,
+    scanned,
+    modelFiles,
+    collectionFiles,
     findings,
   );
 

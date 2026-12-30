@@ -79,26 +79,36 @@ const name = $derived.by(() => {
   }
 });
 const line = $derived.by(() => {
-  if (!current || current.kind === 'none') return t(M['cookbook.settings.ai_none_line']);
+  if (!current || current.kind === 'none')
+    return t(M['cookbook.settings.ai_none_line']);
   if (!current.ready) return t(M['cookbook.settings.ai_not_ready_line']);
-  if (['local', 'built-in', 'ollama'].includes(current.kind)) return t('ui.connect_ai.managed_stays_local');
-  return current.kind === 'server' ? undefined : t(M['cookbook.settings.ai_online']);
+  if (['local', 'built-in', 'ollama'].includes(current.kind))
+    return t('ui.connect_ai.managed_stays_local');
+  return current.kind === 'server'
+    ? undefined
+    : t(M['cookbook.settings.ai_online']);
 });
 // Only the saved connection has a model name here.
 const model = $derived(
-  current && ['ollama', 'server', 'api-key'].includes(current.kind) ? data.defaults.model : undefined,
+  current && ['ollama', 'server', 'api-key'].includes(current.kind)
+    ? data.defaults.model
+    : undefined,
 );
 
 // The form falls back to "your own key" when no method is saved, and would show
 // a saved one that is not in use as selected. It gets the method in use or none.
 const mode = $derived(selectedMode(current, data.defaults.mode));
-const form = $derived({ ...data, defaults: { ...data.defaults, mode: mode as typeof data.defaults.mode } });
+const form = $derived({
+  ...data,
+  defaults: { ...data.defaults, mode: mode as typeof data.defaults.mode },
+});
 let chooseFirst = $state(false);
 /** With nothing selected there is nothing to save. */
 function guard(event: SubmitEvent) {
   chooseFirst = false;
   const target = event.target as HTMLFormElement;
-  const methods = target.querySelectorAll<HTMLInputElement>('input[name="mode"]');
+  const methods =
+    target.querySelectorAll<HTMLInputElement>('input[name="mode"]');
   if (!methods.length || [...methods].some((method) => method.checked)) return;
   event.preventDefault();
   event.stopPropagation();

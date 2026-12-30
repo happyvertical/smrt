@@ -113,9 +113,27 @@ export async function generateCookbookSubclasses(
         !/^[A-Za-z_$][\w$]*$/.test(model.name)
       )
         throw new Error(`Model has no safe public import: ${id}`);
+      const singleLineBaseImport = `import { ${exportName} as ${model.name}Base } from '${importPath}';`;
+      const baseImportStmt =
+        singleLineBaseImport.length <= 80
+          ? singleLineBaseImport
+          : `import {\n  ${exportName} as ${model.name}Base,\n} from '${importPath}';`;
+      const coreImportStmt = "import { smrt } from '@happyvertical/smrt-core';";
+      const sortedImports = [
+        [importPath, baseImportStmt],
+        ['@happyvertical/smrt-core', coreImportStmt],
+      ]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([, stmt]) => stmt)
+        .join('\n');
+      const singleLineClassDecl = `export class ${model.name} extends ${model.name}Base {}`;
+      const classDeclStmt =
+        singleLineClassDecl.length <= 80
+          ? singleLineClassDecl
+          : `export class ${model.name}\n  extends ${model.name}Base {}`;
       return {
         file: join(directory, model.packageId, `${model.name}.ts`),
-        source: `import { ${exportName} as ${model.name}Base } from '${importPath}';\nimport { smrt } from '@happyvertical/smrt-core';\n\n@smrt({ replaceParent: true })\nexport class ${model.name} extends ${model.name}Base {}\n`,
+        source: `${sortedImports}\n\n@smrt({ replaceParent: true })\n${classDeclStmt}\n`,
       };
     });
   const written: string[] = [];

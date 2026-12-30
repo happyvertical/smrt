@@ -3437,24 +3437,6 @@ export default testManifest;
       const { resolve } = await import('node:path');
 
       const cwd = process.cwd();
-      if (options.packages && options.json) {
-        const { runDoctorPackagesCheck } = await import('./doctor-packages.js');
-        const report = runDoctorPackagesCheck(cwd, {
-          includeWorkspaceFallback: true,
-        });
-        console.log(JSON.stringify(report, null, 2));
-        if (!report.ok) process.exit(1);
-        return;
-      }
-
-      if (options.check && options.json) {
-        const { runDoctorStaticCheck } = await import('./doctor-check.js');
-        const report = runDoctorStaticCheck(cwd);
-        console.log(JSON.stringify(report, null, 2));
-        if (!report.ok) process.exit(1);
-        return;
-      }
-
       const snapshotOptionNames = [
         'generation-snapshot',
         'generation-snapshot-sha256',
@@ -3464,6 +3446,86 @@ export default testManifest;
       const hasSnapshotOption = snapshotOptionNames.some(
         (name) => options[name] !== undefined,
       );
+
+      if (options.json) {
+        const unsupportedJsonFlags = [
+          options.db ? '--db' : null,
+          options.ai ? '--ai' : null,
+          options.probe ? '--probe' : null,
+          options.fix ? '--fix' : null,
+          options['update-permission-baseline']
+            ? '--update-permission-baseline'
+            : null,
+          hasSnapshotOption ? '--generation-snapshot*' : null,
+        ].filter((flag): flag is string => flag !== null);
+
+        if (unsupportedJsonFlags.length > 0) {
+          console.log(
+            JSON.stringify(
+              {
+                ok: false,
+                error: `--json is only supported with --packages and/or --check (unsupported combination with: ${unsupportedJsonFlags.join(', ')})`,
+              },
+              null,
+              2,
+            ),
+          );
+          process.exit(1);
+        }
+
+        if (!options.packages && !options.check) {
+          console.log(
+            JSON.stringify(
+              {
+                ok: false,
+                error:
+                  '--json requires --packages and/or --check (e.g. "smrt doctor --check --json")',
+              },
+              null,
+              2,
+            ),
+          );
+          process.exit(1);
+        }
+
+        if (options.packages && options.check) {
+          const [{ runDoctorPackagesCheck }, { runDoctorStaticCheck }] =
+            await Promise.all([
+              import('./doctor-packages.js'),
+              import('./doctor-check.js'),
+            ]);
+          const packagesReport = runDoctorPackagesCheck(cwd, {
+            includeWorkspaceFallback: true,
+          });
+          const checkReport = runDoctorStaticCheck(cwd);
+          const combined = {
+            ok: packagesReport.ok && checkReport.ok,
+            packages: packagesReport,
+            check: checkReport,
+          };
+          console.log(JSON.stringify(combined, null, 2));
+          if (!combined.ok) process.exit(1);
+          return;
+        }
+
+        if (options.packages) {
+          const { runDoctorPackagesCheck } = await import(
+            './doctor-packages.js'
+          );
+          const report = runDoctorPackagesCheck(cwd, {
+            includeWorkspaceFallback: true,
+          });
+          console.log(JSON.stringify(report, null, 2));
+          if (!report.ok) process.exit(1);
+          return;
+        }
+
+        const { runDoctorStaticCheck } = await import('./doctor-check.js');
+        const report = runDoctorStaticCheck(cwd);
+        console.log(JSON.stringify(report, null, 2));
+        if (!report.ok) process.exit(1);
+        return;
+      }
 
       if (
         options.check &&

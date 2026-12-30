@@ -405,6 +405,7 @@ export function mountListDataSurface(
             transition.next.state,
             tableCommand,
           );
+          if (destroyed) return { ok: false };
           if (settled) options.controller.replaceState(settled);
           if (
             JSON.stringify(options.controller.getState()) !==

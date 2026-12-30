@@ -569,6 +569,61 @@ describe('mountListDataSurface', () => {
     settledHandle.destroy();
   });
 
+  it('does not overwrite controller state when destroyed and remounted while applyControlledState is pending', async () => {
+    const registry = createDataSurfaceRegistry();
+    const sharedController = createDataTableController({
+      state: createDataTableController().getState(),
+    });
+
+    let markEntered!: () => void;
+    const applyEntered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    let resolvePending!: () => void;
+    const firstHandle = mountListDataSurface({
+      registry,
+      descriptor: descriptor(),
+      controller: sharedController,
+      context: context(),
+      applyControlledState: (proposed) =>
+        new Promise((resolve) => {
+          markEntered();
+          resolvePending = () => resolve(proposed);
+        }),
+    });
+
+    const pendingExec = registry.execute({
+      version: 1,
+      commandId: 'stale-controlled-cmd',
+      identity,
+      expectedRevision: registry.inspect(identity)?.revision ?? 0,
+      controlId: 'set-filters',
+      payload: {
+        filters: [{ columnId: 'title', operator: 'contains', value: 'stale' }],
+      },
+    });
+
+    await applyEntered;
+
+    // Destroy the first mount and remount with the same controller before
+    // the pending applyControlledState resolves with `proposed` (`stale`).
+    firstHandle.destroy();
+    const secondHandle = mountListDataSurface({
+      registry,
+      descriptor: descriptor(),
+      controller: sharedController,
+      context: context(),
+      applyControlledState: (proposed) => proposed,
+    });
+
+    resolvePending();
+    const outcome = await pendingExec;
+    expect(outcome.ok).toBe(false);
+    expect(sharedController.getState().filters).toEqual([]);
+
+    secondHandle.destroy();
+  });
+
   it('enforces acceptsTableCommand and descriptor capability limits', async () => {
     const registry = createDataSurfaceRegistry();
     const controller = createDataTableController();

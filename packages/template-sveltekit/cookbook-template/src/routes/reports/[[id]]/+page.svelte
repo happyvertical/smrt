@@ -1,8 +1,8 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { M } from '../../../lib/i18n/cookbook.js';
-import type { Component } from 'svelte';
 import { nativeReports } from 'virtual:smrt-cookbook-native-reports';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import type { Component } from 'svelte';
+import { M } from '../../../lib/i18n/cookbook.js';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
@@ -13,18 +13,20 @@ const reports = nativeReports as null | {
   RuntimeReportDetailRoute: Component<Record<string, unknown>>;
   createRuntimeReportsHttpClient(): Record<string, unknown>;
 };
-const client = reports ? {
-  ...reports.createRuntimeReportsHttpClient(),
-  async run(reportId: string) {
-    const result = await fetch(data.runPath, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ reportId }),
-    });
-    if (!result.ok) throw new Error(t(M['cookbook.native.report_error']));
-    return result.json();
-  },
-} : null;
+const client = reports
+  ? {
+      ...reports.createRuntimeReportsHttpClient(),
+      async run(reportId: string) {
+        const result = await fetch(data.runPath, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ reportId }),
+        });
+        if (!result.ok) throw new Error(t(M['cookbook.native.report_error']));
+        return result.json();
+      },
+    }
+  : null;
 </script>
 
 {#if reports && client}

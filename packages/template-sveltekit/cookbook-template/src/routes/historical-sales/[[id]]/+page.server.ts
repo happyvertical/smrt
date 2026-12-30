@@ -1,6 +1,6 @@
-import { host } from '#lib/server/smrt.js';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { error } from '@sveltejs/kit';
+import { host } from '#lib/server/smrt.js';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async (event) => {

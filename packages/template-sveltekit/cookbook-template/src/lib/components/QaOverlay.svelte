@@ -1,120 +1,217 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { page } from '$app/state';
-  import { Button } from '@happyvertical/smrt-ui/ui';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { onMount, tick } from 'svelte';
+import { page } from '$app/state';
 
-  interface Build { revision: string | null; version: string | null; fingerprint: string | null }
-  interface Marker { build: Build; id: string; at: string; view: string; note: string; area: string }
-  interface Report { build: Build; enabled: boolean; sessionId: string | null; startedAt: string | null; markers: Marker[] }
-  let report = $state<Report | null>(null);
-  let open = $state(false);
-  let busy = $state(false);
-  let message = $state('');
-  let note = $state('bookmark');
-  let area = $state('page');
-  let overlay = $state<HTMLElement>();
-  let previousFocus: HTMLElement | null = null;
+interface Build {
+  revision: string | null;
+  version: string | null;
+  fingerprint: string | null;
+}
+interface Marker {
+  build: Build;
+  id: string;
+  at: string;
+  view: string;
+  note: string;
+  area: string;
+}
+interface Report {
+  build: Build;
+  enabled: boolean;
+  sessionId: string | null;
+  startedAt: string | null;
+  markers: Marker[];
+}
+let report = $state<Report | null>(null);
+let open = $state(false);
+let busy = $state(false);
+let message = $state('');
+let note = $state('bookmark');
+let area = $state('page');
+let overlay = $state<HTMLElement>();
+let previousFocus: HTMLElement | null = null;
 
-  // The shell's main pane isolates its stacking context and can become inert.
-  // Keep the non-modal HUD under the themed shell, above edges/phone chrome,
-  // and retain the shell's occupied footer-track tokens.
-  function placeAboveChrome(node: HTMLElement) {
-    const shell = node.closest('[data-smrt-component="AdminShell"]');
-    if (!shell) return;
-    shell.append(node);
-    return { destroy: () => node.remove() };
+// The shell's main pane isolates its stacking context and can become inert.
+// Keep the non-modal HUD under the themed shell, above edges/phone chrome,
+// and retain the shell's occupied footer-track tokens.
+function placeAboveChrome(node: HTMLElement) {
+  const shell = node.closest('[data-smrt-component="AdminShell"]');
+  if (!shell) return;
+  shell.append(node);
+  return { destroy: () => node.remove() };
+}
+
+function closeControls(restoreFocus = false) {
+  open = false;
+  message = '';
+  if (restoreFocus && previousFocus?.isConnected) previousFocus.focus();
+  previousFocus = null;
+}
+
+async function toggleControls(keyboard = false) {
+  if (open) {
+    closeControls(keyboard);
+    return;
   }
-
-  function closeControls(restoreFocus = false) {
-    open = false;
-    message = '';
-    if (restoreFocus && previousFocus?.isConnected) previousFocus.focus();
-    previousFocus = null;
+  previousFocus =
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  open = true;
+  void update('state');
+  if (keyboard) {
+    await tick();
+    if (open) overlay?.querySelector('button')?.focus();
   }
+}
+const notes = [
+  'bookmark',
+  'layout',
+  'clipped-content',
+  'overlapping-content',
+  'missing-control',
+  'navigation',
+  'interaction',
+  'unresponsive-control',
+  'accessibility',
+  'performance',
+  'unexpected-result',
+];
+const areas = [
+  'page',
+  'header',
+  'sidebar',
+  'assistant',
+  'dialog',
+  'form',
+  'table',
+  'other',
+];
+// Categorize route templates; never read query strings, path values or DOM.
+const view = $derived.by(() => {
+  const route = page.route.id;
+  if (route === '/') return 'home';
+  if (route?.startsWith('/m/')) return 'records';
+  const category = route?.split('/')[1];
+  return [
+    'settings',
+    'onboarding',
+    'workbook',
+    'operations',
+    'reports',
+  ].includes(category ?? '')
+    ? category
+    : 'other';
+});
+$effect(() => {
+  if (page.url.searchParams.get('qa') === '1') open = true;
+});
 
-  async function toggleControls(keyboard = false) {
-    if (open) {
-      closeControls(keyboard);
+async function update(action: string) {
+  if (busy) return;
+  busy = true;
+  message = action === 'mark' ? 'Saving bookmark…' : '';
+  try {
+    const response = await fetch(
+      '/api/cookbook/qa',
+      action === 'state'
+        ? { cache: 'no-store' }
+        : {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(
+              action === 'mark'
+                ? { action, sessionId: report?.sessionId, view, note, area }
+                : { action },
+            ),
+          },
+    );
+    if (!response.ok) {
+      const failure = await response.json();
+      if (failure.code === 'qa_session_inactive') {
+        report = await (
+          await fetch('/api/cookbook/qa', { cache: 'no-store' })
+        ).json();
+        throw new Error(
+          'QA was changed in another window. Review the current session.',
+        );
+      }
+      throw new Error(
+        failure.code === 'report_full'
+          ? 'The report has 100 bookmarks. Export or reset it before continuing.'
+          : 'QA could not complete the request.',
+      );
+    }
+    if (action === 'export') {
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'qa-report.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      message = 'Report downloaded.';
+    } else {
+      report = await response.json();
+      if (action === 'mark') message = `Saved #${report?.markers.at(-1)?.id}`;
+      else if (action === 'enable') message = 'QA capture enabled.';
+      else if (action === 'disable')
+        message = 'QA capture disabled. Report retained locally.';
+      else if (action === 'delete') message = 'QA report deleted.';
+      else if (action === 'reset') message = 'New QA session started.';
+    }
+  } catch (error) {
+    message =
+      error instanceof Error &&
+      (error.message.startsWith('QA ') ||
+        error.message.startsWith('The report '))
+        ? error.message
+        : 'QA request failed.';
+  } finally {
+    busy = false;
+  }
+}
+onMount(() => {
+  void update('state');
+  const keydown = (event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.repeat ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey
+    )
       return;
+    if (event.key === 'Escape' && open) {
+      const inside = !!overlay?.contains(document.activeElement);
+      if (inside) event.preventDefault();
+      closeControls(inside);
     }
-    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    open = true;
-    void update('state');
-    if (keyboard) {
-      await tick();
-      if (open) overlay?.querySelector('button')?.focus();
+    if (event.key === 'F3') {
+      event.preventDefault();
+      void toggleControls(true);
     }
-  }
-  const notes = ['bookmark', 'layout', 'clipped-content', 'overlapping-content', 'missing-control', 'navigation', 'interaction', 'unresponsive-control', 'accessibility', 'performance', 'unexpected-result'];
-  const areas = ['page', 'header', 'sidebar', 'assistant', 'dialog', 'form', 'table', 'other'];
-  // Categorize route templates; never read query strings, path values or DOM.
-  const view = $derived.by(() => {
-    const route = page.route.id;
-    if (route === '/') return 'home';
-    if (route?.startsWith('/m/')) return 'records';
-    const category = route?.split('/')[1];
-    return ['settings','onboarding','workbook','operations','reports'].includes(category ?? '') ? category : 'other';
-  });
-  $effect(() => { if (page.url.searchParams.get('qa') === '1') open = true; });
-
-  async function update(action: string) {
-    if (busy) return;
-    busy = true;
-    message = action === 'mark' ? 'Saving bookmark…' : '';
-    try {
-      const response = await fetch('/api/cookbook/qa', action === 'state' ? {cache: 'no-store'} : {
-        method: 'POST', headers: {'content-type': 'application/json'},
-        body: JSON.stringify(action === 'mark' ? {action, sessionId: report?.sessionId, view, note, area} : {action}),
-      });
-      if (!response.ok) {
-        const failure = await response.json();
-        if (failure.code === 'qa_session_inactive') {
-          report = await (await fetch('/api/cookbook/qa', {cache: 'no-store'})).json();
-          throw new Error('QA was changed in another window. Review the current session.');
-        }
-        throw new Error(failure.code === 'report_full' ? 'The report has 100 bookmarks. Export or reset it before continuing.' : 'QA could not complete the request.');
-      }
-      if (action === 'export') {
-        const url = URL.createObjectURL(await response.blob());
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'qa-report.json';
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        message = 'Report downloaded.';
-      } else {
-        report = await response.json();
-        if (action === 'mark') message = `Saved #${report?.markers.at(-1)?.id}`;
-        else if (action === 'enable') message = 'QA capture enabled.';
-        else if (action === 'disable') message = 'QA capture disabled. Report retained locally.';
-        else if (action === 'delete') message = 'QA report deleted.';
-        else if (action === 'reset') message = 'New QA session started.';
-      }
-    } catch (error) { message = error instanceof Error && (error.message.startsWith('QA ') || error.message.startsWith('The report ')) ? error.message : 'QA request failed.'; }
-    finally { busy = false; }
-  }
-  onMount(() => {
-    void update('state');
-    const keydown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key === 'Escape' && open) {
-        const inside = !!overlay?.contains(document.activeElement);
-        if (inside) event.preventDefault();
-        closeControls(inside);
-      }
-      if (event.key === 'F3') { event.preventDefault(); void toggleControls(true); }
-      if (event.key === 'F9' && report?.enabled) { event.preventDefault(); void update('mark'); }
-    };
-    const outsidePointer = (event: PointerEvent) => {
-      if (open && event.target instanceof Node && !overlay?.contains(event.target)) closeControls();
-    };
-    window.addEventListener('keydown', keydown);
-    window.addEventListener('pointerdown', outsidePointer);
-    return () => {
-      window.removeEventListener('keydown', keydown);
-      window.removeEventListener('pointerdown', outsidePointer);
-    };
-  });
+    if (event.key === 'F9' && report?.enabled) {
+      event.preventDefault();
+      void update('mark');
+    }
+  };
+  const outsidePointer = (event: PointerEvent) => {
+    if (
+      open &&
+      event.target instanceof Node &&
+      !overlay?.contains(event.target)
+    )
+      closeControls();
+  };
+  window.addEventListener('keydown', keydown);
+  window.addEventListener('pointerdown', outsidePointer);
+  return () => {
+    window.removeEventListener('keydown', keydown);
+    window.removeEventListener('pointerdown', outsidePointer);
+  };
+});
 </script>
 
 {#if open || report?.enabled || message}
