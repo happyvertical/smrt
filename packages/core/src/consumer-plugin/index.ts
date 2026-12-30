@@ -40,6 +40,7 @@ export {
   type ValidatePackageDescriptorOptions,
   validatePackageDescriptor,
 } from '../manifest/package-descriptor.js';
+export { isGeneratedRouteFile } from '../vite-plugin/generated-route-files.js';
 
 import {
   canonicalManifestObjects,

@@ -1281,19 +1281,26 @@ function applyPatchToSource(
     if (updatedRoot?.kind !== 'object') {
       throw new SmrtConfigEditError(`Failed to update ${configPath}`);
     }
-    const closeBraceIdx = updatedRoot.end - 1;
-    let beforeClose = nextSource.slice(0, closeBraceIdx);
-    const afterClose = nextSource.slice(closeBraceIdx);
-    // Ensure previous property has a trailing comma if non-empty
-    const trimmed = beforeClose.trimEnd();
-    if (
-      updatedRoot.properties.length > 0 &&
-      !trimmed.endsWith(',') &&
-      !trimmed.endsWith('{')
-    ) {
-      const lastNonWs = trimmed.length;
-      beforeClose = `${beforeClose.slice(0, lastNonWs)},${beforeClose.slice(lastNonWs)}`;
+    let closeBraceIdx = updatedRoot.end - 1;
+    if (updatedRoot.properties.length > 0) {
+      const lastProp =
+        updatedRoot.properties[updatedRoot.properties.length - 1];
+      if (lastProp) {
+        // Use the AST's last property end offset and the lexer (which skips
+        // comments) so any missing separator comma is inserted BEFORE trailing
+        // `//` or `/* */` comments rather than appended after a comment.
+        const between = nextSource.slice(lastProp.end, closeBraceIdx);
+        const hasTrailingComma = tokenize(between).some(
+          (tok) => tok.kind === 'punct' && tok.value === ',',
+        );
+        if (!hasTrailingComma) {
+          nextSource = `${nextSource.slice(0, lastProp.end)},${nextSource.slice(lastProp.end)}`;
+          closeBraceIdx += 1;
+        }
+      }
     }
+    const beforeClose = nextSource.slice(0, closeBraceIdx);
+    const afterClose = nextSource.slice(closeBraceIdx);
     const prefix = beforeClose.endsWith('\n')
       ? beforeClose
       : `${beforeClose}\n`;

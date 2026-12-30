@@ -22,7 +22,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
-import { validatePackageDescriptor } from '@happyvertical/smrt-core/consumer-plugin';
+import {
+  isGeneratedRouteFile,
+  validatePackageDescriptor,
+} from '@happyvertical/smrt-core/consumer-plugin';
 import type {
   DomainKnowledgeManifest,
   SmrtPackageDescriptor,
@@ -34,6 +37,7 @@ import {
   fetchPackageTarball,
   type RegistryOptions,
   SMRT_PACKAGE_NAME,
+  satisfiesRegistrySemverRange,
 } from './cookbook/registry.js';
 import { cliVersion } from './cookbook/shared.js';
 import {
@@ -303,17 +307,36 @@ async function resolvePackageForAdd(
 
   if (localDir) {
     const meta = loadInstalledPackageMetadata(packageName, localDir);
-    const descriptor = validateLoadedDescriptor(packageName, meta);
-    return {
-      packageName,
-      version: String(meta.packageJson.version ?? requestedRange ?? '0.0.0'),
-      integrity: null,
-      installedDir: localDir,
-      packageJson: meta.packageJson,
-      manifest: meta.manifest,
-      descriptor,
-      knowledge: meta.knowledge,
-    };
+    const localVer =
+      typeof meta.packageJson.version === 'string'
+        ? meta.packageJson.version
+        : '';
+    const rangeIncompatible =
+      Boolean(requestedRange) &&
+      !requestedRange?.startsWith('workspace:') &&
+      Boolean(localVer) &&
+      localVer !== '0.0.0' &&
+      !satisfiesRegistrySemverRange(localVer, requestedRange ?? '');
+
+    if (!rangeIncompatible) {
+      const descriptor = validateLoadedDescriptor(packageName, meta);
+      return {
+        packageName,
+        version: String(meta.packageJson.version ?? requestedRange ?? '0.0.0'),
+        integrity: null,
+        installedDir: localDir,
+        packageJson: meta.packageJson,
+        manifest: meta.manifest,
+        descriptor,
+        knowledge: meta.knowledge,
+      };
+    }
+    if (options.registry === false || !SMRT_PACKAGE_NAME.test(packageName)) {
+      throw new PackageCommandError(
+        `Installed ${packageName}@${localVer} does not satisfy requested range "${requestedRange}".`,
+        1,
+      );
+    }
   }
 
   if (options.registry === false) {
@@ -331,15 +354,16 @@ async function resolvePackageForAdd(
 
   const tarball = await fetchPackageTarball(packageName, {
     dir: cwd,
-    versionHint:
-      requestedRange && /^\d+\.\d+\.\d+$/.test(requestedRange)
-        ? requestedRange
-        : undefined,
+    ...(requestedRange && !requestedRange.startsWith('workspace:')
+      ? { versionRange: requestedRange }
+      : {}),
     ...options.registryOptions,
   });
   if (!tarball) {
     throw new PackageCommandError(
-      `Could not resolve package "${packageName}" from the registry.`,
+      requestedRange
+        ? `Could not resolve a version of "${packageName}" satisfying "${requestedRange}" from the registry.`
+        : `Could not resolve package "${packageName}" from the registry.`,
       1,
     );
   }
@@ -596,7 +620,12 @@ async function computeAddWiring(
 
   const neededDependencies: Record<string, string> = {};
   for (const reqPkg of [...requiredPackages].sort()) {
-    if (!declaredDeps[reqPkg]) {
+    if (
+      !declaredDeps[reqPkg] ||
+      (reqPkg === packageName &&
+        requestedRange !== undefined &&
+        declaredDeps[reqPkg] !== targetSpec)
+    ) {
       neededDependencies[reqPkg] =
         reqPkg === packageName ? targetSpec : defaultRange;
     }
@@ -928,7 +957,13 @@ export async function applyPackageAdd(
   };
 }
 
-/** Scan application source files under `src/` (excluding generated routes/types) for imports of `packageName`. */
+/**
+ * Scan application source files under `src/` for imports of `packageName`,
+ * skipping only positively identified SMRT-generated outputs (generated route
+ * files verified via `isGeneratedRouteFile`, `smrt-generated` type directories,
+ * and the generated runtime config module). Handwritten `src/routes/api/**`
+ * endpoints remain scanned (#6625).
+ */
 export function findAppImportsOfPackage(
   projectRoot: string,
   packageName: string,
@@ -948,8 +983,6 @@ export function findAppImportsOfPackage(
       const rel = relative(projectRoot, full).split('\\').join('/');
       if (entry.isDirectory()) {
         if (
-          rel === 'src/routes/api' ||
-          rel.startsWith('src/routes/api/') ||
           rel.includes('smrt-generated') ||
           entry.name === 'node_modules' ||
           entry.name.startsWith('.')
@@ -960,8 +993,15 @@ export function findAppImportsOfPackage(
         continue;
       }
       if (!/\.(?:[cm]?[jt]sx?|svelte)$/.test(entry.name)) continue;
+      if (isGeneratedRouteFile(full)) continue;
       try {
         const text = readFileSync(full, 'utf-8');
+        if (
+          rel === 'src/lib/server/smrt.ts' &&
+          text.includes('Auto-generated SMRT object registration')
+        ) {
+          continue;
+        }
         if (importRe.test(text)) {
           matches.push(rel);
         }
