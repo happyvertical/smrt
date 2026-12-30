@@ -274,3 +274,22 @@ it('discloses the fit, the estimate and the machine figures per pack', () => {
   setProcess('linux', 'x64');
   expect(llamaPackFit(QWEN35_MODEL_PACK, disk)).toBeUndefined();
 });
+
+it('charges vision for the projector and keeps text-only measurements separate', () => {
+  const text = qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host');
+  const vision = qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host', true);
+  if (typeof text === 'string' || typeof vision === 'string')
+    throw new Error('unexpected refusal');
+  expect(text.verified).toBe(true);
+  expect(vision.verified).toBe(false);
+  expect(vision.minimumMemoryBytes).toBeGreaterThan(text.minimumMemoryBytes);
+  host.free = text.minimumAvailableMemoryBytes;
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK)).toEqual(text);
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'start', true)).toBe(
+    'insufficient-memory',
+  );
+  host.total = QWEN35_MODEL_PACK.requirements.minimumMemoryBytes;
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host', true)).toBe(
+    'insufficient-memory',
+  );
+});

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { curateCatalog } from '../model-bank/catalog.js';
-import type { ModelBank } from '../model-bank/index.js';
+import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
 import { estimateLocalModelMemory } from './fit.js';
 import {
   checkManagedLlamaRuntime,
@@ -68,13 +68,14 @@ if (behavior === 'stalled' || behavior === 'ignores-stop') {
       is_sleeping: behavior === 'sleeping',
       total_slots: Number(value('--parallel')),
       default_generation_settings: { n_ctx: Number(value('--ctx-size')) },
-      modalities: { vision: !args.includes('--no-mmproj'), video: false, audio: false },
+      modalities: { vision: behavior !== 'no-vision' && args.includes('--mmproj'), video: args.includes('--mmproj'), audio: false },
     });
     if (req.method !== 'POST' || req.url !== '/v1/chat/completions') return output({}, 404);
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const input = JSON.parse(Buffer.concat(chunks).toString());
     const prompt = input.messages[1].content;
+    if (Array.isArray(prompt)) writeFileSync(model + '.request', JSON.stringify(input));
     if (prompt === 'Too long') return output({ error: { code: 400, type: 'exceed_context_size_error' } }, 400);
     if (input.tools) {
       writeFileSync(model + '.request', JSON.stringify(input));
@@ -114,16 +115,18 @@ async function fixture(
   startupMs = 5_000,
   qualify: (
     scope?: QualificationScope,
+    vision?: boolean,
   ) =>
     | Omit<typeof profile, 'device'>
     | 'insufficient-memory'
     | 'memory-unreadable' = () => profile,
+  pack: ModelPackManifest = QWEN4_MODEL_PACK,
 ) {
   const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
   const binary = join(root, 'test-server');
   const source = `#!${process.execPath}\n${fakeServer}`;
   await writeFile(binary, source);
-  const paths = QWEN4_MODEL_PACK.files.map((file) => join(root, file.name));
+  const paths = pack.files.map((file) => join(root, file.name));
   await writeFile(paths[0], behavior);
   await writeFile(paths[1], 'trusted shard 2');
 
@@ -133,7 +136,7 @@ async function fixture(
   const provider = new LlamaRuntime(
     { bank: { resolveInstalled }, binaryDirectory: root },
     {
-      pack: QWEN4_MODEL_PACK,
+      pack,
       release: {
         executable: 'test-server',
         files: {
@@ -170,6 +173,156 @@ afterEach(async () => {
 });
 
 describe('pinned managed llama.cpp', () => {
+  const photo = {
+    messages: [
+      { role: 'system', content: 'Transcribe.' },
+      { role: 'user', content: 'What is written?' },
+    ],
+    image: { mimeType: 'image/jpeg', bytes: Uint8Array.of(255, 216, 255, 217) },
+    tools: [],
+    schema: { type: 'object' },
+    maxOutputTokens: 256,
+  } as const;
+  const available = async () => ({ state: 'ready' as const });
+
+  it('restarts with the verified projector for a photo, then returns to text only', async () => {
+    const { provider, paths, workerState, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      undefined,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
+    const local = withOnDemandStart(provider, available);
+    expect(local.vision).toBe(true);
+    expect(resolveInstalled).not.toHaveBeenCalled();
+    await local.complete(input);
+    const text = await workerState();
+    expect(text.args).toContain('--no-mmproj');
+    await expect(local.chat(photo)).resolves.toMatchObject({
+      text: 'Open Settings.',
+    });
+    const vision = await workerState();
+    expect(vision.args[vision.args.indexOf('--mmproj') + 1]).toBe(paths[1]);
+    expect(vision.args).not.toContain('--no-mmproj');
+    await expect(stat(text.socket)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(resolveInstalled).toHaveBeenLastCalledWith(provider.target.id, {
+      expected: DEFAULT_LLAMA_MODEL_PACK,
+      signal: expect.any(AbortSignal),
+    });
+    const sent = JSON.parse(await readFile(`${paths[0]}.request`, 'utf8'));
+    expect(sent.messages).toEqual([
+      photo.messages[0],
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'What is written?' },
+          {
+            type: 'image_url',
+            image_url: { url: 'data:image/jpeg;base64,/9j/2Q==' },
+          },
+        ],
+      },
+    ]);
+    expect(sent.response_format.json_schema.schema).toEqual(photo.schema);
+    await local.chat(photo);
+    expect((await workerState()).pid).toBe(vision.pid);
+    await local.complete(input);
+    expect((await workerState()).args).toContain('--no-mmproj');
+  });
+
+  it('honors a stop requested during a switch to vision', async () => {
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      undefined,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
+    expect((await provider.start()).readiness.state).toBe('ready');
+    const switching = provider.start(undefined, true);
+    await provider.stop();
+    expect((await switching).readiness.state).toBe('unavailable');
+    expect(resolveInstalled).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a photo without an eligible projector or sufficient memory', async () => {
+    const text = await fixture();
+    const local = withOnDemandStart(text.provider, available);
+    expect(local.vision).toBe(false);
+    await expect(local.chat(photo)).rejects.toThrow('cannot accept');
+    expect(text.resolveInstalled).not.toHaveBeenCalled();
+    const low = await fixture(
+      'normal',
+      5_000,
+      (scope, vision) =>
+        vision && scope === 'start' ? 'insufficient-memory' : profile,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
+    await expect(
+      withOnDemandStart(low.provider, available).chat(photo),
+    ).rejects.toThrow('unavailable');
+    expect(low.resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing projector paths and workers with no vision capability', async () => {
+    const { provider, paths, resolveInstalled } = await fixture(
+      'no-vision',
+      5_000,
+      undefined,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
+    const local = withOnDemandStart(provider, available);
+    resolveInstalled.mockResolvedValueOnce([paths[0]]);
+    await expect(local.chat(photo)).rejects.toThrow('unavailable');
+    await expect(local.chat(photo)).rejects.toThrow('unavailable');
+    await expect(stat(`${paths[0]}.request`)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
+  it('rejects remote content, oversized and mislabeled images and non-user turns', async () => {
+    const { provider, paths } = await fixture(
+      'normal',
+      5_000,
+      undefined,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
+    const local = withOnDemandStart(provider, available);
+    const tooBig = new Uint8Array(512 * 1024 + 1);
+    tooBig.set(photo.image.bytes);
+    await expect(
+      local.chat({ ...photo, image: { ...photo.image, bytes: tooBig } }),
+    ).rejects.toThrow();
+    await expect(
+      local.chat({
+        ...photo,
+        image: { ...photo.image, mimeType: 'image/png' },
+      }),
+    ).rejects.toThrow();
+    await expect(
+      local.chat({ ...photo, messages: [photo.messages[0]] }),
+    ).rejects.toThrow();
+    await expect(
+      local.chat({
+        ...photo,
+        messages: [
+          photo.messages[0],
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'image_url',
+                image_url: { url: 'https://example.invalid/photo' },
+              },
+            ] as unknown as string,
+          },
+        ],
+      }),
+    ).rejects.toThrow();
+    await expect(stat(`${paths[0]}.request`)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
+
   it('returns tool calls and sends their results back', async () => {
     const { provider, paths } = await fixture();
     await provider.start();
@@ -490,7 +643,7 @@ describe('pinned managed llama.cpp', () => {
     });
     await expect(
       provider.complete({ ...input, prompt: 'Truncated' }),
-    ).rejects.toThrow('did not complete');
+    ).rejects.toMatchObject({ code: 'incomplete-reply' });
     await expect(
       provider.complete({ ...input, maxOutputTokens: 4097 }),
     ).rejects.toThrow('exceeds');
@@ -591,8 +744,13 @@ describe('pinned managed llama.cpp', () => {
     expect((await provider.start()).readiness.state).toBe('ready');
   });
 
-  it('aborts an in-flight completion and remains ready', async () => {
-    const { provider, paths } = await fixture();
+  it('protects an in-flight completion across modes and remains ready after abort', async () => {
+    const { provider, paths } = await fixture(
+      'normal',
+      5_000,
+      undefined,
+      DEFAULT_LLAMA_MODEL_PACK,
+    );
     expect((await provider.start()).readiness.state).toBe('ready');
     const cancel = new AbortController();
     const request = provider.complete({
@@ -605,6 +763,9 @@ describe('pinned managed llama.cpp', () => {
       expect(await readFile(`${paths[0]}.waiting`, 'utf8')).toBe('waiting'),
     );
     await expect(provider.complete(input)).rejects.toThrow('busy');
+    expect((await provider.start(undefined, true)).readiness.state).toBe(
+      'unavailable',
+    );
     cancel.abort();
     await finished;
     await vi.waitFor(async () =>
