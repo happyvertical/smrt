@@ -142,7 +142,6 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
-    "@happyvertical/smrt-commerce": "workspace:*",
     "@happyvertical/smrt-inventory": "workspace:*",
     "@happyvertical/smrt-products": "workspace:*",
     "@happyvertical/smrt-vitest": "workspace:*",

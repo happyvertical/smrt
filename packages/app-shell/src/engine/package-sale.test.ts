@@ -7,7 +7,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
 import { harnessDatabase } from './db/harness.ts';
@@ -25,6 +26,14 @@ import { onPglite } from './pglite-env.ts';
 import { digestVersionHistory } from './portable-export.ts';
 import { OWNER_SLUG } from './principal.ts';
 
+// App Shell depends on no business package. The packages are found from a
+// workspace package that has all four (as a product's own host would be).
+const PACKAGES_FROM = pathToFileURL(
+  join(
+    dirname(fileURLToPath(import.meta.url)),
+    '../../../template-sveltekit/package.json',
+  ),
+);
 const PACKAGES = [
   '@happyvertical/smrt-profiles',
   '@happyvertical/smrt-products',
@@ -67,6 +76,8 @@ async function approvedIn(dataDir: string, store: MemoryVersionStore) {
     const bundle = await exportUserApp({
       dataDir,
       versions: await store.list(),
+      packages: PACKAGES,
+      packagesFrom: PACKAGES_FROM,
       ...(db ? { database: db.config } : {}),
     });
     return (bundle.tables.find((t) => t.name === PACKAGE_BINDINGS_TABLE)
@@ -144,6 +155,7 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
       store,
       tenantId: TENANT,
       packages: PACKAGES,
+      packagesFrom: PACKAGES_FROM,
     });
     for (const recipe of RECIPES_ON)
       await run({ type: 'enableRecipe', recipe });
@@ -439,12 +451,22 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
   }, async () => {
     const bundle = JSON.parse(
       JSON.stringify(
-        await exportUserApp({ dataDir: dir, versions: await store.list() }),
+        await exportUserApp({
+          dataDir: dir,
+          versions: await store.list(),
+          packages: PACKAGES,
+          packagesFrom: PACKAGES_FROM,
+        }),
       ),
     );
     const target = tmp('engine-sale-restore-');
     expect(
-      await importUserApp({ dataDir: target, bundle, packages: PACKAGES }),
+      await importUserApp({
+        dataDir: target,
+        bundle,
+        packages: PACKAGES,
+        packagesFrom: PACKAGES_FROM,
+      }),
     ).toMatchObject({ status: 'imported' });
     // A backup from before approvals existed carries no table for them: it
     // still restores, with nothing approved.
@@ -471,12 +493,14 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
         dataDir: tmp('engine-sale-restore-older-'),
         bundle: older,
         packages: PACKAGES,
+        packagesFrom: PACKAGES_FROM,
       }),
     ).toMatchObject({ status: 'imported' });
     const restored = await AppHost.open(target, {
       store,
       tenantId: TENANT,
       packages: PACKAGES,
+      packagesFrom: PACKAGES_FROM,
     });
     try {
       const as = hostOwner(restored, OWNER_ID);
