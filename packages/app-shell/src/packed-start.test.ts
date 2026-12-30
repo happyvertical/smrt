@@ -21,6 +21,7 @@ import {
   spawn,
   spawnSync,
 } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   chmodSync,
   existsSync,
@@ -38,7 +39,7 @@ import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readTicketUnverified } from '../../smrt-connection-ticket/src/index.ts';
 import { connectPinned } from '../../smrt-connection-ticket/src/node.ts';
@@ -743,20 +744,37 @@ it('hands an embedding host the handler and the drain: the host listener stays o
   writeFileSync(
     script,
     `import http from 'node:http';
-const { handler, drain, enableDesktopSupportMenu } = await import('@happyvertical/smrt-app-shell/embed');
+const { handler, drain, enableDesktopSupportMenu, configureRemoteMcp, cleanupExpiredRemoteWorkbookSource } = await import('@happyvertical/smrt-app-shell/embed');
 enableDesktopSupportMenu();
+let remoteConfigRefused = false;
+try {
+  await configureRemoteMcp({
+    resource: 'https://workspace.example/mcp/remote',
+    isEligible: () => true,
+  });
+} catch (error) {
+  remoteConfigRefused = error.message.includes('only in the cloud profile');
+}
+let remoteCleanupRefused = false;
+try {
+  await cleanupExpiredRemoteWorkbookSource({ tenantId: 'tenant', userId: 'owner', appId: 'app' });
+} catch (error) {
+  remoteCleanupRefused = error.message.includes('only in the cloud profile');
+}
 const server = http.createServer(handler);
 await new Promise((resolve) => server.listen(${port}, '127.0.0.1', resolve));
 const url = 'http://127.0.0.1:${port}/api/_runtime/health';
 const served = await fetch(url);
 const body = await served.json();
+const remoteStatus = (await fetch(new URL('/mcp/remote', url), { method: 'POST' })).status;
+const metadataStatus = (await fetch(new URL('/.well-known/oauth-protected-resource/mcp/remote', url))).status;
 const signalHandlers = process.listenerCount('SIGTERM') + process.listenerCount('SIGINT');
 const first = drain();
 const same = drain() === first;
 const result = await first;
 const listening = server.listening;
 const after = await fetch(url);
-console.log('EMBED ' + JSON.stringify({ status: served.status, body, signalHandlers, same, result, listening, after: after.status }));
+console.log('EMBED ' + JSON.stringify({ status: served.status, body, signalHandlers, same, result, listening, after: after.status, remoteConfigRefused, remoteCleanupRefused, remoteStatus, metadataStatus }));
 server.close();
 server.closeAllConnections();
 `,
@@ -772,6 +790,12 @@ server.closeAllConnections();
   const r = JSON.parse((line as string).slice(6));
   expect(r.status).toBe(200);
   expect(r.body).toMatchObject({ status: 'ready', profile: 'local' });
+  expect(r).toMatchObject({
+    remoteConfigRefused: true,
+    remoteCleanupRefused: true,
+    remoteStatus: 404,
+    metadataStatus: 404,
+  });
   // The shell installed no signal handler of its own in the host's process.
   expect(r.signalHandlers).toBe(0);
   expect(r.same).toBe(true);
@@ -786,6 +810,129 @@ server.closeAllConnections();
   expect(r.listening).toBe(true);
   expect(r.after).toBeGreaterThanOrEqual(200);
 });
+
+const packedPostgresUrl = process.env.SMRT_TEST_POSTGRES_URL;
+
+it.skipIf(!packedPostgresUrl)(
+  'mounts the configured OAuth resource from the packed cloud embed (#6663)',
+  async () => {
+    const { getDatabase } = await import('@happyvertical/sql');
+    const seedUrl = new URL(packedPostgresUrl as string);
+    const admin = await getDatabase({
+      type: 'postgres',
+      url: seedUrl.href,
+      max: 1,
+      cache: false,
+    });
+    const database = `smrt_embed_${randomUUID().replaceAll('-', '')}`;
+    const login = `${database}_owner`;
+    const password = randomUUID();
+    try {
+      await admin.query(
+        `CREATE ROLE "${login}" LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '${password}'`,
+      );
+      await admin.query(`CREATE DATABASE "${database}" OWNER "${login}"`);
+      seedUrl.pathname = `/${database}`;
+      seedUrl.username = login;
+      seedUrl.password = password;
+      const probe = join(work, 'embed-provider-ready.mjs');
+      writeFileSync(probe, 'export default () => true;\n');
+      const origin = 'https://workspace.example.test';
+      const env = shellEnv(0, {
+        ORIGIN: origin,
+        NODE_ENV: 'production',
+        SMRT_RUNTIME_PROFILE: 'cloud',
+        DATABASE_URL: seedUrl.href,
+        SMRT_APP_SHELL_DATA_ROOT: join(dataRoot, 'cloud-embed'),
+        SMRT_AUTH_READINESS_MODULE: pathToFileURL(probe).href,
+        SMRT_ASSETS_READINESS_MODULE: 'builtin:local-files',
+        SMRT_ASSETS_DIR: dataRoot,
+      });
+      // The packed command applies the real schema before the packed server
+      // starts. Fixture readiness avoids external identity and asset services.
+      const migrate = spawnSync(
+        process.execPath,
+        [join(installed, 'bin/smrt-app-shell.mjs'), 'migrate-schema', '--json'],
+        { cwd: work, env, encoding: 'utf8', timeout: 60_000 },
+      );
+      expect(migrate.status, migrate.stderr).toBe(0);
+      const script = join(work, 'embed-remote-check.mjs');
+      writeFileSync(
+        script,
+        `import http from 'node:http';
+import { getDatabase } from '@happyvertical/sql';
+import { createCimdAuthorizationServer, SmrtOAuthAuthorizationService, SmrtOAuthAuthorizationStorage } from '@happyvertical/smrt-users';
+import { handler, drain, configureRemoteMcp } from '@happyvertical/smrt-app-shell/embed';
+const origin = process.env.ORIGIN;
+const issuer = origin + '/oauth';
+const resource = origin + '/mcp/remote';
+const scope = 'app-shell.remote';
+const db = await getDatabase({ type: 'postgres', url: process.env.DATABASE_URL, max: 1, cache: false });
+const authorization = await SmrtOAuthAuthorizationService.create({ db, scopePermissions: { [scope]: [] } });
+const storage = await SmrtOAuthAuthorizationStorage.create({ db });
+const key = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+const oauth = createCimdAuthorizationServer({
+  issuer, resources: [resource], scopes: [scope], storage, identity: authorization.identity,
+  signingKey: { ...key, publicJwk: await crypto.subtle.exportKey('jwk', key.publicKey), algorithm: 'ES256', keyId: 'packed-test' },
+  clientIdMetadataDocuments: { allowClientOrigin: (value) => value === 'https://client.example.com' },
+});
+const server = http.createServer(handler);
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const base = 'http://127.0.0.1:' + server.address().port;
+const metaPath = '/.well-known/oauth-protected-resource/mcp/remote';
+const absent = await fetch(base + metaPath);
+await configureRemoteMcp({ resource, server: oauth, authorization, isEligible: () => true });
+const metadata = await fetch(base + metaPath);
+const challenged = await fetch(base + '/mcp/remote', { method: 'POST' });
+const discovery = await oauth.handle(new Request(origin + '/.well-known/oauth-authorization-server/oauth'));
+const record = {
+  before: absent.status, metadata: metadata.status, resource: await metadata.json(),
+  post: challenged.status, challenge: challenged.headers.get('www-authenticate'),
+  issuer: discovery.status, cimd: (await discovery.json()).client_id_metadata_document_supported,
+};
+await drain();
+server.close();
+server.closeAllConnections();
+await db.close?.();
+await new Promise((resolve) => process.stdout.write('REMOTE EMBED ' + JSON.stringify(record) + '\\n', resolve));
+process.exit(0);
+`,
+      );
+      const result = spawnSync(process.execPath, [script], {
+        cwd: work,
+        env,
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
+      expect(result.status, result.stderr).toBe(0);
+      const line = result.stdout
+        .split('\n')
+        .find((entry) => entry.startsWith('REMOTE EMBED '));
+      expect(line, result.stdout).toBeDefined();
+      expect(JSON.parse(line?.slice('REMOTE EMBED '.length) ?? '{}')).toEqual({
+        before: 404,
+        metadata: 200,
+        resource: {
+          resource: `${origin}/mcp/remote`,
+          authorization_servers: [`${origin}/oauth`],
+          scopes_supported: ['app-shell.remote'],
+          bearer_methods_supported: ['header'],
+        },
+        post: 401,
+        challenge: `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp/remote", scope="app-shell.remote"`,
+        issuer: 200,
+        cimd: true,
+      });
+    } finally {
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS "${database}"`);
+        await admin.query(`DROP ROLE IF EXISTS "${login}"`);
+      } finally {
+        await admin.close?.();
+      }
+    }
+  },
+);
 
 it('runs an operator command through the bin and exits with its code, listening on nothing (#5193)', () => {
   const run = (...args: string[]) =>

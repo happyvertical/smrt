@@ -932,6 +932,8 @@ describe('approval gate invariants', () => {
       'routes/api/shell/onboarding/skip/+server.ts#POST',
       // the MCP policy: owner everything, staff only their granted record tools
       'routes/mcp/+server.ts#POST',
+      'routes/mcp/remote/+server.ts#POST',
+      'routes/.well-known/oauth-protected-resource/mcp/remote/+server.ts#GET',
     ].sort();
     const strip = (t: string) => t.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
     const handlers: { id: string; text: string }[] = [];

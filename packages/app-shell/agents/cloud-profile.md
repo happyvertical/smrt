@@ -20,7 +20,7 @@ behaviour and tests are the baseline and must not change.
 | Assistant engines | `api`, `chatgpt`, `claude-code`, `codex` | `api` on the owner's own key only |
 | Operator key (config/env) | the assistant's `base` | never used: the resolved target must carry the tenant's own stored key, else "unavailable" unless a stored hosted binding passes the gate (`hosted-inference.md`) |
 | `/settings/inference` authority | the one owner is the deployment (app scope writable) | tenant scope only; app-scope writes and server-side probes refused |
-| Workbook import | yes | refused (404): its job runner is the local runtime's |
+| Workbook import | Local browser upload and job runner | Local browser upload routes return 404. An embedded host can opt in to the [remote workbook workflow](deploy.md#remote-mcp-for-a-cloud-embed-6663) on PostgreSQL, with final changes applied by the signed-in owner. |
 | Method code | in-process QuickJS sandbox, no lookup | never in the engine process: refused (`method_runner_not_configured`) unless a method executor outside it is configured, in addition to the `app.methods` entitlement ([method code](method-code.md)); with `SMRT_APP_SHELL_METHOD_RUNNER_URL` set it runs on that runner through the remote executor (signed requests, [engine](engine.md) "Remote method executor"); a URL without a valid audience and key stops the server; there is no in-process fallback |
 
 Desktop-only surfaces answer 404 in cloud before touching the runtime:
@@ -65,10 +65,11 @@ import recovery among them).
   core's `ObjectRegistry.registerOverride(name, { tenancy: { mode: 'required' } })`
   for every model in `SHELL_TENANT_MODELS` (process-wide, monotonic, no schema
   change). A read or write with no tenant context now throws instead of reading
-  across tenants. `AppImport` is not in the list: it declares no tenancy and
-  workbook import is refused in cloud, so its table stays empty there; the
-  import service refuses to touch it in cloud (`requireLocalProfile`), so a
-  write there fails loudly.
+  across tenants. The local `AppImport` table stays empty in cloud because its
+  browser upload and job service require the local profile
+  (`requireLocalProfile`). The opt-in remote workflow uses the tenant-scoped
+  `CloudWorkbookImport` store with the same shell isolation policy as the
+  app, drafts, and approvals.
 - **Policies.** At cloud start `prepareDatabase` runs `protectShellTables`:
   `smrt-users`' scoped policy generator over the shell classes (the tables'
   current schema), row-level security ENABLED and FORCED (so it holds for the

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   handoff: vi.fn(),
   fresh: vi.fn(),
   install: vi.fn(),
+  cleanupRemoteWorkbook: vi.fn(),
   createDrain: vi.fn(),
   closeStreams: vi.fn(),
   stopImports: vi.fn(),
@@ -36,6 +37,9 @@ vi.mock('$app/env', () => mocks.env);
 vi.mock('#lib/server/shutdown.js', () => ({ createDrain: mocks.createDrain }));
 vi.mock('#lib/server/embed-slot.js', () => ({
   registerEmbeddedDrain: mocks.install,
+}));
+vi.mock('#lib/server/cloud-import.js', () => ({
+  cleanupExpiredCloudWorkbookSource: mocks.cleanupRemoteWorkbook,
 }));
 vi.mock('#lib/server/host.js', () => ({
   shellProfile: mocks.profile,
@@ -185,6 +189,10 @@ it('hands the ordered drain to the entries once the runtime is ready, not under 
     drainFn,
     { run: expect.any(Function) },
     mocks.servePhones,
+    {
+      configureRemoteMcp: expect.any(Function),
+      cleanupExpiredRemoteWorkbookSource: expect.any(Function),
+    },
   );
   expect(mocks.servePhones).not.toHaveBeenCalled();
   mocks.install.mockClear();
@@ -194,6 +202,44 @@ it('hands the ordered drain to the entries once the runtime is ready, not under 
   mocks.env.building = true;
   await init();
   expect(mocks.install).not.toHaveBeenCalled();
+});
+it('hands the host exact cloud-only workbook cleanup independent of configuring remote MCP', async () => {
+  mocks.imports.mockResolvedValue({});
+  await init();
+  const operations = mocks.install.mock.calls[0][3];
+  const scope = { tenantId: 'tenant', userId: 'owner', appId: 'app' };
+  await expect(
+    operations.cleanupExpiredRemoteWorkbookSource(scope),
+  ).rejects.toThrow('only in the cloud profile');
+  expect(mocks.cleanupRemoteWorkbook).not.toHaveBeenCalled();
+  mocks.profile.mockResolvedValue('cloud');
+  mocks.cleanupRemoteWorkbook.mockResolvedValue('cleared');
+  await expect(
+    operations.cleanupExpiredRemoteWorkbookSource(scope),
+  ).resolves.toBe('cleared');
+  expect(mocks.cleanupRemoteWorkbook).toHaveBeenCalledExactlyOnceWith(
+    { tenantId: scope.tenantId, id: scope.userId },
+    { appId: scope.appId },
+  );
+  for (const status of ['absent', 'unexpired']) {
+    mocks.cleanupRemoteWorkbook.mockResolvedValueOnce(status);
+    await expect(
+      operations.cleanupExpiredRemoteWorkbookSource(scope),
+    ).resolves.toBe(status);
+  }
+  mocks.cleanupRemoteWorkbook.mockRejectedValueOnce(
+    new Error('App unavailable'),
+  );
+  await expect(
+    operations.cleanupExpiredRemoteWorkbookSource({
+      ...scope,
+      appId: 'other-app',
+    }),
+  ).rejects.toThrow('App unavailable');
+  expect(mocks.cleanupRemoteWorkbook).toHaveBeenLastCalledWith(
+    { tenantId: scope.tenantId, id: scope.userId },
+    { appId: 'other-app' },
+  );
 });
 it('registers the hosted inference gate at startup and does not start without it', async () => {
   mocks.profile.mockResolvedValue('cloud');
