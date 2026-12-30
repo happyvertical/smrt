@@ -147,7 +147,6 @@ import {
 import { UNBOUNDED_LIMIT_SQL } from './query-bounds.js';
 import { getClasses, getConstructorIndex } from './registry/shared-state.js';
 import type { SmrtObjectConstructor } from './registry/types.js';
-import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
 import { isAiRunContext } from './system/ai-run-context.js';
 import type { AiRunStore } from './system/ai-run-lifecycle.js';
@@ -2677,12 +2676,9 @@ export class SmrtClass {
     db: DatabaseInterface,
     version: string,
   ): Promise<boolean> {
-    const engine = detectEngine(getDatabaseUrl(db), this._dbEngineHint);
+    const engine = getDatabaseEngine(db, this._dbEngineHint);
 
-    if (
-      engine === 'postgres' &&
-      !(await tableExists(db, '_smrt_migrations', this._dbEngineHint))
-    ) {
+    if (!(await tableExists(db, '_smrt_migrations', this._dbEngineHint))) {
       return false;
     }
 
@@ -2731,11 +2727,14 @@ export class SmrtClass {
     // A PostgreSQL URL does not identify the app schema: distinct handles
     // can have distinct role defaults or transaction search paths. In-memory
     // and JSON databases can likewise share a URL across separate instances.
+    // A transaction can provision the schema provisionally and then roll back,
+    // so its success belongs only to the transaction handle.
     const dbConstructorName = this._db.constructor?.name || '';
     const isMemoryDb = isPerConnectionMemoryUrl(dbUrl);
     const isJsonDb = dbConstructorName.toLowerCase().includes('json');
     const useInstanceTracking =
       getDatabaseEngine(this._db, this._dbEngineHint) === 'postgres' ||
+      isDatabaseTransactionActive(this._db) ||
       isMemoryDb ||
       isJsonDb ||
       !dbUrl;

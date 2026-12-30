@@ -58,6 +58,7 @@ import {
   pruneAiRuns,
   pruneAiRunTrajectories,
 } from './ai-run-retention.js';
+import { tableExists as probeSystemTable } from './compatibility.js';
 import { RUN_ONCE_CLAIMS_TABLE } from './schema.js';
 
 const logger = createLogger({ level: 'info' });
@@ -750,10 +751,5 @@ async function tableExists(
     return false;
   }
 
-  try {
-    await db.query(`SELECT 1 FROM ${table} LIMIT 1`);
-    return true;
-  } catch {
-    return false;
-  }
+  return probeSystemTable(db, table);
 }

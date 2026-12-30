@@ -41,16 +41,18 @@ export async function tableExists(
 ): Promise<boolean> {
   try {
     const engine = getDatabaseEngine(db, typeHint);
-    if (engine === 'postgres') {
-      const result = await db.query(
-        'SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = $1 LIMIT 1',
-        tableName,
-      );
-      return getQueryRows(result).length > 0;
+    // A missing relation is ordinary during initialization. Querying it
+    // directly can abort a caller-owned transaction even if the error is caught.
+    if (engine !== 'postgres' && typeof db.tableExists === 'function') {
+      return await db.tableExists(tableName);
     }
-
-    await db.query(`SELECT 1 FROM ${tableName} LIMIT 1`);
-    return true;
+    const result = await db.query(
+      engine === 'sqlite'
+        ? "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1"
+        : 'SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = $1 LIMIT 1',
+      tableName,
+    );
+    return getQueryRows(result).length > 0;
   } catch {
     return false;
   }
