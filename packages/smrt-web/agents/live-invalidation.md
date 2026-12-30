@@ -41,7 +41,9 @@ half in `packages/core/src/generators/`):
   EventSource ignores natively.
 - Pull — the `_changes` route (`changes-route.ts`): `GET {changesUrl}?since=
   &tables=` → `{changes, cursor, resyncRequired?, resyncCursor?}`, the full
-  fallback.
+  fallback. An empty page may advance the cursor (the server covers a bounded
+  range per request); the next poll goes on from it. An answer without a cursor,
+  such as a 500, leaves the cursor, so the same range is asked for again.
 
 **The NAMED-event gotcha.** The frames are named, so the subscriber wires
 `es.addEventListener('change', …)` / `('resync', …)` / `('manifest', …)` — **`onmessage` never

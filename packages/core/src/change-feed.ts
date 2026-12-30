@@ -327,6 +327,11 @@ export interface GetChangesOptions {
    * stops at the last returned row so the next poll continues seamlessly.
    */
   limit?: number;
+  /**
+   * Last sequence to read. A page that reaches it reports it as its cursor,
+   * as one that reaches the horizon reports the horizon.
+   */
+  until?: number;
 }
 
 /** Result page of {@link getChangesSince}. */
@@ -335,7 +340,8 @@ export interface ChangeFeedPage {
   changes: ChangeFeedEntry[];
   /**
    * The next cursor. Monotonic: never lower than the `since` it was derived
-   * from. Equal to the committed horizon when the page was exhaustive, or to
+   * from. Equal to the committed horizon (or an earlier
+   * {@link GetChangesOptions.until}) when the page was exhaustive, or to
    * the last returned `seq` when the page hit `limit`. Feed the value back
    * as `since` to observe every later change exactly once.
    */
@@ -402,6 +408,14 @@ export const DEFAULT_CHANGES_LIMIT = 500;
 
 /** Hard cap on the page size for {@link getChangesSince}. */
 export const MAX_CHANGES_LIMIT = 5_000;
+
+/** The page size a read uses for a requested `limit`. */
+export function effectiveChangesLimit(limit: number | undefined): number {
+  return Math.min(
+    Math.max(Math.floor(limit ?? DEFAULT_CHANGES_LIMIT), 1),
+    MAX_CHANGES_LIMIT,
+  );
+}
 
 /**
  * Retry budget for a lost sequence race (#5271).
@@ -1712,10 +1726,7 @@ async function readChangesSince(
       `getChangesSince requires a non-negative numeric cursor, got '${String(since)}'`,
     );
   }
-  const limit = Math.min(
-    Math.max(Math.floor(options.limit ?? DEFAULT_CHANGES_LIMIT), 1),
-    MAX_CHANGES_LIMIT,
-  );
+  const limit = effectiveChangesLimit(options.limit);
 
   // Sequence anything staged by a caller transaction that has since committed
   // (#2649) so this read observes it. Best-effort: on a handle that cannot
@@ -1807,7 +1818,8 @@ async function readChangesSince(
     };
   }
 
-  if (servedHorizon <= since) {
+  const end = Math.min(servedHorizon, options.until ?? servedHorizon);
+  if (end <= since) {
     return { changes: [], cursor: since };
   }
 
@@ -1819,7 +1831,7 @@ async function readChangesSince(
   conditions.push(`seq > ${next()}`);
   params.push(since);
   conditions.push(`seq <= ${next()}`);
-  params.push(servedHorizon);
+  params.push(end);
 
   if (options.denyAllTables) {
     // Explicit deny-all (#3020): skip the table filter and the query
@@ -1828,7 +1840,7 @@ async function readChangesSince(
     // was sensitive" case just below, an authorized query that matched zero
     // rows. No `table_name IN (...)` clause, so no synthesized value (NUL or
     // otherwise) ever reaches the driver.
-    return { changes: [], cursor: servedHorizon };
+    return { changes: [], cursor: end };
   }
 
   const tables = options.tables
@@ -1844,7 +1856,7 @@ async function readChangesSince(
   } else if (options.tables && options.tables.length > 0) {
     // Every table the caller asked for was sensitive. An unfiltered query here
     // would widen the read to the whole feed, so answer with nothing.
-    return { changes: [], cursor: servedHorizon };
+    return { changes: [], cursor: end };
   }
 
   // Rows an older build wrote before this guard existed are still in the log
@@ -1907,10 +1919,10 @@ async function readChangesSince(
   );
 
   // Page limited → resume after the last returned row. Page exhaustive →
-  // everything up to the horizon (matching or filtered out) has been
+  // everything up to the end of the range (matching or filtered out) has been
   // observed, so advance all the way.
   const cursor =
-    entries.length === limit ? entries[entries.length - 1].seq : servedHorizon;
+    entries.length === limit ? entries[entries.length - 1].seq : end;
 
   return { changes, cursor };
 }

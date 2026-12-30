@@ -255,6 +255,11 @@ and retry/restart reuses it. Disabling removes tenant exposure only; it never
 unloads constructors, drops tables, or deletes rows. Disabled tables from earlier
 runs are retained and are outside later subset plans.
 
+**Change feed checks:** a table's entry in the generated graph carries the
+checks its models name with `changeFeedCheck`; until the module that registers
+one is active, the table's change feed entries are withheld (see
+`change-feed.md`). Regenerate graphs built before that option existed.
+
 **Backend boundary:** lazy migration supports SQLite and PostgreSQL. PostgreSQL
 uses the shared system-bootstrap advisory lock before fresh schema inspection;
 DDL and its tracker marker commit on the same transaction connection before

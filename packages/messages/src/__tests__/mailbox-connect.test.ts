@@ -58,6 +58,7 @@ describe('mailbox connect', () => {
         'Secret',
         'SecretAuditLog',
         'TenantKey',
+        'MailDeletion',
       ],
     });
     await prepareMessageParents(db);
