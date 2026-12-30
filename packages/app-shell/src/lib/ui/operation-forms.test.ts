@@ -6,6 +6,7 @@ import {
   operationHref,
   operationTitle,
   type PackageOperationView,
+  resultLines,
 } from './operation-forms.ts';
 
 const models = {
@@ -138,4 +139,41 @@ it('keys a change by its own request id, and never a read', () => {
   ).toBe(false);
   expect(newRequestKey()).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/);
   expect(appModelFor(models, '@acme/catalog:Sku')).toBe('Item');
+});
+
+it('reads an action’s answer as lines a person can copy', () => {
+  expect(
+    resultLines({
+      skuId: 'abc',
+      skuCode: 'MUG-1',
+      count: 2,
+      nested: {},
+      no: '',
+    }),
+  ).toEqual(['Sku id: abc', 'Sku code: MUG-1', 'Count: 2']);
+  expect(resultLines(null)).toEqual([]);
+  expect(resultLines(['a'])).toEqual([]);
+});
+
+it('reads only free text as a record or a date', () => {
+  const made = operationForm(
+    {
+      ...receive,
+      name: 'count',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          skuId: { type: 'number' },
+          expiresAt: { type: 'number' },
+          itemId: { type: 'string', enum: ['a', 'b'] },
+        },
+        required: ['skuId'],
+      },
+    },
+    models,
+  );
+  // A number named like an id keeps the action on the page, as a number.
+  expect(made).not.toBeNull();
+  for (const name of ['skuId', 'expiresAt', 'itemId'])
+    expect(made?.form.fields[name].widget).toBeUndefined();
 });

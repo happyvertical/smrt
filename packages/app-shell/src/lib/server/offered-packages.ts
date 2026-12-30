@@ -10,6 +10,7 @@
 // app with a package's recipe on is unknown to a call that was not told.
 import { statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export interface OfferedPackages {
   packages?: readonly string[];
@@ -50,8 +51,10 @@ export function packagesFromEnv(
 }
 
 /** A place Node can resolve imports from: a file, or a file inside a directory. */
-function resolveFrom(from: string): string {
-  if (from.startsWith('file:')) return from;
+function resolveFrom(given: URL | string): string {
+  const text = String(given);
+  // A `file:` URL names the same file or folder as its path does.
+  const from = text.startsWith('file:') ? fileURLToPath(text) : text;
   if (!isAbsolute(from))
     throw new Error(
       'SMRT_APP_SHELL_PACKAGES_FROM must be an absolute path or a file: URL',
@@ -76,7 +79,9 @@ export function setOfferedPackages(next: OfferedPackages | undefined): void {
       ? undefined
       : {
           packages: [...next.packages],
-          ...(next.packagesFrom ? { packagesFrom: next.packagesFrom } : {}),
+          ...(next.packagesFrom
+            ? { packagesFrom: resolveFrom(next.packagesFrom) }
+            : {}),
         };
 }
 

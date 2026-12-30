@@ -11,7 +11,7 @@ import { tick, untrack } from 'svelte';
 import { ApiError, api, isPendingApproval } from '#lib/ui/api.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { modelHref } from '#lib/ui/menu.js';
-import { newRequestKey } from '#lib/ui/operation-forms.js';
+import { newRequestKey, resultLines } from '#lib/ui/operation-forms.js';
 import { goto, invalidate } from '$app/navigation';
 import {
   type Feedback,
@@ -29,11 +29,13 @@ let values = $state<Record<string, string>>({});
 let selected = $state<Record<string, OperationChoice>>({});
 // One key per thing recorded: kept when a send fails (trying again must not
 // record it twice), replaced once it is done.
-let requestKey = $state<string | null>(null);
+let requestKey = $state<string | null>(untrack(() => data.operationId));
 let busy = $state(false);
 let problem = $state<Feedback | null>(null);
 let done = $state<string | null>(null);
 let waiting = $state(false);
+// What the action answered: a later action may ask for one of these.
+let answered: string[] = $state([]);
 // What happened is said at the top of a form that may be long: go to it.
 let notices: HTMLDivElement | undefined = $state();
 const told = () => tick().then(() => notices?.focus());
@@ -85,16 +87,15 @@ async function send(event: SubmitEvent) {
       `/api/shell/package-operations/${encodeURIComponent(data.recipe)}/${encodeURIComponent(data.operation)}`,
       { method: 'POST', body: parsed.input, target: null },
     );
+    answered = [];
     if (isPendingApproval(out)) waiting = true;
-    else done = data.view.success || shellT(ShellM['app_shell.actions.done']);
+    else {
+      done = data.view.success || shellT(ShellM['app_shell.actions.done']);
+      answered = resultLines((out as { result?: unknown }).result);
+    }
     values = {};
     selected = {};
     if (requestKey) requestKey = newRequestKey();
-    await Promise.all([
-      invalidate(DEPENDS.records),
-      invalidate(DEPENDS.history),
-      invalidate(DEPENDS.approvals),
-    ]);
   } catch (e) {
     // A package's own reason ("Insufficient stock") is shown as it was given.
     problem =
@@ -105,6 +106,13 @@ async function send(event: SubmitEvent) {
     busy = false;
     told();
   }
+  // Refreshing what the pages show is not part of the action: a failure here
+  // must never read as "it did not run" once the key has moved on.
+  await Promise.all([
+    invalidate(DEPENDS.records),
+    invalidate(DEPENDS.history),
+    invalidate(DEPENDS.approvals),
+  ]).catch(() => {});
 }
 </script>
 <svelte:head><title>{data.title}</title></svelte:head>
@@ -122,7 +130,16 @@ async function send(event: SubmitEvent) {
   {/each}
   <div class="smrt-app-shell-action__notices" tabindex="-1" bind:this={notices}>
     {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{feedbackText(problem, shellT)}</p>{/if}
-    {#if done}<p class="smrt-app-shell__alert" role="status">{done}</p>{/if}
+    {#if done}
+      <div class="smrt-app-shell__alert" role="status">
+        <p>{done}</p>
+        {#if answered.length}
+          <ul class="smrt-app-shell-action__answered">
+            {#each answered as line (line)}<li>{line}</li>{/each}
+          </ul>
+        {/if}
+      </div>
+    {/if}
     {#if waiting}<p class="smrt-app-shell__alert" role="status">{shellT(ShellM['app_shell.page.waiting_for_your_approval'])} <a href="/approvals">{shellT(ShellM['app_shell.page.review_the_change'])}</a>.</p>{/if}
   </div>
   <OperationForm view={data.view} bind:values bind:selected operationId={requestKey ?? undefined} pending={busy} onsubmit={send} />
@@ -135,6 +152,11 @@ async function send(event: SubmitEvent) {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-app-shell-action__answered {
+    margin-block-start: var(--smrt-spacing-xs);
+    padding-inline-start: var(--smrt-spacing-md);
+  }
+
   .smrt-app-shell-action__back {
     display: inline-block;
     margin-block-end: var(--smrt-spacing-xs);

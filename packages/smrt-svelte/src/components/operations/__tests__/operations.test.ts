@@ -171,7 +171,6 @@ describe('paging a record list', () => {
       props: {
         scope: 'skuId',
         label: 'Product',
-        part: 'skuId',
         state: { page: 2, search: '', more: true, searchable: true },
         hrefFor: (page: number, search: string) =>
           `?skuId.page=${page}&skuId.q=${search}`,

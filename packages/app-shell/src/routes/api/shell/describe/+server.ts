@@ -17,16 +17,20 @@ import { pendingApprovalCount } from '#lib/server/approvals.js';
 import { describeCopy } from '#lib/server/drafts.js';
 import { guarded, json, ownerOf } from '#lib/server/http.js';
 import { listPackageOperations } from '#lib/server/package-operations.js';
+import { operationForm } from '#lib/ui/operation-forms.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = guarded(async (event) => {
   const owner = await ownerOf(event);
-  // The count only decides whether the menu offers Actions: a package that
-  // cannot answer must not take the whole shell down with it.
-  const packageActions = (await listPackageOperations(owner).catch(() => []))
-    .length;
+  const described = await describeCopy('live');
+  // The count only decides whether the menu offers Actions, so it counts
+  // what the Actions page can show. A package that cannot answer must not
+  // take the whole shell down with it.
+  const packageActions = (
+    await listPackageOperations(owner).catch(() => [])
+  ).filter((operation) => operationForm(operation, described.models)).length;
   return json({
-    ...(await describeCopy('live')),
+    ...described,
     pendingApprovals: await pendingApprovalCount(),
     ...(packageActions ? { packageActions } : {}),
   });

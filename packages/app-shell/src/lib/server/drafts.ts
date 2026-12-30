@@ -12,9 +12,7 @@
 
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { packageWriteProblem } from '../../engine/definition.ts';
 import {
-  type AppDefinition,
   type AppHost,
   EngineError,
   type PublishPreview as EnginePublishPreview,
@@ -45,6 +43,7 @@ import {
   withDraftRows,
 } from './host.ts';
 import { type Principal, principalFor } from './owner.ts';
+import { keptByPackage } from './package-kept.ts';
 import type { Target } from './target.ts';
 import { createTenantQueue } from './tenant-queue.ts';
 import { DraftVersionStore } from './version-store.ts';
@@ -511,24 +510,6 @@ export async function describeCopy(target: Target, using?: AppHost) {
     ...host.describe(),
     ...(Object.keys(packageKept).length ? { packageKept } : {}),
   };
-}
-
-const RECORD_ACTIONS = ['create', 'update', 'delete'] as const;
-
-/**
- * The record actions each package list keeps to its package's own operations
- * (#6693), asked of the engine's own rule so the pages hide exactly the
- * controls the engine would refuse. A list with nothing kept is left out.
- */
-function keptByPackage(def: AppDefinition) {
-  const kept: Record<string, (typeof RECORD_ACTIONS)[number][]> = {};
-  for (const model of Object.keys(def.models)) {
-    const actions = RECORD_ACTIONS.filter(
-      (action) => packageWriteProblem(def, model, action) !== null,
-    );
-    if (actions.length) kept[model] = actions;
-  }
-  return kept;
 }
 
 /**

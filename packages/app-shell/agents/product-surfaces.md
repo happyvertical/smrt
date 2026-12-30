@@ -195,8 +195,8 @@ what the packages declare. No file here names a package.
   a success, so pressing twice records once. It is never a box.
 - **The page sends to the REST route**, not a form action: one caller check,
   one set of error words. `describe` carries `packageActions` (a count) so the
-  menu offers Actions only when there are some. `/actions` and the two API
-  paths are in `PHONE_PAGES`.
+  menu offers Actions only when there are some. A paired phone does not
+  reach Actions: `PHONE_PAGES` is as it was, and the menu hides the entry.
 - **A list a package keeps.** `describe` carries `packageKept` (per list, the
   record actions the engine's `packageWriteProblem` refuses), and `can()`
   (`lib/ui/access.ts`) answers no for them, so a stock level list shows no

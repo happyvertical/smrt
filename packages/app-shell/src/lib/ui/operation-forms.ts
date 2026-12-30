@@ -86,6 +86,22 @@ function definitionOf(info: PackageOperationView): OperationFormDefinition {
   };
 }
 
+/** Whether the schema says the field (`name` or `list.name`) is free text. */
+function freeText(schema: unknown, name: string): boolean {
+  type Node = {
+    type?: unknown;
+    enum?: unknown;
+    properties?: Record<string, Node>;
+    items?: Node;
+  };
+  let node = schema as Node | undefined;
+  for (const part of name.split('.')) {
+    node = node?.type === 'array' ? node.items : node;
+    node = node?.properties?.[part];
+  }
+  return node?.type === 'string' && node.enum === undefined;
+}
+
 /** The schema-only form, with the two readings of a field's name applied. */
 function plainForm(
   info: PackageOperationView,
@@ -96,6 +112,9 @@ function plainForm(
   const fields = Object.fromEntries(
     Object.entries(form.fields).map(([name, field]) => {
       const own = name.slice(name.lastIndexOf('.') + 1);
+      // Only free text is read as a record's id or a date: a number or a
+      // fixed set of answers stays what its schema says.
+      if (!freeText(definition.inputSchema, name)) return [name, field];
       const model = namedModel(models, own);
       if (model) {
         const app = appModelFor(models, model);
@@ -183,4 +202,20 @@ export function newRequestKey(): string {
   b[8] = (b[8] & 0x3f) | 0x80;
   const hex = [...b].map((n) => n.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * What an action answered, as lines a person can read and copy: the plain
+ * values at the top of its result ("Sku code: MUG-1"). The next action may
+ * ask for one of them.
+ */
+export function resultLines(result: unknown): string[] {
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return [];
+  return Object.entries(result)
+    .filter(
+      ([, value]) =>
+        (typeof value === 'string' && value !== '') ||
+        typeof value === 'number',
+    )
+    .map(([name, value]) => `${fieldWords(name)}: ${String(value)}`);
 }

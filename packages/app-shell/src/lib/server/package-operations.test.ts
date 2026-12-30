@@ -12,6 +12,7 @@ import { decideApproval, listApprovalViews } from './approvals.ts';
 import { getHost } from './host.ts';
 import { offeredPackages, packagesFromEnv } from './offered-packages.ts';
 import type { Principal } from './owner.ts';
+import { inputProblem } from './package-operations.ts';
 import { callTool, toolsFor } from './policy.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
 
@@ -341,5 +342,30 @@ describe('an app with a package on', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('checking details before they wait for approval', () => {
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['skuId', 'qty'],
+    properties: {
+      skuId: { type: 'string' },
+      qty: { type: 'number' },
+      lines: { type: 'array' },
+    },
+  };
+  it('names what is missing, unknown or of the wrong kind', () => {
+    expect(inputProblem(schema, { skuId: 's', qty: 1 })).toBeNull();
+    expect(inputProblem(schema, { skuId: 's', qty: 1, lines: [] })).toBeNull();
+    expect(inputProblem(schema, { qty: 1 })).toBe("The action needs 'skuId'.");
+    expect(inputProblem(schema, { skuId: 's', qty: 'many' })).toBe(
+      "'qty' must be a number.",
+    );
+    expect(inputProblem(schema, { skuId: 's', qty: 1, all: true })).toBe(
+      "The action does not take 'all'.",
+    );
+    expect(inputProblem(undefined, { anything: 1 })).toBeNull();
   });
 });

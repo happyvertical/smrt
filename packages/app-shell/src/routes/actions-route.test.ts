@@ -10,9 +10,15 @@ import {
 } from '@happyvertical/smrt-svelte/operations/forms';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { Command } from '../engine/index.ts';
+import { ModelAccessGrant } from '../lib/objects/ModelAccessGrant.ts';
 import { getHost } from '../lib/server/host.ts';
 import type { Principal } from '../lib/server/owner.ts';
-import { openShell, type ShellHarness } from '../lib/server/test-support.ts';
+import { staffDescription } from '../lib/server/staff-access.ts';
+import {
+  openShell,
+  runAs,
+  type ShellHarness,
+} from '../lib/server/test-support.ts';
 import { can } from '../lib/ui/access.ts';
 import { buildMenu } from '../lib/ui/menu.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
@@ -229,4 +235,14 @@ it('records a product, receives stock for it, and the level changes', async () =
   expect(refused.status).toBe(400);
   expect((await refused.json()).error).toMatch(/Insufficient stock/);
   expect((await levels()).find((row) => row.skuId === skuId)?.qty).toBe(5);
+});
+
+it('keeps a package’s list from staff too, whatever they were granted', async () => {
+  for (const action of ['read', 'create', 'update'] as const)
+    await runAs(h.owner, () => ModelAccessGrant.grant('StockLevel', action));
+  const seen = await staffDescription(h.member);
+  expect(Object.keys(seen.models)).toEqual(['StockLevel']);
+  expect(seen.access?.StockLevel?.create).toBe(true);
+  expect(can(seen, 'StockLevel', 'create')).toBe(false);
+  expect(can(seen, 'StockLevel', 'update')).toBe(false);
 });

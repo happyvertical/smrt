@@ -657,18 +657,13 @@ export function createLocalizedApprovals(
         };
       case 'package-operation':
         // The package's own words for what runs are the approval's summary;
-        // the details are what the person filled in.
+        // the details are everything the person filled in, nested rows and
+        // yes/no answers too: what is approved is what is shown.
         return {
           ...empty,
           destructive: true,
           lines: [
-            ...Object.entries(action.input)
-              .filter(
-                ([name, value]) =>
-                  name !== 'operationId' &&
-                  (typeof value === 'string' || typeof value === 'number'),
-              )
-              .map(([name, value]) => `${humanize(name)}: ${String(value)}`),
+            ...inputLines(action.input, humanize),
             shellTranslate('app_shell.page.cannot_be_undone'),
           ],
         };
@@ -815,3 +810,29 @@ export const {
   failureText,
   splitApprovals,
 } = createLocalizedApprovals();
+
+/**
+ * What an operation was asked to do, one line per value at any depth: a list
+ * of rows reads "Lines 2 · Qty: 3". The request key is the shell's own.
+ */
+export function inputLines(
+  input: Record<string, unknown>,
+  words: (name: string) => string,
+): string[] {
+  const lines: string[] = [];
+  const walk = (value: unknown, path: string[]): void => {
+    if (value === null || value === undefined || value === '') return;
+    if (Array.isArray(value))
+      value.forEach((item, at) => {
+        const last = path.at(-1) ?? '';
+        walk(item, [...path.slice(0, -1), `${last} ${at + 1}`.trim()]);
+      });
+    else if (typeof value === 'object')
+      for (const [name, inner] of Object.entries(value))
+        walk(inner, [...path, words(name)]);
+    else lines.push(`${path.join(' · ')}: ${String(value)}`);
+  };
+  for (const [name, value] of Object.entries(input))
+    if (name !== 'operationId') walk(value, [words(name)]);
+  return lines;
+}

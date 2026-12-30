@@ -85,12 +85,15 @@ export const load: PageServerLoad = async (event) => {
     },
   );
   // A needed list with nothing in it: say which records to add, and where.
+  // Two fields may point at one list (from a place, to a place): say it once.
+  const told = new Set<string>();
   const missing = view.fields.flatMap(
     ({ name, label, model, required, options }) => {
       const field = fieldBase(name);
       if (name !== field || !required || !model || options?.length) return [];
       const app = appModelFor(description.models, model);
-      if (!app || unknown.has(field)) return [];
+      if (!app || unknown.has(field) || told.has(app)) return [];
+      told.add(app);
       // A list its package keeps is filled by another action, not by hand.
       return [{ label, model: app, addable: can(description, app, 'create') }];
     },
