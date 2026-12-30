@@ -71,6 +71,10 @@ const DEFAULT_ROLE_READ_PATTERNS: RolePermissionPatternMatrix =
   );
 
 const DEFAULT_MEMBER_CREATE_DENIED_RESOURCES = new Set([
+  // A schedule makes work run, and a tenant agent binding switches an agent on
+  // with its permission overrides, so admins create both by default.
+  'agent_schedules',
+  'agentschedules',
   'group_members',
   'groupmembers',
   'group_roles',
@@ -84,9 +88,11 @@ const DEFAULT_MEMBER_CREATE_DENIED_RESOURCES = new Set([
   'rolepermissions',
   'roles',
   'sessions',
+  'tenant_agents',
   'tenant_guest_grants',
   'tenantguestgrants',
   'tenant_permission_overrides',
+  'tenantagents',
   'tenantpermissionoverrides',
   'tenants',
   'users',

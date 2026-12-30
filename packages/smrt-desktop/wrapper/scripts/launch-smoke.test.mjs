@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installTestHome } from '../../../vitest/src/test-home.ts';
 import test from 'node:test';
+import http from 'node:http';
 import {
   appLocalDataDir,
   appLogDir,
@@ -18,6 +19,7 @@ import {
   CARGO_LOCK,
   containsLaunchSecretShape,
   desktopPageEvidence,
+  get,
   isSetupRedirect,
   STAGE_RUN_DIR,
   parseReadyOrigin,
@@ -954,5 +956,26 @@ test('the shell probe starts the packaged shell, returns its health body and lea
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Node's server drops an idle keep-alive connection after 5 s, and a busy app
+// runs that timer before it reads the request already waiting on the socket.
+test('each smoke request opens its own connection', async () => {
+  const sockets = new Set();
+  const server = http.createServer((request, response) => {
+    sockets.add(request.socket);
+    response.end('ok');
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const origin = `http://127.0.0.1:${server.address().port}`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      assert.equal((await get(origin, '/')).body, 'ok');
+    }
+    assert.equal(sockets.size, 3);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
   }
 });

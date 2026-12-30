@@ -98,7 +98,8 @@ membership or tenant DENY to attenuate inherited role authority.
 - RolePermissionCollection.seedRolePermissions() or
   seedSystemRoles({ seedPermissions: true }) maps owner/admin to all catalog
   permissions, member to ordinary-resource read/create, viewer to read. Member
-  create excludes identity/RBAC/security resources and their joins/overrides.
+  create excludes identity/RBAC/security resources and their joins/overrides,
+  agent schedules and tenant agent bindings.
   Seeding is additive/idempotent; removal requires prune: true. Catalog sync
   and grants plan from one read, then commit in `SEEDING_BATCH_SIZE` batches
   (#3323): never one durable commit per row (an fsync each on local SQLite),

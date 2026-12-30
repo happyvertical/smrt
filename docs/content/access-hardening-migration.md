@@ -384,6 +384,30 @@ servers with `smrt generate-mcp`.
    await grants.addPermission(roleId, permission.id);
    ```
 
+   Schedules are now created by admins by default, and so are tenant agent
+   bindings: the seed no longer gives `member` `agentschedules.create` or
+   `tenantagents.create`. A database seeded earlier keeps those grants, because
+   seeding only adds. To remove them, run this once inside the script of step 5,
+   before `db.close`. Import `RoleCollection` and `PermissionCollection` from
+   `@happyvertical/smrt-users` as well.
+   Do not use `prune: true` for this: it also removes every other grant the
+   default patterns do not select, including ones you added.
+
+   ```js
+   const roles = await RoleCollection.create({ db });
+   const member = await roles.findSystemRoleBySlug('member');
+   const permissions = await PermissionCollection.create({ db });
+   const slugs = ['agentschedules', 'agent_schedules', 'tenantagents', 'tenant_agents'];
+   for (const slug of slugs.map((name) => `${name}.create`)) {
+     const [permission] = await permissions.list({ where: { slug } });
+     if (permission) {
+       console.log(slug, await grants.removePermission(member.id, permission.id));
+     }
+   }
+   ```
+
+   Custom and tenant-owned roles are not changed; review any that hold these.
+
 7. **Lists made by owners** (applications on the cookbook template host only):
    run the script in
    [Lists published before this rule](https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)

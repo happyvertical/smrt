@@ -194,7 +194,7 @@ overrides:
   # GHSA-42h4-gpjh-8xhf and related: htmlparser2 12 accepts 4.1.0. The 3.x copy
   # stays (see audit-policy.json): 4.x drops exports css-select 5 and cheerio use.
   'domutils@>=4.0.0 <4.1.0': 4.1.0
-  'axios@>=1.7.6 <1.21.0': 1.21.1 # GHSA-6746-99mh-37fc
+  'axios@>=1.0.0 <1.22.0': 1.22.0 # GHSA-26pv-57r2-4g6r, GHSA-6746-99mh-37fc
   'es-toolkit@>=1.26.0 <1.53.1': 1.53.2 # GHSA-mc5p-3gj7-h877
 
 auditConfig:
