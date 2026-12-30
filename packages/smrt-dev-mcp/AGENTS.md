@@ -324,7 +324,7 @@ when `dist` is missing or older, so rebuild `dist` after server edits. Guarded b
 client against an isolated consumer workspace with model manifests and docs.
 It checks protocol behavior and resource freshness with the official deadline;
 it does not measure large-monorepo indexing latency. Broader discovery coverage
-remains in the knowledge tests. See the [protocol fixture contract](agents/protocol-conformance.md).
+remains in the knowledge tests. See the [protocol fixture contract](agents/protocol-conformance.md) and [runtime fixture isolation](agents/runtime-fixture-isolation.md).
 
 Run package `test`, `typecheck`, and `build`, then
 `pnpm --filter @happyvertical/smrt-dev-mcp verify:pack`. The packaging gate packs

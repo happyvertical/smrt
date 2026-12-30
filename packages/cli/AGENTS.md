@@ -370,4 +370,6 @@ Workspace roots, AGENTS.md block: `agents/docs-agents.md`. The shipped text name
 Runtime object-command discovery invalidates its cache on
 `ObjectRegistry.getGeneration()`; do not cache generated field options across
 registry changes. `src/__tests__/runtime-model-refresh.test.ts` covers both
-refreshed field options and newly registered lists.
+refreshed field options and newly registered lists. Cookbook exposure guard:
+[agents/runtime-exposure.md](agents/runtime-exposure.md). Isolated CLI process
+fixtures: [agents/process-fixture-isolation.md](agents/process-fixture-isolation.md).
