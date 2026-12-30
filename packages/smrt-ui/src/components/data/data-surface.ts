@@ -1746,4 +1746,5 @@ export function createDataSurfaceRegistry(): DataSurfaceRegistry {
     },
   };
 }
+export * from './list-data-surface.js';
 export * from './surface-navigation.js';

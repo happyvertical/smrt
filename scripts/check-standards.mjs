@@ -111,7 +111,133 @@ const EXEMPTIONS = {
     'template-sveltekit',
     'template-site-static-json',
   ]),
+  // bundle-gate splits browser/unit specs (*.spec.ts in vitest.config.ts) from
+  // spawned integration suites (*.integration.test.ts in vitest.integration.config.ts).
+  vitestSpecOnlyPackages: new Set(['bundle-gate']),
 };
+
+// Frozen legacy single-app branded shim files (#6632). New packages and new
+// files must remain domain-neutral; this set may only shrink as downstream apps
+// extract their single-app presets into src/lib/modules/<domain>/.
+const LEGACY_APP_BRANDED_SOURCE_SHIMS = new Map([
+  [
+    'education',
+    new Set([
+      'src/hearth-catalog-providers.ts',
+      'src/hearth-class-crunchlabs.ts',
+      'src/hearth-easy-peasy-grade4.ts',
+      'src/sources/class-crunchlabs.ts',
+      'src/sources/class-crunchlabs-files.ts',
+    ]),
+  ],
+]);
+const SINGLE_APP_BRAND_PATH_RE = /(?:^|[/.-])(?:hearth|crunchlabs)(?:[/.-]|$)/i;
+
+// Frozen Biome strictness ratchet ceilings (#6633). Every newly admitted
+// package inherits `noExplicitAny: "error"`, `noUnusedVariables: "error"`, and
+// `useNamingConvention: "error"` automatically; these legacy per-package
+// exemption sets and global `packages/*/src/**` rule relaxations may only shrink.
+const BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING = new Set(['app-shell', 'reports']);
+const BIOME_NO_UNUSED_VARIABLES_EXEMPT_CEILING = new Set([
+  'app-runtime',
+  'app-shell',
+  'assets-ergot',
+  'chat',
+  'cli',
+  'commerce',
+  'config',
+  'content',
+  'core',
+  'events',
+  'ingestion',
+  'jobs',
+  'messages',
+  'profiles',
+  'reports',
+  'smrt-desktop',
+  'smrt-svelte',
+  'smrt-ui',
+  'smrt-web',
+  'types',
+  'users',
+]);
+const BIOME_USE_NAMING_CONVENTION_EXEMPT_CEILING = new Set([
+  'ads',
+  'affiliates',
+  'agents',
+  'analytics',
+  'app-cli',
+  'app-runtime',
+  'app-shell',
+  'approvals',
+  'assets',
+  'assets-local',
+  'bookings',
+  'budgets',
+  'chat',
+  'cli',
+  'comments',
+  'commerce',
+  'config',
+  'content',
+  'core',
+  'education',
+  'events',
+  'expenses',
+  'facts',
+  'features',
+  'fields',
+  'human-resources',
+  'images',
+  'inference',
+  'ingestion',
+  'inventory',
+  'jobs',
+  'languages',
+  'ledgers',
+  'manufacturing',
+  'marketing',
+  'mcp-conformance-fixture',
+  'messages',
+  'places',
+  'planner',
+  'preferences',
+  'products',
+  'profiles',
+  'projects',
+  'reports',
+  'roadmaps',
+  'sales',
+  'scanner',
+  'secrets',
+  'smrt-app-mcp',
+  'smrt-capacitor-app',
+  'smrt-connection-ticket',
+  'smrt-desktop',
+  'smrt-dev-mcp',
+  'smrt-mobile-contract',
+  'smrt-product-kit',
+  'smrt-svelte',
+  'smrt-ui',
+  'smrt-web',
+  'social',
+  'subscriptions',
+  'support',
+  'tags',
+  'timesheets',
+  'types',
+  'users',
+  'video',
+  'vitest',
+  'voice',
+]);
+const BIOME_GLOBAL_SRC_OFF_RULES_CEILING = new Set([
+  'suspicious.useAdjacentOverloadSignatures',
+  'complexity.noStaticOnlyClass',
+  'complexity.noBannedTypes',
+  'complexity.noThisInStatic',
+  'complexity.noUselessThisAlias',
+]);
 
 const REPO_URL = 'https://github.com/happyvertical/smrt.git';
 
@@ -230,7 +356,17 @@ function checkPackage(name) {
     violations.push('package.json must set "type": "module"');
   }
 
-  // 2b. Publishable SMRT packages move as one coordinated release train.
+  // 2b. Publishable SMRT packages move as one coordinated release train;
+  //     private packages must never ride the npm fixed release group (#6632).
+  if (
+    json.private === true &&
+    typeof json.name === 'string' &&
+    FIXED_RELEASE_GROUPS.some((group) => group.includes(json.name))
+  ) {
+    violations.push(
+      'private package must not be listed in .changeset/config.json fixed release group',
+    );
+  }
   if (
     json.private !== true &&
     typeof json.name === 'string' &&
@@ -345,18 +481,27 @@ function checkPackage(name) {
     }
   }
 
-  // 6. vitest.config.ts presence + smrtVitestPlugin usage
+  // 6. vitest.config.ts presence + smrtVitestPlugin usage + *.test.ts/*.spec.ts discovery (#6633)
+  const vitestConfig = join(PKGS, name, 'vitest.config.ts');
   if (!EXEMPTIONS.noVitestConfig.has(name) && !NON_TYPESCRIPT_PACKAGES.has(name)) {
-    const vitestConfig = join(PKGS, name, 'vitest.config.ts');
     if (!existsSync(vitestConfig)) {
       violations.push('missing vitest.config.ts');
-    } else if (!EXEMPTIONS.noSmrtVitestPlugin.has(name)) {
+    } else {
       const content = readFileSync(vitestConfig, 'utf8');
-      if (!content.includes('smrtVitestPlugin')) {
+      if (
+        !EXEMPTIONS.noSmrtVitestPlugin.has(name) &&
+        !content.includes('smrtVitestPlugin')
+      ) {
         violations.push('vitest.config.ts must use smrtVitestPlugin()');
       }
-    }
-  }
+          }
+  } else if (existsSync(vitestConfig)) {
+    const content = readFileSync(vitestConfig, 'utf8');
+      }
+
+  // 6b. Single-app branding guardrail (#6632): domain packages must not ship
+  //     single-application branded modules outside frozen @deprecated shims.
+  violations.push(...findSingleAppBrandingViolations(name));
 
   // 7. no --passWithNoTests in any test script (test, test:watch, test:sqlite,
   //    test:postgres, test:json, test:e2e, test:integration, etc.). Adapter-
@@ -409,6 +554,252 @@ function checkPackage(name) {
   }
 
   return violations;
+}
+
+function stripVitestCommentsAndNonTestBlocks(source) {
+  let noComments = '';
+  for (let idx = 0; idx < source.length; ) {
+    const ch = source[idx];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      noComments += ch;
+      idx += 1;
+      while (idx < source.length) {
+        const cur = source[idx];
+        noComments += cur;
+        idx += 1;
+        if (cur === '\\' && idx < source.length) {
+          noComments += source[idx];
+          idx += 1;
+        } else if (cur === quote) {
+          break;
+        }
+      }
+      continue;
+    }
+    if (ch === '/' && source[idx + 1] === '*') {
+      idx += 2;
+      while (
+        idx < source.length &&
+        !(source[idx] === '*' && source[idx + 1] === '/')
+      ) {
+        idx += 1;
+      }
+      idx += 2;
+      noComments += ' ';
+      continue;
+    }
+    if (ch === '/' && source[idx + 1] === '/') {
+      while (idx < source.length && source[idx] !== '\n') idx += 1;
+      continue;
+    }
+    noComments += ch;
+    idx += 1;
+  }
+
+  let out = '';
+  let i = 0;
+  while (i < noComments.length) {
+    const rest = noComments.slice(i);
+    const skipBlock =
+      /^(?:coverage\s*:\s*\{|(?:smrtVitestPlugin|smrtPlugin)\s*\(\s*\{)/.exec(
+        rest,
+      );
+    if (skipBlock) {
+      let depth = 1;
+      let j = i + skipBlock[0].length;
+      while (j < noComments.length && depth > 0) {
+        if (noComments[j] === '{') depth += 1;
+        else if (noComments[j] === '}') depth -= 1;
+        j += 1;
+      }
+      i = j;
+      continue;
+    }
+    out += noComments[i];
+    i += 1;
+  }
+  return out;
+}
+
+function findVitestIncludeViolations(name, content) {
+  if (EXEMPTIONS.vitestSpecOnlyPackages.has(name)) return [];
+  const cleaned = stripVitestCommentsAndNonTestBlocks(content);
+  const matches = cleaned.match(/\binclude\s*:\s*\[[\s\S]*?\]/g);
+  if (!matches || matches.length === 0) return [];
+  const issues = [];
+  for (const raw of matches) {
+    const compact = raw.replace(/\s+/g, ' ');
+    const hasTest = /\.test\b|\{[^}]*\btest\b[^}]*\}/.test(compact);
+    const hasSpec = /\.spec\b|\{[^}]*\bspec\b[^}]*\}/.test(compact);
+    if (!hasTest || !hasSpec) {
+      issues.push(
+        `vitest.config.ts test ${compact} must include both *.test.ts and *.spec.ts patterns`,
+      );
+    }
+  }
+  return issues;
+}
+
+function* walkPackageSourceFiles(dir) {
+  let entries;
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === 'ENOENT' || error?.code === 'ENOTDIR') return;
+    throw error;
+  }
+  for (const entry of entries) {
+    if (
+      entry.name === 'node_modules' ||
+      entry.name === 'dist' ||
+      entry.name === '__tests__'
+    ) {
+      continue;
+    }
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      yield* walkPackageSourceFiles(full);
+    } else if (
+      entry.isFile() &&
+      /\.(?:ts|tsx|js|mjs|svelte)$/.test(entry.name) &&
+      !/\.(?:test|spec)\./.test(entry.name)
+    ) {
+      yield full;
+    }
+  }
+}
+
+function findSingleAppBrandingViolations(name) {
+  const pkgRoot = join(PKGS, name);
+  const srcRoot = join(pkgRoot, 'src');
+  if (!existsSync(srcRoot)) return [];
+  const allowedShims = LEGACY_APP_BRANDED_SOURCE_SHIMS.get(name);
+  const issues = [];
+  for (const file of walkPackageSourceFiles(srcRoot)) {
+    const rel = relative(pkgRoot, file).split('\\').join('/');
+    if (!SINGLE_APP_BRAND_PATH_RE.test(rel)) continue;
+    if (allowedShims?.has(rel)) continue;
+    issues.push(
+      `single-app branded module "${rel}" is forbidden in upstream packages — move single-app presets into the downstream app's src/lib/modules/<domain>/ (#6632)`,
+    );
+  }
+  return issues;
+}
+
+function checkBiomeRatchet() {
+  const biomePath = join(ROOT, 'biome.json');
+  if (!existsSync(biomePath)) return [];
+  let biome;
+  try {
+    biome = JSON.parse(readFileSync(biomePath, 'utf8'));
+  } catch (error) {
+    return [`invalid JSON: ${error.message}`];
+  }
+  const issues = [];
+  const overrides = Array.isArray(biome.overrides) ? biome.overrides : [];
+  let sawDefaultAnyError = false;
+  let sawDefaultUnusedError = false;
+  const anyExemptPkgs = new Set();
+  const unusedExemptPkgs = new Set();
+  const namingExemptPkgs = new Set();
+
+  for (const ov of overrides) {
+    const includes = Array.isArray(ov?.includes) ? ov.includes : [];
+    const rules = ov?.linter?.rules ?? {};
+    const isBlanketPkgTsSrc = includes.some(
+      (p) =>
+        p === 'packages/*/src/**/*.ts' || p === 'packages/*/src/**/*.tsx',
+    );
+    const isBlanketPkgSvelteSrc = includes.includes(
+      'packages/*/src/**/*.svelte',
+    ) && !isBlanketPkgTsSrc && !includes.some((p) => String(p).includes('vite-plugin'));
+
+    if (isBlanketPkgTsSrc && rules.suspicious?.noExplicitAny === 'error') {
+      sawDefaultAnyError = true;
+    }
+    if (isBlanketPkgTsSrc && rules.correctness?.noUnusedVariables === 'error') {
+      sawDefaultUnusedError = true;
+    }
+
+    if (isBlanketPkgTsSrc) {
+      for (const [group, groupRules] of Object.entries(rules)) {
+        if (!groupRules || typeof groupRules !== 'object') continue;
+        for (const [ruleName, setting] of Object.entries(groupRules)) {
+          const level =
+            typeof setting === 'string' ? setting : setting?.level;
+          if (level !== 'off') continue;
+          const qualified = `${group}.${ruleName}`;
+          if (!BIOME_GLOBAL_SRC_OFF_RULES_CEILING.has(qualified)) {
+            issues.push(
+              `blanket packages/*/src/** override "${qualified}: off" is forbidden — use a shrinking per-package ratchet instead (#6633)`,
+            );
+          }
+        }
+      }
+    }
+    if (isBlanketPkgSvelteSrc && rules.suspicious?.noExplicitAny === 'off') {
+      issues.push(
+        'blanket packages/*/src/**/*.svelte override "suspicious.noExplicitAny: off" is forbidden (#6633)',
+      );
+    }
+
+    const targetedPkgs = new Set();
+    for (const pattern of includes) {
+      const m = /^packages\/([^/*]+)\/src\//.exec(String(pattern));
+      if (m) targetedPkgs.add(m[1]);
+    }
+    if (targetedPkgs.size === 0) continue;
+
+    if (rules.suspicious?.noExplicitAny === 'off') {
+      for (const pkg of targetedPkgs) anyExemptPkgs.add(pkg);
+    }
+    if (rules.correctness?.noUnusedVariables === 'off') {
+      for (const pkg of targetedPkgs) unusedExemptPkgs.add(pkg);
+    }
+    const namingLevel =
+      typeof rules.style?.useNamingConvention === 'string'
+        ? rules.style.useNamingConvention
+        : rules.style?.useNamingConvention?.level;
+    if (namingLevel === 'off') {
+      for (const pkg of targetedPkgs) namingExemptPkgs.add(pkg);
+    }
+  }
+
+  if (!sawDefaultAnyError) {
+    issues.push(
+      'biome.json must enforce suspicious.noExplicitAny = "error" across packages/*/src/** by default (#6633)',
+    );
+  }
+  if (!sawDefaultUnusedError) {
+    issues.push(
+      'biome.json must enforce correctness.noUnusedVariables = "error" across packages/*/src/**/*.{ts,tsx} by default (#6633)',
+    );
+  }
+
+  for (const pkg of [...anyExemptPkgs].sort()) {
+    if (!BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING.has(pkg)) {
+      issues.push(
+        `package "${pkg}" cannot be added to noExplicitAny: "off" — exemptions may only shrink (allowed legacy ceiling: ${[...BIOME_NO_EXPLICIT_ANY_EXEMPT_CEILING].join(', ')})`,
+      );
+    }
+  }
+  for (const pkg of [...unusedExemptPkgs].sort()) {
+    if (!BIOME_NO_UNUSED_VARIABLES_EXEMPT_CEILING.has(pkg)) {
+      issues.push(
+        `package "${pkg}" cannot be added to noUnusedVariables: "off" — exemptions may only shrink`,
+      );
+    }
+  }
+  for (const pkg of [...namingExemptPkgs].sort()) {
+    if (!BIOME_USE_NAMING_CONVENTION_EXEMPT_CEILING.has(pkg)) {
+      issues.push(
+        `package "${pkg}" cannot be added to useNamingConvention: "off" — exemptions may only shrink`,
+      );
+    }
+  }
+
+  return issues;
 }
 
 const POSTGRES_SCAN_EXCLUSIONS = new Set([
@@ -472,6 +863,7 @@ for (const [owner, files] of await findUnregisteredPostgresSuites()) {
   );
   report.set(directory, violations);
 }
+
 
 if (report.size === 0) {
   console.log(

@@ -85,6 +85,25 @@ export {
   normalizeCatalogPreview,
 } from './catalog-preview.js';
 export type {
+  AuthorizedCatalogFeed,
+  CatalogProviderId,
+  OerCommonsRssConfig,
+  ProviderFeedRequirement,
+  ProviderMetadataFetch,
+  ProviderMetadataResponse,
+  PublicIllustrativeMathematicsK5Config,
+  StandardOpenCatalogProviderId,
+} from './catalog-provider-feeds.js';
+export {
+  AuthorizedCatalogFeedAdapter,
+  createCk12Adapter,
+  createIllustrativeMathematicsAdapter,
+  createOerCommonsAdapter,
+  createOerCommonsRssAdapter,
+  createPublicIllustrativeMathematicsK5Adapter,
+  openCatalogProviderFeedRequirements,
+} from './catalog-provider-feeds.js';
+export type {
   CatalogReadStore,
   CatalogResourceView,
 } from './catalog-read-service.js';
@@ -280,23 +299,8 @@ export * from './group-sharing-models.js';
 export { evaluateGroupSharingPolicy } from './group-sharing-policy.js';
 export { GroupSharingService } from './group-sharing-service.js';
 export { isGroupTenant } from './group-sharing-workspace.js';
-export type {
-  AuthorizedCatalogFeed,
-  HearthCatalogProviderId,
-  OerCommonsRssConfig,
-  ProviderFeedRequirement,
-  ProviderMetadataFetch,
-  ProviderMetadataResponse,
-  PublicIllustrativeMathematicsK5Config,
-} from './hearth-catalog-providers.js';
-export {
-  createCk12Adapter,
-  createIllustrativeMathematicsAdapter,
-  createOerCommonsAdapter,
-  createOerCommonsRssAdapter,
-  createPublicIllustrativeMathematicsK5Adapter,
-  providerFeedRequirements,
-} from './hearth-catalog-providers.js';
+export type { HearthCatalogProviderId } from './hearth-catalog-providers.js';
+export { providerFeedRequirements } from './hearth-catalog-providers.js';
 export * from './hearth-class-crunchlabs.js';
 export type {
   EasyPeasyGrade4Course,

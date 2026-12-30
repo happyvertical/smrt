@@ -2,6 +2,7 @@
   "name": "@happyvertical/smrt-gnode",
   "version": "0.80.12",
   "description": "Internal stub placeholder for federated local knowledge bases (gnodes) — not implemented",
+  "deprecated": "Internal unimplemented 0.1.0 federation stub (private: true); do not use in applications. Requires an approved multi-consumer L3 RFC before implementation.",
   "author": "HappyVertical",
   "type": "module",
   "private": true,

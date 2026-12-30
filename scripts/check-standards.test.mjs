@@ -221,3 +221,103 @@ test('standards requires publishable manifest packages to export ./smrt-knowledg
   });
   assert.equal(ok.status, 0, ok.stderr);
 });
+
+test('standards rejects private packages listed in .changeset/config.json fixed release group', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-private-fixed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(
+    root,
+    '.changeset/config.json',
+    JSON.stringify({ fixed: [['@happyvertical/smrt-private-stub']] }),
+  );
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/private-stub/package.json',
+    JSON.stringify({
+      name: '@happyvertical/smrt-private-stub',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/private-stub',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/private-stub/AGENTS.md', '# Stub\n');
+  writeFixture(root, 'packages/private-stub/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(
+    root,
+    'packages/private-stub/vitest.config.ts',
+    'smrtVitestPlugin()',
+  );
+
+  const failed = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(failed.status, 1);
+  assert.match(
+    failed.stderr,
+    /private package must not be listed in \.changeset\/config\.json fixed release group/,
+  );
+});
+
+test('standards rejects single-app branded source modules outside frozen legacy shims', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-branding-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(root, '.changeset/config.json', '{}');
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify({
+      name: '@example/example',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/example',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/example/AGENTS.md', '# Example\n');
+  writeFixture(root, 'packages/example/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(root, 'packages/example/vitest.config.ts', 'smrtVitestPlugin()');
+  writeFixture(root, 'packages/example/src/hearth-custom-preset.ts', 'export {};\n');
+
+  const failed = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(failed.status, 1);
+  assert.match(
+    failed.stderr,
+    /single-app branded module "src\/hearth-custom-preset\.ts" is forbidden/,
+  );
+});
+
