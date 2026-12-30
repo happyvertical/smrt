@@ -2,26 +2,30 @@
 import type {
   ActivityGroup,
   ActivityItem,
+  ActivityLocatedItem,
 } from '@happyvertical/smrt-education/activity';
 import { Select } from '@happyvertical/smrt-ui/forms';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { tick } from 'svelte';
+import { type Snippet, tick } from 'svelte';
+import SpatialBoard from './SpatialBoard.svelte';
 
 let {
   items,
   groups,
   placements = {},
   bundles = false,
-  shapes = false,
+  spatial,
+  renderFigure,
   disabled = false,
   review = false,
   onchange,
 }: {
   items: ActivityItem[];
-  groups: ActivityGroup[];
+  groups: (ActivityGroup & Pick<ActivityLocatedItem, 'point'>)[];
   placements?: Record<string, string>;
   bundles?: boolean;
-  shapes?: boolean;
+  spatial?: 'shapes' | 'labels';
+  renderFigure?: Snippet;
   disabled?: boolean;
   review?: boolean;
   onchange: (placements: Record<string, string>) => void;
@@ -46,7 +50,13 @@ const pools = $derived.by(() => {
   return next;
 });
 const unplaced = $derived(pools.get('') ?? []);
-const label = $derived(shapes ? 'Place shapes' : 'Place items in groups');
+const label = $derived(
+  spatial === 'shapes'
+    ? 'Place shapes'
+    : spatial === 'labels'
+      ? 'Place diagram labels'
+      : 'Place items in groups',
+);
 
 function isFull(group: ActivityGroup, count: number, itemId?: string) {
   return (
@@ -103,6 +113,20 @@ async function move(groupId: string, button: HTMLButtonElement) {
       {active ? `${active.label} selected. Choose where to move it.` : movement || 'Choose an item, then choose where to place it.'}
     </p>
   {/if}
+  {#if spatial}
+    <SpatialBoard
+      items={groups}
+      label={spatial === 'shapes' ? 'Shape positions' : 'Diagram positions'}
+      {renderFigure}
+      {review}
+      {disabled}
+      actionName={(item) => `Place in ${item.label}`}
+      isActive={(item) => Boolean(pools.get(item.id)?.length)}
+      currentLabel={(item) => pools.get(item.id)?.[0]?.label}
+      isUnavailable={(item) => !activeId || assigned.get(activeId) === item.id || Boolean(pools.get(item.id)?.length)}
+      onpick={(item, button) => move(item.id, button)}
+    />
+  {/if}
   <div data-smrt-part="placement-board">
     <div data-smrt-part="unplaced">
       <p data-smrt-part="group-label"><strong>Unplaced ({unplaced.length})</strong></p>
@@ -129,7 +153,7 @@ async function move(groupId: string, button: HTMLButtonElement) {
     </div>
     {#each groups as group (group.id)}
       {@const placed = pools.get(group.id) ?? []}
-      {@const frame = (bundles && group.capacity === 10) || (shapes && group.capacity === 1)}
+      {@const frame = (bundles && group.capacity === 10) || (spatial && group.capacity === 1)}
       <div data-smrt-part="group">
         <p data-smrt-part="group-label"><strong>{group.label} ({placed.length}{group.capacity === undefined ? '' : ` / ${group.capacity}`})</strong></p>
         {#if placed.length || frame}

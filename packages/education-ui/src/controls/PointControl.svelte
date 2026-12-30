@@ -1,18 +1,21 @@
 <script lang="ts">
 import { Input } from '@happyvertical/smrt-ui/forms';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import type { Snippet } from 'svelte';
 
 let {
   point = null,
   step = 1,
   disabled = false,
   review = false,
+  renderFigure,
   onchange,
 }: {
   point?: { x: number; y: number } | null;
   step?: number;
   disabled?: boolean;
   review?: boolean;
+  renderFigure?: Snippet;
   onchange: (point: { x: number; y: number } | null) => void;
 } = $props();
 
@@ -66,21 +69,33 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
 
 <fieldset>
   <legend>Map position</legend>
+  {#if !review}
+    <p id={hintId}>Choose a point on the map or enter how far across and down it is from the top left.</p>
+  {/if}
+  <div data-smrt-part="map-surface" data-has-figure={Boolean(renderFigure)}>
+    {#if renderFigure}
+      <div data-smrt-part="map-figure">
+        {@render renderFigure()}
+      </div>
+    {/if}
+    {#if review}
+      {@render grid()}
+    {:else}
+      <Button
+        variant={renderFigure ? 'ghost' : 'secondary'}
+        class="smrt-activity__education-map"
+        aria-label="Choose a map position"
+        aria-describedby={hintId}
+        {disabled}
+        onclick={plot}
+      >
+        {@render grid()}
+      </Button>
+    {/if}
+  </div>
   {#if review}
-    {@render grid()}
     <p>{point ? `Across: ${point.x}%, down: ${point.y}%` : 'No position selected'}</p>
   {:else}
-    <p id={hintId}>Choose a point on the map or enter how far across and down it is from the top left.</p>
-    <Button
-      variant="secondary"
-      class="smrt-activity__education-map"
-      aria-label="Choose a map position"
-      aria-describedby={hintId}
-      {disabled}
-      onclick={plot}
-    >
-      {@render grid()}
-    </Button>
     <div data-smrt-part="coordinates">
       <div>
         <label for={xId}>Across (%)</label>
@@ -123,12 +138,36 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
   fieldset {
     min-inline-size: 0;
   }
+  [data-smrt-part='map-surface'] {
+    position: relative;
+    inline-size: min(100%, 18rem);
+  }
+
+  [data-smrt-part='map-figure'] :global(img) {
+    display: block;
+    inline-size: 100%;
+    block-size: auto;
+  }
+
+  [data-smrt-part='map-surface'][data-has-figure='true'] > :global(button.smrt-activity__education-map),
+  [data-smrt-part='map-surface'][data-has-figure='true'] [data-smrt-part='map-grid'] {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+
   :global(button.smrt-activity__education-map) {
     position: relative;
     display: block;
     inline-size: min(100%, 18rem);
     padding: 0;
   }
+  :global(button.smrt-activity__education-map > [data-smrt-part='label']) {
+    display: block;
+    inline-size: 100%;
+  }
+
   [data-smrt-part='map-grid'] {
     display: block;
     position: relative;
@@ -157,6 +196,10 @@ function plot(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
       repeating-linear-gradient(to bottom, currentColor 0 0.0625rem, transparent 0.0625rem 10%);
     border-inline-end: 0.0625rem solid currentColor;
     border-block-end: 0.0625rem solid currentColor;
+  }
+  [data-smrt-part='map-surface'][data-has-figure='true'] [data-smrt-part='map-grid'] {
+    background: none;
+    border: 0;
   }
   [data-smrt-part='map-point'] {
     border-radius: 50%;

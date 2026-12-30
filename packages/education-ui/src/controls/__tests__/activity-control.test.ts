@@ -223,3 +223,81 @@ describe('ActivityControl', () => {
     expect(down).toHaveValue(null);
   });
 });
+
+describe('Visual activities', () => {
+  it('toggles authored passage ranges inline and renders the exact saved text as a mark', async () => {
+    const { container, onanswer, sync, rerender } = mountActivity('highlight');
+    const gray = screen.getByRole('button', { name: 'gray' });
+    expect(gray).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(gray);
+    expect(onanswer).toHaveBeenLastCalledWith({
+      kind: 'selection',
+      ids: ['gray'],
+    });
+    await sync();
+    expect(gray).toHaveAttribute('aria-pressed', 'true');
+
+    await rerender({ mode: 'review' });
+    expect(container.querySelector('mark')).toHaveTextContent('gray');
+    expect(
+      container.querySelector('[data-smrt-part="highlight-passage"]')
+        ?.textContent,
+    ).toBe('Two gray kittens chased a ball.');
+    expect(screen.getByText('Selected parts')).toBeInTheDocument();
+  });
+
+  it('keeps map markers and the labelled region choices in sync', async () => {
+    const { container, onanswer, sync, rerender } =
+      mountActivity('map-regions');
+    const marker = screen.getByRole('button', { name: '1 Forest' });
+    const field = screen.getByRole('checkbox', { name: 'Forest' });
+    await userEvent.click(marker);
+    expect(onanswer).toHaveBeenLastCalledWith({
+      kind: 'selection',
+      ids: ['forest'],
+    });
+    await sync();
+    expect(field).toBeChecked();
+    await userEvent.click(field);
+    expect(onanswer).toHaveBeenLastCalledWith({ kind: 'selection', ids: [] });
+    await sync();
+    expect(marker).toHaveAttribute('aria-pressed', 'false');
+
+    await rerender({
+      mode: 'review',
+      answer: { kind: 'selection', ids: ['forest'] },
+    });
+    expect(
+      container.querySelector(
+        '[data-smrt-part="spatial-marker"][data-active="true"]',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Forest', { exact: true })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['shape-placement', 'Circle', 'circle'],
+    ['diagram-labels', 'Leaves', 'leaf'],
+  ])('places %s on the authored board and shows its occupant in review', async (id, label, itemId) => {
+    const { container, onanswer, sync, rerender } = mountActivity(id);
+    await userEvent.click(
+      screen.getByRole('button', { name: label, exact: true }),
+    );
+    const target = screen.getByRole('button', {
+      name: '1 Place in Top of page',
+    });
+    await userEvent.click(target);
+    expect(onanswer).toHaveBeenLastCalledWith({
+      kind: 'matches',
+      matches: { [itemId]: 'top' },
+    });
+    await sync();
+
+    await rerender({ mode: 'review' });
+    expect(
+      container.querySelector('[data-smrt-part="spatial-occupant"]'),
+    ).toHaveTextContent(label);
+    expect(screen.getByText('Top of page (1 / 1)')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});

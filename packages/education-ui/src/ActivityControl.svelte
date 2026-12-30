@@ -4,13 +4,16 @@ import type {
   ActivityDefinition,
   ActivityPartAnswer,
 } from '@happyvertical/smrt-education/activity';
+import type { Snippet } from 'svelte';
 import ArrangementControl from './controls/ArrangementControl.svelte';
 import ChoiceControl from './controls/ChoiceControl.svelte';
 import EntryControl from './controls/EntryControl.svelte';
 import FractionControl from './controls/FractionControl.svelte';
 import GroupControl from './controls/GroupControl.svelte';
+import HighlightControl from './controls/HighlightControl.svelte';
 import IntervalControl from './controls/IntervalControl.svelte';
 import PointControl from './controls/PointControl.svelte';
+import RegionControl from './controls/RegionControl.svelte';
 import ScaleControl from './controls/ScaleControl.svelte';
 import SequenceControl from './controls/SequenceControl.svelte';
 
@@ -20,12 +23,15 @@ let {
   mode = 'learner',
   disabled: locked = false,
   onanswer,
+  renderFigure,
 }: {
   definition: ActivityDefinition;
   answer: ActivityAnswer | null;
   mode?: 'learner' | 'preview' | 'review';
   disabled?: boolean;
   onanswer?: (answer: ActivityAnswer | null) => void;
+  /** Optional visual supplied by the host for a map or diagram. */
+  renderFigure?: Snippet;
 } = $props();
 
 const review = $derived(mode === 'review');
@@ -110,14 +116,29 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
           {/if}
         {/each}
       </fieldset>
+    {:else if definition.component === 'highlight'}
+      <HighlightControl
+        text={definition.context.text}
+        options={definition.settings.options}
+        ids={answer?.kind === 'selection' ? answer.ids : []}
+        {disabled}
+        {review}
+        onchange={(ids) => change({ kind: 'selection', ids })}
+      />
+    {:else if definition.component === 'map-regions'}
+      <RegionControl
+        options={definition.settings.options}
+        ids={answer?.kind === 'selection' ? answer.ids : []}
+        {disabled}
+        {review}
+        {renderFigure}
+        onchange={(ids) => change({ kind: 'selection', ids })}
+      />
     {:else if definition.component === 'true-false' || definition.component === 'single-choice' ||
-      definition.component === 'multi-choice' || definition.component === 'symbol' ||
-      definition.component === 'highlight' || definition.component === 'map-regions'}
+      definition.component === 'multi-choice' || definition.component === 'symbol'}
       <ChoiceControl
-        label={definition.component === 'highlight' ? 'Passage selections' :
-          definition.component === 'map-regions' ? 'Map regions' :
-          definition.component === 'symbol' ? 'Symbols' : 'Answer choices'}
-        multiple={definition.component === 'multi-choice' || definition.component === 'highlight' || definition.component === 'map-regions'}
+        label={definition.component === 'symbol' ? 'Symbols' : 'Answer choices'}
+        multiple={definition.component === 'multi-choice'}
         options={definition.component === 'true-false' ? trueFalse : definition.settings.options}
         ids={answer?.kind === 'selection' ? answer.ids : []}
         {disabled}
@@ -125,7 +146,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
         onchange={(ids) => change({ kind: 'selection', ids })}
       />
     {:else if definition.component === 'matching' || definition.component === 'word-bank' ||
-      definition.component === 'blanks' || definition.component === 'punctuation' || definition.component === 'diagram-labels'}
+      definition.component === 'blanks' || definition.component === 'punctuation'}
       <ArrangementControl
         items={definition.settings.items}
         destinations={definition.settings.targets}
@@ -135,9 +156,10 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
         {review}
         onchange={(matches) => change({ kind: 'matches', matches })}
       />
-    {:else if definition.component === 'shape-placement'}
+    {:else if definition.component === 'shape-placement' || definition.component === 'diagram-labels'}
       <GroupControl
-        shapes
+        spatial={definition.component === 'shape-placement' ? 'shapes' : 'labels'}
+        {renderFigure}
         items={definition.settings.items}
         groups={definition.settings.targets.map((target) => ({ ...target, capacity: 1 }))}
         placements={answer?.kind === 'matches' ? answer.matches : {}}
@@ -192,6 +214,7 @@ function changePart(id: string, value: ActivityPartAnswer | null) {
       />
     {:else if definition.component === 'map-point'}
       <PointControl
+        {renderFigure}
         step={definition.settings.step}
         point={answer?.kind === 'point' ? answer : null}
         {disabled}
