@@ -12,10 +12,17 @@
   },
   "files": [
     "dist",
+    "android/src/main/",
+    "android/build.gradle",
     "AGENTS.md",
     "CLAUDE.md",
     "README.md"
   ],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -32,15 +39,19 @@
     "./validate": {
       "types": "./dist/validate.d.ts",
       "import": "./dist/validate.js"
+    },
+    "./storage": {
+      "types": "./dist/storage.d.ts",
+      "import": "./dist/storage.js"
     }
   },
   "scripts": {
-    "build": "vite build --mode library",
+    "build": "vite build --mode library && node scripts/validate-plugin.mjs",
     "build:watch": "vite build --mode library --watch",
-    "clean": "rm -rf dist",
+    "clean": "rm -rf dist test/out",
     "dev": "pnpm run build:watch",
     "prepack": "node ../../scripts/prepack-package.js",
-    "test": "vitest run",
+    "test": "vitest run && node scripts/validate-plugin.mjs --test",
     "typecheck": "tsc -p tsconfig.typecheck.json",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
   },

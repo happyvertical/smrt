@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+/**
+ * Validation for @happyvertical/smrt-capacitor-app Android plugins (#6569).
+ *
+ * Default: structural checks (no JDK or Android SDK required).
+ * `--test` also compiles and runs pure-Java policy/envelope tests with javac/java.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
+const JAVA = 'android/src/main/java/com/happyvertical/smrt/capacitor/app';
+
+const SPEC = [
+  { path: 'AGENTS.md' },
+  { path: 'CLAUDE.md', mustContain: ['@AGENTS.md'] },
+  { path: 'README.md' },
+  {
+    path: 'android/build.gradle',
+    mustContain: [
+      'namespace = "com.happyvertical.smrt.capacitor.app"',
+      "project(':capacitor-android')",
+    ],
+  },
+  {
+    path: `${JAVA}/SmrtSecureStoragePlugin.java`,
+    mustContain: [
+      '@CapacitorPlugin(name = "SmrtSecureStorage")',
+      'AndroidKeyStore',
+      'SecureStorageEnvelope.encrypt',
+      'SecureStorageEnvelope.decrypt',
+      '.commit()',
+    ],
+  },
+  { path: `${JAVA}/SecureStoragePolicy.java`, mustContain: ['isValidKey', 'isValidValue'] },
+  { path: `${JAVA}/SecureStorageEnvelope.java`, mustContain: ['AES/GCM/NoPadding', 'GCMParameterSpec'] },
+  { path: 'test/SecureStoragePolicyTest.java' },
+  { path: 'test/SecureStorageEnvelopeTest.java' },
+  { path: 'android/src/main/AndroidManifest.xml' },
+  {
+    path: 'package.json',
+    mustContain: ['"@happyvertical/smrt-capacitor-app"', '"android/src/main/"', '"src": "android"'],
+  },
+];
+
+const problems = [];
+for (const { path, mustContain = [] } of SPEC) {
+  const file = join(PKG, path);
+  if (!existsSync(file)) {
+    problems.push(`missing ${path}`);
+    continue;
+  }
+  const text = readFileSync(file, 'utf8');
+  for (const needle of mustContain) {
+    if (!text.includes(needle)) {
+      problems.push(`${path} must contain ${JSON.stringify(needle)}`);
+    }
+  }
+}
+
+if (problems.length > 0) {
+  process.stderr.write(`validate-plugin: ${problems.length} problem(s)\n- ${problems.join('\n- ')}\n`);
+  process.exit(1);
+}
+process.stdout.write('validate-plugin: structure ok\n');
+
+if (process.argv.includes('--test')) {
+  const out = join(PKG, 'test/out');
+  mkdirSync(out, { recursive: true });
+  let hasJdk = true;
+  try {
+    execFileSync('javac', ['-version'], { stdio: 'ignore' });
+  } catch {
+    hasJdk = false;
+  }
+  if (!hasJdk && !process.env.CI) {
+    process.stderr.write('validate-plugin: no JDK on PATH; Java tests skipped (fails under CI)\n');
+  } else {
+    execFileSync(
+      'javac',
+      [
+        '-encoding',
+        'UTF-8',
+        '-d',
+        out,
+        join(PKG, JAVA, 'SecureStoragePolicy.java'),
+        join(PKG, JAVA, 'SecureStorageEnvelope.java'),
+        join(PKG, 'test/SecureStoragePolicyTest.java'),
+        join(PKG, 'test/SecureStorageEnvelopeTest.java'),
+      ],
+      { stdio: 'inherit' },
+    );
+    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest']) {
+      execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.app.${test}`], {
+        stdio: 'inherit',
+      });
+    }
+  }
+}

@@ -5294,6 +5294,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./storage",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Web-safe bearer token storage interface with browser fallback and Android Keystore AES-256-GCM native plugin."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./validate",
     "issue": 6569,
     "nearest": [

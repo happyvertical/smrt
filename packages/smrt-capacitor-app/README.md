@@ -38,3 +38,13 @@ smrt-capacitor-app validate \
   --allow-plugin SmrtDevice \
   --allow-permission android.permission.INTERNET
 ```
+
+## Secure token storage (`./storage`)
+
+Use `createSecureTokenStore()` in the web app. Inside a Capacitor Android shell
+it delegates to `SmrtSecureStorage` (AES-256-GCM encrypted with an
+Android Keystore key, persisted synchronously via `commit()` so tokens survive
+app restart and clear immediately on sign-out). In a browser it falls back to
+Web Storage (and memory if storage throws). Set `android:allowBackup="false"` on
+the host `<application>` so Keystore-wrapped preferences are not copied across
+devices where the key does not exist.
