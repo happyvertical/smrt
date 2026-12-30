@@ -174,7 +174,19 @@
       "@happyvertical/smrt-capacitor-session",
       "@happyvertical/smrt-mobile"
     ],
-    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling."
+    "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling.",
+    "summary": "Bundled Capacitor app kit providing config builder, static bundle copier, CI validator, Keystore-backed bearer storage, unified device bridge, and signed APK release tooling.",
+    "graduation": {
+      "tier": "T1",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "hearth-mobile"
+      ],
+      "consumerExemption": "Single-platform Capacitor Android bundled-shell adapter boundary isolating @capacitor/core >= 8 native plugins, Keystore bearer storage, and APK release tooling (#6569)."
+    }
   },
   {
     "kind": "package",
