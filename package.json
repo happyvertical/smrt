@@ -10,7 +10,8 @@
   ],
   "scripts": {
     "format": "npx --yes @biomejs/biome@2.5.3 check --write .",
-    "format-check": "pnpm run lint",
+    "format-check": "biome format .",
+    "validate": "pnpm run format-check && pnpm run lint && pnpm run audit:policy && pnpm run check:standards && pnpm run check:package-dag && pnpm run check:no-smrt-peers && pnpm run check:agents-chain && pnpm run check:new-surface && pnpm run check:coverage-policy && pnpm run check:redaction-ledgers && pnpm run typecheck && pnpm run test && pnpm run knowledge:check --strict --format markdown && pnpm run check:node-roots && pnpm run check:coverage",
     "prepare": "git rev-parse --git-dir > /dev/null 2>&1 && lefthook install --force || echo 'Skipping lefthook install (not in a git repository)'",
     "test": "node --import ./packages/vitest/src/test-home-register.ts node_modules/turbo/bin/turbo test --concurrency=4 && pnpm run test:ci-scripts && pnpm run test:ci-scripts:built-core",
     "test:ci-scripts": "node --import ./packages/vitest/src/test-home-register.ts --test scripts/*.test.mjs",

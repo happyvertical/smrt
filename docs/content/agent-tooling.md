@@ -10,8 +10,10 @@ sidebar_position: 4
 One walkthrough for the tooling a coding agent uses against a smrt
 application: install the development MCP server, point it at the app, run the
 handful of calls that answer real questions, and read the provenance label on
-every answer. Everything here is deterministic and read-only; nothing writes
-to the project or the database.
+every answer. Everything here is deterministic and never touches or mutates a
+database; only `harden-smrt-class` supports opt-in `write: true` (creating a
+new subclass file without overwriting), while all other 21 tools are strictly
+read-only.
 
 ## 1. Install the development MCP server
 
@@ -160,7 +162,7 @@ The same knowledge and checks are available without an MCP client:
 ### Lean development MCP installation
 
 `@happyvertical/smrt-dev-mcp` installs its scanner and static tooling without the
-ORM, AI providers, files SDK, or SQL drivers. All 21 tools remain available in the
+ORM, AI providers, files SDK, or SQL drivers. All 22 tools remain available in the
 catalog. Generation, knowledge/context, skills, and built-manifest introspection
 work immediately. Source-scan enrichment and runtime observation/DB diagnostics
 use the smrt runtime installed in the selected project; install that project's

@@ -1,15 +1,14 @@
 {
   "name": "@happyvertical/smrt-affiliates",
   "version": "0.81.2",
-  "description": "DEPRECATED compatibility shim over @happyvertical/smrt-sales — re-exports the legacy Partner/Commission/Payout names. See MIGRATION.md.",
+  "description": "DEPRECATED compatibility shim over @happyvertical/smrt-sales — re-exports the legacy Partner/Commission/Payout names. See README.md#migration.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
     "CLAUDE.md",
-    "AGENTS.md",
-    "MIGRATION.md"
+    "AGENTS.md"
   ],
   "exports": {
     ".": {

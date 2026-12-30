@@ -443,3 +443,463 @@ test('bundled mobile database tables are checked alongside the core schema', () 
     assert.match(r.output, /unrecorded system-table: _smrt_mobile_assets/);
     assert.doesNotMatch(r.output, /_smrt_prose/);
   }));
+
+const VALID_NEW_PACKAGE = {
+  kind: 'package',
+  name: '@x/fresh',
+  issue: 6622,
+  nearest: ['@x/core'],
+  reason:
+    'Isolated distribution boundary for optional native runtime dependency.',
+  summary: 'Optional native runtime adapter shared across consuming apps.',
+  graduation: {
+    tier: 'T3',
+    owners: ['@alice', '@bob'],
+    consumers: ['@acme/app-one', '@acme/app-two'],
+  },
+};
+
+function withNewPackage(mutate, { coveragePolicy = null } = {}) {
+  return withRoot(recorded(), (root) => {
+    mkdirSync(join(root, 'packages/fresh'), { recursive: true });
+    writeFileSync(
+      join(root, 'packages/fresh/package.json'),
+      JSON.stringify({ name: '@x/fresh', exports: { '.': './dist/index.js' } }),
+    );
+    if (coveragePolicy !== null) {
+      mkdirSync(join(root, 'scripts'), { recursive: true });
+      writeFileSync(
+        join(root, 'scripts/coverage-policy.json'),
+        JSON.stringify(coveragePolicy, null, 2),
+      );
+    }
+    const entry = mutate(structuredClone(VALID_NEW_PACKAGE));
+    const entryPoint = {
+      kind: 'entry-point',
+      name: '@x/fresh#.',
+      issue: 6622,
+      nearest: ['@x/core#.'],
+      reason: 'Primary root entry point for @x/fresh.',
+    };
+    writeEntries(root, [...readEntries(root), entry, entryPoint]);
+    return run(CHECK, root);
+  });
+}
+
+test('grandfathered kind: "package" entries continue passing without graduation metadata', () =>
+  withRoot(recorded(), (root) => {
+    const pkgEntries = readEntries(root).filter((e) => e.kind === 'package');
+    assert.ok(pkgEntries.length > 0);
+    assert.ok(
+      pkgEntries.every(
+        (e) =>
+          e.grandfathered === true &&
+          e.graduation === undefined &&
+          e.summary === undefined,
+      ),
+    );
+    assert.equal(run(CHECK, root).code, 0);
+  }));
+
+test('new non-grandfathered package with 2+ qualifying consumers, valid tier, 2+ owners, and summary passes', () => {
+  const r = withNewPackage((e) => e, {
+    coveragePolicy: [{ path: 'packages/fresh', tier: 'T3', status: 'enforced' }],
+  });
+  assert.equal(r.code, 0, r.output);
+});
+
+test('new non-grandfathered package accepts summary on graduation.summary', () => {
+  const r = withNewPackage(
+    ({ summary, ...rest }) => ({
+      ...rest,
+      graduation: { ...rest.graduation, tier: 'T2', summary },
+    }),
+    {
+      coveragePolicy: [
+        { path: 'packages/fresh', tier: 'T2', status: 'enforced' },
+      ],
+    },
+  );
+  assert.equal(r.code, 0, r.output);
+});
+
+test('new non-grandfathered package without graduation fails with actionable docs pointer', () => {
+  const r = withNewPackage(({ graduation, ...rest }) => rest);
+  assert.equal(r.code, 1);
+  assert.match(
+    r.output,
+    /package @x\/fresh: "graduation" metadata object is required/,
+  );
+  assert.match(r.output, /docs\/content\/standards\.md/);
+});
+
+test('new non-grandfathered package with invalid tier fails', () => {
+  for (const badTier of ['T4', 'untiered', 'scaffold', 'exempt', '', undefined]) {
+    const r = withNewPackage((e) => ({
+      ...e,
+      graduation: { ...e.graduation, tier: badTier },
+    }));
+    assert.equal(r.code, 1, `expected failure for tier=${String(badTier)}`);
+    assert.match(
+      r.output,
+      /"graduation\.tier" must be one of "T1", "T2", "T3"/,
+    );
+    assert.match(r.output, /docs\/content\/standards\.md/);
+  }
+});
+
+test('new non-grandfathered package fails when graduation.tier disagrees with scripts/coverage-policy.json', async () => {
+  const { validatePackageGraduation } = await import('./surface-ledger-lib.mjs');
+
+  // 1. status: "exempt" rejected
+  const exemptRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: null,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'exempt',
+        tier: 'T2',
+      },
+    ],
+  ]);
+  const exemptProblems = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: { ...VALID_NEW_PACKAGE.graduation, tier: 'T2' },
+    },
+    { coverageRoster: exemptRoster },
+  );
+  assert.ok(exemptProblems.some((p) => p.includes('status "exempt"')));
+
+  // 2. status: "scaffold" / tier: "T4" rejected
+  const scaffoldRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: null,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'scaffold',
+        tier: 'T4',
+      },
+    ],
+  ]);
+  const scaffoldProblems = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: { ...VALID_NEW_PACKAGE.graduation, tier: 'T3' },
+    },
+    { coverageRoster: scaffoldRoster },
+  );
+  assert.ok(scaffoldProblems.some((p) => p.includes('scaffold/T4')));
+
+  // 3. lower tier (T3 vs declared T2) rejected
+  const lowerTierRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: null,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'enforced',
+        tier: 'T3',
+      },
+    ],
+  ]);
+  const mismatchProblems = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: { ...VALID_NEW_PACKAGE.graduation, tier: 'T2' },
+    },
+    { coverageRoster: lowerTierRoster },
+  );
+  assert.ok(
+    mismatchProblems.some((p) =>
+      p.includes('classifies "packages/fresh" as tier "T3"'),
+    ),
+  );
+
+  // 4. status: "pending" rejected without matching pendingCoverageIssue, accepted when matching
+  const pendingRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: 6539,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'pending',
+        tier: 'T3',
+      },
+    ],
+  ]);
+  const pendingWithoutIssue = validatePackageGraduation(VALID_NEW_PACKAGE, {
+    coverageRoster: pendingRoster,
+  });
+  assert.ok(
+    pendingWithoutIssue.some((p) => p.includes('pendingCoverageIssue')),
+  );
+  const pendingWithMatchingIssue = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: {
+        ...VALID_NEW_PACKAGE.graduation,
+        pendingCoverageIssue: 6539,
+      },
+    },
+    { coverageRoster: pendingRoster },
+  );
+  assert.deepEqual(pendingWithMatchingIssue, []);
+
+  // 5. WAIVED and ALTERNATE require coverageWaiver and matching status
+  const waivedRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: null,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'waived',
+        tier: 'T1',
+      },
+    ],
+  ]);
+  const missingWaiverNote = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: { ...VALID_NEW_PACKAGE.graduation, tier: 'WAIVED' },
+    },
+    { coverageRoster: waivedRoster },
+  );
+  assert.ok(
+    missingWaiverNote.some((p) =>
+      p.includes(
+        'requires a non-empty single-line "graduation.coverageWaiver"',
+      ),
+    ),
+  );
+  const validWaived = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: {
+        ...VALID_NEW_PACKAGE.graduation,
+        tier: 'WAIVED',
+        coverageWaiver:
+          'Shared TypeScript type declarations only; zero JS runtime.',
+      },
+    },
+    { coverageRoster: waivedRoster },
+  );
+  assert.deepEqual(validWaived, []);
+
+  const alternateRoster = new Map([
+    [
+      '@x/fresh',
+      {
+        issue: null,
+        path: 'packages/fresh',
+        slug: 'fresh',
+        status: 'alternate',
+        tier: null,
+      },
+    ],
+  ]);
+  const validAlternate = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: {
+        ...VALID_NEW_PACKAGE.graduation,
+        tier: 'ALTERNATE',
+        coverageWaiver:
+          'Native Swift/Kotlin package verified via platform test toolchain.',
+      },
+    },
+    { coverageRoster: alternateRoster },
+  );
+  assert.deepEqual(validAlternate, []);
+
+  const mismatchedAlternate = validatePackageGraduation(
+    {
+      ...VALID_NEW_PACKAGE,
+      graduation: {
+        ...VALID_NEW_PACKAGE.graduation,
+        tier: 'ALTERNATE',
+        coverageWaiver: 'Claimed alternate on an enforced JS package.',
+      },
+    },
+    { coverageRoster: lowerTierRoster },
+  );
+  assert.ok(
+    mismatchedAlternate.some((p) => p.includes('expected status "alternate"')),
+  );
+
+  // 6. End-to-end CLI check fails when scripts/coverage-policy.json omits the new package
+  const missingFromPolicyCli = withNewPackage((e) => e, {
+    coveragePolicy: [{ path: 'packages/core', tier: 'T1', status: 'enforced' }],
+  });
+  assert.equal(missingFromPolicyCli.code, 1);
+  assert.match(
+    missingFromPolicyCli.output,
+    /missing from scripts\/coverage-policy\.json/,
+  );
+});
+
+test('new non-grandfathered package with fewer than 2 distinct owners fails', () => {
+  for (const badOwners of [
+    [],
+    ['@alice'],
+    ['@alice', ' @alice '],
+    ['@alice', ''],
+  ]) {
+    const r = withNewPackage((e) => ({
+      ...e,
+      graduation: { ...e.graduation, owners: badOwners },
+    }));
+    assert.equal(
+      r.code,
+      1,
+      `expected failure for owners=${JSON.stringify(badOwners)}`,
+    );
+    assert.match(
+      r.output,
+      /"graduation\.owners" must contain at least 2 distinct/,
+    );
+  }
+});
+
+test('new non-grandfathered package with fewer than 2 qualifying consumers (including bundle-gate/planner) fails', () => {
+  const nonQualifyingSets = [
+    [],
+    ['@acme/app-one'],
+    ['@acme/app-one', ' @acme/app-one '],
+    ['bundle-gate', 'planner'],
+    [
+      '@acme/app-one',
+      'bundle-gate',
+      '@happyvertical/smrt-bundle-gate',
+      'planner',
+      '@happyvertical/smrt-planner',
+    ],
+  ];
+  for (const consumers of nonQualifyingSets) {
+    const r = withNewPackage((e) => ({
+      ...e,
+      graduation: { ...e.graduation, consumers },
+    }));
+    assert.equal(
+      r.code,
+      1,
+      `expected failure for consumers=${JSON.stringify(consumers)}`,
+    );
+    assert.match(
+      r.output,
+      /"graduation\.consumers" must name at least 2 distinct qualifying independent consumers/,
+    );
+  }
+});
+
+test('new non-grandfathered package with missing, blank, or multi-line summary fails', () => {
+  const missing = withNewPackage(({ summary, ...rest }) => rest);
+  assert.equal(missing.code, 1);
+  assert.match(missing.output, /missing one-line "summary"/);
+
+  const blank = withNewPackage((e) => ({ ...e, summary: '   ' }));
+  assert.equal(blank.code, 1);
+  assert.match(blank.output, /"summary" must be a non-empty single-line string/);
+
+  const multiline = withNewPackage((e) => ({
+    ...e,
+    summary: 'Line one\nLine two',
+  }));
+  assert.equal(multiline.code, 1);
+  assert.match(
+    multiline.output,
+    /"summary" must be a non-empty single-line string/,
+  );
+});
+
+test('new non-grandfathered package with consumerExemption and valid tier, owners, and summary passes', () => {
+  const withoutConsumers = withNewPackage((e) => {
+    const { consumers, ...gradRest } = e.graduation;
+    return {
+      ...e,
+      graduation: {
+        ...gradRest,
+        tier: 'T1',
+        consumerExemption:
+          'Approved L4 framework kernel boundary isolating build-time OXC compiler runtime.',
+      },
+    };
+  });
+  assert.equal(withoutConsumers.code, 0, withoutConsumers.output);
+
+  const singleVendorAdapter = withNewPackage((e) => ({
+    ...e,
+    graduation: {
+      ...e.graduation,
+      tier: 'T2',
+      consumers: ['@acme/mobile-shell'],
+      consumerExemption:
+        'Approved single-vendor platform adapter isolating @capacitor/core peer dependency.',
+    },
+  }));
+  assert.equal(singleVendorAdapter.code, 0, singleVendorAdapter.output);
+
+  const emptyExemption = withNewPackage((e) => ({
+    ...e,
+    graduation: {
+      ...e.graduation,
+      consumers: ['@acme/mobile-shell'],
+      consumerExemption: '   ',
+    },
+  }));
+  assert.equal(emptyExemption.code, 1);
+  assert.match(
+    emptyExemption.output,
+    /"graduation\.consumerExemption" must be a non-empty string/,
+  );
+});
+
+test('system-table discovery finds _smrt_app_model_changes, _smrt_cookbook_host*, and package-exported table constants (including aliased imports) across packages', () =>
+  withRoot(
+    fixture({
+      'packages/core/src/system/app-model-changes.ts':
+        "export const APP_MODEL_CHANGES_TABLE = '_smrt_app_model_changes';\nexport const SQL = `CREATE TABLE IF NOT EXISTS ${APP_MODEL_CHANGES_TABLE} (application TEXT NOT NULL)`;\n",
+      'packages/core/src/system/compatibility.ts':
+        "export async function rebuild(db) {\n  await db.query('CREATE TABLE _smrt_ai_runs_new (id TEXT PRIMARY KEY)');\n  await db.query('ALTER TABLE _smrt_ai_runs_new RENAME TO _smrt_ai_runs');\n}\n",
+      'packages/template-sveltekit/package.json': JSON.stringify({
+        name: '@x/template-sveltekit',
+        exports: { '.': './dist/index.js' },
+      }),
+      'packages/template-sveltekit/host/state.ts':
+        "const TABLE = '_smrt_cookbook_host';\nconst AUDIT = '_smrt_cookbook_host_audit';\nexport async function init(db) {\n  await db.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (tenant_id TEXT NOT NULL)`);\n  await db.query(`CREATE TABLE IF NOT EXISTS ${AUDIT} (id INTEGER PRIMARY KEY)`);\n}\n",
+      'packages/template-sveltekit/host/onboarding.ts':
+        "const TABLE = '_smrt_cookbook_onboarding';\nexport async function init(db) {\n  await db.query(`CREATE TABLE IF NOT EXISTS ${TABLE} (tenant_id TEXT NOT NULL)`);\n}\n",
+      'packages/app-runtime/package.json': JSON.stringify({
+        name: '@x/app-runtime',
+        exports: { '.': './dist/index.js' },
+      }),
+      'packages/app-runtime/src/custody.ts':
+        "export const BOOTSTRAP_TABLE = '_smrt_local_owner_bootstrap';\nexport const ALIASED_EXPORT = '_smrt_local_mcp_tokens';\n",
+      'packages/app-runtime/src/index.ts':
+        "import { BOOTSTRAP_TABLE, ALIASED_EXPORT as TOKENS_DDL_TABLE } from './custody.js';\nexport const DDL = `CREATE TABLE IF NOT EXISTS ${BOOTSTRAP_TABLE} (slot INTEGER PRIMARY KEY)`;\nexport const TOKENS_DDL = `CREATE TABLE IF NOT EXISTS ${TOKENS_DDL_TABLE} (token TEXT PRIMARY KEY)`;\n",
+    }),
+    (root) => {
+      assert.equal(run(GENERATE, root).code, 0);
+      const discoveredTables = readEntries(root)
+        .filter((e) => e.kind === 'system-table')
+        .map((e) => e.name);
+      assert.deepEqual(discoveredTables, [
+        '_smrt_ai_runs',
+        '_smrt_ai_usage',
+        '_smrt_app_model_changes',
+        '_smrt_cookbook_host',
+        '_smrt_cookbook_host_audit',
+        '_smrt_cookbook_onboarding',
+        '_smrt_local_mcp_tokens',
+        '_smrt_local_owner_bootstrap',
+      ]);
+      assert.equal(run(CHECK, root).code, 0);
+    },
+  ));
