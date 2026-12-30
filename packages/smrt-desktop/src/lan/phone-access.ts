@@ -15,7 +15,7 @@ import {
   type PairedDevice,
 } from './devices.js';
 import { boundEndpoints, capEndpoints, parseTailnetHost } from './endpoints.js';
-import { createLanGate, type LanGate } from './gate.js';
+import { bundledMobileRoutes, createLanGate, type LanGate } from './gate.js';
 import { type LanIdentity, loadLanIdentity } from './identity.js';
 import { phonePages } from './pages.js';
 import {
@@ -84,6 +84,12 @@ export interface PhoneAccessOptions extends Partial<PhoneAccessSettings> {
    * `bearerFor` or `pairedDeviceOf()`: a phone never has a session cookie.
    */
   readonly pages?: readonly string[];
+  /**
+   * Exact /api/mobile/ methods' paths served to bundled clients. Enabling
+   * these paths reserves /api/mobile/ for bundled clients plus ticket
+   * redemption. The app still authenticates the person on every operation.
+   */
+  readonly bundledRoutes?: readonly string[];
   /**
    * The port to listen on. Keep it fixed: a paired phone returns to the
    * address it was given. 0 picks a free one.
@@ -293,6 +299,7 @@ export async function createPhoneAccess(
 ): Promise<PhoneAccess> {
   const { relay, interfaces = networkInterfaces } = options;
   const pages = phonePages(options.pages ?? []);
+  const bundledRoutes = bundledMobileRoutes(options.bundledRoutes ?? []);
   let settings = readSettings(
     { remoteEnabled: false, relayGranted: false, tailnetHost: null },
     options,
@@ -388,6 +395,7 @@ export async function createPhoneAccess(
           recheckMs: options.recheckMs,
           appOrigin: options.appOrigin,
           pages: pages.length > 0,
+          bundledRoutes,
         });
         const server = await startLanServer({
           identity,
