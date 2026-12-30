@@ -26,6 +26,7 @@ interface ActiveWriteTrackerFrame {
   values: Map<string, unknown>;
   writeCounts: Map<string, number>;
   installedOn: object | null;
+  ignoreWritesAfterOptionRead?: ReadonlySet<string>;
 }
 
 const activeTrackerStack: ActiveWriteTrackerFrame[] = [];
@@ -120,13 +121,31 @@ function isPlainHydrationObject(
   return proto === Object.prototype || proto === null;
 }
 
-function cloneHydrationValue(value: unknown): unknown {
-  if (value === null || value === undefined || typeof value !== 'object') {
+function cloneHydrationValue(value: unknown, depth = 0): unknown {
+  if (
+    value === null ||
+    value === undefined ||
+    typeof value !== 'object' ||
+    depth > 16
+  ) {
     return value;
   }
   if (value instanceof Date) return value;
-  if (Array.isArray(value)) return [...value];
-  if (isPlainHydrationObject(value)) return { ...value };
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneHydrationValue(item, depth + 1));
+  }
+  if (isPlainHydrationObject(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      Object.defineProperty(out, k, {
+        value: cloneHydrationValue(v, depth + 1),
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    }
+    return out;
+  }
   return value;
 }
 
@@ -135,18 +154,33 @@ function valuesMatchInitializerDefault(
   defaultVal: unknown,
   tBefore: number,
   tAfter: number,
+  depth = 0,
 ): boolean {
   if (Object.is(current, defaultVal)) return true;
+  if (depth > 16) return false;
   if (current instanceof Date && defaultVal instanceof Date) {
     const ms = current.getTime();
     return (
       ms === defaultVal.getTime() || (ms >= tBefore - 15 && ms <= tAfter + 15)
     );
   }
+  if (current instanceof RegExp && defaultVal instanceof RegExp) {
+    return (
+      current.source === defaultVal.source && current.flags === defaultVal.flags
+    );
+  }
   if (Array.isArray(current) && Array.isArray(defaultVal)) {
     return (
       current.length === defaultVal.length &&
-      current.every((item, idx) => Object.is(item, defaultVal[idx]))
+      current.every((item, idx) =>
+        valuesMatchInitializerDefault(
+          item,
+          defaultVal[idx],
+          tBefore,
+          tAfter,
+          depth + 1,
+        ),
+      )
     );
   }
   if (isPlainHydrationObject(current) && isPlainHydrationObject(defaultVal)) {
@@ -156,7 +190,14 @@ function valuesMatchInitializerDefault(
       currentKeys.length === defaultKeys.length &&
       currentKeys.every(
         (k) =>
-          Object.hasOwn(defaultVal, k) && Object.is(current[k], defaultVal[k]),
+          Object.hasOwn(defaultVal, k) &&
+          valuesMatchInitializerDefault(
+            current[k],
+            defaultVal[k],
+            tBefore,
+            tAfter,
+            depth + 1,
+          ),
       )
     );
   }
@@ -285,7 +326,9 @@ export function installSmrtConstructorWriteTracker(
       },
       set(val: unknown) {
         frame.values.set(key, val);
-        frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
+        if (!frame.ignoreWritesAfterOptionRead?.has(key)) {
+          frame.writeCounts.set(key, (frame.writeCounts.get(key) ?? 0) + 1);
+        }
       },
       enumerable: true,
       configurable: true,
@@ -303,7 +346,7 @@ function restorePlainDataProperties(
     if (!desc || typeof desc.set !== 'function') {
       continue;
     }
-    if (frame.writeCounts.has(key)) {
+    if (frame.values.has(key)) {
       Object.defineProperty(instance, key, {
         value: frame.values.get(key),
         writable: true,
@@ -453,28 +496,42 @@ function probeSmrtClassConstructor(
       registered,
       newTarget,
     );
+    const probeReadOptions = new Set<string>();
+    const probeSeed: Record<PropertyKey, unknown> = {
+      _extractingFields: true,
+      _skipRegistration: true,
+      _skipLoad: true,
+      [PROBING_CONSTRUCTOR_DEFAULTS]: true,
+    };
+    const probeOptions = new Proxy(probeSeed, {
+      get(target, prop, receiver) {
+        if (typeof prop === 'string' && !Object.hasOwn(target, prop)) {
+          probeReadOptions.add(prop);
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+      has(target, prop) {
+        if (typeof prop === 'string' && !Object.hasOwn(target, prop)) {
+          probeReadOptions.add(prop);
+        }
+        return Reflect.has(target, prop);
+      },
+    });
     const frame: ActiveWriteTrackerFrame = {
       newTarget,
       keysToTrack: declaredKeys,
       values: new Map(),
       writeCounts: new Map(),
       installedOn: null,
+      ignoreWritesAfterOptionRead: probeReadOptions,
     };
     activeTrackerStack.push(frame);
     let probe: Record<string, unknown>;
     try {
-      probe = Reflect.construct(
-        rawTarget,
-        [
-          {
-            _extractingFields: true,
-            _skipRegistration: true,
-            _skipLoad: true,
-            [PROBING_CONSTRUCTOR_DEFAULTS]: true,
-          },
-        ],
-        newTarget,
-      ) as Record<string, unknown>;
+      probe = Reflect.construct(rawTarget, [probeOptions], newTarget) as Record<
+        string,
+        unknown
+      >;
     } finally {
       activeTrackerStack.pop();
     }
@@ -610,8 +667,9 @@ function hydrateConstructorOptions(
     const explicitlyAssignedInThisCall =
       baselineWrites > 0
         ? actualWrites > baselineWrites
-        : callReadOptions?.has(key) === true &&
-          getNativeConstructorAssignedProps(newTarget, baseCtor).has(key);
+        : actualWrites > 0 ||
+          (callReadOptions?.has(key) === true &&
+            getNativeConstructorAssignedProps(newTarget, baseCtor).has(key));
 
     const inDefaults = defaults?.has(key) === true;
     if (explicitlyAssignedInThisCall || (inDefaults && defaults)) {

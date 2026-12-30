@@ -31,9 +31,9 @@ class HydrationBaseModel extends SmrtObject {
   @field({ type: 'integer', nullable: true })
   nullableCount: number | null = 42;
   @field({ type: 'json' })
-  tags: string[] = [];
+  tags: Array<string | { id: number }> = [{ id: 1 }];
   @field({ type: 'json' })
-  config: Record<string, unknown> = {};
+  config: Record<string, unknown> = { nested: { value: 1 } };
   @field({ type: 'datetime' })
   publishedAt: Date = new Date('2020-01-01T00:00:00.000Z');
   private _upperLabel = '';
@@ -79,6 +79,8 @@ class CustomNormalizedModel extends SmrtObject {
   placeId: string | null = null;
   @field({ type: 'integer' })
   clampedScore: number = 0;
+  @field({ type: 'integer' })
+  unconditionalScore: number = 0;
   @field({ type: 'boolean' })
   strictClamp: boolean = false;
   protected references: string[] = ['internal-sentinel'];
@@ -89,11 +91,14 @@ class CustomNormalizedModel extends SmrtObject {
       metadata?: Record<string, unknown> | string;
       placeId?: string | null;
       clampedScore?: number;
+      unconditionalScore?: number;
       strictClamp?: boolean;
       [key: string]: unknown;
     } = {},
   ) {
     super(options);
+    // Unconditional normalization (`score = 0` + `Math.max(0, options.x ?? 0)`):
+    this.unconditionalScore = Math.max(0, options.unconditionalScore ?? 0);
     // Reads `options.name` to derive `derivedNameSlug` WITHOUT assigning
     // `this.name`; framework hydration must still set `this.name`!
     if (typeof options.name === 'string' && options.name.length > 0) {
@@ -125,8 +130,8 @@ class CustomNormalizedCollection extends SmrtCollection<CustomNormalizedModel> {
 
 describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON helper', () => {
   it('preserves defined constructor options synchronously across ES2022 field initializers without manual copying', () => {
-    const inputTags = ['alpha', 'beta'];
-    const inputConfig = { nested: 1 };
+    const inputTags = ['alpha', { id: 99 }];
+    const inputConfig = { nested: { value: 2 } };
     const customDate = new Date('2025-06-15T12:00:00.000Z');
 
     const instance = new HydrationBaseModel({
@@ -150,11 +155,14 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(instance.publishedAt).toBe(customDate);
     expect(instance.label).toBe('HELLO');
 
-    // Arrays and plain objects must be shallow-cloned (no shared reference aliasing)
-    expect(instance.tags).toEqual(['alpha', 'beta']);
+    // Arrays and nested plain objects must override nested defaults and deep-clone
+    expect(instance.tags).toEqual(['alpha', { id: 99 }]);
     expect(instance.tags).not.toBe(inputTags);
-    expect(instance.config).toEqual({ nested: 1 });
+    expect(instance.config).toEqual({ nested: { value: 2 } });
     expect(instance.config).not.toBe(inputConfig);
+    expect((instance.config as { nested: object }).nested).not.toBe(
+      inputConfig.nested,
+    );
 
     // Instance identity and registry lookup stay intact
     expect(instance).toBeInstanceOf(HydrationBaseModel);
@@ -206,12 +214,16 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
           ?.qualifiedName ?? 'HydrationStiChildModel',
       title: 'Persisted Child',
       count: 3,
+      config: { nested: { value: 2 } },
+      tags: [{ id: 7 }],
       childNote: 'Stored in meta',
       extraFlag: true,
     })) as HydrationStiChildModel;
 
     expect(created.title).toBe('Persisted Child');
     expect(created.count).toBe(3);
+    expect(created.config).toEqual({ nested: { value: 2 } });
+    expect(created.tags).toEqual([{ id: 7 }]);
     expect(created.childNote).toBe('Stored in meta');
     expect(created.extraFlag).toBe(true);
 
@@ -221,6 +233,8 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(loaded).toBeInstanceOf(HydrationStiChildModel);
     expect(loaded.title).toBe('Persisted Child');
     expect(loaded.count).toBe(3);
+    expect(loaded.config).toEqual({ nested: { value: 2 } });
+    expect(loaded.tags).toEqual([{ id: 7 }]);
     expect(loaded.childNote).toBe('Stored in meta');
     expect(loaded.extraFlag).toBe(true);
   });
@@ -250,6 +264,7 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
       placeId: '',
       strictClamp: true,
       clampedScore: -15,
+      unconditionalScore: -5,
       references: 'corrupt-injection',
     });
     expect(direct.name).toBe('Direct Name');
@@ -258,6 +273,7 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(direct.getMetadata()).toEqual({ score: 12, nested: true });
     expect(direct.placeId).toBeNull();
     expect(direct.clampedScore).toBe(0);
+    expect(direct.unconditionalScore).toBe(0);
     expect(direct.getReferencesSnapshot()).toEqual(['internal-sentinel']);
 
     const unclamped = new CustomNormalizedModel({
@@ -281,6 +297,7 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
       placeId: '',
       strictClamp: true,
       clampedScore: -5,
+      unconditionalScore: -8,
       references: 'corrupt-via-collection',
     } as Record<string, unknown>);
     expect(saved.name).toBe('Via Collection');
@@ -289,6 +306,7 @@ describe('Issue #6626 — @smrt() constructor option hydration & guarded JSON he
     expect(saved.getMetadata()).toEqual({ stage: 'finals' });
     expect(saved.placeId).toBeNull();
     expect(saved.clampedScore).toBe(0);
+    expect(saved.unconditionalScore).toBe(0);
     expect(saved.getReferencesSnapshot()).toEqual(['internal-sentinel']);
 
     const reloaded = await collection.get(String(saved.id));
