@@ -173,6 +173,10 @@ to run a build.
 
 ## Live-schema parity (#2368)
 
+Run doctor’s live parity and next-migration preview immediately after manifest
+discovery. Runtime hydration rebuilds the registry and may load transitive
+models outside the migration set (#6650).
+
 PostgreSQL role contracts also surface through read-only `doctor --db` and
 `db:validate`. Explicit repair uses `db:permissions` with a reviewed fingerprint;
 ordinary migrations never change ACLs. See the
