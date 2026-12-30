@@ -37,8 +37,10 @@ Use the callback's executor throughout a transaction. Root calls wait until the
 active transaction finishes. Statements that fail abort the unit even when the
 callback catches the statement error. Manual transactions require `commit()` or
 `rollback()` before accessing the root or closing it. Transaction handles expire
-after the unit finishes. Nested transactions, external database attachments,
-and caller-issued transaction SQL are outside this adapter's surface.
+after the unit finishes. A nested request rejects with the SDK's
+`NestedTransactionError` before it runs the callback or changes the active
+transaction. The bridge owns transaction control and confines operations to its
+private database files.
 `RETURNING` requires SQLite 3.35 or later and its full result must fit one
 Android cursor window.
 

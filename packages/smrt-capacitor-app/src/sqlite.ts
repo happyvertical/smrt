@@ -1,6 +1,7 @@
 import {
   type DatabaseInterface,
   markTransactionHandle,
+  NestedTransactionError,
   type TransactionHandle,
   type TransactionScopeKind,
 } from '@happyvertical/sql/query';
@@ -233,7 +234,21 @@ export async function openCapacitorSqlite(
       query,
       (operation) => operation(db),
     );
-    const tx = markTransactionHandle({ ...db, type: 'sqlite' }, kind);
+    async function refuseNestedTransaction(): Promise<never> {
+      if (!active) throw new Error('Local SQLite transaction is closed.');
+      throw new NestedTransactionError(
+        'Nested transactions are unavailable on the Capacitor SQLite adapter.',
+      );
+    }
+    const tx = markTransactionHandle(
+      {
+        ...db,
+        type: 'sqlite',
+        transaction: refuseNestedTransaction,
+        beginTransaction: refuseNestedTransaction,
+      },
+      kind,
+    );
     return {
       tx,
       isActive: () => active,

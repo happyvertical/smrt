@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   isTransactionHandle,
+  NestedTransactionError,
   type TransactionHandle,
 } from '@happyvertical/sql/query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -158,6 +159,30 @@ describe('Capacitor SQLite bridge', () => {
       );
     } finally {
       if (tx?.isActive()) await tx.rollback();
+      await db.close();
+    }
+  });
+
+  it('rejects nesting through the SDK contract without disturbing the transaction', async () => {
+    const db = await openCapacitorSqlite({ plugin, profileId: 'nesting' });
+    const begin = vi.spyOn(plugin, 'begin');
+    const entered = vi.fn();
+    try {
+      await db.query('CREATE TABLE items (id TEXT PRIMARY KEY)');
+      await db.transaction(async (tx) => {
+        await tx.query("INSERT INTO items VALUES ('before')");
+        await expect(tx.transaction?.(entered)).rejects.toBeInstanceOf(
+          NestedTransactionError,
+        );
+        await expect(tx.beginTransaction?.()).rejects.toBeInstanceOf(
+          NestedTransactionError,
+        );
+        await tx.query("INSERT INTO items VALUES ('after')");
+      });
+      expect(entered).not.toHaveBeenCalled();
+      expect(begin).toHaveBeenCalledOnce();
+      expect(await db.count('items')).toBe(2);
+    } finally {
       await db.close();
     }
   });
