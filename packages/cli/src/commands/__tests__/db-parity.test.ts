@@ -41,6 +41,7 @@ import {
   summarizeParityReport,
 } from '../db-parity.js';
 import { dbStatusCommand } from '../db-status.js';
+import * as runtime from '../runtime-check-command.js';
 import { utilityCommands } from '../utilities.js';
 
 const WIDGET_SCHEMA = {
@@ -598,6 +599,38 @@ describe('live parity against a real SQLite database', () => {
       expect(output).toContain('live schema: _smrt_contexts (missing_table)');
 
       exitSpy.mockRestore();
+    });
+
+    it('keeps runtime-only tables out of parity and the migration preview (#6650)', async () => {
+      await createSystemTables();
+      await enterProject();
+      // A transitive dependency registers additional models during hydration.
+      const hydrate = vi
+        .spyOn(runtime, 'runRuntimeCheckSafely')
+        .mockImplementationOnce(async (projectRoot) => {
+          getSchemasSpy.mockReturnValue({
+            ...WIDGET_SCHEMA,
+            optional_widgets: {
+              ...WIDGET_SCHEMA.widgets,
+              tableName: 'optional_widgets',
+            },
+          } as never);
+          return { projectRoot, discoveredManifestCount: 1, findings: [] };
+        });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      vi.spyOn(process, 'exit').mockImplementation((code) => {
+        throw new Error(`exit:${code}`);
+      });
+
+      await expect(
+        requireCommandHandler(utilityCommands.doctor)([], { db: true }),
+      ).rejects.toThrow('exit:1');
+
+      expect(hydrate).toHaveBeenCalledOnce();
+      const output = log.mock.calls.flat().join('\n');
+      expect(output).toContain('live schema: widgets (missing_table)');
+      expect(output).toMatch(/Tables to create:\s+widgets\b/);
+      expect(output).not.toContain('optional_widgets');
     });
 
     it('does not open a database when --db is absent', async () => {

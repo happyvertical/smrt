@@ -3688,6 +3688,63 @@ export default testManifest;
         );
       }
 
+      // Use the same discovery set as db:migrate and db:status. Runtime
+      // hydration clears the registry and loads transitive models that the
+      // application may not migrate (#6650).
+      if (options.db) {
+        console.log('🗄️  Live Database Parity\n');
+
+        const { report, error, database } = await runLiveSchemaParity({
+          discover: false,
+        });
+
+        if (!report) {
+          // Fail closed: an unreachable or undescribable database is an issue,
+          // never a silent pass.
+          check(
+            'Live schema parity',
+            false,
+            error ?? 'Could not verify the live schema',
+          );
+        } else {
+          if (database) {
+            console.log(`   Database: ${database.url}`);
+          }
+          for (const line of formatParityReport(report, {
+            verbose: options.verbose,
+          })) {
+            console.log(line);
+          }
+
+          const parityErrors = selectFindings(report, 'error');
+          const parityWarnings = selectFindings(report, 'warning');
+
+          for (const finding of parityErrors) {
+            issues.push(
+              `live schema: ${finding.table}${finding.target ? `.${finding.target}` : ''} (${finding.kind})`,
+            );
+          }
+          for (const finding of parityWarnings) {
+            warnings.push(
+              `live schema: ${finding.table}${finding.target ? `.${finding.target}` : ''} (${finding.kind})`,
+            );
+          }
+          if (parityErrors.length === 0 && parityWarnings.length === 0) {
+            passed.push('Live schema parity');
+          }
+        }
+
+        const { runDoctorMigratePreviewSection } = await import(
+          './doctor-migrate-preview.js'
+        );
+        await runDoctorMigratePreviewSection(
+          { issues, warnings, passed },
+          check,
+          { verbose: options.verbose },
+        );
+        console.log();
+      }
+
       const runtimeCheck = await runRuntimeCheckSafely(cwd);
 
       // Portable plugin metadata is opt-in. An ordinary SMRT application has
@@ -3980,63 +4037,7 @@ export default testManifest;
         );
       }
 
-      // ========== Live Database Parity (opt-in) ==========
-      // Off by default because it opens a connection and issues catalog
-      // queries; `--db` is what turns doctor's database section from "a URL is
-      // configured" into "the live schema matches what the model layer
-      // assumes".
       if (options.db) {
-        console.log('🗄️  Live Database Parity\n');
-
-        const { report, error, database } = await runLiveSchemaParity({
-          discover: false,
-        });
-
-        if (!report) {
-          // Fail closed: an unreachable or undescribable database is an issue,
-          // never a silent pass.
-          check(
-            'Live schema parity',
-            false,
-            error ?? 'Could not verify the live schema',
-          );
-        } else {
-          if (database) {
-            console.log(`   Database: ${database.url}`);
-          }
-          for (const line of formatParityReport(report, {
-            verbose: options.verbose,
-          })) {
-            console.log(line);
-          }
-
-          const parityErrors = selectFindings(report, 'error');
-          const parityWarnings = selectFindings(report, 'warning');
-
-          for (const finding of parityErrors) {
-            issues.push(
-              `live schema: ${finding.table}${finding.target ? `.${finding.target}` : ''} (${finding.kind})`,
-            );
-          }
-          for (const finding of parityWarnings) {
-            warnings.push(
-              `live schema: ${finding.table}${finding.target ? `.${finding.target}` : ''} (${finding.kind})`,
-            );
-          }
-          if (parityErrors.length === 0 && parityWarnings.length === 0) {
-            passed.push('Live schema parity');
-          }
-        }
-
-        const { runDoctorMigratePreviewSection } = await import(
-          './doctor-migrate-preview.js'
-        );
-        await runDoctorMigratePreviewSection(
-          { issues, warnings, passed },
-          check,
-          { verbose: options.verbose },
-        );
-
         const permissions = await runPostgresPermissions({}, true);
         for (const line of formatPermissionsOutcome(permissions))
           console.log(line);
