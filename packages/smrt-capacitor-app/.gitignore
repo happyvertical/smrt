@@ -1,0 +1,3 @@
+test/out/
+coverage/
+src/types/virtual-modules.d.ts

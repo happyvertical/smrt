@@ -1,0 +1,78 @@
+{
+  "name": "@happyvertical/smrt-capacitor-app",
+  "version": "0.81.0",
+  "description": "Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling",
+  "author": "HappyVertical",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "smrt-capacitor-app": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "import": "./dist/config.js"
+    },
+    "./bundle": {
+      "types": "./dist/bundle.d.ts",
+      "import": "./dist/bundle.js"
+    },
+    "./validate": {
+      "types": "./dist/validate.d.ts",
+      "import": "./dist/validate.js"
+    }
+  },
+  "scripts": {
+    "build": "vite build --mode library",
+    "build:watch": "vite build --mode library --watch",
+    "clean": "rm -rf dist",
+    "dev": "pnpm run build:watch",
+    "prepack": "node ../../scripts/prepack-package.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@capacitor/core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "24.13.6",
+    "@vitest/coverage-v8": "4.1.12",
+    "typescript": "6.0.3",
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
+  },
+  "keywords": [
+    "smrt",
+    "capacitor",
+    "android",
+    "bundled",
+    "offline"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyvertical/smrt.git",
+    "directory": "packages/smrt-capacitor-app"
+  }
+}
