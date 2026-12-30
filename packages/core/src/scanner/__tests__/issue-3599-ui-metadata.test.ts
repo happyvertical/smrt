@@ -13,6 +13,7 @@ import {
   DEFAULT_DISPLAY_LABEL_FIELDS,
   FIELD_UI_WIDGETS,
   findSelectorFor,
+  isMoneyFieldUI,
   resolveDisplayLabelField,
 } from '../../ui-metadata.js';
 import { ManifestGenerator } from '../manifest-generator.js';
@@ -83,7 +84,7 @@ describe('@field ui.widget (#3599)', () => {
   });
 
   it.each(
-    FIELD_UI_WIDGETS,
+    FIELD_UI_WIDGETS.filter((widget) => widget !== 'currency'),
   )('accepts %s on a text field and rejects it on an integer field', (widget) => {
     expect(() =>
       generate({ f: text({ _meta: { ui: { widget } } }) }),
@@ -99,20 +100,33 @@ describe('@field ui.widget (#3599)', () => {
     );
   });
 
-  it('rejects the currency-code widget on an amount (integer or decimal) field', () => {
-    for (const type of ['integer', 'decimal'] as const) {
-      expect(() =>
-        generate({
-          total: {
-            type,
-            required: false,
-            _meta: { ui: { widget: 'currency' } },
-          },
-        }),
-      ).toThrow(
-        new RegExp(`needs a field of type text, but this field is ${type}`),
-      );
-    }
+  it('accepts currency widget on text (ISO 4217 code) and integer (minor-unit money), and rejects decimal (#6627)', () => {
+    const manifest = generate({
+      currency: text({ _meta: { ui: { widget: 'currency' } } }),
+      creditLimit: {
+        type: 'integer',
+        required: false,
+        _meta: { ui: { widget: 'currency' } },
+      },
+    });
+    const fields = manifest.objects[`${PKG}:Order`].fields;
+    expect(fields.currency._meta?.ui).toEqual({ widget: 'currency' });
+    expect(fields.creditLimit._meta?.ui).toEqual({ widget: 'currency' });
+    expect(isMoneyFieldUI('integer', fields.creditLimit._meta?.ui)).toBe(true);
+    expect(isMoneyFieldUI('text', fields.currency._meta?.ui)).toBe(false);
+    expect(isMoneyFieldUI('integer', { format: 'money' })).toBe(true);
+
+    expect(() =>
+      generate({
+        total: {
+          type: 'decimal',
+          required: false,
+          _meta: { ui: { widget: 'currency' } },
+        },
+      }),
+    ).toThrow(
+      /needs a field of type text or integer, but this field is decimal/,
+    );
   });
 
   it('rejects an unknown widget and names the valid ones', () => {

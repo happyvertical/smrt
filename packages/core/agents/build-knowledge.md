@@ -149,12 +149,14 @@ Boolean(import.meta.env)`, and its export/collection consistency throws are
 gated the same way. Vite SSR therefore registers those constructors exactly as
 before, while `smrt db:migrate` and CLIs load the register, warn once on
 stderr, and rely on `.smrt/manifest.json` for those objects. Generation warns
-too. Not covered: the compiled worker artifact (`.smrt/runtime/register.js`) is
-a Vite build, so `import.meta.env` is constant there and the externalized
-TypeScript import still fails when a plain-Node worker starts. Publish a
-compiled JS export to register such objects outside Vite.
-Regression: the `#3092` tests in `index.test.ts` (plain-Node and real Vite
-`ssrLoadModule` loads of one generated register, and the transitive gating).
+too. For deployed background workers (#6628), `buildWorkerRegistration()`
+bundles and Oxc-transpiles direct TypeScript-source providers into
+`.smrt/runtime/register.js` (keeping compiled JS packages such as
+`@happyvertical/smrt-core` external so they share one `ObjectRegistry`), and
+fails build-time generation with an actionable error if an un-hoisted
+transitive-only TypeScript-source provider sits behind `importSmrtDependency()`.
+Regression: the `#3092` tests in `index.test.ts` and the `#6628` plain-Node
+worker tests in `worker-registration.test.ts`.
 
 Selective SSR compilation compares a JavaScript barrel's `svelte` export target
 against the package instance visible from its actual importer. pnpm may install

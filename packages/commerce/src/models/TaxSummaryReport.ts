@@ -131,6 +131,7 @@ export class TaxSummaryReport extends SmrtReport {
   recoverableMinor: number | null = null;
 
   @field({
+    type: 'integer',
     nullable: true,
     description: 'Posted ledger movement in raw commerce minor units.',
     descriptionKey:
@@ -149,6 +150,7 @@ export class TaxSummaryReport extends SmrtReport {
   netTaxMinor: number | null = null;
 
   @field({
+    type: 'integer',
     nullable: true,
     description: 'Ledger movement minus collected tax.',
     descriptionKey:

@@ -61,12 +61,14 @@ export class Place extends SmrtHierarchical {
   // Optional geo fields (all nullable for abstract places)
   @field({
     type: 'decimal',
+    nullable: true,
     description:
       'How far north or south the place is on a map. Leave empty for a place that is not on a map.',
   })
   latitude: number | null = null;
   @field({
     type: 'decimal',
+    nullable: true,
     description:
       'How far east or west the place is on a map. Leave empty for a place that is not on a map.',
   })

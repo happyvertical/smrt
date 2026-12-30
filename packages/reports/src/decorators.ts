@@ -1,6 +1,7 @@
 import {
   ObjectRegistry,
   registerCompatibleFieldDecorator,
+  unwrapSmrtConstructor,
 } from '@happyvertical/smrt-core';
 import type {
   ReportAggregateFieldMetadata,
@@ -17,6 +18,10 @@ const reportOptionsByConstructor = new WeakMap<Function, ReportOptions>();
 export function report(options: ReportOptions) {
   return <T extends abstract new (...args: any[]) => any>(ctor: T): T => {
     reportOptionsByConstructor.set(ctor, options);
+    const unwrapped = unwrapSmrtConstructor(ctor);
+    if (unwrapped !== ctor) {
+      reportOptionsByConstructor.set(unwrapped, options);
+    }
     return ctor;
   };
 }
@@ -24,7 +29,10 @@ export function report(options: ReportOptions) {
 export function getRuntimeReportOptions(
   ctor: Function,
 ): ReportOptions | undefined {
-  return reportOptionsByConstructor.get(ctor);
+  return (
+    reportOptionsByConstructor.get(ctor) ??
+    reportOptionsByConstructor.get(unwrapSmrtConstructor(ctor))
+  );
 }
 
 function registerReportField(metadata: ReportFieldMetadata) {
