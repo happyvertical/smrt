@@ -64,10 +64,14 @@ test('quick start receives semantic TypeScript validation against core exports',
     /<!-- quickstart:start -->\s*```typescript\n([\s\S]*?)\n```\s*<!-- quickstart:end -->/,
   )[1];
   assert.deepEqual(validateQuickstart(quickstart, repoRoot), []);
+  assert.match(quickstart, /priceMinor:\s*number\s*=\s*0;/);
+  assert.match(quickstart, /taxRate:\s*number\s*=\s*0\.0;/);
+  assert.doesNotMatch(quickstart, /^\s*await\s+product\.save\(\);/m);
   assert.match(
-    validateQuickstart(quickstart.replace('price: 299.99', "price: 'not a number'"), repoRoot).join(
-      '\n',
-    ),
+    validateQuickstart(
+      quickstart.replace('priceMinor: 29999', "priceMinor: 'not a number'"),
+      repoRoot,
+    ).join('\n'),
     /not assignable to type 'number'/,
   );
   assert.match(
