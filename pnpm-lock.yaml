@@ -57,8 +57,9 @@ overrides:
   undici@>=7.18.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.2: 8.12.2
   nodemailer@<10.1.4: 10.1.7
-  tar@>=7.0.0 <7.5.21: 8.1.5
-  tar@>=7.5.22 <8.0.0: 8.1.5
+  tar@>=7.0.0 <7.5.21: 8.2.3
+  tar@>=7.5.22 <8.0.0: 8.2.3
+  tar@>=8.0.0 <8.1.9: 8.2.3
   protobufjs@<7.6.6: 7.6.6
   picomatch@>=2.0.0 <2.3.2: 2.3.2
   picomatch@>=4.0.0 <4.0.5: 4.0.5
@@ -1310,8 +1311,8 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
       tar:
-        specifier: ^8.0.4
-        version: 8.1.5
+        specifier: ^8.2.3
+        version: 8.2.3
       tinyglobby:
         specifier: 0.2.17
         version: 0.2.17
@@ -11820,8 +11821,8 @@ packages:
     resolution: {integrity: sha512-uxc/zpqFg6x7C8vOE7lh6Lbda8eEL9zmVm/PLeTPBRhh1xCgdWaQ+J1CUieGpIfm2HdtsUpRv+HshiasBMcc6A==}
     engines: {node: '>=6'}
 
-  tar@8.1.5:
-    resolution: {integrity: sha512-59kJNNa8gqGzB/R+qFijxZx6HY0ItDoEutkEG9BY00b4vbJ9F3QdP4jLg9LkP6sG0fPSBL9wVSCrEhFRHEbjaA==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   tesseract.js-core@7.0.0:
@@ -19351,7 +19352,7 @@ snapshots:
 
   tapable@2.3.3: {}
 
-  tar@8.1.5: {}
+  tar@8.2.3: {}
 
   tesseract.js-core@7.0.0: {}
 
