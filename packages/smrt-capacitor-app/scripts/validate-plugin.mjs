@@ -38,7 +38,41 @@ const SPEC = [
   { path: `${JAVA}/SecureStorageEnvelope.java`, mustContain: ['AES/GCM/NoPadding', 'GCMParameterSpec'] },
   { path: 'test/SecureStoragePolicyTest.java' },
   { path: 'test/SecureStorageEnvelopeTest.java' },
-  { path: 'android/src/main/AndroidManifest.xml' },
+  {
+    path: `${JAVA}/SmrtDevicePlugin.java`,
+    mustContain: [
+      '@CapacitorPlugin(',
+      'name = "SmrtDevice"',
+      'MediaStore.ACTION_IMAGE_CAPTURE',
+      'MediaStore.ACTION_VIDEO_CAPTURE',
+      'ACTION_OPEN_DOCUMENT',
+      'ACTION_OPEN_DOCUMENT_TREE',
+      'DevicePolicy.classifyLocationPermission',
+      'DevicePolicy.isWithinDirectory',
+    ],
+  },
+  {
+    path: `${JAVA}/DevicePolicy.java`,
+    mustContain: [
+      'sanitizeFileName',
+      'sanitizeRelativePath',
+      'isWithinDirectory',
+      'classifyLocationPermission',
+      'matchesMimeAccept',
+      'isDataUri',
+    ],
+  },
+  { path: `${JAVA}/SmrtDeviceFileProvider.java`, mustContain: ['extends FileProvider'] },
+  { path: 'android/src/main/res/xml/smrt_device_paths.xml', mustContain: ['smrt-media/'] },
+  { path: 'test/DevicePolicyTest.java' },
+  {
+    path: 'android/src/main/AndroidManifest.xml',
+    mustContain: [
+      'SmrtDeviceFileProvider',
+      '${applicationId}.smrt.device.fileprovider',
+      'smrt_device_paths',
+    ],
+  },
   {
     path: 'package.json',
     mustContain: ['"@happyvertical/smrt-capacitor-app"', '"android/src/main/"', '"src": "android"'],
@@ -87,12 +121,14 @@ if (process.argv.includes('--test')) {
         out,
         join(PKG, JAVA, 'SecureStoragePolicy.java'),
         join(PKG, JAVA, 'SecureStorageEnvelope.java'),
+        join(PKG, JAVA, 'DevicePolicy.java'),
         join(PKG, 'test/SecureStoragePolicyTest.java'),
         join(PKG, 'test/SecureStorageEnvelopeTest.java'),
+        join(PKG, 'test/DevicePolicyTest.java'),
       ],
       { stdio: 'inherit' },
     );
-    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest']) {
+    for (const test of ['SecureStoragePolicyTest', 'SecureStorageEnvelopeTest', 'DevicePolicyTest']) {
       execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.app.${test}`], {
         stdio: 'inherit',
       });

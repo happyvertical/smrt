@@ -5294,6 +5294,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-capacitor-app#./device",
+    "issue": 6569,
+    "nearest": [
+      "@happyvertical/smrt-capacitor-session"
+    ],
+    "reason": "Unified web-safe device features interface (photo-to-file, video-by-path, location permissions, file picker, SAF folder/USB import, share) with browser fallback and Android native plugin."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-capacitor-app#./storage",
     "issue": 6569,
     "nearest": [

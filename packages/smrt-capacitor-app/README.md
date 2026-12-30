@@ -48,3 +48,12 @@ app restart and clear immediately on sign-out). In a browser it falls back to
 Web Storage (and memory if storage throws). Set `android:allowBackup="false"` on
 the host `<application>` so Keystore-wrapped preferences are not copied across
 devices where the key does not exist.
+
+## Unified device bridge (`./device`)
+
+Use `createDeviceBridge()` in the web app. It exposes camera photo-to-file,
+video capture by file path (never bridging raw bytes), location with explicit
+`granted` / `approximate` / `denied` permission states, file picking, SAF
+folder/card-reader/USB import (`ACTION_OPEN_DOCUMENT_TREE`), durable readback
+for offline replay queues, and share. Hosts not using camera, microphone, or
+location may strip unused manifest permissions with `tools:node="remove"`.

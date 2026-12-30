@@ -48,9 +48,11 @@ public final class SecureStorageEnvelopeTest {
             }
         }, "wrong key rejected");
 
-        // Tampered ciphertext must fail GCM tag verification.
-        char last = envelopeA.charAt(envelopeA.length() - 2);
-        String tampered = envelopeA.substring(0, envelopeA.length() - 2) + (last == 'A' ? 'B' : 'A') + envelopeA.charAt(envelopeA.length() - 1);
+        // Tampered ciphertext byte must fail GCM tag verification deterministically.
+        String[] parts = envelopeA.split(":", 3);
+        byte[] cipherBytes = java.util.Base64.getDecoder().decode(parts[2]);
+        cipherBytes[0] ^= 0x01;
+        String tampered = parts[0] + ":" + parts[1] + ":" + java.util.Base64.getEncoder().encodeToString(cipherBytes);
         expectFailure(() -> {
             try {
                 SecureStorageEnvelope.decrypt(key, tampered);
