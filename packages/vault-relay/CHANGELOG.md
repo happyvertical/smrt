@@ -1,5 +1,14 @@
 # @happyvertical/smrt-vault-relay
 
+## 0.81.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.6
+  - @happyvertical/smrt-features@0.81.6
+  - @happyvertical/smrt-subscriptions@0.81.6
+
 ## 0.81.5
 
 ### Patch Changes

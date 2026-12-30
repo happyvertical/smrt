@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.81.6
+
+### Patch Changes
+
+- ### Features
+  
+  - add versioned activities and shared lesson controls (#6661) (education)
+  - let a host have the model answer every argument (#6662) (ingestion)
+  
+  ### Bug Fixes
+  
+  - create the hosted Mac test Keychain inside the isolated launch home (#6684) (desktop)
+- @happyvertical/smrt-config@0.81.6
+  - @happyvertical/smrt-scanner@0.81.6
+  - @happyvertical/smrt-types@0.81.6
+
 ## 0.81.5
 
 ### Patch Changes
