@@ -74,6 +74,7 @@ public final class UploadEngineTest {
         volatile int apiStatus = 0;
         volatile int refusePutsOnce = 0;
         volatile boolean extraHeaders = false;
+        volatile boolean restartOnCreate = false;
         volatile Runnable afterPut;
 
         FakeServer() throws IOException {
@@ -168,6 +169,11 @@ public final class UploadEngineTest {
             }
             if ("POST".equals(method) && path.equals("/api/uploads")) {
                 createCalls.incrementAndGet();
+                if (restartOnCreate && ("failed".equals(status) || "aborted".equals(status))) {
+                    // A new attempt: the old parts are gone.
+                    status = "uploading";
+                    parts.clear();
+                }
                 if (createStatus != 200) {
                     send(exchange, createStatus, "{\"message\":\"another file holds this capture\"}");
                     return;
@@ -600,6 +606,18 @@ public final class UploadEngineTest {
             UploadEngine.RejectedException error = expect(UploadEngine.RejectedException.class, "failed status",
                 () -> engine(server, record, file, new Notes(), new AtomicBoolean()).run());
             check("The file does not match its checksum.".equals(error.getMessage()), "carries the server's message");
+        }
+
+        // Trying again after the server failed an upload: create starts a new attempt.
+        try (FakeServer server = new FakeServer()) {
+            server.status = "failed";
+            server.parts.put(1, "XXXX".getBytes());
+            expect(UploadEngine.RejectedException.class, "a server that keeps the failure",
+                () -> engine(server, record(server, file, true), file, new Notes(), new AtomicBoolean()).run());
+            server.restartOnCreate = true;
+            UploadEngine.Outcome outcome = engine(server, record(server, file, true), file, new Notes(), new AtomicBoolean()).run();
+            check(outcome == UploadEngine.Outcome.COMPLETE, "a new attempt completes");
+            check(Arrays.equals(server.parts.get(1), "0123".getBytes()), "every part is sent again in a new attempt");
         }
 
         // Signed out.

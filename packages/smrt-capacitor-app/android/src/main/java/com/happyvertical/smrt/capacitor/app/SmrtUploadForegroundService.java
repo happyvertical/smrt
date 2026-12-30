@@ -21,7 +21,8 @@ public class SmrtUploadForegroundService extends Service {
 
     private static final int MAX_RETRIES = 20;
     private final AtomicBoolean stopped = new AtomicBoolean();
-    private volatile boolean running;
+    private boolean running;
+    private boolean again;
     private volatile long lastShown;
 
     @Override
@@ -43,10 +44,14 @@ public class SmrtUploadForegroundService extends Service {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (running) {
-            return START_NOT_STICKY;
+        synchronized (this) {
+            if (running) {
+                // Make the running thread look at the queue again before it stops.
+                again = true;
+                return START_NOT_STICKY;
+            }
+            running = true;
         }
-        running = true;
         final NotificationManager notifications = getSystemService(NotificationManager.class);
         SmrtUploads.watchFromService(record -> {
             long now = System.currentTimeMillis();
@@ -59,22 +64,38 @@ public class SmrtUploadForegroundService extends Service {
         });
         final UploadRunner runner = SmrtUploads.runner(this);
         new Thread(() -> {
-            long wait = 10_000L;
-            for (int attempt = 0; attempt <= MAX_RETRIES && !stopped.get(); attempt++) {
-                if (runner.drain(stopped::get) != UploadRunner.Result.RETRY) {
-                    break;
+            try {
+                while (true) {
+                    long wait = 10_000L;
+                    for (int attempt = 0; attempt <= MAX_RETRIES && !stopped.get(); attempt++) {
+                        if (runner.drain(stopped::get) != UploadRunner.Result.RETRY) {
+                            break;
+                        }
+                        try {
+                            Thread.sleep(wait);
+                        } catch (InterruptedException e) {
+                            break;
+                        }
+                        wait = Math.min(300_000L, wait * 2);
+                    }
+                    synchronized (this) {
+                        if (again && !stopped.get()) {
+                            // A start arrived while the queue was being finished.
+                            again = false;
+                            continue;
+                        }
+                        running = false;
+                        break;
+                    }
                 }
-                try {
-                    Thread.sleep(wait);
-                } catch (InterruptedException e) {
-                    break;
+            } finally {
+                synchronized (this) {
+                    running = false;
                 }
-                wait = Math.min(300_000L, wait * 2);
+                SmrtUploads.watchFromService(null);
+                stopForeground(true);
+                stopSelf();
             }
-            SmrtUploads.watchFromService(null);
-            running = false;
-            stopForeground(true);
-            stopSelf();
         }, "smrt-upload-service").start();
         return START_NOT_STICKY;
     }

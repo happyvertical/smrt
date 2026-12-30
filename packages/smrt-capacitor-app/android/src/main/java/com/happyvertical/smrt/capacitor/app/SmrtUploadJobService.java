@@ -42,11 +42,16 @@ public class SmrtUploadJobService extends JobService {
         });
         final UploadRunner runner = SmrtUploads.runner(this);
         new Thread(() -> {
-            UploadRunner.Result result = runner.drain(stop::get);
-            // After onStopJob the system has already been answered.
-            if (!stop.get()) {
-                SmrtUploads.watchFromService(null);
-                jobFinished(params, result == UploadRunner.Result.RETRY);
+            // If the drain itself breaks, ask to be run again instead of leaving the job hanging.
+            UploadRunner.Result result = UploadRunner.Result.RETRY;
+            try {
+                result = runner.drain(stop::get);
+            } finally {
+                // After onStopJob the system has already been answered.
+                if (!stop.get()) {
+                    SmrtUploads.watchFromService(null);
+                    jobFinished(params, result == UploadRunner.Result.RETRY);
+                }
             }
         }, "smrt-upload-job").start();
         return true;

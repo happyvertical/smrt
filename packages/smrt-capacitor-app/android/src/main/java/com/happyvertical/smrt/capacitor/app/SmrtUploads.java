@@ -20,10 +20,12 @@ import java.util.Map;
  * Process-wide pieces of the upload queue (#6664): the one runner, how it is
  * started in the background, and the notification shown while it sends.
  *
- * Android 14 and later: a user-initiated data transfer job. In a test on an
- * Android 15 phone this kept sending with the app hidden, the screen off and
- * the phone in doze, and the system restarted it after a dropped connection
- * and a killed process. Older Android: a {@code dataSync} foreground service.
+ * Android 14 and later: a user-initiated data transfer job. An earlier
+ * prototype of that mechanism, tested on one Android 15 phone, kept sending
+ * with the app hidden, the screen off and the phone in doze, and the system
+ * restarted it after a dropped connection and a killed process. This class has
+ * not itself been run on a device. Older Android: a {@code dataSync}
+ * foreground service.
  */
 final class SmrtUploads {
 
@@ -78,13 +80,16 @@ final class SmrtUploads {
 
                 @Override
                 public void changed(Map<String, Object> record) {
-                    Watcher plugin = pluginWatcher;
-                    if (plugin != null) {
-                        plugin.changed(record);
-                    }
-                    Watcher service = serviceWatcher;
-                    if (service != null) {
-                        service.changed(record);
+                    // Showing progress must never be able to fail an upload.
+                    for (Watcher watcher : new Watcher[] { pluginWatcher, serviceWatcher }) {
+                        if (watcher == null) {
+                            continue;
+                        }
+                        try {
+                            watcher.changed(record);
+                        } catch (RuntimeException ignored) {
+                            // A WebView or a job that has gone away.
+                        }
                     }
                 }
             });

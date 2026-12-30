@@ -31,7 +31,8 @@ final class UploadTokens {
                 return null;
             }
             return SecureStorageEnvelope.decrypt(((KeyStore.SecretKeyEntry) entry).getSecretKey(), envelope);
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
+            // LinkageError: a class the envelope needs is missing on this Android version.
             return null;
         }
     }
