@@ -1780,6 +1780,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-content#./smrt-package.json",
+    "issue": 6625,
+    "nearest": [
+      "@happyvertical/smrt-content#./manifest.json"
+    ],
+    "reason": "ADR 0003 requires publishing declarative package mount metadata at ./smrt-package.json separate from the runtime manifest.json so smrt add and doctor read presets, pages, and suggested tools without loading runtime registration."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-content#./svelte",
     "grandfathered": true
   },

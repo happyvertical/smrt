@@ -8,6 +8,9 @@ CLI: lazy commands, manifest discovery, class introspection.
 smrt introspect              # Discover SMRT objects in project
 smrt doctor                  # Umbrella diagnostics; can verify a generation snapshot
 smrt doctor --db             # Add the live-schema parity section (see below)
+smrt doctor --packages [--json] # Package mounts, smrt-package.json, consumer.packages & .smrt/manifest.json parity: agents/package-management.md
+smrt add <pkg> [--plan|--apply] # Declarative package install & smrt.config.ts wiring (ADR 0003): agents/package-management.md
+smrt remove <pkg> [--plan|--apply] # Remove declarative wiring & prune .smrt/manifest.json (preserves DB data): agents/package-management.md
 smrt doctor --ai [--probe]   # Inference tier/alias bindings, offline unless --probe (src/commands/doctor-ai.ts; ../inference/AGENTS.md); unresolvable binding exits 1
 smrt db:status               # Pending schema changes + failed migration classification (+ tenant natural-key findings: a missing tenant-led unique exits 1, a surviving legacy global unique warns until `db:migrate --drop-legacy-natural-key`: src/commands/tenant-natural-keys.ts)
 smrt db:status --parity      # Same, plus live-schema parity (see below)
@@ -56,7 +59,7 @@ smrt generate-types          # Generate TypeScript declarations (alias: generate
 smrt generate-routes         # Generate SvelteKit API routes (aliases: routes, generate:routes)
 smrt config:export           # Export agent config for SSG
 smrt init                    # Init new project
-smrt cookbook validate|apply # Cookbook check / project create: agents/cookbook-apply.md
+smrt cookbook validate|apply|status|export # Cookbook check / scaffold / journal drift & export (aliases: app-def status|export): agents/cookbook-apply.md
 smrt kitchen [dir]           # Planner on localhost -> cookbook -> apply: agents/kitchen.md
 smrt kitchen apply <url|file> [dir] # same as cookbook apply (cookbook file or URL)
 smrt kitchen mcp             # stdio MCP server for the local Kitchen plugin: agents/kitchen.md

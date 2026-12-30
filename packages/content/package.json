@@ -9,6 +9,7 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "smrt-package.json",
     "CLAUDE.md",
     "AGENTS.md",
     "agents"
@@ -24,6 +25,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-package.json": "./smrt-package.json",
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",
       "svelte": "./dist/svelte/index.js",

@@ -254,6 +254,12 @@ export interface SmrtPluginOptions {
   /** Domain-scoped agent/developer knowledge artifact generation. */
   knowledge?: DomainKnowledgeConfig | false;
   /**
+   * Authoritative consumed SMRT package list from `smrt()` / `consumer.packages`.
+   * When provided, previously consumed external packages absent from this list
+   * are pruned from `.smrt/manifest.json` instead of carried forward (#6625).
+   */
+  consumedPackages?: readonly string[];
+  /**
    * Validate that every method in `cli.include` is exposed via the API
    * (so HTTP-based CLI consumers can actually reach them). Default: true.
    * Per-class opt-out via `cli: { skipApiCheck: true }` (whole class) or
@@ -808,8 +814,12 @@ function readManifestDependencies(
 function mergeExternalManifestEntries(
   manifest: SmartObjectManifest,
   manifestPath: string,
+  consumedPackages?: readonly string[],
 ): SmartObjectManifest {
   if (!existsSync(manifestPath)) {
+    return manifest;
+  }
+  if (consumedPackages !== undefined && consumedPackages.length === 0) {
     return manifest;
   }
 
@@ -841,9 +851,37 @@ function mergeExternalManifestEntries(
     localPackageNames.add(existing.packageName);
   }
 
+  const allowedExternalPackages =
+    consumedPackages !== undefined
+      ? new Set(
+          consumedPackages.map((spec) => {
+            if (spec.startsWith('@')) {
+              return spec.split('/').slice(0, 2).join('/');
+            }
+            return spec.split('/')[0] ?? spec;
+          }),
+        )
+      : null;
+
   const carried: SmartObjectManifest['objects'] = {};
   for (const [name, entry] of Object.entries(existing.objects)) {
     if (!isLocallyOwnedManifestEntry(entry, localPackageNames)) {
+      if (allowedExternalPackages) {
+        const record = (entry ?? {}) as {
+          packageName?: unknown;
+          providerPackageName?: unknown;
+        };
+        const provider =
+          typeof record.providerPackageName === 'string' &&
+          record.providerPackageName
+            ? record.providerPackageName
+            : typeof record.packageName === 'string'
+              ? record.packageName
+              : '';
+        if (provider && !allowedExternalPackages.has(provider)) {
+          continue;
+        }
+      }
       carried[name] = entry;
     }
   }
@@ -856,9 +894,12 @@ function mergeExternalManifestEntries(
   ).retained;
 
   const scannedDependencies = new Set(readManifestDependencies(manifest));
+  const existingDependencies = readManifestDependencies(existing).filter(
+    (dep) => !allowedExternalPackages || allowedExternalPackages.has(dep),
+  );
   const mergedDependencies = new Set([
     ...scannedDependencies,
-    ...readManifestDependencies(existing),
+    ...existingDependencies,
   ]);
   // Retirements declared by consumed packages stay with the file as their
   // objects do, but only for a package the app still depends on; the local
@@ -924,6 +965,7 @@ export function smrtPlugin(
       configFileName: 'smrt.ts',
     },
     knowledge,
+    consumedPackages,
     validateCliApiCoherence = true,
     hostToolNames,
   } = options;
@@ -1103,7 +1145,9 @@ export function smrtPlugin(
       mkdirSync(smrtDir, { recursive: true });
 
       const manifestPath = resolve(smrtDir, 'manifest.json');
-      const merged = { ...mergeExternalManifestEntries(m, manifestPath) };
+      const merged = {
+        ...mergeExternalManifestEntries(m, manifestPath, consumedPackages),
+      };
       merged.objects = canonicalManifestObjects(merged.objects);
       if (recipes.length) merged.recipes = recipes;
       else delete merged.recipes;

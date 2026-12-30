@@ -706,6 +706,128 @@ describe('smrt() Vite preset', () => {
     });
   });
 
+  describe('consumer.routes and stale manifest pruning (ADR 0003 / #6625)', () => {
+    it('reads consumer.routes from smrt.config.ts and prunes removed packages from .smrt/manifest.json', async () => {
+      const { resolveConfig } = await import('vite');
+      // Give @test/pkg Widget an enabled API route and add a sibling @test/keep package
+      const writeApiProvider = (
+        name: string,
+        className: string,
+        collection: string,
+      ) => {
+        const dir = join(root, 'node_modules', ...name.split('/'));
+        mkdirSync(join(dir, 'dist'), { recursive: true });
+        writeFileSync(
+          join(dir, 'package.json'),
+          JSON.stringify({
+            name,
+            version: '1.0.0',
+            exports: { '.': './dist/index.js' },
+          }),
+        );
+        writeFileSync(join(dir, 'dist', 'index.js'), 'export {};\n');
+        writeFileSync(
+          join(dir, 'dist', 'manifest.json'),
+          JSON.stringify({
+            moduleType: 'smrt',
+            packageName: name,
+            objects: {
+              [`${name}:${className}`]: {
+                className,
+                qualifiedName: `${name}:${className}`,
+                packageName: name,
+                collection,
+                fields: {},
+                methods: {},
+                decoratorConfig: { api: { include: ['list'] } },
+              },
+            },
+          }),
+        );
+      };
+      writeApiProvider('@test/pkg', 'Widget', 'widgets');
+      writeApiProvider('@test/keep', 'Keeper', 'keepers');
+
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: ['@test/pkg', '@test/keep'],\n    routes: ['@test/pkg:Widget'],\n  },\n};\n`,
+      );
+      const addedPlugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await resolveConfig(
+        { configFile: false, root, logLevel: 'silent', plugins: addedPlugins },
+        'build',
+      );
+      for (const p of addedPlugins) await callHook(p, 'buildStart', {});
+
+      expect(existsSync(join(root, 'src/routes/api/widgets/+server.ts'))).toBe(
+        true,
+      );
+      const manifestWithPkg = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestWithPkg.objects).some((k) => k.includes('Widget')),
+      ).toBe(true);
+      expect(
+        Object.keys(manifestWithPkg.objects).some((k) => k.includes('Keeper')),
+      ).toBe(true);
+
+      // Remove `@test/pkg` from `consumer.packages` while keeping it installed in `node_modules`
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: ['@test/keep'],\n  },\n};\n`,
+      );
+      const narrowedPlugins = (await smrt({
+        projectRoot: root,
+      })) as AnyPlugin[];
+      await resolveConfig(
+        {
+          configFile: false,
+          root,
+          logLevel: 'silent',
+          plugins: narrowedPlugins,
+        },
+        'build',
+      );
+      for (const p of narrowedPlugins) await callHook(p, 'buildStart', {});
+
+      const manifestAfterNarrow = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestAfterNarrow.objects).some((k) =>
+          k.includes('Widget'),
+        ),
+      ).toBe(false);
+      expect(
+        Object.keys(manifestAfterNarrow.objects).some((k) =>
+          k.includes('Keeper'),
+        ),
+      ).toBe(true);
+      expect(existsSync(join(root, 'src/routes/api/widgets/+server.ts'))).toBe(
+        false,
+      );
+
+      // Finally remove all external packages (`packages: []` + uninstalled `node_modules`)
+      rmSync(join(root, 'node_modules'), { recursive: true, force: true });
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        `export default {\n  consumer: {\n    packages: [],\n  },\n};\n`,
+      );
+      const emptyPlugins = (await smrt({ projectRoot: root })) as AnyPlugin[];
+      await runBuild(emptyPlugins, root);
+      const manifestAfterEmpty = JSON.parse(
+        readFileSync(join(root, '.smrt/manifest.json'), 'utf8'),
+      );
+      expect(
+        Object.keys(manifestAfterEmpty.objects).some((k) =>
+          k.includes('Keeper'),
+        ),
+      ).toBe(false);
+      expect(existsSync(join(root, '.smrt/register.js'))).toBe(false);
+    });
+  });
+
   describe('existing call sites', () => {
     it('keeps smrtConsumer and smrtPlugin working on their own subpaths', async () => {
       const consumer = await import('../consumer-plugin.js');

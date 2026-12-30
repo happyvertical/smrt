@@ -7,7 +7,7 @@
  * options. `smrtConsumer` and `smrtPlugin` stay public and unchanged.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLogger } from '@happyvertical/logger';
 import { smrtConsumer } from '../consumer-plugin/index.js';
@@ -116,36 +116,52 @@ function validatePackages(value: unknown, source: string): string[] {
   return [...new Set(value.map((p: string) => p.trim()))];
 }
 
-/** Resolve the declared consumer package list: option first, then smrt.config. */
-async function resolvePackages(
+/** Resolve the declared consumer package and route lists: option first, then smrt.config. */
+async function resolveConsumerSettings(
   options: SmrtPresetOptions,
   searchFrom: string,
-): Promise<string[]> {
+): Promise<{ packages: string[]; routes?: string[] }> {
+  let configPackages: unknown;
+  let configRoutes: unknown;
+  if (options.packages === undefined || options.expose === undefined) {
+    try {
+      const { loadConfig } = await import('@happyvertical/smrt-config');
+      const config = await loadConfig({ cache: false, searchFrom });
+      configPackages = config.consumer?.packages;
+      configRoutes = config.consumer?.routes;
+    } catch (error) {
+      if (options.packages === undefined) {
+        throw new Error(
+          `[smrt] Could not read smrt.config to resolve consumer packages: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
+    }
+  }
+
+  let packages: string[];
   if (options.packages !== undefined) {
-    return validatePackages(options.packages, 'smrt({ packages })');
-  }
-
-  let declared: unknown;
-  try {
-    const { loadConfig } = await import('@happyvertical/smrt-config');
-    const config = await loadConfig({ cache: false, searchFrom });
-    declared = config.consumer?.packages;
-  } catch (error) {
-    throw new Error(
-      `[smrt] Could not read smrt.config to resolve consumer packages: ${
-        error instanceof Error ? error.message : String(error)
-      }`,
-    );
-  }
-
-  if (declared === undefined) {
+    packages = validatePackages(options.packages, 'smrt({ packages })');
+  } else if (configPackages === undefined) {
     throw new Error(
       '[smrt] No consumer package list declared. Set `consumer: { packages: [...] }` in smrt.config.ts ' +
         '(use [] when the app consumes no SMRT packages) or pass `smrt({ packages })`. ' +
         'The list is explicit so runtime registration is deterministic; it is never inferred from package.json.',
     );
+  } else {
+    packages = validatePackages(
+      configPackages,
+      'smrt.config `consumer.packages`',
+    );
   }
-  return validatePackages(declared, 'smrt.config `consumer.packages`');
+
+  const routes =
+    configRoutes !== undefined
+      ? validatePackages(configRoutes, 'smrt.config `consumer.routes`')
+      : undefined;
+
+  return { packages, ...(routes !== undefined ? { routes } : {}) };
 }
 
 function decoratorPlugin(): SmrtVitePlugin {
@@ -250,7 +266,7 @@ export async function smrt(
     ? { projectRoot: options.projectRoot }
     : {};
 
-  const packages = await resolvePackages(
+  const { packages, routes: configRoutes } = await resolveConsumerSettings(
     options,
     options.projectRoot ?? process.cwd(),
   );
@@ -259,32 +275,41 @@ export async function smrt(
   if (options.decorators !== false) plugins.push(decoratorPlugin());
   plugins.push(sharedRuntimePlugin());
   // smrtConsumer must precede smrtPlugin, as in the template's hand-written form.
-  // With no declared packages there is nothing to consume, and an empty list
-  // would otherwise trigger dependency discovery.
   const projectRoot = options.projectRoot ?? process.cwd();
-  const explicit = options.expose !== undefined;
+  const explicitOption = options.expose !== undefined;
+  const explicitConfigRoutes =
+    !explicitOption &&
+    options.cookbookExposure !== true &&
+    configRoutes !== undefined;
+  const explicit = explicitOption || explicitConfigRoutes;
   const hasCookbookFile = existsSync(join(projectRoot, COOKBOOK_FILE));
   const fromCookbook =
     !explicit && options.cookbookExposure === true && hasCookbookFile;
   if (!explicit && options.cookbookExposure !== true && hasCookbookFile) {
     createLogger({ level: 'info' }).warn(
       `[smrt] Ignoring ${COOKBOOK_FILE} for REST route exposure in code-first smrt() mode (#6623). ` +
-        'Pass smrt({ expose: [...] }) (or [] to host no dependency routes), ' +
+        'Pass smrt({ expose: [...] }) or consumer.routes in smrt.config.ts (or [] to host no dependency routes), ' +
         'or opt into hosted cookbook mode via cookbookHostVite() / smrt({ cookbookExposure: true }).',
     );
   }
   if (options.requireExposure && !explicit && !fromCookbook) {
     throw new Error(
-      `[smrt] No hosted model exposure configured. Set smrt({ expose: [...] }) (or [] for no hosted models), or pass smrt({ cookbookExposure: true }) with ${COOKBOOK_FILE} for hosted cookbook composition.`,
+      `[smrt] No hosted model exposure configured. Set smrt({ expose: [...] }) or consumer.routes in smrt.config.ts (or [] for no hosted models), or pass smrt({ cookbookExposure: true }) with ${COOKBOOK_FILE} for hosted cookbook composition.`,
     );
   }
-  const hosted = explicit
+  const hosted = explicitOption
     ? validatePackages(options.expose, 'smrt({ expose })')
-    : fromCookbook
-      ? resolveCookbookHostedObjects(projectRoot, packages)
-      : [];
+    : explicitConfigRoutes
+      ? (configRoutes ?? [])
+      : fromCookbook
+        ? resolveCookbookHostedObjects(projectRoot, packages)
+        : [];
   if (explicit || fromCookbook) {
-    const source = explicit ? 'smrt({ expose })' : COOKBOOK_FILE;
+    const source = explicitOption
+      ? 'smrt({ expose })'
+      : explicitConfigRoutes
+        ? 'smrt.config consumer.routes'
+        : COOKBOOK_FILE;
     createLogger({ level: 'info' }).info(
       `[smrt] Hosted model allowlist: ${source} (${hosted.length} selected)`,
     );
@@ -312,12 +337,18 @@ export async function smrt(
             : true,
       }),
     );
+  } else {
+    const staleRegister = join(projectRoot, '.smrt', 'register.js');
+    if (existsSync(staleRegister)) {
+      unlinkSync(staleRegister);
+    }
   }
   const pluginOptions: SmrtPluginOptions = {
     ...rootOption,
     ...(options.generationSnapshot
       ? { generationSnapshot: options.generationSnapshot }
       : {}),
+    consumedPackages: packages,
     include: options.include ?? [`${objectsDir}/**/*.ts`],
     exclude: options.exclude ?? [...D.exclude],
     generateTypes: true,
