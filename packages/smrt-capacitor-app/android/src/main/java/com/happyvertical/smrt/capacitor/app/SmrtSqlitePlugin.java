@@ -10,10 +10,12 @@ import android.database.sqlite.SQLiteDiskIOException;
 import android.database.sqlite.SQLiteFullException;
 import android.database.sqlite.SQLiteProgram;
 import android.util.Base64;
+import android.webkit.WebView;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.WebViewListener;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
 import java.io.IOException;
@@ -144,18 +146,41 @@ public final class SmrtSqlitePlugin extends Plugin {
         });
     }
 
+    private final WebViewListener pageListener = new WebViewListener() {
+        @Override
+        public void onPageStarted(WebView view) {
+            // The new document cannot own the previous JS realm's handles.
+            // Queue rollback before it can open the same profile again.
+            worker.execute(SmrtSqlitePlugin.this::closeAll);
+        }
+    };
+    private boolean listening;
+
+    @Override
+    protected void handleOnStart() {
+        super.handleOnStart();
+        // Bridge.Builder installs its listener list after Plugin.load().
+        if (!listening) {
+            getBridge().addWebViewListener(pageListener);
+            listening = true;
+        }
+    }
+
+    private void closeAll() {
+        for (Connection connection : connections.values()) {
+            try {
+                close(connection);
+            } catch (RuntimeException ignored) {
+                // Other profiles still need their connections closed.
+            }
+        }
+        connections.clear();
+    }
+
     @Override
     protected void handleOnDestroy() {
-        worker.execute(() -> {
-            for (Connection connection : connections.values()) {
-                try {
-                    close(connection);
-                } catch (RuntimeException ignored) {
-                    // Other profiles still need their connections closed.
-                }
-            }
-            connections.clear();
-        });
+        if (listening) getBridge().removeWebViewListener(pageListener);
+        worker.execute(this::closeAll);
         worker.shutdown();
         super.handleOnDestroy();
     }

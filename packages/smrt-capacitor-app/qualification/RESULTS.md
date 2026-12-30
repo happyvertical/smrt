@@ -71,3 +71,17 @@ a separate test-only native database. Consumer services and transfer authorizati
 are covered separately from this fixture.
 
 [Raw device observations](device-results.jsonl)
+
+## SQLite document reload
+
+A separate debug APK on the same Android device used the packaged mobile
+bridge with Internet permission removed. It opened an isolated test profile,
+confirmed that a second open in the same document failed, then committed one
+row and inserted another inside an unfinished transaction. The harness called
+`location.reload()` without closing the connection or restarting the Activity.
+The new document opened the same profile and read just the committed row.
+The harness closed that connection and removed the test APK.
+
+Repeat this lifecycle check when changing the plugin. Exercise a full document
+reload inside the existing Activity. A process restart alone closes the native
+database and would miss orphaned handles.

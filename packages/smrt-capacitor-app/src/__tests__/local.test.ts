@@ -261,6 +261,7 @@ describe('local profile on SQLite', () => {
     const secondIdentity = await second.setup('Second');
     const firstKey = privateKey(firstIdentity.tenantId);
     const driver = createLocalPrivateAssetDriver(firstIdentity);
+    expect(driver.maxAssetBytes).toBe(8 * 1024 * 1024);
     await first.transaction(async ({ executor }) => {
       await driver.write(executor, firstKey, new Uint8Array([0, 42]));
       expect(await driver.read(executor, firstKey)).toEqual(

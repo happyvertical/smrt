@@ -59,6 +59,9 @@ Server defaults retain hierarchical catalog behavior. All existing active-contex
 user and tenant checks remain enforced.
 
 For SQLite-owned private bytes use the assets package's `private-bytes` provider.
+The Android SQLite driver advertises an 8 MiB per-file ceiling through
+`maxAssetBytes`. Check file size in the picker before reading it. Education
+checks each page before capture and each extracted PDF before storing it.
 The service passes the exact private-access executor capability to asset runtimes
 and material collections. It does not retain that executor after the callback.
 Private byte writes roll back with metadata; external-file compensation applies

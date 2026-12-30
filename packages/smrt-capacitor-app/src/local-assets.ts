@@ -190,6 +190,7 @@ export function createLocalPrivateAssetDriver(identity: LocalProfileIdentity) {
     if (rows.length !== 1) throw new LocalProfileError('incompatible');
   }
   return Object.freeze({
+    maxAssetBytes: MAX_LOCAL_ASSET_BYTES,
     async write(executor: DatabaseInterface, key: string, data: Uint8Array) {
       await verify(executor, key);
       await restoreAsset(executor, tenantId, key, data);

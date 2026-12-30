@@ -383,11 +383,24 @@ export class SubmissionService extends LearnerService {
     });
     return this.runtime;
   }
+  private checkStorageLimit(data: Uint8Array): void {
+    const storage = this.options.storage;
+    if (typeof storage !== 'object' || storage?.type !== 'private-bytes')
+      return;
+    const limit = storage.driver.maxAssetBytes;
+    if (
+      limit !== undefined &&
+      (!Number.isSafeInteger(limit) || data.byteLength > limit)
+    )
+      throw new Error('Page exceeds the private storage limit');
+  }
   protected async storePage(
     request: Pick<LearnerRequest, 'tenantId' | 'actorUserId'>,
     profileId: string,
     page: SubmissionPage,
   ): Promise<Asset> {
+    // Extracted worksheet ranges also reach this path, outside capture.
+    this.checkStorageLimit(page.data);
     const id = globalThis.crypto.randomUUID();
     return this.privateAssetScope(
       {
@@ -449,6 +462,7 @@ export class SubmissionService extends LearnerService {
         page.data.length > 25 * 1024 * 1024
       )
         throw new Error('Invalid capture page');
+      this.checkStorageLimit(page.data);
     }
     const keys = pages.map((page, i) =>
       page.pageKey === undefined ? `p${i + 1}` : page.pageKey,

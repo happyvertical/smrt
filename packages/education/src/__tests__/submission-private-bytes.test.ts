@@ -28,6 +28,7 @@ describe('transaction-affine private submission bytes', () => {
           const fixture = await learnerFixture(db);
           let writes = 0;
           const driver: PrivateAssetByteDriver = {
+            maxAssetBytes: 3,
             async read(executor, key) {
               const row = await executor.get('test_private_bytes', { id: key });
               return row ? new Uint8Array(JSON.parse(String(row.bytes))) : null;
@@ -75,6 +76,19 @@ describe('transaction-affine private submission bytes', () => {
               }),
             ),
           ).rejects.toThrow();
+          expect(writes).toBe(0);
+          // A later oversized page must fail before the first driver write.
+          await expect(
+            fixture.as(fixture.own, () =>
+              service.captureSubmission({
+                ...request,
+                pages: [
+                  ...request.pages,
+                  { ...request.pages[0], data: new Uint8Array(4) },
+                ],
+              }),
+            ),
+          ).rejects.toThrow('Page exceeds the private storage limit');
           expect(writes).toBe(0);
           const capture = () =>
             fixture.as(fixture.own, () => service.captureSubmission(request));

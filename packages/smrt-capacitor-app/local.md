@@ -43,7 +43,10 @@ Append migrations with stable IDs and bundle them in the installer. An operation
 upgrades the profile before calling application code. `upgrade()` checks the same
 migration path without running an application operation. A failed upgrade
 leaves the previous schema and data available to the previous installer.
-Use `close()` before reopening the same profile in the shell.
+Use `close()` before reopening the same profile in the same page. On a
+full WebView reload the Android worker rolls back unfinished transactions
+and closes the previous page’s handles before the new document opens a
+profile. Backgrounding the app alone leaves the handles alive.
 
 ## Private attachment storage
 

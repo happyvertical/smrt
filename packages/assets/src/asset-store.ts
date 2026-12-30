@@ -115,6 +115,8 @@ export type ProviderOptions =
 
 /** Use the supplied executor for every operation. A missing key returns null. */
 export interface PrivateAssetByteDriver {
+  /** Inclusive per-file limit for preflight. The driver still enforces it on write. */
+  readonly maxAssetBytes?: number;
   read(db: DatabaseInterface, key: string): Promise<Uint8Array | null>;
   /** Insert only. A concurrent write must never replace retained bytes. */
   write(db: DatabaseInterface, key: string, data: Uint8Array): Promise<void>;
