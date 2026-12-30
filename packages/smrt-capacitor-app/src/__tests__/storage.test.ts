@@ -118,6 +118,40 @@ describe('secure token storage (#6569, slice U4)', () => {
     expect(await store.get()).toBeNull();
   });
 
+  it('tombstones keys when removeItem throws on a readable storage so old tokens are not resurrected', async () => {
+    const backed = createFakeStorage();
+    backed.setItem('smrt.secure.session_token', 'old-tok');
+    backed.setItem('smrt.secure.aux_token', 'old-aux');
+    const deleteFailing = {
+      get length() {
+        return backed.length;
+      },
+      key: (i: number) => backed.key(i),
+      getItem: (k: string) => backed.getItem(k),
+      setItem: (k: string, v: string) => backed.setItem(k, v),
+      removeItem: () => {
+        throw new Error('delete blocked');
+      },
+    };
+    const store = createBrowserTokenStore({ storage: deleteFailing });
+
+    await store.remove();
+    expect(await store.get()).toBeNull();
+    expect(await store.get('aux_token')).toBe('old-aux');
+
+    await store.set('new-tok');
+    expect(await store.get()).toBe('new-tok');
+
+    await store.clear();
+    expect(await store.get()).toBeNull();
+    expect(await store.get('aux_token')).toBeNull();
+
+    // Setting one key after a failed clear restores only that key, not siblings.
+    await store.set('restored-tok');
+    expect(await store.get()).toBe('restored-tok');
+    expect(await store.get('aux_token')).toBeNull();
+  });
+
   it('delegates to the native Capacitor plugin and clears on sign-out', async () => {
     const backing = new Map<string, string>();
     const plugin: SmrtSecureStoragePlugin = {

@@ -3,8 +3,9 @@
  *
  * Produces a plain Capacitor-compatible configuration object with fail-closed
  * defaults for `production` and `staging` bundled builds: no `server.url`, no
- * cleartext traffic, no mixed content, no WebView debugging in production, and
- * native cookie/HTTP bridges disabled so bearer authentication stays explicit.
+ * cleartext traffic, no mixed content, no WebView debugging in production or
+ * staging, and native cookie/HTTP bridges disabled so bearer authentication
+ * stays explicit.
  */
 
 export type BundledAppEnvironment = 'production' | 'staging' | 'development';
@@ -64,7 +65,7 @@ export interface BundledAppConfigOptions {
   serverUrl?: string;
   /** Permit loopback `http://` URLs in `development` only (default: `false`). */
   allowLocalHttp?: boolean;
-  /** Enable WebView remote debugging in `development`/`staging` only (default: `false`). */
+  /** Enable WebView remote debugging in `development` only (default: `false`). */
   debugWebView?: boolean;
   /** Declared Capacitor plugin names permitted in this shell. */
   allowedPlugins?: readonly string[];
@@ -176,7 +177,7 @@ function trimTrailingSlashes(value: string): string {
  *
  * Throws `TypeError` immediately if any security invariant is violated (invalid
  * `appId`, `server.url` in `production`/`staging`, cleartext URLs, wildcard
- * navigation hosts, or WebView debugging enabled in `production`).
+ * navigation hosts, or WebView debugging enabled in `production`/`staging`).
  */
 export function defineBundledAppConfig(
   options: BundledAppConfigOptions,
@@ -210,8 +211,10 @@ export function defineBundledAppConfig(
     ? validateUrl(rawServerUrl, 'serverUrl', allowLocalHttp).toString()
     : undefined;
 
-  if (options.environment === 'production' && options.debugWebView === true) {
-    throw new TypeError('debugWebView must be false in production builds.');
+  if (!isDev && options.debugWebView === true) {
+    throw new TypeError(
+      `debugWebView must be false in ${options.environment} builds.`,
+    );
   }
 
   const hosts = normalizeHostList(
@@ -260,9 +263,7 @@ export function defineBundledAppConfig(
     },
     android: {
       allowMixedContent: false,
-      webContentsDebuggingEnabled: isDev
-        ? options.debugWebView === true
-        : options.environment === 'staging' && options.debugWebView === true,
+      webContentsDebuggingEnabled: isDev && options.debugWebView === true,
     },
     plugins: {
       ...options.plugins,

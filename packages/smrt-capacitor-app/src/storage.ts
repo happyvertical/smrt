@@ -98,6 +98,9 @@ export function createBrowserTokenStore(
   // Tracks keys stored in the in-memory fallback after a Web Storage write error
   // so subsequent get() calls never return null or a stale persisted value.
   const fallbackKeys = new Set<string>();
+  const removedKeys = new Set<string>();
+  const restoredKeys = new Set<string>();
+  let clearedAll = false;
 
   const resolveStorage = () => {
     if (options.storage) return options.storage;
@@ -115,6 +118,8 @@ export function createBrowserTokenStore(
     async get(key = DEFAULT_SESSION_TOKEN_KEY) {
       const validKey = assertValidStorageKey(key);
       if (fallbackKeys.has(validKey)) return fallback.get(validKey);
+      if (removedKeys.has(validKey)) return null;
+      if (clearedAll && !restoredKeys.has(validKey)) return null;
       const storage = resolveStorage();
       if (!storage) return fallback.get(validKey);
       try {
@@ -126,6 +131,7 @@ export function createBrowserTokenStore(
     async set(token, key = DEFAULT_SESSION_TOKEN_KEY) {
       const validKey = assertValidStorageKey(key);
       const validValue = assertValidStorageValue(token);
+      removedKeys.delete(validKey);
       const storage = resolveStorage();
       if (!storage) {
         fallbackKeys.add(validKey);
@@ -135,6 +141,7 @@ export function createBrowserTokenStore(
       try {
         storage.setItem(`${prefix}${validKey}`, validValue);
         fallbackKeys.delete(validKey);
+        if (clearedAll) restoredKeys.add(validKey);
         await fallback.remove(validKey);
       } catch {
         fallbackKeys.add(validKey);
@@ -144,30 +151,46 @@ export function createBrowserTokenStore(
     async remove(key = DEFAULT_SESSION_TOKEN_KEY) {
       const validKey = assertValidStorageKey(key);
       fallbackKeys.delete(validKey);
+      restoredKeys.delete(validKey);
       await fallback.remove(validKey);
       const storage = resolveStorage();
       if (!storage) return;
       try {
         storage.removeItem(`${prefix}${validKey}`);
+        removedKeys.delete(validKey);
       } catch {
-        // Best-effort clear; memory fallback already removed the key.
+        // Tombstone so subsequent get() cannot resurrect the persisted value.
+        removedKeys.add(validKey);
       }
     },
     async clear() {
       fallbackKeys.clear();
+      removedKeys.clear();
+      restoredKeys.clear();
       await fallback.clear();
       const storage = resolveStorage();
-      if (!storage) return;
+      if (!storage) {
+        clearedAll = false;
+        return;
+      }
+      let failed = false;
       try {
         const toDelete: string[] = [];
         for (let i = 0; i < storage.length; i += 1) {
           const name = storage.key(i);
           if (name?.startsWith(prefix)) toDelete.push(name);
         }
-        for (const name of toDelete) storage.removeItem(name);
+        for (const name of toDelete) {
+          try {
+            storage.removeItem(name);
+          } catch {
+            failed = true;
+          }
+        }
       } catch {
-        // Best-effort clear.
+        failed = true;
       }
+      clearedAll = failed;
     },
   };
 }

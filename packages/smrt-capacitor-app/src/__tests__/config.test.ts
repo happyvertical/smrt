@@ -53,7 +53,7 @@ describe('defineBundledAppConfig (#6569, slice U1)', () => {
     ).toThrow(TypeError);
   });
 
-  it('forbids serverUrl and debugWebView in production and serverUrl in staging', () => {
+  it('forbids serverUrl and debugWebView in production and staging', () => {
     expect(() =>
       defineBundledAppConfig({
         appId: 'com.example.fieldapp',
@@ -83,6 +83,16 @@ describe('defineBundledAppConfig (#6569, slice U1)', () => {
         debugWebView: true,
       }),
     ).toThrow(/debugWebView/iu);
+
+    expect(() =>
+      defineBundledAppConfig({
+        appId: 'com.example.fieldapp',
+        appName: 'Field App',
+        environment: 'staging',
+        apiBaseUrl: 'https://staging.example.test',
+        debugWebView: true,
+      }),
+    ).toThrow(/debugWebView must be false in staging/iu);
   });
 
   it('forbids cleartext URLs outside explicit development loopback opt-in', () => {
