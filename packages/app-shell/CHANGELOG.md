@@ -1,5 +1,69 @@
 # @happyvertical/smrt-app-shell
 
+## 0.81.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.2
+  - @happyvertical/smrt-app-runtime@0.81.2
+  - @happyvertical/smrt-chat@0.81.2
+  - @happyvertical/smrt-cli@0.81.2
+  - @happyvertical/smrt-features@0.81.2
+  - @happyvertical/smrt-inference@0.81.2
+  - @happyvertical/smrt-jobs@0.81.2
+  - @happyvertical/smrt-preferences@0.81.2
+  - @happyvertical/smrt-profiles@0.81.2
+  - @happyvertical/smrt-prompts@0.81.2
+  - @happyvertical/smrt-reports@0.81.2
+  - @happyvertical/smrt-secrets@0.81.2
+  - @happyvertical/smrt-app-mcp@0.81.2
+  - @happyvertical/smrt-desktop@0.81.2
+  - @happyvertical/smrt-product-kit@0.81.2
+  - @happyvertical/smrt-svelte@0.81.2
+  - @happyvertical/smrt-web@0.81.2
+  - @happyvertical/smrt-subscriptions@0.81.2
+  - @happyvertical/smrt-tenancy@0.81.2
+  - @happyvertical/smrt-users@0.81.2
+  - @happyvertical/smrt-workflows@0.81.2
+  - @happyvertical/smrt-attention@0.81.2
+  - @happyvertical/smrt-manual@0.81.2
+  - @happyvertical/smrt-spreadsheets@0.81.2
+  - @happyvertical/smrt-config@0.81.2
+  - @happyvertical/smrt-ui@0.81.2
+
+## 0.81.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.1
+  - @happyvertical/smrt-app-runtime@0.81.1
+  - @happyvertical/smrt-chat@0.81.1
+  - @happyvertical/smrt-cli@0.81.1
+  - @happyvertical/smrt-features@0.81.1
+  - @happyvertical/smrt-inference@0.81.1
+  - @happyvertical/smrt-jobs@0.81.1
+  - @happyvertical/smrt-preferences@0.81.1
+  - @happyvertical/smrt-profiles@0.81.1
+  - @happyvertical/smrt-prompts@0.81.1
+  - @happyvertical/smrt-reports@0.81.1
+  - @happyvertical/smrt-secrets@0.81.1
+  - @happyvertical/smrt-app-mcp@0.81.1
+  - @happyvertical/smrt-desktop@0.81.1
+  - @happyvertical/smrt-product-kit@0.81.1
+  - @happyvertical/smrt-svelte@0.81.1
+  - @happyvertical/smrt-web@0.81.1
+  - @happyvertical/smrt-subscriptions@0.81.1
+  - @happyvertical/smrt-tenancy@0.81.1
+  - @happyvertical/smrt-users@0.81.1
+  - @happyvertical/smrt-workflows@0.81.1
+  - @happyvertical/smrt-attention@0.81.1
+  - @happyvertical/smrt-manual@0.81.1
+  - @happyvertical/smrt-spreadsheets@0.81.1
+  - @happyvertical/smrt-config@0.81.1
+  - @happyvertical/smrt-ui@0.81.1
+
 ## 0.81.0
 
 ### Patch Changes

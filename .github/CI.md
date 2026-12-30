@@ -435,6 +435,9 @@ config passed; if files turn order-dependent, split by config only.
 script is run by no unit, when the `--shard` units do not cover `1..n`, or when
 a unit is missing from `turbo.json` or the weight table. A unit with no test
 files fails (`passWithNoTests` stays off).
+The units run side by side and each begins with `svelte-kit sync`, so
+`packages/app-shell/turbo.json` makes every one depend on `sync:kit`: one sync
+writes `.svelte-kit` first and the units' own syncs find it unchanged (#6645).
 
 `balanceShards` keeps units of one package on different shards while a shard
 without a sibling exists. With fewer shards than units (a narrow affected
@@ -600,8 +603,11 @@ The documentation site throws on a broken internal link (#4831), so
 or `scripts/workspaces.mjs` (its workspace discovery), adds a workspace
 manifest (a new workspace needs a README), or deletes any file (a README or
 doc may link to it). The lane runs the same `pnpm --dir docs install
---frozen-lockfile` and `pnpm docs:site:build` as `publish.yml`'s
+--frozen-lockfile` and `pnpm --dir docs build` as `publish.yml`'s
 `deploy-docs`, which remains the only job that uploads and deploys the site.
+The site needs no root dependencies. Do not run it through a root `pnpm`
+script: pnpm's pre-run dependency check would install the whole monorepo first,
+outside the retrying install in `setup-environment` (#6645).
 `Required CI` treats it like the playground visual lane, and
 `scripts/docs-site-scope.test.mjs` pins the filter against docs and code-only
 changes.

@@ -479,9 +479,13 @@ output aliased to an existing application handler (for example a symlinked
 `smrt-register.ts`) can still overwrite it (#5469). A refusal leaves that
 invocation's outputs untouched; on a coordinated hosting move the new root is
 committed before the former root is reconciled, so a nested refusal fails the
-build after the new root changed. Concurrent generation, editor races and
-hard links are #5460. An interrupted write is replaced next run only if its
-complete header survived; an empty or partial-header file refuses until the
+build after the new root changed. Two processes may generate at once (#6645):
+the sweep keeps every route file the invocation will write, identical content
+is not rewritten, and route files and the other generated outputs are published
+through a staged file, so readers never see them missing or partial (volumes
+without hard links fall back to an exclusive write). There is no cross-process
+lock: processes with different plans, editor races and hard links are #5460. An
+empty or partial-header file (from an older build or a crash) refuses until the
 operator removes or restores it. Dev publication order is unchanged: a refused
 rescan may already have published the scan's declarations, manifest and
 knowledge.

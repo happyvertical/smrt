@@ -1,5 +1,49 @@
 # @happyvertical/smrt-core
 
+## 0.81.2
+
+### Patch Changes
+
+- ### Features
+  
+  - accept images with verified managed projectors (#6656) (smrt-desktop)
+  - support isolated host vision and complete proposal arguments (#6657) (ingestion)
+  
+  ### Bug Fixes
+  
+  - stop generated routes and the docs build failing CI at random (#6652) (core)
+- @happyvertical/smrt-config@0.81.2
+  - @happyvertical/smrt-scanner@0.81.2
+  - @happyvertical/smrt-types@0.81.2
+
+## 0.81.1
+
+### Patch Changes
+
+- ### Features
+  
+  - add bundled Capacitor app kit and bearer-only cookie refusal (#6644) (users,smrt-web,capacitor)
+  - support an installation password policy (#6647) (app-runtime)
+  - backup, restore and phone access hosted by the app shell (#6595)
+  - support a separate manual release environment (#6593) (desktop)
+  
+  ### Bug Fixes
+  
+  - check database parity and preview before runtime hydration (#6650) (#6651) (cli)
+  - upgrade tar, spider and vitest for open advisories (#6649) (deps)
+  - release admission, member defaults, desktop smoke and dependency follow-ups (#6609)
+  - preserve the Sentry CLI JavaScript runtime (#6615) (desktop)
+  - resolve tar to 8.1.5 (#6640) (deps)
+  - publish the package again (#6608) (vault-relay)
+  - preserve verified package helper modes through installer staging (#6594) (desktop)
+  
+  ### Other Changes
+  
+  - test: fix two tests that fail at random in the merge queue (#6617)
+- @happyvertical/smrt-config@0.81.1
+  - @happyvertical/smrt-scanner@0.81.1
+  - @happyvertical/smrt-types@0.81.1
+
 ## 0.81.0
 
 ### Minor Changes

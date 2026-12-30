@@ -22,7 +22,12 @@ const failedWrites = vi.hoisted(() => ({
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   const writeFileSync = ((path: unknown, ...rest: unknown[]) => {
-    if (failedWrites.path !== undefined && String(path) === failedWrites.path) {
+    // Route files are staged beside their destination before being published.
+    if (
+      failedWrites.path !== undefined &&
+      (String(path) === failedWrites.path ||
+        String(path).startsWith(`${failedWrites.path}.smrt-`))
+    ) {
       throw Object.assign(new Error('EIO: injected write failure'), {
         code: 'EIO',
       });

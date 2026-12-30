@@ -15,6 +15,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Writes are asserted by destination path.
+vi.mock(
+  '../consumer-plugin/artifact-publication.js',
+  () => import('./__tests__/in-place-artifact-publication.js'),
+);
+
 // Mock node:fs module (same pattern as changes-route.test.ts / events-route.test.ts)
 vi.mock('node:fs', () => {
   const existsSync = vi.fn();

@@ -1,5 +1,37 @@
 # @happyvertical/smrt-svelte
 
+## 0.81.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.2
+  - @happyvertical/smrt-chat@0.81.2
+  - @happyvertical/smrt-fields@0.81.2
+  - @happyvertical/smrt-inference@0.81.2
+  - @happyvertical/smrt-languages@0.81.2
+  - @happyvertical/smrt-mcp-apps@0.81.2
+  - @happyvertical/smrt-product-kit@0.81.2
+  - @happyvertical/smrt-web@0.81.2
+  - @happyvertical/smrt-ui@0.81.2
+  - @happyvertical/smrt-types@0.81.2
+
+## 0.81.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.1
+  - @happyvertical/smrt-chat@0.81.1
+  - @happyvertical/smrt-fields@0.81.1
+  - @happyvertical/smrt-inference@0.81.1
+  - @happyvertical/smrt-languages@0.81.1
+  - @happyvertical/smrt-mcp-apps@0.81.1
+  - @happyvertical/smrt-product-kit@0.81.1
+  - @happyvertical/smrt-web@0.81.1
+  - @happyvertical/smrt-ui@0.81.1
+  - @happyvertical/smrt-types@0.81.1
+
 ## 0.81.0
 
 ### Patch Changes

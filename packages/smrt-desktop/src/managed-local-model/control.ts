@@ -261,6 +261,9 @@ export function managedLocalModelControl(options: {
       const { pack, provider: runtime } = entry(targetId);
       provider = {
         target: runtime.target,
+        get vision() {
+          return runtime.vision === true;
+        },
         status: () => runtime.status(),
         async complete(input) {
           requirePack(targetId, pack.revision);

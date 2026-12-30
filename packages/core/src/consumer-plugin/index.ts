@@ -89,7 +89,10 @@ import {
   renderRecipeSurfaceDeclarations,
   resolveCollectionItemObject,
 } from '../vite-plugin/web-collections.js';
-import { publishArtifactFiles } from './artifact-publication.js';
+import {
+  publishArtifactFiles,
+  publishArtifactIfChanged,
+} from './artifact-publication.js';
 import { separateHostedStiCollections } from './hosted-sti-collections.js';
 
 export {
@@ -2727,7 +2730,7 @@ export function registerAll() {
   }
 
   // Write registration file
-  fs.writeFileSync(registerPath, content, 'utf-8');
+  publishArtifactIfChanged(registerPath, content);
 
   console.log(
     `[smrt:consumer] Generated .smrt/register.js with ${importedEntryCount} external entries (${registeredObjectCount} registered ${registeredObjectLabel})`,
@@ -2766,7 +2769,7 @@ async function generateProjectTypes(
 
   // Additive declarations alongside the existing generated web declarations.
   // Keep the installed recipe catalog typed even for packages with no models.
-  fs.writeFileSync(
+  publishArtifactIfChanged(
     path.resolve(projectRoot, typesDir, 'smrt-recipe-surfaces.d.ts'),
     `declare module '@smrt/web' {\n${renderRecipeSurfaceDeclarations(typeManifest as unknown as SmartObjectManifest)}\n}\n`,
   );

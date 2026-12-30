@@ -1,5 +1,31 @@
 # @happyvertical/smrt-budgets
 
+## 0.81.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.2
+  - @happyvertical/smrt-approvals@0.81.2
+  - @happyvertical/smrt-commerce@0.81.2
+  - @happyvertical/smrt-expenses@0.81.2
+  - @happyvertical/smrt-profiles@0.81.2
+  - @happyvertical/smrt-tenancy@0.81.2
+  - @happyvertical/smrt-users@0.81.2
+
+## 0.81.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.1
+  - @happyvertical/smrt-approvals@0.81.1
+  - @happyvertical/smrt-commerce@0.81.1
+  - @happyvertical/smrt-expenses@0.81.1
+  - @happyvertical/smrt-profiles@0.81.1
+  - @happyvertical/smrt-tenancy@0.81.1
+  - @happyvertical/smrt-users@0.81.1
+
 ## 0.81.0
 
 ### Patch Changes

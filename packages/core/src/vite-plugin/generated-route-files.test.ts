@@ -821,10 +821,9 @@ function fsMutationViolations(
  * that keep their own writers (#5469). Route files go through the plan.
  */
 const GENERATOR_AUXILIARY_MUTATIONS: AllowedMutations = {
-  buildSchemaImportFor: ['mkdirSync', 'writeFileSync'],
-  generateRegistrationFile: ['mkdirSync', 'writeFileSync'],
-  generateSmrtConfigFile: ['mkdirSync', 'writeFileSync'],
-  updateGitignore: ['writeFileSync'],
+  buildSchemaImportFor: ['mkdirSync'],
+  generateRegistrationFile: ['mkdirSync'],
+  generateSmrtConfigFile: ['mkdirSync'],
 };
 
 /** Modules that render route files: they import the header or the plan. */

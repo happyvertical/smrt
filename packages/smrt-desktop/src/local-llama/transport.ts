@@ -174,6 +174,8 @@ export async function chat(
   const choices = Array.isArray(body.choices) ? body.choices : [];
   const choice = record(choices[0]);
   const message = record(choice.message);
+  if (!allowLength && choice.finish_reason === 'length')
+    throw new LocalIncompleteReplyError();
   if (
     response.status !== 200 ||
     body.model !== endpoint.model ||
@@ -200,9 +202,27 @@ export async function toolChat(
   input: LocalChatRequest,
   signal: AbortSignal,
 ): Promise<LocalChatReply> {
+  let imageUrl: string | undefined;
+  if (input.image !== undefined) {
+    const { bytes, mimeType } = input.image;
+    const signature =
+      mimeType === 'image/jpeg'
+        ? [0xff, 0xd8, 0xff]
+        : mimeType === 'image/png'
+          ? [137, 80, 78, 71, 13, 10, 26, 10]
+          : undefined;
+    if (
+      !signature ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.byteLength > 512 * 1024 ||
+      !signature.every((byte, i) => bytes[i] === byte)
+    )
+      throw new Error('Invalid local inference image.');
+    imageUrl = `data:${mimeType};base64,${Buffer.from(bytes).toString('base64')}`;
+  }
   const response = await jsonRequest(endpoint, '/v1/chat/completions', signal, {
     model: endpoint.model,
-    messages: input.messages.map((message) =>
+    messages: input.messages.map((message, index) =>
       message.role === 'tool'
         ? {
             role: 'tool',
@@ -211,7 +231,13 @@ export async function toolChat(
           }
         : {
             role: message.role,
-            content: message.content,
+            content:
+              imageUrl && index === input.messages.length - 1
+                ? [
+                    { type: 'text', text: message.content },
+                    { type: 'image_url', image_url: { url: imageUrl } },
+                  ]
+                : message.content,
             ...(message.role === 'assistant' && message.toolCalls?.length
               ? {
                   tool_calls: message.toolCalls.map((call) => ({
@@ -265,6 +291,8 @@ export async function toolChat(
     message.function_call != null ||
     typeof text !== 'string' ||
     !Array.isArray(calls) ||
+    (choice.finish_reason === 'tool_calls' && !calls.length) ||
+    (calls.length && !input.tools.length) ||
     (!calls.length && !text.trim())
   )
     throw new LocalIncompleteReplyError();
@@ -292,6 +320,7 @@ export async function proveReadiness(
   modelPath: string,
   contextTokens: number,
   signal: AbortSignal,
+  vision = false,
 ): Promise<void> {
   for (;;) {
     const health = await jsonRequest(endpoint, '/health', signal).catch(
@@ -318,8 +347,12 @@ export async function proveReadiness(
     settings.is_sleeping !== false ||
     settings.total_slots !== 1 ||
     record(settings.default_generation_settings).n_ctx !== contextTokens ||
-    modalities.vision !== false ||
-    modalities.video !== false ||
+    modalities.vision !== vision ||
+    // The pinned binary can advertise video alongside vision. This transport
+    // accepts only one still image and never forwards caller-provided URLs.
+    (vision
+      ? typeof modalities.video !== 'boolean'
+      : modalities.video !== false) ||
     modalities.audio !== false
   ) {
     throw new Error('Local inference loaded unexpected model settings.');

@@ -115,6 +115,18 @@ without automatic retry that would bypass application boundary checks. The
 adapter's public identity is exactly provider/model/version; credentials and raw
 provider errors are never provenance.
 
+For workflows that need complete suggestions, set `requireCompleteArguments: true`
+alongside `maxTokens` and `timeoutMs`. The generated response schema then preserves
+each offered handler's top-level `argsSchema.required` list. For nested objects
+with partial `oneOf` branches, this mode retains the complete sibling object
+shape and omits the union from the grammar. Some decoders otherwise produce
+only the fields named in a branch. Server validation still applies the original
+`oneOf` constraints, including relationships between field values. Empty suggestions
+remain valid, so a model can abstain when evidence is insufficient. By default
+the grammar permits incomplete suggestions with `missingFields`. The setting
+affects generation only. Providers can ignore a grammar, so the host must
+continue to validate and review every suggestion before use.
+
 The fixed system instruction (`proposalInstructions`, extended per item by
 `proposalInstructionsFor` with the handler argument contract and split
 eligibility) is generic and value-free. It treats evidence as untrusted data,
@@ -159,7 +171,7 @@ characters; the bound keeps a verbose model from spending its output budget
 reply cut at the token limit is still refused (`finish_reason`) and partial
 JSON is never salvaged; the grammar bound and the instruction are what keep
 replies under the limit. The provider schema and the validator carry the same `maxLength`, so the provider
-copy still accepts a superset of the validator (#4261), and a grammar backend
+copy retains the same explanation bound as the validator (#4261), and a grammar backend
 enforces the bound while decoding. In the provider schema `explanation` is the
 last suggestion property, after `handlerId`, `handlerVersion`, `args`,
 `evidence`, `alternatives` and `missingFields`, and the top-level keys are
@@ -361,13 +373,16 @@ rewritten. Harmless property names and ordinary enum/const data stay intact.
 The original validator remains authoritative for omitted literal constraints.
 There is no automatic `json_object` fallback.
 
-Invariant: the provider copy only ever accepts a superset of what the original
-accepts. Each removed keyword is a conjunct, so removing it only widens. The two
-places where removal would narrow are rewritten:
-- every `oneOf` becomes `anyOf` (or joins an existing `anyOf` through `allOf`),
+Portability preserves every value accepted by the selected generation schema.
+The default schema allows missing arguments. Complete mode deliberately
+excludes suggestions with missing required arguments. Removing an entire
+conjunct, including a partial object union in complete mode, only widens the
+selected grammar. Two transformations avoid accidentally narrowing it.
+
+- Each remaining `oneOf` becomes `anyOf` (or joins an existing `anyOf` through `allOf`),
   because loosened `oneOf` branches could both match and reject a value the
-  original accepted;
-- an object that loses `patternProperties` also loses `additionalProperties`.
+  original accepted.
+- An object that loses `patternProperties` also loses `additionalProperties`.
 
 Provider-only `$ref`, `$dynamicRef`, and `$recursiveRef` constraints are also
 removed. Rewriting or deleting a subschema can invalidate pointer or anchor
