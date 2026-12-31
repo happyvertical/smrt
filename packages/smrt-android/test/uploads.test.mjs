@@ -37,23 +37,29 @@ test('native uploads opt in with a matching issuer grant and one exact API origi
   }, grant), /unknown field/);
 });
 
+// The cold JVM run can exceed Vitest's 5 s default even when both fixtures pass.
+// Keep each child bounded and allow the parent time to clean up the temp tree.
+const compileTimeout = 30_000;
+const fixtureTimeout = 45_000;
+const fixtures = ['UploadPolicyTest', 'UploadEngineTest'];
+const suiteTimeout = compileTimeout + fixtures.length * fixtureTimeout + 5_000;
+
 test('resumable upload engine and queue run against a loopback multipart API', () => {
   const target = mkdtempSync(join(tmpdir(), 'smrt-upload-tests-'));
   const core = ['UploadEngine', 'UploadJson', 'UploadPolicy', 'UploadRunner', 'UploadSource', 'UploadStore'];
-  const fixtures = ['UploadPolicyTest', 'UploadEngineTest'];
   try {
     execFileSync(join(tools, 'javac'), [
       '--add-modules', 'jdk.httpserver', '-d', target,
       ...core.map((file) => join(javaSource, `${file}.java`)),
       ...fixtures.map((file) => join(tests, 'uploads', `${file}.java`)),
-    ], { stdio: 'inherit', timeout: 30_000 });
+    ], { stdio: 'inherit', timeout: compileTimeout });
     for (const fixture of fixtures) {
       execFileSync(join(tools, 'java'), [
         '--add-modules', 'jdk.httpserver', `-Djava.io.tmpdir=${target}`, '-cp', target,
         `com.happyvertical.smrt.androidhost.${fixture}`,
-      ], { stdio: 'inherit', timeout: 45_000 });
+      ], { stdio: 'inherit', timeout: fixtureTimeout });
     }
   } finally {
     rmSync(target, { recursive: true, force: true });
   }
-});
+}, suiteTimeout);
