@@ -135,13 +135,13 @@ export function createApplicationDataOwner(
       ];
       const onWrite = () => views.invalidate(sources, 'write');
       const { fetchers, basePath, fetchFn } = options;
-      const handle = collections.create(
+      const handle = collections.create<T>(
         definition,
         {
           fetchers,
           basePath,
           fetchFn,
-          capabilities: [viewInvalidation(onWrite)],
+          capabilities: [viewInvalidation<T>(onWrite)],
         },
         onWrite,
         () => close('denied'),

@@ -60,7 +60,9 @@ export function createViewDependencies() {
   };
 }
 
-export function viewInvalidation(onWrite: () => void): SmrtWebCapability {
+export function viewInvalidation<T extends object>(
+  onWrite: () => void,
+): SmrtWebCapability<T> {
   return {
     name: 'view-invalidation',
     onSettled(_envelope, outcome) {
