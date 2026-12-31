@@ -78,6 +78,8 @@ onMount(() => {
 </section>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
   section {
     overflow-wrap: anywhere;
   }
@@ -85,10 +87,11 @@ onMount(() => {
   dl {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-    gap: 0.5rem;
+    gap: var(--smrt-spacing-sm, 0.5rem);
   }
 
   dd {
     margin: 0;
   }
+}
 </style>
