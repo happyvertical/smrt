@@ -13,10 +13,14 @@ to installed packages and is not consulted. Tokens:
 `import:<module>`, `call:<ident>`, `regex:<pattern>`, and
 `decimal-field:<glob>` (a property matching the glob declared with a decimal
 literal or `type: 'decimal'`). Unknown kinds are skipped with a stderr note. A
-finding needs a signal and no import of any row home package in the same
-package; it is advisory (`area: duplicate-detection`, `file: path:line`,
-`intentPage`, `componentPages`). Fixtures live in `test-fixtures/` (outside
-`src/`, so tsc, Biome, and vitest globs never see them).
+finding needs a signal without adoption of the row's framework capability:
+dedicated home packages suppress when imported, whereas broad umbrella packages
+(`smrt-core`, `smrt-svelte`, `smrt-cli`, `smrt-app-runtime`) or subpath-scoped
+entry points suppress only when the package imports that subpath or references
+a specific capability symbol from `entryPoint` (#6630); findings are advisory
+(`area: duplicate-detection`, `file: path:line`, `intentPage`,
+`componentPages`). Fixtures live in `test-fixtures/` (outside `src/`, so tsc,
+Biome, and vitest globs never see them).
 
 `smrt-dev-mcp review --directory . [--intent-index P] [--format summary]
 [--fail-on-findings]` runs the pass from a shell (exit 2 with a stderr message when

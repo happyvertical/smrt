@@ -220,7 +220,7 @@ dock `aiSettingsHref` ([agents/ai-unavailable.md](agents/ai-unavailable.md)).
 #4505: `messageFormat="markdown"` / `renderMessage` ([docs](../../docs/assistant-dock.md));
 `collapseRecoveredFailures` ([tool-loop](agents/tool-loop.md#failed-calls-are-persisted-4383)).
 
-Structured questions and page requests (#4100): [agents/assistant-questions.md](agents/assistant-questions.md).
+Structured questions and page requests (#4100): [agents/assistant-questions.md](agents/assistant-questions.md); localization keys: [agents/question-localization.md](agents/question-localization.md). Helper presentation preferences: [agents/helper-preferences.md](agents/helper-preferences.md).
 
 **Conversation actions off the browser (#6048).** `./assistant-conversations`
 (`createAssistantConversationSurface({ routes, caller })`) gives list, create,

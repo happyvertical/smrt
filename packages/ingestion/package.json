@@ -39,6 +39,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./execution": {
       "types": "./dist/execution.d.ts",
       "import": "./dist/execution.js"
