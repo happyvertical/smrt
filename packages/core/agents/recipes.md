@@ -443,7 +443,7 @@ hands each operation its own open transaction). The definition carries the rest:
 `create(host, hooks)`. A host reads the name from the manifest, imports the
 module on the server, calls the factory, and invokes operations through the
 surface with its own `permit`. App Shell's engine does this for any package a
-host offers (`packages/app-shell/agents/engine.md`, "Package recipes").
+host offers (`packages/app-shell/agents/package-recipes.md`).
 Inventory, Products and Commerce declare one.
 
 The scanner holds an export of the recipe's own package to that shape

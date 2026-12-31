@@ -1194,6 +1194,7 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./recipe-transactions",
     "issue": 6516,
+    "summary": "Runs one recipe operation inside another recipe operation's transaction, for hosts that are not a SvelteKit mount.",
     "nearest": [
       "@happyvertical/smrt-app-runtime#./sveltekit"
     ],
