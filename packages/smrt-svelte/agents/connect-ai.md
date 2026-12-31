@@ -254,7 +254,7 @@ polling.
 Run `pnpm --dir packages/smrt-svelte exec vitest run src/components/connect-ai/__tests__/ConnectAi.test.ts` for the browser fixture rows.
 
 `./onboarding` composes this step with durable template selection; see
-[host first-run contract](../../template-sveltekit/agents/onboarding.md).
+[starter migration guide](../../cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source).
 
 An enclosing wizard may pass `headingId` to reference its existing heading.
 The standard step then omits its own heading and keeps its labelled region;

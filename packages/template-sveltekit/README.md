@@ -23,11 +23,8 @@ Generated projects require Node.js 26.0.0 or newer and pnpm 11.25.0. They pin
 all directly used `@happyvertical/smrt-*` packages to the current monorepo
 release, including opt-in MCP Apps dependencies. Their direct
 `@happyvertical/sql` dependency uses the workspace catalog's range so the
-starter and smrt runtime packages resolve the same SQL release line. The
-template package declares that range as a peer because its public host APIs
-share database types and transaction handles with those runtime packages.
-Update the app's SQL dependency alongside the template package when you
-upgrade. The publish pipeline updates both sets of scaffold pins with
+starter and runtime packages resolve the same SQL release line. Update their
+versions together when you upgrade. The publish pipeline updates both sets of scaffold pins with
 `scripts/sync-template-versions.mjs`. After installing workspace dependencies,
 run it with `--check` to detect drift.
 
@@ -57,6 +54,12 @@ names are preserved. It also excludes package-internal `.svelte-kit` and test
 fixtures.
 
 ## 2. Understand the generated files
+
+For a recipe-based start, run `smrt cookbook validate <blueprint>` followed by
+`smrt cookbook apply <blueprint> <new-directory>`. The generated app declares
+its provider packages and exposed models in `smrt.config.ts` and its
+navigation in `src/lib/application.ts`. See the [CLI guide](../cli/agents/cookbook-apply.md)
+for migrating an existing hosted app.
 
 The checked-in template contains authored objects, one server module
 (`src/lib/server/smrt.ts`, the runtime and its options), thin hooks and

@@ -5081,29 +5081,13 @@ importers:
         version: link:../profiles
 
   packages/template-sveltekit:
-    dependencies:
-      '@happyvertical/smrt-app-cli':
-        specifier: workspace:*
-        version: link:../app-cli
-      '@happyvertical/smrt-chat':
-        specifier: workspace:*
-        version: link:../chat
-      '@happyvertical/smrt-core':
-        specifier: workspace:*
-        version: link:../core
-      '@happyvertical/smrt-desktop':
-        specifier: workspace:*
-        version: link:../smrt-desktop
-      '@happyvertical/spreadsheets':
-        specifier: ^0.126.8
-        version: 0.126.8(supports-color@10.2.2)
-      ajv:
-        specifier: ^8.20.0
-        version: 8.20.0
     devDependencies:
       '@happyvertical/smrt-agents':
         specifier: workspace:*
         version: link:../agents
+      '@happyvertical/smrt-app-cli':
+        specifier: workspace:*
+        version: link:../app-cli
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
         version: link:../smrt-app-mcp
@@ -5116,6 +5100,9 @@ importers:
       '@happyvertical/smrt-attention':
         specifier: workspace:*
         version: link:../attention
+      '@happyvertical/smrt-chat':
+        specifier: workspace:*
+        version: link:../chat
       '@happyvertical/smrt-cli':
         specifier: workspace:*
         version: link:../cli
@@ -5125,6 +5112,9 @@ importers:
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
       '@happyvertical/smrt-events':
         specifier: workspace:*
         version: link:../events

@@ -1,6 +1,6 @@
 # smrt-svelte/cookbook
 
-Use `CookbookApp` for the planner and for rendering retained recipe screens. The CLI starter renders its own `AppShell` in `src/lib/ApplicationShell.svelte` through `shellComponent`. Add production pages and routes in application source, using `smrt.application.json` for the original seed and explicit REST allowlist.
+Use `CookbookApp` for design-time planner previews. The CLI starter renders its own `AppShell` in `src/lib/ApplicationShell.svelte` through `shellComponent`. Add production pages and routes in application source, using `smrt.application.json` for the original seed and explicit REST allowlist.
 
 Module semantics for `src/components/cookbook/` (`./cookbook` and
 `./cookbook/server`, #3749). Package orientation and cross-module invariants are

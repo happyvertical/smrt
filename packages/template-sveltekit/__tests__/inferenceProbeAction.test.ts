@@ -7,7 +7,7 @@ import {
   createInferenceSettingsHost,
 } from '@happyvertical/smrt-inference/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createInferenceSettingsPage } from '../host/settings.js';
+import { createInferenceSettingsPage } from '../template/src/lib/server/inference-settings-page.js';
 
 const requests: string[] = [];
 let server: Server;

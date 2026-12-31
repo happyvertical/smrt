@@ -7,7 +7,7 @@ const shellT = shellI18n.t;
 
 import { PromptSettingsPanel } from '@happyvertical/smrt-prompts/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-import { settingsActionUrl } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import { settingsActionUrl } from '#lib/settings-client.js';
 import { page } from '$app/state';
 import type { PageProps } from './$types';
 

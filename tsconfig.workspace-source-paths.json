@@ -1594,33 +1594,6 @@
       "@happyvertical/smrt-tags/utils": [
         "./packages/tags/src/utils.ts"
       ],
-      "@happyvertical/smrt-template-sveltekit/host/client": [
-        "./packages/template-sveltekit/host/client.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/generate": [
-        "./packages/template-sveltekit/host/generate.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/i18n": [
-        "./packages/template-sveltekit/host/i18n.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/plugin-mode": [
-        "./packages/template-sveltekit/host/plugin-mode.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/preferences": [
-        "./packages/template-sveltekit/host/preferences.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/server": [
-        "./packages/template-sveltekit/host/server.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/settings": [
-        "./packages/template-sveltekit/host/settings.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/sveltekit-client": [
-        "./packages/template-sveltekit/host/sveltekit-client.ts"
-      ],
-      "@happyvertical/smrt-template-sveltekit/host/workbook": [
-        "./packages/template-sveltekit/host/workbook.ts"
-      ],
       "@happyvertical/smrt-template-sveltekit/i18n/catalog": [
         "./packages/template-sveltekit/src/i18n/catalog.ts"
       ],
