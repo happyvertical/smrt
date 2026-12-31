@@ -5,12 +5,12 @@ import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
 
 // Freeze existing debt alongside the per-file checks. Lower this ceiling
 // when retiring exceptions. A new exception is never an admission path.
-const MAX_LEGACY_REFERENCES = 137;
+const MAX_LEGACY_REFERENCES = 19;
 
 const products =
   /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;
 const builder = /^@happyvertical\/smrt-app-shell(?:\/|$)/;
-const editor = /^@happyvertical\/smrt-(?:core\/)?app-models(?:\/|$)/;
+const editor = /^@happyvertical\/smrt-(?:app-models|core\/(?:app-models|cookbook\/tools))(?:\/|$)/;
 // These six packages own public platform integration. No new umbrella hosts
 // or technology-specific shells. Keep shared protocol libraries independent.
 const platforms = new Set([
@@ -90,7 +90,7 @@ function forbidden({ owner, shell, platform, starter }, specifier) {
     if (allowed && !allowed.has(owner)) return true;
   }
   if (products.test(specifier) || editor.test(specifier)) return true;
-  if (builder.test(specifier)) return owner !== 'smrt-app-shell';
+  if (builder.test(specifier)) return true;
   if ((starter || platform) && cookbook.test(specifier)) return true;
   return platform && domains.test(specifier);
 }
@@ -123,7 +123,12 @@ function* manifestReferences(dir, pkg, manifests) {
   if (retiring.has(name) || alternativeShell.test(name)) {
     yield 'platform:' + name;
   }
-  if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
+  if (products.test(pkg.name) || editor.test(pkg.name) || builder.test(pkg.name)) yield pkg.name;
+  for (const key of Object.keys(pkg.exports ?? {})) {
+    if (!key.startsWith('./')) continue;
+    const specifier = pkg.name + key.slice(1);
+    if (editor.test(specifier)) yield specifier;
+  }
   for (const deps of [
     pkg.dependencies,
     pkg.optionalDependencies,

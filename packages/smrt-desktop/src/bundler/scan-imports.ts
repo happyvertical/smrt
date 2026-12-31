@@ -52,12 +52,6 @@ export interface NonLiteralRef {
 export interface ExtractResult {
   readonly refs: readonly ImportRef[];
   readonly nonLiteral: readonly NonLiteralRef[];
-  /**
-   * How many times each reference occurs (`refs` lists one per kind and
-   * specifier), keyed `${kind}\0${specifier}`. Lets a caller check that
-   * every occurrence in a file is accounted for.
-   */
-  readonly occurrences: ReadonlyMap<string, number>;
 }
 
 // ---------------------------------------------------------------------------
@@ -303,10 +297,7 @@ export function extractImports(source: string): ExtractResult {
   const refs: ImportRef[] = [];
   const nonLiteral: NonLiteralRef[] = [];
   const seen = new Set<string>();
-  const occurrences = new Map<string, number>();
   const add = (ref: ImportRef) => {
-    const count = `${ref.kind}\0${ref.specifier}`;
-    occurrences.set(count, (occurrences.get(count) ?? 0) + 1);
     const key = `${ref.kind}\0${ref.specifier}\0${ref.lazy}`;
     if (!seen.has(key)) {
       seen.add(key);
@@ -404,7 +395,7 @@ export function extractImports(source: string): ExtractResult {
       }
     }
   }
-  return { refs, nonLiteral, occurrences };
+  return { refs, nonLiteral };
 }
 
 /**

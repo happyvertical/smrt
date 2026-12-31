@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "packageCount": 94,
+  "packageCount": 97,
   "catalogCount": 65,
-  "aggregateCount": 69,
+  "aggregateCount": 72,
   "english": 21226,
   "spanish": 21226,
   "packages": {
@@ -341,6 +341,16 @@
       "english": 0,
       "spanish": 0
     },
+    "smrt-linux": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-macos": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
     "smrt-mobile": {
       "kind": "framework",
       "english": 0,
@@ -377,6 +387,11 @@
       "spanish": 674
     },
     "smrt-web": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-windows": {
       "kind": "framework",
       "english": 0,
       "spanish": 0

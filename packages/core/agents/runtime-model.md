@@ -28,7 +28,7 @@ and method surfaces of a decorated class.
   They read current registry metadata so additive refresh defaults apply too.
 - **Additive refresh.** Default registration keeps the first exposure config.
   Explicit `refresh: true` refreshes runtime metadata and validators; it never
-  drops storage. The [app model editor](app-models.md) owns versioned edits.
+  drops storage. Applications own versioned edits.
 - **Field policy.** A field definition's `sensitive` and `readPermission` are
   registered with the field, whether or not the model has a calculated field:
   `createFieldFromManifest()` / `mergeManifestField()`
@@ -156,16 +156,13 @@ database executor; reference checks therefore retain transaction and tenant
 context. Registry generation invalidates collection field caches and live
 REST/MCP/CLI definitions.
 
-Use [`createAppModelEditor()`](app-models.md), exported from `./app-models`,
-for the person's versioned fields/lists. It supplies the cookbook source,
-tracked migrations, host-owned history, pending recovery, policy operations,
-manifest/web projections and publication readiness gate. Low-level registry
-registration alone still does not rewrite static route files or web modules.
+Applications own versioned editing, history, and publication. Registry
+registration does not rewrite static route or web modules. See
+[runtime exposure](runtime-exposure.md) for applying application policy to a
+declared surface.
 
-Executable coverage: `src/__tests__/runtime-model.test.ts`,
-`runtime-model-presentation.test.ts`, `same-name-app-subclass.test.ts`,
-and `app-model-editor.test.ts`. All use in-process SQLite; PostgreSQL/DuckDB
-editor activation and packaged desktop behavior are unverified.
+Executable coverage includes `runtime-model.test.ts`,
+`runtime-model-presentation.test.ts`, and `same-name-app-subclass.test.ts`.
 
 ## Database-generated fields (#4915)
 

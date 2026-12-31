@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { InferenceSettingsPageData } from '@happyvertical/smrt-inference/server';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import type { createInferenceSettingsPage } from '../host/settings.js';
+import type { createInferenceSettingsPage } from '../template/src/lib/server/inference-settings-page.js';
 import { messageCatalog } from '../src/i18n/catalog.js';
 
 // The runtime is built from app config at import; the action refuses before
@@ -65,7 +65,7 @@ describe('Inference settings saveKey action', () => {
   it('is wired to the panel and reports the stored state, never a key', () => {
     const mount = readFileSync(join(route, '+page.server.ts'), 'utf8');
     expect(mount).toContain('createInferenceSettingsPage(inferenceSettingsController())');
-    const server = readFileSync(join(here, '..', 'host', 'settings.ts'), 'utf8');
+    const server = readFileSync(join(here, '..', 'template/src/lib/server/inference-settings-page.ts'), 'utf8');
     expect(server).toContain('saveKey: async');
     // The load and the write both go through smrt-inference's controller,
     // which reads `keySet` from the resolver's redacted state.
@@ -73,7 +73,7 @@ describe('Inference settings saveKey action', () => {
     expect(server).toContain('controller.saveKey(session');
     expect(server).not.toContain('keySet: false');
     expect(readFileSync(join(route, '+page.svelte'), 'utf8')).toContain('InferenceSettingsPage {data}');
-    const page = readFileSync(join(here, '..', 'host', 'InferenceSettingsPage.svelte'), 'utf8');
+    const page = readFileSync(join(here, '..', 'template/src/lib/components/InferenceSettingsPage.svelte'), 'utf8');
     expect(page).toMatch(/<title>\{shellT\(ShellM\[['"]template_sveltekit\.inference_settings_page\.assistant_settings['"]\]\)\}<\/title>/);
     expect(page).toContain('<ShellSettingsPage basePath="/settings"');
     expect(page).toMatch(/title=\{shellT\(ShellM\[['"]template_sveltekit\.inference_settings_page\.assistant['"]\]\)\}/);

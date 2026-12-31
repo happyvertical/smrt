@@ -582,13 +582,6 @@ matrix) and the signing half of #4836 are `status: blocked` on them.
 4. **Product identity strings** (bundle identifier, display name) in the
    product's `smrt-desktop.json`, plus real product icons: the icons in
    `icons/` are placeholders and no product icons are supplied by the bundle.
-   Tricia's identity is decided and committed
-   (`../examples/tricia/smrt-desktop.json`: `Tricia`, `com.happyvertical.tricia`,
-   `tricia`); its icons are still the placeholders. Its release and update home
-   is GitHub Releases of the public repository `happyvertical/tricia`, where the
-   `latest.json` feed (smrt#4836) will be served. This workflow still publishes
-   to this repository's `desktop-latest` release, so pointing the publish step at
-   that repository is open, and so are the signing secrets and the updater key.
 5. **The product itself** for the `product_dir` and `bridge_path` inputs: a
    standalone app with `smrt-desktop.json`, its lockfile and a pre-bundled MCP
    bridge.
@@ -703,28 +696,16 @@ cargo test --locked
   under Release pipeline.
 - `.github/workflows/desktop-launch.yml` (path filtered, not required, not part
   of the `Verify build` legs) is the launch smoke for the generic example app
-  (`../examples/generic-app`, smrt#4835) and for Tricia
-  (`../examples/tricia`, the app shell; macOS arm64 only, triggered by
-  `packages/app-shell/**` too). Job `Bundle <app> app` builds the app (the
-  generic one from the repository's template, Tricia from a copy of
-  `packages/app-shell`) and bundles it for its targets
-  (`scripts/build-desktop-app.mjs --app generic|tricia`); `Launch <app> app (macos |
-  windows | linux)` compiles the wrapper without a product (`cargo build
-  --locked`) and runs `scripts/launch-smoke.mjs` against that bundle from an
-  empty data directory: ready origin in the log, window opened on origin plus
-  `ownerClaimRoute`, health 200, data directory created, the owner link
-  answering `403` without the launch secret (and for a wrong secret and a
-  foreign `Host`), `/setup` answering 200 with reopen guidance, a signed-out `/` that answers 200 with the same page check or redirects (302, 303 or 307) to exactly `/setup` as cookbook-template apps do (smrt#5764), no secret or token in the wrapper log, an orderly quit and no sidecar left. The local runtime now
-  opens its database on Windows through `@happyvertical/sql`'s
-  `windowsCustody.verify` (smrt#4837), so the Windows leg can pass, but no green
-  `windows-latest` run is recorded yet; the Windows and Linux legs stay
-  `continue-on-error` until one is. The unsigned wrapper is
-  the cargo build, not an installer: signed installers are the release path.
-  The Tricia Windows leg also builds an unsigned NSIS installer, installs it
-  silently and launches the installed wrapper with MinGW off `PATH`.
-  `Build the Windows ARM64 installer (Linux)` cross-compiles the same installer
-  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports;
-  `Install and launch tricia app (windows arm64)` runs it on Windows ARM64.
+  (`../examples/generic-app`, smrt#4835) and for a CLI-generated Cookbook app.
+  `Bundle <app> app` packages the app for its targets. `Launch <app> app`
+  compiles the wrapper with `cargo build --locked` and checks the bundle from
+  an empty data directory. It checks readiness, the owner link's secret and
+  origin rules, the signed-out setup flow, redaction, orderly quit and sidecar
+  cleanup. The generic Windows x64 job also builds and installs an unsigned
+  NSIS installer and launches it with MinGW off `PATH`.
+  `Build the Windows ARM64 installer (Linux)` cross-compiles an installer for
+  `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports. The Windows
+  ARM64 job runs the installed app.
 - The published tarball carries only what `smrt desktop build` needs: the crate
   sources, `Cargo.lock`, `scripts/launch-smoke.mjs`, `scripts/smoke-support.mjs`
   and `scripts/release-preflight.mjs` (`package.json` `files`; no `target/`, no
@@ -737,7 +718,7 @@ cargo test --locked
   fixtures of the GitHub API), the minisign verification (keys generated in the
   test), the release asset and feed assembly, and the workflow-structure test
   that keeps the signing secrets out of every build step, plus the pure parts of
-  the launch smoke and the desktop app build (generic and Tricia).
+  the launch smoke and the desktop app build (generic and Cookbook fixtures).
 
 Manual smoke run: in a debug build the resource directory is the executable directory, so put a
 `sidecar-manifest.json`, the sidecar script and a symlink named like the

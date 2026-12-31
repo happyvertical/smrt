@@ -8,7 +8,6 @@ import { aggregationSource, requiredCatalogGraph, requiredProductionDependencies
 import { plannerPackageName } from './planner-stock-catalog.mjs';
 
 export const applicationCatalogTargets = [
-  ['packages/app-shell/package.json', 'packages/app-shell/src/i18n/packages.generated.ts'],
   ['packages/template-sveltekit/template/package.json', 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts'],
 ];
 /** Application production manifests are authoritative even for catalog-free intermediaries. */

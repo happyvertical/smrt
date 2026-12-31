@@ -89,20 +89,11 @@ no stored preference. Unknown tenants, malformed rows and unreadable storage
 remain disabled. `write(enabled, revision)` uses the existing revision CAS.
 
 Load/refresh before serving and after external changes. Connect its synchronous
-`isEnabled(tenantId)` to the core cookbook runtime gate's host predicate. Writes
+`isEnabled(tenantId)` to the application's runtime exposure rule. Writes
 and `invalidate(tenantId)` call `notifyRuntimeExposureChanged`, so MCP hosts emit
 `tools/list_changed`. Invalidation closes the cached value until the next good
 read; multiple host processes must propagate invalidation. Hosts should expose
 this facade to owner settings, not a generic kind/surface write endpoint.
-The core [server tools](../../core/agents/cookbook-tools.md) use this same gate
-for offering and execution, including retained tools and approval resume.
-
-The permission registry reads the shared cookbook tool names from core's
-browser-safe `./cookbook` entry. Do not import the server-only `./cookbook/tools`
-adapter from this model package root: even a metadata import makes its
-`node:crypto` dependency reachable to browser bundlers. The preferences suite
-reuses bundle-gate's browser build and ownership attribution to guard this edge.
-
 ## Assistant settings
 
 `createAssistantSettingsPreference({store,isOwner})` owns the tenant-wide

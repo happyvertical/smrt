@@ -4,7 +4,7 @@ Every downstream smrt application and package consumer must meet these requireme
 
 ## Architectural Boundary: Scaffolding vs. Ongoing Project Definition
 
-Follow [ADR 0007](../adr/0007-framework-and-application-boundaries.md). Products own composition, SDKs and platform overrides. Use one application per platform shell. Choose local or remote execution independently.
+Follow [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md). Products own composition, SDKs and platform overrides. Use one application per platform shell. Choose local or remote execution independently.
 
 1. **Cookbook (`*.cookbook.json`) — Initial Scaffolding Only**: Starter blueprints consumed by `@happyvertical/smrt-planner`, `smrt-kitchen`, and `smrt cookbook apply` (`scaffold` / `create`) to scaffold a new project.
 2. **`smrt.config.ts` + TypeScript (`src/lib/objects/`, `src/lib/modules/<domain>/`) — Ongoing Project Definition**: Standard code-first smrt applications define runtime profiles, package mounts, route/surface exposure, and domain models in `smrt.config.ts` and TypeScript source. Ordinary apps do not use `smrt.cookbook.json` as an ongoing build authority: `smrt()` from `@happyvertical/smrt-core/vite` ignores `smrt.cookbook.json` by default (`#6623`) and logs a migration warning if a leftover `smrt.cookbook.json` is present without an explicit `smrt({ expose: [...] })` allowlist of exact `<pkg>:<Class>` refs (pass `expose: []` when hosting no dependency routes; wildcards are rejected).

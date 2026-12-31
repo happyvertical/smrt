@@ -82,7 +82,6 @@ async function aggregateOnlyFixture(run) {
   const manifests = {
     leaf: { name: 'leaf', type: 'module', exports: { './i18n/catalog': './src/i18n/catalog.js', './i18n/catalogs': './src/i18n/catalogs.js' } },
     wrapper: { name: 'wrapper', type: 'module', dependencies: { leaf: '*' }, exports: { './i18n/catalogs': './src/i18n/catalogs.js' } },
-    'app-shell': { name: 'host', dependencies: { wrapper: '*' } },
   };
   for (const [directory, manifest] of Object.entries(manifests)) write(`packages/${directory}/package.json`, JSON.stringify(manifest));
   write('packages/template-sveltekit/template/package.json', JSON.stringify({ name: 'copied-host', dependencies: { wrapper: '*' } }));
@@ -103,7 +102,7 @@ test('application producer retains required catalogs through a public aggregate-
   const { checkAggregatedCatalogs } = await import('./check-message-catalogs.mjs');
   await aggregateOnlyFixture(async root => {
     generateApplicationCatalogs(false, root);
-    for (const file of ['packages/app-shell/src/i18n/packages.generated.ts', 'packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']) {
+    for (const file of ['packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']) {
       assert.match(readFileSync(join(root, file), 'utf8'), /wrapper\/i18n\/catalogs/);
     }
     assert.match(readFileSync(join(root, 'packages/wrapper/src/i18n/catalogs.js'), 'utf8'), /leaf\/i18n\/catalogs/);
@@ -120,7 +119,7 @@ test('shared aggregate checker rejects a missing required catalog in an aggregat
 });
 
 
-for (const application of ['packages/app-shell/package.json', 'packages/template-sveltekit/template/package.json'])
+for (const application of ['packages/template-sveltekit/template/package.json'])
 test(`${application} production roots refuse an undeclared intermediary instead of silently dropping it`, async () => {
   const { writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');
@@ -128,7 +127,7 @@ test(`${application} production roots refuse an undeclared intermediary instead 
   const { checkAggregatedCatalogs } = await import('./check-message-catalogs.mjs');
   await aggregateOnlyFixture(async root => {
     writeFileSync(join(root, 'packages/wrapper/package.json'), JSON.stringify({name:'wrapper',type:'module',dependencies:{leaf:'*'}}));
-    for (const file of ['packages/app-shell/package.json', 'packages/template-sveltekit/template/package.json']) writeFileSync(join(root, file), JSON.stringify({name:'host'}));
+    for (const file of ['packages/template-sveltekit/template/package.json']) writeFileSync(join(root, file), JSON.stringify({name:'host'}));
     writeFileSync(join(root, application), JSON.stringify({name:'host',dependencies:{wrapper:'*'}}));
     assert.throws(() => generateApplicationCatalogs(false, root), /wrapper: declare the pure \.\/i18n\/catalogs public export/);
     await assert.rejects(checkAggregatedCatalogs(root), /wrapper: missing public aggregate catalog/);
@@ -157,7 +156,7 @@ test(`application aggregate excludes optional overlap when its install is ${inst
     writeFileSync(join(root,'packages/wrapper/package.json'),JSON.stringify({name:'wrapper',type:'module',dependencies:{leaf:'*'},optionalDependencies:{leaf:'*'},exports:{'./i18n/catalogs':'./src/i18n/catalogs.js'}}));
     if(!installed) rmSync(join(root,'packages/wrapper/node_modules/leaf'));
     generateApplicationCatalogs(false,root);
-    for(const file of ['packages/app-shell/src/i18n/packages.generated.ts','packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']) assert.doesNotMatch(readFileSync(join(root,file),'utf8'),/wrapper\/i18n\/catalogs/);
+    for(const file of ['packages/template-sveltekit/template/src/lib/i18n/packages.generated.ts']) assert.doesNotMatch(readFileSync(join(root,file),'utf8'),/wrapper\/i18n\/catalogs/);
     assert.equal(await checkAggregatedCatalogs(root),1);
     generateApplicationCatalogs(true,root);
   });
@@ -176,7 +175,7 @@ test('ordinary required catalog imports still fail when their install is missing
   });
 });
 
-for(const application of ['packages/app-shell/package.json','packages/template-sveltekit/template/package.json'])
+for(const application of ['packages/template-sveltekit/template/package.json'])
 test(`${application} does not auto-adopt a directly overlapping optional catalog`, async () => {
   const {readFileSync,writeFileSync} = await import('node:fs');
   const {join} = await import('node:path');

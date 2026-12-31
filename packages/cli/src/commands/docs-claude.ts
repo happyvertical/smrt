@@ -661,7 +661,7 @@ export function generateMarkdown(
     'For architecture or package fit, use `smrt knowledge:architecture-context --scope project --idea "<idea>"` or Dev MCP `build-context` with `task: architecture`. Both check the full packaged intent index when a row is absent from the local bundle.',
     '',
     'Keep product composition, policy and SDKs downstream. Use one platform shell per app. Choose local or remote execution independently.',
-    'Cookbooks are design-time inputs only. Application source owns routes, models and layout. The current bundled starter still mounts a legacy host even with `smrt.application.json`. Do not extend this dependency.',
+    'Cookbooks are design-time inputs only. Application source owns routes, models and layout. Set the generated provider packages and hosted models in `smrt.config.ts`.',
     '',
   );
 

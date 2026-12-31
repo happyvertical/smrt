@@ -20,7 +20,6 @@ describe('app starter orientation', () => {
       'packages/core/agents/cookbook.md',
       'packages/smrt-svelte/AGENTS.md',
       'packages/chat/AGENTS.md',
-      'packages/app-shell/AGENTS.md',
       'packages/projects/AGENTS.md',
       'packages/smrt-dev-mcp/AGENTS.md',
     ]) {
@@ -33,7 +32,7 @@ describe('app starter orientation', () => {
     }
     const guide = readFileSync(join(root, 'agents/start-app.md'), 'utf8');
     expect(guide).toContain(DEFAULT_TEMPLATE);
-    expect(guide).toContain('smrt.application.json');
+    expect(guide).toContain('src/lib/application.ts');
     expect(guide).toContain('https://github.com/happyvertical/smrt-start');
     expect(guide).toContain('ADR 0007');
     expect(guide).not.toContain('--runtime-composition');
@@ -66,7 +65,7 @@ describe('app starter orientation', () => {
     const reference = generateMarkdown([]);
     expect(reference).toContain(APP_START_GUIDE_URL);
     expect(reference).toContain(DEFAULT_TEMPLATE);
-    expect(reference).toContain('smrt.application.json');
+    expect(reference).toContain('hosted models in `smrt.config.ts`');
     expect(reference).not.toContain('--runtime-composition');
     expect(reference).toContain('one platform shell per app');
     expect(reference).toContain('Cookbooks are design-time inputs only');

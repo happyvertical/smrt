@@ -581,7 +581,7 @@ test('standards enforces Biome noExplicitAny / noUnusedVariables ratchet ceiling
           },
         },
         {
-          includes: ['packages/app-shell/src/**/*.ts'],
+          includes: ['packages/reports/src/**/*.ts'],
           linter: {
             rules: {
               suspicious: { noExplicitAny: 'off' },

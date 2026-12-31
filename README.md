@@ -201,7 +201,6 @@ Status legend:
 | [`smrt-cli`](./packages/cli/README.md) | Stable | Developer CLI, schema commands, generation, and knowledge tooling. |
 | [`smrt-app-cli`](./packages/app-cli/README.md) | Preview | Reusable branded application CLI and stdio MCP bridge. |
 | [`smrt-app-runtime`](./packages/app-runtime/README.md) | Preview | Validated local, self-hosted, and cloud composition with safe bootstrap, provider diagnostics, and profile-selected workers. |
-| [`smrt-app-shell`](./packages/app-shell/README.md) | Preview | Existing product builder pending extraction under ADR 0007. Supports versioned changes with undo, owner approvals, sandboxed code methods, MCP and an assistant. |
 | [`smrt-workbench`](./packages/smrt-workbench/README.md) | Preview | CWD-scoped package and project workbench for docs, APIs, routes, previews, and knowledge. |
 | [`smrt-workbench-host`](./packages/smrt-workbench/host/README.md) | Internal | Private SvelteKit browser host bundled with the workbench package. |
 | [`smrt-dev-mcp`](./packages/smrt-dev-mcp/README.md) | Stable | Development MCP server and repository knowledge tools. |
@@ -303,7 +302,10 @@ are reserved pending extraction. The catalog lists current implementations.
 | [`smrt-playground`](./packages/smrt-playground/README.md) | Preview | Package playground discovery, runtime, and host components. |
 | [`smrt-playground-host`](./packages/smrt-playground/host/README.md) | Internal | Private SvelteKit end-to-end test host for the playground runtime. |
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
-| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Shared desktop implementation for Windows, macOS and Linux. Direct application use is retiring. |
+| [`smrt-windows`](./packages/smrt-windows/README.md) | Preview | Packages standalone Windows apps as NSIS installers for x64 and ARM64. |
+| [`smrt-macos`](./packages/smrt-macos/README.md) | Preview | Packages standalone macOS app bundles with support for native capabilities on Apple Silicon. |
+| [`smrt-linux`](./packages/smrt-linux/README.md) | Preview | Packages standalone Linux apps as glibc-based Debian packages. |
+| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Internal | Shared Tauri wrapper and Node runtime implementation used by the three desktop packages. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
 | [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-access-relay`](./packages/access-relay/README.md) | Experimental | Blind relay between a paired phone and a desktop app, for access from outside the home network without port forwarding. |

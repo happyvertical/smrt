@@ -29,25 +29,11 @@
  * `scripts/measure-test-seconds.mjs` reproduces it). Packages under 30 s are
  * not listed. smrt-template-sveltekit is not listed either: it always has a
  * shard to itself (DEDICATED_PACKAGES), so its weight steers nothing.
- *
- * app-shell: see SPLIT_TEST_UNITS. Its three units were 1196 s as one unit
- * (merge-group run 44699654477), the long pole of `test-packages (2/5)`.
  */
 export const TEST_SECONDS = {
   '@happyvertical/smrt-agents': 77,
   '@happyvertical/smrt-analytics': 52,
   '@happyvertical/smrt-app-runtime': 504,
-  // #6349: the engine suite (unit + integration config) and import-workflow
-  // under the bundled worker; 244 s + 343 s measured locally (two vitest
-  // runs), one unit under the 1000 s integration unit, so not split.
-  '@happyvertical/smrt-app-shell#test:bundled-worker': 590,
-  '@happyvertical/smrt-app-shell#test:configs': 540,
-  // #6348 moved 19 worker/server-boot files (754 of 1306 s of the default
-  // config's file time, measured locally) into `test:integration`; the three
-  // weights below split the previous 951 + 785 s the same way.
-  '@happyvertical/smrt-app-shell#test:integration': 1000,
-  '@happyvertical/smrt-app-shell#test:unit:1of2': 370,
-  '@happyvertical/smrt-app-shell#test:unit:2of2': 370,
   '@happyvertical/smrt-assets': 48,
   '@happyvertical/smrt-bundle-gate': 55,
   '@happyvertical/smrt-bundle-gate#test:integration': 15,
@@ -87,21 +73,12 @@ export const TEST_SECONDS = {
 
 /**
  * `test:postgres` task seconds, PostgreSQL merge-group run of 2026-11-16, with
- * the #5649 additions from merge-group run 45076013203 (core), and #5664's
- * app-shell units.
+ * the #5649 additions from merge-group run 45076013203 (core).
  * Keys are package names, or `<package>#<task>` ids for a package listed in
  * SPLIT_POSTGRES_UNITS.
  */
 export const POSTGRES_TEST_SECONDS = {
   '@happyvertical/smrt-analytics': 40,
-  // app-shell: see SPLIT_POSTGRES_UNITS. 1386 s measured as one unit (12
-  // files, one process), the long pole of `remaining:1/3` (30.9 min). The
-  // unit weights split that by each file's test time in PostgreSQL run
-  // 45718543710 (1of3 postgres-drafts 393 s; 2of3 store-in-swap and six small
-  // files 227 s; 3of3 four files 201 s), scaled by 1386/822 to the measured total.
-  '@happyvertical/smrt-app-shell#test:postgres:1of3': 664,
-  '@happyvertical/smrt-app-shell#test:postgres:2of3': 383,
-  '@happyvertical/smrt-app-shell#test:postgres:3of3': 339,
   '@happyvertical/smrt-app-runtime': 41,
   '@happyvertical/smrt-cli': 33,
   '@happyvertical/smrt-commerce': 285,
@@ -124,21 +101,8 @@ export const POSTGRES_TEST_SECONDS = {
  * several hard-coded sibling tasks instead (#5647). Each task is its own
  * `package.json` script and `turbo.json` task, because Turbo hands `--` args
  * to the last command of an `&&` chain and to every package in a run.
- *
- * `app-shell` ran four Vitest configs back to back, 1049-1462 s as one unit.
- * The default config (`fileParallelism: false`) is split with `--shard`; the
- * pglite, dom and packed configs run together as `test:configs`. The `test`
- * script stays the local aggregate and is never scheduled in CI for a package
- * listed here, so no file runs twice.
  */
 export const SPLIT_TEST_UNITS = {
-  '@happyvertical/smrt-app-shell': [
-    'test:unit:1of2',
-    'test:unit:2of2',
-    'test:configs',
-    'test:integration',
-    'test:bundled-worker',
-  ],
   // #6348: `test` is the unit suite only. `test:integration` runs the
   // `*.integration.test.ts` files (vitest.integration.config.ts) that boot real
   // processes, so it is its own unit, selected with the package.
@@ -154,19 +118,8 @@ export const SPLIT_TEST_UNITS = {
  * is its own package script and `turbo.json` task so the two can run on
  * different runners. The `test:postgres` script stays the local aggregate and
  * is never scheduled in CI for a package listed here, so no file runs twice.
- *
- * `app-shell` (#5664) is three file-list units. Its 12 files each build their
- * own schemas and roles, so they need no shared database; each unit runs in
- * its own process on its own disposable database, and
- * `scripts/app-shell-postgres-units.test.mjs` pins that the units' files are
- * exactly `POSTGRES_SUITES`, each once.
  */
 export const SPLIT_POSTGRES_UNITS = {
-  '@happyvertical/smrt-app-shell': [
-    'test:postgres:1of3',
-    'test:postgres:2of3',
-    'test:postgres:3of3',
-  ],
   '@happyvertical/smrt-core': ['test:postgres:real', 'test:postgres:pglite'],
 };
 
@@ -240,7 +193,7 @@ export function balanceShards(names, count, seconds) {
     (a, b) => weight(b) - weight(a) || (a < b ? -1 : 1),
   );
   for (const name of longestFirst) {
-    // Units of one package (app-shell's) avoid sharing a shard while a shard
+    // Units of one package avoid sharing a shard while a shard
     // without a sibling exists: sibling units run in the same package
     // directory, and two of them can run at once under `--concurrency=2`.
     const owner = unitPackage(name);

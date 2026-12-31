@@ -3,6 +3,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { installers as linux } from '../../../smrt-linux/src/installers.js';
+import { installers as macos } from '../../../smrt-macos/src/installers.js';
+import { installers as windows } from '../../../smrt-windows/src/installers.js';
 import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
 import type { TargetTriple } from '../bundler/targets.js';
 import {
@@ -11,11 +14,11 @@ import {
 } from './constants.js';
 import { BuildError } from './errors.js';
 import {
+  runBuild as buildInstaller,
   buildToolchainEnv,
   cargoLockWrapperVersion,
   cargoPackageVersion,
-  createBuildPlan,
-  runBuild,
+  createBuildPlan as planInstaller,
 } from './run.js';
 import {
   APP,
@@ -25,6 +28,16 @@ import {
   OUT,
   TARGET,
 } from './testing/fixtures.js';
+
+const targets = { ...linux, ...macos, ...windows };
+const createBuildPlan = (
+  input: Parameters<typeof planInstaller>[0],
+  host: Parameters<typeof planInstaller>[1],
+) => planInstaller(input, host, targets);
+const runBuild = (
+  plan: Parameters<typeof buildInstaller>[0],
+  seams: Parameters<typeof buildInstaller>[1],
+) => buildInstaller(plan, seams, targets);
 
 const host = { platform: 'darwin' as const, arch: 'arm64', cwd: '/' };
 const plan = (extra: Record<string, unknown> = {}) =>

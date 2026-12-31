@@ -120,12 +120,7 @@ function writeSharedModule(
 
 async function installRuntime(directory: string): Promise<void> {
   const core = (await import('../../index.js')) as Record<string, unknown>;
-  const cookbookTools = (await import('../../cookbook/tools.js')) as Record<
-    string,
-    unknown
-  >;
   shared.__smrtEmittedCore = core;
-  shared.__smrtEmittedCookbookTools = cookbookTools;
 
   const modules = join(directory, 'node_modules');
   const corePackage = join(modules, '@happyvertical', 'smrt-core');
@@ -135,7 +130,7 @@ async function installRuntime(directory: string): Promise<void> {
     JSON.stringify({
       name: '@happyvertical/smrt-core',
       type: 'module',
-      exports: { '.': './index.js', './cookbook/tools': './cookbook-tools.js' },
+      exports: { '.': './index.js' },
     }),
   );
   writeSharedModule(join(corePackage, 'index.js'), '__smrtEmittedCore', core, {
@@ -149,11 +144,6 @@ async function installRuntime(directory: string): Promise<void> {
       '});',
     ].join('\n'),
   });
-  writeSharedModule(
-    join(corePackage, 'cookbook-tools.js'),
-    '__smrtEmittedCookbookTools',
-    cookbookTools,
-  );
 
   const packages: Record<string, Record<string, string>> = {
     '@happyvertical/smrt-config': {

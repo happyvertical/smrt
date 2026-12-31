@@ -22,11 +22,10 @@ const block = (title, finish, startAt) =>
 test('unitKey names plain packages and split units, and skips other tasks', () => {
   assert.equal(unitKey('@happyvertical/smrt-chat:test'), '@happyvertical/smrt-chat');
   assert.equal(
-    unitKey('@happyvertical/smrt-app-shell:test:unit:1of2'),
-    '@happyvertical/smrt-app-shell#test:unit:1of2',
+    unitKey('@happyvertical/smrt-cli:test:integration'),
+    '@happyvertical/smrt-cli#test:integration',
   );
-  // app-shell's aggregate `test` never runs in CI, and builds are not tests.
-  assert.equal(unitKey('@happyvertical/smrt-app-shell:test'), null);
+  assert.equal(unitKey('@happyvertical/smrt-cli:test'), '@happyvertical/smrt-cli#test');
   assert.equal(unitKey('@happyvertical/smrt-chat:build'), null);
   assert.equal(unitKey('@happyvertical/smrt-content:generate:test'), null);
   assert.equal(unitKey('smrt-workbench-host:test'), 'smrt-workbench-host');
@@ -38,12 +37,12 @@ test('parseUnitSeconds takes finish minus Vitest start, per task', () => {
     // Two tasks overlap on the two lanes; each block carries its own times.
     block('@happyvertical/smrt-a:test', '20:46:00', '20:44:30'),
     block('@happyvertical/smrt-b:test', '20:47:00', '20:44:40'),
-    block('@happyvertical/smrt-app-shell:test:configs', '20:50:00', '20:48:00'),
+    block('@happyvertical/smrt-cli:test:integration', '20:50:00', '20:48:00'),
   ].join('\n');
   assert.deepEqual([...parseUnitSeconds(log)], [
     ['@happyvertical/smrt-a', 90],
     ['@happyvertical/smrt-b', 140],
-    ['@happyvertical/smrt-app-shell#test:configs', 120],
+    ['@happyvertical/smrt-cli#test:integration', 120],
   ]);
 });
 

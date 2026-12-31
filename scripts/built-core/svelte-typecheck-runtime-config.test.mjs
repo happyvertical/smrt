@@ -13,7 +13,7 @@ const runtimeConfig = `import { writeFileSync } from 'node:fs';
 writeFileSync(new URL('./runtime-vite-loaded', import.meta.url), 'loaded');
 export default {};`;
 
-const kitApps = new Set(['app-shell', 'assets', 'chat', 'content', 'images', 'planner']);
+const kitApps = new Set(['assets', 'chat', 'content', 'images', 'planner']);
 
 async function flattenPlugins(options) {
   const plugins = await Promise.all((options ?? []).map(async (option) => {
@@ -44,7 +44,6 @@ async function buildSvelteConfig(name) {
 }
 
 for (const name of [
-  'app-shell',
   'assets',
   'chat',
   'commerce',

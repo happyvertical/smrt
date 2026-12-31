@@ -55,7 +55,6 @@ export const INFRASTRUCTURE_SMRT_PACKAGES = new Set([
   '@happyvertical/smrt-android',
   '@happyvertical/smrt-app-mcp',
   '@happyvertical/smrt-app-runtime',
-  '@happyvertical/smrt-app-shell',
   '@happyvertical/smrt-bundle-gate',
   '@happyvertical/smrt-capacitor-session',
   '@happyvertical/smrt-cli',

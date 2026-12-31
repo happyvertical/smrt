@@ -185,6 +185,58 @@ describe('carried consumed-package manifest entries (#5035)', () => {
     ]);
   });
 
+  it('the consumer manifest write keeps models scanned from a sibling package and drops a delisted one (#6717)', async () => {
+    installProvider('2.0.0', ['Kept']);
+    writePreviousManifest({
+      // Scanned by smrtPlugin() from the sibling's source: no provider.
+      '@test/carried:Kept': carried('@test/carried', 'Kept', '2.0.0'),
+    });
+    const consume = () =>
+      buildStart(
+        smrtConsumer({
+          packages: ['@test/other'],
+          projectRoot: tmpDir,
+          disableScanning: true,
+          generateTypes: false,
+        }) as Plugin,
+      );
+    const other = join(tmpDir, 'node_modules', '@test', 'other');
+    mkdirSync(join(other, 'dist'), { recursive: true });
+    writeFileSync(
+      join(other, 'package.json'),
+      JSON.stringify({
+        name: '@test/other',
+        version: '1.0.0',
+        exports: { '.': './dist/index.js' },
+      }),
+    );
+    writeFileSync(join(other, 'dist', 'index.js'), 'export {};\n');
+    writeFileSync(
+      join(other, 'dist', 'manifest.json'),
+      JSON.stringify({
+        moduleType: 'smrt',
+        version: '1.0.0',
+        packageName: '@test/other',
+        objects: {
+          '@test/other:Listed': carried('@test/other', 'Listed', '1.0.0'),
+        },
+      }),
+    );
+
+    await consume();
+    expect(writtenKeys()).toEqual(['@test/carried:Kept', '@test/other:Listed']);
+
+    // The same entry, consumed from its package earlier, was delisted since.
+    writePreviousManifest({
+      '@test/carried:Kept': {
+        ...carried('@test/carried', 'Kept', '2.0.0'),
+        providerPackageName: '@test/carried',
+      },
+    });
+    await consume();
+    expect(writtenKeys()).toEqual(['@test/other:Listed']);
+  });
+
   function installExecutableOnlyProvider(classNames: string[]) {
     const dir = join(tmpDir, 'node_modules', '@test', 'legacy');
     mkdirSync(join(dir, 'dist', 'manifest'), { recursive: true });
