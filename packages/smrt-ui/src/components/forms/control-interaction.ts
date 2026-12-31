@@ -7,6 +7,7 @@
  */
 
 import { untrack } from 'svelte';
+import { nativeEventState } from './native-event-state.js';
 
 export type ControlKind =
   | 'text'
@@ -345,45 +346,6 @@ const consumedFallbackGestureEvents = new WeakMap<
   ControlInteractionRegistry,
   WeakSet<Event>
 >();
-
-const eventIsTrustedGetter =
-  typeof Event === 'undefined'
-    ? undefined
-    : Object.getOwnPropertyDescriptor(Event.prototype, 'isTrusted')?.get;
-const eventPhaseGetter =
-  typeof Event === 'undefined'
-    ? undefined
-    : Object.getOwnPropertyDescriptor(Event.prototype, 'eventPhase')?.get;
-
-function nativeEventState(
-  event: Event,
-): { isTrusted: boolean; eventPhase: number } | undefined {
-  const ownIsTrusted = Object.getOwnPropertyDescriptor(event, 'isTrusted');
-  if (
-    !eventPhaseGetter ||
-    Object.hasOwn(event, 'eventPhase') ||
-    (eventIsTrustedGetter && ownIsTrusted) ||
-    (!eventIsTrustedGetter &&
-      (!ownIsTrusted || ownIsTrusted.configurable || ownIsTrusted.writable))
-  ) {
-    return undefined;
-  }
-  try {
-    return {
-      isTrusted: eventIsTrustedGetter
-        ? Boolean(eventIsTrustedGetter.call(event))
-        : Boolean(
-            ownIsTrusted && 'get' in ownIsTrusted
-              ? ownIsTrusted.get?.call(event)
-              : ownIsTrusted?.value,
-          ),
-      eventPhase: Number(eventPhaseGetter.call(event)),
-    };
-  } catch {
-    // Native prototype getters reject plain objects and incompatible receivers.
-    return undefined;
-  }
-}
 
 function cloneFailureResult(command: ControlCommand): ControlCommandResult {
   let action: ControlCommandAction = 'stage';

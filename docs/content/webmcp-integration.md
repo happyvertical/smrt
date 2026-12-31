@@ -203,6 +203,26 @@ exposed. Unlike generated tools, a bespoke tool never receives the
 author already chose a stable name, and budgeting one intent against a shared
 generated-tool set could make an unrelated tool fail to register.
 
+### Ask the person before a tool acts
+
+A tool that changes something without a form to review should ask first.
+`ConfirmGate` from `@happyvertical/smrt-ui/feedback` shows the action, its
+target and any details, and resolves `true` only when the person allowed it
+with their own click or key press:
+
+```ts
+const allowed = await gate.ask({
+  action: 'Archive project',
+  target: project.name,
+  confirmLabel: 'Archive',
+  signal,
+});
+```
+
+Script clicks do not count, and a request on screen is never replaced by
+another. Write `action`, `target` and `details` from the page's own data, not
+from the agent's description of what it is doing.
+
 ## The in-page assistant sees the same tools
 
 The browser's `modelContext` is write-only from page script, so an in-page

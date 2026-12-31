@@ -38,7 +38,7 @@ pnpm add @happyvertical/smrt-ui
 | Capture | `CameraCapture`, `SignaturePad` |
 | Touch entry and viewing | `NumericKeypad` (`/forms`), `DocumentViewer` (`/display`) |
 | Actions and display | `Button`, `Dropdown`/`Menu`, `Badge`, `Chip`, `Avatar`, `Card`, `Skeleton`, `Tooltip`, `Tree` |
-| Disclosure and overlays | `Popover`, `Disclosure`, `Accordion`/`AccordionItem`, `Modal`, `Drawer`/`Sheet`, `PhoneSheet`, `ConfirmDialog` |
+| Disclosure and overlays | `Popover`, `Disclosure`, `Accordion`/`AccordionItem`, `Modal`, `Drawer`/`Sheet`, `PhoneSheet`, `ConfirmDialog`, `ConfirmGate` |
 | Feedback | `Alert`, `ToastViewport`, `Progress`, `Meter`, `Spinner`, `LoadingOverlay`, `WorkingStrip` |
 | Collections | `CollectionToolbar`, `CollectionList`/`ContentList`, `DataTable`, `Pagination` |
 | Layout and navigation | `Container`, `PageLayout`, `Grid`, `Stack`, `DescriptionList`, `ActionGroup`, `Header`, `Footer`, `PageHeader`, `EmptyState`, `Tabs`, `FilterChips` |
@@ -1437,7 +1437,41 @@ on close. Buttons remain disabled while `loading`, and Escape stays available.
 The native top layer replaces the previous fixed div; confirmation now stacks
 above an already open modal and makes its background inert. Escape is scoped to
 the active dialog rather than handled globally. Existing `open`, `loading` and
-action callbacks retain their controlled-state contracts.
+action callbacks retain their controlled-state contracts. A message longer than
+the screen scrolls between the title and the buttons. `initialFocus="cancel"`
+opens on Cancel instead of Confirm, and `onconfirm` receives the click event.
+
+ConfirmGate is the person's yes or no before a browser agent (WebMCP) acts.
+Mount one per page and call its exported `ask()` from the tool:
+
+```svelte
+<script lang="ts">
+  import { ConfirmGate } from '@happyvertical/smrt-ui/feedback';
+  let gate = $state<ConfirmGate>();
+
+  async function archive(signal: AbortSignal) {
+    const allowed = await gate?.ask({
+      action: 'Archive project',
+      target: 'Spring newsletter',
+      details: [{ label: 'Open items', value: '3' }],
+      confirmLabel: 'Archive',
+      signal,
+    });
+    if (allowed !== true) return;
+    // act
+  }
+</script>
+
+<ConfirmGate bind:this={gate} />
+```
+
+`ask()` resolves `true` only for the person's own click or key press on the
+confirm button. A click from page script (`isTrusted` is false) and the second
+half of a double-click are ignored. Cancel, Escape, the backdrop, an aborted
+`signal` and unmounting resolve `false`. So does a second `ask()` while a
+request is on screen, from this gate or any other in the document: nothing can
+replace what the person is reading. The gate holds back a page's own agent
+tools. It is not authorization, and the server still decides who may act.
 
 Browser feedback contracts run with `pnpm --filter @happyvertical/smrt-ui test:e2e`
 (after installing Playwright Chromium, or setting

@@ -44,6 +44,7 @@ export const NO_ROOT_ELEMENT = {
   'packages/smrt-ui/src/components/forms/CurrencySelect.svelte': CHILD,
   'packages/smrt-ui/src/components/forms/ProvinceSelect.svelte': CHILD,
   'packages/smrt-ui/src/components/feedback/Drawer.svelte': CHILD,
+  'packages/smrt-ui/src/components/feedback/ConfirmGate.svelte': CHILD,
   'packages/smrt-ui/src/components/permissions/PermissionCheck.svelte': SLOT,
   'packages/smrt-svelte/src/components/app/RuntimeDiagnosticsWebMcp.svelte': NONE,
   'packages/smrt-svelte/src/components/workspace/admin-shell/ActivityBadge.svelte': CHILD,
