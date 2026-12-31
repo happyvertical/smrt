@@ -7,13 +7,15 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_PRIVATE_ROOT_ENV,
@@ -21,13 +23,21 @@ import {
   custodyPathComponents,
 } from './app-private-root.js';
 import { runWithCustodyContext } from './custody-context.js';
-import { prepareLocalDatabaseStorage } from './index.js';
+import {
+  prepareLocalDatabaseStorage,
+  resolveLocalRuntimePaths,
+} from './index.js';
 import {
   ensureApplicationSecret,
   platformSecureFileCustody,
   preflightLocalApplicationRoot,
+  prepareLocalFilesystem,
 } from './local-custody.js';
-import { prepareApplicationStateRoot } from './state-root.js';
+import {
+  prepareApplicationStateRoot,
+  resolveApplicationStateRoot,
+} from './state-root.js';
+import { createSmrtSvelteKitRuntime } from './sveltekit/runtime.js';
 import type { WindowsCustodyRuntime } from './windows-custody.js';
 
 const onAndroid = <T>(action: () => T): T =>
@@ -157,6 +167,135 @@ describe.skipIf(process.platform === 'win32')(
         ).toThrow();
         expect(existsSync(join(system, 'elsewhere'))).toBe(false);
         expect(existsSync(data)).toBe(false);
+      });
+    });
+
+    it('retains the original installation and lock domain after an iOS sandbox move', async () => {
+      await onIos(async () => {
+        // The SDK on this branch refuses a simulated iOS host. Exercise the
+        // real filesystem and record checks with just the bootstrap query stubbed.
+        const boot = async (root: string, initialized: boolean) => {
+          vi.stubEnv(APP_PRIVATE_ROOT_ENV, root);
+          vi.stubEnv('XDG_STATE_HOME', join(root, 'state'));
+          const options = {
+            appId: 'demo',
+            dataDirectory: join(root, 'smrt', 'data'),
+            sourceRoot: join(root, 'server'),
+          };
+          const paths = resolveLocalRuntimePaths(options);
+          if (!initialized) {
+            mkdirSync(paths.root, { mode: 0o700, recursive: true });
+            writeFileSync(join(paths.root, '.smrt-local-runtime-demo'), '', {
+              mode: 0o600,
+            });
+          }
+          await preflightLocalApplicationRoot(
+            paths.root,
+            options.sourceRoot,
+            options.appId,
+          );
+          const db = {
+            query: async () => ({
+              rows: initialized ? [{ name: 'bootstrap' }] : [],
+            }),
+          } as unknown as DatabaseInterface;
+          const identity = await prepareLocalFilesystem(
+            paths,
+            options.sourceRoot,
+            db,
+            options,
+          );
+          return { identity, stateRoot: resolveApplicationStateRoot(options) };
+        };
+        const installed = await boot(app, false);
+        const relocated = join(system, 'new-container');
+        renameSync(app, relocated);
+        const upgraded = await boot(relocated, true);
+        expect(upgraded.identity).toEqual(installed.identity);
+        expect(upgraded.stateRoot).toBe(
+          join(relocated, 'state', basename(installed.stateRoot)),
+        );
+        expect(readdirSync(join(relocated, 'state'))).toEqual([
+          basename(upgraded.stateRoot),
+        ]);
+
+        // A valid record in another directory cannot stand in for the selected one.
+        renameSync(upgraded.stateRoot, join(relocated, 'state', 'unrelated'));
+        await expect(boot(relocated, true)).rejects.toMatchObject({
+          code: 'installation_unverified',
+        });
+        expect(existsSync(join(upgraded.stateRoot, 'installation.json'))).toBe(
+          false,
+        );
+      });
+    });
+
+    it('retains the iOS session cookie name across sandbox moves only', () => {
+      onIos(() => {
+        const cookieName = (
+          root: string,
+          appId = 'demo',
+          directory = 'data',
+        ) => {
+          vi.stubEnv(APP_PRIVATE_ROOT_ENV, root);
+          vi.stubEnv('XDG_STATE_HOME', join(root, 'state'));
+          return createSmrtSvelteKitRuntime({
+            appId,
+            sourceRoot: join(root, 'server'),
+            dataDirectory: join(root, 'smrt', directory),
+            enableTenancy: false,
+          }).sessionCookie.name;
+        };
+        const name = cookieName(app);
+        const relocated = join(system, 'new-container');
+        renameSync(app, relocated);
+        expect(cookieName(relocated)).toBe(name);
+        expect(cookieName(relocated, 'other')).not.toBe(name);
+        expect(cookieName(relocated, 'demo', 'other')).not.toBe(name);
+      });
+    });
+
+    it('isolates iOS state by app and contained data directory', () => {
+      onIos(() => {
+        const options = {
+          appId: 'demo',
+          dataDirectory: data,
+          sourceRoot: source,
+          environment: { XDG_STATE_HOME: join(app, 'state') },
+        };
+        const state = resolveApplicationStateRoot(options);
+        expect(
+          resolveApplicationStateRoot({ ...options, appId: 'other' }),
+        ).not.toBe(state);
+        expect(
+          resolveApplicationStateRoot({
+            ...options,
+            dataDirectory: join(app, 'other', 'data'),
+          }),
+        ).not.toBe(state);
+        for (const outside of [
+          app,
+          system,
+          join(system, 'outside'),
+          `${app}-other`,
+        ]) {
+          expect(() =>
+            resolveApplicationStateRoot({ ...options, dataDirectory: outside }),
+          ).toThrow();
+        }
+        expect(() =>
+          resolveApplicationStateRoot({ ...options, platformName: 'darwin' }),
+        ).toThrow();
+        expect(() =>
+          resolveApplicationStateRoot({
+            ...options,
+            environment: { XDG_STATE_HOME: system },
+          }),
+        ).toThrow("inside the app's private directory");
+        chmodSync(app, 0o710);
+        expect(() => resolveApplicationStateRoot(options)).toThrow(
+          'canonical directory',
+        );
       });
     });
 
