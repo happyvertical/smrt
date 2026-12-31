@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewDiagnostics } from './view-diagnostics.js';
 
 const view = {
@@ -14,6 +14,61 @@ const view = {
 } as const;
 
 describe('view diagnostics', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(12400);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('computes age from one snapshot clock and preserves zero counters', () => {
+    const entries = [
+      {
+        ...view,
+        hits: 0,
+        misses: 2,
+        lastRefreshAt: 12399,
+        source: 'offline',
+        reason: 'live',
+      },
+      { ...view, updatedAt: 13000, reason: 'recheck', failure: 'capacity' },
+    ] as const;
+    expect(viewDiagnostics(entries).views).toEqual([
+      { ...entries[0], ageMs: 55 },
+      { ...entries[1], ageMs: 0 },
+    ]);
+  });
+
+  it('drops invalid optional metrics and rejects invalid subscriber counts', () => {
+    for (const number of [-1, 1.5, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      const result = viewDiagnostics([
+        {
+          ...view,
+          updatedAt: number,
+          ageMs: 100,
+          hits: number,
+          misses: number,
+          lastRefreshAt: number,
+          failure: 'PRIVATE' as 'load',
+        },
+      ]);
+      expect(result.views[0]).toEqual({
+        name: view.name,
+        dependencies: view.dependencies,
+        policy: view.policy,
+        status: view.status,
+        subscribers: view.subscribers,
+        inFlight: view.inFlight,
+        source: view.source,
+        reason: view.reason,
+      });
+      expect(() =>
+        viewDiagnostics([{ ...view, subscribers: number }]),
+      ).toThrow();
+    }
+  });
+
   it('reports declared links and activity without retaining request or result data', () => {
     const secret = 'PRIVATE_SENTINEL';
     const dependencies = [...view.dependencies];
@@ -30,7 +85,7 @@ describe('view diagnostics', () => {
     };
     const result = viewDiagnostics([input]);
     dependencies.push(secret);
-    expect(result).toEqual({ total: 1, views: [view] });
+    expect(result).toEqual({ total: 1, views: [{ ...view, ageMs: 55 }] });
     expect(JSON.stringify(result)).not.toContain(secret);
   });
 
@@ -41,7 +96,9 @@ describe('view diagnostics', () => {
     }));
     const result = viewDiagnostics(entries);
     expect(result.total).toBe(100);
-    expect(result.views).toEqual(entries.slice(0, 64));
+    expect(result.views).toEqual(
+      entries.slice(0, 64).map((entry) => ({ ...entry, ageMs: 55 })),
+    );
   });
 
   it('omits unrecognized optional metadata and rejects unsafe labels', () => {
