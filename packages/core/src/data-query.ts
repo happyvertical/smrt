@@ -184,7 +184,7 @@ function positiveInteger(value: unknown, label: string): number {
   return normalized;
 }
 
-function normalizedInstant(value: unknown, label: string): string {
+export function normalizedInstant(value: unknown, label: string): string {
   const input = stringValue(value, label, 128);
   const match = RFC_3339_INSTANT.exec(input);
   if (!match) return fail(`${label} must be an RFC 3339 instant`);
@@ -744,7 +744,7 @@ interface FilterBudget {
   nodes: number;
 }
 
-function scalarForField(
+export function scalarForField(
   value: unknown,
   descriptor: DataQueryFieldDescriptor,
   label: string,
@@ -769,7 +769,7 @@ function scalarForField(
   return scalar;
 }
 
-function normalizeFilter(
+export function normalizeFilter(
   value: unknown,
   fields: Map<string, DataQueryFieldDescriptor>,
   depth = 0,

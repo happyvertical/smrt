@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { field, meta, SmrtObject, smrt } from '../index.js';
+import { readMetadata } from '../metadata.js';
 import { ObjectRegistry } from '../registry';
 import { SQLiteStrategy } from '../schema/ddl/sqlite-strategy.js';
 import { SchemaGenerator } from '../schema/generator.js';
@@ -153,6 +154,34 @@ describe('@meta({ indexed: true }) (R9)', () => {
     expect(
       schema.indexes.find((i) => i.columns?.includes('notes')),
     ).toBeUndefined();
+  });
+
+  it('reads an indexed STI value through the model without losing leading zeros', async () => {
+    const meetings = await ObjectRegistry.getCollection<IdxMeeting>(
+      'IdxMeeting',
+      { db },
+    );
+    const meeting = await meetings.create({
+      title: 'Planning',
+      roomNumber: '010',
+    });
+    await meeting.save();
+    const stored = await meetings.get({ id: meeting.id });
+    if (!stored?.id) throw new Error('Meeting was not persisted');
+    const subject = {
+      tenantId: 'fixture',
+      type: '@example/events:IdxMeeting',
+      id: stored.id,
+    };
+    const result = readMetadata(
+      {
+        subject,
+        field: { id: 'roomNumber', type: 'string', subjectType: subject.type },
+        asOf: '2026-01-01T00:00:00Z',
+      },
+      [{ subject, field: 'roomNumber', value: stored.roomNumber }],
+    );
+    expect(result).toEqual([{ value: '010', evidence: [] }]);
   });
 
   it('actually creates the index in the live SQLite database', async () => {

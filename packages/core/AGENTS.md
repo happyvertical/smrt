@@ -14,6 +14,7 @@ and repository rules.
 | `src/revision-guard.ts`, `src/unchanged-indexed.ts`, `src/native-duckdb.ts` | Guarded writes, PostgreSQL revision precision, unchanged indexed columns on referenced DuckDB rows (#3737) | [agents/revision-guard.md](agents/revision-guard.md) |
 | `src/collection.ts` | Projections, latest-related, facets, counts, read plans | [agents/collection-reads.md](agents/collection-reads.md) |
 | `src/collection.ts` | Limits, sort whitelist, generated list order | [agents/query-bounds.md](agents/query-bounds.md) |
+| `src/metadata.ts` | Typed reads over authorized owner observations, evidence and time bounds | [metadata reads](README.md#typed-metadata-reads) |
 | `src/data-query.ts` | Transport-neutral bounded query normalization | [agents/data-query.md](agents/data-query.md) |
 | `src/schema/`, `src/migrations/`, `src/cascade.ts`, `src/system/` | DDL parity, indexes, migrations, delete integrity, retention | [agents/schema-paths.md](agents/schema-paths.md) |
 | `src/schema/`, `src/migrations/`, `src/scanner/` | Data shape rules: required only with a reason, harden by subclass, migrate all or nothing (#4920) | [agents/data-shape-rules.md](agents/data-shape-rules.md) |
