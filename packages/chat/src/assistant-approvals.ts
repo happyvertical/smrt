@@ -124,6 +124,7 @@ export function requiresOwnerApproval(
           '@happyvertical/smrt-config',
           '@happyvertical/smrt-features',
           '@happyvertical/smrt-app-runtime',
+          // A stored control-model namespace, independent of package publication.
           '@happyvertical/smrt-app-shell',
           '@happyvertical/smrt-inference',
           '@happyvertical/smrt-approvals',

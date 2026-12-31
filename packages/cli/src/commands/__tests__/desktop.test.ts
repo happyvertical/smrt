@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import * as realBuilder from '@happyvertical/smrt-desktop/builder';
 import * as realBundler from '@happyvertical/smrt-desktop/bundler';
+import * as realBuilder from '@happyvertical/smrt-macos';
 import { describe, expect, it, vi } from 'vitest';
 import {
   type DesktopBuildIo,
@@ -10,6 +10,7 @@ import {
   type DesktopBundleIo,
   DesktopBundleUsageError,
   desktopCommands,
+  loadDesktopTarget,
   parseDesktopBundleOptions,
   runDesktopBuild,
   runDesktopBundle,
@@ -150,34 +151,6 @@ it('forwards an injected Node archive transfer to the bundle seams', async () =>
     expect.anything(),
     expect.objectContaining({ nodeArchiveTransfer }),
   );
-});
-
-it("hands the build tooling's pinned esbuild to the bundle seams (smrt#6349)", async () => {
-  const { io, run } = harness(ok);
-  const loadEsbuild = vi.fn(async () => ({
-    version: '0.0.0',
-    build: async () => ({}),
-  }));
-  expect(
-    await runDesktopBundle([], { out: '/out' }, { ...io, loadEsbuild }),
-  ).toBe(0);
-  expect(run).toHaveBeenCalledWith(
-    expect.anything(),
-    expect.objectContaining({ loadEsbuild }),
-  );
-  // The default loads smrt-cli's own esbuild dependency, lazily.
-  const source = readFileSync(
-    join(dirname(fileURLToPath(import.meta.url)), '../desktop.ts'),
-    'utf8',
-  );
-  expect(source).toMatch(/import\(\s*'esbuild'\s*\)/);
-  const cli = JSON.parse(
-    readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '../../../package.json'),
-      'utf8',
-    ),
-  ) as { dependencies: Record<string, string> };
-  expect(cli.dependencies.esbuild).toMatch(/^\d+\.\d+\.\d+$/);
 });
 
 describe('desktop bundle option parsing', () => {
@@ -467,8 +440,10 @@ describe('desktop bundle is loaded lazily', () => {
     const staticImports = source
       .split('\n')
       .filter((line) => /^import\s/.test(line) && !/^import type\s/.test(line));
-    expect(staticImports.join('\n')).not.toContain('smrt-desktop');
-    expect(source).toContain("import('@happyvertical/smrt-desktop/bundler')");
+    for (const target of ['macos', 'linux', 'windows']) {
+      expect(staticImports.join('\n')).not.toContain(`smrt-${target}`);
+      expect(source).toContain(`import('@happyvertical/smrt-${target}')`);
+    }
   });
 });
 
@@ -495,9 +470,9 @@ describe('desktop build', () => {
     const runBuild = vi.fn(async () => result);
     const createBuildSeams = vi.fn(async () => ({}) as never);
     const harness: DesktopBuildIo = {
-      loadBuilder: async () =>
+      loadBuilder: async (target) =>
         ({
-          ...realBuilder,
+          ...(await loadDesktopTarget(target)),
           runBuild,
           createBuildSeams,
           ...overrides,
@@ -656,6 +631,6 @@ describe('desktop build', () => {
       join(dirname(fileURLToPath(import.meta.url)), '../desktop.ts'),
       'utf8',
     );
-    expect(source).toContain("import('@happyvertical/smrt-desktop/builder')");
+    expect(source).toContain('loadBuilder: loadDesktopTarget');
   });
 });

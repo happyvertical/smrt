@@ -42,8 +42,6 @@ const validateMcpSchema = ajv.compile(mcpSchema);
 const PLUGIN_SCHEMA =
   'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
 const MCP_SCHEMA = 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json';
-const CANONICAL_SCOPE_REGISTRY =
-  '@happyvertical:registry=https://npm.happyvertical.com/';
 const SECRET_KEY =
   /(?:api[_-]?key|secret|token|password|authorization|credential)/i;
 const ENVIRONMENT_CREDENTIAL_FILE = /^\.env(?:\.|$)/;
@@ -520,44 +518,6 @@ function lstatExists(path: string) {
   } catch {
     return false;
   }
-}
-
-/**
- * Add the public, credential-free SMRT package route to a generated app.
- * A pre-existing scope route is an explicit consumer decision and must not be
- * silently replaced.
- */
-export function configureMcpAppsConsumerRegistry(appRoot: string) {
-  const npmrcPath = join(resolve(appRoot), '.npmrc');
-  let existing = '';
-  try {
-    const stat = lstatSync(npmrcPath);
-    if (stat.isSymbolicLink() || !stat.isFile())
-      throw new Error('Generated application .npmrc must be a regular file');
-    existing = readFileSync(npmrcPath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
-
-  const scopeLines = existing
-    .split(/\r?\n/)
-    .filter((line) => /^\s*@happyvertical:registry(?:\s|=|$)/.test(line));
-  if (scopeLines.length > 0) {
-    for (const line of scopeLines) {
-      const match =
-        /^\s*@happyvertical:registry\s*=\s*(\S+?)(?:\s+[;#].*)?\s*$/.exec(line);
-      if (!match || match[1] !== 'https://npm.happyvertical.com/')
-        throw new Error(
-          'Generated application already declares a different or malformed @happyvertical registry; refusing to replace it',
-        );
-    }
-    return;
-  }
-
-  writeFileSync(
-    npmrcPath,
-    `${existing}${existing && !existing.endsWith('\n') ? '\n' : ''}${CANONICAL_SCOPE_REGISTRY}\n`,
-  );
 }
 
 /** Copy the opt-in app route/resources and merge only its declared dependencies. */

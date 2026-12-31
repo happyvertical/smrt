@@ -1,5 +1,7 @@
 # ADR 0001: A Reusable KMP Mobile Foundation for SMRT
 
+> [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages) supersedes the platform ownership below. Use the six platform packages for new work.
+
 - **Status**: Accepted — Phase 0 decisions locked with the framework owner
   2026-07-01; see the
   [decision record](./0001-kmp-mobile-foundation-extraction-plan.md#phase-0-decision-record-locked-2026-07-01)

@@ -44,6 +44,7 @@ import type {
   SnapshotKeyProvider,
   VaultRestoreProvider,
 } from '../app/index.js';
+import { hasLegacyBuilderDatabase } from '../app/legacy-builder-data.js';
 import {
   type BackupAccount,
   type BackupPlace,
@@ -81,24 +82,9 @@ export interface CandidateRules {
    * the candidate's application database, already found whole.
    */
   verify(candidate: string, database: DatabaseSync): void | Promise<void>;
-  /** Passed to `restoreLatest`, which checks the app shell's second database. */
-  userAppEngine?: NonNullable<
-    Parameters<
-      typeof import('../app/index.js').restoreLatest
-    >[0]['userAppEngine']
-  >;
+  /** Verify additional product databases and match their recorded definitions. */
+  verifyAdditionalData?(candidate: string): void | Promise<void>;
 }
-
-/**
- * Whether an application database was made by a generated cookbook app, which
- * the app shell cannot open. Told by its own table, so a backup needs no mark.
- */
-export const isCookbookData = (database: DatabaseSync): boolean =>
-  database
-    .prepare(
-      "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_smrt_cookbook_host'",
-    )
-    .get() !== undefined;
 
 /** Which data the swap put in place, written before the swap is final. */
 interface Installed {
@@ -191,6 +177,38 @@ export async function discardRestoreRequest(place: BackupPlace): Promise<void> {
  * start on it.
  */
 export async function assertUsableCandidate(
+  candidate: string,
+  place: Pick<BackupPlace, 'dataRoot' | 'stateRoot'>,
+  originRetired: boolean,
+  rules: CandidateRules,
+  platformName: NodeJS.Platform = process.platform,
+): Promise<void> {
+  await verifyCandidateRoot(
+    candidate,
+    place,
+    originRetired,
+    rules,
+    platformName,
+  );
+  await verifyAdditionalCandidateData(candidate, rules);
+}
+
+async function verifyAdditionalCandidateData(
+  candidate: string,
+  rules: CandidateRules,
+): Promise<void> {
+  try {
+    if (hasLegacyBuilderDatabase(candidate) && !rules.verifyAdditionalData)
+      throw new RestoreRefused('backup_damaged');
+    await rules.verifyAdditionalData?.(candidate);
+  } catch (error) {
+    throw error instanceof RestoreRefused
+      ? error
+      : new RestoreRefused('backup_damaged');
+  }
+}
+
+async function verifyCandidateRoot(
   candidate: string,
   {
     dataRoot: liveRoot,
@@ -556,7 +574,13 @@ async function installVault(
       // Before the swap: `restoreLatest` alone would leave an app that cannot
       // start if the installation is another one and nobody declared it.
       verifyCandidate: (candidate) =>
-        assertUsableCandidate(candidate, place, originRetired, rules),
+        verifyCandidateRoot(candidate, place, originRetired, rules),
+      ...(rules.verifyAdditionalData
+        ? {
+            verifyAdditionalData: (candidate: string) =>
+              verifyAdditionalCandidateData(candidate, rules),
+          }
+        : {}),
     },
     beforeCommit: noteInstalled(work),
     // The owner was shown what is replaced; the old data is always kept.
@@ -566,7 +590,6 @@ async function installVault(
     originRetired: false,
     expectHead: source.expectHead,
     acceptUnverifiedHead: source.acceptUnverifiedHead,
-    ...(rules.userAppEngine ? { userAppEngine: rules.userAppEngine } : {}),
   });
 }
 

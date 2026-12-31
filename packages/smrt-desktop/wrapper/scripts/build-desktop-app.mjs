@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 // Builds a desktop example app from this checkout and bundles it with
-// `smrt desktop bundle`. Two apps are known (APPS below):
+// `smrt desktop bundle`. Two examples are available:
 //
 //   generic  examples/generic-app: the repository's own SvelteKit template.
-//   tricia   examples/tricia: the app shell (packages/app-shell), the
-//            desktop MVP product.
+//   cookbook  examples/generic-app: the generated Cookbook starter.
 //
 // Why a registry. The bundler installs production dependencies from the app's
 // own pnpm-lock.yaml and refuses anything that is not a registry package
@@ -18,13 +17,13 @@
 // anywhere else, no credential is read, and everything lives under --out.
 //
 //   node build-desktop-app.mjs --out <dir outside the checkout> \
-//     [--app generic|cookbook|tricia] \
+//     [--app generic|cookbook] \
 //     [--targets aarch64-apple-darwin,x86_64-unknown-linux-gnu] [--measure] \
 //     [--port <n>] [--bridge <file>] [--model-bank-smoke]
 //
 // Prerequisite: the workspace is installed and the app's packages are built
-// (generic: `pnpm turbo run build --filter=@happyvertical/smrt-template-sveltekit...`;
-// tricia: `--filter=@happyvertical/smrt-app-shell...` plus the cli and app-cli).
+// (`pnpm turbo run build --filter=@happyvertical/smrt-template-sveltekit...`
+// plus the CLI and the app CLI).
 // POSIX hosts only (the CI job runs on Linux; the targets are cross-bundled).
 
 import { stageBundle } from './release-preflight.mjs';
@@ -48,27 +47,17 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '..', '..', '..', '..');
 
 /**
- * The apps this script can build. `source` says where the application tree
- * comes from: the SvelteKit template, or a copy of the app shell. `example` is
- * the directory under examples/ with `smrt-desktop.json` (and an optional
- * `overlay/`).
+ * Framework-owned examples and their product configuration directories.
  */
 export const APPS = Object.freeze({
   generic: Object.freeze({
     example: 'generic-app',
-    source: 'template',
     packageName: 'generic-smrt-app',
   }),
   cookbook: Object.freeze({
     example: 'generic-app',
-    source: 'template',
     cookbook: 'desktop-smoke.cookbook.json',
     packageName: '@smrt-app/desktop-smoke',
-  }),
-  tricia: Object.freeze({
-    example: 'tricia',
-    source: 'app-shell',
-    packageName: '@happyvertical/tricia-app',
   }),
 });
 
@@ -186,140 +175,6 @@ export function isInside(parent, child) {
   const rel = relative(parent, child);
   return rel === '' || (!rel.startsWith('..') && !rel.startsWith(sep));
 }
-
-/**
- * The `catalog:` block of a pnpm-workspace.yaml as name -> range. Only the
- * flat `name: range` form the repository uses (optionally quoted).
- */
-export function parseCatalog(yamlText) {
-  const catalog = new Map();
-  let inside = false;
-  for (const line of yamlText.split('\n')) {
-    if (/^catalog:\s*$/.test(line)) {
-      inside = true;
-      continue;
-    }
-    if (!inside) continue;
-    if (/^\S/.test(line)) break;
-    const match = /^\s+(?:'([^']+)'|"([^"]+)"|([^\s:'"]+)):\s*(.+?)\s*$/.exec(line);
-    if (match) {
-      catalog.set(match[1] ?? match[2] ?? match[3], match[4].replace(/^['"]|['"]$/g, ''));
-    }
-  }
-  return catalog;
-}
-
-/** Dev dependencies the built app does not need (they only run its tests). */
-const SHELL_DROPPED_DEV = new Set(['@happyvertical/smrt-vitest', 'vitest']);
-
-/**
- * The `package.json` of the Tricia application tree, derived from the app
- * shell's: `workspace:*` and `catalog:` become the ranges `pnpm pack` would
- * publish (the local registry serves exactly the workspace versions), the test
- * tooling is dropped, and the shell package itself is added as a dependency.
- * The shell's build marks `@happyvertical/smrt-app-shell` external and
- * resolves its engine worker from that package at run time, so the bundle
- * must contain it as a registry package, exactly as any consumer app would.
- */
-export function shellAppManifest(shell, packages, catalog, { packageName, packageManager }) {
-  const resolveRange = (name, range) => {
-    if (range === 'catalog:' || range === 'catalog:default') {
-      const resolved = catalog.get(name);
-      if (!resolved) throw new Error(`${name} has no catalog entry`);
-      return resolved;
-    }
-    if (range.startsWith('workspace:')) {
-      const workspace = packages.get(name);
-      if (!workspace) throw new Error(`${name} is not a workspace package`);
-      return `^${workspace.json.version}`;
-    }
-    return range;
-  };
-  const resolveAll = (map, drop = new Set()) =>
-    Object.fromEntries(
-      Object.entries(map ?? {})
-        .filter(([name]) => !drop.has(name))
-        .map(([name, range]) => [name, resolveRange(name, range)]),
-    );
-  const dependencies = resolveAll(shell.json.dependencies);
-  dependencies[shell.json.name] = `^${shell.json.version}`;
-  return {
-    name: packageName,
-    version: shell.json.version,
-    private: true,
-    type: 'module',
-    packageManager,
-    engines: shell.json.engines,
-    // Native #lib paths resolve from the copied app's package boundary.
-    imports: shell.json.imports,
-    scripts: {
-      build: 'svelte-kit sync && vite build',
-      start: 'node build',
-    },
-    dependencies: Object.fromEntries(
-      Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
-    ),
-    devDependencies: resolveAll(shell.json.devDependencies, SHELL_DROPPED_DEV),
-  };
-}
-
-/**
- * Whether a path (relative to the app shell, POSIX separators) belongs in the
- * Tricia application tree: its source, config and static files, without its
- * tests, its package-only tooling or anything generated (the smrt() Vite plugin
- * regenerates the generated routes and types in the copy).
- */
-export function shellFileWanted(rel) {
-  if (/\.test\.(?:ts|mjs|js)$/.test(rel)) return false;
-  const generated = [
-    'src/lib/server/smrt-register.ts',
-    'src/lib/types/smrt-generated/',
-    'src/types/smrt-generated/',
-    'src/routes/api/apps/',
-    'src/routes/api/approvals/',
-    'src/routes/api/_changes/',
-    'src/routes/api/_events/',
-    'src/routes/api/_resources/',
-  ];
-  if (generated.some((prefix) => rel === prefix || rel.startsWith(prefix))) return false;
-  return (
-    rel === 'smrt.config.ts' ||
-    rel === 'svelte.config.js' ||
-    rel === 'tsconfig.json' ||
-    rel === 'vite.config.ts' ||
-    rel === 'tools/manifest-guard.ts' ||
-    rel === 'tools/kit-config.ts' ||
-    // Written into build/ by the Kit adapter step (#5546).
-    rel === 'tools/start-entry.js' ||
-    rel === 'tools/embed-entry.js' ||
-    rel === 'tools/operator-entry.js' ||
-    rel === 'tools/migrate-entry.js' ||
-    rel.startsWith('src/') ||
-    rel.startsWith('static/')
-  );
-}
-
-/** Every wanted file under the app shell, relative, sorted. */
-export function listShellFiles(shellDir) {
-  const found = [];
-  const walk = (dir, prefix) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const rel = `${prefix}/${entry.name}`;
-      if (entry.isDirectory()) walk(join(dir, entry.name), rel);
-      else if (entry.isFile() && shellFileWanted(rel)) found.push(rel);
-    }
-  };
-  for (const top of ['src', 'static', 'tools']) {
-    if (existsSync(join(shellDir, top))) walk(join(shellDir, top), top);
-  }
-  for (const file of ['smrt.config.ts', 'svelte.config.js', 'tsconfig.json', 'vite.config.ts']) {
-    if (existsSync(join(shellDir, file))) found.push(file);
-  }
-  return found.sort();
-}
-
-/** The pnpm workspace file of an app tree: only the build scripts it needs. */
-export const SHELL_APP_WORKSPACE_YAML = 'allowBuilds:\n  esbuild: true\n  protobufjs: true\n';
 
 export function parseArgs(argv) {
   const options = {
@@ -494,26 +349,6 @@ function backdateLocalRegistry(root, names) {
   }
 }
 
-/** The app's package.json, from which the workspace closure is computed. */
-function appRootManifest(app, packages) {
-  if (app.source === 'template') {
-    return JSON.parse(
-      readFileSync(
-        join(repoRoot, 'packages', 'template-sveltekit', 'template', 'package.json'),
-        'utf8',
-      ),
-    );
-  }
-  const shell = packages.get('@happyvertical/smrt-app-shell');
-  if (!shell) throw new Error('packages/app-shell is missing');
-  const catalog = parseCatalog(readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8'));
-  const { packageManager } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
-  return shellAppManifest(shell, packages, catalog, {
-    packageName: app.packageName,
-    packageManager,
-  });
-}
-
 function stageModelBankSmoke(app, version) {
   const file = 'model-bank-smoke.mjs';
   cpSync(join(here, file), join(app, file));
@@ -528,21 +363,13 @@ function stageModelBankSmoke(app, version) {
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-async function instantiateApp(app, root, registryUrl, manifest) {
+async function instantiateApp(app, root, registryUrl) {
   const dir = join(root, 'app');
   const example = join(repoRoot, 'packages', 'smrt-desktop', 'examples', app.example);
-  if (app.source === 'template' && !app.cookbook) {
+  if (!app.cookbook) {
     const templateIndex = join(repoRoot, 'packages', 'template-sveltekit', 'index.js');
     const { copyTemplate } = await import(pathToFileURL(templateIndex).href);
     copyTemplate(dir, { name: app.packageName });
-  } else if (app.source === 'app-shell') {
-    const shellDir = join(repoRoot, 'packages', 'app-shell');
-    for (const rel of listShellFiles(shellDir)) {
-      mkdirSync(dirname(join(dir, rel)), { recursive: true });
-      cpSync(join(shellDir, rel), join(dir, rel));
-    }
-    writeFileSync(join(dir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-    writeFileSync(join(dir, 'pnpm-workspace.yaml'), SHELL_APP_WORKSPACE_YAML);
   }
   if (existsSync(join(example, 'overlay'))) {
     cpSync(join(example, 'overlay'), dir, { recursive: true });
@@ -722,7 +549,10 @@ async function main() {
   const manifest = appSpec?.cookbook
     ? JSON.parse(readFileSync(join(root, 'app', 'package.json'), 'utf8'))
     : appSpec
-    ? appRootManifest(appSpec, packages)
+    ? JSON.parse(readFileSync(
+      join(repoRoot, 'packages', 'template-sveltekit', 'template', 'package.json'),
+      'utf8',
+    ))
     : builtAppManifest(JSON.parse(readFileSync(join(options.app, 'package.json'), 'utf8')), packages);
   const modelBankVersion = options.modelBankSmoke
     ? packages.get('@happyvertical/smrt-desktop').json.version
@@ -738,20 +568,16 @@ async function main() {
     publishWorkspace(packages, names, registry, root);
     backdateLocalRegistry(root, names);
     const app = appSpec
-      ? await instantiateApp(appSpec, root, registry.url, manifest)
+      ? await instantiateApp(appSpec, root, registry.url)
       : stageBuiltApp(options.app, options.buildDir, root, registry.url, manifest);
     if (modelBankVersion) stageModelBankSmoke(app, modelBankVersion);
     // The first install resolves the lock against the local registry; the
-    // build is adapter-node's (`smrt app build` for the template, the same
-    // Vite build for the shell).
+    // build is adapter-node's via the template or generated app build.
     run('pnpm', ['install', '--ignore-scripts'], { cwd: app });
     if (appSpec?.cookbook) {
       run('pnpm', ['run', 'build'], { cwd: app });
-    } else if (appSpec?.source === 'template') {
-      run('pnpm', ['exec', 'smrt', 'app', 'build'], { cwd: app });
     } else if (appSpec) {
-      run('pnpm', ['exec', 'svelte-kit', 'sync'], { cwd: app });
-      run('pnpm', ['exec', 'vite', 'build'], { cwd: app });
+      run('pnpm', ['exec', 'smrt', 'app', 'build'], { cwd: app });
     }
     const bridge = buildBridge(root, options.bridge);
     const smrt = join(repoRoot, 'packages', 'cli', 'bin', 'smrt.js');

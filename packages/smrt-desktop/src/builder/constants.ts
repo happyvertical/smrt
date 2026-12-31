@@ -22,9 +22,6 @@ export const WRAPPER_FILES: readonly string[] = Object.freeze([
   'native/apple-foundation-models.swift',
 ]);
 
-export const APPLE_FOUNDATION_MODELS_BIN =
-  'binaries/smrt-apple-foundation-models';
-
 /** Directories copied (regular files only) from the packaged wrapper. */
 export const WRAPPER_DIRS: readonly string[] = Object.freeze([
   'capabilities',
@@ -90,13 +87,6 @@ export const WRAPPER_PACKAGE_PATHS: readonly string[] = Object.freeze([
   'README.md',
 ]);
 
-/** The installer kind each OS gets (the AppImage is not supported in v1). */
-export const INSTALLER_KINDS = Object.freeze({
-  darwin: { bundles: 'app', directory: 'macos', match: /\.app$/ },
-  win32: { bundles: 'nsis', directory: 'nsis', match: /-setup\.exe$/ },
-  linux: { bundles: 'deb', directory: 'deb', match: /\.deb$/ },
-} as const);
-
 /**
  * Written as the updater public key when the product has none. Deliberately not
  * a valid key (the release preflight rejects it as a placeholder), so an
@@ -105,14 +95,6 @@ export const INSTALLER_KINDS = Object.freeze({
  */
 export const MISSING_UPDATER_KEY_PLACEHOLDER =
   'PLACEHOLDER-NO-UPDATER-KEY-CONFIGURED';
-
-/**
- * Where `wrapper/build.rs` leaves the WebView2 loader, per target. Tauri ships
- * that DLL by itself only for targets whose name ends in `-gnu`; the ARM64
- * build lists it as a resource, or the installed app would not start.
- */
-export const webview2LoaderPath = (target: string) =>
-  `target/${target}/WebView2Loader.dll`;
 
 export const SCRATCH_OVERLAY = 'tauri.build.json';
 export const PRODUCT_ICON_DIR = 'icons/product';

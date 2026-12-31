@@ -18,7 +18,6 @@ import {
 import { BUNDLE_STAGES, BundleError, bundleFailureDocument } from './errors.js';
 import { elf, machoThin, pe } from './native/testing/native-fixtures.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
-import { parseProductConfig } from './product-config.js';
 import {
   assertVerifiedNodePin,
   BUNDLE_FILES_FILENAME,
@@ -132,9 +131,7 @@ describe('runBundle layout', () => {
     expect(files).toContain('tauri.bundle.json');
     expect(files).toContain(BUNDLE_FILES_FILENAME);
     expect(files).toContain(BUNDLE_REPORT_FILENAME);
-    expect(result.stages).toEqual(
-      BUNDLE_STAGES.filter((s) => s !== 'measure' && s !== 'worker_bundle'),
-    );
+    expect(result.stages).toEqual(BUNDLE_STAGES.filter((s) => s !== 'measure'));
 
     // Pruned, removed and normalised content is gone.
     expect(files.some((f) => f.endsWith('.map'))).toBe(false);
@@ -860,17 +857,17 @@ try { require('optional-lib'); } catch {}
   });
 });
 
-describe('Tricia native package requirements', () => {
-  const tricia = parseProductConfig(
-    readFileSync(
-      new URL('../../examples/tricia/smrt-desktop.json', import.meta.url),
-      'utf8',
-    ),
-  );
+describe('LibSQL native package requirements', () => {
   const libsqlVersion = '0.5.29';
   const windowsBinding = '@libsql/win32-x64-msvc';
   const base = {
-    config: { requiredNativePackages: tricia.requiredNativePackages },
+    config: {
+      requiredNativePackages: {
+        'aarch64-apple-darwin': ['@libsql/darwin-arm64'],
+        'x86_64-unknown-linux-gnu': ['@libsql/linux-x64-gnu'],
+        'x86_64-pc-windows-gnu': [windowsBinding],
+      },
+    },
     buildFiles: { 'index.js': "import 'libsql';" },
     dependencies: { libsql: libsqlVersion },
   };
@@ -907,7 +904,7 @@ if (process.platform === 'win32' && process.arch === 'x64') require('${windowsBi
       windowsBinding,
       pe({ machine: 'x64', dll: true }),
     ],
-  ] as const)('requires the verified Tricia LibSQL binding for %s', async (target, binding, addon) => {
+  ] as const)('requires the verified LibSQL binding for %s', async (target, binding, addon) => {
     const missing = fixture({ ...base, packages: [libsql] });
     const error = await failure(
       runBundle(
@@ -943,7 +940,7 @@ if (process.platform === 'win32' && process.arch === 'x64') require('${windowsBi
     );
   });
 
-  it('bundles Tricia for Windows ARM64 without the Windows x64 binding', async () => {
+  it('bundles a Windows ARM64 app without the x64 LibSQL binding', async () => {
     const item = fixture({ ...base, packages: [libsql] });
     const plan = await item.plan({ target: 'aarch64-pc-windows-gnullvm' });
     expect(plan.requiredNativePackages).toEqual([]);
@@ -1007,11 +1004,7 @@ describe('determinism', () => {
 });
 
 describe('failure handling', () => {
-  // `worker_bundle` runs only for a product that turns it on; its own
-  // failures are in worker-bundle.test.ts.
-  const stages = BUNDLE_STAGES.filter(
-    (stage) => stage !== 'measure' && stage !== 'worker_bundle',
-  );
+  const stages = BUNDLE_STAGES.filter((stage) => stage !== 'measure');
 
   it.each(
     stages,

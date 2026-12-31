@@ -599,7 +599,10 @@ name goes to the bar's `iconComponent` prop with `size`, as `TenantNav`'s
   smrt-ui `FormActionBar`) replaces and the on-screen keyboard hides
   (`:root[data-keyboard-open]`). `phone.scrim` (default on) dims the page behind a drawer or
   sheet, `phone.swipeToClose` (default on) closes drawers by swiping. A `path` change on a
-  phone closes open drawers. `overlays` is a layer above the edges (and above
+  phone closes open drawers. Without a `phoneTopBar` or header band, a default
+  strip holds the "Menu" and "Tools" openers; `phoneMenuOpener={false}` drops
+  "Menu" (except while a form's action bar is up) for a bottom bar that already
+  opens the drawer, as `AppShell` does when its tab bar has "More". `overlays` is a layer above the edges (and above
   the bottom bar's row) for `PhoneSheet`s and status strips.
 - **Page contracts** on phones: `data-shell-breadcrumbs` is hidden only when
   the phone bar contains `data-shell-page-navigation-replacement` (the back

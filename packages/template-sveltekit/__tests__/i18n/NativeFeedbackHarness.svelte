@@ -3,7 +3,7 @@ import { type I18nStore, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { AppShell } from '@happyvertical/smrt-svelte/app';
 import Notes from '../../examples/notes/src/routes/notes/+page.svelte';
 import Prompts from '../../template/src/routes/settings/prompts/+page.svelte';
-import Setup from '../../../app-shell/src/routes/setup/+page.svelte';
+import Setup from '../../template/src/routes/setup/+page.svelte';
 import { templateText } from '../../template/src/lib/i18n/messages.js';
 let { store, setupMessage }: { store: I18nStore; setupMessage: string } = $props();
 setI18nContext(store);

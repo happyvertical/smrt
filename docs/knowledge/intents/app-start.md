@@ -1,7 +1,7 @@
 ---
 type: Capability
 title: "Start an app, build a dashboard, or rebuild a UI shell"
-description: "Find the CLI-bundled SvelteKit starter, Cookbook composition, and reusable shell and model-driven screens."
+description: "Build application-owned screens, choose a platform shell and use Cookbooks at design time."
 tags:
   - smrt
   - intent
@@ -30,21 +30,20 @@ sources:
 
 Start with the [SMRT app guide](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md).
 
-Use `smrt cookbook validate` and `smrt cookbook apply` to scaffold a
-recipe-based project. Apply defaults to the CLI-bundled SvelteKit template
-(`bundled:sveltekit`). Review [smrt-start](https://github.com/happyvertical/smrt-start)
-as a production-shaped reference or explicit template choice.[^s1]
+Keep product policy, navigation and reusable product SDKs downstream.
+Use one platform shell per app and choose local or remote execution separately.
+[ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md)
+defines ownership.
 
-Use `CookbookApp` from `@happyvertical/smrt-svelte/cookbook` for recipe-driven
-composition, or use `AppShell` from `@happyvertical/smrt-svelte/app` with
-model-driven screens and app-owned routes. Start ordinary edits in the app's
-existing guidance and implementation.[^s2]
+Use Cookbooks for planning and generation only. The current bundled
+`smrt cookbook apply` starter still includes a legacy host.[^s1]
+Compose `AppShell` from `@happyvertical/smrt-svelte/app` and model-driven
+screens with app-owned routes.[^s2]
 
 # Component pages
 
 - [smrt-cli](/components/smrt-cli.md)
 - [smrt-svelte](/components/smrt-svelte.md)
-- [smrt-app-shell](/components/smrt-app-shell.md)
 
 [^s1]: Cookbook apply template resolver.
 [^s2]: Cookbook, shell, and model-driven screens.

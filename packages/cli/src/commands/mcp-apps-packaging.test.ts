@@ -11,9 +11,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { configureSmrtConsumerRegistry } from '../utils/consumer-registry.js';
 import {
   addMcpAppsRuntime,
-  configureMcpAppsConsumerRegistry,
   scaffoldMcpAppsPackage,
   validateMcpAppsPackage,
 } from './mcp-apps-packaging.js';
@@ -52,8 +52,8 @@ describe('portable MCP Apps package validation', () => {
     const app = root();
     writeFileSync(join(app, '.npmrc'), 'strict-peer-dependencies=false');
 
-    configureMcpAppsConsumerRegistry(app);
-    configureMcpAppsConsumerRegistry(app);
+    configureSmrtConsumerRegistry(app);
+    configureSmrtConsumerRegistry(app);
 
     expect(readFileSync(join(app, '.npmrc'), 'utf8')).toBe(
       'strict-peer-dependencies=false\n@happyvertical:registry=https://npm.happyvertical.com/\n',
@@ -67,7 +67,7 @@ describe('portable MCP Apps package validation', () => {
       '@happyvertical:registry=https://registry.example.test/\n',
     );
 
-    expect(() => configureMcpAppsConsumerRegistry(app)).toThrow(
+    expect(() => configureSmrtConsumerRegistry(app)).toThrow(
       'refusing to replace',
     );
   });

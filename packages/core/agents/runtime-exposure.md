@@ -1,58 +1,29 @@
-# Live cookbook exposure over ahead-of-time generation
+# Application-controlled runtime exposure
 
 Generate REST routes, web collection definitions and tool definitions for a
 **declared installed superset**, using the existing explicit `smrt({ expose })`
 preset option. Declaration-level `api`/`mcp`/`cli` restrictions still apply; this
 runtime gate can only narrow them. Eager hosts migrate that superset before
 serving; SQLite hosts can opt into the activation contract below. Installing a
-package alone grants no cookbook access when the gate is on.
+package alone does not grant access when the gate is on.
 No gate installed preserves existing apps.
 
 ## Host integration
 
+Install one application-owned gate before serving. Its synchronous predicate
+receives the qualified model, any validated replacement identities, and the
+request context. Resolve policy using the trusted tenant. Return false when
+the model or policy is unavailable. The common boundary treats thrown errors
+as refusal. Gate installation and removal apply process-wide.
+
 ```ts
-import {
-  createCookbookRuntimeExposure,
-  filterRuntimeCookbookSnapshot,
-  filterRuntimeExposure,
-  isRuntimeModelEnabled,
-  notifyRuntimeExposureChanged,
-  setRuntimeExposureGate,
-  subscribeRuntimeExposure,
-} from '@happyvertical/smrt-core/runtime-exposure';
+import { setRuntimeExposureGate } from '@happyvertical/smrt-core/runtime-exposure';
 
-const gate = createCookbookRuntimeExposure({
-  catalog, // the SAME EngineCatalog as createCookbookEngine
-  engineFor: ({ tenantId }) => store.isReadable(tenantId)
-    ? store.engine(tenantId) : null,
-  predicate: (_model, { tenantId }) => preferences.componentsEnabled(tenantId),
+setRuntimeExposureGate({
+  isEnabled: ({ qualifiedName }, { tenantId }) =>
+    !!tenantId && !!qualifiedName && appPolicy.allows(tenantId, qualifiedName),
 });
-setRuntimeExposureGate(gate); // once, before accepting any request
 ```
-
-`engineFor` is synchronous and called on **every check**, with a trusted tenant
-from the host. It must return null or throw if the enabled set cannot be read;
-never return a stale engine during a store failure. Engine snapshots are kept
-current through the existing `subscribe` API. The adapter indexes membership
-once per engine change: request work is a tenant lookup, Set membership and the
-host predicate. The predicate is also synchronous, must return exactly true,
-and is evaluated on each check. Missing tenant, missing/unknown qualified model,
-missing engine, disposed gate and exceptions deny. `allowWithoutTenant: true`
-is an explicit option for a single-user host that has no tenant concept.
-
-A gate's engine subscriptions last until `gate.dispose()`; dispose replaced or
-retired gate instances to release their engines. `setRuntimeExposureGate(undefined)`
-removes the process opt-in. Gate slots are shared across copies through
-`globalThis`, matching the registry's process-wide behavior. Do not replace the
-global gate per request: its resolver selects the request's tenant.
-
-Use qualified catalog model ids. Recipe models and explicit features are the
-union of the currently enabled set; dependencies are expanded by the cookbook
-engine's existing commands. Runtime registrations carry
-`replacedQualifiedNames`, so enabling the provider model also enables the app's
-same-name replacement. A host projecting plain AOT identities can pass
-`replacements: modelReplacements(manifest)` (from core's manifest module) to the
-factory to canonicalize provider/app ids without importing model constructors.
 
 ## Entry points and UI
 
@@ -81,14 +52,12 @@ factory to canonicalize provider/app ids without importing model constructors.
 - Screens/navigation: core does not mount UI. On every page load and every
   exposure change, pass `filterRuntimeExposure(collectionDefinitions,
   def => def.objectRef, { surface: 'screen', tenantId })` to the screen host,
-  and `filterRuntimeCookbookSnapshot(engine.snapshot(), catalog, { tenantId })`
-  to navigation. Direct screen URLs must call `isRuntimeModelEnabled` before
+  to the screen host and evaluate the same policy for navigation. Direct URLs
+  must call `isRuntimeModelEnabled` before
   rendering, returning 404 on false. Do not render the raw AOT definitions.
-  These projections do not mutate the superset or the cookbook.
+  These projections do not mutate the static definitions.
 
-After a successful cookbook change, engine subscriptions invalidate tool
-catalogs. For a preference change or an engine/store replacement, the host
-calls `notifyRuntimeExposureChanged()` after publishing the new state (also on
+The application calls `notifyRuntimeExposureChanged()` after publishing the new state (also on
 store-read failure). `subscribeRuntimeExposure()` and
 `MCPGenerator.onToolsListChanged()` let in-process protocol hosts forward this
 as `server.sendToolListChanged()` and dispose the listener on close. Generated
@@ -169,10 +138,7 @@ A closure table already held by a standalone run-time model (an app editor
 list) is refused before any loader runs, so the process never holds two
 unrelated class families on one table; run-time subclasses and replacements
 that share a model's table are not refused.
-`coordinator.manifest` exposes the installed graph (for example to the app model
-editor's `activation` option for its name and table checks).
-
-A host supplies its existing database, persisted cookbook store, tenant gate and
+A host supplies its existing database, persisted policy, tenant gate and
 always-on models. Install the readiness gate **before accepting requests**, and
 await boot instead of importing eager registration or migrating the full registry:
 
@@ -187,45 +153,26 @@ const activation = createActivationCoordinator({
   db,
   manifest: activationManifest,
   loaders: activationLoaders,
-  alwaysOn: hostModelIds, // auth, cookbook persistence and other host needs
+  alwaysOn: hostModelIds, // authentication and other host needs
   readEnabled: () => store.readEnabledModelUnion(), // ALL tenants, not current user
 });
 setRuntimeExposureGate(activation.gate(gate)); // gate from Host integration above
 await activation.boot();
 ```
 
-`readEnabled` must return qualified model identities after recipe requirements
-have been expanded by the existing cookbook engine. It reads persisted state
-on each boot attempt; an unreadable store rejects boot. Pass the generated effective
-identity map as the cookbook gate's `replacements` when using AOT definitions:
-`new Map(Object.entries(activationManifest.models).map(([id, m]) => [id, m.effective]))`.
-Readiness and always-on membership grant no tenant access by themselves; the live
-cookbook gate and host predicate still decide access on every request.
+`readEnabled` returns the persisted, qualified model identities for all tenants
+on every boot attempt. An unreadable store rejects boot. Readiness only confirms
+the model is available. The application gate still controls access.
 
 Activation records no migrate run, so a production start still needs
 `smrt db:migrate`. A local SQLite app whose user cannot run it passes
 `provisionsDatabase: true`; see
 [schema paths](schema-paths.md), "Migrate before runtime starts".
 
-Before persisting/publishing a cookbook enable, `await activation.activate(ids)`
-for the resulting enabled model set. Then commit and publish the new cookbook
-through the host's existing store/engine update, notifying exposure subscribers.
-The host must serialize its cookbook updates and publish only persisted state;
-do not mutate the live engine first and leave it changed after a failed save.
-If persisted state already names an unready model, the readiness gate keeps it
-closed until activation/recovery succeeds. The coordinator owns schema/code
-readiness, not cookbook persistence, permission grants or tenant state.
-
-Pass the coordinator as `createCookbookToolService({ activation, ... })` in a
-lazy host. `recipes.enable`, applying a template and `app.undo` (on the
-cookbook it restores) reuse `coveredModels` on the
-private staged document, await activation after any required approval, recheck
-live authority/preference and revision, then commit through the existing CAS
-adapter. Migration failure returns `CookbookToolError` with `activation_failed`
-and its migration error, leaving the persisted recipe disabled and retryable.
-Successfully migrated tables survive a later preference/CAS refusal, but the
-tenant gate stays closed. The data-only `CookbookTools` control identity bypasses
-model readiness; its live owner, tenant, permission and preference checks remain.
+Before publishing enablement, await `activation.activate(ids)`. Persist the policy
+and notify exposure subscribers after publication. The readiness gate keeps a
+model closed until activation succeeds. The application still owns authorization,
+serialization and persistence.
 
 Coordinators live in a `globalThis` process slot. Reusing a scope with the same
 manifest/database handle returns the same coordinator; a conflicting configuration
@@ -331,7 +278,7 @@ HTTP, UI, inference or owner bootstrap performance improvement is claimed.
 
 ## Test design and evidence
 
-The activation, recipe-tool and subclass cases run on in-process SQLite and
+The activation and subclass cases run on in-process SQLite and
 PostgreSQL/PGlite. The historical measurements above are SQLite only; no DuckDB
 or packaged desktop performance is claimed. Gates themselves are
 browser-safe pure predicates and subscriptions. Ordinary model requests do not migrate; explicit activation runs migrations
@@ -341,8 +288,8 @@ before readiness is published. Activation cases exercise SQLite and PostgreSQL a
 | --- | --- | --- | --- | --- | --- |
 | Live REST | Same built handler: enable -> 200 | Disabled and disabled-again -> 404, before collection access | Owners A/B, two package identities, one SQLite handle | HTTP / integration | core test |
 | Tools | Enable -> stable tools; successful call | Disabled list empty and retained name refused | Authenticated tenant MCP contexts, same SQLite | MCP definitions/calls / integration | core test |
-| Notifications | Engine change invalidates subscribers; preference explicit invalidation | Unsubscribed listener not called | Process subscriber, no payload or DB | list_changed / unit + generated template checks | core test |
-| Tenancy/fail closed | Tenant B can access enabled model | A cannot; missing tenant/identity/engine, unreadable store and throwing predicate deny | Host-owned engine resolver / no DB side effects | All surfaces / unit + integration | core test |
+| Notifications | Application policy change invalidates subscribers | Unsubscribed listener not called | Process subscriber, no payload or DB | list_changed / unit + generated template checks | core test |
+| Tenancy/fail closed | Tenant B can access enabled model | A cannot; missing tenant/identity, unreadable store and throwing predicate deny | Application-owned rule / no DB side effects | All surfaces / unit + integration | core test |
 | AOT separation | Definition superset unchanged across enable/disable | Runtime listing cannot use it as authority | Generator / no DB needed | Generation / integration | core test |
 | Same-name app | Provider feature enables app REST/MCP identity | Disabled app replacement stays hidden; unrelated identity denied | Existing scanned A2 app/provider, SQLite migrations | Registry, storage provenance / integration | core test |
 | Collection tools | Collection resolves effective row identity | Closed/missing row identity denies | Qualified registry resolver | MCP/CLI/assistant / integration | package tests |
@@ -374,9 +321,7 @@ Commands: each touched package's `pnpm turbo run build --filter=<name>...`,
 | Shared STI identity | Child-first registry, provider root or same-name app root; REST/MCP create the effective base only while enabled, disabling refuses and leaves rows unchanged | In-process SQLite; scanned A2 fixture; REST and MCP integration | core `pnpm test` |
 | Lazy STI readiness | Same scanned fixture with automatic test schema preparation disabled; only the STI physical table migrates; REST factory works without collection priming | SQLite, existing migration tracker, child-first discovery; provider and app-root cases | core `pnpm test` |
 | Reference pickers | Existing Svelte screen source resolves effective app Customer, searches display label and gets custom fields after Invoice FK activation; preference off refuses retained source | Real screen source + AOT web metadata + REST, in-process SQLite | core `pnpm test` |
-| Lazy recipe tools | MCP enable waits for closure then REST 200; migration rollback reports tool error, recipe stays disabled, retry works; CAS failure stays gated | Real coordinator, private cookbook engine and SQLite CAS adapter | core `pnpm test` |
-| Durable tools/preference | Reopened owner authority disables after enable; approval binds template state; preference closing during activation refuses commit and completes consumed approval as failed | Existing app-runtime authority + SQLite ledger, same tool service | core `pnpm test` |
-| Held manifest tool | Enabled delete is durably held; disable or unreadable cookbook before owner decision refuses without deleting; terminal saved refusal cannot replay | In-process SQLite; mounted chat routes, real principal and approval ledger | chat `pnpm test` |
+| Held manifest tool | Enabled delete is durably held; disable or unreadable application policy before owner decision refuses without deleting; terminal saved refusal cannot replay | In-process SQLite; mounted chat routes, real principal and approval ledger | chat `pnpm test` |
 | Approval projection | Tenant owner and thread lists retain only the immutable public hold summary after disable; no args, recovery context, result or live model metadata | Same mounted routes | chat `pnpm test` |
 
 STI shared collection discovery keeps the effective base selected by the CRUD
@@ -431,11 +376,11 @@ external AI/provider execution is claimed.
 
 Shared core files touched by A3b (paths relative to `packages/core`):
 `AGENTS.md`, `package.json`, `agents/runtime-exposure.md`,
-`agents/cookbook-tools.md`, `src/migrations/orchestrate.ts`,
+`src/migrations/orchestrate.ts`,
 `src/migrations/__tests__/orchestrate.test.ts`, `src/consumer-plugin/index.ts`,
 `src/vite-plugin/index.ts`, `src/vite-plugin/sveltekit-generator.ts`,
 `src/vite-plugin/sveltekit-route-coordinator.ts`, `src/vite-preset/index.ts`,
-`src/runtime-exposure.ts`, `src/cookbook/tools.ts`, `src/cookbook/tools.test.ts`,
+`src/runtime-exposure.ts`,
 `src/generators/rest.ts`, `src/__tests__/same-name-app-subclass.test.ts`.
 Outside core: Expenses' model/reference regression, Social's model/reference
 regression and AGENTS target documentation; regenerated root component pages

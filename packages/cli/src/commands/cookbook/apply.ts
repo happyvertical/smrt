@@ -1,4 +1,4 @@
-/** Create or update a cookbook app, preserving authored models, policies and source. */
+/** Generate a source-owned application from a design-time cookbook. */
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -17,10 +17,15 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  parseCookbookText,
+  cookbookApiModelRefs,
   validateCookbook,
 } from '@happyvertical/smrt-core/cookbook';
-import type { Cookbook, CookbookModels } from '@happyvertical/smrt-types';
+import type { Cookbook } from '@happyvertical/smrt-types';
+import { configureSmrtConsumerRegistry } from '../../utils/consumer-registry.js';
+import {
+  applySmrtConfigPatch,
+  readDeclarativeSmrtConfig,
+} from '../smrt-config-editor.js';
 
 export const COOKBOOK_CONFIG_FILE = 'smrt.cookbook.json';
 export const APPLICATION_CONFIG_FILE = 'smrt.application.json';
@@ -46,71 +51,6 @@ const SMRT_PACKAGE_PREFIX = '@happyvertical/smrt-';
 const isSmrtPackageName = (name: string): boolean =>
   name.startsWith(SMRT_PACKAGE_PREFIX) || name === '@happyvertical/smrter';
 
-/** Rebind portable `models.packageName` and its local list references to a newly scaffolded project's scoped package name. */
-function rebindCookbookModelsPackage(
-  cookbook: Cookbook,
-  targetPackageName: string,
-): Cookbook {
-  if (!cookbook.models || cookbook.models.packageName === targetPackageName) {
-    return cookbook;
-  }
-  const sourcePkg = cookbook.models.packageName;
-  const listNames = new Set(Object.keys(cookbook.models.lists));
-  const rewriteRef = (ref: string): string => {
-    const prefix = `${sourcePkg}:`;
-    if (!ref.startsWith(prefix)) return ref;
-    const listName = ref.slice(prefix.length);
-    return listNames.has(listName) ? `${targetPackageName}:${listName}` : ref;
-  };
-  const rewriteFields = (
-    fields: CookbookModels['lists'][string]['fields'],
-  ): CookbookModels['lists'][string]['fields'] =>
-    Object.fromEntries(
-      Object.entries(fields).map(([name, field]) => [
-        name,
-        field.type === 'reference' && typeof field.target === 'string'
-          ? { ...field, target: rewriteRef(field.target) }
-          : { ...field },
-      ]),
-    );
-  const models: CookbookModels = {
-    version: 1,
-    packageName: targetPackageName,
-    lists: Object.fromEntries(
-      Object.entries(cookbook.models.lists).map(([name, list]) => [
-        name,
-        { ...list, fields: rewriteFields(list.fields) },
-      ]),
-    ),
-    fields: Object.fromEntries(
-      Object.entries(cookbook.models.fields).map(([targetRef, fields]) => [
-        rewriteRef(targetRef),
-        rewriteFields(fields),
-      ]),
-    ),
-  };
-  return {
-    ...cookbook,
-    features: (cookbook.features ?? []).map(rewriteRef).sort(),
-    policies: cookbook.policies.map((row) => ({
-      ...row,
-      objectRef: rewriteRef(row.objectRef),
-    })),
-    ...(cookbook.exposure
-      ? {
-          exposure: Object.fromEntries(
-            Object.entries(cookbook.exposure).map(([ref, surfaces]) => [
-              rewriteRef(ref),
-              [...surfaces],
-            ]),
-          ),
-        }
-      : {}),
-    models,
-  };
-}
-
-/** Lockfiles a template may ship; they resolve the template's own pins. */
 const LOCKFILES = [
   'pnpm-lock.yaml',
   'package-lock.json',
@@ -145,11 +85,8 @@ export interface ApplyOptions {
   cookbook: Cookbook;
   /** Packages the cookbook's recipes, features and policies need. */
   packages: string[];
-  /** Target directory (new project) or project directory (`into`). */
+  /** New project directory. */
   dir?: string;
-  into?: boolean;
-  /** Keep the recipe file as the build-time source for a new bundled host. */
-  runtimeComposition?: boolean;
   /** Installed/registry-backed allowlist from cookbook validation. */
   hostedModels?: readonly string[];
   /** Local path, `github:owner/repo[#ref]`, or a git URL. */
@@ -165,14 +102,14 @@ export interface ApplyOptions {
   /**
    * Version of this CLI. smrt releases in lockstep, so a new project's
    * `@happyvertical/smrt-*` packages are pinned to exactly this version when
-   * it is a plain release; it is also the last-resort range for `--into`.
+   * it is a plain release.
    */
   cliVersion: string;
   cwd?: string;
 }
 
 export interface ApplyPlan {
-  mode: 'new' | 'update';
+  mode: 'new';
   targetDir: string;
   template?: { spec: string; revision?: string };
   projectName?: string;
@@ -191,11 +128,9 @@ export interface ApplyPlan {
   removedLockfiles: string[];
   /** Template repository metadata not copied into the new project (#4239). */
   skippedTemplateFiles: string[];
-  config: 'create' | 'update' | 'unchanged';
+  config: 'create';
   configFile: string;
   hostedModels?: readonly string[];
-  /** Exact before/after document preview; app customizations take precedence. */
-  cookbookDiff: { before: Cookbook | null; after: Cookbook };
 }
 
 export interface ApplyResult {
@@ -249,7 +184,7 @@ export function releasedVersion(version: string): string | undefined {
 }
 
 /**
- * Range for packages an existing project (`--into`) does not declare yet:
+ * Range for added packages when the CLI is an unpublished build:
  * the framework line the project already uses (smrt packages release as one
  * fixed group), else this CLI's own version (exact when it is a release).
  */
@@ -320,7 +255,7 @@ export function scopedProjectName(
 ): string {
   const scope = /^@[a-z0-9][a-z0-9._~-]*\//.exec(templateName ?? '')?.[0];
   const prefix = scope ? scope.slice(0, -1) : DEFAULT_PROJECT_SCOPE;
-  const fit = (suffix: string) => {
+  const fitPackageName = (suffix: string) => {
     // A template scope can leave too little room for a suffixed basename;
     // the default scope always has room (and then cannot be the template's).
     const scopeOf = (candidate: string) =>
@@ -334,9 +269,9 @@ export function scopedProjectName(
   };
   // Never the template's own name (its app identity), compared after
   // truncation; suffixes are tried until the name differs.
-  let name = fit('');
+  let name = fitPackageName('');
   for (let n = 1; name === templateName; n += 1) {
-    name = fit(n === 1 ? '-project' : `-project-${n}`);
+    name = fitPackageName(n === 1 ? '-project' : `-project-${n}`);
   }
   return name;
 }
@@ -500,11 +435,6 @@ export function nextSteps(
     steps.push(`cd ${rel.startsWith('..') ? resolve(dir) : rel || '.'}`);
   }
   if (!installed) steps.push(`${pm} install`);
-  if ((json.smrt as { cookbookHost?: boolean } | undefined)?.cookbookHost) {
-    if (!installed) steps.push(`${run} build`);
-    steps.push(`${run} app:start`, `${run} app:open`);
-    return steps;
-  }
   steps.push(
     scripts['app:setup'] ? `${run} app:setup` : 'npx smrt app setup',
     scripts['app:doctor'] ? `${run} app:doctor` : 'npx smrt doctor',
@@ -515,7 +445,7 @@ export function nextSteps(
 function copyTemplate(template: AcquiredTemplate, targetDir: string): void {
   const skip = (name: string) => name === '.git' || name === 'node_modules';
   // A symlink copied into the project would let a later write (package.json,
-  // smrt.cookbook.json) land on whatever it points at, outside the project.
+  // application.ts) land on whatever it points at, outside the project.
   const refuseLink = (src: string): boolean => {
     if (lstatSync(src).isSymbolicLink()) {
       throw new ApplyError(
@@ -549,49 +479,30 @@ function copyTemplate(template: AcquiredTemplate, targetDir: string): void {
   }
 }
 
-/**
- * Stage the source cutover without altering the prior revision or user data.
- * The installed host must already have a successful baseline build.
- */
-export function stageCookbookGraduation(root = process.cwd()): string {
-  const { json: pkg } = readPackageJson(root);
-  if (!(pkg.smrt as { cookbookHost?: boolean } | undefined)?.cookbookHost)
-    throw new ApplyError(
-      'Graduation expects a bundled SvelteKit cookbook host',
-    );
-  const source = join(root, COOKBOOK_CONFIG_FILE);
-  const parsed = parseCookbookText(readFileSync(source, 'utf8'));
-  if (!parsed.ok) throw new ApplyError(parsed.errors.join('; '));
-  const options = join(root, '.smrt/host-options.json');
-  if (!existsSync(options))
-    throw new ApplyError(
-      'Build the original host first to capture its exposure',
-    );
-  const { expose } = JSON.parse(readFileSync(options, 'utf8')) as {
-    expose?: unknown;
-  };
-  if (!Array.isArray(expose) || expose.some((ref) => typeof ref !== 'string'))
-    throw new ApplyError(
-      'Original host build did not record its hosted models',
-    );
-  const output = join(root, APPLICATION_CONFIG_FILE);
-  try {
-    writeFileSync(
-      output,
-      renderJson({
-        initialComposition: parsed.cookbook,
-        hostedModels: expose,
-      }),
-      { flag: 'wx' },
-    );
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code === 'EEXIST')
-      throw new ApplyError(
-        `${APPLICATION_CONFIG_FILE} already exists; preserve or remove it before staging a new cutover`,
-      );
-    throw cause;
-  }
-  return output;
+function renderApplicationSource(
+  cookbook: Cookbook,
+  mounts?: { packages: readonly string[]; routes: readonly string[] },
+): string {
+  const navigation = (cookbook.links ?? [])
+    .filter((link) => !cookbook.layout?.hidden?.includes(`link:${link.id}`))
+    .map((link) => ({
+      href: link.href,
+      label: cookbook.layout?.items?.[`link:${link.id}`]?.label ?? link.label,
+      icon: link.icon ?? 'link',
+    }));
+  return [
+    '// Own and edit these choices in the application.',
+    `export const applicationTitle: string | null = ${JSON.stringify(cookbook.name ?? null)};`,
+    `export const applicationDescription: string | null = ${JSON.stringify(cookbook.description ?? null)};`,
+    `export const applicationNavigation: Array<{ href: string; label: string; icon: string }> = ${JSON.stringify(navigation, null, 2)};`,
+    ...(mounts
+      ? [
+          `export const applicationPackages: string[] = ${JSON.stringify([...new Set(mounts.packages)].sort(), null, 2)};`,
+          `export const applicationRoutes: string[] = ${JSON.stringify([...new Set(mounts.routes)].sort(), null, 2)};`,
+        ]
+      : []),
+    '',
+  ].join('\n');
 }
 
 /** Plan and (unless dry-run) perform the apply. */
@@ -599,63 +510,29 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
   const cwd = options.cwd ?? process.cwd();
   const spec = options.template ?? DEFAULT_TEMPLATE;
 
-  // Decide new vs update.
-  let mode: 'new' | 'update';
-  let targetDir: string;
-  if (options.into) {
-    mode = 'update';
-    targetDir = resolve(cwd, options.dir ?? '.');
-  } else {
-    const relative =
-      options.dir ?? (options.cookbook.name ? slug(options.cookbook.name) : '');
-    if (!relative) {
-      throw new ApplyError(
-        'Give a directory for the new project (smrt cookbook apply <file> <dir>), or use --into for the current project',
-      );
-    }
-    targetDir = resolve(cwd, relative);
-    if (existsSync(targetDir) && !isEmptyDir(targetDir)) {
-      if (
-        existsSync(join(targetDir, COOKBOOK_CONFIG_FILE)) &&
-        existsSync(join(targetDir, 'package.json'))
-      ) {
-        mode = 'update';
-      } else {
-        throw new ApplyError(
-          `${targetDir} is not empty and holds no ${COOKBOOK_CONFIG_FILE}; pick another directory, or pass --into to apply to an existing project`,
-        );
-      }
-    } else {
-      mode = 'new';
-    }
-  }
-
-  if (
-    options.runtimeComposition &&
-    (mode !== 'new' || spec !== DEFAULT_TEMPLATE)
-  )
+  const target =
+    options.dir ?? (options.cookbook.name ? slug(options.cookbook.name) : '');
+  if (!target)
     throw new ApplyError(
-      '--runtime-composition only applies to a new bundled SvelteKit app',
+      'Give a directory for the new project (smrt cookbook apply <file> <dir>)',
+    );
+  const targetDir = resolve(cwd, target);
+  if (existsSync(targetDir) && !isEmptyDir(targetDir))
+    throw new ApplyError(
+      `${targetDir} must be absent or empty. Edit existing applications in source.`,
     );
 
-  let template: AcquiredTemplate | undefined;
+  const template = acquireTemplate(spec);
   try {
-    let baseJson: PackageJson;
-    let baseRaw: string;
-    if (mode === 'new') {
-      template = acquireTemplate(spec);
-      ({ json: baseJson, raw: baseRaw } = readPackageJson(template.root));
-    } else {
-      ({ json: baseJson, raw: baseRaw } = readPackageJson(targetDir));
-    }
+    const { json, raw: baseRaw } = readPackageJson(template.root);
+    let baseJson = json;
 
     // A new project runs the smrt release this CLI is, not whatever the
     // template pinned when it was last touched (#4055): smrt releases in
     // lockstep, so this CLI's version is right for every smrt package.
     const warnings: string[] = [];
-    const smrtVersion =
-      mode === 'new' ? releasedVersion(options.cliVersion) : undefined;
-    if (mode === 'new' && !smrtVersion) {
+    const smrtVersion = releasedVersion(options.cliVersion);
+    if (!smrtVersion) {
       warnings.push(
         `this CLI's version (${options.cliVersion}) is not a published release, so the project keeps the template's @happyvertical/smrt-* ranges; pin them to a released smrt version before relying on the app`,
       );
@@ -667,31 +544,19 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
         smrtVersion,
       ));
     }
-    const skippedTemplateFiles =
-      mode === 'new'
-        ? TEMPLATE_REPOSITORY_FILES.filter((name) => {
-            const { root, files } = template as AcquiredTemplate;
-            return files
-              ? files.some((file) => file.split('/')[0] === name)
-              : existsSync(join(root, name));
-          })
-        : [];
-    // The template's lockfile resolves the ranges just replaced; keeping it
-    // would let the install (or a later frozen one) restore them.
-    // What the new project receives from the template: a local git
-    // template contributes only `files` (an ignored lockfile stays behind).
     const copied = (file: string): boolean => {
-      const { root, files } = template as AcquiredTemplate;
+      const { root, files } = template;
       return files ? files.includes(file) : existsSync(join(root, file));
     };
-    const removedLockfiles =
-      mode === 'new' && Object.keys(repinnedDependencies).length > 0
-        ? LOCKFILES.filter(copied)
-        : [];
-    // Decided from the copied files before a lockfile is dropped, since
-    // lockfiles name it.
-    const pm =
-      mode === 'new' ? packageManagerFrom(copied) : packageManager(targetDir);
+    const skippedTemplateFiles = TEMPLATE_REPOSITORY_FILES.filter((name) =>
+      template.files
+        ? template.files.some((file) => file.split('/')[0] === name)
+        : copied(name),
+    );
+    const removedLockfiles = Object.keys(repinnedDependencies).length
+      ? LOCKFILES.filter(copied)
+      : [];
+    const pm = packageManagerFrom(copied);
 
     const range = smrtVersion ?? chooseRange(baseJson, options.cliVersion);
     const addDependencies: Record<string, string> = {};
@@ -702,157 +567,39 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       else addDependencies[name] = range;
     }
 
-    const application =
-      mode === 'new' &&
-      spec === DEFAULT_TEMPLATE &&
-      !options.runtimeComposition;
-    if (application && !options.hostedModels && options.cookbook.recipes.length)
-      throw new ApplyError(
-        'Validate recipes before applying the bundled application template',
-      );
-    if (
-      mode === 'update' &&
-      existsSync(join(targetDir, APPLICATION_CONFIG_FILE))
-    )
-      throw new ApplyError(
-        'This app owns its composition in smrt.application.json. Edit that source and the app routes directly.',
-      );
-    // A new project never keeps the template's package name: the runtime
-    // derives the application identity (and so the OS data directory) from
-    // it, so two projects from one template would share a database. Name it
-    // from the cookbook, else from the target directory, under the template's
-    // scope: SMRT requires a scoped package name to qualify class names.
-    const projectName =
-      mode === 'new'
-        ? scopedProjectName(
-            npmNameFromText(options.cookbook.name ?? '') ??
-              npmNameFromText(basename(targetDir)) ??
-              'smrt-app',
-            typeof baseJson.name === 'string' ? baseJson.name : undefined,
-          )
-        : undefined;
-
-    const configName = application
-      ? APPLICATION_CONFIG_FILE
-      : COOKBOOK_CONFIG_FILE;
+    if (!options.hostedModels && options.cookbook.recipes.length)
+      throw new ApplyError('Validate recipes before generating an application');
+    const validated = validateCookbook(options.cookbook);
+    if (!validated.ok)
+      throw new ApplyError(`Invalid cookbook: ${validated.errors.join('; ')}`);
+    const cookbook = validated.cookbook;
+    const projectName = scopedProjectName(
+      npmNameFromText(cookbook.name ?? '') ??
+        npmNameFromText(basename(targetDir)) ??
+        'smrt-app',
+      typeof baseJson.name === 'string' ? baseJson.name : undefined,
+    );
+    const hostedModels =
+      options.hostedModels ?? cookbookApiModelRefs(cookbook, new Map());
+    const configName = 'src/lib/application.ts';
     const configFile = join(targetDir, configName);
-    if (existsSync(configFile) && !lstatSync(configFile).isFile())
-      throw new ApplyError('Application cookbook must be a regular file');
-    let before: Cookbook | null = null;
-    if (mode === 'update' && existsSync(configFile)) {
-      const parsedBefore = parseCookbookText(readFileSync(configFile, 'utf8'));
-      if (!parsedBefore.ok) {
-        throw new ApplyError(
-          `Existing ${configName} is not a valid cookbook: ${parsedBefore.errors.join('; ')}`,
-        );
-      }
-      before = parsedBefore.cookbook;
-    }
-
-    let mergedModels: CookbookModels | undefined;
-    if (mode === 'new' && options.cookbook.models) {
-      mergedModels = options.cookbook.models;
-    } else if (before?.models && options.cookbook.models) {
-      if (before.models.packageName !== options.cookbook.models.packageName) {
-        throw new ApplyError(
-          `Cannot apply cookbook models for "${options.cookbook.models.packageName}" into project with existing models for "${before.models.packageName}"`,
-        );
-      }
-      mergedModels = {
-        version: 1,
-        packageName: before.models.packageName,
-        lists: {
-          ...options.cookbook.models.lists,
-          ...before.models.lists,
-        },
-        fields: Object.fromEntries(
-          [
-            ...new Set([
-              ...Object.keys(options.cookbook.models.fields),
-              ...Object.keys(before.models.fields),
-            ]),
-          ].map((targetRef) => [
-            targetRef,
-            {
-              ...(options.cookbook.models?.fields[targetRef] ?? {}),
-              ...(before.models?.fields[targetRef] ?? {}),
-            },
-          ]),
-        ),
-      };
-    } else if (mode === 'update' && options.cookbook.models) {
-      const existingPkgName =
-        typeof baseJson.name === 'string' ? baseJson.name : '';
-      if (existingPkgName !== options.cookbook.models.packageName) {
-        throw new ApplyError(
-          `Cannot apply cookbook models for "${options.cookbook.models.packageName}" into project "${existingPkgName || '(unscoped)'}"; models.packageName must match package.json name`,
-        );
-      }
-      mergedModels = options.cookbook.models;
-    } else if (before?.models) {
-      mergedModels = before.models;
-    }
-
-    // Reapply selects recipes, never replaces the person's model extensions or
-    // policy edits. Incoming policies fill only previously unconfigured fields.
-    const incomingCookbook =
-      mode === 'new' && projectName && options.cookbook.models
-        ? rebindCookbookModelsPackage(options.cookbook, projectName)
-        : options.cookbook;
-    const policies = new Map(
-      (incomingCookbook.policies ?? []).map((row) => [
-        `${row.objectRef}\0${row.fieldName}`,
-        row,
-      ]),
-    );
-    for (const row of before?.policies ?? [])
-      policies.set(`${row.objectRef}\0${row.fieldName}`, row);
-    const candidateAfter: Cookbook = {
-      ...incomingCookbook,
-      ...(mode === 'new'
-        ? incomingCookbook.models
-          ? { models: incomingCookbook.models }
-          : {}
-        : mergedModels
-          ? { models: mergedModels }
-          : {}),
-      policies: [...policies.values()],
-    };
-    const validatedAfter = validateCookbook(candidateAfter);
-    if (!validatedAfter.ok) {
+    if (spec !== DEFAULT_TEMPLATE && copied(configName))
       throw new ApplyError(
-        `Invalid merged cookbook: ${validatedAfter.errors.join('; ')}`,
+        `Custom template already contains ${configName}; choose a template that leaves this generation entry available.`,
       );
-    }
-    const after = candidateAfter;
-    const customListRefs = new Set(
-      after.models
-        ? Object.keys(after.models.lists).map(
-            (name) => `${after.models!.packageName}:${name}`,
-          )
-        : [],
+    const configuration = renderApplicationSource(
+      cookbook,
+      spec === DEFAULT_TEMPLATE
+        ? undefined
+        : {
+            packages: options.packages,
+            routes: hostedModels,
+          },
     );
-    const hostedModels = application
-      ? (
-          options.hostedModels ??
-          (after.features ?? []).filter((ref) => !customListRefs.has(ref))
-        ).filter((ref) => !customListRefs.has(ref))
-      : undefined;
-    const configText = renderJson(
-      application ? { initialComposition: after, hostedModels } : after,
-    );
-    const config: ApplyPlan['config'] =
-      mode === 'update' && existsSync(configFile)
-        ? readFileSync(configFile, 'utf-8') === configText
-          ? 'unchanged'
-          : 'update'
-        : 'create';
-
     const plan: ApplyPlan = {
-      mode,
+      mode: 'new',
       targetDir,
-      template:
-        mode === 'new' ? { spec, revision: template?.revision } : undefined,
+      template: { spec, revision: template.revision },
       projectName,
       addDependencies,
       keptDependencies,
@@ -860,11 +607,25 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       repinnedDependencies,
       removedLockfiles,
       skippedTemplateFiles,
-      config,
+      config: 'create',
       configFile: configName,
-      ...(hostedModels ? { hostedModels } : {}),
-      cookbookDiff: { before, after },
+      hostedModels,
     };
+    if (spec !== DEFAULT_TEMPLATE)
+      warnings.push(
+        'Custom templates should import src/lib/application.ts into their SMRT config and navigation.',
+      );
+    if (
+      cookbook.models ||
+      cookbook.layout ||
+      cookbook.theme ||
+      cookbook.overviews ||
+      cookbook.policies.length ||
+      cookbook.specs
+    )
+      warnings.push(
+        'Review the original blueprint when authoring application models, layout, styles, overview pages and field policies.',
+      );
 
     // The package.json that results, for next steps and the write.
     const nextJson: PackageJson = { ...baseJson };
@@ -892,53 +653,49 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       };
     }
 
-    const written: string[] = [];
-    if (mode === 'new') {
-      mkdirSync(targetDir, { recursive: true });
-      copyTemplate(template as AcquiredTemplate, targetDir);
-      // The checkout hook changes pnpm's lockfile checksum even when it is
-      // inactive. Published cookbook apps must produce an inert lock that the
-      // desktop bundler can install without running hooks. Keep the hook only
-      // when this new bundled host explicitly selects a source checkout.
-      if (spec === DEFAULT_TEMPLATE && !process.env.SMRT_ROOT) {
-        rmSync(join(targetDir, '.pnpmfile.cjs'), { force: true });
+    mkdirSync(targetDir, { recursive: true });
+    copyTemplate(template, targetDir);
+    if (spec === DEFAULT_TEMPLATE) {
+      configureSmrtConsumerRegistry(targetDir);
+      renameSync(
+        join(targetDir, 'gitignore.template'),
+        join(targetDir, '.gitignore'),
+      );
+      const hook = join(targetDir, 'pnpmfile.template');
+      if (process.env.SMRT_ROOT) {
+        renameSync(hook, join(targetDir, '.pnpmfile.cjs'));
+        nextJson.scripts = {
+          ...(nextJson.scripts as Record<string, string>),
+          'smrt:build': 'smrt source build',
+        };
+      } else {
+        rmSync(hook);
       }
-      const ignore = join(targetDir, 'gitignore.template');
-      if (spec === DEFAULT_TEMPLATE && existsSync(ignore)) {
-        writeFileSync(join(targetDir, '.gitignore'), readFileSync(ignore));
-        rmSync(ignore);
-      }
-      // The bundled template ships its environment examples renamed (the
-      // desktop bundler refuses `.env.*` names inside a dependency).
-      if (spec === DEFAULT_TEMPLATE) {
-        for (const name of readdirSync(targetDir)) {
-          if (/^env(\..+)?\.example\.template$/.test(name))
-            renameSync(
-              join(targetDir, name),
-              join(targetDir, `.${name.slice(0, -'.template'.length)}`),
-            );
-        }
-      }
-      written.push(`${targetDir} (from template)`);
-      for (const file of removedLockfiles) {
-        rmSync(join(targetDir, file), { force: true });
+      for (const name of readdirSync(targetDir)) {
+        if (/^env(\..+)?\.example\.template$/.test(name))
+          renameSync(
+            join(targetDir, name),
+            join(targetDir, `.${name.slice(0, -'.template'.length)}`),
+          );
       }
     }
-    const packageJsonChanged =
-      mode === 'new' ||
-      Object.keys(addDependencies).length > 0 ||
-      Boolean(projectName);
-    if (packageJsonChanged) {
-      const file = join(targetDir, 'package.json');
-      const next = renderJson(nextJson, detectIndent(baseRaw));
-      if (mode === 'new' || next !== baseRaw) {
-        writeFileSync(file, next);
-        written.push(file);
-      }
-    }
-    if (config !== 'unchanged') {
-      writeFileSync(configFile, configText);
-      written.push(configFile);
+    for (const file of removedLockfiles)
+      rmSync(join(targetDir, file), { force: true });
+    const packageFile = join(targetDir, 'package.json');
+    writeFileSync(packageFile, renderJson(nextJson, detectIndent(baseRaw)));
+    mkdirSync(dirname(configFile), { recursive: true });
+    writeFileSync(configFile, configuration, {
+      flag: spec === DEFAULT_TEMPLATE ? 'w' : 'wx',
+    });
+    const written = [`${targetDir} (from template)`, packageFile, configFile];
+    if (spec === DEFAULT_TEMPLATE) {
+      const providerConfig = applySmrtConfigPatch(targetDir, {
+        addConsumerPackages: options.packages,
+        removeConsumerRoutes:
+          readDeclarativeSmrtConfig(targetDir).consumer.routes,
+        addConsumerRoutes: [...hostedModels],
+      });
+      if (providerConfig.configPath) written.push(providerConfig.configPath);
     }
 
     let installed = false;
@@ -957,14 +714,11 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       });
       if (result.status !== 0) {
         throw new ApplyError(
-          `${pm} install failed in ${targetDir}; the cookbook is applied, fix the install error and re-run it`,
+          `${pm} install failed in ${targetDir}; fix the install error and retry the install in the generated app`,
         );
       }
       installed = true;
-      if (
-        (mode === 'new' && spec === DEFAULT_TEMPLATE) ||
-        (nextJson.smrt as { cookbookHost?: boolean } | undefined)?.cookbookHost
-      ) {
+      if (spec === DEFAULT_TEMPLATE) {
         const built = spawnSync(command, args(['run', 'build']), {
           cwd: targetDir,
           stdio:
@@ -972,7 +726,7 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
         });
         if (built.status !== 0)
           throw new ApplyError(
-            'Cookbook host build failed; inspect the build output before starting it',
+            'Generated application build failed; inspect the build output before starting it',
           );
       }
     }
@@ -985,6 +739,6 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       warnings,
     };
   } finally {
-    template?.cleanup();
+    template.cleanup();
   }
 }

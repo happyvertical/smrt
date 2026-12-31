@@ -1085,3 +1085,44 @@ describe('DataTable phoneLayout', () => {
     expect(container.querySelector('[data-label]')).toBeNull();
   });
 });
+
+describe('DataTable rowHeader column', () => {
+  const headed = columns.map((column, index) =>
+    index === 0 ? { ...column, rowHeader: true } : column,
+  );
+
+  it('renders that column of each body row as a row header', () => {
+    const { container } = render(DataTable, {
+      props: { data, columns: headed, caption: 'People' },
+    });
+    const header = screen.getByRole('rowheader', { name: 'Ada' });
+    expect(header.tagName).toBe('TH');
+    expect(header).toHaveAttribute('scope', 'row');
+    expect(header).toHaveClass(
+      'smrt-data-table__cell',
+      'smrt-data-table__cell--row-header',
+    );
+    expect(header).toHaveAttribute('data-smrt-part', 'cell');
+    expect(screen.queryByRole('cell', { name: 'Ada' })).toBeNull();
+    expect(container.querySelectorAll('tbody th')).toHaveLength(data.length);
+  });
+
+  it('keeps the row header role and label in the phone card layout', () => {
+    render(DataTable, {
+      props: { data, columns: headed, caption: 'People', phoneLayout: 'cards' },
+    });
+    const header = screen.getByRole('rowheader', { name: 'Ada' });
+    expect(header).toHaveAttribute('role', 'rowheader');
+    expect(header).toHaveAttribute('data-label', 'Name');
+  });
+
+  it('keeps every body cell a td without it', () => {
+    const { container } = render(DataTable, {
+      props: { data, columns, caption: 'People' },
+    });
+    expect(container.querySelector('tbody th')).toBeNull();
+    expect(
+      container.querySelector('.smrt-data-table__cell--row-header'),
+    ).toBeNull();
+  });
+});

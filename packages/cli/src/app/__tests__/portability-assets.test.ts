@@ -365,6 +365,56 @@ afterEach(() => {
 });
 
 describe('asset-aware runtime portability', () => {
+  it('refuses legacy builder data before opening the logical export or import database', async () => {
+    const fixture = fixtureContext();
+    await exportFixture(fixture);
+    const bundle = readBundle(fixture);
+    const openDatabase = async () => {
+      throw new Error('the logical database must not be opened');
+    };
+    const source = portabilityContext(
+      fixture,
+      join(fixture.sourceDataRoot, 'app.sqlite'),
+      fixture.sourceAssetRoot,
+      fixture.stateRoot,
+    );
+    const productData = join(fixture.sourceDataRoot, 'user-app');
+    makePrivateDirectory(productData);
+    const builderDb = join(productData, 'app.db');
+    writeFileSync(builderDb, 'product data', { mode: 0o600 });
+    const destination = join(fixture.directory, 'partial-export.json');
+    await expect(
+      exportApplication({ ...source, openDatabase, path: destination }),
+    ).rejects.toThrow(/contains builder data/);
+    expect(existsSync(destination)).toBe(false);
+    expect(readFileSync(builderDb, 'utf8')).toBe('product data');
+
+    const target = await emptyTarget(fixture);
+    writeBundle(fixture.bundlePath, { ...bundle, userApp: { format: 2 } });
+    await expect(
+      importApplication({
+        ...target.context,
+        openDatabase,
+        path: fixture.bundlePath,
+      }),
+    ).rejects.toThrow(/contains builder data/);
+    expect(readdirSync(target.assetRoot)).toEqual([]);
+
+    writeBundle(fixture.bundlePath, bundle);
+    const existingProduct = join(target.context.paths.root, 'user-app');
+    makePrivateDirectory(existingProduct);
+    writeFileSync(join(existingProduct, 'app.db'), 'existing data', {
+      mode: 0o600,
+    });
+    await expect(
+      importApplication({
+        ...target.context,
+        openDatabase,
+        path: fixture.bundlePath,
+      }),
+    ).rejects.toThrow(/contains builder data/);
+  });
+
   it('round-trips the owner, tenant, record, association, bytes, and digest through a mode-0600 bundle', async () => {
     const fixture = fixtureContext();
     const { result } = await exportFixture(fixture);

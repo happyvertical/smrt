@@ -58,7 +58,6 @@ import {
 } from './backup.js';
 import {
   type CandidateRules,
-  isCookbookData,
   RestoreRefused,
   readRestoreRequest,
   settlePendingRestore,
@@ -173,7 +172,12 @@ function computer(name: string): BackupPlace {
 /** This app's snapshots are the ones without a cookbook host's table. */
 const rules: CandidateRules = {
   verify: (_candidate, db) => {
-    if (isCookbookData(db)) throw new RestoreRefused('other_kind');
+    const otherKind = db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_smrt_cookbook_host'",
+      )
+      .get();
+    if (otherKind) throw new RestoreRefused('other_kind');
   },
 };
 
@@ -708,6 +712,26 @@ describe('back up to a folder', () => {
 });
 
 describe('restore from a folder', () => {
+  it('refuses legacy builder data when only the main database is verified', async () => {
+    const place = computer('one');
+    await boot(place);
+    write(place, 'current');
+    const builder = join(place.dataRoot, 'user-app');
+    mkdirSync(builder, { mode: 0o700 });
+    writeFileSync(join(builder, 'app.db'), 'invalid builder database', {
+      mode: 0o600,
+    });
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+
+    await expect(
+      service.prepareRestore(TENANT, { source: 'folder', folder }),
+    ).rejects.toEqual(refusal('backup_damaged'));
+    expect(await readRestoreRequest(place.stateRoot)).toBeNull();
+    expect(note(place)).toBe('current');
+  });
+
   it('puts an earlier backup back at the next start and keeps what it replaced', async () => {
     const place = computer('one');
     await boot(place);
@@ -2524,6 +2548,8 @@ describe('the hosted service', () => {
     // Everybody is in the account, and the last to join can restore.
     const { value } = records.get('acct-a') as { value: string };
     expect(JSON.parse(value).head.devices).toHaveLength(3);
+    // confirmCode starts a backup. Let it finish before requesting a restore.
+    await settled(third.service);
     expect(
       (
         await third.service.prepareRestore(TENANT, {

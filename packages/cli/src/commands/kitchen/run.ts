@@ -5,8 +5,7 @@
 
 import { execFile } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { COOKBOOK_CONFIG_FILE } from '../cookbook/apply.js';
+import { resolve } from 'node:path';
 import { type KitchenAI, resolveKitchenAI } from './ai.js';
 import {
   type AppliedBody,
@@ -49,17 +48,11 @@ export interface KitchenRunOptions {
   stop?: Promise<never>;
 }
 
-/** The target must be new (absent or empty) or an existing kitchen project. */
+/** The target must be absent or empty. */
 export function checkTargetDir(dir: string): void {
   if (!existsSync(dir) || readdirSync(dir).length === 0) return;
-  if (
-    existsSync(join(dir, COOKBOOK_CONFIG_FILE)) &&
-    existsSync(join(dir, 'package.json'))
-  ) {
-    return;
-  }
   throw new PlannerError(
-    `${dir} is not empty and holds no ${COOKBOOK_CONFIG_FILE}; pick an empty directory (smrt kitchen <dir>)`,
+    `${dir} is not empty; pick an empty directory (smrt kitchen <dir>)`,
   );
 }
 

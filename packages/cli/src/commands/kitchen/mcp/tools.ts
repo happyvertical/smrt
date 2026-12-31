@@ -365,14 +365,14 @@ export const KITCHEN_TOOLS: readonly KitchenToolDefinition[] = [
     name: 'apply_plan',
     title: 'Create the project',
     description:
-      'Create the project from the plan in an absolute directory: copy the template, add the packages the recipes need to package.json, and write smrt.cookbook.json. Writes files, so ask the user to confirm the directory first; without confirm: true and the confirmCode from the preview nothing is written and the plan is previewed. The template is set by the server (--template), not chosen per call. Re-applying to a project that already has smrt.cookbook.json updates it. Does not install packages unless install is true.',
+      'Create the project from the plan in an absolute directory: copy the template, add the packages the recipes need to package.json, and generate application source. Writes files, so ask the user to confirm the directory first; without confirm: true and the confirmCode from the preview nothing is written and the plan is previewed. The template is set by the server (--template), not chosen per call. Does not install packages unless install is true.',
     inputSchema: input(
       {
         planId,
         dir: {
           type: 'string',
           description:
-            'Absolute path of the project directory: absent or empty for a new project, or an existing project that holds smrt.cookbook.json.',
+            'Absolute path of the project directory: absent or empty for a new project.',
           minLength: 1,
           maxLength: 1000,
         },
@@ -404,7 +404,7 @@ export const KITCHEN_TOOLS: readonly KitchenToolDefinition[] = [
       applied: { type: 'boolean' },
       confirmCode: { type: 'string' },
       dir: { type: 'string' },
-      mode: { type: 'string', enum: ['new', 'update'] },
+      mode: { type: 'string', enum: ['new'] },
       installed: { type: 'boolean' },
       packagesAdded: { type: 'array', items: { type: 'string' } },
       config: { type: 'string' },
@@ -1071,7 +1071,7 @@ export class KitchenSession {
     }
     const { plan: applied } = outcome.result;
     const added = Object.keys(applied.addDependencies);
-    const summary = `${applied.mode === 'new' ? 'new project' : 'update'} in ${applied.targetDir}; packages added: ${added.join(', ') || 'none'}; smrt.cookbook.json ${applied.config}`;
+    const summary = `new project in ${applied.targetDir}; packages added: ${added.join(', ') || 'none'}; ${applied.configFile} ${applied.config}`;
     const common = {
       planId: args.planId,
       dir: applied.targetDir,

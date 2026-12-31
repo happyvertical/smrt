@@ -956,10 +956,9 @@ describe('smrt kitchen mcp over stdio', () => {
       mode: 'new',
       config: 'create',
     });
-    const written = JSON.parse(
-      readFileSync(join(dir, 'smrt.cookbook.json'), 'utf8'),
-    );
-    expect(written.recipes).toEqual(cookbook.recipes);
+    expect(existsSync(join(dir, 'smrt.cookbook.json'))).toBe(false);
+    const source = readFileSync(join(dir, 'src/lib/application.ts'), 'utf8');
+    expect(source).toContain('@happyvertical/smrt-inventory');
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     expect(Object.keys(pkg.dependencies)).toContain(
       '@happyvertical/smrt-inventory',
@@ -967,27 +966,17 @@ describe('smrt kitchen mcp over stdio', () => {
     expect(pkg.name).toBe('@smrt-app/lotus');
     expect(existsSync(join(dir, 'node_modules'))).toBe(false);
 
-    // Re-applying the same plan changes nothing.
-    // An edited plan needs a fresh preview: the old token no longer fits.
-    const again0 = await call('apply_plan', {
+    // Generation cannot overwrite the app after the developer owns its source.
+    const again = await call('apply_plan', {
       planId,
       dir,
       confirm: true,
       confirmCode: token,
     });
-    expect(again0.data.ok).toBe(true);
-    const preview2 = await call('apply_plan', { planId, dir });
-    const again = await call('apply_plan', {
-      planId,
-      dir,
-      confirm: true,
-      confirmCode: preview2.data.confirmCode,
-    });
-    expect(again.data).toMatchObject({
-      ok: true,
-      mode: 'update',
-      config: 'unchanged',
-    });
+    expect(again.data.error.code).toBe('apply_refused');
+    expect(readFileSync(join(dir, 'src/lib/application.ts'), 'utf8')).toBe(
+      source,
+    );
   }, 60_000);
 
   it('starts from a library cookbook and says what the catalog lacks', async () => {

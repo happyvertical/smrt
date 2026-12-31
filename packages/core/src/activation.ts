@@ -20,7 +20,6 @@ import {
 import { isFrameworkBaseClass } from './registry/framework-base-classes.js';
 import { ObjectRegistry } from './registry.js';
 import {
-  COOKBOOK_TOOLS_MODEL,
   getRuntimeModelReadiness,
   notifyRuntimeExposureChanged,
   type RuntimeExposureGate,
@@ -59,14 +58,10 @@ export interface ActivationCoordinatorOptions {
 export interface ActivationCoordinator {
   /** Recover the persisted union before accepting requests. Safe to retry after failure. */
   boot(): Promise<void>;
-  /** Await BEFORE publishing/persisting cookbook enablement. Never unloads or drops on disable. */
+  /** Await before publishing enablement. It never unloads models or drops tables. */
   activate(models: Iterable<string>): Promise<void>;
   isReady(model: RuntimeExposureModel | string): boolean;
-  /**
-   * The installed graph, loaded or not. The app model editor reads its model
-   * ids and tables so a custom list never takes an installed model's name or
-   * table while that model's recipe is off.
-   */
+  /** The installed graph, including models that have not been loaded. */
   readonly manifest?: ActivationManifest;
   /** AND readiness with the host's live tenant gate. Install before boot, never per request. */
   gate(exposure: RuntimeExposureGate): RuntimeExposureGate;
@@ -195,7 +190,7 @@ export function createActivationCoordinator(
       const work = withRuntimeSchemaActivation(async () => {
         if (closure.models.every((id) => ready.has(id))) return;
         if (invalidGraph) throw invalidGraph;
-        // A standalone run-time model (an app editor list: `runtime-model:`,
+        // A standalone run-time model (`runtime-model:`,
         // extending nothing, replacing nothing) can already hold one of these
         // tables. Refuse before importing anything, so the process keeps one
         // class family per table. Run-time subclasses and replacements of a
@@ -227,7 +222,7 @@ export function createActivationCoordinator(
         const journalled = await runSerializedAgainstSystemTableBootstrap(
           options.db,
           engine,
-          (db) => journalListTables(db, undefined, engine),
+          (db) => journalListTables(db, engine),
         );
         for (const [table, list] of journalled)
           if (tables.has(table))
@@ -322,8 +317,7 @@ export function createActivationCoordinator(
     gate(exposure) {
       return {
         isEnabled: (model, context) =>
-          (model.qualifiedName === COOKBOOK_TOOLS_MODEL ||
-            coordinator.isReady(model)) &&
+          coordinator.isReady(model) &&
           exposure.isEnabled(model, context) === true,
         subscribe: exposure.subscribe?.bind(exposure),
       };

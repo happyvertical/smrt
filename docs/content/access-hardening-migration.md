@@ -1,5 +1,9 @@
 # Upgrading sessions, credentials, permissions and background jobs
 
+The App Shell instructions on this page apply to installations using the
+historical published package. The [application source migration guide](https://github.com/happyvertical/smrt/blob/main/packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source)
+covers the retired bundled Cookbook host.
+
 This release changes how sessions and credentials are stored, which permission a
 generated read or MCP write needs, which methods may run in the background, and
 how search text is matched. Everyone signs in again after it.
@@ -410,7 +414,7 @@ servers with `smrt generate-mcp`.
 
 7. **Lists made by owners** (applications on the cookbook template host only):
    run the script in
-   [Lists published before this rule](https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)
+   [Lists published before this rule](https://github.com/happyvertical/smrt/blob/3e92afc9544d71f9ec20bfadbbdebbb449facf05/packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)
    once for each list published before the upgrade. Until then only `owner` can
    write to it.
 

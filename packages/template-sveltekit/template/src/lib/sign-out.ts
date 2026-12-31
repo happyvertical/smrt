@@ -1,1 +1,1 @@
-export { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+export { signOut } from './settings-client.js';

@@ -4,11 +4,11 @@ Every downstream smrt application and package consumer must meet these requireme
 
 ## Architectural Boundary: Scaffolding vs. Ongoing Project Definition
 
-smrt separates initial project scaffolding from ongoing code-first definition and hosted no-code runtime mode (see [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md)):
+Follow [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md). Products own composition, SDKs and platform overrides. Use one application per platform shell. Choose local or remote execution independently.
 
 1. **Cookbook (`*.cookbook.json`) — Initial Scaffolding Only**: Starter blueprints consumed by `@happyvertical/smrt-planner`, `smrt-kitchen`, and `smrt cookbook apply` (`scaffold` / `create`) to scaffold a new project.
 2. **`smrt.config.ts` + TypeScript (`src/lib/objects/`, `src/lib/modules/<domain>/`) — Ongoing Project Definition**: Standard code-first smrt applications define runtime profiles, package mounts, route/surface exposure, and domain models in `smrt.config.ts` and TypeScript source. Ordinary apps do not use `smrt.cookbook.json` as an ongoing build authority: `smrt()` from `@happyvertical/smrt-core/vite` ignores `smrt.cookbook.json` by default (`#6623`) and logs a migration warning if a leftover `smrt.cookbook.json` is present without an explicit `smrt({ expose: [...] })` allowlist of exact `<pkg>:<Class>` refs (pass `expose: []` when hosting no dependency routes; wildcards are rejected).
-3. **`ApplicationDefinition` / `cookbookHost` — Explicit Opt-In Hosted Mode**: Mutable-schema and no-code application hosting (`cookbookHostVite`, `createCookbookApplication`, `_smrt_app_model_changes` revision journal; `apply-runtime-revision`) is an explicit opt-in mode (`smrt({ cookbookExposure: true })` / `cookbookHostVite()`), never the default for code-first apps.
+3. **Generation boundary** — Build and run the generated project without the cookbook or its runtime packages. The current bundled template still mounts a legacy host even with explicit composition. Do not extend that dependency.
 
 ## Toolchain & Package Manager
 
@@ -211,7 +211,7 @@ pnpm smrt doctor --db
 - [ ] All `@happyvertical/smrt-*` dependencies use lockstep semver (`^0.81.x`), never `workspace:*`
 - [ ] `vite.config.ts` sets `oxc.decorator` (`legacy: true`, `emitDecoratorMetadata: true`)
 - [ ] `vitest.config.ts` uses `smrtVitestPlugin()` with `['src/**/*.test.ts', 'src/**/*.spec.ts']` and matching `testTimeout` / `hookTimeout`
-- [ ] `smrt.config.ts` defines ongoing project config (`*.cookbook.json` reserved for initial scaffolding or explicit `cookbookHost` mode)
+- [ ] Application source defines ongoing configuration. The build and runtime work without cookbook inputs or runtime packages.
 - [ ] Local features live in `src/lib/modules/<domain>/` and re-export models via `src/lib/objects/index.ts`
 - [ ] `.smrt/` is listed in `.gitignore`
 - [ ] `pnpm smrt db:migrate` runs in local setup and deployment pipelines

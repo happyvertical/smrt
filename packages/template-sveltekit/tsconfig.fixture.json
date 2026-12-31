@@ -3,7 +3,6 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "paths": {
-      "@happyvertical/smrt-template-sveltekit/host/*": ["./host/*"],
       // Owning SDK source fixture; copied apps resolve the published entry.
       "@happyvertical/smrt-template-sveltekit/i18n/catalogs": ["./src/i18n/catalogs.ts"],
       "#lib": ["./template/src/lib"],
@@ -22,11 +21,6 @@
   "include": [
     "template/src/app.d.ts",
     "__tests__/commerceBootstrap.test.ts",
-    "__tests__/cookbookApply.*.test.ts",
-    "__tests__/cookbookHost.part*.test.ts",
-    "__tests__/cookbookClient.test.ts",
-    "__tests__/cookbookPluginMode.integration.test.ts",
-    "__tests__/onboardingWriteThrough.integration.test.ts",
     "__tests__/runtimeEntry.test.ts",
     "__tests__/runtimeOperations.test.ts",
     "__tests__/runtimeProfileReference*.ts",

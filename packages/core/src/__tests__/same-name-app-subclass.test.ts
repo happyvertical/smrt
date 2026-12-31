@@ -17,7 +17,6 @@ import {
 import { buildActivationManifest } from '../activation/generate.js';
 import { createActivationCoordinator } from '../activation.js';
 import { SmrtCollection } from '../collection';
-import { createCookbookEngine } from '../cookbook/engine/engine.js';
 import { foreignKey } from '../decorators';
 import { MCPGenerator } from '../generators/mcp';
 import { APIGenerator } from '../generators/rest';
@@ -31,10 +30,7 @@ import { MigrationTracker } from '../migrations/tracker';
 import { SmrtObject } from '../object';
 import { ObjectRegistry, smrt } from '../registry';
 import { createConsumerWorkspace } from '../registry/__tests__/helpers/consumer-workspace';
-import {
-  createCookbookRuntimeExposure,
-  setRuntimeExposureGate,
-} from '../runtime-exposure.js';
+import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import { ManifestGenerator } from '../scanner/manifest-generator';
 import type { SmartObjectManifest } from '../scanner/types';
 import { SchemaAggregator } from '../schema/schema-aggregator';
@@ -303,24 +299,7 @@ describe('same-name app subclass', () => {
       readEnabled: async () => [],
     });
     let components = true;
-    const catalog = {
-      models: [
-        {
-          id: `${UP}:Customer`,
-          name: 'Customer',
-          packageId: 'a2-upstream',
-          exposed: true,
-        },
-      ],
-      recipes: [],
-    };
-    const engine = createCookbookEngine({ catalog });
-    const gate = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: () => engine,
-      predicate: () => components,
-    });
-    engine.run({ name: 'add_features', input: { ids: [`${UP}:Customer`] } });
+    const gate = { isEnabled: () => components };
     setRuntimeExposureGate(activation.gate(gate));
     await activation.boot();
     const entries = selectWebCollectionEntries(merged);
@@ -378,7 +357,6 @@ describe('same-name app subclass', () => {
     components = false;
     expect(await target.source.get!(row.id!)).toBeUndefined();
     expect(activation.isReady(`${APP}:Customer`)).toBe(true);
-    gate.dispose();
   });
   it('preserves upstream storage and columns for plain, STI and CTI replacements', () => {
     for (const [name, table, inherited] of [
@@ -600,22 +578,13 @@ export class Profile extends ProfileBase { badge = ''; }
     else await migrate(manifest);
     const provider = `${UP}:Profile`;
     const effective = `${replacement ? APP : UP}:Profile`;
-    const catalog = {
-      models: [
-        {
-          id: provider,
-          name: 'Profile',
-          packageId: 'a2-upstream',
-          exposed: true,
-        },
-      ],
-      recipes: [],
+    let enabled = false;
+    const gate = {
+      isEnabled: (
+        model: { qualifiedName?: string },
+        context: { tenantId?: string | null },
+      ) => enabled && !!context.tenantId && model.qualifiedName === effective,
     };
-    const engine = createCookbookEngine({ catalog });
-    const gate = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: () => engine,
-    });
     if (!lazy) {
       await ObjectRegistry.getCollection(`${UP}:Profile`, { db });
       await ObjectRegistry.getCollection(`${UP}:Person`, { db });
@@ -687,9 +656,7 @@ export class Profile extends ProfileBase { badge = ''; }
       expect((await request()).status).toBe(404);
       expect(await mcp.generateTools()).toEqual([]);
       expect((await call()).isError).toBe(true);
-      expect(
-        engine.run({ name: 'add_features', input: { ids: [provider] } }).ok,
-      ).toBe(true);
+      enabled = true;
       if (activation) {
         expect((await request()).status).toBe(404);
         await activation.activate([provider]);
@@ -719,9 +686,7 @@ export class Profile extends ProfileBase { badge = ''; }
       ).toBe(replacement ? fixture.AppProfile : fixture.Profile);
       // Discovery and dispatch gate the effective base; create offerings also gate each subtype.
       expect(new Set(observed)).toEqual(new Set([effective, `${UP}:Person`]));
-      expect(
-        engine.run({ name: 'remove_features', input: { ids: [provider] } }).ok,
-      ).toBe(true);
+      enabled = false;
       expect((await request()).status).toBe(404);
       expect(await mcp.generateTools()).toEqual([]);
       expect((await call()).isError).toBe(true);
@@ -732,7 +697,6 @@ export class Profile extends ProfileBase { badge = ''; }
       ).toBe(2);
     } finally {
       setRuntimeExposureGate(undefined);
-      gate.dispose();
       order.mockRestore();
     }
   });
@@ -868,17 +832,11 @@ export class Profile extends ProfileBase { badge = ''; }
     ObjectRegistry.registerCollection(`${APP}:Customers`, AppCustomers);
     await migrate(merged);
     const id = `${UP}:Customer`;
-    const catalog = {
-      models: [
-        { id, name: 'Customer', packageId: 'a2-upstream', exposed: true },
-      ],
-      recipes: [],
+    let enabled = false;
+    const gate = {
+      isEnabled: (model: { qualifiedName?: string }) =>
+        enabled && model.qualifiedName === `${APP}:Customer`,
     };
-    const engine = createCookbookEngine({ catalog });
-    const gate = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: () => engine,
-    });
     setRuntimeExposureGate(gate);
     try {
       const customers = await ObjectRegistry.getCollection(id, { db });
@@ -895,9 +853,7 @@ export class Profile extends ProfileBase { badge = ''; }
       );
       expect((await request()).status).toBe(404);
       expect(await mcp.generateTools()).toEqual([]);
-      expect(
-        engine.run({ name: 'add_features', input: { ids: [id] } }).ok,
-      ).toBe(true);
+      enabled = true;
       expect((await request()).status).toBe(200);
       expect(
         ObjectRegistry.getExposureModel(`${APP}:Customers`)?.qualifiedName,
@@ -916,7 +872,7 @@ export class Profile extends ProfileBase { badge = ''; }
         ),
       ).toBe(true);
     } finally {
-      gate.dispose();
+      setRuntimeExposureGate(undefined);
     }
   });
 
@@ -1096,24 +1052,10 @@ export class Profile extends ProfileBase { badge = ''; }
     expect(await rows[0].loadRelated('profileId')).toBeInstanceOf(
       models.AppProfile,
     );
-    const catalog = {
-      models: [
-        {
-          id: `${UP}:Customer`,
-          name: 'Customer',
-          packageId: 'a2-upstream',
-          exposed: true,
-        },
-      ],
-      recipes: [],
+    const gate = {
+      isEnabled: (model: { qualifiedName?: string }) =>
+        model.qualifiedName === `${APP}:Customer`,
     };
-    const engine = createCookbookEngine({ catalog });
-    engine.run({ name: 'add_features', input: { ids: [`${UP}:Customer`] } });
-    const gate = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: () => engine,
-      allowWithoutTenant: true,
-    });
     setRuntimeExposureGate(gate);
     try {
       const response = await handler(
@@ -1124,7 +1066,7 @@ export class Profile extends ProfileBase { badge = ''; }
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject([{ displayLabel: 'Maya' }]);
     } finally {
-      gate.dispose();
+      setRuntimeExposureGate(undefined);
     }
   });
 
