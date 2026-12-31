@@ -93,10 +93,10 @@ empty packages or advertise build commands ahead of support.
 
 ### Removal order
 
-1. Retire `smrt-capacitor-app` and `smrt-capacitor-session` first. Keep only
-   device behavior needed by the native targets. Fold useful standalone
-   Android hosting into `smrt-android` and useful iOS session code into
-   `smrt-ios`. Remove `smrt-android-host` and `smrt-ios-cloud-session`.
+1. Consolidate native hosting into the canonical platform packages. Android
+   absorbs `smrt-android-host` and iOS absorbs `smrt-ios-cloud-session`.
+   Keep the Capacitor packages intact until the native replacements have
+   device verification for the capabilities they replace (#6725).
 2. Repurpose `smrt-mobile`. Extract useful native capabilities before removing
    the Kotlin Multiplatform application framework. Audit `smrt-mobile-contract`
    independently because it also supplies protocol types to `smrt-users`.

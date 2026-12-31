@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smrt_upload_channel_name">Cargas</string>
+    <string name="smrt_upload_notification_title">Subiendo archivos multimedia</string>
+    <string name="smrt_upload_notification_waiting">En espera para subir archivos</string>
+</resources>

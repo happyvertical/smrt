@@ -1,25 +1,67 @@
 {
   "name": "@happyvertical/smrt-android",
-  "version": "0.51.13",
-  "description": "Android Compose foundation for smrt mobile apps: MobileTheme design tokens, the bottom-tab shell scaffold bound to smrt-mobile's MobileShellState, and the native platform adapters (ML Kit barcode, speech transcription, Gemini Nano on-device LLM, device capabilities, SQLDelight driver, Keystore auth storage, Custom Tabs auth launcher)",
+  "version": "0.82.0",
+  "description": "Packages one smrt application as a standalone Android test app with a local Node server and native device capabilities",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
-  "private": true,
   "files": [
     "AGENTS.md",
-    "CLAUDE.md"
+    "CLAUDE.md",
+    "bin",
+    "lib",
+    "project",
+    "NATIVE-SESSION-RELEASE.md",
+    "UPLOADS.md",
+    "dist/device"
   ],
   "scripts": {
-    "build": "node scripts/validate-android.mjs",
+    "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device",
     "validate:android": "node scripts/validate-android.mjs",
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew test",
-    "clean": "rm -rf build library/build sample/build .gradle .kotlin"
+    "clean": "rm -rf build library/build sample/build .gradle .kotlin dist",
+    "test": "vitest run",
+    "test:connected": "vitest run test/computer.test.mjs",
+    "test:packed": "node test/packed.mjs",
+    "build:device": "tsc -p tsconfig.device.json",
+    "prepack": "npm run build:device"
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/smrt-android"
+  },
+  "bin": {
+    "smrt-android": "./bin/smrt-android.mjs",
+    "smrt-android-release": "./bin/smrt-android-release.mjs"
+  },
+  "dependencies": {
+    "@happyvertical/smrt-access-relay": "workspace:*",
+    "@happyvertical/smrt-connection-ticket": "workspace:*",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@peculiar/x509": "2.2.0",
+    "reflect-metadata": "0.2.2",
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "exports": {
+    "./media": {
+      "types": "./dist/device/smrt-android/src/media.d.ts",
+      "import": "./dist/device/smrt-android/src/media.js"
+    },
+    "./uploads": {
+      "types": "./dist/device/smrt-android/src/uploads.d.ts",
+      "import": "./dist/device/smrt-android/src/uploads.js"
+    }
   }
 }

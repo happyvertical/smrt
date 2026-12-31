@@ -2,7 +2,6 @@
   "app-runtime/src/sveltekit/recipe-transactions.ts → @happyvertical/smrt-core/cookbook/engine": 1,
   "chat/src/assistant-approvals.ts → @happyvertical/smrt-app-shell": 1,
   "cli/package.json → @happyvertical/smrt-desktop": 1,
-  "cli/src/commands/doctor-packages.ts → @happyvertical/smrt-android-host": 1,
   "cli/src/commands/doctor-packages.ts → @happyvertical/smrt-capacitor-session": 1,
   "cli/src/commands/doctor-packages.ts → @happyvertical/smrt-desktop": 1,
   "cli/src/commands/doctor-packages.ts → @happyvertical/smrt-mobile": 1,
@@ -13,11 +12,7 @@
   "cli/src/local-services/phone-sessions.ts → @happyvertical/smrt-desktop/lan": 2,
   "cli/src/local-services/vault-backup-host.ts → @happyvertical/smrt-app-shell/vault-backup": 1,
   "cli/vite.config.ts → @happyvertical/smrt-desktop": 1,
-  "smrt-android-host/lib/build.mjs → @happyvertical/smrt-desktop/bundler": 1,
-  "smrt-android-host/package.json → @happyvertical/smrt-desktop": 1,
-  "smrt-android-host/package.json → platform:smrt-android-host": 1,
   "smrt-capacitor-app/package.json → platform:smrt-capacitor-app": 1,
   "smrt-capacitor-app/src/validate.ts → @happyvertical/smrt-capacitor-session": 1,
-  "smrt-capacitor-session/package.json → platform:smrt-capacitor-session": 1,
-  "smrt-ios-cloud-session/package.json → platform:smrt-ios-cloud-session": 1
+  "smrt-capacitor-session/package.json → platform:smrt-capacitor-session": 1
 }

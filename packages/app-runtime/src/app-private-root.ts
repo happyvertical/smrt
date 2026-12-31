@@ -1,16 +1,8 @@
 /**
- * Android's custody boundary: the app's own private data directory.
- *
- * Android gives every app its own user id and a mode-0700 directory. The
- * directories above it (`/data`, `/data/user/0`) belong to the platform's
- * `system` user and an app may not open them, so the ordinary walk from `/`
- * refuses every location an app can use. The host names the directory
- * (`Context.getDataDir()`) in `SMRT_APP_PRIVATE_ROOT`; the walk then starts
- * there and is strict from there down.
- *
- * This is not a way to relax custody. The variable is required on Android and
- * refused on every other platform, and the directory must itself be canonical,
- * owned by the current user and closed to everyone else.
+ * Mobile custody starts at the native host's app-private directory. Android
+ * supplies Context.getDataDir(); iOS supplies a dedicated directory under
+ * Application Support. The host establishes sandbox membership. The runtime
+ * verifies the boundary itself and checks each component below it.
  */
 
 import { lstatSync, realpathSync } from 'node:fs';
@@ -20,20 +12,26 @@ import { unsafeFilesystemEntry } from './local-runtime-error.js';
 
 export const APP_PRIVATE_ROOT_ENV = 'SMRT_APP_PRIVATE_ROOT';
 
-/** The validated boundary on Android, `undefined` elsewhere. */
+/** The validated boundary on Android and iOS, `undefined` elsewhere. */
 export function appPrivateRoot(
   runtimePlatform: string = custodyContext().platform,
 ): string | undefined {
   const root = process.env[APP_PRIVATE_ROOT_ENV];
-  if (runtimePlatform !== 'android') {
+  const isIos = custodyContext().platform === 'ios';
+  if (isIos !== (runtimePlatform === 'ios')) {
+    throw unsafeFilesystemEntry(
+      'iOS custody requires the actual iOS platform.',
+    );
+  }
+  if (runtimePlatform !== 'android' && !isIos) {
     if (root === undefined) return undefined;
     throw unsafeFilesystemEntry(
-      `${APP_PRIVATE_ROOT_ENV} is only supported on Android.`,
+      `${APP_PRIVATE_ROOT_ENV} is only supported on Android and iOS.`,
     );
   }
   if (!root) {
     throw unsafeFilesystemEntry(
-      `${APP_PRIVATE_ROOT_ENV} must name the app's private data directory on Android.`,
+      `${APP_PRIVATE_ROOT_ENV} must name the app's private data directory on ${runtimePlatform}.`,
     );
   }
   let trusted = false;
@@ -46,7 +44,9 @@ export function appPrivateRoot(
       root !== parse(root).root &&
       details.isDirectory() &&
       details.uid === process.getuid?.() &&
-      (details.mode & 0o077) === 0 &&
+      (isIos
+        ? (details.mode & 0o7777) === 0o700
+        : (details.mode & 0o077) === 0) &&
       realpathSync.native(root) === root;
   } catch (error) {
     cause = error;
@@ -61,8 +61,33 @@ export function appPrivateRoot(
 }
 
 /**
+ * The boundary itself participates in the walk, but an iOS application may
+ * only claim a dedicated directory below it as its data or state root.
+ */
+export function assertIosStorageRoot(root: string): string | undefined {
+  if (custodyContext().platform !== 'ios') return;
+  const boundary = appPrivateRoot();
+  if (
+    !boundary ||
+    posix.resolve(root) !== root ||
+    !root.startsWith(`${boundary}/`)
+  ) {
+    throw unsafeFilesystemEntry(
+      "Local application storage must be inside the app's private directory.",
+    );
+  }
+  return boundary;
+}
+
+/** Keep identity stable when iOS relocates the verified sandbox as a unit. */
+export function applicationPathIdentity(path: string): string {
+  const boundary = assertIosStorageRoot(path);
+  return boundary ? posix.relative(boundary, path) : path;
+}
+
+/**
  * The components of the absolute `path` whose custody is checked, outermost
- * first: from the filesystem root, or on Android from the app's private
+ * first: from the filesystem root, or on mobile from the app's private
  * directory. A path outside that directory is refused.
  */
 export function custodyPathComponents(
