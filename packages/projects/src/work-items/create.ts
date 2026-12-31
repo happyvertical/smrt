@@ -110,7 +110,9 @@ async function allocateWorkItemKey(
   tenantId: string,
   projectId: string,
 ): Promise<{ key: string; keyNumber: number } | null> {
-  const lock = usesPostgresDialect(tx) ? ' FOR UPDATE' : '';
+  // Creates of one project take turns, but a write that only refers to the
+  // project must not wait: a lane move holds the workflow a caller places into.
+  const lock = usesPostgresDialect(tx) ? ' FOR NO KEY UPDATE' : '';
   const { rows } = await tx.query(
     `SELECT work_item_key_prefix, work_item_key_sequence FROM projects WHERE id = ? AND tenant_id = ?${lock}`,
     projectId,

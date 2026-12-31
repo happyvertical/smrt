@@ -11,6 +11,7 @@ import { dropScratchDatabase } from '../../../core/src/__tests__/fixtures/postgr
 import { ProjectCollection } from '../collections/Projects.js';
 import { WorkItemCreateService } from '../work-items/create.js';
 import { WorkItemKeySettingsService } from '../work-items/key-settings.js';
+import { WorkItemWorkflowService } from '../workflows/index.js';
 
 const pg = process.env.SMRT_TEST_POSTGRES_URL;
 const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -21,6 +22,10 @@ const classes = [
   'WorkItem',
   'WorkItemEvent',
   'WorkItemRequest',
+  'Workflow',
+  'Lane',
+  'WorkItemType',
+  'WorkItemWorkflowPlacement',
 ].map((name) => `@happyvertical/smrt-projects:${name}`);
 
 /** Two native connections, so concurrent calls really contend for row locks. */
@@ -199,4 +204,106 @@ it.skipIf(!pg)(
         ).key,
       ).toBe('WORK-41');
     }),
+);
+
+it.skipIf(!pg)(
+  'numbers and places an item while another item of the project moves (#6713)',
+  () =>
+    withScratchDatabase(async (left, right) => {
+      const projectId = await makeProject(left, 'WORK');
+      const actor = { tenantId, actorId: caller.callerId };
+      const [ready, doing] = [randomUUID(), randomUUID()];
+      const lane = (id: string, allowedTransitionLaneIds: string[]) => ({
+        id,
+        name: id,
+        claimable: true,
+        terminal: false,
+        allowedTransitionLaneIds,
+      });
+      const workflowId = randomUUID();
+      const workItemTypeId = randomUUID();
+      const workflows = (db: DatabaseInterface) =>
+        new WorkItemWorkflowService(
+          db,
+          () => true,
+          () => undefined,
+        );
+      const createAndPlace = async (
+        db: DatabaseInterface,
+        requestKey: string,
+        beforePlacing?: () => Promise<void>,
+      ) => {
+        const { workItemId } = await creator(db).create(caller, {
+          requestKey,
+          title: requestKey,
+          projectId,
+        });
+        await beforePlacing?.();
+        await workflows(db).place(actor, {
+          workItemId,
+          expectedVersion: 0,
+          workflowId,
+          workItemTypeId,
+        });
+        return workItemId;
+      };
+
+      await withTenant({ tenantId }, async () => {
+        await workflows(left).saveWorkflow(actor, {
+          id: workflowId,
+          name: 'Delivery',
+          defaultLaneId: ready,
+          ongoingLaneId: doing,
+          lanes: [lane(ready, [doing]), lane(doing, [ready])],
+        });
+        await workflows(left).saveWorkItemType(actor, {
+          id: workItemTypeId,
+          name: 'Task',
+        });
+        const moving = await createAndPlace(left, 'moving');
+
+        let move: Promise<unknown> = Promise.resolve();
+        // The create holds the project row until it commits. Hold it there until
+        // the move has either finished or is waiting for a lock.
+        const outcomes = await Promise.allSettled([
+          left.transaction?.((tx) =>
+            createAndPlace(tx as DatabaseInterface, 'placed', async () => {
+              let settled = false;
+              move = workflows(right)
+                .move(actor, {
+                  workItemId: moving,
+                  expectedVersion: 1,
+                  laneId: doing,
+                })
+                .finally(() => {
+                  settled = true;
+                });
+              move.catch(() => undefined);
+              await vi.waitFor(
+                async () => {
+                  const { rows } = await left.query(
+                    `SELECT pid FROM pg_stat_activity
+                     WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+                  );
+                  if (!settled && rows.length === 0)
+                    throw new Error(
+                      'The move has not reached the project yet.',
+                    );
+                },
+                { timeout: 10_000, interval: 20 },
+              );
+            }),
+          ),
+        ]);
+        outcomes.push(...(await Promise.allSettled([move])));
+        expect(outcomes.filter(({ status }) => status === 'rejected')).toEqual(
+          [],
+        );
+        const service = workflows(left);
+        expect((await service.getPlacement(actor, moving))?.lane?.id).toBe(
+          doing,
+        );
+      });
+    }),
+  60_000,
 );
