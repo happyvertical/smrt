@@ -474,6 +474,52 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-linux",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop",
+      "@happyvertical/smrt-web"
+    ],
+    "reason": "ADR 0007 assigns the glibc DEB installer and opt-in updater to the Linux target. The desktop library implements bundling and supervision across platforms.",
+    "summary": "Public Linux integration for installing and running a standalone SMRT application.",
+    "graduation": {
+      "frameworkReason": "Products need one shared Linux installation and capability contract while retaining their own app identity, data and permission policy.",
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-cli"
+      ],
+      "consumerExemption": "ADR 0007 and #6724 designate this OS-specific framework adapter as the owner of an existing desktop build and installer path."
+    }
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrt-macos",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop",
+      "@happyvertical/smrt-web"
+    ],
+    "reason": "ADR 0007 assigns the macOS application bundle and Apple Silicon capabilities to the macOS target. The desktop library implements bundling and supervision across platforms.",
+    "summary": "Public macOS integration for installing and running a standalone SMRT application.",
+    "graduation": {
+      "frameworkReason": "Products need one shared macOS installation and capability contract while retaining their own app identity, data and permission policy.",
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-cli"
+      ],
+      "consumerExemption": "ADR 0007 and #6724 designate this OS-specific framework adapter as the owner of an existing desktop build and installer path."
+    }
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-manual",
     "issue": 6094,
     "nearest": [
@@ -828,6 +874,29 @@
     "name": "@happyvertical/smrt-webhooks",
     "grandfathered": true,
     "summary": "Outbound webhook subscriptions, signed delivery, and durable retries."
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrt-windows",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop",
+      "@happyvertical/smrt-web"
+    ],
+    "reason": "ADR 0007 assigns the MinGW NSIS installer and its signing relay to the Windows target. The desktop library implements bundling and supervision across platforms.",
+    "summary": "Public Windows integration for installing and running a standalone SMRT application.",
+    "graduation": {
+      "frameworkReason": "Products need one shared Windows installation and capability contract while retaining their own app identity, data and permission policy.",
+      "tier": "T3",
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "@happyvertical/smrt-cli"
+      ],
+      "consumerExemption": "ADR 0007 and #6724 designate this OS-specific framework adapter as the owner of an existing desktop build and installer path."
+    }
   },
   {
     "kind": "package",
@@ -3527,6 +3596,48 @@
     "name": "@happyvertical/smrt-ledgers#./manifest.json",
     "grandfathered": true,
     "summary": "Compiled SMRT object, collection, and recipe manifest for @happyvertical/smrt-ledgers."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-linux#.",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./bundler",
+      "@happyvertical/smrt-desktop#./builder"
+    ],
+    "reason": "The shared library can build for multiple operating systems. The Linux public entry applies its own installer and capability contract.",
+    "summary": "Build a Linux runtime bundle and installer and inspect target capabilities."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-linux#./host",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./host"
+    ],
+    "reason": "An application sidecar can use its platform-owned native host entry with no dependency on the shared implementation.",
+    "summary": "Node-only native host operations available from the Linux sidecar."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-macos#.",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./bundler",
+      "@happyvertical/smrt-desktop#./builder"
+    ],
+    "reason": "The shared library can build for multiple operating systems. The macOS public entry applies its own installer and capability contract.",
+    "summary": "Build a macOS runtime bundle and installer and inspect target capabilities."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-macos#./host",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./host"
+    ],
+    "reason": "An application sidecar can use its platform-owned native host entry with no dependency on the shared implementation.",
+    "summary": "Node-only native host operations available from the macOS sidecar."
   },
   {
     "kind": "entry-point",
@@ -6634,6 +6745,27 @@
     "name": "@happyvertical/smrt-webhooks#./svelte",
     "grandfathered": true,
     "summary": "Svelte 5 UI components and module registry bindings for smrt-webhooks."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-windows#.",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./bundler",
+      "@happyvertical/smrt-desktop#./builder"
+    ],
+    "reason": "The shared library can build for multiple operating systems. The Windows public entry applies its own installer and capability contract.",
+    "summary": "Build a Windows runtime bundle and installer and inspect target capabilities."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-windows#./host",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./host"
+    ],
+    "reason": "An application sidecar can use its platform-owned native host entry with no dependency on the shared implementation.",
+    "summary": "Node-only native host operations available from the Windows sidecar."
   },
   {
     "kind": "entry-point",

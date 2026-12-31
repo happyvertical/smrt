@@ -50,16 +50,17 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **103** workspace members (**101**
-`packages/*` directories plus **2** nested host workspaces). Of these, **60** have
+and subsequent activations, the inventory covers **106** workspace members (**104**
+`packages/*` directories plus **2** nested host workspaces). Of these, **63** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
 at 11%), **25** have assigned tiers and are awaiting floor activation, **10** use
 alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
-- **Enforced (60):** packages use their tier floor or a measured interim floor
+- **Enforced (63):** packages use their tier floor or a measured interim floor
   (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
-  `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3).
+  `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3). The Windows,
+  macOS and Linux target packages enter at T3.
 - **Pending (25):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
   activation. Each pending package must collect coverage over shipped source,
@@ -87,7 +88,7 @@ Not every workspace directory in `packages/*` is a reusable npm domain library.
 `surface-ledger.json`, `.changeset/config.json`, and `scripts/check-standards.mjs`
 classify workspace members into four explicit operational categories (#6632):
 
-- **Reusable npm library & CLI packages (`89` packages in `.changeset/config.json` fixed group alongside `4` deployable hosts/services = `93` publishable workspace packages):**
+- **Reusable npm library & CLI packages (`93` packages in `.changeset/config.json` fixed group alongside `4` deployable hosts/services = `97` publishable workspace packages):**
   Shared L3/L4 framework primitives, domain suites, and platform/provider adapters
   that publish lockstep semver releases to npm.
 - **Deployable applications & services (`4` workspace packages):**

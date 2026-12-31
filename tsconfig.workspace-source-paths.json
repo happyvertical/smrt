@@ -901,6 +901,18 @@
       "@happyvertical/smrt-ledgers/i18n/catalogs": [
         "./packages/ledgers/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-linux": [
+        "./packages/smrt-linux/src/index.ts"
+      ],
+      "@happyvertical/smrt-linux/host": [
+        "./packages/smrt-linux/src/host.ts"
+      ],
+      "@happyvertical/smrt-macos": [
+        "./packages/smrt-macos/src/index.ts"
+      ],
+      "@happyvertical/smrt-macos/host": [
+        "./packages/smrt-macos/src/host.ts"
+      ],
       "@happyvertical/smrt-manual": [
         "./packages/smrt-manual/src/index.ts"
       ],
@@ -1893,6 +1905,12 @@
       ],
       "@happyvertical/smrt-webhooks/svelte": [
         "./packages/webhooks/src/svelte/index.ts"
+      ],
+      "@happyvertical/smrt-windows": [
+        "./packages/smrt-windows/src/index.ts"
+      ],
+      "@happyvertical/smrt-windows/host": [
+        "./packages/smrt-windows/src/host.ts"
       ],
       "@happyvertical/smrt-workbench": [
         "./packages/smrt-workbench/src/index.ts"
