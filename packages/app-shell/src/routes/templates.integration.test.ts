@@ -750,8 +750,8 @@ describe.each([
     expect((await queued.json()).result).toEqual(result);
     expect((await apply(result.attempt)).status).toBe(200);
     const before = await state();
-    vi.spyOn(templatesServer, 'listTemplateSummaries').mockImplementation(() =>
-      hidden.list(),
+    vi.spyOn(templatesServer, 'listTemplateSummaries').mockImplementation(
+      async () => hidden.list(),
     );
     const welcome = (who: Who) =>
       loadWelcome({

@@ -5,7 +5,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async (event) => {
   await ownerOf(event).catch((cause) => loadError(cause, event));
   needOwner((await event.parent()).description);
-  const templates = listTemplateSummaries();
+  const templates = await listTemplateSummaries();
   const requested = event.url.searchParams.get('template');
   const templateId = templates.find(({ id }) => id === requested)?.id ?? null;
   return { templates, templateId };

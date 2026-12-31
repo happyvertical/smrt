@@ -5,7 +5,11 @@
 // request names a catalog id, never a definition. Welcome passes
 // surface: 'welcome' to stage or resume its own exclusive template card.
 
-import type { TemplateCatalog } from '../templates/catalog.ts';
+import {
+  type TemplateCatalog,
+  type TemplateEntry,
+  templateRecipes,
+} from '../templates/catalog.ts';
 import { templateCommands } from '../templates/commands.ts';
 import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
 import type { AssistantConfigOptions } from './assistant/config.ts';
@@ -15,7 +19,11 @@ import { guarded, HttpError, json, ownerOf, readJson } from './http.ts';
 import { isOnboardingReady } from './onboarding.ts';
 import { runAs } from './owner.ts';
 import { scopeFor, withScope } from './target.ts';
-import { shellTemplates } from './templates.ts';
+import {
+  listTemplateSummaries,
+  recipesFor,
+  shellTemplates,
+} from './templates.ts';
 
 type Handler = ReturnType<typeof guarded>;
 export interface TemplateRoutes {
@@ -30,7 +38,7 @@ export function mountTemplateRoutes(
   return {
     list: guarded(async (event) => {
       await ownerOf(event);
-      return json({ templates: catalog().list() });
+      return json({ templates: await listTemplateSummaries(catalog()) });
     }),
     add: guarded(async (event) => {
       const owner = await ownerOf(event);
@@ -42,16 +50,20 @@ export function mountTemplateRoutes(
           const attempt = body.attempt;
           if (attempt !== undefined && !isWelcomeTemplateAttempt(attempt))
             throw new HttpError(400, 'invalid template attempt');
+          const found = catalog().get(id);
+          const welcome = found && {
+            entry: found,
+            commands: await commandsFor(found),
+          };
           const ready = await isOnboardingReady(owner, config);
           const result = await runAs(owner, () =>
             prepareWelcomeTemplate(
               id,
               () => {
-                const entry = catalog().get(id);
-                if (!entry) return undefined;
+                if (!welcome) return undefined;
                 return {
-                  commands: templateCommands(entry),
-                  summary: `Add ${entry.name}`,
+                  commands: welcome.commands,
+                  summary: `Add ${welcome.entry.name}`,
                 };
               },
               { ready, priorAttempt: attempt },
@@ -61,13 +73,10 @@ export function mountTemplateRoutes(
         }
         const entry = catalog().get(id);
         if (!entry) throw new HttpError(404, 'unknown template');
+        const commands = await commandsFor(entry);
         const result = await runAs(owner, () =>
           withScope(scopeFor('live'), () =>
-            addCommandsCard(
-              templateCommands(entry),
-              `Add ${entry.name}`,
-              owner,
-            ),
+            addCommandsCard(commands, `Add ${entry.name}`, owner),
           ),
         );
         return json({ action: 'addTemplate', result });
@@ -81,6 +90,21 @@ export function mountTemplateRoutes(
       }
     }),
   };
+}
+
+/**
+ * The commands that add a template to the app as it is now. A starter whose
+ * package this shell does not offer is refused in words, before any change
+ * waits.
+ */
+async function commandsFor(entry: TemplateEntry) {
+  const recipes = await recipesFor(templateRecipes(entry));
+  if ('missing' in recipes)
+    throw new HttpError(
+      409,
+      `This starter needs a package this app does not have ('${recipes.missing}').`,
+    );
+  return templateCommands(entry, recipes);
 }
 
 export const templateRoutes = mountTemplateRoutes();

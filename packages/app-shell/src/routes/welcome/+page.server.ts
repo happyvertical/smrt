@@ -19,7 +19,7 @@ export const load: PageServerLoad = async (event) => {
   const hosted = (await shellProfile()) === 'cloud';
   // Owner only; a refusal just means no key form (the welcome page itself is
   // gated by the layout).
-  const templates = listTemplateSummaries();
+  const templates = await listTemplateSummaries();
   const resume = requireOwner(principalFromLocals(event.locals))
     .then(async (owner) => {
       const { onboardingTemplate } = await asSettingsOwner(owner, () =>

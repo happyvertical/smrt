@@ -4,10 +4,49 @@
 // app) lets a template be added to an app that already has models, as one
 // reviewable change that History can undo.
 import type { Command, FieldDef } from '../../engine/index.ts';
-import type { TemplateEntry } from './catalog.ts';
+import { ownModels, type TemplateEntry, templateRecipes } from './catalog.ts';
 
-export function templateCommands(entry: TemplateEntry): Command[] {
-  const models = entry.template.definition.models;
+/** What the app already has, and what each recipe builds on. */
+export interface TemplateRecipes {
+  /** Recipes already on: they are not turned on again. */
+  on?: readonly string[];
+  /** The recipes one must have on first (the engine's `requires`). */
+  needs?: (recipe: string) => readonly string[];
+}
+
+/**
+ * The template's recipes that are not on yet, each after the ones it builds
+ * on, otherwise in the order the template wrote them.
+ */
+export function recipesToEnable(
+  entry: TemplateEntry,
+  { on = [], needs = () => [] }: TemplateRecipes = {},
+): string[] {
+  const wanted = templateRecipes(entry).filter((id) => !on.includes(id));
+  const ordered: string[] = [];
+  const visiting = new Set<string>();
+  const place = (id: string) => {
+    if (ordered.includes(id) || visiting.has(id) || !wanted.includes(id))
+      return;
+    visiting.add(id);
+    for (const first of needs(id)) place(first);
+    visiting.delete(id);
+    ordered.push(id);
+  };
+  for (const id of wanted) place(id);
+  return ordered;
+}
+
+export function templateCommands(
+  entry: TemplateEntry,
+  recipes: TemplateRecipes = {},
+): Command[] {
+  // A starter's recipes go first: its own lists may sit beside theirs.
+  const enable: Command[] = recipesToEnable(entry, recipes).map((recipe) => ({
+    type: 'enableRecipe',
+    recipe,
+  }));
+  const models = ownModels(entry.template.definition);
   const defined = new Set<string>();
   const define: Command[] = [];
   const later: Command[] = [];
@@ -72,5 +111,5 @@ export function templateCommands(entry: TemplateEntry): Command[] {
   const transactions: Command[] = (
     entry.template.definition.transactions ?? []
   ).map((definition) => ({ type: 'defineTransaction', definition }));
-  return [...define, ...later, ...transactions];
+  return [...enable, ...define, ...later, ...transactions];
 }

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   entryProblem,
+  ownModels,
   TemplateCatalog,
   type TemplateEntry,
+  templateRecipes,
 } from './catalog.ts';
-import { templateCommands } from './commands.ts';
+import { recipesToEnable, templateCommands } from './commands.ts';
 import { SHIPPED_TEMPLATES } from './shipped.ts';
 
 const mine = (
@@ -170,5 +172,102 @@ describe('templateCommands', () => {
     expect(kinds.filter((k) => k === 'defineModel')).toHaveLength(2);
     expect(kinds.filter((k) => k === 'addField')).toHaveLength(1);
     expect(kinds.indexOf('addField')).toBeGreaterThan(1);
+  });
+});
+
+describe('a starter: a template that turns package recipes on (#6694)', () => {
+  const starter = (
+    recipes: unknown,
+    models: Record<string, unknown> = {},
+  ): TemplateEntry =>
+    ({
+      id: 'stock-and-orders',
+      name: 'Stock and orders',
+      description: 'Products, stock and orders.',
+      icon: 'box',
+      template: {
+        format: 1,
+        definition: { format: 1, name: 'Stock and orders', recipes, models },
+      },
+    }) as TemplateEntry;
+
+  it('loads with no package installed: its recipes are checked when used', () => {
+    const entry = starter(['products.simple', 'inventory.stock']);
+    expect(entryProblem(entry)).toBeNull();
+    const [summary] = new TemplateCatalog([entry]).list();
+    expect(summary.recipes).toEqual([
+      { id: 'products.simple', label: 'Products simple' },
+      { id: 'inventory.stock', label: 'Inventory stock' },
+    ]);
+    expect(summary.models).toEqual([]);
+    expect(templateRecipes(entry)).toEqual([
+      'products.simple',
+      'inventory.stock',
+    ]);
+  });
+
+  it('carries lists of its own beside the recipes, never the recipes’ lists', () => {
+    const entry = starter(['inventory.stock'], {
+      Note: { fields: { title: { type: 'text' } } },
+      StockLevel: { extends: '@acme/stock:StockLevel', fields: {} },
+    });
+    expect(entryProblem(entry)).toBeNull();
+    expect(Object.keys(ownModels(entry.template.definition))).toEqual(['Note']);
+    expect(
+      new TemplateCatalog([entry]).list()[0].models.map(({ name }) => name),
+    ).toEqual(['Note']);
+  });
+
+  it('refuses recipes that are not a list of recipe ids', () => {
+    for (const bad of ['products.simple', [1], ['../x'], ['Products']])
+      expect(entryProblem(starter(bad))).toMatch(/recipes is a list/);
+  });
+
+  it('turns its recipes on first, each after what it builds on, and skips what is on', () => {
+    const entry = starter(
+      ['commerce.sales', 'inventory.stock', 'products.simple'],
+      {
+        Note: { fields: { title: { type: 'text' } } },
+        StockLevel: { extends: '@acme/stock:StockLevel', fields: {} },
+      },
+    );
+    const needs = (id: string) =>
+      ({
+        'commerce.sales': ['inventory.stock'],
+        'inventory.stock': ['products.simple', 'not.in.this.starter'],
+      })[id] ?? [];
+    expect(recipesToEnable(entry, { needs })).toEqual([
+      'products.simple',
+      'inventory.stock',
+      'commerce.sales',
+    ]);
+    expect(recipesToEnable(entry, { needs, on: ['products.simple'] })).toEqual([
+      'inventory.stock',
+      'commerce.sales',
+    ]);
+    // With nothing known about what builds on what: as written.
+    expect(recipesToEnable(entry)).toEqual([
+      'commerce.sales',
+      'inventory.stock',
+      'products.simple',
+    ]);
+    expect(templateCommands(entry, { needs })).toEqual([
+      { type: 'enableRecipe', recipe: 'products.simple' },
+      { type: 'enableRecipe', recipe: 'inventory.stock' },
+      { type: 'enableRecipe', recipe: 'commerce.sales' },
+      {
+        type: 'defineModel',
+        name: 'Note',
+        fields: { title: { type: 'text' } },
+      },
+    ]);
+    // Two recipes that name each other still end.
+    const loop = (id: string) =>
+      id === 'products.simple' ? ['inventory.stock'] : ['products.simple'];
+    expect(
+      recipesToEnable(starter(['products.simple', 'inventory.stock']), {
+        needs: loop,
+      }),
+    ).toHaveLength(2);
   });
 });
