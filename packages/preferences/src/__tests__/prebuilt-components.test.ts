@@ -12,6 +12,7 @@ import {
   createPrebuiltComponentsPreference,
   createPreferenceStore,
   PREBUILT_COMPONENTS_PREFERENCE_KIND,
+  PREFERENCE_PERMISSION_DEFINITIONS,
   PreferenceAccessError,
   type PreferenceStore,
 } from '../index.js';
@@ -53,6 +54,14 @@ afterEach(async () => {
 });
 
 describe('pre-built components preference (SQLite)', () => {
+  it('registers just the preference grant from the former recipe tool catalog', () => {
+    const recipes = PREFERENCE_PERMISSION_DEFINITIONS.filter(({ slug }) =>
+      slug.startsWith('recipes.'),
+    );
+    expect(recipes.map(({ slug }) => slug)).toEqual(['recipes.configure']);
+    expect(recipes[0].category).toBe('preferences');
+  });
+
   it('defaults on after load, persists a single tenant toggle and invalidates tool catalogs', async () => {
     expect(preference.isEnabled(tenantId)).toBe(false);
     const changed = vi.fn();

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-macos",
-  "version": "0.81.7",
+  "version": "0.81.8",
   "description": "Package a standalone smrt application for macOS",
   "author": "HappyVertical",
   "license": "MIT",

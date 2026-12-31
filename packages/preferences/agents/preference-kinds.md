@@ -83,7 +83,9 @@ is last-writer-wins only when the revision is omitted).
 `createPrebuiltComponentsPreference({store,isOwner})` wraps the existing generic
 store for the one tenant-wide `pre-built-components` / `app` preference,
 `{enabled: boolean}`. The facade checks live owner membership on writes and the
-store additionally requires `recipes.configure`. Personal tiers are invalid;
+store additionally requires `recipes.configure`. Preferences registers this
+existing grant directly so the toggle works without a Cookbook tool catalog.
+Personal tiers are invalid;
 there is no user override. The default is enabled after a successful load with
 no stored preference. Unknown tenants, malformed rows and unreadable storage
 remain disabled. `write(enabled, revision)` uses the existing revision CAS.
@@ -94,6 +96,7 @@ and `invalidate(tenantId)` call `notifyRuntimeExposureChanged`, so MCP hosts emi
 `tools/list_changed`. Invalidation closes the cached value until the next good
 read; multiple host processes must propagate invalidation. Hosts should expose
 this facade to owner settings, not a generic kind/surface write endpoint.
+
 ## Assistant settings
 
 `createAssistantSettingsPreference({store,isOwner})` owns the tenant-wide

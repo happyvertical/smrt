@@ -299,3 +299,12 @@ unchanged.
 The emitted `sync/apply` route of both cases changed on purpose: it hands the
 caller's read projection to the batch contract. Two digests were replaced by
 hand; every other digest is unchanged.
+
+### Retiring runtime Cookbook tools (#6723)
+
+Compared the plain and STI fixtures from the generators on `eb066615d5`
+and `fa8d161a2a`. Only the single-file MCP server, modular entry and modular
+handlers changed in each case. They no longer import or dispatch Cookbook
+tools. The runtime exposure gate still controls private caching and filters
+the sorted tool list. All 34 other outputs and both SQLite deployments retain
+their previous baselines.
