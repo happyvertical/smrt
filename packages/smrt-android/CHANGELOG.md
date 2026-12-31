@@ -1,5 +1,12 @@
 # @happyvertical/smrt-android
 
+## 0.83.0
+
+### Patch Changes
+
+- @happyvertical/smrt-access-relay@0.83.0
+  - @happyvertical/smrt-connection-ticket@0.83.0
+
 ## 0.51.13
 
 ## 0.51.12

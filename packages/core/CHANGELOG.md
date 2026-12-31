@@ -1,5 +1,27 @@
 # @happyvertical/smrt-core
 
+## 0.83.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - consolidate Android and iOS hosts into platform packages (#6736) (mobile)
+  
+  ### Features
+  
+  - let agents use page actions a person confirms (#6738) (smrt-svelte)
+  
+  ### Other Changes
+  
+  - chore: sync sdk packages to v0.128.0 (#6748) (deps)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.83.0
+  - @happyvertical/smrt-scanner@0.83.0
+  - @happyvertical/smrt-types@0.83.0
+
 ## 0.82.0
 
 ### Minor Changes
