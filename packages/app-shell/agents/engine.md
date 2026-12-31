@@ -151,7 +151,11 @@ for that package.
   `keeps`, `keptByRecipe`): market sales with stock keeps Orders and order
   lines, so a posted sale changes only through the sale's operations, which
   move its stock. Then no record action is allowed on that list, whatever its
-  own recipe allows; the app's own added fields stay the app's.
+  own recipe allows; the app's own added fields stay the app's. A list of a
+  class the kept one extends shows the same rows (every contract, the orders
+  among them), so it is kept with it; a sibling's list (agreements) is not.
+  Lists of one table answer on one REST route: the route takes no change
+  while any of them refuses it.
 - **Operations.** `host.packageOperations(principal)` lists what the caller may
   run; `host.packageOperation(principal, recipe, operation, input, { approved })`
   runs one. `authorize.ts` lets it through only for a recipe the definition has

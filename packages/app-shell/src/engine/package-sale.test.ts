@@ -26,6 +26,7 @@ import {
 import { onPglite } from './pglite-env.ts';
 import { digestVersionHistory } from './portable-export.ts';
 import { OWNER_SLUG } from './principal.ts';
+import { RECIPES } from './recipe-catalog.ts';
 
 // App Shell depends on no business package. The packages are found from a
 // workspace package that has all four (as a product's own host would be).
@@ -528,6 +529,52 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
       (await host.list(owner(), 'Order')).find((o) => o.id === id),
     ).toMatchObject({ stall: 'north gate', status: 'accepted' });
 
+    // Agreements brings the list of every contract, the orders among them:
+    // a posted sale is as kept there. An agreement is not an order, and its
+    // own list does not reach one.
+    await run({ type: 'enableRecipe', recipe: 'commerce.agreements' });
+    expect(keptByRecipe(host.def, 'Contract')).toBe(SALE);
+    expect([...(RECIPES[SALE].keeps ?? [])].sort()).toEqual(
+      [
+        'CommerceOrderAction',
+        'Contract',
+        'ContractLineItem',
+        'Order',
+        'SalesContract',
+      ].map((name) => `@happyvertical/smrt-commerce:${name}`),
+    );
+    await expect(
+      host.update(owner(), 'Contract', id, { status: 'cancelled' }),
+    ).rejects.toThrow(kept);
+    await expect(host.remove(owner(), 'Contract', id)).rejects.toThrow(kept);
+    expect(packageWriteProblem(host.def, 'Agreement', 'update')).toBeNull();
+    await host
+      .update(owner(), 'Agreement', id, { status: 'cancelled' })
+      .catch(() => undefined);
+    await host.remove(owner(), 'Agreement', id).catch(() => undefined);
+    // The ways in that take ids in bulk, through the same sibling list.
+    await run({
+      type: 'mergeRecords',
+      model: 'Agreement',
+      keep: randomUUID(),
+      merge: [id],
+    } as Command).catch(() => undefined);
+    for (const key of ['id', 'reference'])
+      await run({
+        type: 'loadRecords',
+        model: 'Agreement',
+        mode: 'upsert',
+        key: [key],
+        rows: [
+          { id, reference: sold?.reference, customerId, status: 'cancelled' },
+        ],
+      } as Command).catch(() => undefined);
+    expect(await orders()).toEqual(standing);
+    expect(
+      (await host.list(owner(), 'Order')).find((o) => o.id === id),
+    ).toMatchObject({ status: 'accepted' });
+    expect(await onHand(carrots)).toBe(before);
+
     // The sale's own operations still change it, and the stock with it.
     await op(SALE, 'reverseMarketSale', {
       operationId: randomUUID(),
@@ -750,4 +797,58 @@ describe.skipIf(packed)('sales with no stock feature on', () => {
       await host.close();
     }
   });
+  // Sales and Purchases cannot both be on in PostgreSQL yet (smrt#6699).
+  it.skipIf(onPglite)(
+    'closes the route orders share with purchase orders once orders are kept',
+    async () => {
+      const host = await AppHost.open(tmp('engine-sale-route-'), {
+        store: new MemoryVersionStore(),
+        tenantId: TENANT,
+        packages: PACKAGES,
+        packagesFrom: PACKAGES_FROM,
+      });
+      const owner = () => hostOwner(host, OWNER_ID);
+      const on = (recipe: string) =>
+        host.execute(
+          owner(),
+          { type: 'enableRecipe', recipe },
+          { author: 'owner', approved: true },
+        );
+      const patch = async () =>
+        (
+          await host.rest(
+            owner(),
+            {
+              method: 'PATCH',
+              url: `/api/${routeFor('Order', host.def.models.Order)}/${randomUUID()}`,
+              body: JSON.stringify({ status: 'cancelled' }),
+            },
+            { approved: true },
+          )
+        ).status;
+      try {
+        // Purchases first: its list is the first on the shared route.
+        for (const recipe of [
+          'profiles.identity',
+          'commerce.vendors',
+          'commerce.purchases',
+          'commerce.customers',
+          'commerce.sales',
+        ])
+          await on(recipe);
+        expect(routeFor('PurchaseOrder', host.def.models.PurchaseOrder)).toBe(
+          routeFor('Order', host.def.models.Order),
+        );
+        expect(await patch()).not.toBe(405);
+        for (const recipe of [PRODUCTS, STOCK, SALE]) await on(recipe);
+        expect(
+          packageWriteProblem(host.def, 'PurchaseOrder', 'update'),
+        ).toBeNull();
+        expect(await patch()).toBe(405);
+      } finally {
+        await host.close();
+      }
+    },
+    240_000,
+  );
 });

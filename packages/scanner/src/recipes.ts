@@ -1789,6 +1789,15 @@ export function resolveRecipes(
         ref.line,
       );
       if (!model) continue;
+      // A collection resolves too, but a host matches a kept list by its
+      // model: a collection named here would keep nothing, silently.
+      if (model.inheritanceChain.includes('SmrtCollection')) {
+        report(
+          `keeps entry \`${model.className}\` is a collection; name its model`,
+          ref.line,
+        );
+        continue;
+      }
       if (keeps.includes(model)) {
         report(`keeps lists \`${model.className}\` more than once`, ref.line);
         continue;

@@ -120,6 +120,8 @@ interface ManifestField {
 }
 interface ManifestObject {
   className?: string;
+  /** The class it extends, by class name. */
+  extends?: string;
   importPath?: string;
   collectionOf?: string;
   fields?: Record<string, ManifestField>;
@@ -205,6 +207,29 @@ const strings = (v: unknown): string[] =>
 /** A model class of the package (not its collection) that owns a table. */
 const isModel = (o: ManifestObject) =>
   o.collectionOf === undefined && !!o.schema?.tableName && !!o.className;
+
+/**
+ * The lists a recipe keeps (`keeps` in its manifest): models of its own
+ * package, with the classes each extends. A list of a parent class shows the
+ * child's rows too (every contract, the orders among them), so an edit there
+ * would change a kept row: it is kept with it. A name that is not a model of
+ * this package keeps nothing here; the scanner refuses it where it is written.
+ */
+function kept(manifest: PackageManifest, declared: unknown): string[] {
+  const out = new Set<string>();
+  for (const qn of strings(declared)) {
+    let at: string | undefined = qn;
+    while (at && Object.hasOwn(manifest.objects, at) && !out.has(at)) {
+      const object: ManifestObject = manifest.objects[at];
+      if (!isModel(object)) break;
+      out.add(at);
+      at = object.extends
+        ? `${manifest.packageName}:${object.extends}`
+        : undefined;
+    }
+  }
+  return [...out];
+}
 
 /**
  * A table that points at another is made after it: PostgreSQL refuses a link
@@ -358,8 +383,8 @@ export function installRecipePackages(
           : []
         ).map(strings),
         ...(typeof recipe.label === 'string' ? { label: recipe.label } : {}),
-        ...(strings(recipe.keeps).length
-          ? { keeps: strings(recipe.keeps) }
+        ...(kept(manifest, recipe.keeps).length
+          ? { keeps: kept(manifest, recipe.keeps) }
           : {}),
       };
       for (const qn of strings(recipe.models)) {

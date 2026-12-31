@@ -777,6 +777,28 @@ export class A extends SmrtRecipe {
   static keeps = [Nothing];
 }`);
       expect(unknown).toMatch(/static keeps entry/);
+      // A collection resolves as a class but is no list a host can match.
+      write(
+        'src/models/Orders.ts',
+        `import { SmrtCollection } from '${CORE}';
+import { Order } from './Order.js';
+export class OrderCollection extends SmrtCollection<Order> {
+  static readonly _itemClass = Order;
+}`,
+      );
+      write(
+        'src/recipes.ts',
+        `${header}import { OrderCollection } from './models/Orders.js';
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [OrderCollection];
+}`,
+      );
+      const collection = messages((await scan()).results).join('\n');
+      expect(collection).toMatch(
+        /keeps entry `OrderCollection` is a collection; name its model/,
+      );
     });
 
     it('rejects bad requires: format, self, duplicate, cycle', async () => {

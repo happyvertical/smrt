@@ -1844,21 +1844,25 @@ export class AppRuntime {
       .slice('/api'.length)
       .split('/')
       .filter(Boolean);
-    const target =
-      mutates &&
-      Object.entries(this.def.models).find(
-        ([model, definition]) => routeFor(model, definition) === route,
-      );
+    const targets = mutates
+      ? Object.entries(this.def.models).filter(
+          ([model, definition]) => routeFor(model, definition) === route,
+        )
+      : [];
+    const target = targets[0];
     if (target) {
-      const kept = packageWriteProblem(
-        this.def,
-        target[0],
+      // Lists of one table answer on one route (orders and purchase orders
+      // are both contracts), and which of them serves a request is core's
+      // choice: the route is closed when any of them refuses the change.
+      const action =
         method === 'POST'
           ? 'create'
           : method === 'DELETE'
             ? 'delete'
-            : 'update',
-      );
+            : 'update';
+      const kept = targets
+        .map(([model]) => packageWriteProblem(this.def, model, action))
+        .find((problem) => problem !== null);
       if (kept)
         return {
           status: 405,
