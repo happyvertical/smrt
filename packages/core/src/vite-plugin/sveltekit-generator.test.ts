@@ -2927,6 +2927,72 @@ describe('SvelteKit Route Generator', () => {
     });
   });
 
+  describe('models extending a same-named model of another package (#6717)', () => {
+    const item = (packageName: string, base: string, sti: boolean) =>
+      ({
+        className: 'Item',
+        name: 'Item',
+        qualifiedName: `${packageName}:Item`,
+        packageName,
+        filePath: '',
+        collection: `${packageName.slice(1).replace('/', '-')}-items`,
+        extends: base,
+        fields: {},
+        methods: {},
+        decoratorConfig: {
+          ...(sti ? { tableStrategy: 'sti' } : {}),
+          api: { include: ['list'] },
+        },
+      }) as any;
+
+    async function routes(objects: Record<string, any>) {
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      await generateSvelteKitRoutes(
+        '/test/project',
+        { version: '1.0.0', timestamp: 1, objects },
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+      );
+      return [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('app-lib-items/+server.ts'),
+        )?.[1] as string;
+    }
+
+    it('takes the other package as the parent, not the model itself', async () => {
+      const route = await routes({
+        '@app/lib:Item': item('@app/lib', 'Item', false),
+        '@base/pkg:Item': item('@base/pkg', 'SmrtObject', true),
+      });
+
+      expect(route).toContain('@app/lib:Item');
+      expect(route).toContain('@base/pkg:Item');
+    });
+
+    it('has no parent when the other package is not in the manifest', async () => {
+      const route = await routes({
+        '@app/lib:Item': item('@app/lib', 'Item', false),
+      });
+
+      expect(route).toContain('export const GET');
+    });
+
+    it('ends when bare names make two models each other’s parent', async () => {
+      const route = await routes({
+        '@app/lib:Item': item('@app/lib', 'Item', false),
+        '@base/pkg:Item': item('@base/pkg', 'Item', false),
+      });
+
+      expect(route).toContain('export const GET');
+    });
+  });
+
   describe('STI subtypes inherit the base ownership column', () => {
     const model = (
       className: string,

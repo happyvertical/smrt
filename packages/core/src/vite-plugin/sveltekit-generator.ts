@@ -510,8 +510,13 @@ function findManifestParent(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest,
 ): SmartObjectDefinition | undefined {
-  return Object.values(manifest.objects).find((candidate) =>
-    manifestObjectExtends(objectDef, candidate),
+  // A model may extend a same-named model of another package; matched by bare
+  // name, it would be its own parent.
+  const key = manifestObjectKey(objectDef);
+  return Object.values(manifest.objects).find(
+    (candidate) =>
+      manifestObjectKey(candidate) !== key &&
+      manifestObjectExtends(objectDef, candidate),
   );
 }
 
@@ -524,7 +529,9 @@ function collectStiHierarchyObjects(
   let cursor: SmartObjectDefinition | undefined = objectDef;
   let stiBase: SmartObjectDefinition | undefined =
     cursor.decoratorConfig?.tableStrategy === 'sti' ? cursor : undefined;
-  while (cursor) {
+  const walked = new Set<string>();
+  while (cursor && !walked.has(manifestObjectKey(cursor))) {
+    walked.add(manifestObjectKey(cursor));
     const parent = findManifestParent(cursor, manifest);
     if (!parent) break;
     if (parent.decoratorConfig?.tableStrategy === 'sti') {
