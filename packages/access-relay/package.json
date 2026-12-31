@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@happyvertical/smrt-connection-ticket": "workspace:*",
-    "ws": "8.23.0"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@happyvertical/smrt-core": "workspace:*",
