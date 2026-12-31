@@ -45,9 +45,12 @@
   application secret, no-follow opens) lives in `src/local-custody.ts`; it is
   internal (not exported from the package). `index.ts` only composes it into the
   public entry points. `LocalRuntimeError` lives in `src/local-runtime-error.ts`.
-- Android needs `SMRT_APP_PRIVATE_ROOT`, the app's private folder, set by the
-  native host. Checks are strict inside it, everything outside is refused, and
-  no other platform accepts the variable (ADR 0005).
+- Android and iOS need `SMRT_APP_PRIVATE_ROOT` from the native host. On iOS
+  it names a canonical, app-owned mode-0700 directory under Application
+  Support. Data and state are strict descendants. Pass the bundled server
+  directory as `sourceRoot` when the embedded process starts in `/`.
+  Both mobile platforms use the beside-data lease and pass the boundary
+  to the protected SDK open.
 - Windows has its own custody rule (README "Windows", smrt#4837): Node has no
   `O_NOFOLLOW`, uid, mode bits or DACL access there. Module map, `icacls`
   locking, test seams and the SDDL rule: [agents/windows-custody.md](agents/windows-custody.md).
