@@ -1,11 +1,13 @@
 // Which rows of a worksheet belong to the table under one row of headings.
 // Plain data in, plain data out: no database, no app, no package.
 //
-// Nothing here guesses that a row is not data. A row is left out only for a
-// reason that can be checked (it repeats the headings, it adds up the rows
-// above it, it has nothing in the table's columns, the person said so);
-// every other row is data, and a row that cannot be data is a problem the
-// caller refuses by its number.
+// Nothing here guesses that a row is not data. A row is left out only on
+// complete evidence that can be checked: every heading is said again, a
+// formula adds up rows above it and its figures agree with them, nothing is
+// in the table's columns, or the person named the row. A row that could be
+// data or something else (a row called Total with a typed figure, a row that
+// says only some of the headings) is a problem the caller refuses by its
+// number, until the person names it or ends the table above it.
 import type { Cell, Sheet } from '@happyvertical/spreadsheets';
 
 /** Why a row of the chosen worksheet is not imported. */
@@ -41,10 +43,17 @@ export interface WorkbookTableRow {
   cells: Cells;
   leftOut?: WorkbookLeftOutReason;
   /**
-   * `unnamed`: nothing in the columns that name a row, and it is no total.
-   * `total`: it is labelled a total and does not add up the rows above.
+   * `unnamed`: nothing in the columns that name a row, and no formula shows
+   * it to be a total.
+   * `total`: it may be a total of the rows above or a row of its own (it is
+   * called a total, or its count adds up rows above), and nothing proves
+   * which.
+   * `headings`: it says some of the headings again and nothing else.
    */
-  problem?: { kind: 'unnamed' } | { kind: 'total'; says: number; sum: number };
+  problem?:
+    | { kind: 'unnamed' }
+    | { kind: 'total'; says?: number; sum: number }
+    | { kind: 'headings' };
 }
 
 /** A cell that only has formatting, spaces or a formula showing nothing is blank. */
@@ -56,10 +65,37 @@ export function filled(cell: Cell | undefined): cell is Cell {
   return typeof value !== 'string' || value.trim() !== '';
 }
 
+/** How headings, and the words for a total, are compared: as a person reads them. */
+export function comparable(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/** A whole number shown with leading zeros, such as a code kept as 000123. */
+export const ZEROS = /^0{2,}$/;
+
+/** A cell as text a person would read. */
+export function cellText(cell: Cell): string | undefined {
+  const { value } = cell;
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const zeros = cell.numberFormat?.trim() ?? '';
+    return ZEROS.test(zeros) && Number.isSafeInteger(value) && value >= 0
+      ? String(value).padStart(zeros.length, '0')
+      : String(value);
+  }
+  if (value instanceof Date && !Number.isNaN(value.getTime()))
+    return value.toISOString();
+  return undefined;
+}
+
+/** What a cell says, the way a heading is found by what it says. */
 const label = (cell: Cell | undefined) =>
-  typeof cell?.value === 'string'
-    ? cell.value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
-    : '';
+  cell ? comparable(cellText(cell)) : '';
 const totalLabel = /^(?:(?:grand|sub)[- ]?)?totals?:?$/;
 const aggregates = ['SUM', 'SUBTOTAL', 'AGGREGATE'];
 
@@ -109,19 +145,25 @@ export function* tableRows(
   const headings = picked.map(
     (col) => [col, label(sheet.cells.get(headerRow, col))] as const,
   );
-  const repeatsHeadings = (cells: Cells) => {
-    const said = headings.filter(([col]) => filled(cells.get(col)));
-    return (
-      said.length > 0 &&
-      names.every((col) => said.some(([c]) => c === col)) &&
-      said.every(
-        ([col, heading]) => heading && label(cells.get(col)) === heading,
-      )
-    );
+  /**
+   * `all`: every heading is said again, in its own column. `some`: what the
+   * row says in the table's columns is headings and nothing else, but not
+   * all of them, so it may be a thing of that name.
+   */
+  const repeatsHeadings = (cells: Cells): 'all' | 'some' | undefined => {
+    let said = 0;
+    for (const [col, heading] of headings) {
+      if (!filled(cells.get(col))) continue;
+      if (!heading || label(cells.get(col)) !== heading) return undefined;
+      said++;
+    }
+    return said === headings.length ? 'all' : said ? 'some' : undefined;
   };
-  // What each column adds up to: since the last total, and in all.
-  let sinceTotal = new Map<number, number>();
-  const overall = new Map<number, number>();
+  // What each column adds up to, and over how many rows: since the last
+  // total, and in all. No rows add up to nothing, never to zero.
+  const scope = () => ({ rows: 0, sums: new Map<number, number>() });
+  let sinceTotal = scope();
+  const overall = scope();
   const near = (value: number, sum = 0) =>
     Math.abs(value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
 
@@ -151,76 +193,83 @@ export function* tableRows(
       yield leave('note');
       continue;
     }
-    if (repeatsHeadings(cells)) {
+    const repeats = repeatsHeadings(cells);
+    if (repeats === 'all') {
       yield leave('repeated_headings');
       continue;
     }
+    if (repeats === 'some') {
+      yield { row, cells, problem: { kind: 'headings' } };
+      continue;
+    }
     const named = names.filter((col) => filled(cells.get(col)));
-    const labelled =
-      named.length === 1 && totalLabel.test(label(cells.get(named[0])));
-    // With no counted column a row called Total is a thing of that name.
-    // A formula that adds up the rows above, and does: a subtotal, whatever
-    // its row is called, unless the row is named in full like a thing.
-    const subtotal =
-      count !== undefined &&
-      named.length < names.length &&
-      sumsRowsAbove(cells.get(count), sheet.name, row);
-    if (!named.length || ((labelled || subtotal) && count !== undefined)) {
-      const says = count === undefined ? undefined : figure(cells.get(count));
-      const sums = [sinceTotal, overall];
-      // Anything else in the row that is not a sum of the rows above or
-      // the word for one (a date, a buyer, a price of its own) makes it a
-      // row of that name.
-      const others = picked.filter(
-        (col) => col !== count && col !== named[0] && filled(cells.get(col)),
-      );
-      const adds =
-        says !== undefined &&
-        sums.some(
-          (sum) =>
-            near(says, sum.get(count as number)) &&
-            others.every((col) => {
-              const cell = cells.get(col);
-              const value = figure(cell);
-              return value === undefined
-                ? totalLabel.test(label(cell))
-                : near(value, sum.get(col));
-            }),
-        );
-      if (adds) {
-        sinceTotal = new Map();
-        yield leave('total');
-        continue;
-      }
+    if (count === undefined) {
+      // With no counted column there is no total to tell: a row called
+      // Total is a thing of that name.
       if (!named.length) {
         yield { row, cells, problem: { kind: 'unnamed' } };
         continue;
       }
-      // Labelled a total, with nothing else that would make it a thing.
-      if (labelled && !others.length) {
-        if (!filled(cells.get(count as number))) {
+    } else {
+      const labelled =
+        named.length === 1 && totalLabel.test(label(cells.get(named[0])));
+      const formula = sumsRowsAbove(cells.get(count), sheet.name, row);
+      if (!named.length || labelled || formula) {
+        const says = figure(cells.get(count));
+        // Anything else the row says must be a sum of the rows above too,
+        // or the word for one.
+        const others = picked.filter(
+          (col) => col !== count && col !== named[0] && filled(cells.get(col)),
+        );
+        const agrees = ({ rows: summed, sums }: ReturnType<typeof scope>) =>
+          summed > 0 &&
+          says !== undefined &&
+          near(says, sums.get(count)) &&
+          others.every((col) => {
+            const cell = cells.get(col);
+            const value = figure(cell);
+            return value === undefined
+              ? totalLabel.test(label(cell))
+              : near(value, sums.get(col));
+          });
+        // A total: a formula adds up rows above, its figures agree with
+        // them, and the row is not named in full like a thing.
+        if (
+          formula &&
+          (labelled || named.length < names.length) &&
+          (agrees(sinceTotal) || agrees(overall))
+        ) {
+          sinceTotal = scope();
           yield leave('total');
           continue;
         }
-        if (says !== undefined) {
+        if (!named.length) {
+          yield { row, cells, problem: { kind: 'unnamed' } };
+          continue;
+        }
+        // Called a total with nothing of its own, or counted by adding up
+        // the rows above: it may be a total, and it may be a row.
+        if (formula || !others.length) {
           yield {
             row,
             cells,
             problem: {
               kind: 'total',
-              says,
-              sum: sinceTotal.get(count as number) ?? 0,
+              ...(says === undefined ? {} : { says }),
+              sum: sinceTotal.sums.get(count) ?? 0,
             },
           };
           continue;
         }
       }
     }
-    for (const col of picked) {
-      const value = figure(cells.get(col));
-      if (value !== undefined)
-        for (const sums of [sinceTotal, overall])
-          sums.set(col, (sums.get(col) ?? 0) + value);
+    for (const sums of [sinceTotal, overall]) {
+      sums.rows++;
+      for (const col of picked) {
+        const value = figure(cells.get(col));
+        if (value !== undefined)
+          sums.sums.set(col, (sums.sums.get(col) ?? 0) + value);
+      }
     }
     yield { row, cells };
   }
