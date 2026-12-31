@@ -1,0 +1,272 @@
+// A workbook fills the app's package models from the import route (#6692):
+// reviewed first, then applied all or nothing, by the owner only.
+import {
+  createSheet,
+  createWorkbook,
+  getSpreadsheets,
+} from '@happyvertical/spreadsheets';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Command } from '../../engine/index.ts';
+import { POST as route } from '../../routes/api/shell/import/packages/[step]/+server.ts';
+import { hostOwner } from '../../test/engine-principal.ts';
+import { getHost } from './host.ts';
+import type { Principal } from './owner.ts';
+import { openShell, type ShellHarness } from './test-support.ts';
+
+const PACKAGES = [
+  '@happyvertical/smrt-products',
+  '@happyvertical/smrt-inventory',
+];
+// The packed worker cannot load a package yet.
+const packed = process.env.SMRT_APP_SHELL_WORKER === 'bundle';
+
+type Rows = (string | number | null)[][];
+async function xlsx(rows: Rows): Promise<Uint8Array> {
+  const sheet = createSheet('Stock');
+  rows.forEach((values, row) => {
+    values.forEach((value, column) => {
+      if (value !== null)
+        sheet.cells.set(row + 1, column + 1, {
+          value,
+          type: typeof value === 'number' ? 'number' : 'text',
+        });
+    });
+  });
+  const sdk = await getSpreadsheets({ type: 'xlsx' });
+  return sdk.write(createWorkbook([sheet]));
+}
+
+const MAPPING = {
+  version: 1,
+  tables: [
+    {
+      key: 'stock',
+      sheet: 'Stock',
+      headerRow: 1,
+      columns: { code: 'Code', item: 'Item', qty: 'Quantity' },
+      names: ['code', 'item'],
+      count: 'qty',
+      unique: ['code'],
+      steps: [
+        {
+          key: 'product',
+          recipe: 'products.simple',
+          operation: 'setupStockProduct',
+          each: ['code'],
+          input: { name: { column: 'item' }, skuCode: { column: 'code' } },
+        },
+        {
+          key: 'place',
+          recipe: 'inventory.stock',
+          operation: 'setupLocation',
+          each: [],
+          input: { name: { value: 'Shop' }, mode: { value: 'named' } },
+        },
+        {
+          key: 'opening',
+          recipe: 'inventory.stock',
+          operation: 'postReceipt',
+          unless: { column: 'qty', equals: 0 },
+          input: {
+            skuId: { step: 'product', result: 'skuId' },
+            locationId: { step: 'place', result: 'id' },
+            qty: { column: 'qty' },
+          },
+        },
+      ],
+    },
+  ],
+};
+const headings = ['Code', 'Item', 'Quantity'];
+
+describe.skipIf(packed)('a workbook for the app’s packages', () => {
+  let shell: ShellHarness;
+  const send = async (
+    who: Principal | null,
+    step: string,
+    rows: Rows,
+    extra: { reviewed?: string; mapping?: unknown; origin?: string } = {},
+  ) => {
+    const url = new URL(`http://localhost/api/shell/import/packages/${step}`);
+    const form = new FormData();
+    form.set(
+      'workbook',
+      new Blob([new Uint8Array(await xlsx(rows))]),
+      'stock.xlsx',
+    );
+    form.set('mapping', JSON.stringify(extra.mapping ?? MAPPING));
+    if (extra.reviewed) form.set('reviewed', extra.reviewed);
+    const response = await route({
+      url,
+      params: { step },
+      request: new Request(url, {
+        method: 'POST',
+        headers: { origin: extra.origin ?? url.origin },
+        body: form,
+      }),
+      locals: who ? { user: { id: who.id }, tenantId: who.tenantId } : {},
+    } as never);
+    return { status: response.status, body: await response.json() };
+  };
+  const state = async () => {
+    const host = await getHost();
+    const owner = hostOwner(host, shell.owner.id);
+    return {
+      products: (await host.list(owner, 'Product'))
+        .map((p) => String(p.name))
+        .sort(),
+      onHand: (await host.list(owner, 'StockLevel'))
+        .map((l) => Number(l.qty))
+        .sort((a, b) => a - b),
+      movements: (await host.list(owner, 'StockMovement')).length,
+    };
+  };
+
+  beforeAll(async () => {
+    shell = await openShell({ packages: PACKAGES });
+    const host = await getHost();
+    const commands: Command[] = [
+      { type: 'enableRecipe', recipe: 'products.simple' },
+      { type: 'enableRecipe', recipe: 'inventory.stock' },
+    ];
+    for (const command of commands)
+      await host.execute(hostOwner(host, shell.owner.id), command, {
+        author: shell.owner.id,
+        approved: true,
+      });
+  }, 120_000);
+  afterAll(async () => {
+    await shell?.close();
+  });
+
+  const rows: Rows = [
+    headings,
+    ['M1', 'Mug', 10],
+    ['B1', 'Bowl', 5],
+    [],
+    ['J1', 'Jug', 0],
+    ['Total', null, 15],
+  ];
+
+  it('is reviewed before anything is written, and says it cannot be undone', async () => {
+    const { status, body } = await send(shell.owner, 'review', rows);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      fingerprint: expect.any(String),
+      runs: 6,
+      undo: 'none',
+      tables: [
+        {
+          sheet: 'Stock',
+          rows: 3,
+          total: { heading: 'Quantity', sum: 15 },
+          leftOut: [{ reason: 'total', from: 6, to: 6 }],
+        },
+      ],
+    });
+    expect(await state()).toEqual({ products: [], onHand: [], movements: 0 });
+  }, 120_000);
+
+  it('is the owner’s to send, from this site', async () => {
+    for (const [who, origin] of [
+      [null, undefined],
+      [shell.member, undefined],
+      [shell.stranger, undefined],
+      [shell.owner, 'http://elsewhere.test'],
+    ] as const)
+      for (const step of ['review', 'apply']) {
+        const { status } = await send(who, step, rows, {
+          reviewed: 'x',
+          ...(origin ? { origin } : {}),
+        });
+        expect([401, 403]).toContain(status);
+      }
+    expect((await send(shell.owner, 'burn', rows)).status).toBe(404);
+    expect(await state()).toEqual({ products: [], onHand: [], movements: 0 });
+  }, 120_000);
+
+  it('refuses a row it cannot read, a wrong mapping and a stale review, each by name', async () => {
+    expect(
+      await send(shell.owner, 'review', [
+        headings,
+        ['M1', 'Mug', 10],
+        [],
+        ['Counted by', 'Ann'],
+      ]),
+    ).toMatchObject({
+      status: 422,
+      body: { code: 'rows', sheet: 'Stock', rows: [4] },
+    });
+    expect(
+      await send(shell.owner, 'review', rows, {
+        mapping: { version: 1, tables: [{ ...MAPPING.tables[0], steps: [] }] },
+      }),
+    ).toMatchObject({ status: 422, body: { code: 'mapping' } });
+    // Apply needs the review, and the one of this very workbook.
+    expect((await send(shell.owner, 'apply', rows)).status).toBe(400);
+    const { body } = await send(shell.owner, 'review', rows);
+    expect(
+      await send(
+        shell.owner,
+        'apply',
+        [...rows.slice(0, 2), ['B1', 'Bowl', 6]],
+        {
+          reviewed: body.fingerprint,
+        },
+      ),
+    ).toMatchObject({ status: 409, body: { code: 'stale' } });
+    expect(await state()).toEqual({ products: [], onHand: [], movements: 0 });
+  }, 120_000);
+
+  it('saves nothing when a package refuses a row, then all of it once', async () => {
+    const bad: Rows = [headings, ['M1', 'Mug', 10], ['B1', 'Bowl', -5]];
+    const reviewed = await send(shell.owner, 'review', bad);
+    expect(reviewed.status).toBe(200);
+    expect(
+      await send(shell.owner, 'apply', bad, {
+        reviewed: reviewed.body.fingerprint,
+      }),
+    ).toMatchObject({
+      status: 422,
+      body: {
+        code: 'refused',
+        sheet: 'Stock',
+        rows: [3],
+        error: expect.stringMatching(
+          /^Worksheet “Stock”, row 3: .+ Nothing from this workbook was saved\./,
+        ),
+      },
+    });
+    expect(await state()).toEqual({ products: [], onHand: [], movements: 0 });
+
+    const { body } = await send(shell.owner, 'review', rows);
+    const apply = () =>
+      send(shell.owner, 'apply', rows, { reviewed: body.fingerprint });
+    expect(await apply()).toEqual({
+      status: 200,
+      body: { status: 'imported', saved: 6 },
+    });
+    const after = {
+      products: ['Bowl', 'Jug', 'Mug'],
+      onHand: [5, 10],
+      movements: 2,
+    };
+    expect(await state()).toEqual(after);
+    // Apply pressed twice, and the same workbook another day: nothing twice.
+    expect((await apply()).status).toBe(200);
+    expect(await state()).toEqual(after);
+  }, 120_000);
+
+  it('waits while other changes to the app are waiting', async () => {
+    const host = await getHost();
+    const { body } = await send(shell.owner, 'review', rows);
+    host.setFrozen(true);
+    try {
+      expect(
+        await send(shell.owner, 'apply', rows, { reviewed: body.fingerprint }),
+      ).toMatchObject({ status: 409, body: { code: 'waiting' } });
+    } finally {
+      host.setFrozen(false);
+    }
+  }, 120_000);
+});
