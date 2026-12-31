@@ -3,7 +3,7 @@
 Use Xcode 15 or later, a booted iOS 17+ test simulator dedicated to this fixture, and Python 3 with OpenSSL available. Run from the repository root.
 
 ```sh
-fixture=packages/smrt-ios-cloud-session/Fixture
+fixture=packages/smrt-ios/CloudFixture
 xcodebuild -project "$fixture/CloudBrowserFixture.xcodeproj" \
   -scheme CloudBrowserFixture -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath /tmp/smrt-cloud-browser-fixture \

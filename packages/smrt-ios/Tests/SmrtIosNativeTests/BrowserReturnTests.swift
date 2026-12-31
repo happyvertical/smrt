@@ -1,5 +1,5 @@
 import Foundation
-@testable import SmrtCloudBrowser
+@testable import SmrtIos
 import XCTest
 
 final class BrowserReturnTests: XCTestCase {

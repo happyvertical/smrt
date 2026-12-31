@@ -1,5 +1,23 @@
 # @happyvertical/smrt-ios
 
+The root SwiftPM `SmrtIos` product owns the native iOS integration. See
+[CLOUD-SESSION.md](CLOUD-SESSION.md) for exact hosted routes, named WebKit store,
+one-shot Keychain-backed browser return, and configuration. Preserve its
+persisted storage namespace. Cloud WKWebView stays bridge-free.
+
+- `Sources/SmrtIosNative/Cloud` and `Tests/SmrtIosNativeTests` ship the cloud
+  session and policy/storage tests. Run `swift test` from the repository root.
+- `Sources/SmrtIosNative/Media` owns native photo capture and opt-in one-shot
+  location. Capture uses a scene-owned presenter and copies selected bytes
+  into the app's private directory before the picker releases them. Keep
+  location separate from the photo bytes.
+- `CloudFixture/` preserves the warm/cold WebKit test. The opt-in
+  [LocalRuntimeFixture](LocalRuntimeFixture/README.md) verifies explicit iOS
+  SQL custody refusals. Do not add a fallback database opener.
+
+## Legacy KMP sample
+
+
 SwiftUI design system + native platform adapters for SMRT mobile apps — the iOS
 UI/platform half of the KMP mobile foundation. Design: **ADR 0001**
 (`docs/content/adr/0001-kmp-mobile-foundation.md`) + extraction plan; epic #1745,
@@ -40,10 +58,8 @@ point for the KMP framework, so there are no duplicate static symbols.
   `FoundationModelsLanguageModel` (`OnDeviceLanguageModel`), `IOSSpeechTranscriber`
   (`SpeechTranscriber`), and `IOSEvidenceCaptureAdapter`
   (`EvidenceCapturePlatformAdapter`; drive-to-completion `captureOrPickPhoto` —
-  presents `UIImagePickerController`/`PHPickerViewController`, bridges the
-  delegate into `async`, copies into `Documents/Evidence/` with
-  security-scoped-resource handling, CryptoKit sha256 pin, `CLLocationManager`
-  geo sidecar; simulator falls back to the photo picker; #1880), plus
+  delegates to native photo capture, stores the photo in `Documents/Evidence/`,
+  and maps its SHA-256 pin and optional location sidecar to the KMP contract), plus
   `FoundationEvidenceByteSource`, which loads those app-private files at queue
   flush time and uses `SmrtMobileIos.byteArray(NSData)` for one native bulk copy
   into Kotlin memory (#1896).

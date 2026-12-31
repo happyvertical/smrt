@@ -7,6 +7,9 @@
       "inputs": [
         "Sources/**",
         "Sample/**",
+        "CloudFixture/**",
+        "LocalRuntimeFixture/**",
+        "CLOUD-SESSION.md",
         "Tests/**",
         "project.yml",
         "scripts/**",

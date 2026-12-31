@@ -1,7 +1,7 @@
 import Combine
 import CryptoKit
 import Security
-@testable import SmrtCloudBrowser
+@testable import SmrtIos
 import SwiftUI
 import WebKit
 

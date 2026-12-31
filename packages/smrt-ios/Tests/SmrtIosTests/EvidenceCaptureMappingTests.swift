@@ -12,6 +12,15 @@ import SmrtMobile
 /// drive itself needs an on-device UI and is verified by the sample app.
 final class EvidenceCaptureMappingTests: XCTestCase {
 
+    @MainActor
+    func testNativeCaptureSanitizesFileNamesAndDefaultsLocationOff() async {
+        XCTAssertEqual(NativePhotoCapture.safeStem("../photo/data"), "___photo_data")
+        XCTAssertEqual(NativePhotoCapture.safeStem(""), "photo")
+        let location = await NativePhotoLocation().read()
+        XCTAssertEqual(location.permission, .unavailable)
+        XCTAssertNil(location.location)
+    }
+
     func testFoundationEvidenceByteSourceBulkLoadsLocalFile() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

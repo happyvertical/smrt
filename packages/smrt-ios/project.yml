@@ -37,6 +37,7 @@ targets:
     platform: iOS
     sources:
       - Sources/SmrtIos
+      - Sources/SmrtIosNative/Media
     settings:
       base:
         PRODUCT_MODULE_NAME: SmrtIos

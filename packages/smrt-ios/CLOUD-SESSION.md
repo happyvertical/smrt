@@ -1,13 +1,15 @@
 # smrt Cloud Browser for iOS
 
-`SmrtCloudBrowser` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the smrt Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtCloudBrowser` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The package has no KMP, npm, or external SwiftPM dependency.
+`SmrtIos` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the smrt Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtIos` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The product has no KMP, npm, or external SwiftPM dependency.
+
+Update the SwiftPM product selection and imports from the previous cloud-browser package to `SmrtIos`. Existing apps should keep the original bundle identifier, entitlements, and their app-owned shell UUID. That preserves access to the named WebKit store, device-only permit, and pending-return file.
 
 ## Host integration
 
 Build one `CloudBrowserSession` on the main actor for each logical native shell. Pass a stable, nonzero UUID assigned to that shell and reuse it after restart. Independently routed scenes need different UUIDs and always deliver activities to their intended shell. A single-window app can use one fixed app-owned UUID. The package uses that UUID for a named persistent WebKit store and for the app-private transaction file, and refuses a second live controller using the same UUID. Keep the controller alive for the scene's lifetime.
 
 ```swift
-import SmrtCloudBrowser
+import SmrtIos
 
 let configuration = try CloudBrowserConfiguration(
     home: URL(string: "https://cloud.example.com/")!,
@@ -47,4 +49,4 @@ Run the native policy/storage tests on macOS from the repository root.
 swift test
 ```
 
-The independent [simulator fixture](Fixture/README.md) exercises a real WKWebView and a loopback HTTPS browser kickoff, then injects native activities for warm and cold returns. The existing smrt OIDC suite covers the canonical server protocol and session logic.
+The independent [simulator fixture](CloudFixture/README.md) exercises a real WKWebView and a loopback HTTPS browser kickoff, then injects native activities for warm and cold returns. The existing smrt OIDC suite covers the canonical server protocol and session logic.
