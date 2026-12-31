@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+/** Registration, the shared confirm and unmounting of page tools (#6587). */
+import { render, screen } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PageActionKit, PageActionTool } from '../page-action-tool.js';
+import type { WebMcpToolSpec } from '../webmcp.svelte.js';
+import PageActionToolsFixture from './page-action-tools.fixture.svelte';
+
+const tool = (over: Partial<PageActionTool> = {}): PageActionTool => ({
+  name: 'archive_project',
+  description: 'Archive this project.',
+  action: '?/archive',
+  confirm: { action: 'Archive project', label: 'Archive' },
+  plan: () => ({ target: 'Spring newsletter', fields: { version: 1 } }),
+  ...over,
+});
+
+let data = { loaded: true };
+const kit: PageActionKit = {
+  deserialize: (text) => JSON.parse(text),
+  applyAction: async () => {},
+  invalidateAll: async () => {
+    data = { ...data };
+  },
+  goto: async () => {},
+  pageData: () => data,
+};
+
+function installModelContext() {
+  const live = new Map<string, WebMcpToolSpec>();
+  const registerTool = vi.fn(
+    async (spec: WebMcpToolSpec, options?: { signal?: AbortSignal }) => {
+      live.set(spec.name, spec);
+      options?.signal?.addEventListener('abort', () => live.delete(spec.name));
+    },
+  );
+  document.modelContext = { registerTool };
+  return { live, registerTool };
+}
+
+beforeEach(() => {
+  history.replaceState(null, '', '/projects/p1');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('{"type":"success","status":200}')),
+  );
+});
+afterEach(() => {
+  document.modelContext = undefined;
+  vi.unstubAllGlobals();
+});
+
+describe('PageActionTools', () => {
+  it('registers each tool as a write, and a destructive one as such', async () => {
+    const { live } = installModelContext();
+    render(PageActionToolsFixture, {
+      tools: [
+        tool(),
+        tool({
+          name: 'delete_project',
+          confirm: { action: 'Delete', label: 'Delete', destructive: true },
+        }),
+      ],
+      kit,
+    });
+    await vi.waitFor(() => expect(live.size).toBe(2));
+    expect(live.get('archive_project')?.description).toBe(
+      'Archive this project. The person confirms on the page first.',
+    );
+    expect(live.get('archive_project')?.annotations?.readOnlyHint).toBe(false);
+    expect(live.get('delete_project')?.annotations?.destructiveHint).toBe(true);
+  });
+
+  it('posts once the host has asked, and returns a status only', async () => {
+    const { live } = installModelContext();
+    const ask = vi.fn(async () => true);
+    render(PageActionToolsFixture, { tools: [tool()], kit, ask });
+    await vi.waitFor(() => expect(live.size).toBe(1));
+    await expect(live.get('archive_project')?.execute({})).resolves.toBe(
+      '{"status":"done"}',
+    );
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // The host's own gate asked; no second dialog is mounted.
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('does not act on a script click, and asks one thing at a time', async () => {
+    const { live } = installModelContext();
+    const { unmount } = render(PageActionToolsFixture, {
+      tools: [tool(), tool({ name: 'publish_project' })],
+      kit,
+    });
+    await vi.waitFor(() => expect(live.size).toBe(2));
+    const first = live.get('archive_project')?.execute({});
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Spring newsletter');
+    screen.getByRole('button', { name: 'Archive' }).click();
+    await expect(
+      live.get('publish_project')?.execute({}),
+    ).rejects.toMatchObject({ code: 'cancelled_by_person' });
+    expect(fetch).not.toHaveBeenCalled();
+
+    unmount();
+    await expect(first).rejects.toMatchObject({ code: 'cancelled_by_person' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(live.size).toBe(0);
+  });
+
+  it('refuses when the page went away while the host was asking', async () => {
+    const { live } = installModelContext();
+    let allow: (allowed: boolean) => void = () => {};
+    const ask = () =>
+      new Promise<boolean>((resolve) => {
+        allow = resolve;
+      });
+    const { unmount } = render(PageActionToolsFixture, {
+      tools: [tool()],
+      kit,
+      ask,
+    });
+    await vi.waitFor(() => expect(live.size).toBe(1));
+    const call = live.get('archive_project')?.execute({});
+    unmount();
+    allow(true);
+    await expect(call).rejects.toMatchObject({ code: 'conflict' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps its registration on a data refresh and drops a tool that left', async () => {
+    const { live, registerTool } = installModelContext();
+    const { rerender } = render(PageActionToolsFixture, {
+      tools: [tool()],
+      kit,
+    });
+    await vi.waitFor(() => expect(live.size).toBe(1));
+    await rerender({ tools: [tool()], kit });
+    expect(registerTool).toHaveBeenCalledTimes(1);
+    await rerender({ tools: [], kit });
+    await vi.waitFor(() => expect(live.size).toBe(0));
+  });
+
+  it('survives two tools with one name, and offers the first', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { live } = installModelContext();
+    render(PageActionToolsFixture, { tools: [tool(), tool()], kit });
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(live.size).toBe(1);
+    warn.mockRestore();
+  });
+});

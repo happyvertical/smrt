@@ -47,6 +47,7 @@ export const NO_ROOT_ELEMENT = {
   'packages/smrt-ui/src/components/feedback/ConfirmGate.svelte': CHILD,
   'packages/smrt-ui/src/components/permissions/PermissionCheck.svelte': SLOT,
   'packages/smrt-svelte/src/components/app/RuntimeDiagnosticsWebMcp.svelte': NONE,
+  'packages/smrt-svelte/src/web/PageActionTools.svelte': CHILD,
   'packages/smrt-svelte/src/components/workspace/admin-shell/ActivityBadge.svelte': CHILD,
   'packages/smrt-svelte/src/components/workspace/admin-shell/ShellDockTool.svelte': NONE,
   'packages/smrt-svelte/src/components/cookbook/CookbookApp.svelte': CHILD,

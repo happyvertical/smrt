@@ -223,6 +223,94 @@ Script clicks do not count, and a request on screen is never replaced by
 another. Write `action`, `target` and `details` from the page's own data, not
 from the agent's description of what it is doing.
 
+### A form action as a confirmed tool
+
+`PageActionTools` from `@happyvertical/smrt-svelte/web` offers a SvelteKit
+page's own form actions to the agent. The person confirms each call on the
+page, and the call posts to the action the page's button posts to, so it has
+the signed-in person's authority and the same server checks. smrt-svelte does
+not import SvelteKit; the app passes its functions in:
+
+```svelte
+<script lang="ts">
+  import { applyAction, deserialize } from '$app/forms';
+  import { goto, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import {
+    PageActionError,
+    PageActionTools,
+    type PageActionTool,
+  } from '@happyvertical/smrt-svelte/web';
+
+  let { data } = $props();
+
+  const tools: PageActionTool[] = $derived([
+    {
+      name: 'remove_section',
+      description: 'Remove a section of the plan on this page.',
+      action: '?/remove',
+      args: {
+        section: {
+          label: 'Section',
+          choices: data.sections.map((row) => ({ value: row.id, label: row.title })),
+        },
+      },
+      confirm: { action: 'Remove section', label: 'Remove', destructive: true },
+      plan: ({ section }) => {
+        const row = data.sections.find((candidate) => candidate.id === section);
+        if (!row) throw new PageActionError('not_found', 'No such section.');
+        return { target: row.title, fields: { id: row.id, version: row.version } };
+      },
+    },
+  ]);
+
+  const kit = {
+    deserialize,
+    applyAction,
+    invalidateAll,
+    goto,
+    pageData: () => page.data,
+  };
+</script>
+
+<PageActionTools {tools} {kit} />
+```
+
+What a call does, in order:
+
+1. Checks the arguments. An unknown argument, or a value that is not one of the
+   page's choices, is refused before anyone is asked.
+2. Asks the person. Pass `ask` to use a `ConfirmGate` the page already has.
+3. Loads the page's data again and runs `plan` again. If the tool is gone, the
+   path or scope changed, or anything the person saw or agreed to post differs,
+   the call ends with `conflict` and nothing is posted. Return every version and
+   amount the form posts from `plan`, so this check can see them.
+4. Posts to the action, on the page's own origin only.
+5. Refreshes the page, shows the result there, and returns
+   `{ "status": "done" }`. The action's data never reaches the agent.
+
+Keep record text out of `description` and argument names. A choice's `label` is
+shown to the person and is never put in the tool's schema.
+
+| Option | Use |
+| --- | --- |
+| `idempotent` | The form posts a one-time key. Each confirmed call gets its own. |
+| `failure(data)` | The action answers 200 when the work itself failed. |
+| `redirected(location)` | A redirect to this place means it worked. Without it a redirect is reported as `redirected`, an unknown outcome. |
+| `method` | A JSON `POST` or `PATCH` to `action`; `plan` returns `json`. Each call sends an `idempotency-key` header. |
+| `reload` (component) | The page fetches its own records and must read them again. |
+| `scope`, `scopeHeaders`, `isScopeConflict` (component) | Another tab can change who the page acts for, such as a workspace. The scope is compared before and after the confirm and can be named to the server, which can refuse too. |
+
+A failed call throws `PageActionError` with `code`, `status` and `message`, the
+same fields as smrt-app-mcp's `HostOperationError`: `invalid_request`,
+`forbidden`, `not_found`, `conflict`, `cancelled_by_person`, `cancelled`,
+`redirected` or `operation_failed`. The message is the text a `fail()` gave the
+person under a key ending in `message` or `error`; keep it safe to disclose.
+
+These tools register without a Provider policy. If an ancestor Provider sets
+`webmcp.effects`, that policy wins: one without `destructive` drops the tools
+whose confirm is destructive.
+
 ## The in-page assistant sees the same tools
 
 The browser's `modelContext` is write-only from page script, so an in-page

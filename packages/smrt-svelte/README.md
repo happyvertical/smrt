@@ -335,6 +335,18 @@ tool until at least one proposable control is mounted.
 when there is no Provider or its WebMCP UI is off — use it to fall back to a
 local registry instead of catching `useWebMcpUi()`'s throw (#2915).
 
+#### A form action as a confirmed tool
+
+`PageActionTools` (`@happyvertical/smrt-svelte/web`) offers a page's own form
+actions, or its JSON `POST`/`PATCH` calls, as WebMCP tools. The person confirms
+each call in a `ConfirmGate`; the page is then refreshed and the call planned
+again, and it is refused if anything the person saw has changed. The app passes
+SvelteKit's `deserialize`, `applyAction`, `invalidateAll` and `goto`, because
+this package does not import SvelteKit. `runPageAction` and
+`pageActionToolSchema` are the same rules without Svelte. See
+[WebMCP integration](../../docs/content/webmcp-integration.md#a-form-action-as-a-confirmed-tool)
+for a full example and the error codes.
+
 Custom rich fields may continue to call `registerField(field)` and later
 `unregisterField(name)`. New code should retain and invoke the disposer returned
 by `registerField`: it is bound to that exact registration, so cleanup cannot

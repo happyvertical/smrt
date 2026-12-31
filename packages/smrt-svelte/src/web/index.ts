@@ -49,6 +49,22 @@ export {
   type LiveCollectionStatus,
   liveCollection,
 } from './live-collection.svelte.js';
+export { default as PageActionTools } from './PageActionTools.svelte';
+export {
+  type PageActionArgs,
+  PageActionError,
+  type PageActionHost,
+  type PageActionKit,
+  type PageActionPlan,
+  type PageActionResult,
+  type PageActionScope,
+  type PageActionScopeOptions,
+  type PageActionTool,
+  type PageActionToolArg,
+  type PageActionValue,
+  pageActionToolSchema,
+  runPageAction,
+} from './page-action-tool.js';
 export {
   type RemoteQueryBinding,
   remoteQuery,

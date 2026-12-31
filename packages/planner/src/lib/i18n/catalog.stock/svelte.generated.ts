@@ -5063,6 +5063,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Local owner setup is unavailable or has already been completed.',
     },
     {
+      key: 'ui.page_action.empty',
+      locale: 'en',
+      template: '(empty)',
+    },
+    {
+      key: 'ui.page_action.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.page_action.yes',
+      locale: 'en',
+      template: 'Yes',
+    },
+    {
       key: 'ui.phone_access.actions',
       locale: 'en',
       template: 'Actions',
@@ -12036,6 +12051,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La configuración del propietario local no está disponible o ya se ha completado.',
+    },
+    {
+      key: 'ui.page_action.empty',
+      locale: 'es',
+      template: '(vacío)',
+    },
+    {
+      key: 'ui.page_action.no',
+      locale: 'es',
+      template: 'No',
+    },
+    {
+      key: 'ui.page_action.yes',
+      locale: 'es',
+      template: 'Sí',
     },
     {
       key: 'ui.phone_access.actions',

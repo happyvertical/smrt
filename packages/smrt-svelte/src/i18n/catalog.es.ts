@@ -1447,6 +1447,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Tus registros de {model}, en un solo lugar.',
   'ui.cookbook.section_overview': 'Resumen de {title}',
   'ui.browser_ai.no_adapter': 'Ninguno',
+  'ui.page_action.yes': 'Sí',
+  'ui.page_action.no': 'No',
+  'ui.page_action.empty': '(vacío)',
   'ui.form.staged_one': '{count} cambio propuesto para revisión',
   'ui.form.staged_other': '{count} cambios propuestos para revisión',
   'ui.form.staged_rejected':
