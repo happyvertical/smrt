@@ -559,11 +559,7 @@ export function createViewRegistry(
     // A timer rechecks the same active representation. Existing subscribers
     // may keep it while the service checks access. New subscribers wait for
     // admission, and a transport gap or explicit invalidation hides all values.
-    if (
-      reason === 'recheck' &&
-      entry.state.status === 'ready' &&
-      entry.retained
-    ) {
+    if (reason === 'recheck' && entry.retained) {
       entry.state = state('loading');
     } else {
       publish(entry, state('loading'));

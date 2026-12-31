@@ -377,8 +377,19 @@ it('checks the current revision in the background without admitting new subscrib
   const entrant = data.open(view, 'home');
   expect(entrant.state.value).toBeUndefined();
   expect(view.load).toHaveBeenCalledTimes(2);
-  pending.resolve({ kind: 'unchanged', revision: 'v1' });
+  const next = Promise.withResolvers<Awaited<ReturnType<typeof view.load>>>();
+  view.load.mockReturnValueOnce(next.promise);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(view.load.mock.calls[1][1].signal.aborted).toBe(true);
+  expect(view.load.mock.calls[2][1].revision).toBe('v1');
+  expect(handle.state.value).toBe('first');
+  expect(entrant.state.value).toBeUndefined();
+  pending.resolve({ kind: 'data', value: 'superseded' });
   await pending.promise;
+  expect(handle.state.value).toBe('first');
+  expect(entrant.state.value).toBeUndefined();
+  next.resolve({ kind: 'unchanged', revision: 'v1' });
+  await next.promise;
   expect(entrant.state.value).toBe('first');
   expect(data.diagnostics().views[0]).toMatchObject({
     reason: 'recheck',
