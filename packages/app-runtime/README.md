@@ -182,9 +182,24 @@ ownership, permissions, ACLs, or path components fail closed. The local
 same driver, custody, and root configuration when application collections open
 another connection; an explicit per-class database override still wins.
 
+On Android and iOS the native host supplies `SMRT_APP_PRIVATE_ROOT`. The
+runtime verifies the canonical private directory, walks from there and
+requires the beside-data lease. Both SQLite opens pass `appPrivateRoot` to
+the protected driver. On iOS, embedded Node must report `ios`, and the host
+must create a dedicated mode-0700 directory under Application Support and
+supply its canonical path. Set `SMRT_DATA_DIR` to a dedicated subdirectory
+such as `<root>/data/<appId>` and `XDG_STATE_HOME` to `<root>/state`. Data
+and state must be strictly inside the boundary. Pass the bundled server
+directory as `sourceRoot` when the embedded process starts in `/`. The
+default source root is the working directory, so a working directory of
+`/` overlaps every possible data root. The installed SQL SDK must support
+iOS custody ([sdk#1696](https://github.com/happyvertical/sdk/issues/1696)).
+A refused protected open stops initialization.
+
 The application secret is published by atomically linking a fully written,
-synced mode-0600 temporary file into place. Concurrent installers validate and
-reuse the one winning value; an incomplete or malformed existing secret is
+synced mode-0600 temporary file into place. Android uses a rename under the
+initialization lock. Concurrent installers validate and reuse the one winning
+value. An incomplete or malformed existing secret is
 rejected rather than overwritten, and stale interrupted temporary files are
 removed after a complete value is durably available.
 

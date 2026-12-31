@@ -17,7 +17,7 @@ import {
 } from './windows-custody.js';
 
 export interface CustodyContext {
-  readonly platform: NodeJS.Platform;
+  readonly platform: NodeJS.Platform | 'ios';
   readonly windows: WindowsCustodyRuntime;
 }
 

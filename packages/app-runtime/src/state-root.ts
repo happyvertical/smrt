@@ -22,7 +22,10 @@ import {
 } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join, parse, resolve, win32 } from 'node:path';
-import { custodyPathComponents } from './app-private-root.js';
+import {
+  assertIosStorageRoot,
+  custodyPathComponents,
+} from './app-private-root.js';
 import { custodyContext } from './custody-context.js';
 import { errorCode } from './error-code.js';
 import { resolveLocalRuntimePaths, validateApplicationId } from './index.js';
@@ -212,11 +215,15 @@ export interface StateCustodyOptions {
 export function prepareApplicationStateRoot(
   options: ApplicationStateRootOptions & StateCustodyOptions,
 ): string {
-  if ((options.platformName || platform()) === 'win32') {
+  const platformName = options.platformName || custodyContext().platform;
+  if (custodyContext().platform === 'ios' && platformName !== 'ios') {
+    throw new Error('iOS application state requires iOS custody.');
+  }
+  if (platformName === 'win32') {
     return prepareWindowsStateRoot(options);
   }
   const sourceRoot = realpathSync(resolve(options.sourceRoot || process.cwd()));
-  const stateRoot = resolveApplicationStateRoot(options);
+  const stateRoot = resolveApplicationStateRoot({ ...options, platformName });
   if (isInside(sourceRoot, stateRoot) || isInside(stateRoot, sourceRoot)) {
     throw new Error('Application state must remain outside the source tree.');
   }
@@ -227,8 +234,8 @@ export function prepareApplicationStateRoot(
       'Application state requires a numeric current-user identity.',
     );
   }
-  const platformName = options.platformName || platform();
-  const trustSystemOwner = platformName !== 'android';
+  assertIosStorageRoot(stateRoot);
+  const trustSystemOwner = platformName !== 'android' && platformName !== 'ios';
   for (const component of custodyPathComponents(stateRoot, platformName)) {
     if (component === parse(component).root) continue;
     try {
