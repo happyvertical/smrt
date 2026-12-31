@@ -21,8 +21,9 @@ import {
   rmSync,
 } from 'node:fs';
 import { homedir, platform } from 'node:os';
-import { join, parse, resolve, win32 } from 'node:path';
+import { join, parse, relative, resolve, win32 } from 'node:path';
 import {
+  appPrivateRoot,
   assertIosStorageRoot,
   custodyPathComponents,
 } from './app-private-root.js';
@@ -60,6 +61,15 @@ export type ApplicationStateRootSource =
   | 'local-app-data'
   /** The user's home directory: it exists only as long as the home does. */
   | 'home-directory';
+
+function statePlatform(options: ApplicationStateRootOptions): string {
+  const actual = custodyContext().platform;
+  const selected = options.platformName || actual;
+  if ((actual === 'ios') !== (selected === 'ios')) {
+    throw new Error('iOS application state requires iOS custody.');
+  }
+  return selected;
+}
 
 function stateBaseFor(options: ApplicationStateRootOptions): {
   base: string;
@@ -107,7 +117,7 @@ export function applicationStateRootSource(
 export function resolveApplicationStateRoot(
   options: ApplicationStateRootOptions,
 ): string {
-  const platformName = options.platformName || platform();
+  const platformName = statePlatform(options);
   const homeDirectory = options.homeDirectory || homedir();
   const environment = options.environment || process.env;
   if (platformName === 'win32') {
@@ -118,13 +128,28 @@ export function resolveApplicationStateRoot(
     dataDirectory: options.dataDirectory,
     sourceRoot: options.sourceRoot,
   });
-  const stateBase = stateBaseFor(options).base;
+  const stateBase = stateBaseFor({ ...options, platformName }).base;
   assertAllowedStateBase(stateBase, platformName as NodeJS.Platform);
+  // iOS may relocate the whole sandbox at installation time. Only the
+  // verified host boundary moves; the data path inside it remains stable.
+  let dataPath = resolve(paths.root);
+  if (platformName === 'ios') {
+    const boundary = appPrivateRoot(platformName);
+    if (!boundary) {
+      throw new Error('iOS application state requires iOS custody.');
+    }
+    dataPath = relative(boundary, paths.root);
+  }
   const dataIdentity = createHash('sha256')
-    .update(resolve(paths.root))
+    .update(dataPath)
     .digest('hex')
     .slice(0, 12);
-  return resolve(stateBase, `.${options.appId}-${dataIdentity}-state`);
+  const stateRoot = resolve(
+    stateBase,
+    `.${options.appId}-${dataIdentity}-state`,
+  );
+  assertIosStorageRoot(stateRoot);
+  return stateRoot;
 }
 
 /**
@@ -215,10 +240,7 @@ export interface StateCustodyOptions {
 export function prepareApplicationStateRoot(
   options: ApplicationStateRootOptions & StateCustodyOptions,
 ): string {
-  const platformName = options.platformName || custodyContext().platform;
-  if (custodyContext().platform === 'ios' && platformName !== 'ios') {
-    throw new Error('iOS application state requires iOS custody.');
-  }
+  const platformName = statePlatform(options);
   if (platformName === 'win32') {
     return prepareWindowsStateRoot(options);
   }
@@ -234,7 +256,6 @@ export function prepareApplicationStateRoot(
       'Application state requires a numeric current-user identity.',
     );
   }
-  assertIosStorageRoot(stateRoot);
   const trustSystemOwner = platformName !== 'android' && platformName !== 'ios';
   for (const component of custodyPathComponents(stateRoot, platformName)) {
     if (component === parse(component).root) continue;
