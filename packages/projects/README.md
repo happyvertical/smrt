@@ -204,6 +204,31 @@ and question answer state remain separate lifecycles.
 renders authorized projections and emits typed answer/decision callbacks. It
 does not fetch records or decide application permissions.
 
+Both `ProjectQuestionsAndDecisions` and `ProjectInterview` take an optional
+`webmcp` prop that lets a browser agent propose values for an open record the
+person can resolve. It is off by default, per kind of form:
+
+```svelte
+<ProjectQuestionsAndDecisions
+  {questions}
+  {decisions}
+  webmcp={{
+    answer: { name: 'answer_question', description: 'Propose an answer to a project question.' },
+    decide: (decision) =>
+      decision.ownerLabel
+        ? { name: `decide_${decision.id}`, description: 'Propose an outcome.' }
+        : undefined,
+  }}
+/>
+```
+
+An object is shared by every record, so the record's id is added to its `name`
+and `formId`. A function names each record itself, or returns nothing for a
+record no agent may fill in. `subject` defaults to the question or decision.
+Choices are proposed by option id. Keep prompts and answers out of
+`description`. The agent only proposes: the person applies each value in the
+review and submits the form.
+
 `ProjectInterview` (registry slot `project-interview`) is the guided,
 one-record-at-a-time surface over the same `ProjectQuestionView` /
 `ProjectDecisionView` projections and `onanswer` / `ondecide` callbacks. It

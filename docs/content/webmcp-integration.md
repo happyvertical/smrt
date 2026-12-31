@@ -110,6 +110,10 @@ values and hidden columns are omitted from serialized results.
   `useControlRegistration`. It only stages proposals; the review panel shows
   plain field labels and a person applies them. The rich Form forwards native
   form attributes and takes SvelteKit's `enhance` as a prop.
+- A page that keeps its own `<form>` can wrap only the fields in `FormScope`,
+  also exported from `@happyvertical/smrt-svelte/web`, and leave its submit
+  button outside. `ProjectInterview` and `ProjectQuestionsAndDecisions` do this
+  when a host sets their `webmcp` prop.
 - When an agent's proposal is staged and its review is out of sight, `Form` and
   `FormScope` open the closed `<details>` around it, scroll to it and announce
   it. Focus never moves, and `prefers-reduced-motion` stops the animation. Set

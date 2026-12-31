@@ -15,6 +15,8 @@
  * @packageDocumentation
  */
 
+/** Also here, so a package need not import every rich field of `./forms`. */
+export { default as FormScope } from '../components/forms/FormScope.svelte';
 export {
   type ActivityFeedHandle,
   type ActivityFeedMap,

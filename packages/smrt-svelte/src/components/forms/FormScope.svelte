@@ -96,7 +96,8 @@ $effect(() => {
   if (!scope) return;
   const element = scope;
   const find = () => {
-    formElement = element.querySelector('form');
+    // Inside, or around: a page can also wrap only the fields of its own form.
+    formElement = element.querySelector('form') ?? element.closest('form');
   };
   find();
   // A form can appear after mount ({#if} around it); keep the reference current.
