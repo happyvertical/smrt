@@ -43,6 +43,7 @@ import {
   withDraftRows,
 } from './host.ts';
 import { type Principal, principalFor } from './owner.ts';
+import { keptByPackage } from './package-kept.ts';
 import type { Target } from './target.ts';
 import { createTenantQueue } from './tenant-queue.ts';
 import { DraftVersionStore } from './version-store.ts';
@@ -501,11 +502,13 @@ export async function discardIfUnused(): Promise<boolean> {
  */
 export async function describeCopy(target: Target, using?: AppHost) {
   const host = using ?? (await hostFor(target));
+  const packageKept = keptByPackage(host.def);
   return {
     mode: target,
     draft: await draftInfo(),
     frozen: host.frozen,
     ...host.describe(),
+    ...(Object.keys(packageKept).length ? { packageKept } : {}),
   };
 }
 

@@ -1017,6 +1017,23 @@ with a suggested `action`, `incomplete`, `failed`, `cancelled` or
 failure leaves the chapters browsable. The general assistant retains
 `manual_search` for browsing the manual.
 
+## Package actions
+
+A product can offer smrt packages (stock, products, sales) to its apps. Set
+`SMRT_APP_SHELL_PACKAGES` to their names, comma separated, and
+`SMRT_APP_SHELL_PACKAGES_FROM` to where they are installed when that is not
+beside the shell (an absolute path or `file:` URL), or pass
+`configureShell({ packages, packagesFrom })`. Once an app has one of their
+recipes on, its lists appear in the menu like any other list, and **Actions**
+lists what the package lets a person do ("Receive stock"), each as a form made
+from what the package declares. The same operations are
+`GET /api/shell/package-operations` and
+`POST /api/shell/package-operations/<recipe>/<operation>` (body: the
+operation's input; 200 `{ status: 'done', result }`, or 202 with a pending
+approval for one that cannot be undone) and tools for the assistant under the
+package's own tool names. All three are the owner's. See
+[product surfaces](agents/product-surfaces.md).
+
 ## Product accent
 
 A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { host } from '#lib/server/smrt.js';
 import { error, fail } from '@sveltejs/kit';
-import { operationFormView, parseOperationForm, recordValues } from '../../../../../lib/native-operations/forms.js';
+import { operationFormView, parseOperationForm, recordValues } from '@happyvertical/smrt-svelte/operations/forms';
 import { nativeRecordSetupForms } from '../../../../../lib/server/native-recipes.js';
 import { scopeModels } from '../../../../../lib/native-operations/profile-models.js';
 import type { Actions, PageServerLoad } from './$types';

@@ -15,6 +15,7 @@ import type { ShellEvent } from './events.ts';
 import { hostFor } from './host.ts';
 import { HttpError } from './http.ts';
 import { type Principal, staffPrincipalFor, staffRoleOf } from './owner.ts';
+import { keptByPackage } from './package-kept.ts';
 
 /** The models whose records `p` may list (read access), in definition order. */
 export function readableModels(
@@ -159,6 +160,11 @@ export async function staffDescription(
       ),
     ),
   };
+  const packageKept = Object.fromEntries(
+    Object.entries(keptByPackage(host.def)).filter(([model]) =>
+      Object.hasOwn(models, model),
+    ),
+  );
   return {
     staff: true,
     access,
@@ -170,6 +176,8 @@ export async function staffDescription(
     recipes: [],
     models,
     reports,
+    // A list its package keeps is kept from staff as from the owner.
+    ...(Object.keys(packageKept).length ? { packageKept } : {}),
     ...(experience ? { experience } : {}),
     ...(transactions.length ? { transactions } : {}),
     pendingApprovals: 0,

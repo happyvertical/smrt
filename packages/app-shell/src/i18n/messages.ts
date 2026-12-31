@@ -1985,4 +1985,22 @@ export const M = defineMessages({
     'Use the app from your phone, at home or away.',
   'app_shell.phone_access.intro':
     'Let your phone reach the app on this computer. A phone you pair stays paired until you revoke it.',
+  'app_shell.menu.actions': 'Actions',
+  'app_shell.actions.title': 'Actions',
+  'app_shell.actions.none':
+    'The packages in this app have no actions to run here yet.',
+  'app_shell.actions.all': 'All actions',
+  'app_shell.actions.done': 'Done.',
+  'app_shell.actions.check_field': 'Check {field}.',
+  'app_shell.actions.empty_list': 'Fill in at least one row.',
+  'app_shell.actions.could_not': 'Could not run this action.',
+  'app_shell.actions.missing': 'There is nothing to choose for {label} yet.',
+  'app_shell.actions.add_first': 'Add one first',
+  'app_shell.actions.add_row': 'Add another row',
+  'app_shell.actions.needs_approval':
+    'This cannot be undone, so it waits for your approval before it runs.',
+  'app_shell.actions.price_for_one': 'Price for one',
+  'app_shell.actions.currency': 'Currency',
+  'app_shell.actions.date': 'Date',
+  'app_shell.actions.request': 'Request',
 });

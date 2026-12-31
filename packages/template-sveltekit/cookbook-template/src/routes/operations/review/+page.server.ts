@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { host } from '#lib/server/smrt.js';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { operationSetupLink } from '../../../lib/native-operations/forms.js';
-import { nativePage } from '../../../lib/native-operations/paging.js';
+import { operationSetupLink } from '../../../lib/native-operations/links.js';
+import { recordPage } from '@happyvertical/smrt-svelte/operations/forms';
 import { scopeModels } from '../../../lib/native-operations/profile-models.js';
 import { distinctProducts } from '../../../lib/server/product-labels.js';
 import { nativeRecordSetupForms, nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
@@ -131,8 +131,8 @@ export const load: PageServerLoad = async (event) => {
   const current = await status(fetch);
   const { cookbookApp } = await parent();
   const recipes = cookbookApp?.cookbook.recipes ?? [];
-  const locationPage = nativePage(url, 'location');
-  const productPage = nativePage(url, 'products');
+  const locationPage = recordPage(url, 'location');
+  const productPage = recordPage(url, 'products');
   const saved = savedDraft(current);
   const draft = saved && !saved.locationId && !Object.keys(saved.skuUnits).length
     ? { ...saved, skuUnits: await suggestedUnits(event) }

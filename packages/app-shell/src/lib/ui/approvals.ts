@@ -655,6 +655,18 @@ export function createLocalizedApprovals(
             ),
           ],
         };
+      case 'package-operation':
+        // The package's own words for what runs are the approval's summary;
+        // the details are everything the person filled in, nested rows and
+        // yes/no answers too: what is approved is what is shown.
+        return {
+          ...empty,
+          destructive: true,
+          lines: [
+            ...inputLines(action.input, humanize),
+            shellTranslate('app_shell.page.cannot_be_undone'),
+          ],
+        };
       case 'restore-backup': {
         const { choice } = action;
         return {
@@ -798,3 +810,39 @@ export const {
   failureText,
   splitApprovals,
 } = createLocalizedApprovals();
+
+/**
+ * What an operation was asked to do, one line per value at any depth: a list
+ * of rows reads "Lines 2 · Qty: 3". The request key is the shell's own.
+ */
+export function inputLines(
+  input: Record<string, unknown>,
+  words: (name: string) => string,
+): string[] {
+  const lines: string[] = [];
+  const walk = (value: unknown, path: string[]): void => {
+    // An answer given as nothing is not the same as none given: a package
+    // may read it as "clear this". It is shown, as a dash.
+    const nothing =
+      value === null ||
+      value === '' ||
+      (typeof value === 'object' && Object.keys(value as object).length === 0);
+    if (value === undefined) return;
+    if (nothing) {
+      lines.push(`${path.join(' · ')}: —`);
+      return;
+    }
+    if (Array.isArray(value))
+      value.forEach((item, at) => {
+        const last = path.at(-1) ?? '';
+        walk(item, [...path.slice(0, -1), `${last} ${at + 1}`.trim()]);
+      });
+    else if (typeof value === 'object')
+      for (const [name, inner] of Object.entries(value))
+        walk(inner, [...path, words(name)]);
+    else lines.push(`${path.join(' · ')}: ${String(value)}`);
+  };
+  for (const [name, value] of Object.entries(input))
+    if (name !== 'operationId') walk(value, [words(name)]);
+  return lines;
+}
