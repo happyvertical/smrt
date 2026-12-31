@@ -10,11 +10,7 @@ import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import { TenantCollection } from '@happyvertical/smrt-users/mobile-local';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Course, Lesson } from './catalog.js';
-import {
-  type CatalogAuthorizer,
-  type CatalogProjection,
-  CatalogService,
-} from './catalog-service.js';
+import { type CatalogAuthorizer, CatalogService } from './catalog-service.js';
 import {
   CourseCollection,
   CourseSectionCollection,
@@ -1098,7 +1094,7 @@ export class LearnerService {
     });
   }
 
-  private async catalogService() {
+  protected async catalogService() {
     return new CatalogService(
       await CourseCollection.create({ db: this.db }),
       await CourseSectionCollection.create({ db: this.db }),
@@ -1163,11 +1159,24 @@ export class LearnerService {
     request: LearnerRequest,
     enrollment: Enrollment,
   ): Promise<EnrollmentLessonScope> {
+    return this.resolveLessonScope(request, enrollment, (courseId) =>
+      this.catalog(request, courseId, { includeAssets: false }),
+    );
+  }
+
+  /** Share release selection and ordering across hydrated and data-only reads. */
+  protected async resolveLessonScope<T extends Pick<Lesson, 'id'>>(
+    request: LearnerRequest,
+    enrollment: Enrollment,
+    readCourse: (courseId: string) => Promise<{
+      course: Course;
+      sections: ReadonlyArray<{ lessons: ReadonlyArray<{ lesson: T }> }>;
+    }>,
+  ) {
+    type Projection = Awaited<ReturnType<typeof readCourse>>;
     const selection = await this.enrollmentLessonSelection(request, enrollment);
     if (!selection) {
-      const catalog = await this.catalog(request, enrollment.courseId, {
-        includeAssets: false,
-      });
+      const catalog = await readCourse(enrollment.courseId);
       return {
         course: catalog.course,
         entries: catalog.sections.flatMap((section) =>
@@ -1182,16 +1191,13 @@ export class LearnerService {
       selection.currentReleaseId,
       ...selection.lessons.map((lesson) => lesson.releaseId),
     ]);
-    const catalogs = new Map<string, CatalogProjection>();
+    const catalogs = new Map<string, Projection>();
     for (const releaseId of releases) {
       const courseId = selection.releaseCourseIds.get(releaseId);
       if (!courseId) throw new LearnerAuthorizationError();
-      catalogs.set(
-        releaseId,
-        await this.catalog(request, courseId, { includeAssets: false }),
-      );
+      catalogs.set(releaseId, await readCourse(courseId));
     }
-    const rows = new Map<string, EnrollmentLessonEntry>();
+    const rows = new Map<string, { lesson: T; course: Course }>();
     const order = new Map<string, string[]>();
     for (const [releaseId, catalog] of catalogs) {
       const ids: string[] = [];
@@ -1202,7 +1208,7 @@ export class LearnerService {
         }
       order.set(releaseId, ids);
     }
-    const entries: EnrollmentLessonEntry[] = [];
+    const entries: { lesson: T; course: Course }[] = [];
     for (const effective of orderEffectiveLessons(
       selection,
       (releaseId) => order.get(releaseId) ?? [],
@@ -1213,8 +1219,7 @@ export class LearnerService {
         entries.push(entry);
     }
     return {
-      course: (catalogs.get(selection.currentReleaseId) as CatalogProjection)
-        .course,
+      course: (catalogs.get(selection.currentReleaseId) as Projection).course,
       entries,
     };
   }

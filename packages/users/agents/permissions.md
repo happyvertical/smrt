@@ -49,7 +49,10 @@ permission resolution can reuse identical tenant, membership, tenant override, r
 grant, and permission slug SQL reads on the same executor. Collection
 interceptors, catalog authorizers and the final
 permission calculation still run per call. Session admission and
-transaction-bound reads query live.
+transaction-bound reads query live. Membership override resolution reads both
+GRANT and DENY effects in one live `permissionId`/`effect` projection, without
+hydrating models or caching authority. DENY still applies last; collection
+interceptors and unbounded internal authorization reads remain in force.
 
 ## Permission precedence
 

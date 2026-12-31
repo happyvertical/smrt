@@ -6,6 +6,7 @@ import {
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import {
   assertPlanOnlineSources,
+  assertPlanOverviewParity,
   assertPlanProgress,
   assertPlanProjection,
   assertPlanUnavailableIsolation,
@@ -31,7 +32,9 @@ afterAll(() => disableTenancy());
           includeObjects: [...workbookClasses, 'EnrollmentParentNote'],
         });
         try {
-          await assertion(await planFixture(isolated.baseDb));
+          const fixture = await planFixture(isolated.baseDb);
+          await assertion(fixture);
+          await assertPlanOverviewParity(fixture);
         } finally {
           await isolated.cleanup();
         }

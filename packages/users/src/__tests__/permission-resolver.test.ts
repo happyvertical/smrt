@@ -732,6 +732,44 @@ describe('PermissionResolver', () => {
     expect(result.permissions.has('admin.access')).toBe(true);
   });
 
+  it('reads both membership effects once and observes changes on the next resolution', async () => {
+    const user = await users.create({ email: 'projection@example.com' });
+    const tenant = await tenants.create({ name: 'Projection Org' });
+    const role = await roles.create({ name: 'Projection Role' });
+    const permission = await permissions.create({
+      slug: 'projection.read',
+      name: 'Read',
+    });
+    const membership = await memberships.create({
+      userId: user.id,
+      tenantId: tenant.id,
+      roleId: role.id,
+    });
+    await membershipOverrides.grantPermission(membership.id!, permission.id!);
+    const resolver = await PermissionResolver.create({
+      db: { type: 'sqlite', url: dbPath },
+    });
+    const reads = vi.spyOn(MembershipOverrideCollection.prototype, 'list');
+    expect(
+      (await resolver.resolvePermissions(user.id!, tenant.id!)).permissions.has(
+        'projection.read',
+      ),
+    ).toBe(true);
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(reads).toHaveBeenCalledWith({
+      where: { membershipId: membership.id },
+      select: ['permissionId', 'effect'],
+      cache: false,
+    });
+    reads.mockClear();
+    await membershipOverrides.denyPermission(membership.id!, permission.id!);
+    reads.mockClear();
+    const denied = await resolver.resolvePermissions(user.id!, tenant.id!);
+    expect(denied.permissions.has('projection.read')).toBe(false);
+    expect(denied.deniedPermissionIds).toContain(permission.id);
+    expect(reads).toHaveBeenCalledTimes(1);
+  });
+
   it('should apply DENY overrides (takes precedence)', async () => {
     // Setup
     const user = await users.create({ email: 'deny@example.com' });
