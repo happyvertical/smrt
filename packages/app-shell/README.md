@@ -75,8 +75,10 @@ first launch creates the local owner (named after the OS account, no email) and
 signs them in, a later launch with a lost session cookie signs the sole owner
 back in, and the window lands on `/`. No owner form is shown. Under the wrapper
 the signed-out and `/setup` pages say to quit and reopen the app instead of
-naming terminal commands. Tricia, the packaged desktop product, is
-[`smrt-desktop/examples/tricia`](../smrt-desktop/examples/tricia/README.md).
+naming terminal commands. Existing desktop products build and smoke their own
+workers. The desktop target packages take the completed application build.
+See [Worker footprint](agents/engine.md#worker-footprint-5183) and the
+[desktop bundler guide](../smrt-desktop/README.md#app-owned-worker-builds).
 
 ## Dictate into a record
 

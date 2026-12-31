@@ -143,8 +143,8 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   the encrypted backup seals them; export, import and restore checks go through
   the engine's `portable-export.ts` (engine.md), never a direct open. `PORT` and `SMRT_DATA_DIR` are honored (the
   desktop sidecar contract); health is `/api/_runtime/health` and the desktop
-  wrapper's owner link is `/api/_runtime/owner-link` (both app-runtime handlers;
-  the Tricia desktop product is `smrt-desktop/examples/tricia`).
+  wrapper's owner link is `/api/_runtime/owner-link`. Both use app-runtime
+  handlers. Product builds own their worker artifacts and smoke tests.
 - **App-subclass rule** lives in the engine (`enableRecipe` creates app
   subclasses of shipped models). The shell never registers user models in its
   own registry. A package recipe's app model takes the shipped model's place
