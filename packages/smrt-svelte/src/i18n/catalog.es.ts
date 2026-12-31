@@ -588,6 +588,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.form.failed_to_extract_fields':
     'No se pudieron extraer los campos',
   'ui.form.listening_button': 'Escuchando... (di «done» para terminar)',
+  'ui.form.proposed_one': '{count} cambio propuesto espera su revisión.',
+  'ui.form.proposed_other': '{count} cambios propuestos esperan su revisión.',
   'ui.form.listening_status': 'Escuchando. Di «done» para terminar.',
   'ui.localized.form.microphone_access_failed': 'Falló el acceso al micrófono',
   'ui.localized.form.microphone_monitoring_unavailable':
@@ -1447,6 +1449,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Tus registros de {model}, en un solo lugar.',
   'ui.cookbook.section_overview': 'Resumen de {title}',
   'ui.browser_ai.no_adapter': 'Ninguno',
+  'ui.page_action.yes': 'Sí',
+  'ui.page_action.no': 'No',
+  'ui.page_action.empty': '(vacío)',
   'ui.form.staged_one': '{count} cambio propuesto para revisión',
   'ui.form.staged_other': '{count} cambios propuestos para revisión',
   'ui.form.staged_rejected':

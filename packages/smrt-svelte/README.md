@@ -325,6 +325,12 @@ and composites registered with `useControlRegistration`. Proposals for either
 kind are staged for the person to review and apply; nothing is written or
 submitted by the tool.
 
+An agent's proposal can land while its review is off screen or in a closed
+`<details>`. `Form` and `FormScope` then open the `<details>`, scroll the
+review into view and announce it, once per proposal and without moving focus.
+Opt out with `revealProposals={false}`; keep it clear of a sticky header with
+`--smrt-staged-control-review-scroll-margin: 5rem`.
+
 `FormScope` (`@happyvertical/smrt-svelte/forms`) is the same tool and review
 surface without a `<form>` element — for a fetch-driven wizard, an editor
 saved in parts, or a page that must keep its own `<form>` markup. It joins
@@ -334,6 +340,18 @@ tool until at least one proposable control is mounted.
 `tryUseWebMcpUi()` returns the Provider's mounted-UI registries, or `null`
 when there is no Provider or its WebMCP UI is off — use it to fall back to a
 local registry instead of catching `useWebMcpUi()`'s throw (#2915).
+
+#### A form action as a confirmed tool
+
+`PageActionTools` (`@happyvertical/smrt-svelte/web`) offers a page's own form
+actions, or its JSON `POST`/`PATCH` calls, as WebMCP tools. The person confirms
+each call in a `ConfirmGate`; the page is then refreshed and the call planned
+again, and it is refused if anything the person saw has changed. The app passes
+SvelteKit's `deserialize`, `applyAction`, `invalidateAll` and `goto`, because
+this package does not import SvelteKit. `runPageAction` and
+`pageActionToolSchema` are the same rules without Svelte. See
+[WebMCP integration](../../docs/content/webmcp-integration.md#a-form-action-as-a-confirmed-tool)
+for a full example and the error codes.
 
 Custom rich fields may continue to call `registerField(field)` and later
 `unregisterField(name)`. New code should retain and invoke the disposer returned

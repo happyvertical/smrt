@@ -34,8 +34,13 @@ export interface Props {
   destructive?: boolean;
   /** Show loading state on confirm */
   loading?: boolean;
-  /** Called when confirm is clicked */
-  onconfirm?: () => void;
+  /**
+   * Which button has focus when the dialog opens. `cancel` keeps a stray Enter
+   * from confirming something the person did not start.
+   */
+  initialFocus?: 'confirm' | 'cancel';
+  /** Called with the click (or key-press click) that confirmed. */
+  onconfirm?: (event: MouseEvent) => void;
   /** Called when cancel is clicked or dialog closed */
   oncancel?: () => void;
 }
@@ -48,6 +53,7 @@ const {
   cancelLabel: providedCancelLabel,
   destructive = false,
   loading = false,
+  initialFocus = 'confirm',
   onconfirm,
   oncancel,
 }: Props = $props();
@@ -62,6 +68,7 @@ const cancelLabel = $derived(
 const instanceId = $props.id();
 let backdropEl = $state<HTMLDialogElement | null>(null);
 let confirmBtnEl = $state<HTMLButtonElement | null>(null);
+let cancelBtnEl = $state<HTMLButtonElement | null>(null);
 // The element focused before the dialog opened, restored on close.
 let previouslyFocused: HTMLElement | null = null;
 
@@ -74,17 +81,23 @@ function focusableEls(): HTMLElement[] {
   );
 }
 
+// Only a changed answer reopens the dialog, not every update of the expression
+// behind `open`: reopening would move the person's focus.
+const isOpen = $derived(open);
+
 // Keep the parent's open prop authoritative; native cancellation requests it.
 $effect(() => {
   const dialog = backdropEl;
-  if (!open || !dialog) return;
+  if (!isOpen || !dialog) return;
   previouslyFocused = document.activeElement as HTMLElement | null;
   dialog.showModal();
   void tick().then(() => {
     if (!dialog.open) return;
-    const target = confirmBtnEl?.disabled
+    // Read after the await, so a changed prop never reopens the dialog.
+    const preferred = initialFocus === 'cancel' ? cancelBtnEl : confirmBtnEl;
+    const target = preferred?.disabled
       ? (focusableEls()[0] ?? dialog)
-      : confirmBtnEl;
+      : preferred;
     target?.focus();
   });
   return () => {
@@ -160,6 +173,7 @@ function handleKeydown(e: KeyboardEvent) {
 
       <div class="smrt-confirm-dialog__actions" data-smrt-part="actions">
         <button
+          bind:this={cancelBtnEl}
           type="button"
           class="smrt-confirm-dialog__button smrt-confirm-dialog__button--text"
           data-smrt-part="cancel"
@@ -209,17 +223,28 @@ function handleKeydown(e: KeyboardEvent) {
   .smrt-confirm-dialog__content {
     padding: var(--smrt-spacing-6);
     max-width: 400px;
+    /* A long message scrolls, so the buttons always stay on screen, also on a
+    page without a theme. */
+    max-height: calc(100% - 2 * var(--smrt-spacing-6, 1.5rem));
     width: 100%;
     display: flex;
     flex-direction: column;
   }
   .smrt-confirm-dialog__title {
+    flex-shrink: 0;
     margin: 0 0 var(--smrt-spacing-4);
+    overflow-wrap: anywhere;
   }
   .smrt-confirm-dialog__message {
-    margin: 0 0 var(--smrt-spacing-6);
+    min-height: 0;
+    overflow-y: auto;
+    /* Room for a focus ring inside the scroll area, without moving the text. */
+    margin: calc(-1 * var(--smrt-spacing-1));
+    margin-block-end: calc(var(--smrt-spacing-6) - var(--smrt-spacing-1));
+    padding: var(--smrt-spacing-1);
   }
   .smrt-confirm-dialog__actions {
+    flex-shrink: 0;
     display: flex;
     justify-content: flex-end;
     gap: var(--smrt-spacing-2);

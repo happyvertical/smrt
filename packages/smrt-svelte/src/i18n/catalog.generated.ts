@@ -2481,6 +2481,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Propose changes to the {form} form for local human review',
     },
     {
+      key: 'ui.form.proposed_one',
+      locale: 'en',
+      template: '{count} proposed change is waiting for your review.',
+    },
+    {
+      key: 'ui.form.proposed_other',
+      locale: 'en',
+      template: '{count} proposed changes are waiting for your review.',
+    },
+    {
       key: 'ui.form.smrt_wordmark',
       locale: 'en',
       template: 'smrt',
@@ -5061,6 +5071,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Local owner setup is unavailable or has already been completed.',
+    },
+    {
+      key: 'ui.page_action.empty',
+      locale: 'en',
+      template: '(empty)',
+    },
+    {
+      key: 'ui.page_action.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.page_action.yes',
+      locale: 'en',
+      template: 'Yes',
     },
     {
       key: 'ui.phone_access.actions',

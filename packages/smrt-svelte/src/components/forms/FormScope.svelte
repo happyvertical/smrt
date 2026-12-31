@@ -22,6 +22,7 @@
 -->
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '../../i18n/strings.forms.js';
 import { L } from '../../i18n/strings.localization.js';
 
 const packageI18n = useI18n();
@@ -40,6 +41,7 @@ import type { Snippet } from 'svelte';
 import { untrack } from 'svelte';
 import { useWebMcpTool } from '../../web/webmcp.svelte.js';
 import { tryGetWebMcpUiContext } from '../../web/webmcp-ui-context.js';
+import { useProposalReveal } from './reveal-proposals.svelte.js';
 
 export interface Props {
   /** Stable, page-unique form identity (also names the WebMCP tool). */
@@ -52,6 +54,12 @@ export interface Props {
   interactionRegistry?: ControlInteractionRegistry;
   /** Show the staged-review summary for agent proposals (default true). */
   stagedReview?: boolean;
+  /**
+   * Bring an agent's proposal to the person when its review is out of sight:
+   * open closed `<details>`, scroll to it and announce it (default true).
+   * Focus never moves.
+   */
+  revealProposals?: boolean;
   children: Snippet;
 }
 
@@ -61,6 +69,7 @@ const {
   webmcp = true,
   interactionRegistry,
   stagedReview = true,
+  revealProposals = true,
   children,
 }: Props = $props();
 
@@ -87,7 +96,8 @@ $effect(() => {
   if (!scope) return;
   const element = scope;
   const find = () => {
-    formElement = element.querySelector('form');
+    // Inside, or around: a page can also wrap only the fields of its own form.
+    formElement = element.querySelector('form') ?? element.closest('form');
   };
   find();
   // A form can appear after mount ({#if} around it); keep the reference current.
@@ -128,6 +138,13 @@ $effect(() => {
     element.removeEventListener('change', recordDirectUserEdit);
   };
 });
+
+const proposals = useProposalReveal(() => ({
+  registry,
+  formId,
+  root: scope,
+  enabled: revealProposals,
+}));
 
 // The registry is not reactive; bump a counter on registration changes so
 // the tool's schema follows controls as they mount, unmount, or disable.
@@ -175,11 +192,13 @@ useWebMcpTool(
         openWorldHint: false,
       },
       execute: async (args) => {
-        const result = await stageControlProposals(
-          currentRegistry,
-          currentFormId,
-          (args ?? {}) as Record<string, unknown>,
-          { source: 'agent', actorId: 'assistant' },
+        const result = await proposals.during(() =>
+          stageControlProposals(
+            currentRegistry,
+            currentFormId,
+            (args ?? {}) as Record<string, unknown>,
+            { source: 'agent', actorId: 'assistant' },
+          ),
         );
         return JSON.stringify({
           ...result,
@@ -203,6 +222,11 @@ useWebMcpTool(
 
 <div class="smrt-form-scope__root" data-smrt-form-scope={formId} bind:this={scope} data-smrt-component="FormScope">
   {@render children()}
+  <div class="smrt-form-scope__status" data-smrt-part="status" role="status" aria-live="polite">
+    {#if proposals.announced > 0}
+      {t(M[proposals.announced === 1 ? 'ui.form.proposed_one' : 'ui.form.proposed_other'], { count: proposals.announced })}
+    {/if}
+  </div>
   <StagedControlReview {registry} {formId} {formElement} summary={stagedReview} />
 </div>
 
@@ -212,6 +236,17 @@ useWebMcpTool(
   /* Layout-neutral: the wrapped content lays out exactly as before. */
   .smrt-form-scope__root {
     display: contents;
+  }
+  /* Announced, never seen. */
+  .smrt-form-scope__status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

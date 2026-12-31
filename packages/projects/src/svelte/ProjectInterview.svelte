@@ -4,11 +4,13 @@
   host's callbacks and moves on once the host persists it.
 -->
 <script lang="ts">
+import { FormScope } from '@happyvertical/smrt-svelte/web';
 import { Form, Input, Textarea } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { tick } from 'svelte';
 import { M } from './i18n.js';
+import ProposableChoice from './ProposableChoice.svelte';
 import type {
   ProjectDecisionResolveInput,
   ProjectDecisionView,
@@ -17,6 +19,11 @@ import type {
   ProjectQuestionAnswerInput,
   ProjectQuestionView,
 } from './project-governance-types.js';
+import {
+  type ProjectGovernanceWebMcp,
+  type ResolvedProposalForm,
+  resolveProposalForms,
+} from './proposal-forms.js';
 import { L } from './strings.js';
 
 export interface Props {
@@ -39,6 +46,11 @@ export interface Props {
   ondecide?: (input: ProjectDecisionResolveInput) => void | Promise<void>;
   /** Called whenever the interview moves to another record or completes. */
   onadvance?: (detail: ProjectInterviewAdvanceDetail) => void;
+  /**
+   * Let agents propose values for open questions or decisions. Off by default.
+   * An agent never applies or submits: the person does both.
+   */
+  webmcp?: ProjectGovernanceWebMcp;
 }
 
 type Step =
@@ -54,6 +66,7 @@ let {
   onanswer,
   ondecide,
   onadvance,
+  webmcp,
 }: Props = $props();
 
 const i18n = useI18n();
@@ -117,6 +130,25 @@ $effect(() => {
 
 let pendingKey = $state<string | null>(null);
 let selections = $state<Record<string, string>>({});
+let fieldset = $state<HTMLFieldSetElement>();
+// Named among all steps: two steps must not share a name, or a late proposal
+// for one could land on the next.
+const forms = $derived(resolveProposalForms(webmcp, questions, decisions));
+const form = $derived(current && forms.get(current.key));
+
+/** Ties a radio group's fieldset to its proposal control. */
+function choiceAttributes(
+  form: ResolvedProposalForm | null | undefined,
+  controlId: string,
+) {
+  return form
+    ? {
+        'data-smrt-control': controlId,
+        'data-smrt-subject-type': form.subject.type,
+        'data-smrt-subject-id': form.subject.id,
+      }
+    : {};
+}
 let heading = $state<HTMLElement | null>(null);
 let focusRequested = false;
 
@@ -284,9 +316,9 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
           {:else if current.kind === 'question'}
             {@const question = current.record}
             {@const options = sortedOptions(question.options, frame.recommendedOptionId, true)}
-            <Form onsubmit={(event) => submitAnswer(event, question)}>
+            {#snippet fields()}
               {#if options.length}
-                <fieldset disabled={busy}>
+                <fieldset disabled={busy} bind:this={fieldset} {...choiceAttributes(form, 'selectedOptionId')}>
                   <legend>{t(M['projects.interview.your_answer'])}</legend>
                   {#each options as option (option.id)}
                     <label class="smrt-project-interview__choice" data-smrt-part="trigger" class:smrt-project-interview__recommended={option.isRecommended}>
@@ -300,37 +332,76 @@ function submitDecision(event: SubmitEvent, decision: ProjectDecisionView) {
                     <Input type="radio" name="selectedOptionId" value="other" required interaction={false} checked={selections[current.key] === 'other'} onchange={() => (selections[current.key] = 'other')} />
                     <span>{t(M['projects.governance.other'])}</span>
                   </label>
+                  {#if form}
+                    <ProposableChoice
+                      name="selectedOptionId"
+                      label={t(M['projects.interview.your_answer'])}
+                      options={[
+                        ...options.map((option) => ({ value: option.id, label: option.label })),
+                        { value: 'other', label: t(M['projects.governance.other']) },
+                      ]}
+                      subject={form.subject}
+                      element={fieldset}
+                      value={selections[current.key]}
+                      onselect={(value) => (selections[current.key] = value)}
+                    />
+                  {/if}
                   <label for={`interview-answer-${question.id}`}>{t(M['projects.governance.other_answer'])}</label>
-                  <Textarea id={`interview-answer-${question.id}`} name="answer" required={selections[current.key] === 'other'}></Textarea>
+                  <Textarea id={`interview-answer-${question.id}`} name="answer" required={selections[current.key] === 'other'} {...(form ? { 'aria-label': t(M['projects.governance.other_answer']), interaction: { subject: form.subject } } : {})}></Textarea>
                 </fieldset>
               {:else}
                 <label for={`interview-answer-${question.id}`}>{t(M['projects.interview.your_answer'])}</label>
-                <Textarea id={`interview-answer-${question.id}`} name="answer" required disabled={busy}></Textarea>
+                <Textarea id={`interview-answer-${question.id}`} name="answer" required disabled={busy} {...(form ? { 'aria-label': t(M['projects.interview.your_answer']), interaction: { subject: form.subject } } : {})}></Textarea>
+              {/if}
+            {/snippet}
+            <Form onsubmit={(event) => submitAnswer(event, question)}>
+              {#if form}
+                <FormScope formId={form.formId} webmcp={form}>{@render fields()}</FormScope>
+              {:else}
+                {@render fields()}
               {/if}
               <Button type="submit" disabled={busy}>{t(M['projects.interview.submit'])}</Button>
             </Form>
           {:else}
             {@const decision = current.record}
             {@const options = sortedOptions(decision.options, frame.recommendedOptionId, false)}
-            <Form onsubmit={(event) => submitDecision(event, decision)}>
+            {#snippet fields()}
               {#if options.length}
-                <fieldset disabled={busy}>
+                <fieldset disabled={busy} bind:this={fieldset} {...choiceAttributes(form, 'outcome')}>
                   <legend>{t(M['projects.interview.your_choice'])}</legend>
                   {#each options as option (option.id)}
                     <label class="smrt-project-interview__choice" data-smrt-part="trigger" class:smrt-project-interview__recommended={option.isRecommended}>
-                      <Input type="radio" name="outcome" value={option.id} required interaction={false} />
+                      <Input type="radio" name="outcome" value={option.id} required interaction={false} checked={form ? selections[current.key] === option.id : undefined} onchange={() => (selections[current.key] = option.id)} />
                       <span>{option.label}{#if option.isRecommended} <strong>{t(M['projects.governance.recommended'])}</strong>{/if}
                         {#if option.description}<small>{option.description}</small>{/if}
                       </span>
                     </label>
                   {/each}
+                  {#if form}
+                    <ProposableChoice
+                      name="outcome"
+                      label={t(M['projects.interview.your_choice'])}
+                      options={options.map((option) => ({ value: option.id, label: option.label }))}
+                      subject={form.subject}
+                      element={fieldset}
+                      value={selections[current.key]}
+                      onselect={(value) => (selections[current.key] = value)}
+                    />
+                  {/if}
                 </fieldset>
               {:else}
                 <label for={`interview-outcome-${decision.id}`}>{t(M['projects.interview.your_choice'])}</label>
-                <Input id={`interview-outcome-${decision.id}`} name="outcome" required disabled={busy} />
+                <Input id={`interview-outcome-${decision.id}`} name="outcome" required disabled={busy} {...(form ? { 'aria-label': t(M['projects.interview.your_choice']), interaction: { subject: form.subject } } : {})} />
               {/if}
               <label for={`interview-rationale-${decision.id}`}>{t(M['projects.interview.notes'])}</label>
-              <Textarea id={`interview-rationale-${decision.id}`} name="rationale" disabled={busy}></Textarea>
+              <Textarea id={`interview-rationale-${decision.id}`} name="rationale" disabled={busy} {...(form ? { 'aria-label': t(M['projects.interview.notes']), interaction: { subject: form.subject } } : {})}></Textarea>
+            {/snippet}
+            <Form onsubmit={(event) => submitDecision(event, decision)}>
+              {#if form}
+                <FormScope formId={form.formId} webmcp={form}>{@render fields()}</FormScope>
+              {:else}
+                {@render fields()}
+              {/if}
               <Button type="submit" disabled={busy}>{t(M['projects.interview.submit'])}</Button>
             </Form>
           {/if}
