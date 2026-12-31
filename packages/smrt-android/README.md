@@ -1,73 +1,91 @@
 # @happyvertical/smrt-android
 
-Android Compose foundation for smrt mobile apps (ADR 0001 Phase 5, issue
-#1742): the `MobileTheme` design system, the bottom-tab `MobileShellScaffold`
-bound to smrt-mobile's `MobileShellState`, and the native adapters
-implementing smrt-mobile's platform seams — ML Kit barcode, speech
-transcription, Gemini Nano on-device LLM, device capabilities, the SQLDelight
-Android driver, Keystore-backed auth storage, and a Custom Tabs auth
-launcher.
+Package one SMRT application for Android. The test APK runs the app's own
+Node server in a dedicated Android process and opens its pages in a WebView.
+The app chooses its UI, server routes and permissions. Its local SMRT runtime
+owns its data and operations.
 
-## Consuming (local filesystem, per the Phase 0 decision)
+## Build a test APK
 
-Publishing is deferred; consumers use Gradle composite builds:
+Use Node 26, JDK 21, Android SDK 36 and an Android NDK. Set `ANDROID_HOME` and
+`ANDROID_NDK_HOME` to your installed toolchain. Android 10 or later and ARM64
+are required. The build downloads a digest-verified community Node 26.12.1
+archive from the [fogtape release](https://github.com/fogtape/nodejs-mobile/releases/tag/v26.12.1-0).
+The full archive supplies `node:sqlite`. The package produces debug builds.
 
-```kotlin
-// settings.gradle.kts
-val smrtFoundationDir = providers.gradleProperty("smrtFoundationDir")
-    .orElse(providers.environmentVariable("SMRT_FOUNDATION_DIR"))
-    .orElse("../smrt")
-    .get()
-val smrtFoundation = file(smrtFoundationDir)
+Create a `smrt-android.json` alongside the PNG icon:
 
-includeBuild(smrtFoundation.resolve("packages/smrt-mobile"))
-includeBuild(smrtFoundation.resolve("packages/smrt-android"))
-
-// module build.gradle.kts
-dependencies {
-    implementation("com.happyvertical.smrt:smrt-android")
+```json
+{
+  "version": 1,
+  "app": "../field-notes",
+  "applicationId": "com.example.fieldnotes",
+  "icon": "icon.png",
+  "iconBackground": "#334455"
 }
 ```
 
-CI should check out `happyvertical/smrt` at a pinned release tag and set
-`SMRT_FOUNDATION_DIR` to that checkout. Private cross-organization checkouts
-need a GitHub App token or fine-grained PAT with repository read access; see
-the complete workflow in [`smrt-mobile`'s README](../smrt-mobile/README.md).
+The `app` path supplies the version from `package.json`. Stage the app's
+built server and its JavaScript dependencies in the bundle.
 
-AGP 9 provides built-in Kotlin, so consumers must not apply
-`org.jetbrains.kotlin.android`. AGP 9 may otherwise select standard JVM
-variants for transitive KMP dependencies; Android modules consuming this
-foundation should explicitly request the Android JVM environment:
+- `resources/app/` contains application files ready to run with Node.
+- `resources/licenses/` contains the notices for the bundled code.
+- `resources/sidecar-manifest.json` declares the launch entry and routes.
+  `args` contains one relative JavaScript path inside `resources/app/`.
+  Paths are relative to `resources/` by default. Set
+  `"workingDirectory": "app"` for an app-relative entry.
 
-```kotlin
-import org.gradle.api.attributes.java.TargetJvmEnvironment
-
-configurations.configureEach {
-    if (isCanBeResolved) {
-        attributes.attribute(
-            TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
-            objects.named(TargetJvmEnvironment.ANDROID),
-        )
-    }
+```json
+{
+  "version": 1,
+  "args": ["app/build/index.js"],
+  "healthRoute": "/api/health",
+  "ownerClaimRoute": "/api/claim",
+  "dataDirectory": "runtime",
+  "env": {
+    "SMRT_APP_SHELL_NAME": "Field Notes"
+  }
 }
 ```
 
-For durable media queues, pass `AndroidEvidenceByteSource(context)` to
-`EvidenceMultipartUpload.toQueueHttpRequest(...)`; it reads file and content
-URIs on `Dispatchers.IO` when the queue flushes.
+Use the supplied loopback `HOST` and `PORT` and app-private `SMRT_DATA_DIR`.
+Authorize the initial WebView session through the application's
+`ownerClaimRoute`, using its short-lived launch secret. Store app files in
+the app-private root. Android stages server updates separately from local
+data. Native addons are unsupported. The stager can exclude foreign native
+packages that declare Android unsupported.
 
-## Development
-
-```bash
-pnpm build          # structural validation (no JDK/SDK needed) — CI lane (a)
-pnpm build:gradle   # real compile + unit tests (JDK 21 + Android SDK)
-./gradlew :sample:installDebug   # run the sample app on a device
+```sh
+smrt-android build --config android --bundle path/to/bundle --out android/dist
+adb install -r android/dist/com.example.fieldnotes.dev-0.1.0.apk
 ```
 
-The sample app is the on-device acceptance surface: Home (theme + live
-durable write-queue), Scan (ML Kit barcode over CameraX), Talk (speech +
-Gemini Nano when available), Settings (capability/permission probe).
+The app opens in standalone mode by default. Set `"computer": true` to offer
+the user a choice between this phone and their paired computer. Each mode
+keeps separate WebView storage and data.
 
-Design record and decisions: see `AGENTS.md` here, ADR 0001 (+ extraction
-plan) in `docs/content/adr/`, and the locked Phase 5 design record on issue
-#1742.
+## Photos and location
+
+Use a file input with `accept="image/*"` to open Android's photo picker when
+available. On older devices the system document picker provides image selection.
+A single-image input with `capture` can open Android's camera. Capture prompts
+for the camera permission and uses a private temporary file for the
+full-resolution result. The application handles selected files and decides
+how to validate or persist them.
+
+Location is off by default. Set `"location": true` if the app needs standard
+WebView geolocation. Android still asks the user for a location permission
+when the ready app origin requests it. The shell does not attach location to
+the photo result.
+
+## Migration
+
+Replace `@happyvertical/smrt-android-host` with `@happyvertical/smrt-android`.
+Keep the existing test application ID and signing key to update an installed
+debug build in place. Set `"computer": true` to retain existing pairing access. Build the app's JavaScript server before running the
+Android command, then pass the staged bundle with `--bundle`. An existing
+desktop bundle supplies that same resource layout. The Android command does
+not build a desktop project.
+
+The earlier Compose library and sample live in `library/` and `sample/`
+during the KMP migration. The Android app build uses `project/`.

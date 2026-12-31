@@ -53,7 +53,6 @@ export interface DoctorPackagesReport {
 /** Infrastructure/tooling SMRT packages that are not domain model providers for `consumer.packages`. */
 export const INFRASTRUCTURE_SMRT_PACKAGES = new Set([
   '@happyvertical/smrt-android',
-  '@happyvertical/smrt-android-host',
   '@happyvertical/smrt-app-mcp',
   '@happyvertical/smrt-app-runtime',
   '@happyvertical/smrt-app-shell',

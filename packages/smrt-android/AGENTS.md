@@ -1,6 +1,31 @@
 # @happyvertical/smrt-android
 
-Android Compose foundation for SMRT mobile apps — the UI/platform half of
+Android integration for one bundled SMRT app under [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md).
+Apps provide the built server and decide its product policy. Keep runtime
+execution in SMRT and OS integration in this package.
+
+- `bin/` and `lib/` hold the build command and its staging logic. `project/`
+  is an APK template copied to the output folder. The published package only
+  guarantees an executable bit on the command.
+- `ServerService` owns the Node process for local mode. Keep the start timeout,
+  bounded crash recovery, and readiness report from the process that actually
+  opened the port. The launch secret must never reach another listener or logs.
+- The canonical app-private root has mode 0700 under Android's data directory.
+  Keep server versions apart from the existing data and state directories
+  during updates. The separate computer mode may not read or write them.
+- The app WebView stays on its exact loopback origin. Open other navigation
+  outside the WebView. Keep render process recovery and cookie flushing.
+- Native capture uses a scoped temporary URI. Location is opt-in at build time
+  and by user permission at runtime. Keep permission and device results
+  independent of KMP models.
+- Run `node --test test/host.test.mjs` and build the APK via `node test/packed.mjs`
+  with the installed SDK and NDK. For phone pairing coverage, build the
+  workspace desktop listener, access relay and connection-ticket packages,
+  then run `node --test test/computer.test.mjs`.
+
+## Earlier KMP foundation
+
+Android Compose foundation for SMRT mobile apps — the earlier UI/platform half of
 the KMP mobile foundation (design: **ADR 0001**, epic #1745, Phase 5 issue
 #1742 — the locked design record is a comment on that issue). Consumes
 `@happyvertical/smrt-mobile` (shared logic) and ships what is inherently
@@ -100,7 +125,7 @@ smrt-mobile). The Gradle wrapper is checked in — always invoke `./gradlew`.
 
 In the `NON_TYPESCRIPT_PACKAGES` set (`scripts/check-standards.mjs`,
 `docs/content/standards.md` §1) like smrt-mobile: no vitest/typecheck
-scripts (Kotlin toolchain), no `dist` (`private: true`; Maven publishing
-deferred). Stays in the changesets fixed group so its version rides the
+scripts (Kotlin toolchain). The build command and native template publish
+through npm. Maven publishing of the earlier library remains deferred. Stays in the changesets fixed group so its version rides the
 release train. The package-level `turbo.json` widens `build` inputs to the
 Gradle files and sources the validator reads.

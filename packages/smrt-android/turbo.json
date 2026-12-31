@@ -5,6 +5,8 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": [
+        "bin/**",
+        "lib/**",
         "library/src/**",
         "library/*.gradle.kts",
         "sample/src/**",

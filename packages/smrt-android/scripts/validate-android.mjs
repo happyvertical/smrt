@@ -23,7 +23,7 @@ const NAMESPACE = 'package com.happyvertical.smrt.android';
 const SPEC = [
   {
     path: 'package.json',
-    mustContain: ['"@happyvertical/smrt-android"', '"private": true'],
+    mustContain: ['"@happyvertical/smrt-android"', '"smrt-android": "./bin/smrt-android.mjs"'],
   },
   { path: 'AGENTS.md' },
   { path: 'CLAUDE.md' },
