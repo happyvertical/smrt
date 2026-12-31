@@ -3,6 +3,7 @@ import { AppShell } from '@happyvertical/smrt-svelte/app';
 import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
 import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
 import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
+import { applicationNavigation, applicationTitle } from '#lib/application.js';
 import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
 import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import { signOut } from '#lib/sign-out.js';
@@ -15,6 +16,7 @@ let { data, children }: LayoutProps = $props();
 // Add application routes here. Generated REST routes live under /api and do
 // not automatically imply a human-facing page.
 const nav: ShellNavItem[] = $derived([
+  ...applicationNavigation,
   {
     href: '/settings',
     label: data.i18n.messages['app.nav.settings'],
@@ -37,7 +39,7 @@ const webmcp = $derived(
 
 <LanguageLayout snapshot={data.i18n} direction={data.direction}>
 <AppShell
-  title={data.i18n.messages[M['template_sveltekit.brand.application_title']] ?? getRegisteredDefault(M['template_sveltekit.brand.application_title'])}
+  title={applicationTitle ?? data.i18n.messages[M['template_sveltekit.brand.application_title']] ?? getRegisteredDefault(M['template_sveltekit.brand.application_title'])}
   i18n={data.i18n}
   {webmcp}
   {nav}

@@ -58,7 +58,7 @@ test('the no-emit profile resolves roots, exact subpaths and public patterns wit
     '@happyvertical/smrt-core/manifest/discover-smrt-packages':
       'core/src/manifest/discover-smrt-packages.ts',
     '@happyvertical/smrt-products': 'products/src/lib/index.ts',
-    '@happyvertical/smrt-template-sveltekit/host/server': 'template-sveltekit/host/server.ts',
+    '@happyvertical/smrt-template-sveltekit/i18n/catalog': 'template-sveltekit/src/i18n/catalog.ts',
     '@happyvertical/smrt-ui/utils/forms/formatters.js':
       'smrt-ui/src/utils/forms/formatters.ts',
     '@happyvertical/smrt-ui/test-support/setup':

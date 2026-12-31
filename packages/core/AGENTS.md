@@ -37,10 +37,8 @@ and repository rules.
 | `src/generated-fields.ts`, `ObjectRegistry.validateGeneratedRegistration()` | Generated expression grammar, inherited ownership/natural-key guards, temporary datetime restriction, dialect migrations | [agents/generated-fields.md](agents/generated-fields.md) |
 | `src/runtime-model.ts` | Run-time models from data: `runtimeModelEntry()`, `registerRuntimeModel()`, `planRuntimeModelDDL()`, run-time subclasses of registered classes (#4871, #4869 checks) | [agents/runtime-model.md](agents/runtime-model.md) |
 | `src/recipe.ts`, `../scanner/src/recipes.ts` | `SmrtRecipe`: declared user-facing units (models, nav, `requires`, curation `options`) collected into manifest and knowledge `recipes` (#3590) | [agents/recipes.md](agents/recipes.md) |
-| `src/runtime-exposure.ts`, `src/activation.ts`, `src/activation/`, `ObjectRegistry.getExposureModel()` | Opt-in cookbook exposure; SQLite/PostgreSQL activation defers imports/registration and migrates the enabled physical-table closure | [agents/runtime-exposure.md](agents/runtime-exposure.md) |
+| `src/runtime-exposure.ts`, `src/activation.ts`, `src/activation/`, `ObjectRegistry.getExposureModel()` | Application-configured runtime exposure; SQLite/PostgreSQL activation defers imports/registration and migrates the enabled physical-table closure | [agents/runtime-exposure.md](agents/runtime-exposure.md) |
 | `src/cookbook/` | Cookbook v1 document: browser-safe validate/migrate, JSON Schema (`./cookbook`, `./cookbook/v1.schema.json`; #3748) | [agents/cookbook.md](agents/cookbook.md) |
-| `src/cookbook/tools.ts` | Recipe and [app customization](agents/app-tools.md) MCP/assistant tools, owner approvals and host storage | [agents/cookbook-tools.md](agents/cookbook-tools.md) |
-| `src/app-models.ts`, `src/cookbook/model-{editor,history}.ts` | Versioned app fields/lists: runtime replacement, tracked migrations, SQLite/PostgreSQL history, host publication | [agents/app-models.md](agents/app-models.md) |
 | `src/cookbook/engine/` | Headless cookbook command engine: typed commands, idempotent retries, atomic batches, receipts, tool schemas (`./cookbook/engine`; #3753) | [agents/cookbook-engine.md](agents/cookbook-engine.md) |
 | `src/inference.ts`, `getAiClient(tier?)`, `src/inference-*.ts` | Inference tiers (`cheap`…`best`, `auto`), resolvers/executors, status probe (`_inference`), capability fallbacks, and hosted gate (#4750–#4760) | [agents/inference.md](agents/inference.md) |
 | `src/browser.ts`, `src/host.ts`, `src/host.browser.ts` | Browser entry without Node-only modules: host seam, `package.json#browser` swaps, `pnpm test:browser` (#2838) | [agents/browser-entry.md](agents/browser-entry.md) |
@@ -53,7 +51,7 @@ and repository rules.
   with `redactDatabaseUrl` / `redactDatabaseUrlsInText`
   (`src/utils/database-url.ts`, #3527): never the password or query string,
   and never the raw string when it cannot be parsed.
-- `./app-engine` (`src/app-engine.ts`, #6350) is the leaf an app-shell worker
+- `./app-engine` (`src/app-engine.ts`, #6350) is the leaf an application worker
   imports instead of the root: same bindings, no manifest generator, REST/MCP
   generators or migration planners. Do not add imports of those to it, nor
   eager `ai-run-*` imports to `class.ts`/`ai-run-client.ts` (lazy by design).

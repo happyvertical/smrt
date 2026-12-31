@@ -1,8 +1,9 @@
 # Knowledge artifacts
 
 Before adding a helper, read the [intent index](../docs/knowledge/intents/index.md) and run
-`smrt-dev-mcp review --directory <pkg> --format summary`. Capabilities belong in
-the owning package or SDK, never a downstream helper: add it there or file a framework issue.
+`smrt-dev-mcp review --directory <pkg> --format summary`. Keep product behavior in
+the app or its SDK. Apply [ADR 0007](../docs/adr/0007-framework-and-application-boundaries.md)
+before proposing framework work.
 
 Generated OKF pages under `docs/knowledge/components/` (and `docs/knowledge/index.md`)
 are regenerated after merge to main via the rolling `chore/knowledge-regenerate`

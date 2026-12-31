@@ -24,10 +24,10 @@ import { runtime } from './smrt';
 export {
   readPayload,
   requireSettingsSession,
-} from '@happyvertical/smrt-template-sveltekit/host/settings';
+} from '#lib/server/inference-settings-page.js';
 export { PROMPTS_CUSTOMIZE_PERMISSION };
 
-import type { SettingsSession } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import type { SettingsSession } from '#lib/server/inference-settings-page.js';
 
 /**
  * Secrets, the user resolver and the settings service, from smrt-inference's

@@ -14,6 +14,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkFrameworkBoundaries } from './framework-boundaries.mjs';
 import {
   buildCoverageRoster,
   buildInventory,
@@ -60,6 +61,7 @@ function main(argv) {
 
   const ledger = readLedger(root);
   const failures = [...ledger.errors];
+  let boundaryFailures = [];
   let missing = [];
 
   if (ledger.errors.length === 0) {
@@ -67,6 +69,7 @@ function main(argv) {
     let coverageRoster;
     try {
       inventory = buildInventory(root);
+      boundaryFailures = checkFrameworkBoundaries(root);
       coverageRoster = buildCoverageRoster(root, {
         strictUnknown:
           rootFlag === -1 ||
@@ -91,6 +94,12 @@ function main(argv) {
     missing = result.missing;
   }
 
+  if (boundaryFailures.length) {
+    console.error('check-new-surface: framework ownership violations (see agents/validation.md)');
+    for (const failure of boundaryFailures) console.error('  ' + failure);
+    if (!missing.length && !failures.length) process.exit(1);
+  }
+
   if (missing.length === 0 && failures.length === 0) {
     console.log(
       'check-new-surface: every package, entry point, system table and model is in the ledger.',
@@ -112,7 +121,7 @@ Before adding it, search for existing surface you could extend:
 "nearest" must name entries already in the ledger; "reason" says why none was extended;
 "summary" gives a concise one-line description of the surface item.
 New "package" entries must also include "graduation" metadata
-(tier matching scripts/coverage-policy.json, 2+ distinct owners, and 2+ independent consumers or consumerExemption; see ${GRADUATION_DOC_REF}).`);
+(frameworkReason per ADR 0007, tier matching scripts/coverage-policy.json, 2+ distinct owners, and 2+ independent consumers or consumerExemption; see ${GRADUATION_DOC_REF}).`);
   process.exit(1);
 }
 

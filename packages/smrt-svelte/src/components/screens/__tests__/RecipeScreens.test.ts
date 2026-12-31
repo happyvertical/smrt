@@ -1,7 +1,4 @@
-import { createCookbookEngine } from '@happyvertical/smrt-core/cookbook/engine';
 import {
-  createCookbookRuntimeExposure,
-  filterRuntimeCookbookSnapshot,
   filterRuntimeExposure,
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
@@ -593,36 +590,16 @@ describe('installed recipe end-to-end fixture', () => {
     );
   });
 
-  it('removes a lazy recipe surface and navigation when the host refreshes the live exposure projection', async () => {
-    const engineCatalog = {
-      ...catalog,
-      recipes: catalog.recipes.map((recipe) => ({
-        ...recipe,
-        requires: recipe.requires ?? [],
-      })),
-    };
-    const engine = createCookbookEngine({
-      catalog: engineCatalog,
-      cookbook: {
-        ...cookbook,
-        $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
-      },
-    });
-    const originalCookbook = engine.cookbook();
+  it('removes a lazy recipe surface and navigation when application policy hides it', async () => {
     let preference = true;
-    const gate = createCookbookRuntimeExposure({
-      catalog: engineCatalog,
-      engineFor: () => engine,
-      predicate: () => preference,
+    setRuntimeExposureGate({
+      isEnabled: (target, context) =>
+        preference &&
+        context.tenantId === 'owner-a' &&
+        target.qualifiedName === currencyDefinition.objectRef,
     });
-    setRuntimeExposureGate(gate);
     const source = memorySource([]);
     const project = () => {
-      const snapshot = filterRuntimeCookbookSnapshot(
-        engine.snapshot(),
-        engineCatalog,
-        { tenantId: 'owner-a' },
-      );
       const definitions = filterRuntimeExposure(
         [currencyDefinition],
         (definition) => definition.objectRef,
@@ -630,9 +607,8 @@ describe('installed recipe end-to-end fixture', () => {
       );
       return {
         cookbook: {
-          ...engine.cookbook(),
-          recipes: snapshot.recipes.map((recipe) => recipe.id),
-          features: snapshot.features,
+          ...cookbook,
+          recipes: definitions.length ? cookbook.recipes : [],
         },
         catalog,
         sectionId: 'section:fixture.surface',
@@ -658,14 +634,12 @@ describe('installed recipe end-to-end fixture', () => {
         ),
       ).toBeNull();
       expect(source.list).toHaveBeenCalledTimes(loaded);
-      expect(engine.cookbook()).toEqual(originalCookbook);
       preference = true;
       await mounted.rerender(project());
       await screen.findByTestId('installed-recipe-surface');
       mounted.unmount();
     } finally {
       setRuntimeExposureGate(undefined);
-      gate.dispose();
     }
   });
 

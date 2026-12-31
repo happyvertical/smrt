@@ -37,8 +37,8 @@ export const EXCLUDED_PACKAGES: Readonly<Record<string, string>> = {
  * `smrt-` prefix.
  */
 export const NON_CATALOG_PACKAGES: Readonly<Record<string, string>> = {
-  'app-shell':
-    "an application (the owner shell for a person's own app), not a module; its models are the shell's own",
+  // Published versions remain discoverable when building a registry catalog.
+  'app-shell': 'retired application whose models belong to the product',
 };
 
 export const PACKAGE_SCOPE = '@happyvertical/';

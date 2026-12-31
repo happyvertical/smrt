@@ -185,13 +185,7 @@ export interface BundleReportV1 {
       readonly other: number;
     };
   };
-  /**
-   * The app shell's split worker bundle, when the product turned
-   * `workerBundle` on (smrt#6349): where it is, its file count and bytes, the
-   * digest of its own `sha256  path` file list, its gzip size (level 9, each
-   * file on its own: the installer and updater delta) and the esbuild that
-   * built it. Its files are also in `bundle-files.sha256`.
-   */
+  /** Historical metric retained to read previously published v1 reports. */
   readonly workerBundle?: ReportWorkerBundle;
   readonly measurements?: BundleMeasurements;
 }

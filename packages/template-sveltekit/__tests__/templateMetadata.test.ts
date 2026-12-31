@@ -66,7 +66,7 @@ describe('generated project metadata', () => {
     );
     expect(workspace.catalog[sql]).toEqual(expect.any(String));
     expect(packageJson.dependencies[sql]).toBe(workspace.catalog[sql]);
-    expect(publishedPackageJson.peerDependencies[sql]).toBe('catalog:');
+    expect(publishedPackageJson.peerDependencies[sql]).toBeUndefined();
     expect(publishedPackageJson.devDependencies[sql]).toBe('catalog:');
   });
 
@@ -179,7 +179,7 @@ describe('SvelteKit 3 scaffold contract', () => {
   });
 
   it('ships plugin configuration rather than a rejected legacy config', () => {
-    for (const directory of ['template', 'cookbook-template']) {
+    for (const directory of ['template']) {
       const root = join(__dirname, '..', directory);
       expect(existsSync(join(root, 'svelte.config.js'))).toBe(false);
       const vite = readFileSync(join(root, 'vite.config.ts'), 'utf8');

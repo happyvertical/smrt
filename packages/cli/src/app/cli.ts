@@ -25,7 +25,6 @@ import {
   START_OUTPUT_TAIL_BYTES,
 } from './operations.js';
 import { runPruneOperation } from './prune.js';
-import { runReceiveOperation } from './receive-transport.js';
 import {
   runRestoreLatestOperation,
   runVaultAdoptOperation,
@@ -77,8 +76,6 @@ export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
     "Local: declare this device's data as the vault account position",
   'prune [--keep <n>] [--older-than-days <d>] [--yes]':
     'Local: delete data roots that restores replaced (they hold plaintext seeds)',
-  'receive --origin <url> --bundle <file>':
-    'Send the desktop user app to the hosted app with an owner-minted link token (SMRT_RECEIVE_TOKEN)',
   'worker [task|schedule]': 'Deployed: run the task or schedule worker',
   'dev [...vite args]': "Run the application's Vite dev server",
   'build [...vite args]':
@@ -262,8 +259,6 @@ export async function runAppCommand(
     if (operation === 'installation') {
       return await runInstallationOperation(context, args);
     }
-    if (operation === 'receive')
-      return await runReceiveOperation(context, args);
     if (operation === 'restore-latest') {
       return await runRestoreLatestOperation(context, args);
     }

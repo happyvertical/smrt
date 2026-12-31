@@ -9,7 +9,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { SMRT_APP_MODELS_BOUNDARY } from '../app-models.js';
 import {
   createCookbookEngine,
   SMRT_COOKBOOK_ENGINE_BOUNDARY,
@@ -32,20 +31,12 @@ function collectTsFiles(dir: string): string[] {
 }
 
 describe('ADR 0006 smrt-core subsystem extraction boundaries (#6628)', () => {
-  it('exposes explicit ADR 0006 transition boundary metadata on cookbook/engine and app-models', () => {
+  it('exposes explicit ADR 0006 transition boundary metadata on cookbook/engine', () => {
     expect(SMRT_COOKBOOK_ENGINE_BOUNDARY).toEqual({
       subsystem: 'cookbook-engine',
       legacySubpath: '@happyvertical/smrt-core/cookbook/engine',
       targetPackage: '@happyvertical/smrt-cookbook-engine',
       runtime: 'universal',
-      status: 'transition-reexport',
-      adr: 'docs/adr/0006-extract-cookbook-engine-and-app-models-from-smrt-core.md',
-    });
-    expect(SMRT_APP_MODELS_BOUNDARY).toEqual({
-      subsystem: 'app-models',
-      legacySubpath: '@happyvertical/smrt-core/app-models',
-      targetPackage: '@happyvertical/smrt-app-models',
-      runtime: 'node',
       status: 'transition-reexport',
       adr: 'docs/adr/0006-extract-cookbook-engine-and-app-models-from-smrt-core.md',
     });
@@ -87,6 +78,16 @@ describe('ADR 0006 smrt-core subsystem extraction boundaries (#6628)', () => {
     }
 
     expect(violations).toEqual([]);
+  });
+
+  it('publishes only design-time Cookbook entries and generic runtime exposure', () => {
+    const { exports } = JSON.parse(
+      readFileSync(join(CORE_SRC, '../package.json'), 'utf8'),
+    );
+    expect(exports).toHaveProperty(['./cookbook/engine']);
+    expect(exports).not.toHaveProperty(['./app-models']);
+    expect(exports).not.toHaveProperty(['./cookbook/tools']);
+    expect(exports).toHaveProperty(['./runtime-exposure']);
   });
 
   it('keeps src/app-engine.ts free of cookbook/engine and app-models imports', () => {

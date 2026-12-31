@@ -32,7 +32,6 @@ export const CHAIN_WARN = Math.floor(CHAIN_MAX * WARN_RATIO);
  * never raise a cap or add new entries (#6631).
  */
 export const LEGACY_MODULE_DOC_CAPS = Object.freeze({
-  'packages/app-shell/agents/engine.md': 124_891,
   'packages/core/agents/generators.md': 106_795,
   'packages/core/agents/schema-paths.md': 179_114,
 });

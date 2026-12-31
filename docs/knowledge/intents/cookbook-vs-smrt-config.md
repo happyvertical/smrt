@@ -1,7 +1,7 @@
 ---
 type: Capability
 title: "Cookbook initial scaffolding versus smrt.config.ts ongoing app definition"
-description: "Use *.cookbook.json strictly for initial project scaffolding (or opt-in mutable cookbookHostVite apps), and use smrt.config.ts + TypeScript source as the ongoing definition of code-first apps."
+description: "Use Cookbooks for scaffolding only. Application source owns runtime behavior."
 tags:
   - smrt
   - intent
@@ -25,7 +25,7 @@ sources:
 
 # Entry point
 
-Reserve `*.cookbook.json` for initial scaffolding (`smrt kitchen`, `smrt cookbook validate`, `smrt cookbook apply`). Once scaffolded, a code-first SMRT application is defined ongoing by `smrt.config.ts` (`defineConfig()` from `@happyvertical/smrt-config`), `vite.config.ts` (`smrt({ expose })` from `@happyvertical/smrt-core/vite`), and authored TypeScript under `src/lib/objects/` and `src/lib/modules/<domain>/`. Only opt-in mutable no-code hosts mount `cookbookHostVite()` / `createCookbookApplication()` and reconcile journal drift via `smrt cookbook status` and `smrt cookbook export`.
+Reserve `*.cookbook.json` for initial scaffolding (`smrt kitchen`, `smrt cookbook validate`, `smrt cookbook apply`). Once scaffolded, a code-first SMRT application is defined ongoing by `smrt.config.ts` (`defineConfig()` from `@happyvertical/smrt-config`), `vite.config.ts` (`smrt({ expose })` from `@happyvertical/smrt-core/vite`), and authored TypeScript under `src/lib/objects/` and `src/lib/modules/<domain>/`. The bundled starter still mounts a legacy host. Do not extend it. See [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md).
 
 # Why not hand-roll it
 

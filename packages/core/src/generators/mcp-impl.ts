@@ -11,16 +11,8 @@ import {
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { createLogger } from '@happyvertical/logger';
-import { SmrtCollection } from '../collection';
-import { COOKBOOK_TOOL_NAMES } from '../cookbook/index.js';
-import type { CookbookToolService } from '../cookbook/tools.js';
-
-function getCookbookToolService(): CookbookToolService | undefined {
-  return (globalThis as { __smrtCookbookToolService?: CookbookToolService })
-    .__smrtCookbookToolService;
-}
-
 import { isBackgroundEligibleMethod } from '../background-eligibility.js';
+import { SmrtCollection } from '../collection';
 import {
   assertCreateTargetSurface,
   isCreateOpenOnSurface,
@@ -377,7 +369,7 @@ export class MCPGeneratorImpl {
       surface: 'mcp',
       tenantId: this.context.tenantId,
     });
-    const modelTools = tools.filter((tool) =>
+    return tools.filter((tool) =>
       isRuntimeModelEnabled(
         ObjectRegistry.getExposureModel(
           this.toolTarget(tool).registryKey ?? this.toolTarget(tool).objectName,
@@ -385,16 +377,6 @@ export class MCPGeneratorImpl {
         { surface: 'mcp', tenantId: this.context.tenantId },
       ),
     );
-    const recipeTools =
-      (await getCookbookToolService()?.list({
-        surface: 'mcp',
-        tenantId: this.context.tenantId,
-        userId: this.context.user?.id,
-      })) ?? [];
-    const names = new Set(modelTools.map((tool) => tool.name));
-    if (recipeTools.some((tool) => names.has(tool.name)))
-      throw new Error('Cookbook tool name collision');
-    return [...modelTools, ...recipeTools];
   }
 
   /** AOT superset unless an explicit live exposure context is supplied. */
@@ -1285,24 +1267,6 @@ export class MCPGeneratorImpl {
     const { name, arguments: args } = request.params;
 
     try {
-      const cookbook = getCookbookToolService();
-      const context = {
-        surface: 'mcp' as const,
-        tenantId: this.context.tenantId,
-        userId: this.context.user?.id,
-      };
-      const recipeName = COOKBOOK_TOOL_NAMES.find(
-        (candidate) => candidate === name,
-      );
-      if (cookbook && recipeName) {
-        // The service audits refused calls as well as accepted ones; never
-        // bypass its authority boundary just because the caller cannot list it.
-        const result = await cookbook.invoke(recipeName, args, context);
-        return {
-          content: [{ type: 'text', text: result.summary }],
-          structuredContent: result,
-        };
-      }
       // Check if tool exists
       const availableTools = await this.generateTools();
       const tool = availableTools.find((candidate) => candidate.name === name);
@@ -3052,7 +3016,6 @@ ${indent}}`;
 import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY } from '@happyvertical/smrt-core';
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
-import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow, writeForRequest } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
@@ -3248,14 +3211,6 @@ export async function handleToolCall(
   aiConfig: any = {}
 ) {
   try {
-    const recipeName = COOKBOOK_TOOL_NAMES.find(tool => tool === name);
-    const cookbook = getCookbookToolService();
-    if (recipeName && cookbook) {
-      const result = await cookbook.invoke(recipeName, toolArguments, { surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID });
-      return successResult(result, result.summary);
-    }
-    const live = await cookbook?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions, trustedOperator: MCP_PERMISSIONS === undefined});
-    if (live) return live.handleToolCall({method: 'tools/call', params: {name, arguments: toolArguments}});
     if (!runtimeToolEnabled(name)) throw new Error('Unknown tool');
     const args = toolArguments;
 
@@ -3323,7 +3278,6 @@ import { loadConfig } from '@happyvertical/smrt-config';
 import { SERVER_NAME, SERVER_VERSION, DEBUG } from './config${extension}';
 import { tools } from './tools/index${extension}';
 import { handleToolCall, runtimeToolEnabled } from './handlers/index${extension}';
-import { getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { hasRuntimeExposureGate, subscribeRuntimeExposure } from '@happyvertical/smrt-core';
 
 const TOOL_LIST_CACHE_HINT = ${JSON.stringify(toolListCacheHint)};
@@ -3363,7 +3317,7 @@ export async function createServer() {
           tools: { listChanged: true },
         },
         cacheHints: {
-          'tools/list': (hasRuntimeExposureGate() || getCookbookToolService()) ? { ttlMs: 0, cacheScope: 'private' } : TOOL_LIST_CACHE_HINT,
+          'tools/list': hasRuntimeExposureGate() ? { ttlMs: 0, cacheScope: 'private' } : TOOL_LIST_CACHE_HINT,
         },
       }
     );
@@ -3380,10 +3334,8 @@ export async function createServer() {
         console.error(\`[MCP] ListTools request received\`);
       }
 
-      const live = await getCookbookToolService()?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: (process.env.SMRT_MCP_PERMISSIONS || '').split(',').map(p => p.trim()).filter(Boolean), trustedOperator: process.env.SMRT_MCP_PERMISSIONS === undefined});
-      if (live) return {tools: await live.generateTools()};
       return {
-        tools: [...tools.filter((tool) => runtimeToolEnabled(tool.name)), ...(await getCookbookToolService()?.list({ surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID }) ?? [])].sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
+        tools: [...tools.filter((tool) => runtimeToolEnabled(tool.name))].sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
       };
     });
 

@@ -343,7 +343,6 @@ describe('canonical MCP tool identifiers (#3219)', () => {
           };
           // Generated lookups carry the registry key (#3490): '@pkg:Class'.
           const simple = (name) => name.slice(name.lastIndexOf(':') + 1);
-          export { COOKBOOK_TOOL_NAMES, getCookbookToolService } from ${JSON.stringify(fileURLToPath(new URL('../../dist/cookbook/tools.js', import.meta.url)))};
 export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from ${JSON.stringify(fileURLToPath(new URL('../../dist/runtime-exposure.js', import.meta.url)))};
           export const ObjectRegistry = { loadAllManifests() {}, getClass(name) { if (!name.includes(':') || !classes[simple(name)]) throw Error('wrong class '+name); return {constructor: classes[simple(name)]}; }, async getCollection(name) {if(!name.includes(':') || !classes[simple(name)]) throw Error('wrong collection '+name); return {};} };
           export function normalizeCustomActionFailure() {}
@@ -362,7 +361,6 @@ export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure
             exports: {
               '.': './index.js',
               './stdio': './stdio.js',
-              './cookbook/tools': './index.js',
             },
           }),
         );
@@ -441,7 +439,6 @@ export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure
         },
         '@happyvertical/smrt-core': {
           'index.js': `
-          export { COOKBOOK_TOOL_NAMES, getCookbookToolService } from ${JSON.stringify(fileURLToPath(new URL('../../dist/cookbook/tools.js', import.meta.url)))};
 export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from ${JSON.stringify(fileURLToPath(new URL('../../dist/runtime-exposure.js', import.meta.url)))};
           export const ObjectRegistry = {
             loadAllManifests() {},
@@ -469,7 +466,6 @@ export { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure
             exports: {
               '.': './index.js',
               './stdio': './stdio.js',
-              './cookbook/tools': './index.js',
             },
           }),
         );

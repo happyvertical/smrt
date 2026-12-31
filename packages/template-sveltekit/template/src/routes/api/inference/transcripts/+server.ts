@@ -1,4 +1,4 @@
-import { createInferenceHistoryRoutes } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import { createInferenceHistoryRoutes } from '#lib/server/inference-settings-page.js';
 import { inferenceSettingsController } from '#lib/server/settings.js';
 import { runtime } from '#lib/server/smrt.js';
 
