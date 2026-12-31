@@ -38,7 +38,7 @@ onMount(() => {
   {/if}
 {/snippet}
 
-<section aria-labelledby={titleId}>
+<section data-smrt-component="ApplicationDataInspection" aria-labelledby={titleId}>
   <h2 id={titleId}>{t(M['ui.application_data_inspection.title'])}</h2>
   <Button variant="secondary" disabled={!active} onclick={refresh}>
     {t(M['ui.application_data_inspection.refresh'])}
