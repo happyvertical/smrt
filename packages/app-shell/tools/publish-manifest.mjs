@@ -10,6 +10,7 @@
 // file is a library manifest, never the app's build (the build is
 // `.smrt/manifest.json`; see core `PROJECT_MANIFEST_PATHS`).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { buildDomainKnowledgeManifest } from '@happyvertical/smrt-core/knowledge';
 import { tryComputeManifestSchemaFingerprint } from '@happyvertical/smrt-core/migrations';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -46,10 +47,28 @@ const stamp = tryComputeManifestSchemaFingerprint(manifest, (error) =>
 );
 if (stamp) manifest.schemaFingerprint = stamp;
 mkdirSync(join(root, 'dist'), { recursive: true });
+const manifestPath = join(root, 'dist', 'manifest.json');
 writeFileSync(
-  join(root, 'dist', 'manifest.json'),
+  manifestPath,
   `${JSON.stringify(manifest, null, 2)}\n`,
 );
+const knowledge = {
+  ...buildDomainKnowledgeManifest({
+    manifest,
+    rootDir: root,
+    packageJson: pkg,
+    manifestPath,
+    config: {
+      includeDocs: true,
+      includePrompts: true,
+    },
+  }),
+  generatedAt: '1970-01-01T00:00:00.000Z',
+};
+writeFileSync(
+  join(root, 'dist', 'smrt-knowledge.json'),
+  `${JSON.stringify(knowledge, null, 2)}\n`,
+);
 console.log(
-  `[publish-manifest] ${Object.keys(objects).length} object(s) -> dist/manifest.json`,
+  `[publish-manifest] ${Object.keys(objects).length} object(s) -> dist/manifest.json + dist/smrt-knowledge.json`,
 );

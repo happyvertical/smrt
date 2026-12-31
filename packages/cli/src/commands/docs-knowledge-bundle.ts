@@ -147,32 +147,72 @@ export function parseIntentIndex(markdown: string): IntentRow[] {
   return rows;
 }
 
-/** Intents with at least one installed home package, in index order. */
+/**
+ * Returns all intent rows in index order without stripping uninstalled home
+ * packages (#6629). Downstream projects receive the complete intent catalog
+ * with installed vs uninstalled home packages annotated at render/export time.
+ */
 export function filterInstalledIntents(
   rows: IntentRow[],
-  installed: ReadonlyMap<string, string>,
+  _installed: ReadonlyMap<string, string>,
 ): IntentRow[] {
-  return rows.filter((row) => row.homes.some((home) => installed.has(home)));
+  return [...rows];
 }
 
-/** The intent index with rows for intents without an installed home removed. */
+/** Format one home package's installation status for downstream agent docs. */
+export function formatIntentHomeStatus(
+  home: string,
+  installed: ReadonlyMap<string, string>,
+): string {
+  const version = installed.get(home);
+  if (version !== undefined) {
+    return `${home}@${version} (installed)`;
+  }
+  return `available via @happyvertical/${home} (\`smrt add @happyvertical/${home}\`)`;
+}
+
+/**
+ * Annotates home-package links in the exported intent index so downstream
+ * agents see `installed` vs `available via @happyvertical/<pkg>` inline while
+ * preserving the `/components/<pkg>.md` links for `parseIntentIndex`.
+ */
 export function filterIntentIndexMarkdown(
   markdown: string,
   keptSlugs: ReadonlySet<string>,
+  installed?: ReadonlyMap<string, string>,
 ): string {
   return markdown
     .split('\n')
-    .filter((line) => {
-      const match = ROW.exec(line.replace(/\r$/, ''));
-      return !match || keptSlugs.has(match[2]);
+    .flatMap((line) => {
+      const clean = line.replace(/\r$/, '');
+      const match = ROW.exec(clean);
+      if (!match) return [clean];
+      if (!keptSlugs.has(match[2])) return [];
+      if (!installed) return [clean];
+      const annotatedHomes = match[3].replace(
+        /\[([^\]]+)\]\(\/components\/([a-z0-9-]+)\.md\)/g,
+        (_full, label: string, home: string) => {
+          const version = installed.get(home);
+          return version !== undefined
+            ? `[${label}](/components/${home}.md) (installed @${version})`
+            : `[${label}](/components/${home}.md) (available via @happyvertical/${home} — \`smrt add @happyvertical/${home}\`)`;
+        },
+      );
+      const tailStart =
+        clean.indexOf(`| ${match[3]} |`) + `| ${match[3]} |`.length;
+      const tail = clean.slice(tailStart);
+      return [
+        `| ${match[1]} | [${match[2]}](/intents/${match[2]}.md) | ${annotatedHomes} |${tail}`,
+      ];
     })
     .join('\n');
 }
 
 /**
- * The leading "Find it by intent" section, or [] when no intent has an
- * installed home. `pagesDir` is the bundle directory relative to the file the
- * section is written into.
+ * The leading "Find it by intent" section, listing the full SMRT intent
+ * catalog with installed versions and `available via @happyvertical/<pkg>`
+ * hints for uninstalled homes (#6629). `pagesDir` is the bundle directory
+ * relative to the file the section is written into.
  */
 export function renderIntentSection(
   rows: IntentRow[],
@@ -184,15 +224,14 @@ export function renderIntentSection(
   const lines = [
     '## Find it by intent',
     '',
-    `Before hand-rolling infrastructure, check whether an installed SMRT package already provides it. Each page names the entry point and the reason not to roll your own; they live in \`${pagesDir}/\` next to this file, where a concept ID such as \`/intents/background-work.md\` resolves against that directory. Only intents with an installed home package are listed.`,
+    `Before hand-rolling infrastructure or domain modules, check whether an upstream SMRT package already provides it. Each page names the entry point and the reason not to roll your own; they live in \`${pagesDir}/\` next to this file, where a concept ID such as \`/intents/background-work.md\` resolves against that directory. Installed home packages are marked \`installed\`; uninstalled homes are marked \`available via @happyvertical/<pkg>\`.`,
     '',
-    '| Intent | Reach for | Installed package(s) | Page |',
+    '| Intent | Reach for | Home package(s) | Page |',
     '| --- | --- | --- | --- |',
   ];
   for (const row of kept) {
     const homes = row.homes
-      .filter((home) => installed.has(home))
-      .map((home) => `${home}@${installed.get(home)}`)
+      .map((home) => formatIntentHomeStatus(home, installed))
       .join(', ');
     lines.push(
       `| ${row.intent} | ${row.entryPoint} | ${homes} | [${row.slug}](${pagesDir}/intents/${row.slug}.md) |`,
@@ -360,6 +399,7 @@ export function exportKnowledgeBundle(options: {
           filterIntentIndexMarkdown(
             readFileSync(join(options.intentSource.dir, 'index.md'), 'utf8'),
             keptSlugs,
+            installed,
           ),
         ),
       );

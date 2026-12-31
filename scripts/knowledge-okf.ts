@@ -686,11 +686,257 @@ export function extractAbsoluteLinks(markdown: string): string[] {
  * `generated: true` (`knowledge:check --generated`) an empty list also means
  * every generated page is fresh, complete and unedited.
  */
+const ISO_STALE_AFTER_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2})))?$/;
+
+function hasValidCalendarParts(match: RegExpExecArray): boolean {
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return false;
+  }
+  if (match[4] !== undefined) {
+    const hour = Number(match[4]);
+    const minute = Number(match[5]);
+    const second = Number(match[6]);
+    if (
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59 ||
+      second < 0 ||
+      second > 59
+    ) {
+      return false;
+    }
+    if (match[9] !== undefined) {
+      const tzHour = Number(match[9]);
+      const tzMin = Number(match[10]);
+      if (tzHour > 23 || tzMin > 59) return false;
+    }
+  }
+  return true;
+}
+
+function validateStaleAfter(
+  raw: unknown,
+  now: Date,
+): { code: string; message: string } | null {
+  if (raw === undefined || raw === null || raw === '') {
+    return {
+      code: 'okf-stale-after-missing',
+      message:
+        'Frontmatter `stale_after` review deadline is required on hand-authored pages (ISO-8601 date/timestamp, e.g. 2027-03-30T00:00:00Z).',
+    };
+  }
+  const value =
+    raw instanceof Date
+      ? raw.toISOString()
+      : typeof raw === 'string'
+        ? raw.trim()
+        : '';
+  const match = value ? ISO_STALE_AFTER_RE.exec(value) : null;
+  if (!match || !hasValidCalendarParts(match)) {
+    return {
+      code: 'okf-stale-after-invalid',
+      message: `Frontmatter \`stale_after\` (${String(raw)}) must be a valid ISO-8601 calendar date or timestamp.`,
+    };
+  }
+  const deadlineMs = Date.parse(
+    value.includes('T') ? value : `${value}T00:00:00Z`,
+  );
+  if (Number.isNaN(deadlineMs)) {
+    return {
+      code: 'okf-stale-after-invalid',
+      message: `Frontmatter \`stale_after\` (${value}) could not be parsed as a valid date.`,
+    };
+  }
+  if (deadlineMs <= now.getTime()) {
+    return {
+      code: 'okf-stale-after-expired',
+      message: `Frontmatter \`stale_after\` (${value}) has expired as of ${formatTimestamp(now)}. Re-inspect the referenced sources against current repo truth before rolling \`stale_after\` forward.`,
+    };
+  }
+  return null;
+}
+
+function isSmrtMonorepoCheckout(rootDir: string): boolean {
+  const pkgPath = join(rootDir, 'package.json');
+  if (!existsSync(pkgPath)) return false;
+  try {
+    const parsed = JSON.parse(readFileSync(pkgPath, 'utf8')) as {
+      name?: unknown;
+    };
+    return parsed.name === '@happyvertical/smrt';
+  } catch {
+    return false;
+  }
+}
+
+function discoverWorkspacePackagesForContextMap(
+  models: readonly ComponentModel[],
+  rootDir: string,
+  explicit?: ReadonlyArray<{ packageName: string; directory: string }>,
+): Array<{ packageName: string; name: string; directory: string }> {
+  const byDir = new Map<
+    string,
+    { packageName: string; name: string; directory: string }
+  >();
+  const add = (packageName: string, directory: string) => {
+    if (!packageName || !directory) return;
+    const name = packageName.replace(/^@[^/]+\//, '');
+    byDir.set(directory, { packageName, name, directory });
+  };
+
+  for (const model of models) {
+    add(model.packageName, model.directory);
+  }
+  for (const pkg of explicit ?? []) {
+    add(pkg.packageName, pkg.directory);
+  }
+  const packagesDir = join(rootDir, 'packages');
+  if (existsSync(packagesDir)) {
+    for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgDir = join(packagesDir, entry.name);
+      const pkgJsonPath = join(pkgDir, 'package.json');
+      if (existsSync(pkgJsonPath)) {
+        try {
+          const parsed = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
+            name?: unknown;
+          };
+          if (typeof parsed.name === 'string' && parsed.name.trim()) {
+            add(parsed.name.trim(), `packages/${entry.name}`);
+          }
+        } catch {
+          // Malformed package.json is surfaced by other workspace gates.
+        }
+      }
+      // Also check declared nested host workspaces (`packages/*/host/package.json`).
+      const hostPkgJsonPath = join(pkgDir, 'host', 'package.json');
+      if (existsSync(hostPkgJsonPath)) {
+        try {
+          const parsed = JSON.parse(readFileSync(hostPkgJsonPath, 'utf8')) as {
+            name?: unknown;
+          };
+          if (typeof parsed.name === 'string' && parsed.name.trim()) {
+            add(parsed.name.trim(), `packages/${entry.name}/host`);
+          }
+        } catch {
+          // Malformed package.json is surfaced by other workspace gates.
+        }
+      }
+    }
+  }
+  return [...byDir.values()].sort((a, b) =>
+    a.directory.localeCompare(b.directory),
+  );
+}
+
+function extractContextMapPackageColumnText(markdown: string): string {
+  const cells: string[] = [];
+  const lines = markdown.split(/\r?\n/);
+  let packageColIndex = -1;
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|') || !line.endsWith('|')) {
+      packageColIndex = -1;
+      continue;
+    }
+    const cols = line
+      .slice(1, -1)
+      .split(/(?<!\\)\|/)
+      .map((c) => c.trim());
+    if (cols.every((c) => /^:?-{2,}:?$/.test(c))) {
+      continue;
+    }
+    if (packageColIndex === -1) {
+      const idx = cols.findIndex((c) => /^packages?$/i.test(c));
+      if (idx !== -1) {
+        packageColIndex = idx;
+      }
+      continue;
+    }
+    if (packageColIndex < cols.length) {
+      cells.push(cols[packageColIndex]);
+    }
+  }
+  return cells.join('\n');
+}
+
+/**
+ * Verify that `CONTEXT-MAP.md` exists in the SMRT monorepo and maps every
+ * `packages/*` workspace package in a table `Packages` / `Package` column (#6629).
+ */
+export function checkContextMapCompleteness(
+  models: readonly ComponentModel[],
+  rootDir: string,
+  options: {
+    requireMap?: boolean;
+    workspacePackages?: ReadonlyArray<{
+      packageName: string;
+      directory: string;
+    }>;
+  } = {},
+): OkfIssue[] {
+  const contextMapPath = join(rootDir, 'CONTEXT-MAP.md');
+  const requireMap = options.requireMap ?? isSmrtMonorepoCheckout(rootDir);
+  if (!existsSync(contextMapPath)) {
+    if (!requireMap) return [];
+    return [
+      {
+        code: 'context-map-missing',
+        file: 'CONTEXT-MAP.md',
+        message:
+          'CONTEXT-MAP.md is missing from the repository root; every workspace package must be mapped to a bounded context.',
+      },
+    ];
+  }
+  const markdown = readFileSync(contextMapPath, 'utf8');
+  const packageCells = extractContextMapPackageColumnText(markdown);
+  const roster = discoverWorkspacePackagesForContextMap(
+    models,
+    rootDir,
+    options.workspacePackages,
+  );
+  const missing: string[] = [];
+  for (const pkg of roster) {
+    const dirSlug = pkg.directory.startsWith('packages/')
+      ? pkg.directory.slice('packages/'.length)
+      : pkg.directory;
+    const covered =
+      packageCells.includes(`\`${dirSlug}\``) ||
+      packageCells.includes(`\`${pkg.directory}\``) ||
+      packageCells.includes(`\`${pkg.name}\``) ||
+      packageCells.includes(`\`${pkg.packageName}\``);
+    if (!covered) {
+      missing.push(`${pkg.packageName} (${pkg.directory})`);
+    }
+  }
+  if (missing.length === 0) return [];
+  return [
+    {
+      code: 'context-map-package-missing',
+      file: 'CONTEXT-MAP.md',
+      message: `CONTEXT-MAP.md is missing ${missing.length} workspace package(s) in its Packages column: ${missing.join(', ')}. Add each package to its owning context row.`,
+    },
+  ];
+}
+
 export function checkBundle(
   models: readonly ComponentModel[],
   bundleDir: string,
-  options: { generated?: boolean } = {},
+  options: { generated?: boolean; now?: Date } = {},
 ): OkfIssue[] {
+  const now = options.now ?? new Date();
   const issues: OkfIssue[] = [];
   const display = (path: string) =>
     `${BUNDLE_RELATIVE_DIR}/${path.split(sep).join('/')}`;
@@ -777,9 +1023,9 @@ export function checkBundle(
   for (const file of walkMarkdown(bundleDir)) {
     const relativePath = relative(bundleDir, file).split(sep).join('/');
     if (generatedPaths.has(relativePath)) continue;
-    // `components/` is generator-owned: without `generated`, a page left over
-    // from a removed package is not ours to judge until regeneration (#5705).
-    if (!checkGenerated && relativePath.startsWith('components/')) continue;
+    // `components/` is generator-owned (checked above under `generated: true`
+    // as `okf-page-extra`, and never hand-authored or carrying `stale_after`).
+    if (relativePath.startsWith('components/')) continue;
     const text = readFileSync(file, 'utf8');
     const parsed = parsePage(text);
     const reserved = /(^|\/)(index|log)\.md$/.test(relativePath);
@@ -798,6 +1044,30 @@ export function checkBundle(
           message: parsed.frontmatter
             ? 'Frontmatter `type` is missing or empty.'
             : 'Concept page has no frontmatter block (`type` is required).',
+        });
+      } else {
+        const staleIssue = validateStaleAfter(
+          parsed.frontmatter?.stale_after,
+          now,
+        );
+        if (staleIssue) {
+          issues.push({
+            code: staleIssue.code,
+            file: display(relativePath),
+            message: staleIssue.message,
+          });
+        }
+      }
+    } else if (parsed.frontmatter) {
+      const staleIssue = validateStaleAfter(
+        parsed.frontmatter.stale_after,
+        now,
+      );
+      if (staleIssue) {
+        issues.push({
+          code: staleIssue.code,
+          file: display(relativePath),
+          message: staleIssue.message,
         });
       }
     }

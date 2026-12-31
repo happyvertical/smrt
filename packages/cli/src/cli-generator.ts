@@ -3481,6 +3481,22 @@ export async function main() {
     return;
   }
 
+  // `smrt knowledge:find` / `smrt dev:knowledge-find` is a pure read-only
+  // capability search (#6630): strip `--timing` first and dispatch before
+  // `.env`, `smrt.config.*`, or `.smrt/register.js` loading so project code is
+  // never executed even when `--timing` precedes the subcommand.
+  const preInitArgs = args.filter((arg) => arg !== '--timing');
+  if (
+    preInitArgs[0] === 'knowledge:find' ||
+    preInitArgs[0] === 'dev:knowledge-find'
+  ) {
+    const { runKnowledgeFindCommand } = await import(
+      './commands/dev-knowledge.js'
+    );
+    process.exitCode = await runKnowledgeFindCommand(preInitArgs.slice(1));
+    return;
+  }
+
   const timingEnabled = args.includes('--timing');
   const timing: Record<string, number> = {};
 

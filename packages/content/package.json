@@ -25,6 +25,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./smrt-package.json": "./smrt-package.json",
     "./svelte": {
       "types": "./dist/svelte/index.d.ts",

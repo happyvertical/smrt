@@ -25,6 +25,7 @@ import {
   checkKnowledgeFreshness,
   checkKnowledgeFreshnessFromIndex,
   compactContextResult,
+  findCapability,
 } from './knowledge/index.js';
 import { SERVER_NAME, SERVER_VERSION } from './server-info.js';
 import { REVIEW_SKILL_NAME, TOOLS } from './tool-catalog.js';
@@ -614,6 +615,21 @@ export function createServer(): Server {
             2,
           );
           break;
+
+        case 'find-capability': {
+          const searchResult = await findCapability(
+            args as unknown as Parameters<typeof findCapability>[0],
+          );
+          result = JSON.stringify(
+            {
+              ...searchResult,
+              rootDir: '.',
+            },
+            null,
+            2,
+          );
+          break;
+        }
 
         case 'list-agent-skills':
           result = JSON.stringify({ skills: listAgentSkills() }, null, 2);

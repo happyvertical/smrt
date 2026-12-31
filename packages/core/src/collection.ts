@@ -32,6 +32,7 @@ import {
 import {
   isEmbeddedDatabase,
   usesEmbeddedRevisionFallback,
+  usesPostgresDialect,
   withEmbeddedWriteTransaction,
 } from './embedded-write-queue';
 import { EmbeddingProvider } from './embeddings/provider';
@@ -45,6 +46,11 @@ import {
   type ListOptions as InterceptorListOptions,
   resolveGetStringFilter,
 } from './interceptors';
+import {
+  executeMetadataQuery,
+  type MetadataPage,
+  type MetadataQuery,
+} from './metadata-query';
 import type { SmrtObject, SmrtObjectOptions } from './object';
 import {
   DEFAULT_LIST_LIMIT,
@@ -1796,6 +1802,17 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         db.type ||
         db.config?.type ||
         (isDuckDbConnection ? 'duckdb' : undefined),
+    );
+  }
+
+  /** Search public owner projections, counting each matching subject once. */
+  async queryMetadata(options: MetadataQuery): Promise<MetadataPage> {
+    return executeMetadataQuery(
+      this,
+      usesPostgresDialect(this.db) ? 'postgres' : this.getDatabaseEngine(),
+      options,
+      this._defaultListLimit,
+      this._maxListLimit,
     );
   }
 

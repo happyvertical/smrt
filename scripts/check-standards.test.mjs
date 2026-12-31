@@ -153,3 +153,71 @@ test('standards tolerates a directory removed during traversal', (t) => {
   });
   assert.equal(result.status, 0, result.error?.message ?? result.stderr);
 });
+
+test('standards requires publishable manifest packages to export ./smrt-knowledge.json', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-knowledge-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(
+    root,
+    '.changeset/config.json',
+    JSON.stringify({ fixed: [['@happyvertical/smrt-example']] }),
+  );
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  const baseManifest = {
+    name: '@happyvertical/smrt-example',
+    version: '0.81.0',
+    type: 'module',
+    author: 'HappyVertical',
+    repository: {
+      type: 'git',
+      url: 'https://github.com/happyvertical/smrt.git',
+      directory: 'packages/example',
+    },
+    files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+    exports: {
+      '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+      './manifest.json': './dist/manifest.json',
+    },
+    scripts: { typecheck: 'tsc' },
+  };
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify(baseManifest),
+  );
+  writeFixture(root, 'packages/example/AGENTS.md', '# Example\n');
+  writeFixture(root, 'packages/example/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(root, 'packages/example/vitest.config.ts', 'smrtVitestPlugin()');
+
+  const missing = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /without "\.\/smrt-knowledge\.json"/);
+
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify({
+      ...baseManifest,
+      exports: {
+        ...baseManifest.exports,
+        './smrt-knowledge.json': './dist/smrt-knowledge.json',
+      },
+    }),
+  );
+  const ok = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+});

@@ -150,6 +150,64 @@ describe('profile metadata tenancy', () => {
     expect(await rowTenants('profile_metadata')).toEqual([]);
   });
 
+  it('matches controlled profile fields on their own rows, including false and zero', async () => {
+    const { profile, phone } = await seed(TENANT_A);
+    const profiles = await ProfileCollection.create({ db });
+    const metadata = await ProfileMetadataCollection.create({ db });
+    await withTenant({ tenantId: TENANT_A }, async () => {
+      const definitions = await ProfileMetafieldCollection.create({ db });
+      const available = await definitions.create({
+        name: 'Available',
+        slug: 'available',
+        validation: { type: 'boolean' },
+      });
+      await available.save();
+      await profile.addMetadata('available', false);
+      await profile.addMetadata('phone', '0');
+      const relation = {
+        collection: metadata,
+        localField: 'id',
+        foreignField: 'profileId',
+        where: { metafieldId: available.id as string },
+        fields: { available: { column: 'value', type: 'boolean' } },
+        conditions: [
+          {
+            kind: 'condition',
+            field: 'available',
+            operator: 'eq',
+            value: false,
+          },
+        ],
+      } as const;
+      const query = {
+        tenantId: TENANT_A,
+        related: [
+          relation,
+          {
+            ...relation,
+            where: { metafieldId: phone.id as string },
+            fields: { code: { column: 'value', type: 'number' } },
+            conditions: [
+              { kind: 'condition', field: 'code', operator: 'eq', value: 0 },
+            ],
+          },
+        ],
+      } as const;
+      expect(await profiles.queryMetadata(query)).toEqual({
+        ids: [profile.id],
+        total: 1,
+      });
+      expect(
+        await profiles.queryMetadata({
+          ...query,
+          related: [
+            { ...relation, where: { metafieldId: phone.id as string } },
+          ],
+        }),
+      ).toEqual({ ids: [], total: 0 });
+    });
+  });
+
   it('reads an existing text value as false without changing the stored profile', async () => {
     const { profile } = await seed(TENANT_A);
     const metadata = await ProfileMetadataCollection.create({ db });
