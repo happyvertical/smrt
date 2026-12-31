@@ -376,6 +376,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Confirm',
     },
     {
+      key: 'ui.confirm_gate.lead',
+      locale: 'en',
+      template: 'A browser agent wants to do this.',
+    },
+    {
+      key: 'ui.confirm_gate.request_label',
+      locale: 'en',
+      template: 'What the agent asked for',
+    },
+    {
+      key: 'ui.confirm_gate.title',
+      locale: 'en',
+      template: '{action}?',
+    },
+    {
       key: 'ui.currency_display.empty_code',
       locale: 'en',
       template: 'Currency code is empty.',
@@ -1325,6 +1340,67 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.playground.agenda',
       locale: 'en',
       template: 'Agenda',
+    },
+    {
+      key: 'ui.playground.agent_confirm',
+      locale: 'en',
+      template: 'Confirm an agent action',
+    },
+    {
+      key: 'ui.playground.agent_confirm_action',
+      locale: 'en',
+      template: 'Delete project',
+    },
+    {
+      key: 'ui.playground.agent_confirm_allowed',
+      locale: 'en',
+      template: 'Allowed',
+    },
+    {
+      key: 'ui.playground.agent_confirm_ask',
+      locale: 'en',
+      template: 'Ask to confirm',
+    },
+    {
+      key: 'ui.playground.agent_confirm_ask_long',
+      locale: 'en',
+      template: 'Ask with a long request',
+    },
+    {
+      key: 'ui.playground.agent_confirm_label',
+      locale: 'en',
+      template: 'Delete',
+    },
+    {
+      key: 'ui.playground.agent_confirm_reason',
+      locale: 'en',
+      template: 'Reason',
+    },
+    {
+      key: 'ui.playground.agent_confirm_reason_text',
+      locale: 'en',
+      template:
+        'The newsletter was replaced and nobody has opened it since March.',
+    },
+    {
+      key: 'ui.playground.agent_confirm_refused',
+      locale: 'en',
+      template: 'Refused',
+    },
+    {
+      key: 'ui.playground.agent_confirm_script_click',
+      locale: 'en',
+      template: 'Ask, then click Allow by script',
+    },
+    {
+      key: 'ui.playground.agent_confirm_target',
+      locale: 'en',
+      template: 'Spring newsletter',
+    },
+    {
+      key: 'ui.playground.agent_confirm_waiting',
+      locale: 'en',
+      template: 'Waiting for the person',
     },
     {
       key: 'ui.playground.agent_status_review_staged_changes_in_the_form_before_applying_or_discarding_them',

@@ -15,6 +15,8 @@
  * @packageDocumentation
  */
 
+/** Also here, so a package need not import every rich field of `./forms`. */
+export { default as FormScope } from '../components/forms/FormScope.svelte';
 export {
   type ActivityFeedHandle,
   type ActivityFeedMap,
@@ -49,6 +51,22 @@ export {
   type LiveCollectionStatus,
   liveCollection,
 } from './live-collection.svelte.js';
+export { default as PageActionTools } from './PageActionTools.svelte';
+export {
+  type PageActionArgs,
+  PageActionError,
+  type PageActionHost,
+  type PageActionKit,
+  type PageActionPlan,
+  type PageActionResult,
+  type PageActionScope,
+  type PageActionScopeOptions,
+  type PageActionTool,
+  type PageActionToolArg,
+  type PageActionValue,
+  pageActionToolSchema,
+  runPageAction,
+} from './page-action-tool.js';
 export {
   type RemoteQueryBinding,
   remoteQuery,

@@ -2481,6 +2481,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Propose changes to the {form} form for local human review',
     },
     {
+      key: 'ui.form.proposed_one',
+      locale: 'en',
+      template: '{count} proposed change is waiting for your review.',
+    },
+    {
+      key: 'ui.form.proposed_other',
+      locale: 'en',
+      template: '{count} proposed changes are waiting for your review.',
+    },
+    {
       key: 'ui.form.smrt_wordmark',
       locale: 'en',
       template: 'smrt',
@@ -5061,6 +5071,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Local owner setup is unavailable or has already been completed.',
+    },
+    {
+      key: 'ui.page_action.empty',
+      locale: 'en',
+      template: '(empty)',
+    },
+    {
+      key: 'ui.page_action.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.page_action.yes',
+      locale: 'en',
+      template: 'Yes',
     },
     {
       key: 'ui.phone_access.actions',
@@ -9439,6 +9464,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Proponer cambios en el formulario {form} para que la persona los revise',
     },
     {
+      key: 'ui.form.proposed_one',
+      locale: 'es',
+      template: '{count} cambio propuesto espera su revisión.',
+    },
+    {
+      key: 'ui.form.proposed_other',
+      locale: 'es',
+      template: '{count} cambios propuestos esperan su revisión.',
+    },
+    {
       key: 'ui.form.smrt_wordmark',
       locale: 'es',
       template: 'smrt',
@@ -12036,6 +12071,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La configuración del propietario local no está disponible o ya se ha completado.',
+    },
+    {
+      key: 'ui.page_action.empty',
+      locale: 'es',
+      template: '(vacío)',
+    },
+    {
+      key: 'ui.page_action.no',
+      locale: 'es',
+      template: 'No',
+    },
+    {
+      key: 'ui.page_action.yes',
+      locale: 'es',
+      template: 'Sí',
     },
     {
       key: 'ui.phone_access.actions',

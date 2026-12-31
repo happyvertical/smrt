@@ -15,6 +15,12 @@ export {
 // tsc --noEmit cannot resolve type exports from .svelte files.
 export { default as Alert } from './Alert.svelte';
 export { default as ConfirmDialog } from './ConfirmDialog.svelte';
+export { default as ConfirmGate } from './ConfirmGate.svelte';
+export type {
+  ConfirmGateAsk,
+  ConfirmGateDetail,
+  ConfirmGateRequest,
+} from './confirm-gate.js';
 export { default as Drawer, default as Sheet } from './Drawer.svelte';
 export { default as LoadingOverlay } from './LoadingOverlay.svelte';
 export { default as Meter } from './Meter.svelte';
