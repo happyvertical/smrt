@@ -1,8 +1,8 @@
 # @happyvertical/smrt-android
 
-Package one SMRT application for Android. The test APK runs the app's own
+Package one smrt application for Android. The test APK runs the app's own
 Node server in a dedicated Android process and opens its pages in a WebView.
-The app chooses its UI, server routes and permissions. Its local SMRT runtime
+The app chooses its UI, server routes and permissions. Its local smrt runtime
 owns its data and operations.
 
 ## Build a test APK
