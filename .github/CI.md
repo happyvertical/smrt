@@ -442,7 +442,11 @@ aggregate.
 
 Coverage Gate is two jobs (#5648). `Coverage Gate` measures every touched
 tiered package except core (`check-coverage.mjs --exclude core`) and starts as
-soon as `build` finishes. `Coverage Gate (core)` does not re-run the core suite
+soon as `build` finishes. It asks the same gate for the non-core list with
+`--exclude core --list-checked` before setup. When the list is empty, the job
+still sets up Node and pnpm and checks the workspace policy. It skips the
+dependency install, cache setup and workspace build. A failed selection fails
+the job. `Coverage Gate (core)` does not re-run the core suite
 (that repeat was 1063 s and 1205 s in two sampled merge groups, nearly the
 whole critical path). The core shards run `vitest run --shard=i/3 --coverage
 --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-i-3.json`

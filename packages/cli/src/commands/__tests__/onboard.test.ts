@@ -77,6 +77,7 @@ function run(
 }
 
 let root: string;
+let catalogPath: string;
 let log: ReturnType<typeof vi.spyOn>;
 function json() {
   return JSON.parse(String(log.mock.lastCall?.[0]));
@@ -84,10 +85,16 @@ function json() {
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'smrt-onboard-'));
-  const dist = join(root, 'dist/knowledge');
+  const mcp = join(root, 'node_modules', '@happyvertical', 'smrt-dev-mcp');
+  const dist = join(mcp, 'dist', 'knowledge');
+  catalogPath = join(dist, 'catalog.json');
   mkdirSync(dist, { recursive: true });
   writeFileSync(
-    join(dist, 'catalog.json'),
+    join(mcp, 'package.json'),
+    JSON.stringify({ name: '@happyvertical/smrt-dev-mcp', version }),
+  );
+  writeFileSync(
+    catalogPath,
     JSON.stringify({
       schemaVersion: 1,
       cliVersion: version,
@@ -232,7 +239,7 @@ describe('smrt onboarding and catalog commands', () => {
 
   it('reports a mismatched release catalog and continues with project evidence', async () => {
     writeFileSync(
-      join(root, 'dist/knowledge/catalog.json'),
+      catalogPath,
       JSON.stringify({
         schemaVersion: 1,
         cliVersion: '0.0.0',
@@ -263,7 +270,7 @@ describe('smrt onboarding and catalog commands', () => {
       diagnostics: [],
     });
     writeFileSync(
-      join(root, 'dist/knowledge/catalog.json'),
+      catalogPath,
       JSON.stringify({
         schemaVersion: 1,
         cliVersion: version,

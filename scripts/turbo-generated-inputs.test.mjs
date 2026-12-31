@@ -21,12 +21,12 @@ function fixture() {
   };
   write('package.json', JSON.stringify({ name: 'smrt-input-fixture', private: true, packageManager }));
   write('pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
-  write('pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .: {}\n  packages/core: {}\n  packages/gnode:\n    dependencies:\n      '@happyvertical/smrt-core':\n        specifier: workspace:*\n        version: link:../core\n");
+  write('pnpm-lock.yaml', "lockfileVersion: '9.0'\nimporters:\n  .: {}\n  packages/core: {}\n  packages/fixture-model:\n    dependencies:\n      '@happyvertical/smrt-core':\n        specifier: workspace:*\n        version: link:../core\n");
   write('.gitignore', '.turbo/\n**/dist/\n**/src/types/virtual-modules.d.ts\n');
-  for (const name of ['core', 'gnode']) {
+  for (const name of ['core', 'fixture-model']) {
     write(`packages/${name}/package.json`, JSON.stringify({
       name: `@happyvertical/smrt-${name}`, private: true,
-      ...(name === 'gnode' ? { dependencies: { '@happyvertical/smrt-core': 'workspace:*' } } : {}),
+      ...(name === 'fixture-model' ? { dependencies: { '@happyvertical/smrt-core': 'workspace:*' } } : {}),
       scripts: {
         build: 'node src/build.mjs', generate: 'node scripts/generate-manifest.js',
         'generate:test': 'node -e ""', test: 'node -e ""', typecheck: 'node -e ""',
@@ -47,11 +47,11 @@ writeFileSync('${generated}', 'declare module "fixture-virtual" {}\\n');
   execFileSync('git', ['-C', directory, 'add', '.']);
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('TURBO_')));
   const run = (...args) => execFileSync(turbo, [
-    'run', ...args, '--filter=@happyvertical/smrt-gnode', '--no-daemon', '--cache=local:rw',
+    'run', ...args, '--filter=@happyvertical/smrt-fixture-model', '--no-daemon', '--cache=local:rw',
   ], { cwd: directory, env: { ...env, TURBO_TELEMETRY_DISABLED: '1' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const dry = () => {
     const json = JSON.parse(run(...taskNames, '--dry=json'));
-    return Object.fromEntries(json.tasks.filter((task) => task.package === '@happyvertical/smrt-gnode' && taskNames.includes(task.task))
+    return Object.fromEntries(json.tasks.filter((task) => task.package === '@happyvertical/smrt-fixture-model' && taskNames.includes(task.task))
       .map((task) => [task.task, task]));
   };
   return { directory, write, run, dry, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
@@ -65,7 +65,7 @@ test('real Turbo excludes only emitted virtual types while retaining source/gene
     legacy.tasks.build.outputs = legacy.tasks.build.outputs.filter((output) => output !== generated);
     f.write('turbo.json', JSON.stringify(legacy));
     const before = f.dry();
-    f.write(`packages/gnode/${generated}`, 'declare module "fixture-generated" {}\n');
+    f.write(`packages/fixture-model/${generated}`, 'declare module "fixture-generated" {}\n');
     const after = f.dry();
     t.diagnostic(`legacy clean→generated: ${taskNames.map((name) => `${name} ${before[name].hash}→${after[name].hash}`).join('; ')}`);
     for (const name of taskNames) {
@@ -74,28 +74,28 @@ test('real Turbo excludes only emitted virtual types while retaining source/gene
     }
 
     f.write('turbo.json', JSON.stringify(config));
-    rmSync(join(f.directory, `packages/gnode/${generated}`));
+    rmSync(join(f.directory, `packages/fixture-model/${generated}`));
     const clean = f.dry();
     t.diagnostic(`fixed clean/generated identities: ${taskNames.map((name) => `${name} ${clean[name].hash}`).join('; ')}`);
     for (const content of ['declare module "first" {}\n', 'declare module "changed" {}\n']) {
-      f.write(`packages/gnode/${generated}`, content);
+      f.write(`packages/fixture-model/${generated}`, content);
       const emitted = f.dry();
       for (const name of taskNames) {
         assert.equal(emitted[name].hash, clean[name].hash, `${name}: generated presence/content must not alter identity`);
         assert.equal(Object.hasOwn(emitted[name].inputs, generated), false);
       }
     }
-    f.write('packages/gnode/src/model.ts', 'export const model = 2;\n');
+    f.write('packages/fixture-model/src/model.ts', 'export const model = 2;\n');
     const changedSource = f.dry();
     for (const name of taskNames) assert.notEqual(changedSource[name].hash, clean[name].hash, `${name}: own source must invalidate`);
 
-    f.write('packages/gnode/src/model.ts', 'export const model = 1;\n');
+    f.write('packages/fixture-model/src/model.ts', 'export const model = 1;\n');
     f.write('packages/core/src/generator.ts', 'export const generatorVersion = 2;\n');
     const changedGenerator = f.dry();
     for (const name of taskNames) assert.notEqual(changedGenerator[name].hash, clean[name].hash, `${name}: generator dependency build must invalidate`);
 
     f.write('packages/core/src/generator.ts', 'export const generatorVersion = 1;\n');
-    f.write('packages/gnode/src/types/handwritten.d.ts', 'declare module "user-owned" {}\n');
+    f.write('packages/fixture-model/src/types/handwritten.d.ts', 'declare module "user-owned" {}\n');
     const changedDeclaration = f.dry();
     for (const name of taskNames) assert.notEqual(changedDeclaration[name].hash, clean[name].hash, `${name}: handwritten declaration must remain an input`);
   } finally {
@@ -108,10 +108,10 @@ test('a real Turbo build cache hit restores generated virtual declarations', { t
   try {
     f.write('turbo.json', JSON.stringify(config));
     f.run('build');
-    const path = join(f.directory, `packages/gnode/${generated}`);
+    const path = join(f.directory, `packages/fixture-model/${generated}`);
     const expected = readFileSync(path, 'utf8');
     rmSync(path);
-    rmSync(join(f.directory, 'packages/gnode/dist'), { recursive: true });
+    rmSync(join(f.directory, 'packages/fixture-model/dist'), { recursive: true });
     const beforeRestore = f.dry();
     assert.equal(beforeRestore.build.cache.status, 'HIT');
     assert.ok(beforeRestore.build.outputs.includes(generated));

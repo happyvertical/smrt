@@ -20,7 +20,6 @@ export const EXCLUDED_PACKAGES: Readonly<Record<string, string>> = {
   core: 'the framework itself',
   features: 'feature-flag infrastructure',
   fields: 'field-policy infrastructure',
-  gnode: 'federation library; no models',
   jobs: 'background-job infrastructure',
   languages: 'string-table infrastructure',
   personas: 'agent-persona infrastructure',

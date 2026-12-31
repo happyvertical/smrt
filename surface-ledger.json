@@ -341,12 +341,6 @@
   },
   {
     "kind": "package",
-    "name": "@happyvertical/smrt-gnode",
-    "grandfathered": true,
-    "summary": "[Quarantined private 0.1.0 stub — excluded from npm releases] Unimplemented federation placeholder; do not use without an approved multi-consumer L3 RFC."
-  },
-  {
-    "kind": "package",
     "name": "@happyvertical/smrt-harness",
     "issue": 6382,
     "nearest": [
@@ -2847,24 +2841,6 @@
     "name": "@happyvertical/smrt-fields#./svelte",
     "grandfathered": true,
     "summary": "Svelte 5 UI components and module registry bindings for smrt-fields."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-gnode#.",
-    "grandfathered": true,
-    "summary": "Primary root entry point for smrt-gnode: Internal stub placeholder for federated local knowledge bases (gnodes) — not implemented."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-gnode#./manifest",
-    "grandfathered": true,
-    "summary": "Compiled SMRT object, collection, and recipe manifest for @happyvertical/smrt-gnode."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-gnode#./manifest.json",
-    "grandfathered": true,
-    "summary": "Compiled SMRT object, collection, and recipe manifest for @happyvertical/smrt-gnode."
   },
   {
     "kind": "entry-point",

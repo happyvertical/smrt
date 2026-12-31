@@ -12,6 +12,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 import {
   SHIPPED_CAPABILITIES,
+  SHIPPED_CATALOG,
+  SHIPPED_INTENTS_DIR,
   SHIPPED_COMPONENT_PAGE,
   shipAllKnowledge,
   shipPackageKnowledge,
@@ -48,33 +50,38 @@ test('copies the committed page into dist, keyed by the unscoped package name', 
   );
 });
 
-test('ships the intent pages with smrt-cli only, replacing stale ones', (t) => {
+test('removes stale shared data from CLI dist and keeps the CLI component page', (t) => {
   const root = workspace(t);
   writeFileSync(join(root, 'docs/knowledge/components/smrt-cli.md'), 'cli page');
-  const dir = pkg(root, 'cli', { name: '@happyvertical/smrt-cli' });
-  const stale = join(dir, 'dist/knowledge/intents/retired.md');
-  mkdirSync(join(dir, 'dist/knowledge/intents'), { recursive: true });
-  writeFileSync(stale, 'old');
+  const dir = pkg(root, 'cli', { name: '@happyvertical/smrt-cli', version: '1.2.3' });
+  const intents = join(dir, 'dist', SHIPPED_INTENTS_DIR);
+  mkdirSync(intents, { recursive: true });
+  writeFileSync(join(intents, 'retired.md'), 'old');
+  writeFileSync(join(dir, 'dist', SHIPPED_CATALOG), '{}');
+  writeFileSync(join(dir, 'dist', SHIPPED_CAPABILITIES), '{}');
 
-  shipPackageKnowledge(dir, root);
-
-  assert.equal(existsSync(stale), false);
-  assert.equal(
-    readFileSync(join(dir, 'dist/knowledge/intents/background-work.md'), 'utf8'),
-    'bg',
-  );
+  assert.deepEqual(shipPackageKnowledge(dir, root), [
+    join('dist', SHIPPED_COMPONENT_PAGE),
+  ]);
+  assert.equal(existsSync(intents), false);
+  assert.equal(existsSync(join(dir, 'dist', SHIPPED_CATALOG)), false);
+  assert.equal(existsSync(join(dir, 'dist', SHIPPED_CAPABILITIES)), false);
 });
 
-test('ships the full intent set with smrt-dev-mcp too, and with no other package', (t) => {
+test('ships the full intent set only with smrt-dev-mcp, replacing stale pages', (t) => {
   const root = workspace(t);
   writeFileSync(join(root, 'docs/knowledge/components/smrt-dev-mcp.md'), 'mcp');
   writeFileSync(join(root, 'docs/knowledge/components/smrt-jobs.md'), 'jobs');
   const mcp = pkg(root, 'smrt-dev-mcp', { name: '@happyvertical/smrt-dev-mcp' });
   const jobs = pkg(root, 'jobs', { name: '@happyvertical/smrt-jobs' });
 
+  const retired = join(mcp, 'dist', SHIPPED_INTENTS_DIR, 'retired.md');
+  mkdirSync(join(mcp, 'dist', SHIPPED_INTENTS_DIR), { recursive: true });
+  writeFileSync(retired, 'retired');
   shipPackageKnowledge(mcp, root);
   shipPackageKnowledge(jobs, root);
 
+  assert.equal(existsSync(retired), false);
   assert.equal(
     readFileSync(join(mcp, 'dist/knowledge/intents/index.md'), 'utf8'),
     'index',
@@ -97,9 +104,9 @@ test('skips private and dist-less packages and warns, not fails, on a public pac
   assert.equal(existsSync(join(orphan, 'dist', SHIPPED_COMPONENT_PAGE)), false);
 });
 
-test('ships only public release catalog metadata with the CLI', (t) => {
+test('ships only public release catalog metadata with Dev MCP', (t) => {
   const root = workspace(t);
-  const dir = pkg(root, 'cli', { name: '@happyvertical/smrt-cli', version: '1.2.3' });
+  const dir = pkg(root, 'smrt-dev-mcp', { name: '@happyvertical/smrt-dev-mcp', version: '1.2.3' });
   const jobs = pkg(root, 'jobs', {
     name: '@happyvertical/smrt-jobs', version: '1.2.5', description: 'Queues and retries',
     exports: {

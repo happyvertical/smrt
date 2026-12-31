@@ -336,7 +336,7 @@ its siblings.
   - `*.optional.test.ts` — requires external APIs, skipped in CI
 - **Build output is not a test input**: `smrtVitestPlugin()` excludes `**/dist/**` and `**/.svelte-kit/**` in the root and inline test projects, retaining Vitest defaults and consumer exclusions. Independent projects keep their own custom filters; root filters follow Vitest's explicit `extends` inheritance.
 - **Test location**: tests live under `src/__tests__/`. Colocated tests are deprecated; do not introduce new ones.
-- **Minimum**: every published package has at least one unit test. Stub packages (e.g. `gnode`) document why they don't and link to the implementation issue.
+- **Minimum**: every published package has at least one unit test. Stub packages document why they don’t and link to the implementation issue.
 - **Templates**: at least one Playwright e2e verifying `pnpm scaffold` works end-to-end.
 - **`testTimeout`**: 30s default; raise per-test if a specific case needs longer; raise the package default only with documented reason (`users` is at 60s for legitimate reasons).
 
@@ -627,9 +627,9 @@ a package's `files` allowlist.
 This is **opt-in**, not the default. Most packages are library-only. To opt in, the package must:
 
 - Add `src/{lib,app,federation}/`
-- Add `federation.config.ts`, `index.html`
+- Add `index.html` for the standalone entry
 - Add scripts `dev:standalone`, `dev:federation`, `build:app`, `build:federation`
-- Use a hand-written `vite.config.ts` (not `createPackageConfig`)
+- Configure federation mode in a hand-written `vite.config.ts` (not `createPackageConfig`)
 - Document in its `AGENTS.md` why it needs all three modes
 
 Don't scaffold federation/standalone for a package unless there's a real consumer. `commerce`, `ads`, `affiliates`, `ledgers`, `analytics` — currently library-only — should stay that way.
@@ -996,8 +996,8 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 Current baseline as of the `0.81.x` standards ratification (#6619):
 
 - **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
-- **Workspace inventory**: `99` packages under `packages/*` (`94` public packages published to npm under `@happyvertical/*`, including `4` deployable applications/services `app-shell`, `vault-relay`, `smrt-playground`, and `smrt-workbench`; plus `5` private gate, stub, or native packages excluded from `.changeset/config.json`: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-ios`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `101` workspace members (`94` publishable packages coordinated in `.changeset/config.json` at `0.81.x`).
-- **Structural gates active on `main`**: `check:standards` (99/99 passing), `check:readmes` (101/101 passing), `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap across 102 chains), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
+- **Workspace inventory** covers 102 members. The 100 top-level packages include 96 coordinated npm packages and four private workspaces (`bundle-gate`, `mcp-conformance-fixture`, `smrt-ios`, and `smrt-mobile`). Three of the npm packages ship deployable hosts or services (`vault-relay`, `smrt-playground`, and `smrt-workbench`). The remaining two members are the nested Playground and Workbench host workspaces.
+- **Structural gates active on `main`**: `check:standards`, `check:readmes`, `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap per chain), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
 - **Tracked progressive ratchets**:
   - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);
   - `biome.json` per-package `noExplicitAny: "error"` expansion (mandatory for all newly admitted packages) and `useNamingConvention` / `noUnusedVariables` ratchets;

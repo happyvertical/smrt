@@ -319,7 +319,6 @@ are reserved pending extraction. The catalog lists current implementations.
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM hosted WebKit sessions and native photo and location adapters. Standalone custody is pending. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
-| [`smrt-gnode`](./packages/gnode/README.md) | Internal | Federation stub library (`private: true`, not implemented and not published). |
 
 ## SDK dependencies
 
