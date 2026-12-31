@@ -199,6 +199,12 @@ export interface WorkerBundleRequest {
   readonly appShellVersion: string;
   /** Packages segmentation removed: kept as imports for the scan to judge. */
   readonly external: readonly string[];
+  /**
+   * SMRT packages the product offers (`shellPackages`): their modules become
+   * entries of the same bundle, found from the staged app shell's folder as
+   * the running shell finds them. Absent or empty: the engine alone.
+   */
+  readonly packages?: readonly string[];
 }
 
 /**
@@ -290,6 +296,37 @@ const MAX_BRIDGE_BYTES = 16 * 1024 * 1024;
 const MAX_OUTPUT_FILE = 512 * 1024 * 1024;
 const WARN_BYTES = 400 * 1024 * 1024;
 const BRIDGE_ENTRY = 'bridge/smrt-mcp-bridge.mjs';
+/**
+ * Does a worker bundle manifest's `packages` name exactly `offered`, with
+ * every module pointing at one of the bundle's own files?
+ */
+function samePackages(
+  recorded: unknown,
+  offered: readonly string[],
+  outputs: ReadonlyMap<string, string>,
+): boolean {
+  if (offered.length === 0) return recorded === undefined;
+  if (!isRecord(recorded)) return false;
+  const names = Object.keys(recorded).sort(compare);
+  if (
+    names.length !== offered.length ||
+    names.some((name, index) => name !== offered[index])
+  ) {
+    return false;
+  }
+  return names.every((name) => {
+    const entry = recorded[name];
+    return (
+      isRecord(entry) &&
+      typeof entry.version === 'string' &&
+      isRecord(entry.modules) &&
+      Object.values(entry.modules).every(
+        (file) => typeof file === 'string' && outputs.has(file),
+      )
+    );
+  });
+}
+
 /** The package whose worker the `worker_bundle` stage bundles. */
 const APP_SHELL = '@happyvertical/smrt-app-shell';
 const WORKER_BUNDLE_DIR = 'worker-bundle';
@@ -356,6 +393,11 @@ function sidecarEnv(
     ...(shell?.manual === undefined
       ? {}
       : { SMRT_APP_SHELL_MANUAL_DIR: appPath(shell.manual) }),
+    // The SMRT packages whose recipes an app here may turn on. They are
+    // installed beside the app shell, which finds them from its own folder.
+    ...(shell?.packages === undefined
+      ? {}
+      : { SMRT_APP_SHELL_PACKAGES: shell.packages.join(',') }),
     // The product's vault backup relay. The app shell also needs an account
     // host and an entitled account to offer it.
     ...(shell?.vault === undefined
@@ -1408,6 +1450,22 @@ export async function runBundle(
         if (seams.bundleWorker === undefined) {
           throw new BundleError('worker_bundle_tool_missing');
         }
+        // Each offered package must be in the tree the product ships: a
+        // feature or an exclusion that removed one would leave a recipe the
+        // packed worker refuses.
+        const offered = [...(plan.shell?.packages ?? [])].sort(compare);
+        const absent = offered.filter(
+          (name) =>
+            !segmentation.packages.some(
+              (pkg) =>
+                pkg.name === name && segmentation.result.keep.has(pkg.id),
+            ),
+        );
+        if (absent.length > 0) {
+          throw new BundleError('worker_bundle_package_missing', {
+            subjects: absent,
+          });
+        }
         let built: WorkerBundleResult;
         try {
           built = await seams.bundleWorker({
@@ -1419,6 +1477,7 @@ export async function runBundle(
             external: [
               ...new Set(segmentation.result.removed.map((item) => item.name)),
             ].sort(compare),
+            packages: offered,
           });
         } catch (error) {
           if (error instanceof BundleError) throw error;
@@ -1474,7 +1533,10 @@ export async function runBundle(
           Object.keys(recorded).length !== outputs.size ||
           [...outputs].some(([file, sha256]) => recorded[file] !== sha256) ||
           inputs[WORKER_BUNDLE_INPUT] !==
-            (await hashRegularFile(entry, MAX_OUTPUT_FILE, { fs }))
+            (await hashRegularFile(entry, MAX_OUTPUT_FILE, { fs })) ||
+          // The manifest names exactly the offered packages, each module as
+          // a file of this bundle.
+          !samePackages(manifest.packages, offered, outputs)
         ) {
           throw new BundleError('worker_bundle_invalid_output');
         }

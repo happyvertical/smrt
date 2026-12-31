@@ -157,6 +157,37 @@ function shellFixture() {
   return { packages, shell, catalog };
 }
 
+test('the packages a product offers become its own dependencies', () => {
+  const { packages, shell, catalog } = shellFixture();
+  const offered = JSON.parse(
+    readFileSync(join(root, 'packages/smrt-desktop/examples/tricia/smrt-desktop.json'), 'utf8'),
+  ).shellPackages;
+  assert.ok(offered.includes('@happyvertical/smrt-commerce'));
+  const manifest = shellAppManifest(shell, packages, catalog, {
+    packageName: APPS.tricia.packageName,
+    packageManager: 'pnpm@0.0.0',
+    shellPackages: offered,
+  });
+  for (const name of offered) {
+    assert.equal(manifest.dependencies[name], `^${packages.get(name).json.version}`, name);
+  }
+  // Without the list the shell's own dependencies decide: Commerce is not one.
+  const plain = shellAppManifest(shell, packages, catalog, {
+    packageName: APPS.tricia.packageName,
+    packageManager: 'pnpm@0.0.0',
+  });
+  assert.ok(!('@happyvertical/smrt-commerce' in plain.dependencies));
+  assert.throws(
+    () =>
+      shellAppManifest(shell, packages, catalog, {
+        packageName: APPS.tricia.packageName,
+        packageManager: 'pnpm@0.0.0',
+        shellPackages: ['@happyvertical/not-a-workspace-package'],
+      }),
+    /is not a workspace package/,
+  );
+});
+
 test('the Tricia manifest has registry ranges only and depends on the shell package', () => {
   const { packages, shell, catalog } = shellFixture();
   const manifest = shellAppManifest(shell, packages, catalog, {
@@ -345,6 +376,7 @@ test('the Tricia product configuration names the routes the shell mounts', () =>
     'features',
     'productId',
     'requiredNativePackages',
+    'shellPackages',
     'sidecar',
     'version',
     'workerBundle',

@@ -13,12 +13,13 @@
 // memoized (process-wide, so inlined engine copies share it).
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { EngineError } from './errors.ts';
 import {
   sha256,
   WORKER_BUNDLE_INPUT,
   WORKER_BUNDLE_MANIFEST,
+  type WorkerBundlePackage,
   workerBundleInputDigest,
 } from './worker-bundle-recipe.ts';
 
@@ -141,6 +142,65 @@ export function checkWorkerBundle(entry: URL): WorkerBundleCheck {
   )
     return { ok: false, reason: 'digest-mismatch' };
   return { ok: true };
+}
+
+/** A package's modules in a bundle: its version and each module's file URL. */
+export interface PackedPackage {
+  version: string;
+  /** Package-relative module file (`dist/index.js`) to the bundled file's URL. */
+  modules: Record<string, string>;
+}
+
+/**
+ * The SMRT packages whose modules travel in the bundle `entry` belongs to
+ * (`packages` in its manifest), by package name: empty for a bundle of the
+ * engine alone, or one whose record of them cannot be trusted. Each module
+ * names a file of the bundle's own folder whose bytes still have the digest
+ * the build recorded; a package with one that does not is left out whole, so
+ * its recipes are refused, not half loaded.
+ */
+export function packedPackages(
+  entry: URL | string,
+): Record<string, PackedPackage> {
+  const out: Record<string, PackedPackage> = {};
+  let dir: string;
+  let m: { outputs?: unknown; packages?: unknown };
+  try {
+    dir = dirname(fileURLToPath(entry));
+    m = JSON.parse(readFileSync(join(dir, WORKER_BUNDLE_MANIFEST), 'utf8'));
+  } catch {
+    return out;
+  }
+  const outputs = m?.outputs as Record<string, unknown> | undefined;
+  if (!outputs || !m.packages || typeof m.packages !== 'object') return out;
+  for (const [name, value] of Object.entries(
+    m.packages as Record<string, Partial<WorkerBundlePackage>>,
+  )) {
+    if (
+      typeof value?.version !== 'string' ||
+      !value.modules ||
+      typeof value.modules !== 'object'
+    )
+      continue;
+    const modules: Record<string, string> = {};
+    let whole = true;
+    for (const [file, output] of Object.entries(value.modules)) {
+      let digest: string | null = null;
+      if (typeof output === 'string' && output === basename(output))
+        try {
+          digest = sha256(readFileSync(join(dir, output)));
+        } catch {
+          digest = null;
+        }
+      if (digest === null || outputs[output as string] !== digest) {
+        whole = false;
+        break;
+      }
+      modules[file] = pathToFileURL(join(dir, output as string)).href;
+    }
+    if (whole) out[name] = { version: value.version, modules };
+  }
+  return out;
 }
 
 interface ProcessState {

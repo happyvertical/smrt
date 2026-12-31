@@ -19,6 +19,8 @@ Hosted schema migration for a `tsc`-built consumer, `smrt-app-shell migrate-sche
 
 Starting the published server, graceful shutdown (SIGTERM/SIGINT drain), embedding on a host-owned listener (`./embed`: handler + drain), Node version: [deploy](agents/deploy.md).
 
+Package recipes in a packed worker (how a product's packages get into the worker bundle, what the host checks): [package recipes](agents/package-recipes.md).
+
 Hosted inference (gate at startup, entitlement, caps): [hosted inference](agents/hosted-inference.md).
 
 Method code in the cloud profile runs only with the `app.methods` entitlement (checked on the host, per call) and only in an executor outside the engine process, never in-process: [method code](agents/method-code.md), [executors and the remote executor](agents/engine.md), settings and key rotation in [deploy](agents/deploy.md) "Method runner settings".

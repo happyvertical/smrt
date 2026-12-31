@@ -296,6 +296,14 @@ export interface ProductConfig {
    */
   readonly workerBundle?: boolean;
   /**
+   * The SMRT packages whose recipes an app of this product may turn on
+   * (package names, each a dependency of the product). The sidecar starts
+   * with them in `SMRT_APP_SHELL_PACKAGES`; with `workerBundle` their modules
+   * are packed into the worker bundle, which is the only way a packed worker
+   * can run a package's recipe. Default: none.
+   */
+  readonly shellPackages?: readonly string[];
+  /**
    * The product accent colour for the app shell: one `#rrggbb` colour, plus an
    * optional dark-mode variant. Restrained use only (primary buttons, links,
    * focus rings, the selected nav item, the attention count); the shell checks
@@ -898,6 +906,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'linuxUpdater',
         'maxSizeMB',
         'workerBundle',
+        'shellPackages',
         'nativeExceptions',
         'requiredNativePackages',
         'acknowledgedDynamicImports',
@@ -1072,6 +1081,19 @@ export function parseProductConfig(text: string): ProductConfig {
     ...(record.workerBundle === undefined
       ? {}
       : { workerBundle: record.workerBundle as boolean }),
+    ...(record.shellPackages === undefined
+      ? {}
+      : {
+          shellPackages: stringArray(
+            record.shellPackages,
+            'shellPackages',
+            32,
+            (item) =>
+              typeof item === 'string' &&
+              item.length <= 214 &&
+              /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(item),
+          ),
+        }),
     nativeExceptions: parseNativeExceptions(record.nativeExceptions),
     ...(record.requiredNativePackages === undefined
       ? {}

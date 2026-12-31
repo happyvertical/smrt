@@ -140,6 +140,7 @@ jobs:
         run: |
           pnpm turbo run build \
             --filter='@happyvertical/smrt-app-shell...' \
+            --filter='@happyvertical/smrt-commerce...' \
             --filter='@happyvertical/smrt-cli...' \
             --filter='@happyvertical/smrt-app-cli...'
 

@@ -221,7 +221,12 @@ const SHELL_DROPPED_DEV = new Set(['@happyvertical/smrt-vitest', 'vitest']);
  * resolves its engine worker from that package at run time, so the bundle
  * must contain it as a registry package, exactly as any consumer app would.
  */
-export function shellAppManifest(shell, packages, catalog, { packageName, packageManager }) {
+export function shellAppManifest(
+  shell,
+  packages,
+  catalog,
+  { packageName, packageManager, shellPackages = [] },
+) {
   const resolveRange = (name, range) => {
     if (range === 'catalog:' || range === 'catalog:default') {
       const resolved = catalog.get(name);
@@ -243,6 +248,12 @@ export function shellAppManifest(shell, packages, catalog, { packageName, packag
     );
   const dependencies = resolveAll(shell.json.dependencies);
   dependencies[shell.json.name] = `^${shell.json.version}`;
+  // The SMRT packages the product offers (`shellPackages` in its
+  // smrt-desktop.json) are the product's own dependencies: the shell names
+  // none, and the bundler packs only what is installed.
+  for (const name of shellPackages) {
+    dependencies[name] = resolveRange(name, 'workspace:*');
+  }
   return {
     name: packageName,
     version: shell.json.version,
@@ -508,9 +519,16 @@ function appRootManifest(app, packages) {
   if (!shell) throw new Error('packages/app-shell is missing');
   const catalog = parseCatalog(readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8'));
   const { packageManager } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+  const config = JSON.parse(
+    readFileSync(
+      join(repoRoot, 'packages', 'smrt-desktop', 'examples', app.example, 'smrt-desktop.json'),
+      'utf8',
+    ),
+  );
   return shellAppManifest(shell, packages, catalog, {
     packageName: app.packageName,
     packageManager,
+    shellPackages: config.shellPackages ?? [],
   });
 }
 

@@ -320,11 +320,9 @@ for that package.
   permission is not yet a right to the rows it writes (#6517): only the owner
   can post. `runtime-rls.postgres.test.ts` shows both. On SQLite and the
   role-less PGlite harness nothing enforces rows, so the permission is enough.
-- **Packed worker.** The single-file worker carries its own copy of core, so a
-  package loaded beside it would register in a second registry. `enableRecipe`
-  and `spawn` refuse a package recipe there with a plain message
-  (`assertPackageLoadable`). Products that ship the packed worker cannot offer
-  packages until the bundle can carry or share them.
+- **Packed worker.** It runs a package's recipe only from its own bundle,
+  built with the product's packages; any other is refused with a plain message
+  (`assertPackageLoadable`): [package recipes](package-recipes.md).
 - **Backups and templates.** `exportUserApp` carries every table, the package's
   own and the record of who ran its operations included, so a restored app
   replays an old request as a replay and adds no second row for the same

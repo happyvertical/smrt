@@ -95,6 +95,8 @@ const OWN_CODES = {
   entry_missing: 'The sidecar entry script is not in the build output',
   worker_bundle_input_missing:
     'The worker bundle needs the app shell package, its compiled worker and its bundle recipe in the bundle',
+  worker_bundle_package_missing:
+    'A package named in shellPackages is not in the bundle (it must be a dependency of the product), or this app shell version cannot pack packages into its worker bundle',
   // usage
   worker_bundle_tool_missing:
     'The worker bundle needs esbuild from the build tooling (@happyvertical/smrt-cli), which is not available',
@@ -144,6 +146,7 @@ const OWN_CATEGORY: Record<OwnCodeName, BundleErrorCategory> = {
   bridge_config_missing: 'invalid_input',
   entry_missing: 'invalid_input',
   worker_bundle_input_missing: 'invalid_input',
+  worker_bundle_package_missing: 'invalid_input',
   worker_bundle_tool_missing: 'usage',
   lockfile_drift: 'provenance',
   integrity_failure: 'provenance',

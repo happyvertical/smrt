@@ -418,6 +418,7 @@ and out-of-grammar values are errors, and no error echoes a value):
   "exclude": [],
   "maxSizeMB": 350,
   "workerBundle": false,
+  "shellPackages": [],
   "nativeExceptions": [],
   "requiredNativePackages": {},
   "acknowledgedDynamicImports": [
@@ -512,7 +513,9 @@ owner enters a code. Backup also needs `vault`, and phone access away from home
 (`{path, reason}` globs from the bundle's `resources` folder, such as
 `app/node_modules/x/lib/x*.node`; a matching foreign native is **deleted**, never
 shipped, and recorded in the report), `maxSizeMB` (MiB)
-and `workerBundle` (boolean, default `false`; see Worker bundle) are optional.
+`workerBundle` (boolean, default `false`; see Worker bundle) and
+`shellPackages` (package names, default none; see Worker bundle, "Packages")
+are optional.
 
 Use `requiredNativePackages` to declare the prebuilt Node addons the product
 loads on a particular desktop target. Each key is a supported target triple.
@@ -859,6 +862,23 @@ reason, when the bundle does not validate.
   `removed_package_imported`) unless the product lists
   `{from: "@happyvertical/smrt-app-shell", specifier}` for it or the app shell
   declares it in `smrtDesktop.lazyImports`.
+- **Packages.** `"shellPackages": ["@happyvertical/smrt-products", …]` names
+  the SMRT packages whose recipes an app of the product may turn on. It is the
+  one list for both halves: the sidecar manifest sets
+  `SMRT_APP_SHELL_PACKAGES` to it (the app shell offers exactly these), and
+  with `workerBundle` the stage packs their modules into the worker bundle as
+  entries of the same split build, so they share one copy of core with the
+  worker. A packed worker runs a package's recipe only from its bundle; a
+  package that is offered but not packed is refused by the app shell ("cannot
+  run in this packed build"). Each name must be a dependency of the product
+  (installed and kept in the bundle); otherwise, or when the installed app
+  shell's recipe cannot pack packages, the stage fails with
+  `worker_bundle_package_missing` (exit 3, the missing names as subjects). The
+  app shell's recipe reads each package's manifest from the staged tree to
+  name the modules, and refuses a bundle in which a SMRT package would be
+  present from two folders. The manifest then lists `packages` (name, version,
+  module file to output file), and the stage checks it names exactly the
+  offered packages and only files of the bundle.
 - **Report.** `workerBundle: { path, files, bytes, gzipBytes, digest,
   esbuildVersion }`: `gzipBytes` (level 9, file by file) is the size the
   installer and the updater grow by; `digest` is the SHA-256 of the

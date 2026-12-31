@@ -11,6 +11,12 @@
   },
   "features": { "default": ["ai-providers"] },
   "workerBundle": true,
+  "shellPackages": [
+    "@happyvertical/smrt-profiles",
+    "@happyvertical/smrt-products",
+    "@happyvertical/smrt-inventory",
+    "@happyvertical/smrt-commerce"
+  ],
   "requiredNativePackages": {
     "aarch64-apple-darwin": ["@libsql/darwin-arm64"],
     "x86_64-pc-windows-gnu": ["@libsql/win32-x64-msvc"],

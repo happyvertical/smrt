@@ -176,7 +176,11 @@ import {
   restoreAside,
   writeJournal,
 } from './publish.ts';
-import { installRecipePackages, isPackageRecipe } from './recipe-catalog.ts';
+import {
+  installRecipePackages,
+  isPackageRecipe,
+  packageModuleKey,
+} from './recipe-catalog.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
@@ -226,6 +230,8 @@ import type {
 } from './worker-protocol.ts';
 import {
   bundledWorkerUrl,
+  type PackedPackage,
+  packedPackages,
   selectWorker,
   suppliedWorkerMode,
   type WorkerModeInfo,
@@ -252,8 +258,9 @@ export interface HostOptions {
    * (#6516). Each one's manifest is read once per process; the package itself
    * is imported only by the worker of an app that has one of its recipes on.
    * They are found like any import, from `packagesFrom` (default: the engine's
-   * own folder), so they must be installed where that can reach them. The
-   * packed worker cannot load them yet: there `enableRecipe` refuses them.
+   * own folder), so they must be installed where that can reach them. A
+   * packed worker runs them only when its bundle was built with them
+   * (`workerBundlePackages`); otherwise `enableRecipe` refuses them.
    */
   packages?: readonly string[];
   /** Where `packages` are resolved from: the `import.meta.url` of the product. */
@@ -732,6 +739,8 @@ export class AppHost extends EventEmitter {
   private workerUrl: URL | string;
   /** Which worker this host boots from and why (#6349); the health payload reports it. */
   readonly workerMode: WorkerModeInfo;
+  /** The packages whose modules the packed worker's bundle holds. */
+  private readonly packed: Record<string, PackedPackage>;
   private workerLimits: WorkerLimits | undefined;
   private appLimits: AppLimits | undefined;
   #onRequest: ((request: RestMeter) => void) | undefined;
@@ -810,6 +819,8 @@ export class AppHost extends EventEmitter {
     this.workerMode = selected
       ? { mode: selected.mode, reason: selected.reason }
       : suppliedWorkerMode(this.workerUrl);
+    this.packed =
+      this.workerMode.mode === 'bundle' ? packedPackages(this.workerUrl) : {};
     // Per-app young generation (AppLimits.workerYoungMb) over the host-wide
     // value; refused here if out of bounds. Fixed at worker construction.
     this.workerLimits =
@@ -1159,9 +1170,25 @@ export class AppHost extends EventEmitter {
   private previewMemo: { key: string; result: PublishPreview } | null = null;
 
   /**
-   * The packed worker is one file with its own copy of core inside. A package
-   * loaded beside it would bring a second copy and register its models there,
-   * so a package recipe cannot run in it yet: say so, instead of failing later
+   * The bundled file that holds a package module, for a packed worker: the
+   * bundle must name the module's package at the version installed here (the
+   * host read that version's manifest; the worker must run the same code).
+   */
+  private packedFile(url: string): string | undefined {
+    const key = packageModuleKey(url);
+    const pkg = key && this.packed[key.name];
+    return pkg && pkg.version === key.version
+      ? pkg.modules[key.file]
+      : undefined;
+  }
+
+  /**
+   * The packed worker has its own copy of core inside. A package loaded
+   * beside it would bring a second copy and register its models there, so a
+   * package recipe runs in it only from the bundle itself: the product's build
+   * packs the modules of the packages it offers as entries of the same bundle
+   * (`workerBundlePackages`). A recipe of a package the bundle does not hold,
+   * or holds at another version, is refused here, instead of failing later
    * with a registry error nobody can act on.
    */
   private assertPackageLoadable(recipe: string): void {
@@ -1171,7 +1198,13 @@ export class AppHost extends EventEmitter {
     // in a definition a template or a stored version brings.
     if (!this.offered.has(RECIPES[recipe].package?.name as string))
       throw new EngineError(`unknown recipe '${recipe}'`, 'refused');
-    if (this.workerMode.mode === 'bundle')
+    const { modules = [], operationSurface } = RECIPES[recipe];
+    if (
+      this.workerMode.mode === 'bundle' &&
+      ![...modules, ...(operationSurface ? [operationSurface[0]] : [])].every(
+        (url) => this.packedFile(url),
+      )
+    )
       throw new EngineError(
         `${RECIPES[recipe].label ?? recipe} cannot run in this packed build of the app yet.`,
         'refused',
@@ -1186,7 +1219,12 @@ export class AppHost extends EventEmitter {
   private newWorker(init: ConstructorParameters<typeof AppWorker>[1]) {
     for (const recipe of init.def.recipes ?? [])
       this.assertPackageLoadable(recipe);
-    return new AppWorker(this.workerUrl, init);
+    return new AppWorker(this.workerUrl, {
+      ...init,
+      ...(this.workerMode.mode === 'bundle'
+        ? { packedModule: (url: string) => this.packedFile(url) as string }
+        : {}),
+    });
   }
 
   private spawn(def: AppDefinition, version: number, migration?: Migration) {

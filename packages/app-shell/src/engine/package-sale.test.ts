@@ -4,8 +4,10 @@
 // SMRT's coordinator. Nothing in the engine is written for these packages:
 // it reads their manifests. Runs on SQLite (the default config) and on
 // brokered PGlite (`pnpm test:pglite`).
+
+import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -27,6 +29,7 @@ import { onPglite } from './pglite-env.ts';
 import { digestVersionHistory } from './portable-export.ts';
 import { OWNER_SLUG } from './principal.ts';
 import { RECIPES } from './recipe-catalog.ts';
+import { bundledWorkerUrl } from './worker-select.ts';
 
 // App Shell depends on no business package. The packages are found from a
 // workspace package that has all four (as a product's own host would be).
@@ -59,8 +62,8 @@ const TENANT = '00000000-0000-4000-8000-0000000000c7';
 const OWNER_ID = '00000000-0000-4000-8000-00000000a001';
 const STAFF_ID = '00000000-0000-4000-8000-00000000a002';
 const AT = '2026-12-24T12:00:00.000Z';
-// `pnpm test:bundled-worker` runs the packed worker, which cannot load a
-// package yet.
+// `pnpm test:bundled-worker` runs the package's own packed worker, whose
+// bundle holds no package; the last suite here builds one that does.
 const packed = process.env.SMRT_APP_SHELL_WORKER === 'bundle';
 
 const dirs: string[] = [];
@@ -860,3 +863,148 @@ describe.skipIf(packed)('sales with no stock feature on', () => {
     240_000,
   );
 });
+
+// The packed worker holds its own copy of core, so a package runs in it only
+// from the bundle itself: built here as a product's build does it, with the
+// packages' modules as entries of the same bundle (`tools/bundle-worker.mjs
+// --packages`). It needs the compiled engine (`dist/`, the package build).
+describe.skipIf(onPglite)(
+  'a packed worker with the packages in its bundle',
+  () => {
+    const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+    const built = existsSync(join(root, 'dist/engine/app-worker.js'));
+    const outdir = join(root, '.packed-packages', 'worker-bundle');
+
+    it.skipIf(!built && process.env.SMRT_REQUIRE_WORKER_BUNDLE !== '1')(
+      'turns on Products, Inventory and Commerce and posts a sale that takes stock',
+      async () => {
+        execFileSync(
+          process.execPath,
+          [
+            join(root, 'tools/bundle-worker.mjs'),
+            '--packages',
+            PACKAGES.join(','),
+            '--from',
+            fileURLToPath(PACKAGES_FROM),
+            '--outdir',
+            outdir,
+          ],
+          { cwd: root, stdio: 'pipe' },
+        );
+        const bundle = JSON.parse(
+          readFileSync(join(outdir, 'manifest.json'), 'utf8'),
+        ) as {
+          outputs: Record<string, string>;
+          packages: Record<
+            string,
+            { version: string; modules: Record<string, string> }
+          >;
+        };
+        expect(Object.keys(bundle.packages).sort()).toEqual(
+          [...PACKAGES].sort(),
+        );
+        for (const pkg of Object.values(bundle.packages))
+          for (const output of Object.values(pkg.modules))
+            expect(bundle.outputs[output]).toMatch(/^[0-9a-f]{64}$/);
+
+        const host = await AppHost.open(tmp('engine-sale-packed-'), {
+          store: new MemoryVersionStore(),
+          tenantId: TENANT,
+          packages: PACKAGES,
+          packagesFrom: PACKAGES_FROM,
+          workerUrl: pathToFileURL(join(outdir, 'app-worker.js')),
+        });
+        const owner = () => hostOwner(host, OWNER_ID);
+        const op = (
+          recipe: string,
+          name: string,
+          input: Record<string, unknown>,
+        ) =>
+          host.packageOperation(owner(), recipe, name, {
+            operationId: randomUUID(),
+            ...input,
+          });
+        try {
+          expect(host.workerMode.mode).toBe('bundle');
+          for (const recipe of RECIPES_ON)
+            await host.execute(
+              owner(),
+              { type: 'enableRecipe', recipe },
+              { author: 'owner', approved: true },
+            );
+          expect(host.def.recipes).toEqual(RECIPES_ON);
+          const { skuId } = (await op(PRODUCTS, 'setupStockProduct', {
+            name: 'Carrots',
+          })) as { skuId: string };
+          const { id: locationId } = (await op(STOCK, 'setupLocation', {
+            name: 'Market stall',
+          })) as { id: string };
+          await op(STOCK, 'postReceipt', { skuId, locationId, qty: 10 });
+          const person = await host.create(owner(), 'Profile', { name: 'Ada' });
+          const customer = await host.create(owner(), 'Customer', {
+            profileId: person.id,
+          });
+          await host.approvePackageBinding(owner(), SALE, 'stock', {
+            locationId,
+            skuUnits: { [skuId]: 'bunch' },
+          });
+          const { receipt } = (await op(SALE, 'createDraftOrder', {
+            effectiveAt: AT,
+            currency: 'CAD',
+            customerId: customer.id,
+            lines: [{ skuId, quantity: 2, unitPrice: 350 }],
+          })) as { receipt: { contractId: string } };
+          await op(SALE, 'postMarketSale', {
+            effectiveAt: AT,
+            contractId: receipt.contractId,
+          });
+          // Commerce called Inventory inside one worker with one registry.
+          expect(
+            Number(
+              (await host.list(owner(), 'StockLevel')).find(
+                (l) => l.skuId === skuId && l.state === 'available',
+              )?.qty,
+            ),
+          ).toBe(8);
+          expect(
+            (await host.list(owner(), 'Order')).map((o) => o.status),
+          ).toEqual(['accepted']);
+          // The kept list is kept in the packed worker too.
+          await expect(
+            host.update(owner(), 'Order', receipt.contractId, {
+              status: 'cancelled',
+            }),
+          ).rejects.toThrow(/kept by its package/);
+        } finally {
+          await host.close();
+        }
+      },
+      300_000,
+    );
+
+    it.skipIf(!bundledWorkerUrl())(
+      'still refuses a package the bundle does not hold',
+      async () => {
+        const host = await AppHost.open(tmp('engine-sale-unpacked-'), {
+          store: new MemoryVersionStore(),
+          tenantId: TENANT,
+          packages: PACKAGES,
+          packagesFrom: PACKAGES_FROM,
+          workerUrl: bundledWorkerUrl() as URL,
+        });
+        try {
+          await expect(
+            host.execute(
+              hostOwner(host, OWNER_ID),
+              { type: 'enableRecipe', recipe: PRODUCTS },
+              { author: 'owner', approved: true },
+            ),
+          ).rejects.toThrow(/cannot run in this packed build/);
+        } finally {
+          await host.close();
+        }
+      },
+      120_000,
+    );
+  },
+);

@@ -33,6 +33,7 @@ import {
   readTree,
   sha256,
   stagingLeftovers,
+  WORKER_BUNDLE_RECIPE,
 } from './testing/run-fixtures.js';
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -224,6 +225,112 @@ describe('the worker_bundle stage', () => {
       code: 'config_invalid_field',
       field: 'workerBundle',
     });
+  });
+
+  // An app shell whose recipe can pack packages: it names each offered
+  // package's modules (here one, landing in the chunk) and records them.
+  const PACKING_RECIPE = `${WORKER_BUNDLE_RECIPE.replace(
+    "const manifest = { schema: 1, appShellVersion, esbuildVersion, entry: 'app-worker.js', inputDigest: 'x', outputs, inputs };",
+    "const manifest = { schema: 1, appShellVersion, esbuildVersion, entry: 'app-worker.js', inputDigest: 'x', outputs, inputs, ...(packages ? { packages: Object.fromEntries(packages.map((p) => [p.name, { version: p.version, modules: { 'index.js': RECORD }}])) } : {}) };",
+  ).replace(
+    'esbuildVersion, cwd = process.cwd() })',
+    'esbuildVersion, cwd = process.cwd(), packages })',
+  )}
+export function workerBundlePackages(names, from) {
+  return names.map((name) => ({ name, version: '1.0.0', root: String(from), modules: { 'index.js': 'package-1' } }));
+}
+`;
+  const packing = (record = 'chunk-AAAA.js', config = {}) =>
+    fixture({
+      packages: packagesWithAppShell(
+        appShellPackage({
+          recipe: PACKING_RECIPE.replace('RECORD', JSON.stringify(record)),
+        }),
+      ),
+      config: { shellPackages: ['a'], ...config },
+    });
+
+  it('packs the packages the product offers and starts the sidecar with them', async () => {
+    const item = packing();
+    const requests: WorkerBundleRequest[] = [];
+    await runBundle(
+      await item.plan(),
+      seamsWith(item, fakeEsbuild(), requests),
+    );
+    expect(requests[0]?.packages).toEqual(['a']);
+    const manifest = JSON.parse(
+      readFileSync(
+        join(item.outDir, SHELL, 'worker-bundle/manifest.json'),
+        'utf8',
+      ),
+    );
+    expect(manifest.packages).toEqual({
+      a: { version: '1.0.0', modules: { 'index.js': 'chunk-AAAA.js' } },
+    });
+    const sidecar = parseSidecarManifest(
+      readFileSync(
+        join(item.outDir, 'resources/sidecar-manifest.json'),
+        'utf8',
+      ),
+    );
+    expect(sidecar.env?.SMRT_APP_SHELL_PACKAGES).toBe('a');
+  });
+
+  it('offers the packages to the sidecar without a worker bundle too, and none by default', async () => {
+    const offered = packing(undefined, { workerBundle: false });
+    await runBundle(await offered.plan(), seamsWith(offered, fakeEsbuild()));
+    const env = (item: Fixture) =>
+      parseSidecarManifest(
+        readFileSync(
+          join(item.outDir, 'resources/sidecar-manifest.json'),
+          'utf8',
+        ),
+      ).env;
+    expect(env(offered)?.SMRT_APP_SHELL_PACKAGES).toBe('a');
+    const plain = fixture();
+    const requests: WorkerBundleRequest[] = [];
+    await runBundle(
+      await plain.plan(),
+      seamsWith(plain, fakeEsbuild(), requests),
+    );
+    expect(requests[0]?.packages).toEqual([]);
+    expect(env(plain)).not.toHaveProperty('SMRT_APP_SHELL_PACKAGES');
+  });
+
+  it('fails when an offered package is not installed, or the app shell cannot pack packages', async () => {
+    const absent = packing(undefined, { shellPackages: ['a', 'not-there'] });
+    const missing = await failure(
+      runBundle(await absent.plan(), seamsWith(absent, fakeEsbuild())),
+    );
+    expect(missing.code).toBe('worker_bundle_package_missing');
+    expect(missing.stage).toBe('worker_bundle');
+    expect(missing.subjects).toEqual(['not-there']);
+
+    // An older app shell: its recipe has no way to name a package's modules.
+    const old = fixture({ config: { shellPackages: ['a'] } });
+    const unsupported = await failure(
+      runBundle(await old.plan(), seamsWith(old, fakeEsbuild())),
+    );
+    expect(unsupported.code).toBe('worker_bundle_package_missing');
+    expect(unsupported.subjects).toEqual(['a']);
+  });
+
+  it('refuses a bundle whose manifest does not hold the offered packages in its own files', async () => {
+    const item = packing('not-an-output.js');
+    const error = await failure(
+      runBundle(await item.plan(), seamsWith(item, fakeEsbuild())),
+    );
+    expect(error.code).toBe('worker_bundle_invalid_output');
+  });
+
+  it('accepts shellPackages only as a list of package names', async () => {
+    for (const shellPackages of ['a', ['../a'], ['a', 'a'], ['A']]) {
+      const item = fixture({ config: { shellPackages } });
+      await expect(item.plan()).rejects.toMatchObject({
+        code: 'config_invalid_field',
+        field: 'shellPackages',
+      });
+    }
   });
 
   it('fails when a feature removes a package the worker bundle imports at load time', async () => {

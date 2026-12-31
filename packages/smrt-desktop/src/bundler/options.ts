@@ -154,6 +154,8 @@ export interface BundlePlan {
     readonly accentDark?: string;
     readonly theme?: ProductTheme;
     readonly manual?: string;
+    /** SMRT packages the product offers (`shellPackages`); never empty. */
+    readonly packages?: readonly string[];
     readonly relay?: ProductRelay;
     readonly vault?: ProductVault;
     readonly serviceAccount?: ProductServiceAccount;
@@ -483,6 +485,7 @@ export async function createBundlePlan(
     ...(config?.accent === undefined &&
     config?.theme === undefined &&
     config?.manual === undefined &&
+    !config?.shellPackages?.length &&
     config?.relay === undefined &&
     config?.vault === undefined &&
     config?.serviceAccount === undefined
@@ -495,6 +498,9 @@ export async function createBundlePlan(
               : { accentDark: config.accentDark }),
             ...(config.theme === undefined ? {} : { theme: config.theme }),
             ...(config.manual === undefined ? {} : { manual: config.manual }),
+            ...(config.shellPackages?.length
+              ? { packages: config.shellPackages }
+              : {}),
             ...(config.relay === undefined ? {} : { relay: config.relay }),
             ...(config.vault === undefined ? {} : { vault: config.vault }),
             ...(config.serviceAccount === undefined

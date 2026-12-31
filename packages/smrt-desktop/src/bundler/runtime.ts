@@ -418,7 +418,13 @@ interface WorkerBundleRecipe {
   workerBundleOptions(args: {
     entry: string;
     outdir: string;
+    packages?: readonly unknown[];
   }): Record<string, unknown>;
+  /** Absent in an app shell that cannot pack packages into its bundle. */
+  workerBundlePackages?(
+    packages: readonly string[],
+    from: URL | string,
+  ): readonly unknown[];
   writeWorkerBundleManifest(args: {
     metafile: {
       inputs: Record<string, unknown>;
@@ -429,6 +435,7 @@ interface WorkerBundleRecipe {
     appShellVersion: string;
     esbuildVersion: string;
     cwd?: string;
+    packages?: readonly unknown[];
   }): unknown;
 }
 
@@ -455,9 +462,32 @@ export async function buildWorkerBundle(
   ) {
     throw new Error('worker bundle recipe has an unexpected shape');
   }
+  // The product's packages, read by the app shell's own recipe from the
+  // staged tree (their manifests name the modules a worker imports). An app
+  // shell without that function would build a bundle that refuses them.
+  let packages: readonly unknown[] | undefined;
+  const offered = request.packages ?? [];
+  if (offered.length > 0) {
+    if (typeof recipe.workerBundlePackages !== 'function') {
+      throw new BundleError('worker_bundle_package_missing', {
+        subjects: [...offered],
+      });
+    }
+    try {
+      packages = recipe.workerBundlePackages(
+        offered,
+        pathToFileURL(resolvePath(request.packageDir, 'package.json')),
+      );
+    } catch {
+      throw new BundleError('worker_bundle_package_missing', {
+        subjects: [...offered],
+      });
+    }
+  }
   const options = recipe.workerBundleOptions({
     entry: request.entry,
     outdir: request.outdir,
+    ...(packages === undefined ? {} : { packages }),
   });
   const external = [
     ...(Array.isArray(options.external) ? (options.external as string[]) : []),
@@ -525,6 +555,7 @@ export async function buildWorkerBundle(
     appShellVersion: request.appShellVersion,
     esbuildVersion: esbuild.version,
     cwd: request.packageDir,
+    ...(packages === undefined ? {} : { packages }),
   });
   return {
     esbuildVersion: esbuild.version,

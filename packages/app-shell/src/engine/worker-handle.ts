@@ -312,6 +312,8 @@ export class AppWorker {
       database?: DatabaseConfig;
       /** Longest a schema dump waits for table locks (ms); the host's lock timeout. */
       lockTimeoutMs?: number;
+      /** For a packed worker: the bundled file of a package module. */
+      packedModule?: (url: string) => string;
       /**
        * Where this worker's methods run. Absent: nowhere (rehearsal, report
        * and validation workers never run method code). An in-process executor
@@ -335,6 +337,7 @@ export class AppWorker {
       lockTimeoutMs,
       reservation,
       methodExecutor,
+      packedModule,
       ...data
     } = init;
     // A remote executor is reached through a port the host serves.
@@ -396,7 +399,7 @@ export class AppWorker {
           ...data,
           // The package recipes this definition has on, read on this thread
           // from their manifests: the worker imports those packages alone.
-          recipes: recipeCatalogFor(init.def.recipes),
+          recipes: recipeCatalogFor(init.def.recipes, packedModule),
           tenantId: this.tenantId,
           // Boot runs as the engine itself, handed in at thread start.
           bootPrincipal,
