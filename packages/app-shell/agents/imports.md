@@ -539,7 +539,8 @@ them to that.
   when its format shows what is kept: the general format up to ten digits, a
   whole number under `0`, a whole number with leading zeros, or text format.
   An error in a cell a step reads, or in the column of its `unless`, refuses
-  the row. `unless` matches text as it is written.
+  the row. `unless` matches text in its own letters (the spaces around it
+  aside, as all text is read). A cell with no format is held to the general one.
 - **Nothing twice.** Each run's replay key comes from what the request is
   about and where it goes, never from the file, its place in it, or how the
   mapping came by a value: the operation, the inputs filled by the columns
@@ -550,6 +551,8 @@ them to that.
   the same place read from a column are one request, two places are two, and
   a changed count is the same request, which the package refuses rather than
   adds. A fixed value of an optional input (a note) is not part of the key.
+  A key is steady for one mapping: a count moved out of a column into the
+  mapping as a fixed value becomes part of it.
   Text in a key is read as a person reads it (case and spacing aside), so a
   later workbook that spells a known code another way asks for the same
   request and the package refuses the other spelling: never a second

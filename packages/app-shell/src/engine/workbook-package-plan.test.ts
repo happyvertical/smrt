@@ -1727,3 +1727,196 @@ describe('values and the edges of a table', () => {
     ).toThrow(/ends below the headings of another table/);
   });
 });
+
+describe('the delta check of the review fixes', () => {
+  it('does not take a formula that only holds a sum for a total', () => {
+    const things: WorkbookPackageTable = {
+      key: 'things',
+      sheet: 'Things',
+      headerRow: 1,
+      columns: { item: 'Item', qty: 'Quantity' },
+      names: ['item'],
+      count: 'qty',
+      steps: [
+        {
+          key: 'thing',
+          recipe: 'shop',
+          operation: 'addThing',
+          input: { name: { column: 'item' } },
+        },
+      ],
+    };
+    const guarded: Cell = {
+      ...sum(3, 'IF(FALSE,SUM(B2:B3),3)'),
+      formula: {
+        ...sum(3, 'x').formula,
+        functions: ['IF', 'SUM'],
+      } as Cell['formula'],
+    };
+    expect(() =>
+      plan(
+        workbook([
+          'Things',
+          [
+            ['Item', 'Quantity'],
+            ['Mug', 1],
+            ['Bowl', 2],
+            ['Total', guarded],
+          ],
+        ]),
+        one(things),
+      ),
+    ).toThrow(expect.objectContaining({ code: 'rows', rows: [4] }));
+  });
+
+  it('reads a name that fills no input like any other name', () => {
+    const receipts: WorkbookPackageTable = {
+      key: 'receipts',
+      sheet: 'In',
+      headerRow: 1,
+      columns: { ref: 'Ref', item: 'Item' },
+      names: ['item'],
+      unique: ['ref'],
+      steps: [
+        {
+          key: 'thing',
+          recipe: 'shop',
+          operation: 'addThing',
+          input: { name: { column: 'item' } },
+        },
+      ],
+    };
+    const id = (ref: string) =>
+      plan(
+        workbook([
+          'In',
+          [
+            ['Ref', 'Item'],
+            [ref, 'Mug'],
+          ],
+        ]),
+        one(receipts),
+      ).runs[0].id;
+    expect(id('r1')).toBe(id('R1 '));
+    expect(id('r2')).not.toBe(id('r1'));
+    // One thing named by a column that fills no input: two spellings of
+    // the name are refused, never merged.
+    const { unique: _unique, ...loose } = receipts;
+    const byRef: WorkbookPackageTable = {
+      ...loose,
+      steps: [{ ...receipts.steps[0], each: ['ref'] }],
+    };
+    expect(() =>
+      plan(
+        workbook([
+          'In',
+          [
+            ['Ref', 'Item'],
+            ['R1', 'Mug'],
+            ['r1', 'Mug'],
+          ],
+        ]),
+        one(byRef),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        rows: [2, 3],
+        message: expect.stringContaining(
+          '“Ref” is spelled another way in row 2',
+        ),
+      }),
+    );
+  });
+
+  it('lets a table lower down between the columns of another end nothing', () => {
+    const wide: WorkbookPackageTable = {
+      key: 'wide',
+      sheet: 'Both',
+      headerRow: 1,
+      columns: { item: 'Item', code: 'Code' },
+      names: ['item'],
+      steps: [
+        {
+          key: 'thing',
+          recipe: 'shop',
+          operation: 'addThing',
+          input: { name: { column: 'item' }, code: { column: 'code' } },
+        },
+      ],
+    };
+    const between: WorkbookPackageTable = {
+      key: 'between',
+      sheet: 'Both',
+      headerRow: 3,
+      columns: { place: 'Place' },
+      names: ['place'],
+      steps: [
+        {
+          key: 'place',
+          recipe: 'shop',
+          operation: 'addPlace',
+          each: ['place'],
+          input: { name: { column: 'place' } },
+        },
+      ],
+    };
+    const result = plan(
+      workbook([
+        'Both',
+        [
+          ['Item', null, 'Code'],
+          ['Mug', null, 'M1'],
+          ['Bowl', 'Place', 'B1'],
+          ['Jug', 'North', 'J1'],
+        ],
+      ]),
+      { version: 1, tables: [wide, between] },
+    );
+    expect(result.review.tables.map((t) => [t.key, t.rows])).toEqual([
+      ['wide', 3],
+      ['between', 1],
+    ]);
+  });
+
+  it('holds a number with no format of its own to the general one', () => {
+    const codes: WorkbookPackageTable = {
+      key: 'codes',
+      sheet: 'Codes',
+      headerRow: 1,
+      columns: { item: 'Item', code: 'Code' },
+      names: ['item'],
+      steps: [
+        {
+          key: 'thing',
+          recipe: 'shop',
+          operation: 'addThing',
+          input: { name: { column: 'item' }, code: { column: 'code' } },
+        },
+      ],
+    };
+    expect(() =>
+      plan(
+        workbook([
+          'Codes',
+          [
+            ['Item', 'Code'],
+            ['Mug', 123456789012],
+          ],
+        ]),
+        one(codes),
+      ),
+    ).toThrow(expect.objectContaining({ code: 'rows', rows: [2] }));
+    expect(
+      plan(
+        workbook([
+          'Codes',
+          [
+            ['Item', 'Code'],
+            ['Mug', 4012],
+          ],
+        ]),
+        one(codes),
+      ).runs[0].input.code,
+    ).toBe('4012');
+  });
+});

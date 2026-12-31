@@ -99,16 +99,37 @@ const label = (cell: Cell | undefined) =>
 const totalLabel = /^(?:(?:grand|sub)[- ]?)?totals?:?$/;
 const aggregates = ['SUM', 'SUBTOTAL', 'AGGREGATE'];
 
-/** A formula that adds up earlier rows of the same worksheet. */
+const above =
+  (sheet: string, row: number) =>
+  (reference: {
+    name?: unknown;
+    sheet?: string;
+    range: { end: { row: number } };
+  }) =>
+    !reference.name &&
+    (!reference.sheet || reference.sheet === sheet) &&
+    reference.range.end.row < row;
+
+/** A formula that reads earlier rows of the same worksheet through a sum. */
 function sumsRowsAbove(cell: Cell | undefined, sheet: string, row: number) {
   return !!(
     cell?.formula?.functions.some((name) => aggregates.includes(name)) &&
-    cell.formula.references.some(
-      (reference) =>
-        !reference.name &&
-        (!reference.sheet || reference.sheet === sheet) &&
-        reference.range.end.row < row,
-    )
+    cell.formula.references.some(above(sheet, row))
+  );
+}
+
+/**
+ * A formula that is nothing but a sum of earlier rows of the same worksheet:
+ * every function in it adds up, and everything it reads is above. One that
+ * only holds a sum somewhere (inside an IF) proves nothing.
+ */
+function onlySumsRowsAbove(cell: Cell | undefined, sheet: string, row: number) {
+  const formula = cell?.formula;
+  return !!(
+    formula?.functions.length &&
+    formula.functions.every((name) => aggregates.includes(name)) &&
+    formula.references.length &&
+    formula.references.every(above(sheet, row))
   );
 }
 const figure = (cell: Cell | undefined) =>
@@ -235,7 +256,7 @@ export function* tableRows(
         // A total: a formula adds up rows above, its figures agree with
         // them, and the row is not named in full like a thing.
         if (
-          formula &&
+          onlySumsRowsAbove(cells.get(count), sheet.name, row) &&
           (labelled || named.length < names.length) &&
           (agrees(sinceTotal) || agrees(overall))
         ) {

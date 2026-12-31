@@ -564,9 +564,8 @@ interface FoundTable {
   table: WorkbookPackageTable;
   sheet: Sheet;
   column: Map<string, number>;
-  /** The first and last column it reads. */
-  from: number;
-  to: number;
+  /** The columns it reads. */
+  columns: Set<number>;
   /** The last row of the worksheet with anything in it. */
   last: number;
 }
@@ -612,15 +611,7 @@ function findTable(book: Workbook, table: WorkbookPackageTable): FoundTable {
     refuse(
       `Worksheet “${sheet.name}”: the last row must be between ${table.headerRow + 1} and ${last}.`,
     );
-  const cols = [...column.values()];
-  return {
-    table,
-    sheet,
-    column,
-    from: Math.min(...cols),
-    to: Math.max(...cols),
-    last,
-  };
+  return { table, sheet, column, columns: new Set(column.values()), last };
 }
 
 /** What a left-out row says, cut short, reading no more of it than is shown. */
@@ -717,11 +708,13 @@ export function planWorkbookPackageImport(
   const byId = new Map<string, WorkbookPackageRun>();
   /** How many rows already asked for exactly this, in any table. */
   const repeats = new Map<string, number>();
+  /** How the names that fill no input were written, by the run they name. */
+  const spellings = new Map<string, string>();
   const review: WorkbookPackageReview = { repeat: 'same_person', tables: [] };
 
   // A table ends above the headings of the next one under it: one that
-  // reads any of the same columns. A table beside it, lower down, ends
-  // nothing.
+  // reads any of the same columns. A table beside it or between its
+  // columns, lower down, ends nothing.
   const found = tables.map((table) => findTable(book, table));
   for (const here of found) {
     const { table } = here;
@@ -730,8 +723,7 @@ export function planWorkbookPackageImport(
         (other) =>
           other.sheet === here.sheet &&
           other.table.headerRow > table.headerRow &&
-          other.from <= here.to &&
-          other.to >= here.from,
+          [...other.columns].some((col) => here.columns.has(col)),
       )
       .map((other) => other.table.headerRow);
     const nextTable = under.length ? Math.min(...under) : undefined;
@@ -784,10 +776,10 @@ export function planWorkbookPackageImport(
         // A number shown through a format reads differently from what is
         // kept (1,200 or 12% or a date): only a plain or zero-padded one is
         // taken as text.
-        const format = cell.numberFormat?.trim() ?? '';
+        // A cell with no format of its own is shown in the general one.
+        const format = cell.numberFormat?.trim() || 'General';
         if (
           typeof cell.value === 'number' &&
-          format &&
           // The general format shows a number as it is kept while it has few
           // enough digits; past that it rounds it or writes it as a power.
           !(
@@ -955,8 +947,20 @@ export function planWorkbookPackageImport(
               ...destination,
               ...(step.each.length ? [] : required),
             ]),
-            others,
+            others.map(comparable),
           ]);
+          // A name that fills no input is read like any other: two
+          // spellings of it are one request, and are never merged.
+          const spelled = JSON.stringify(others);
+          const first = byId.get(id);
+          if (first && (spellings.get(id) ?? spelled) !== spelled)
+            refuse(
+              `${step.each.map((c) => `“${heading(c)}”`).join(' and ')} is spelled another way in ${where(first)}. Make them agree.`,
+              first.sheet === sheet.name
+                ? [first.rows[0], entry.row]
+                : [entry.row],
+            );
+          spellings.set(id, spelled);
           // One thing for the whole table is one thing: a row that names
           // another is refused, never given a thing of its own.
           const whole = step.each.length ? undefined : wholeTable.get(step.key);
@@ -1006,7 +1010,7 @@ export function planWorkbookPackageImport(
                 step.recipe,
                 step.operation,
                 identity([...unique.inputs, ...destination]),
-                unique.others,
+                unique.others.map(comparable),
               ]
             : [
                 KEY_VERSION,
