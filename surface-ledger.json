@@ -3202,6 +3202,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-ingestion#./local-intake",
+    "issue": 6711,
+    "nearest": [
+      "@happyvertical/smrt-ingestion#./server",
+      "@happyvertical/smrt-ingestion#./svelte"
+    ],
+    "summary": "Server half of local document intake for a one-owner host: storage, on-device text extraction, owner routes and read-only document tools.",
+    "reason": "The owner's local document intake (keep a PDF in the profile, read its text on this machine, the owner's JSON routes, the assistant's read-only document tools) lived inside the cookbook host template, so the App Shell could not use it. Moved here so both hosts run one copy. ./server holds the ingestion service and providers and is the layer this is built on; adding a host's storage folder, owner sessions and HTTP shapes to it would put host concerns in the service entry. ./svelte is browser code."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-ingestion#./execution",
     "grandfathered": true,
     "summary": "Subpath ./execution of smrt-ingestion exporting IntakeAccessDeniedError, intakeBindingDigest, IntakeExecutionService, continueIntakeReview."

@@ -303,6 +303,17 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     text: readFileSync(file, 'utf8'),
   }));
   const read = (file: string) => sources.find((s) => s.file === file)!.text;
+  // The intake itself is shared with the App Shell and lives in
+  // smrt-ingestion; this host's files of the same names only re-export it.
+  const shared = (file: string) =>
+    readFileSync(join(root, '../ingestion/src/local-intake', file), 'utf8');
+  /** This host's re-exports of the shared intake, and nothing else. */
+  const Shims = [
+    'host/document-tools.ts',
+    'host/intake-api.ts',
+    'host/intake.ts',
+    'host/page-text-recognition.ts',
+  ];
 
   it('only host/intake.ts imports or constructs the ingestion service and its asset runtime', () => {
     const imports =
@@ -318,12 +329,31 @@ describe('invariants: nothing but the owner session reaches a document', () => {
         'cookbook-template/src/lib/intake-client.ts',
         'cookbook-template/src/routes/intake/+page.svelte',
         'cookbook-template/src/routes/intake/[id]/+page.svelte',
-        'host/intake.ts',
+        ...Shims,
         'host/server.ts',
-      ].filter((file) => named.includes(file)),
+      ]
+        .sort()
+        .filter((file) => named.includes(file)),
     );
+    // The shims name only the shared intake's one entry; none constructs
+    // the service or the asset runtime itself.
+    for (const file of Shims) {
+      expect(read(file), file).not.toMatch(
+        /new\s+IngestionService|createAssetRuntime\(/,
+      );
+      expect(
+        new Set(
+          [
+            ...read(file).matchAll(
+              /(?:from\s+|import\()\s*['"](@happyvertical\/smrt-(?:ingestion|assets)[^'"]*)['"]/g,
+            ),
+          ].map((m) => m[1]),
+        ),
+        file,
+      ).toEqual(new Set(['@happyvertical/smrt-ingestion/local-intake']));
+    }
     for (const s of sources) {
-      if (['host/intake.ts', 'host/server.ts'].includes(s.file)) continue;
+      if ([...Shims, 'host/server.ts'].includes(s.file)) continue;
       if (!imports.test(s.text)) continue;
       const specifiers = [
         ...s.text.matchAll(
@@ -408,21 +438,21 @@ describe('invariants: nothing but the owner session reaches a document', () => {
   });
 
   it('no AI, vision, OCR, speech or proposal provider is configured for ingestion', () => {
-    const intake = read('host/intake.ts');
+    const intake = shared('intake.ts');
     expect(intake).not.toMatch(
       /\b(?:vision|speech|proposals|proposalRead|feedback)\s*:/,
     );
     expect(intake).not.toMatch(/\bocr\s*:/);
     expect(intake).toMatch(/provider:\s*'unpdf'/);
     // The only handler is the review-only one, which can act on nothing.
-    expect(intake).toMatch(/handlers:\s*\[reviewOnlyHandler\]/);
+    expect(intake).toMatch(/handlers:\s*\[reviewOnlyHandler\(names\)\]/);
     expect(intake).not.toMatch(
       /\bhandlers:\s*\[[^\]]*(?:Operation|operation:)/,
     );
   });
 
   it('the JSON transport asks for the owner session before every service call, and offers no more than the review needs', () => {
-    const api = read('host/intake-api.ts');
+    const api = shared('intake-api.ts');
     const sessions = api.match(/options\.session\(event, (?:true|false)\)/g);
     const calls = [...api.matchAll(/options\.owner\.(\w+)\(/g)].map(
       (m) => m[1],
