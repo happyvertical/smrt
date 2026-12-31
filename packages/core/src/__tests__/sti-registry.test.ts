@@ -7,7 +7,7 @@
  * - getDescendants(): Find all child classes
  */
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SmrtObject } from '../object';
 import { ObjectRegistry, smrt } from '../registry';
 
@@ -215,6 +215,71 @@ describe('STI Registry Methods', () => {
   });
 
   describe('getDescendants()', () => {
+    it('shares descendant names across lookup forms without sharing mutable results', () => {
+      const qualified = '@happyvertical/smrt-core:DescendantCacheBase';
+      const previous = '@fixture/retired:DescendantCacheBase';
+
+      @smrt({ previousQualifiedNames: [previous] })
+      class DescendantCacheBase extends SmrtObject {}
+
+      @smrt()
+      class DescendantCacheFirst extends DescendantCacheBase {}
+
+      @smrt()
+      class DescendantCacheSecond extends DescendantCacheBase {}
+
+      const names = [
+        '@happyvertical/smrt-core:DescendantCacheFirst',
+        '@happyvertical/smrt-core:DescendantCacheSecond',
+      ];
+      const getChain = vi.spyOn(ObjectRegistry, 'getInheritanceChain');
+      try {
+        const first = ObjectRegistry.getDescendants(qualified);
+        expect(first).toEqual(names);
+        expect(getChain).toHaveBeenCalled();
+        getChain.mockClear();
+
+        first.pop();
+        const aliased = ObjectRegistry.getDescendants(previous);
+        expect(aliased).toEqual(names);
+        aliased.reverse();
+        expect(ObjectRegistry.getDescendants('DescendantCacheBase')).toEqual(
+          names,
+        );
+        expect(getChain).not.toHaveBeenCalled();
+      } finally {
+        getChain.mockRestore();
+      }
+    });
+
+    it('refreshes a cached tree after registration, rollback, and registry clear', () => {
+      const base = '@happyvertical/smrt-core:DescendantLifecycleBase';
+      const child = '@happyvertical/smrt-core:DescendantLifecycleChild';
+      const registerBase = () => {
+        @smrt()
+        class DescendantLifecycleBase extends SmrtObject {}
+        return DescendantLifecycleBase;
+      };
+      const Base = registerBase();
+      const registerChild = () => {
+        @smrt()
+        class DescendantLifecycleChild extends Base {}
+      };
+      const restore = ObjectRegistry.checkpointRegistrations([child]);
+      expect(ObjectRegistry.getDescendants(base)).toEqual([]);
+
+      registerChild();
+      expect(ObjectRegistry.getDescendants(base)).toEqual([child]);
+      restore();
+      expect(ObjectRegistry.getDescendants(base)).toEqual([]);
+
+      registerChild();
+      expect(ObjectRegistry.getDescendants(base)).toEqual([child]);
+      ObjectRegistry.clear();
+      registerBase();
+      expect(ObjectRegistry.getDescendants(base)).toEqual([]);
+    });
+
     it('should return empty array for unregistered classes', () => {
       expect(ObjectRegistry.getDescendants('NonExistent')).toEqual([]);
     });

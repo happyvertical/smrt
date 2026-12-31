@@ -1264,6 +1264,11 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     return ` ORDER BY ${terms.join(', ')}`;
   }
 
+  /** The effective row limit of a list read with no explicit limit, if configured. */
+  get effectiveDefaultListLimit(): number | undefined {
+    return this.applyListBounds(undefined);
+  }
+
   /**
    * Apply this collection's configured list bounds (#2367).
    *

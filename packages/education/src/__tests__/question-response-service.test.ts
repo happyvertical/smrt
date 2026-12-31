@@ -10,7 +10,15 @@ import {
   isPostgresAvailable,
 } from '@happyvertical/smrt-vitest';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { ActivityAnswer, ActivityDefinition } from '../activity.js';
 import {
   COURSE_AUTHORING_ACTIONS,
@@ -476,6 +484,36 @@ describe('QuestionResponseService', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(QuestionResponseScopeError);
+  });
+
+  it('batches revisions in the assigned tenant and rejects an incomplete worksheet', async () => {
+    const s = await setup();
+    const query = vi.spyOn(s.db, 'query');
+    const read = () =>
+      s.f.as(s.f.own, () =>
+        s.responses.readReleasedLesson(s.learnerCall(s.lessons1.a)),
+      );
+    try {
+      const view = await read();
+      expect(
+        view.worksheet.items.map((item) => item.questionRevisionId),
+      ).toEqual([s.q1, s.q2]);
+      expect(JSON.stringify(view)).not.toContain(SECRET);
+      const batches = query.mock.calls.filter(([sql]) =>
+        String(sql).includes(
+          'FROM question_revisions WHERE tenant_id = ? AND id IN',
+        ),
+      );
+      expect(batches).toHaveLength(1);
+      expect(batches[0][1]).toEqual([s.f.own.tenantId, s.q1, s.q2]);
+    } finally {
+      query.mockRestore();
+    }
+    await s.db.query(
+      'UPDATE question_revisions SET tenant_id = ? WHERE tenant_id = ? AND id = ?',
+      [randomUUID(), s.f.own.tenantId, s.q2],
+    );
+    await expect(read()).rejects.toBeInstanceOf(QuestionResponseScopeError);
   });
 
   it('keyless reads: the learner never receives keys, rubrics or provenance', async () => {

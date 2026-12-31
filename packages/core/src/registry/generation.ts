@@ -1,12 +1,11 @@
 /**
  * Registry generation counter (#3047).
  *
- * Per-class registry work — manifest discovery in
+ * Per-class registry work is computed once and reused until the registry or
+ * manifest state changes. This covers manifest discovery in
  * `ObjectRegistry.ensureManifestLoaded()`, the simple-name index behind
- * `findClass()` — is computed once and reused until the registry or the
- * manifest state it was derived from changes. This module is the single
- * invalidation signal: every writer of that state bumps the generation, and
- * every memo records the generation it was computed at.
+ * `findClass()`, and the descendant lists in `getDescendants()`. Every writer
+ * bumps this generation, and every memo records when it was computed.
  *
  * Writers that bump:
  * - the class registry and external-manifest cache maps (see

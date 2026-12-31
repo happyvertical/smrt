@@ -478,6 +478,7 @@ export { parseOerCommonsRssFeed } from './sources/oer-commons-rss-parser.js';
 export type { PublicIllustrativeMathematicsFirstEditionConfig } from './sources/public-illustrative-mathematics-adapter.js';
 export { createPublicIllustrativeMathematicsFirstEditionAdapter } from './sources/public-illustrative-mathematics-adapter.js';
 export type {
+  LessonMaterialsView,
   LessonMaterialView,
   LessonStepKind,
   LessonStepsView,

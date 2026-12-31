@@ -21,7 +21,9 @@ are **clamped** to `MAX_LIST_LIMIT` (1000) rather than rejected, and an explicit
   on SQLite, PostgreSQL, PGlite, DuckDB and the JSON adapter, and needs no
   engine detection). `listWithLatestRelated()`, `listAiUsage()` and the dispatch
   list share that clause from `query-bounds.ts`. The generated surfaces enforce the ceiling on their own
-  untrusted input regardless.
+  untrusted input regardless. `collection.effectiveDefaultListLimit` exposes the
+  default after clamping to the configured maximum. Read implementations can use
+  it to preserve per-query limits before widening a query to cover multiple parents.
 - `orderBy` runs the same rail as `where` (#1540) and `select` (#1902): terms are
   checked against the field whitelist and refused for `@field({ sensitive: true })`
   and `@field({ readPermission })` columns — ordering is a comparison, and

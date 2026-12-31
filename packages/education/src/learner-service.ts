@@ -1024,8 +1024,8 @@ export class LearnerService {
     });
   }
 
-  protected async catalog(request: LearnerRequest, courseId: string) {
-    const service = new CatalogService(
+  private async catalogService() {
+    return new CatalogService(
       await CourseCollection.create({ db: this.db }),
       await CourseSectionCollection.create({ db: this.db }),
       await LessonCollection.create({ db: this.db }),
@@ -1034,15 +1034,43 @@ export class LearnerService {
       this.authorizeCatalog,
       { scope: this.learnerOptions.catalogScope },
     );
-    const projection = await service.projectCourse({
+  }
+
+  protected async catalog(
+    request: LearnerRequest,
+    courseId: string,
+    { includeAssets = true }: { includeAssets?: boolean } = {},
+  ) {
+    const projection = await (await this.catalogService()).projectCourse({
       tenantId: request.tenantId,
       actorUserId: request.actorUserId,
       courseId,
       includePrivate: true,
       includeAnswerKeys: false,
+      includeAssets,
     });
     if (!projection) throw new LearnerAuthorizationError();
     return projection;
+  }
+
+  private async enrollmentLessonSelection(
+    request: LearnerRequest,
+    enrollment: Enrollment,
+  ) {
+    const selection = (await this.db.tableExists('enrollment_release_pins'))
+      ? await resolveEnrollmentLessons(
+          this.db,
+          request.tenantId,
+          String(enrollment.id),
+        )
+      : null;
+    // Pins always belong to the enrollment's own learner.
+    if (
+      selection &&
+      [...selection.pinLearnerIds].some((id) => id !== enrollment.learnerId)
+    )
+      throw new LearnerAuthorizationError();
+    return selection;
   }
 
   /**
@@ -1056,15 +1084,11 @@ export class LearnerService {
     request: LearnerRequest,
     enrollment: Enrollment,
   ): Promise<EnrollmentLessonScope> {
-    const selection = (await this.db.tableExists('enrollment_release_pins'))
-      ? await resolveEnrollmentLessons(
-          this.db,
-          request.tenantId,
-          String(enrollment.id),
-        )
-      : null;
+    const selection = await this.enrollmentLessonSelection(request, enrollment);
     if (!selection) {
-      const catalog = await this.catalog(request, enrollment.courseId);
+      const catalog = await this.catalog(request, enrollment.courseId, {
+        includeAssets: false,
+      });
       return {
         course: catalog.course,
         entries: catalog.sections.flatMap((section) =>
@@ -1075,9 +1099,6 @@ export class LearnerService {
         ),
       };
     }
-    // Pins always belong to the enrollment's own learner.
-    if ([...selection.pinLearnerIds].some((id) => id !== enrollment.learnerId))
-      throw new LearnerAuthorizationError();
     const releases = new Set([
       selection.currentReleaseId,
       ...selection.lessons.map((lesson) => lesson.releaseId),
@@ -1086,7 +1107,10 @@ export class LearnerService {
     for (const releaseId of releases) {
       const courseId = selection.releaseCourseIds.get(releaseId);
       if (!courseId) throw new LearnerAuthorizationError();
-      catalogs.set(releaseId, await this.catalog(request, courseId));
+      catalogs.set(
+        releaseId,
+        await this.catalog(request, courseId, { includeAssets: false }),
+      );
     }
     const rows = new Map<string, EnrollmentLessonEntry>();
     const order = new Map<string, string[]>();
@@ -1121,9 +1145,60 @@ export class LearnerService {
     enrollment: Enrollment,
     lessonId: string,
   ): Promise<boolean> {
-    return (await this.lessonScope(request, enrollment)).entries.some(
-      ({ lesson }) => String(lesson.id) === lessonId,
+    return (
+      (await this.findScopedLesson(request, enrollment, lessonId)) !== null
     );
+  }
+
+  /** Resolve one authorized lesson without loading every lesson and its assets. */
+  protected async findScopedLesson(
+    request: LearnerRequest,
+    enrollment: Enrollment,
+    lessonId: string,
+  ): Promise<Lesson | null> {
+    const selection = await this.enrollmentLessonSelection(request, enrollment);
+    const catalog = await this.catalogService();
+    const actor = {
+      tenantId: request.tenantId,
+      actorUserId: request.actorUserId,
+      includePrivate: true,
+    };
+    if (!selection) {
+      const found = await catalog.findLessonInCourse({
+        ...actor,
+        courseId: enrollment.courseId,
+        lessonId,
+      });
+      if (!found) throw new LearnerAuthorizationError();
+      return found.lesson;
+    }
+
+    const releases = new Set([
+      selection.currentReleaseId,
+      ...selection.lessons.map((lesson) => lesson.releaseId),
+    ]);
+    const candidateReleases = new Set(
+      selection.lessons
+        .filter((lesson) => lesson.lessonId === lessonId)
+        .map((lesson) => lesson.releaseId),
+    );
+    let lesson: Lesson | null = null;
+    for (const releaseId of releases) {
+      const courseId = selection.releaseCourseIds.get(releaseId);
+      if (!courseId) throw new LearnerAuthorizationError();
+      if (candidateReleases.has(releaseId) && !lesson) {
+        const found = await catalog.findLessonInCourse({
+          ...actor,
+          courseId,
+          lessonId,
+        });
+        if (!found) throw new LearnerAuthorizationError();
+        lesson = found.lesson;
+      } else if (!(await catalog.findVisibleCourse({ ...actor, courseId }))) {
+        throw new LearnerAuthorizationError();
+      }
+    }
+    return lesson;
   }
 
   protected async lock(
@@ -1176,7 +1251,9 @@ export class LearnerService {
         { cache: false },
       );
       if (!curriculum) throw new LearnerAuthorizationError();
-      await service.catalog(request, request.courseId);
+      await service.catalog(request, request.courseId, {
+        includeAssets: false,
+      });
       const enrollments = await EnrollmentCollection.create({ db: service.db });
       const existing = await enrollments.get(
         {
@@ -1218,6 +1295,13 @@ export class LearnerService {
     request: LearnerRequest & { enrollmentId: string },
     action: Parameters<LearnerAuthorizer>[0]['action'],
   ): Promise<Enrollment> {
+    return (await this.requireEnrollmentAccess(request, action)).enrollment;
+  }
+
+  protected async requireEnrollmentAccess(
+    request: LearnerRequest & { enrollmentId: string },
+    action: Parameters<LearnerAuthorizer>[0]['action'],
+  ): Promise<{ enrollment: Enrollment; learner: Learner }> {
     const learner = await this.requireActor(request, action);
     const enrollment = await (
       await EnrollmentCollection.create({ db: this.db })
@@ -1238,7 +1322,7 @@ export class LearnerService {
       }))
     )
       throw new LearnerAuthorizationError();
-    return enrollment;
+    return { enrollment, learner };
   }
 
   /** Existing non-workbook consumers need not migrate optional workbook tables. */

@@ -39,6 +39,7 @@ import {
   createSessionHandler,
   switchSessionTenant,
 } from '../sveltekit/index.js';
+import { SessionStatus } from '../types/index.js';
 
 const DAY = 24 * 60 * 60;
 const NEVER_MS = Date.parse(SESSION_NEVER_EXPIRES_AT);
@@ -295,6 +296,44 @@ describe('session lifetimes (#6027)', () => {
     expect(await left(id)).toBe(7 * DAY);
     const rotated = await week.switchTenant(id, tenantId);
     expect(await left(rotated.sessionId as string)).toBe(7 * DAY);
+  });
+
+  it('revalidates without moving idle expiry or writing an expired status', async () => {
+    const service = await SessionService.create({
+      ...options,
+      autoExtend: true,
+    });
+    const { sessionId, token } = await service.createSession(userId, tenantId, {
+      ttl: 60,
+      data: { idleSeconds: 60 },
+    });
+
+    pass(10);
+    const authenticated = await service.loadSessionContextByToken(token);
+    expect(authenticated?.expiresAt?.getTime()).toBe(Date.now() + 60_000);
+    const afterAuthentication = await sessions.get(sessionId);
+
+    pass(30);
+    expect(await service.revalidateSessionContextById(sessionId)).toMatchObject(
+      {
+        sessionId,
+        user: { id: userId },
+        tenantId,
+        idleSeconds: 60,
+        expiresAt: authenticated?.expiresAt,
+      },
+    );
+    expect(await service.revalidateSessionContextById(token)).toBeNull();
+    expect((await sessions.get(sessionId))?.lastAccessedAt).toEqual(
+      afterAuthentication?.lastAccessedAt,
+    );
+    expect(await left(sessionId)).toBe(30);
+
+    pass(31);
+    expect(await service.revalidateSessionContextById(sessionId)).toBeNull();
+    expect((await sessions.get(sessionId))?.status).toBe(SessionStatus.ACTIVE);
+    expect(await service.loadSessionContextByToken(token)).toBeNull();
+    expect((await sessions.get(sessionId))?.status).toBe(SessionStatus.EXPIRED);
   });
 
   it('lets a later absolute cap end a non-expiring session’s non-expiry', async () => {

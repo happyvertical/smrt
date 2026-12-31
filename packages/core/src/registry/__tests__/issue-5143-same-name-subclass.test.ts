@@ -250,6 +250,22 @@ afterEach(() => {
 });
 
 describe('same-named subclass of another package: manifest registration', () => {
+  it('keeps descendants reachable through the replacement and its old names', () => {
+    const steps = manifestSteps(subEntry(true));
+    steps.base();
+    fromManifest(
+      SHOT,
+      { ...shotEntry(), extends: 'Scene', extendsQualified: BASE },
+      VIDEO,
+    );
+    expect(ObjectRegistry.getDescendants(BASE)).toEqual([SHOT]);
+
+    steps.sub();
+    expect(ObjectRegistry.getDescendants(SUB)).toEqual([SHOT]);
+    expect(ObjectRegistry.getDescendants(BASE)).toEqual([SHOT]);
+    expect(ObjectRegistry.getDescendants(OLD)).toEqual([SHOT]);
+  });
+
   describe.each([
     'app',
     'library',

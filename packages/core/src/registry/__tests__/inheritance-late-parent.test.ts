@@ -121,7 +121,9 @@ describe('inheritance state after a parent registers late', () => {
     setManifest(EVENTS, parentDef());
     setManifest(APP, childDef());
     await ObjectRegistry.tryLoadFromExternalPackage(PARENT);
+    expect(ObjectRegistry.getDescendants(PARENT)).toEqual([]);
     await ObjectRegistry.tryLoadFromExternalPackage(CHILD);
+    expect(ObjectRegistry.getDescendants(PARENT)).toEqual([CHILD]);
     expect(await shape()).toEqual(FULL_SHAPE);
   });
 
@@ -132,11 +134,13 @@ describe('inheritance state after a parent registers late', () => {
     const before = await shape();
     expect(before.chain).toEqual([CHILD]);
     expect(before.fields).toEqual(['room']);
+    expect(ObjectRegistry.getDescendants(PARENT)).toEqual([]);
 
     setManifest(EVENTS, parentDef());
     await ObjectRegistry.tryLoadFromExternalPackage(PARENT);
     expect(ObjectRegistry.hasClass(PARENT)).toBe(true);
 
+    expect(ObjectRegistry.getDescendants(PARENT)).toEqual([CHILD]);
     expect(await shape()).toEqual(FULL_SHAPE);
   });
 

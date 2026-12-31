@@ -465,10 +465,14 @@ export class SessionCollection extends SmrtCollection<Session> {
    * Find a valid session by its row id (`locals.sessionId`, a parent reference,
    * a stored foreign key). Never pass a cookie or bearer here: it is refused.
    * Use {@link findIdByToken} first. Returns null if the session doesn't
-   * exist, has no bearer yet, is expired, or is revoked.
+   * exist, has no bearer yet, is expired, or is revoked. Set `markExpired`
+   * to `false` when validation must also leave expired rows untouched.
    */
-  async findValidSession(sessionId: string): Promise<Session | null> {
-    const session = await this.findLiveSession(sessionId);
+  async findValidSession(
+    sessionId: string,
+    { markExpired = true }: { markExpired?: boolean } = {},
+  ): Promise<Session | null> {
+    const session = await this.findLiveSession(sessionId, markExpired);
     if (!session || session.deviceEnrollmentBinding != null) return null;
     return session;
   }
@@ -505,7 +509,10 @@ export class SessionCollection extends SmrtCollection<Session> {
     return this.revokeSession(candidate);
   }
 
-  private async findLiveSession(sessionId: string): Promise<Session | null> {
+  private async findLiveSession(
+    sessionId: string,
+    markExpired = true,
+  ): Promise<Session | null> {
     // Refused before the database: a cookie or bearer is not a row id, and a
     // native UUID column would raise on it.
     if (!isSessionRowId(sessionId)) return null;
@@ -522,7 +529,11 @@ export class SessionCollection extends SmrtCollection<Session> {
       // rewrites the whole row and could clobber a concurrent revoke/extend on
       // a lock-less backend; the WHERE clause makes the EXPIRED transition a
       // no-op once another writer has already changed the status or expiry.
-      if (session.isExpired() && session.status === SessionStatus.ACTIVE) {
+      if (
+        markExpired &&
+        session.isExpired() &&
+        session.status === SessionStatus.ACTIVE
+      ) {
         const now = new Date().toISOString();
         await this.db.query(
           `UPDATE ${this.tableName}

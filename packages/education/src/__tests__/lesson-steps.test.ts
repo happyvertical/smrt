@@ -1,5 +1,14 @@
 import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { LearnerAuthorizationError } from '../index.js';
 import {
   bundleOf,
   enroll,
@@ -115,6 +124,64 @@ async function attached() {
 }
 
 describe('listLessonSteps', () => {
+  it('reads the flat list and steps together with one material scan and one metadata batch', async () => {
+    const { s, steps, materials, enrollmentId, lessonId } = await attached();
+    const request = { ...s.f.own, enrollmentId, lessonId };
+    const list = vi.spyOn(s.db, 'list');
+    const query = vi.spyOn(s.db, 'query');
+    const view = await s.f.as(s.f.own, () =>
+      s.submissions.getLessonMaterials(request),
+    );
+    expect(
+      list.mock.calls.filter(([table]) => table === 'lesson_assets'),
+    ).toHaveLength(1);
+    const assetBatches = query.mock.calls.filter(([sql]) =>
+      sql.includes('FROM assets WHERE id IN'),
+    );
+    expect(assetBatches).toHaveLength(1);
+    expect(assetBatches[0]?.[1]).toEqual([
+      ...new Set(view.materials.flatMap((material) => material.assetId ?? [])),
+    ]);
+    list.mockRestore();
+    query.mockRestore();
+
+    expect(view).toEqual({ materials: await materials(), ...(await steps()) });
+    expect(view.materials.map((m) => m.relationship)).not.toContain(
+      'assessment-guidance',
+    );
+    expect(view.materials.map((m) => m.videoId)).not.toContain(V2);
+
+    const guardianRequest = { ...s.f.parent, enrollmentId, lessonId };
+    expect(
+      await s.f.as(s.f.parent, () =>
+        s.submissions.getLessonMaterials(guardianRequest),
+      ),
+    ).toEqual({
+      materials: await s.f.as(s.f.parent, () =>
+        s.submissions.listLessonMaterials(guardianRequest),
+      ),
+      ...(await steps(s.f.parent)),
+    });
+
+    await expect(
+      s.f.as(s.f.own, () =>
+        s.submissions.getLessonMaterials({
+          ...request,
+          lessonId: String(s.f.wrongLesson.id),
+        }),
+      ),
+    ).rejects.toBeInstanceOf(LearnerAuthorizationError);
+
+    await s.db.update(
+      'memberships',
+      { tenant_id: request.tenantId, user_id: request.actorUserId },
+      { status: 'inactive' },
+    );
+    await expect(
+      s.f.as(s.f.own, () => s.submissions.getLessonMaterials(request)),
+    ).rejects.toBeInstanceOf(LearnerAuthorizationError);
+  });
+
   it('orders a learner’s steps by order then key, groups halves, and keeps setup apart', async () => {
     const { steps } = await attached();
     const view = await steps();

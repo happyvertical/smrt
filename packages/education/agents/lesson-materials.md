@@ -56,6 +56,10 @@ carried to the released join); shared or other families' rows are denied.
 
 ## Lesson steps (SMRT #4656)
 
+`getLessonMaterials({enrollmentId, lessonId})` returns `{ materials, setup, steps }`
+from one authorized lesson read. Use it when a view needs both the flat material
+list and the lesson's steps.
+
 `listLessonSteps({enrollmentId, lessonId})` walks a multi-step lesson in order,
 filtered like `listLessonMaterials` (same actor and enrollment checks, learner
 audience only for a learner, retired rows left out, same `LessonMaterialView`s):
