@@ -1,9 +1,8 @@
-import { templateText } from '#lib/i18n/messages.js';
-import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { assertOperationPermission } from '@happyvertical/smrt-users';
 import { fail } from '@sveltejs/kit';
-
+import { templateText } from '#lib/i18n/messages.js';
 import type { Note } from '#lib/objects/Note.js';
+import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { runtime } from '#lib/server/smrt.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -25,7 +24,9 @@ export const load: PageServerLoad = async ({ depends, locals, parent }) => {
   const canRead =
     authenticated && hasTenant && locals.permissions.includes(READ_PERMISSION);
   const canCreate =
-    authenticated && hasTenant && locals.permissions.includes(CREATE_PERMISSION);
+    authenticated &&
+    hasTenant &&
+    locals.permissions.includes(CREATE_PERMISSION);
 
   if (!canRead) {
     return {
@@ -37,7 +38,9 @@ export const load: PageServerLoad = async ({ depends, locals, parent }) => {
         ? templateText(i18n, 'app.notes.signIn')
         : !hasTenant
           ? templateText(i18n, 'app.notes.selectTenant')
-          : templateText(i18n, 'app.notes.roleDenied', { permission: READ_PERMISSION }),
+          : templateText(i18n, 'app.notes.roleDenied', {
+              permission: READ_PERMISSION,
+            }),
     };
   }
 
@@ -50,9 +53,7 @@ export const load: PageServerLoad = async ({ depends, locals, parent }) => {
 
     return {
       notes: rows.flatMap((note): NoteRow[] =>
-        note.id
-          ? [{ id: note.id, title: note.title, body: note.body }]
-          : [],
+        note.id ? [{ id: note.id, title: note.title, body: note.body }] : [],
       ),
       canCreate,
       authenticated,
@@ -65,7 +66,9 @@ export const load: PageServerLoad = async ({ depends, locals, parent }) => {
       canCreate,
       authenticated,
       loadError:
-        error instanceof Error ? error.message : templateText(i18n, 'app.notes.loadFailed'),
+        error instanceof Error
+          ? error.message
+          : templateText(i18n, 'app.notes.loadFailed'),
       accessMessage: null as string | null,
     };
   }
@@ -76,7 +79,9 @@ export const actions: Actions = {
     const { request, locals } = event;
     const i18n = await nativeLanguageSnapshot(event);
     if (!locals.user?.id || !locals.tenantId) {
-      return fail(401, { error: templateText(i18n, 'app.notes.authenticationRequired') });
+      return fail(401, {
+        error: templateText(i18n, 'app.notes.authenticationRequired'),
+      });
     }
 
     const decision = await assertOperationPermission({
@@ -89,14 +94,22 @@ export const actions: Actions = {
       userId: locals.user.id,
     });
     if (!decision.allowed) {
-      return fail(403, { error: templateText(i18n, 'app.notes.permissionMissing', { permission: CREATE_PERMISSION }) });
+      return fail(403, {
+        error: templateText(i18n, 'app.notes.permissionMissing', {
+          permission: CREATE_PERMISSION,
+        }),
+      });
     }
 
     const form = await request.formData();
     const title = String(form.get('title') ?? '').trim();
     const body = String(form.get('body') ?? '').trim();
     if (!title) {
-      return fail(400, { title, body, error: templateText(i18n, 'app.notes.titleRequired') });
+      return fail(400, {
+        title,
+        body,
+        error: templateText(i18n, 'app.notes.titleRequired'),
+      });
     }
 
     try {
@@ -107,7 +120,10 @@ export const actions: Actions = {
       return fail(500, {
         title,
         body,
-        error: error instanceof Error ? error.message : templateText(i18n, 'app.notes.createFailed'),
+        error:
+          error instanceof Error
+            ? error.message
+            : templateText(i18n, 'app.notes.createFailed'),
       });
     }
   },

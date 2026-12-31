@@ -1,6 +1,9 @@
 import type { McpWorkflowToolDefinition } from '@happyvertical/smrt-app-mcp';
 import { mountMcpAppRoute } from '@happyvertical/smrt-app-mcp/sveltekit';
-import { openAiDisplayMetadata, withOpenAiEntrypoints } from '@happyvertical/smrt-mcp-openai';
+import {
+  openAiDisplayMetadata,
+  withOpenAiEntrypoints,
+} from '@happyvertical/smrt-mcp-openai';
 
 import { Note } from '#lib/objects/Note.js';
 import { runtime } from '#lib/server/smrt.js';
@@ -13,7 +16,11 @@ const notesOverview: McpWorkflowToolDefinition = withOpenAiEntrypoints(
     name: 'notes_overview',
     description: 'Open the authorized item overview.',
     title: 'Notes',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
     outputSchema: {
       type: 'object',
       properties: { state: { type: 'string' } },

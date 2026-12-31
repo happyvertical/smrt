@@ -5,39 +5,54 @@ import {
   type DataSurfaceJsonObject,
   type DataSurfaceJsonValue,
   type DataSurfaceRegistry,
-  type DataSurfaceSelectionReference,
-  type DataSurfaceVisibleCommand,
   type DataTableCommand,
+  type DataTableControlledStateApplier,
   type DataTableController,
-  type DataTableSelection,
-  dataTableCommandFromDataSurfaceCommand,
-  dataTableRowIdKey,
+  mountListDataSurface,
 } from '@happyvertical/smrt-ui/data';
 import type { ContentListViewMode } from './content-list-controller.js';
 
+/** Freshness and truncation metadata published by ContentList. */
 export interface ContentListSurfaceFreshness {
+  /** Whether the currently rendered rows are stale relative to the backend. */
   stale: boolean;
+  /** Whether a refresh request is currently in flight. */
   refreshing: boolean;
+  /** Whether the client is operating without network connectivity. */
   offline: boolean;
+  /** ISO timestamp of the last successful query update, or `null`. */
   lastUpdated: string | null;
+  /** Whether the backing result set was truncated at a query ceiling. */
   truncated: boolean;
+  /** Human-readable freshness or truncation warnings for the surface. */
   warnings: readonly string[];
 }
 
+/** App-owned ContentList state folded into the mounted surface snapshot. */
 export interface ContentListSurfaceContext {
+  /** Current presentation mode (`grid`, `detailed`, or `compact`). */
   viewMode: ContentListViewMode;
+  /** Active query fingerprint, or `null` when none is established. */
   queryFingerprint: string | null;
+  /** Total matching row count across pages, or `null` if unknown. */
   totalRows: number | null;
+  /** Current freshness metadata for the rendered results. */
   freshness: ContentListSurfaceFreshness;
 }
 
+/** Options for mounting a ContentList surface via {@link registerContentListDataSurface}. */
 export interface ContentListSurfaceRegistrationOptions {
+  /** Registry on which the ContentList surface is mounted. */
   registry: DataSurfaceRegistry;
+  /** Descriptor declaring identity, columns, controls, actions, and limits. */
   descriptor: DataSurfaceDescriptor;
+  /** Headless controller backing search, filter, sort, page, and selection state. */
   controller: DataTableController;
+  /** Initial ContentList-owned state folded into every published snapshot. */
   context: ContentListSurfaceContext;
   /** Carries the mounted identity's monotonic revision across re-registration. */
   initialRevision?: number;
+  /** Called initially at mount and whenever the mounted revision advances. */
   onRevision?: (revision: number) => void;
   /**
    * ContentList-owned constraints that must hold before a visible command is
@@ -45,50 +60,31 @@ export interface ContentListSurfaceRegistrationOptions {
    * transient state which a later component effect would correct.
    */
   acceptsTableCommand?: (command: DataTableCommand) => boolean;
+  /** Controlled-controller settlement callback passed through to `mountListDataSurface`. */
+  applyControlledState?: DataTableControlledStateApplier;
+  /** Switches ContentList's rendered presentation mode. */
   setViewMode(viewMode: ContentListViewMode): void;
+  /** Triggers a manual refresh; returning `false` denies the command. */
   refresh?: () => boolean | Promise<boolean>;
+  /** Triggers a retry of a failed query; returning `false` denies the command. */
   retry?: () => boolean | Promise<boolean>;
+  /** Moves focus to the ContentList root or primary interactive element. */
   focus?: () => void;
+  /** Scrolls the ContentList into view. */
   reveal?: () => void;
+  /** Temporarily highlights the ContentList surface in the UI. */
   highlight?: () => void;
 }
 
+/** Handle returned by {@link registerContentListDataSurface} to update or unmount. */
 export interface ContentListSurfaceHandle {
+  /** Publish updated ContentList context state, advancing revision if changed. */
   update(context: ContentListSurfaceContext): void;
+  /** Unsubscribe from the controller and unregister the surface. */
   destroy(): void;
 }
 
 const VIEWS = new Set<ContentListViewMode>(['grid', 'detailed', 'compact']);
-
-const revisionsByRegistry = new WeakMap<
-  DataSurfaceRegistry,
-  Map<string, number>
->();
-
-function identityKey(descriptor: DataSurfaceDescriptor): string {
-  const { identity } = descriptor;
-  return JSON.stringify([
-    identity.kind,
-    identity.surfaceId,
-    identity.subject?.type,
-    identity.subject?.id,
-  ]);
-}
-
-function selectionReference(
-  selection: DataTableSelection,
-): DataSurfaceSelectionReference | null {
-  if (selection.scope === 'page') return { scope: 'current-page' };
-  if (selection.scope === 'allMatching') {
-    return {
-      scope: 'all-matching',
-      queryFingerprint: selection.queryFingerprint,
-    };
-  }
-  return selection.rowIds.length > 0
-    ? { scope: 'explicit-ids', rowIds: selection.rowIds }
-    : null;
-}
 
 function contextState(
   context: ContentListSurfaceContext,
@@ -116,178 +112,48 @@ function payloadObject(
     : undefined;
 }
 
-function allowsFilterOperator(
-  column: DataSurfaceDescriptor['columns'][number] | undefined,
-  operator: string,
-): boolean {
-  if (!column) return false;
-  const canonical = column.operators?.filter;
-  const alias = column.filterOperators;
-  if (canonical && alias)
-    return canonical.includes(operator) && alias.includes(operator);
-  return canonical?.includes(operator) ?? alias?.includes(operator) ?? false;
-}
-
-function commandAllowed(
-  command: DataTableCommand,
-  descriptor: DataSurfaceDescriptor,
-  controller: DataTableController,
-): boolean {
-  const readable = new Set(
-    descriptor.columns
-      .filter((column) => column.capabilities.includes('read'))
-      .map((column) => column.id),
-  );
-  const filterable = new Set(descriptor.query.filterableColumnIds ?? []);
-  const sortable = new Set(descriptor.query.sortableColumnIds ?? []);
-  switch (command.type) {
-    case 'setFilters':
-      return command.filters.every((filter) => {
-        const column = descriptor.columns.find(
-          (candidate) => candidate.id === filter.columnId,
-        );
-        return (
-          filterable.has(filter.columnId) &&
-          allowsFilterOperator(column, filter.operator)
-        );
-      });
-    case 'setSorting':
-      return command.sorting.every((sort) => sortable.has(sort.columnId));
-    case 'toggleSorting':
-      return sortable.has(command.columnId);
-    case 'setSelectedRows':
-      return command.rowIds.length <= descriptor.limits.maxSelectionSize;
-    case 'toggleRowSelection': {
-      const selection = controller.snapshot().state.selection;
-      if (selection.scope === 'allMatching') return false;
-      const selected = selection.rowIds.some(
-        (rowId) =>
-          dataTableRowIdKey(rowId) === dataTableRowIdKey(command.rowId),
-      );
-      return (
-        selected || selection.rowIds.length < descriptor.limits.maxSelectionSize
-      );
-    }
-    case 'setPageSize':
-      return (
-        command.pageSize === null ||
-        (Number.isSafeInteger(command.pageSize) && command.pageSize > 0)
-      );
-    case 'setColumnOrder':
-      return command.columnIds.every((columnId) => readable.has(columnId));
-    case 'setColumnVisibility':
-      return command.columns.every((column) => readable.has(column.columnId));
-    default:
-      return true;
-  }
-}
-
 /** Register one stable ContentList identity independently of its view mode. */
 export function registerContentListDataSurface(
   options: ContentListSurfaceRegistrationOptions,
 ): ContentListSurfaceHandle {
-  let revisions = revisionsByRegistry.get(options.registry);
-  if (!revisions) {
-    revisions = new Map();
-    revisionsByRegistry.set(options.registry, revisions);
-  }
-  const key = identityKey(options.descriptor);
-  const previousRevision = revisions.get(key);
-  let revision = Math.max(
-    options.initialRevision ?? 0,
-    previousRevision === undefined ? 0 : previousRevision + 1,
-  );
-  revisions.set(key, revision);
-  const advanceRevision = () => {
-    revision += 1;
-    revisions.set(key, revision);
-    options.onRevision?.(revision);
-  };
-  let context = options.context;
-  let contextSignature = JSON.stringify(contextState(context));
-  const updateContext = (next: ContentListSurfaceContext) => {
-    const signature = JSON.stringify(contextState(next));
-    if (signature !== contextSignature) {
-      advanceRevision();
-      contextSignature = signature;
-    }
-    context = next;
-  };
-  const unsubscribe = options.controller.subscribe((transition) => {
-    if (transition.changed) advanceRevision();
-  });
-  const unregister = options.registry.register({
+  let currentContext = options.context;
+  let destroyed = false;
+  const handle = mountListDataSurface({
+    registry: options.registry,
     descriptor: options.descriptor,
-    getSnapshot: () => {
-      const table = options.controller.snapshot();
-      return {
-        revision,
-        state: {
-          ...contextState(context),
-          table: table as unknown as DataSurfaceJsonValue,
-        },
-        selection: selectionReference(table.state.selection),
-      };
-    },
-    execute: async (command: DataSurfaceVisibleCommand) => {
-      const tableCommand = dataTableCommandFromDataSurfaceCommand(command);
-      if (tableCommand) {
-        if (
-          !commandAllowed(
-            tableCommand,
-            options.descriptor,
-            options.controller,
-          ) ||
-          options.acceptsTableCommand?.(tableCommand) === false
-        )
-          return { ok: false };
-        options.controller.dispatch(tableCommand);
-        return;
+    controller: options.controller,
+    context: contextState(options.context),
+    initialRevision: options.initialRevision,
+    onRevision: options.onRevision,
+    acceptsTableCommand: options.acceptsTableCommand,
+    applyControlledState: options.applyControlledState,
+    refresh: options.refresh,
+    retry: options.retry,
+    focus: options.focus,
+    reveal: options.reveal,
+    highlight: options.highlight,
+    onControl(controlId, payload) {
+      if (controlId !== 'set-view') return { ok: false };
+      const view = payloadObject(payload)?.view;
+      if (typeof view !== 'string' || !VIEWS.has(view as ContentListViewMode)) {
+        return { ok: false };
       }
-      switch (command.controlId) {
-        case 'set-view': {
-          const view = payloadObject(command.payload)?.view;
-          if (
-            typeof view !== 'string' ||
-            !VIEWS.has(view as ContentListViewMode)
-          )
-            return { ok: false };
-          const viewMode = view as ContentListViewMode;
-          updateContext({ ...context, viewMode });
-          options.setViewMode(viewMode);
-          return;
-        }
-        case 'refresh':
-          if (!options.refresh) return { ok: false };
-          if ((await options.refresh()) === false) return { ok: false };
-          return;
-        case 'retry':
-          if (!options.retry) return { ok: false };
-          if ((await options.retry()) === false) return { ok: false };
-          return;
-        case 'focus':
-          if (!options.focus) return { ok: false };
-          options.focus();
-          return;
-        case 'reveal':
-          if (!options.reveal) return { ok: false };
-          options.reveal();
-          return;
-        case 'highlight':
-          if (!options.highlight) return { ok: false };
-          options.highlight();
-          return;
-        default:
-          return { ok: false };
-      }
+      const viewMode = view as ContentListViewMode;
+      currentContext = { ...currentContext, viewMode };
+      handle.update(contextState(currentContext));
+      options.setViewMode(viewMode);
+      return { ok: true };
     },
   });
-  options.onRevision?.(revision);
   return {
-    update: updateContext,
+    update(next: ContentListSurfaceContext) {
+      if (destroyed) return;
+      currentContext = next;
+      handle.update(contextState(next));
+    },
     destroy() {
-      unsubscribe();
-      unregister();
+      destroyed = true;
+      handle.destroy();
     },
   };
 }

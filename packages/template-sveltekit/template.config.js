@@ -48,7 +48,9 @@ export default {
   },
 
   devDependencies: {
+    '@biomejs/biome': '2.5.3',
     '@happyvertical/smrt-cli': '^0.81.6',
+    '@happyvertical/smrt-vitest': '^0.81.6',
     '@sveltejs/adapter-node': '^6.0.6',
     '@sveltejs/kit': '3.4.1',
     '@sveltejs/vite-plugin-svelte': '^7.3.0',
@@ -57,6 +59,7 @@ export default {
     'svelte-check': '^4.7.6',
     'typescript': '6.0.3',
     'vite': '8.3.7',
+    'vitest': '4.1.12',
   },
 
   // Optional: customize files

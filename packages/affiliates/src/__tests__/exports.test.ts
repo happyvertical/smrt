@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   CommissionPayout,
   CommissionPayoutCollection,
@@ -8,6 +9,7 @@ import {
 } from '@happyvertical/smrt-sales';
 import { describe, expect, it } from 'vitest';
 import {
+  AFFILIATES_SUNSET_TARGET,
   Commission,
   CommissionCollection,
   CommissionStatus,
@@ -114,5 +116,16 @@ describe('@happyvertical/smrt-affiliates deprecated compatibility shim', () => {
     expect(partner.status).toBe('active');
     expect(partner.payoutMethod).toBe('paypal');
     expect(partner.isActive()).toBe(true);
+  });
+
+  it('declares the v1.0.0 sunset target and npm deprecated metadata', () => {
+    expect(AFFILIATES_SUNSET_TARGET).toBe('1.0.0');
+
+    const pkg = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { deprecated?: string };
+
+    expect(pkg.deprecated).toContain('v1.0.0');
+    expect(pkg.deprecated).toContain('@happyvertical/smrt-sales');
   });
 });

@@ -69,7 +69,8 @@ packages/<name>/
 ### Non-TypeScript packages
 
 `packages/smrt-mobile` (Kotlin Multiplatform), `packages/smrt-android`
-(Android/Compose), and `packages/smrt-ios` (SwiftUI/XcodeGen) are the monorepo's
+(Android/Compose), `packages/smrt-ios` (SwiftUI/XcodeGen), and
+`packages/smrt-ios-cloud-session` (SwiftPM) are the monorepo's private native
 non-TypeScript packages (ADR 0001). They keep the workspace wrapper surface
 (`package.json`, `AGENTS.md`, `CLAUDE.md` shim, `README.md`) but are exempt —
 via the `NON_TYPESCRIPT_PACKAGES` set in `scripts/check-standards.mjs` — from
@@ -78,14 +79,16 @@ the TypeScript-specific requirements: no `vitest.config.ts` and no vitest
 XCTest, run by the `.github/workflows/mobile.yml` lane), no `typecheck` script
 (the Kotlin/Swift compilers typecheck), and no `dist` in `files` (nothing
 publishes to npm: `private: true`, Maven/SPM publishing deferred per the ADR
-0001 Phase 0 decision record; all stay in the changesets fixed group so their
-versions ride the release train). Their always-on structural gates are
+0001 Phase 0 decision record; because they are `private: true`, they are
+excluded from `.changeset/config.json`'s npm fixed release group as enforced by
+`scripts/check-standards.mjs`). Their always-on structural gates are
 `validate:shell` / `validate:android` / `validate:ios`, wired as each package's
 `build` script.
 
-`packages/smrt-android-host` is also in that set (`private: true`, internal test builds only): it
-ships a Gradle project and the plain ESM tool that packages an app with it. Its
-Node tests run through its `test` script and its Kotlin tests in `mobile.yml`.
+`packages/smrt-android-host` and `packages/smrt-capacitor-session` are also in
+`NON_TYPESCRIPT_PACKAGES`: they publish native/ESM host tooling (`private: false`,
+coordinated in `.changeset/config.json`) while their Kotlin/Java builds run in
+`mobile.yml` and `validate-plugin.mjs`.
 
 ### Forbidden at any package root or src
 
@@ -959,7 +962,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 
 | Rule | Status | Gate / Mechanism |
 |---|---|---|
-| Package shape (`type: "module"`, `exports` `{types, import}` order, `files` allowlist, `AGENTS.md`, `CLAUDE.md` shim, `typecheck`, `test:postgres`, no per-package `lint`/`format`, fixed release version) | **Enforced** | `scripts/check-standards.mjs` (`pnpm check:standards`) |
+| Package shape (`type: "module"`, `exports` `{types, import}` order, `files` allowlist, `AGENTS.md`, `CLAUDE.md` shim, `typecheck`, `test:postgres`, no per-package `lint`/`format`, fixed release version excluding `private: true`, `vitest.config.ts` `*.test.ts` + `*.spec.ts` globs, single-app branding ban) | **Enforced** | `scripts/check-standards.mjs` (`pnpm check:standards`) |
 | Root & package README catalog, local links, lowercase `smrt` prose branding, and Quick Start TypeScript compilation | **Enforced** | `scripts/check-readmes.mjs` (`pnpm check:readmes`) |
 | Acyclic package dependency graph & zero `@happyvertical/smrt-*` `peerDependencies` | **Enforced** | `scripts/check-package-dag.mjs`, `scripts/check-no-smrt-peers.mjs` |
 | Built model package roots load under plain Node & stay free of Node-only modules in browser bundles | **Enforced** / **Progressive ratchet** | `scripts/survey-node-root-load.mjs` (`pnpm check:node-roots`); `packages/bundle-gate` (`expected-failures.ts`) |
@@ -968,7 +971,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Advisory range-scoped overrides & non-expired `audit-policy.json` records for `ignoreGhsas` | **Enforced** | `scripts/check-audit-policy.mjs` (`pnpm audit:policy`), CI `pnpm audit --audit-level=high` |
 | Shipped server library logging via `@happyvertical/logger` (`noConsole: "error"`) | **Enforced** | `biome.json` (`noConsole: "error"` with explicit keep-console overrides) |
 | Complete workspace coverage classification & per-tier touched-package line coverage (**T1 80% / T2 70% / T3 50%**) | **Enforced** (policy) / **Progressive ratchet** (floors) | `scripts/coverage-policy.json`, `scripts/check-coverage-policy.mjs`, `scripts/check-coverage.mjs` |
-| `noExplicitAny: "error"`, `useNamingConvention`, and `noUnusedVariables` across all packages | **Progressive ratchet** | `biome.json` per-package override list (new packages admit at `"error"`) |
+| `noExplicitAny: "error"` (98/100 packages), `noUnusedVariables: "error"` (79/100 packages), and `useNamingConvention` (32/100 packages) with shrinking legacy exemption lists | **Progressive ratchet (Enforced ceiling)** | `biome.json` + `scripts/check-standards.mjs` ratchet ceiling (new packages admit at `"error"`, exemptions may only shrink) |
 
 ### B. Downstream application contracts (`template-sveltekit` & consumer apps)
 
@@ -976,8 +979,8 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 |---|---|---|
 | Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
 | `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, and matching `testTimeout === hookTimeout` | **Advisory** -> **Progressive ratchet** | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), template quality profile |
-| Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Advisory** | `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
+| `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, matching `testTimeout === hookTimeout`, `biome.json`, and `test`/`lint`/`format-check` scripts | **Enforced** (templates) / **Advisory** (external) | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), `packages/template-sveltekit/template/` |
+| Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Enforced** (`smrt doctor --check`) | `smrt doctor --check`, `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
 
 ### C. Shared cross-boundary contracts (monorepo & downstream)
 
@@ -999,7 +1002,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 Current baseline as of the `0.81.x` standards ratification (#6619):
 
 - **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
-- **Workspace inventory**: `99` packages under `packages/*` (`92` public packages published to npm under `@happyvertical/*`, plus `7` private gate, stub, or native packages: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `101` workspace members (`96` coordinated in `.changeset/config.json` at `0.81.x`).
+- **Workspace inventory**: `100` packages under `packages/*` (`93` public packages published to npm under `@happyvertical/*`, including `4` deployable applications/services `app-shell`, `vault-relay`, `smrt-playground`, and `smrt-workbench`; plus `7` private gate, stub, or native packages excluded from `.changeset/config.json`: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `102` workspace members (`93` publishable packages coordinated in `.changeset/config.json` at `0.81.x`).
 - **Structural gates active on `main`**: `check:standards` (99/99 passing), `check:readmes` (101/101 passing), `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap across 102 chains), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
 - **Tracked progressive ratchets**:
   - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);

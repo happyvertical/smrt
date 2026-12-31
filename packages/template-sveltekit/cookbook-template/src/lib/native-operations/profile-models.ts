@@ -12,12 +12,35 @@ export const scopeModels = {
   movement: '@happyvertical/smrt-inventory:StockMovement',
 };
 
-
 /** Both party models display the name on their readable linked Profile. */
-export const referenceLabels: Readonly<Record<string, { model: string; field: string; prefixField?: string; useOwnLabel?: boolean }>> = {
+export const referenceLabels: Readonly<
+  Record<
+    string,
+    {
+      model: string;
+      field: string;
+      prefixField?: string;
+      useOwnLabel?: boolean;
+    }
+  >
+> = {
   [scopeModels.customer]: { model: scopeModels.profile, field: 'profileId' },
   [scopeModels.vendor]: { model: scopeModels.profile, field: 'profileId' },
-  [scopeModels.order]: { model: scopeModels.customer, field: 'customerId', prefixField: 'reference', useOwnLabel: true },
-  [scopeModels.purchaseOrder]: { model: scopeModels.vendor, field: 'vendorId', prefixField: 'reference', useOwnLabel: true },
-  [scopeModels.line]: { model: scopeModels.purchaseOrder, field: 'contractId', prefixField: 'description' },
+  [scopeModels.order]: {
+    model: scopeModels.customer,
+    field: 'customerId',
+    prefixField: 'reference',
+    useOwnLabel: true,
+  },
+  [scopeModels.purchaseOrder]: {
+    model: scopeModels.vendor,
+    field: 'vendorId',
+    prefixField: 'reference',
+    useOwnLabel: true,
+  },
+  [scopeModels.line]: {
+    model: scopeModels.purchaseOrder,
+    field: 'contractId',
+    prefixField: 'description',
+  },
 };

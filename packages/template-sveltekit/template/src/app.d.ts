@@ -1,9 +1,9 @@
 // See https://svelte.dev/docs/kit/types#app.d.ts
 // for information about these interfaces
 
+import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
 import type { I18nSnapshot } from '@happyvertical/smrt-ui/i18n';
 import type { LanguageConfiguration } from '#lib/i18n/locales.js';
-import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
 
 declare global {
   namespace App {
@@ -20,5 +20,3 @@ declare global {
     // interface Platform {}
   }
 }
-
-export {};

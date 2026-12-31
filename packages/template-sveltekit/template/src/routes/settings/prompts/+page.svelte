@@ -1,16 +1,17 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../lib/i18n/surface.js';
+
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
-  import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-  import { PromptSettingsPanel } from '@happyvertical/smrt-prompts/svelte';
-  import type { PageProps } from './$types';
-  import { page } from '$app/state';
-  import { settingsActionUrl } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import { PromptSettingsPanel } from '@happyvertical/smrt-prompts/svelte';
+import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import { settingsActionUrl } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import { page } from '$app/state';
+import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
+let { data, form }: PageProps = $props();
 </script>
 
 <svelte:head>

@@ -16,7 +16,15 @@ type Field = {
   alternative?: string;
 };
 
-let { role, label, regions, fields, values = {}, buyers = [], loadBuyersHref }: {
+let {
+  role,
+  label,
+  regions,
+  fields,
+  values = {},
+  buyers = [],
+  loadBuyersHref,
+}: {
   role: 'opening' | 'sales';
   label: string;
   regions: readonly Region[];
@@ -31,38 +39,76 @@ let selectedRegion = $state('');
 let selections = $state<Record<string, string>>({});
 // Opening stock is nearly always counted today; the person can change it.
 let today = $state('');
-onMount(() => { today = localToday(); });
-const region = $derived(regions.find(({ key }) => key === (selectedRegion || values[role + '.region'])));
-const groupBuyerDate = $derived((selections['sales.transaction'] ?? values['sales.transaction']) === 'buyer_date');
-const buyerColumn = $derived(selections['sales.buyerColumn'] ?? values['sales.buyerColumn'] ?? '');
+onMount(() => {
+  today = localToday();
+});
+const region = $derived(
+  regions.find(
+    ({ key }) => key === (selectedRegion || values[role + '.region']),
+  ),
+);
+const groupBuyerDate = $derived(
+  (selections['sales.transaction'] ?? values['sales.transaction']) ===
+    'buyer_date',
+);
+const buyerColumn = $derived(
+  selections['sales.buyerColumn'] ?? values['sales.buyerColumn'] ?? '',
+);
 const selectedBuyers = $derived.by(() => {
   try {
     const value: unknown = JSON.parse(values['sales.buyers'] ?? '[]');
-    if (Array.isArray(value)) return new Set(value.filter((name): name is string => typeof name === 'string'));
-  } catch { /* A failed review may contain an invalid choice. */ }
+    if (Array.isArray(value))
+      return new Set(
+        value.filter((name): name is string => typeof name === 'string'),
+      );
+  } catch {
+    /* A failed review may contain an invalid choice. */
+  }
   return new Set<string>();
 });
-const availableBuyers = $derived(groupBuyerDate && buyerColumn === values['sales.buyerColumn']
-  ? [...new Set([...buyers, ...selectedBuyers])]
-  : []);
+const availableBuyers = $derived(
+  groupBuyerDate && buyerColumn === values['sales.buyerColumn']
+    ? [...new Set([...buyers, ...selectedBuyers])]
+    : [],
+);
 // The sheet's own answers, before the person changes anything, so a field does
 // not jump to another group while it is being filled in.
-const given = $derived((key: string) => selectedRegion && selectedRegion !== values[role + '.region'] ? '' : values[role + '.' + key] ?? '');
-const asked = $derived(fields.filter((field) => field.required && !given(field.key)));
+const given = $derived((key: string) =>
+  selectedRegion && selectedRegion !== values[role + '.region']
+    ? ''
+    : (values[role + '.' + key] ?? ''),
+);
+const asked = $derived(
+  fields.filter((field) => field.required && !given(field.key)),
+);
 const matched = $derived(fields.filter((field) => given(field.key)));
-const extra = $derived(fields.filter((field) => !field.required && !given(field.key)));
+const extra = $derived(
+  fields.filter((field) => !field.required && !given(field.key)),
+);
 // A code or name column is a fallback for a sheet without product names.
-const productAsked = $derived(role === 'sales' && !['product', 'productKey', 'sku'].some((key) => given(key)));
-const matchedSummary = $derived(matched.map(({ key, label }) => {
-  const value = given(key);
-  const column = region?.columns.find((item) => item.value === value);
-  return `${label}: ${column?.header || column?.label || values[role + '.' + key + '.value'] || (value === 'value' ? '' : fields.find((field) => field.key === key)?.alternative ?? '')}`;
-}).join(' · '));
+const productAsked = $derived(
+  role === 'sales' &&
+    !['product', 'productKey', 'sku'].some((key) => given(key)),
+);
+const matchedSummary = $derived(
+  matched
+    .map(({ key, label }) => {
+      const value = given(key);
+      const column = region?.columns.find((item) => item.value === value);
+      return `${label}: ${column?.header || column?.label || values[role + '.' + key + '.value'] || (value === 'value' ? '' : (fields.find((field) => field.key === key)?.alternative ?? ''))}`;
+    })
+    .join(' · '),
+);
 /** One value for the whole sheet is the usual answer when no column has it. */
 function answer(field: Field) {
   const chosen = selections[role + '.' + field.key];
   if (chosen !== undefined) return chosen;
-  return given(field.key) || (field.required && field.alternative && field.key !== 'transaction' ? 'value' : '');
+  return (
+    given(field.key) ||
+    (field.required && field.alternative && field.key !== 'transaction'
+      ? 'value'
+      : '')
+  );
 }
 function changeRegion(event: Event) {
   selectedRegion = (event.currentTarget as HTMLSelectElement).value || 'skip';

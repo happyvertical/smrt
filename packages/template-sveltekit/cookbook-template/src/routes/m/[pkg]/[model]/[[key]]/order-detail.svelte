@@ -1,12 +1,22 @@
 <script lang="ts">
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../../../lib/i18n/cookbook.js';
-import { listWord, readableCode } from '../../../../../lib/native-operations/list.js';
+import {
+  listWord,
+  readableCode,
+} from '../../../../../lib/native-operations/list.js';
 import type { OrderDetail, OrderTask } from './order-detail.js';
-let { detail, backHref, tasks = [], turnOnHref = null, recordingOff = false }: {
+
+let {
+  detail,
+  backHref,
+  tasks = [],
+  turnOnHref = null,
+  recordingOff = false,
+}: {
   detail: OrderDetail;
   backHref: string;
   tasks?: readonly OrderTask[];

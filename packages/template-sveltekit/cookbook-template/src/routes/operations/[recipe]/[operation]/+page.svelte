@@ -1,4 +1,6 @@
 <script lang="ts">
+import { OperationForm } from '@happyvertical/smrt-svelte/operations';
+import type { OperationChoice } from '@happyvertical/smrt-svelte/operations/forms';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { PageHeader } from '@happyvertical/smrt-ui/layout';
@@ -6,8 +8,6 @@ import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import { M } from '../../../../lib/i18n/cookbook.js';
 import NativeRecordPager from '../../../../lib/native-operations/NativeRecordPager.svelte';
-import { OperationForm } from '@happyvertical/smrt-svelte/operations';
-import type { OperationChoice } from '@happyvertical/smrt-svelte/operations/forms';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
@@ -15,16 +15,28 @@ const { t } = useI18n();
 let { data, form }: PageProps = $props();
 let pending = $state(false);
 let ready = $state(false);
-$effect(() => { ready = true; });
+$effect(() => {
+  ready = true;
+});
 let operationId = $state(untrack(() => form?.operationId ?? data.operationId));
-let values = $state<Record<string, string>>(untrack(() => form?.values ?? starting()));
-let selected = $state<Record<string, OperationChoice>>(untrack(() => form?.selected ?? data.record?.selected ?? {}));
+let values = $state<Record<string, string>>(
+  untrack(() => form?.values ?? starting()),
+);
+let selected = $state<Record<string, OperationChoice>>(
+  untrack(() => form?.selected ?? data.record?.selected ?? {}),
+);
 /** The stored sale, or today and the currency used last, all still editable. */
 function starting(): Record<string, string> {
   const now = new Date();
-  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
   return {
-    ...Object.fromEntries(data.view.fields.filter(({ kind, required }) => kind === 'date' && required).map(({ name }) => [name, today])),
+    ...Object.fromEntries(
+      data.view.fields
+        .filter(({ kind, required }) => kind === 'date' && required)
+        .map(({ name }) => [name, today]),
+    ),
     ...(data.currency ? { currency: data.currency } : {}),
     ...data.record?.values,
   };
@@ -44,18 +56,30 @@ $effect(() => {
 });
 const missing = $derived(data.missing.filter(({ name }) => !selected[name]));
 // Everything on one page needs no search or paging.
-const longLists = $derived(data.view.fields.filter(({ name }) => {
-  // Rows of a list share one search, kept under the first row's name.
-  const state = data.paging[name];
-  return state && (state.more || state.page > 1 || !!state.search);
-}));
+const longLists = $derived(
+  data.view.fields.filter(({ name }) => {
+    // Rows of a list share one search, kept under the first row's name.
+    const state = data.paging[name];
+    return state && (state.more || state.page > 1 || !!state.search);
+  }),
+);
 
-const saleHref = $derived(form?.order ? `/m/commerce/Order?record=${encodeURIComponent(form.order)}` : undefined);
-const nextHref = $derived(data.next && form?.order ? `${data.next.href}?record=${encodeURIComponent(form.order)}` : data.next?.href);
+const saleHref = $derived(
+  form?.order
+    ? `/m/commerce/Order?record=${encodeURIComponent(form.order)}`
+    : undefined,
+);
+const nextHref = $derived(
+  data.next && form?.order
+    ? `${data.next.href}?record=${encodeURIComponent(form.order)}`
+    : data.next?.href,
+);
 
 let notice = $state<HTMLElement>();
 // A form post reloads the page, so its answer has to be brought to the reader.
-$effect(() => { notice?.focus(); });
+$effect(() => {
+  notice?.focus();
+});
 
 /** The first submit wins; the page is replaced by its answer. */
 function submitting(event: SubmitEvent) {

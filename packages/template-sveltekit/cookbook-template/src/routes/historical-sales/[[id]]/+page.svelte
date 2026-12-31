@@ -1,13 +1,13 @@
 <script lang="ts">
-import { goto } from '$app/navigation';
 import { DataTable, type DataTableColumn } from '@happyvertical/smrt-ui/data';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { M } from '../../../lib/i18n/cookbook.js';
+import { goto } from '$app/navigation';
 import SalesActivityNav from '../../../lib/components/SalesActivityNav.svelte';
+import { M } from '../../../lib/i18n/cookbook.js';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -20,23 +20,68 @@ const saleHref = (id: string) => '/historical-sales/' + encodeURIComponent(id);
 // A stored day is a calendar day, whatever the time zone.
 function day(value: string) {
   const at = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(at);
+  return Number.isNaN(at.getTime())
+    ? value
+    : new Intl.DateTimeFormat(i18n.locale, {
+        dateStyle: 'medium',
+        timeZone: 'UTC',
+      }).format(at);
 }
 /** A column nobody filled in is left out rather than shown empty. */
 const saleColumns = $derived.by((): DataTableColumn<Sale>[] => {
   const sales = data.listing?.sales ?? [];
   return [
     { id: 'soldOn', label: t(M['cookbook.history.date']), accessor: 'soldOn' },
-    ...(sales.some(({ counterparty }) => counterparty) ? [{ id: 'counterparty', label: t(M['cookbook.history.buyer']), accessor: 'counterparty' }] : []),
-    ...(sales.some(({ reference }) => reference) ? [{ id: 'reference', label: t(M['cookbook.history.reference']), accessor: 'reference' }] : []),
-    { id: 'total', label: t(M['cookbook.history.total']), accessor: 'amountMinor', align: 'right' },
+    ...(sales.some(({ counterparty }) => counterparty)
+      ? [
+          {
+            id: 'counterparty',
+            label: t(M['cookbook.history.buyer']),
+            accessor: 'counterparty',
+          },
+        ]
+      : []),
+    ...(sales.some(({ reference }) => reference)
+      ? [
+          {
+            id: 'reference',
+            label: t(M['cookbook.history.reference']),
+            accessor: 'reference',
+          },
+        ]
+      : []),
+    {
+      id: 'total',
+      label: t(M['cookbook.history.total']),
+      accessor: 'amountMinor',
+      align: 'right',
+    },
   ];
 });
 const lineColumns = $derived<DataTableColumn<Line>[]>([
-  { id: 'description', label: t(M['cookbook.history.description']), accessor: 'description' },
-  { id: 'quantity', label: t(M['cookbook.workbook.quantity']), accessor: 'quantity', align: 'right' },
-  { id: 'price', label: t(M['cookbook.workbook.unitPrice']), accessor: 'unitPriceMinor', align: 'right' },
-  { id: 'amount', label: t(M['cookbook.history.total']), accessor: 'amountMinor', align: 'right' },
+  {
+    id: 'description',
+    label: t(M['cookbook.history.description']),
+    accessor: 'description',
+  },
+  {
+    id: 'quantity',
+    label: t(M['cookbook.workbook.quantity']),
+    accessor: 'quantity',
+    align: 'right',
+  },
+  {
+    id: 'price',
+    label: t(M['cookbook.workbook.unitPrice']),
+    accessor: 'unitPriceMinor',
+    align: 'right',
+  },
+  {
+    id: 'amount',
+    label: t(M['cookbook.history.total']),
+    accessor: 'amountMinor',
+    align: 'right',
+  },
 ]);
 </script>
 

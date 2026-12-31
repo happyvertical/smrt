@@ -16,8 +16,8 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'node',
-          include: ['tests/**/*.test.ts'],
-          exclude: ['tests/**/*.dom.test.ts'],
+          include: ['tests/**/*.test.ts', 'tests/**/*.spec.ts'],
+          exclude: ['tests/**/*.dom.test.ts', 'tests/**/*.dom.spec.ts'],
         },
       },
       {
@@ -26,7 +26,7 @@ export default defineConfig({
         resolve: { conditions: ['browser'] },
         test: {
           name: 'dom',
-          include: ['tests/**/*.dom.test.ts'],
+          include: ['tests/**/*.dom.test.ts', 'tests/**/*.dom.spec.ts'],
           environment: 'happy-dom',
           // Full-shell mount/reset/remount scenarios use an integration budget.
           testTimeout: 30000,
