@@ -22,7 +22,9 @@ it('inspects the installed owner through the web entry and removes its snapshot 
     props: { data, view: client.view, initial: 'list', inspect: true },
   });
   try {
-    await vi.waitFor(() => expect(shell.getByText('1')).toBeTruthy());
+    await vi.waitFor(() =>
+      expect(shell.getByText('1', { selector: 'output' })).toBeTruthy(),
+    );
     shell.getByRole('button', { name: 'Refresh diagnostics' }).click();
     flushSync();
     expect(shell.getByRole('heading', { name: 'notes.summary' })).toBeTruthy();
