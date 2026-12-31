@@ -147,6 +147,8 @@ export class TenantSubscription extends SmrtObject {
   canceledAt: Date | null = null;
   /** Amount selected for this subscription, in integer minor units. */
   @field({
+    type: 'integer',
+    nullable: true,
     description:
       'For a pay-what-you-can plan, the amount the subscriber chose to pay, in cents.',
     descriptionKey:

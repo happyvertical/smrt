@@ -219,7 +219,9 @@ import {
 } from './worker-handle.ts';
 import type {
   BootInfo,
+  PackageBatchResult,
   PackageOperationInfo,
+  PackageOperationStep,
   WorkerOp,
 } from './worker-protocol.ts';
 import {
@@ -3895,7 +3897,10 @@ export class AppHost extends EventEmitter {
         );
       // A package's posting keeps its own receipts: like a sale, it is made
       // against the live app, never a draft's copy or one about to be swapped.
-      if (op === 'packageOperation' && (this.frozenNow || this.draft))
+      if (
+        (op === 'packageOperation' || op === 'packageOperationBatch') &&
+        (this.frozenNow || this.draft)
+      )
         throw new EngineError(
           'Apply or discard waiting changes before doing this.',
           'changes_waiting',
@@ -5190,6 +5195,30 @@ export class AppHost extends EventEmitter {
     );
     // Which of the package's lists changed is the package's business.
     this.emit('records', { model: null });
+    return result;
+  }
+
+  /**
+   * Run several package operations, in order, as one transaction: all of
+   * them are saved or none is. Each step is checked as
+   * {@link packageOperation} checks one, and may take an input from what an
+   * earlier step answered (`from`). A step its package refuses undoes the
+   * whole batch and is answered `{ ok: false, step, message }` with the
+   * package's reason; anything else that stops it is thrown.
+   */
+  async packageOperationBatch(
+    principal: EnginePrincipal,
+    steps: PackageOperationStep[],
+    options: { approved?: boolean } = {},
+  ): Promise<PackageBatchResult> {
+    const result = await this.onApp<PackageBatchResult>(
+      principal,
+      'packageOperationBatch',
+      steps,
+      options.approved === true,
+    );
+    // Which of the packages' lists changed is the packages' business.
+    if (result.ok) this.emit('records', { model: null });
     return result;
   }
 

@@ -467,6 +467,14 @@ export function buildActivationManifest(
   }
   for (const table of Object.values(graph.tables)) {
     table.owners.sort();
+    const checks = new Set<string>();
+    for (const owner of table.owners) {
+      for (let id: string | undefined = owner; id; id = plan.parentOf.get(id)) {
+        const check = manifest.objects[id]?.decoratorConfig?.changeFeedCheck;
+        if (typeof check === 'string' && check) checks.add(check);
+      }
+    }
+    if (checks.size) table.changeFeedChecks = [...checks].sort();
     table.dependencies = [...new Set(table.dependencies)].sort();
   }
   recordCollectionOrder(graph, plan);

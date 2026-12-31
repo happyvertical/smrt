@@ -385,10 +385,10 @@ Existing files of these types should be migrated and the per-package files remov
 
 These are already documented in the root `AGENTS.md`. They are reproduced here for completeness:
 
-- `@smrt()` decorator on every persisted class
+- `@smrt()` decorator on every persisted `SmrtObject` class (`@smrt()` wraps model constructors so defined `options` survive ES2022 class field initializers automatically without manual `if (options.x !== undefined)` / `adopt()` boilerplate). `SmrtCollection` subclasses do **not** require `@smrt()` for `Collection.create()` or scanner discovery; add `@smrt()` to a collection only when configuring collection-level exposure/actions or eager module-load registration.
 - **Never override `toJSON()`.** Use `transformJSON()` instead. The base class handles STI discriminator and meta-field extraction.
   - Exception: `tenancy/interceptor.ts` calls `instance.toJSON()` directly to handle stub instances. This must be documented in the file with a comment.
-- Same-package foreign keys: use `@foreignKey(Target)`.
+- Same-package foreign keys: use `@foreignKey(Target)`. Nullable UUID references (`@foreignKey` / `@crossPackageRef` without `required: true`) must default to `null` (`: string | null = null`, never `= ''`).
 - Cross-package foreign keys: use `@crossPackageRef('@happyvertical/smrt-package:Class')`; this avoids circular DDL constraints while preserving runtime relationship metadata.
 - Single-owner junction collections extend `SmrtJunction` and expose `byLeft()` / `byRight()` plus options-object `attach()` / `detach()`.
 - Hierarchical tree models extend `SmrtHierarchical`; chains/DAGs use package-specific fields and methods.
@@ -397,11 +397,11 @@ These are already documented in the root `AGENTS.md`. They are reproduced here f
 - `__smrt-register__.ts` self-registration imported from `index.ts` (issue #1132 pattern)
 - `@meta()` for STI child-specific fields (stored in `_meta_data`, not as columns)
 - STI discriminator format: `@happyvertical/smrt-<package>:<ClassName>`
-- Numeric defaults: `count: number = 0` → INTEGER (including money in integer minor units, e.g. `priceMinor: number = 0`); `rate: number = 0.0` → DECIMAL (rates, ratios, confidence)
+- Numeric defaults: `count: number = 0` → INTEGER (including money in integer minor units, e.g. `priceMinor: number = 0`); `rate: number = 0.0` → DECIMAL (rates, ratios, confidence). Nullable numeric fields (`number | null = null`) must explicitly declare `@field({ type: 'integer' | 'decimal', nullable: true })`.
 - Composite-owner junction collections extend `SmrtJunctionBase`, sharing right-side reads, ordering, positioning, and registration guards without inheriting incompatible single-owner methods. `AssetAssociationCollection` keeps its required `metaType, metaId` arguments. For runtime checks covering both kinds, use `instanceof SmrtJunctionBase`; asset associations no longer satisfy `instanceof SmrtJunction`.
 - `conflictColumns` set on junction/upsert tables
 - System tables prefixed `_smrt_`
-- JSON fields stored as strings with `getX()`/`setX()` helpers wrapped in `try/catch`
+- JSON fields stored as text strings use the canonical guarded JSON helpers from `@happyvertical/smrt-core` (`guardedJsonRecord()`, `guardedJsonArray()`, `createGuardedJsonField()`, `parseGuardedJson()`, `serializeGuardedJson()`) for typed fallback defaults, runtime shape validation, and safe serialization.
 
 ### Browser-safe model package roots
 

@@ -24,6 +24,17 @@ import {
   registerCompatibleMethodDecorator,
 } from './compatibility.js';
 
+export {
+  createGuardedJsonField,
+  type GuardedJsonField,
+  type GuardedJsonOptions,
+  guardedJsonArray,
+  guardedJsonRecord,
+  isJsonArray,
+  isJsonRecord,
+  parseGuardedJson,
+  serializeGuardedJson,
+} from '../json-field.js';
 export type { FieldUIHints } from '../scanner/types.js';
 
 type CompatibleFieldDecoratorOptions = FieldOptions & {

@@ -48,12 +48,12 @@ export interface AssemblyOptions extends ProductOptions {
   partReference?: string;
 }
 
-// `@TenantScoped` is registered per concrete STI subclass and must be
-// repeated from `Product` (see `Material`) so assembly reads stay
-// tenant-filtered. Unset `api`/`mcp`/`cli`/`sensitive` exposure does inherit
-// from `Product` via `inheritSubclassExposure`, and is stated explicitly here
-// as clear surface documentation (CRUD without delete over REST, read-only
-// over MCP).
+// `@TenantScoped` inherits deterministically across STI hierarchies from
+// `Product` (#6627), and may also be stated explicitly on subtypes for clarity.
+// Unset `api`/`mcp`/`cli`/`sensitive` exposure inherits from `Product` via
+// `inheritSubclassExposure`, and `api`/`mcp` are stated explicitly here as
+// clear surface documentation (CRUD without delete over REST, read-only over
+// MCP).
 @TenantScoped({ mode: 'optional' })
 @smrt({
   api: {
@@ -62,7 +62,6 @@ export interface AssemblyOptions extends ProductOptions {
   mcp: {
     include: ['list', 'get'], // read-only AI tools, matches Product
   },
-  cli: { skipApiCheck: true },
 })
 export class Assembly extends Product {
   override productType: ProductType = ProductType.ASSEMBLY;

@@ -5,12 +5,13 @@ The Cookbook engine serves the planner and hosts that explicitly choose runtime 
 `@happyvertical/smrt-core/cookbook/engine` (`src/cookbook/engine/`) is the one
 place the rules for changing a [cookbook](cookbook.md) live. A planner UI, a
 local Kitchen MCP server, the CLI and a website all call it; each is an adapter.
-It imports only relative modules and `@happyvertical/smrt-types` types, so it
-runs in Node and in a browser. No SvelteKit, storage, singleton or inference.
-
-It lives in `smrt-core` because the contract and validator (`./cookbook`) do and
-the package DAG forbids a back edge: types -> core. A separate package would add
-a node for pure functions with no other dependency.
+It imports only relative modules, pure `./cookbook` validators, pure
+`ui-metadata` convention helpers, and `@happyvertical/smrt-types`, so it runs
+in Node and in a browser. No SvelteKit, storage, `ObjectRegistry`, `node:*`,
+singleton, or inference. Per [ADR 0006](../../../docs/adr/0006-extract-cookbook-engine-and-app-models-from-smrt-core.md)
+(#6628), `SMRT_COOKBOOK_ENGINE_BOUNDARY` guards this zero-ORM boundary ahead of
+standalone `@happyvertical/smrt-cookbook-engine` publication while
+`@happyvertical/smrt-core/cookbook/engine` remains a semver-safe transition entry.
 
 ## API
 

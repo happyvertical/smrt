@@ -575,6 +575,18 @@ export interface SmartObjectConfig {
   sensitive?: boolean;
 
   /**
+   * Name of the change feed visibility check that decides this table's
+   * entries, as the owning package registers it with
+   * `registerChangeFeedVisibilityCheck()` when its models load.
+   *
+   * A process that knows the table only from a manifest (a lazily activated
+   * app before the models are enabled) has no check to ask, and withholds the
+   * table's entries until it is registered. A table of its own that a subclass
+   * adds needs its own declaration in a manifest-only process.
+   */
+  changeFeedCheck?: string;
+
+  /**
    * Agent/developer knowledge metadata.
    *
    * Set to false to exclude this object from generated smrt-knowledge.json

@@ -17,6 +17,10 @@ import {
  */
 
 import {
+  requireChangeFeedVisibilityCheck,
+  setInheritedChangeFeedCheckResolver,
+} from '../change-feed-required-checks.js';
+import {
   declareChangeFeedSensitiveTable,
   setChangeFeedSensitiveClassResolver,
 } from '../change-feed-sensitivity.js';
@@ -1473,10 +1477,16 @@ function assertStiSensitivity(
   }
 }
 
-function declareSensitiveTable(
+function declareChangeFeedRules(
   config: SmartObjectConfig,
   ...tableNames: (string | undefined)[]
 ): void {
+  if (config.changeFeedCheck) {
+    for (const tableName of tableNames) {
+      if (tableName)
+        requireChangeFeedVisibilityCheck(tableName, config.changeFeedCheck);
+    }
+  }
   if (config.sensitive !== true) return;
   for (const tableName of tableNames) {
     if (tableName) declareChangeFeedSensitiveTable(tableName);
@@ -1492,6 +1502,22 @@ setChangeFeedSensitiveClassResolver((ctor) => {
   const key = getConstructorIndex().get(ctor as typeof SmrtObject);
   if (!key) return false;
   return getClasses().get(key)?.config?.sensitive === true;
+});
+
+// The checks a table's models inherit, handed over for the same reason (#6675).
+setInheritedChangeFeedCheckResolver((tables) => {
+  const checks: Array<[string, string]> = [];
+  for (const [key, { schema }] of getClasses()) {
+    const stored = [ObjectRegistry.getTableName(key), schema?.tableName].filter(
+      (table): table is string => table !== undefined && tables.has(table),
+    );
+    if (!stored.length) continue;
+    for (const ancestor of ObjectRegistry.getInheritanceChain(key)) {
+      const check = ObjectRegistry.getClass(ancestor)?.config?.changeFeedCheck;
+      if (check) for (const table of stored) checks.push([table, check]);
+    }
+  }
+  return checks;
 });
 
 // The registry's ownership-field lookup, handed to the change feed so it
@@ -1810,7 +1836,7 @@ function registerUntracked(
     }
     existing.constructor = ctor;
     setSmrtTableName(ctor, nextTableName);
-    declareSensitiveTable(
+    declareChangeFeedRules(
       existing.config,
       nextTableName,
       existing.schema?.tableName,
@@ -2846,7 +2872,7 @@ function registerUntracked(
   // registration passes the declaration through `manifestEntry.decoratorConfig`
   // rather than the call's own `config` (#2937). Both the resolved name and the
   // schema's own, which can differ.
-  declareSensitiveTable(
+  declareChangeFeedRules(
     mergedConfig,
     tableName,
     schema?.tableName,
@@ -3526,7 +3552,7 @@ function mergeManifestIntoExistingRegistration(
   // The merge can move the recorded name onto the manifest's (#2937). Nothing
   // else on this path re-declares, so a sensitive class merged here would
   // otherwise keep its declaration on the pre-merge name only.
-  declareSensitiveTable(
+  declareChangeFeedRules(
     existing.config,
     manifestTableName,
     objectDef.schema?.tableName,
@@ -4035,7 +4061,7 @@ function registerFromManifestUntracked(
   // performs for that class (#2937). `tableName` here is derived from
   // `decoratorConfig`, while the schema installed below uses
   // `objectDef.schema.tableName` — declare both.
-  declareSensitiveTable(config, tableName, objectDef.schema?.tableName);
+  declareChangeFeedRules(config, tableName, objectDef.schema?.tableName);
 
   // Load pre-generated schema from manifest if available
   // This enables efficient external package consumption without runtime schema generation

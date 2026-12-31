@@ -47,12 +47,14 @@ const NOT_MONEY_NAME = /((?<!dis)count|quantity|qty|percent|ratio|level)/i;
 
 /**
  * Money is stored as integer minor units (cents). An integer field is money
- * when the manifest says so (`ui.format === 'money'`); a field that declares
- * any other format is not, and neither is a framework-managed one. With no
- * declared format the field's name decides.
+ * when the manifest says so (`ui.widget === 'currency'` or legacy
+ * `ui.format === 'money'`); a field that declares any other format is not, and
+ * neither is a framework-managed one. With no declared UI hint the field's name
+ * decides.
  */
 export function isMoneyField(field: CatalogField): boolean {
   if (field.type !== 'integer') return false;
+  if (field.ui?.widget === 'currency') return true;
   const format = field.ui?.format;
   if (format !== undefined) return format === 'money';
   if (field.system) return false;

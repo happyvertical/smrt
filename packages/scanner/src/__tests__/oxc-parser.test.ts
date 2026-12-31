@@ -301,7 +301,7 @@ describe('OXC Parser', () => {
         @smrt()
         class Order extends SmrtObject {
           @foreignKey(Customer)
-          customerId: string = '';
+          customerId: string | null = null;
 
           @oneToMany(OrderItem)
           items: OrderItem[] = [];

@@ -79,6 +79,8 @@ export class Product extends SmrtObject {
   quantity: number = 0; // integer schema field
 }
 
+// `SmrtCollection` subclasses do not require `@smrt()` (add it only for eager
+// module-load registration or collection-level exposure/action overrides).
 export class ProductCollection extends SmrtCollection<Product> {
   static readonly _itemClass = Product;
 }

@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActivationCoordinator } from '../activation.js';
+import { appendChange, ensureChangeFeedTable } from '../change-feed.js';
+import {
+  getAuthorizedTenantScopedChangesSince,
+  registerChangeFeedVisibilityCheck,
+} from '../change-feed-authz.js';
 import { recordSuccessfulMigrate } from '../migrations/migrate-record.js';
 import {
   MigrationRefusedError,
@@ -59,7 +64,9 @@ afterEach(async () => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-function fixture() {
+function fixture(
+  customize?: (objects: SmartObjectManifest['objects']) => void,
+) {
   const objects: Record<string, SmartObjectDefinition> = {};
   const define = (id: string, tableName: string, parent?: string) => {
     const [pkg, name] = id.split(':');
@@ -109,6 +116,7 @@ function fixture() {
     foreignKey: { table: 'activation_customers', column: 'id' },
   };
   define(UNUSED, 'activation_unused');
+  customize?.(objects);
   const manifest: SmartObjectManifest = {
     version: '1',
     timestamp: 0,
@@ -338,6 +346,39 @@ describe(`${engine} lazy activation`, () => {
       isRuntimeModelEnabled(UNUSED, { surface: 'rest', tenantId: 'b' }),
     ).toBe(true);
     expect(isRuntimeModelEnabled(HOST, { surface: 'rest' })).toBe(false);
+  });
+
+  it('withholds feed entries of a table that is not activated until the check it names is registered (#6675)', async () => {
+    const { graph } = fixture((objects) => {
+      objects[CUSTOMER].decoratorConfig.changeFeedCheck = 'customers:rows';
+    });
+    // The replacement in the same table inherits the need for it.
+    expect(graph.tables.activation_customers.changeFeedChecks).toEqual([
+      'customers:rows',
+    ]);
+    expect(graph.tables.activation_host.changeFeedChecks).toBeUndefined();
+    await ensureChangeFeedTable(db);
+    await appendChange(db, { table: 'activation_customers', rowId: 'c' });
+    await appendChange(db, { table: 'activation_host', rowId: 'h' });
+    const served = async () =>
+      (
+        await getAuthorizedTenantScopedChangesSince(db, {
+          since: 0,
+          locals: undefined,
+        })
+      ).changes.map((entry) => entry.rowId);
+    let dispose = () => {};
+    try {
+      expect(await served()).toEqual(['h']);
+      dispose = registerChangeFeedVisibilityCheck(
+        'customers:rows',
+        ({ entries }) => entries.map(() => true),
+      );
+      expect(await served()).toEqual(['c', 'h']);
+    } finally {
+      dispose();
+      globalThis.__smrtChangeFeedRequiredChecks?.delete('activation_customers');
+    }
   });
 
   it('activates FK, module, STI and effective app replacement closures before opening the tenant gate', async () => {

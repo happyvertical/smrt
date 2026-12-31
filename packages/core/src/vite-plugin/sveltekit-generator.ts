@@ -3100,7 +3100,13 @@ export function findCliApiCoherenceViolations(
 
   for (const [className, objectDef] of Object.entries(manifest.objects)) {
     const cliConfig = objectDef.decoratorConfig?.cli;
-    if (cliConfig === false) continue;
+    // Only inspect classes that explicitly declare a `cli` surface (`cli: true`
+    // or `cli: { ... }`). Closed/CRUD-only domain models that omit `cli` use
+    // local in-process CLI defaults and do not require routine
+    // `cli: { skipApiCheck: true }` suppression boilerplate (#6627).
+    if (cliConfig === undefined || cliConfig === null || cliConfig === false) {
+      continue;
+    }
 
     const skipApiCheck: boolean | string[] | undefined =
       typeof cliConfig === 'object' && cliConfig !== null
