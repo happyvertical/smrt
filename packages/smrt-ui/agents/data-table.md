@@ -8,6 +8,15 @@ tables. Virtualized tables retain fixed-height rows in CSS pixels. Their
 `virtualization.rowHeight` sizes the rendered rows and the scroll spacers, so
 callers must choose a height that accommodates their cell content.
 
+## Row headers
+
+Set `rowHeader: true` on the `DataTableColumn` that names a row. Its body cells
+render as `<th scope="row">` (with `role="rowheader"` in the phone card layout),
+keep the `smrt-data-table__cell` class and `data-smrt-part="cell"`, and look
+like the other cells. Selectors for that column must not assume `td`. Loading,
+empty, structural and footer rows are unchanged: structural rows keep their own
+label header.
+
 ## Footer rows
 
 Three ways to put rows under the data, all outside the selectable,
