@@ -18,6 +18,7 @@ describe('smrt-dev-mcp tools', () => {
     expect(names).not.toContain('build-review-context');
     expect(names).not.toContain('check-domain-knowledge');
     expect(names).toContain('build-package-specialist-context');
+    expect(names).toContain('find-capability');
     expect(names).toContain('smrt-architecture');
     expect(names).toContain('review-smrt-project');
     expect(names).toContain('list-agent-skills');

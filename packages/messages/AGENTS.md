@@ -197,7 +197,7 @@ address); `dispatchDue()` leases due rows by compare-and-set
 (`NotificationDelivery.transition()`), creates the single outbound `Email`
 under the lease, and settles sent/retry/failed/uncertain. Never resend an
 `uncertain` row automatically. Contract, retry, and reconciliation policy:
-[agents/notification-outbox.md](agents/notification-outbox.md). New table:
+[agents/notification-outbox.md](agents/notification-outbox.md); scoped outbox/attachment matrix: [agents/scoped-attachment-test-matrix.md](agents/scoped-attachment-test-matrix.md); request-scoped mail executors: [agents/mail-executor-context.md](agents/mail-executor-context.md). New table:
 consumers run `db:migrate`.
 
 Protected SMS uses `enqueueSms()`, an explicit tenant SMS Account, a trusted

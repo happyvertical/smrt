@@ -9,6 +9,7 @@ import {
   buildComponentModels,
   bundleDirFor,
   checkBundle,
+  checkContextMapCompleteness,
 } from './knowledge-okf.ts';
 
 type OutputFormat = 'json' | 'markdown';
@@ -65,11 +66,26 @@ async function main(): Promise<void> {
   // generator only under --generated (#5705): the post-merge workflow owns
   // them, so a PR neither carries nor is failed by them. Like the other
   // stale-* findings these are errors under --strict, warnings otherwise.
-  const okfIssues: KnowledgeIssue[] = checkBundle(
-    buildComponentModels(index),
-    bundleDirFor(index.rootDir),
-    { generated: hasFlag('--generated') },
-  ).map((issue) => ({
+  const componentModels = buildComponentModels(index);
+  const workspacePackages = index.packages
+    .filter(
+      (pkg) =>
+        !pkg.isWorkspaceRoot &&
+        !pkg.isInstalledDependency &&
+        pkg.relativeDirectory.startsWith('packages/'),
+    )
+    .map((pkg) => ({
+      packageName: pkg.name,
+      directory: pkg.relativeDirectory,
+    }));
+  const okfIssues: KnowledgeIssue[] = [
+    ...checkBundle(componentModels, bundleDirFor(index.rootDir), {
+      generated: hasFlag('--generated'),
+    }),
+    ...checkContextMapCompleteness(componentModels, index.rootDir, {
+      workspacePackages,
+    }),
+  ].map((issue) => ({
     severity: options.strict ? 'error' : 'warning',
     code: issue.code,
     message: issue.message,

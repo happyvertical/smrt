@@ -8,9 +8,10 @@
  *   components/<unscoped>.md    one OKF component page per installed package
  *                               that ships one, `package_version` re-stamped
  *                               from the installed `package.json`
- *   intents/index.md            the intent index, rows limited to intents with
- *                               an installed home package
- *   intents/<slug>.md           those intents' pages
+ *   intents/index.md            the full intent index, with installed vs
+ *                               `available via @happyvertical/<pkg>` status
+ *                               annotated on home packages (#6629)
+ *   intents/<slug>.md           all shipped intent pages
  *
  * Concept IDs keep the monorepo form (`/components/smrt-jobs.md`), resolved
  * against the bundle directory. A link to the page of an uninstalled package
