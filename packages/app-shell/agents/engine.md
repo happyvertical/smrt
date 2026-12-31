@@ -180,7 +180,10 @@ for that package.
   step's place (from 0) and the package's own words, since an error's details
   do not cross the worker boundary. Who may ask, an operation the caller is
   not offered, the row caps and an engine failure are thrown as for one
-  operation, with nothing saved. At most
+  operation, with nothing saved. The host turns a list away before it is
+  sent to the worker (`packageBatchProblem`): one that is empty or longer
+  than the maximum, unread, and a step whose `input` or `from` is not a plain
+  object, since sending strips what kind of thing it was. At most
   `MAX_PACKAGE_BATCH` steps.
 - **Who ran it** (`db/package-operations.ts`, table `_app_package_operations`).
   A package's records name a Profile and the engine has none for a user
