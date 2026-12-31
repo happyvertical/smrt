@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageCount": 96,
+  "packageCount": 95,
   "catalogCount": 65,
   "aggregateCount": 69,
   "english": 21226,
@@ -145,11 +145,6 @@
       "kind": "interface",
       "english": 206,
       "spanish": 206
-    },
-    "gnode": {
-      "kind": "framework",
-      "english": 0,
-      "spanish": 0
     },
     "human-resources": {
       "kind": "interface",

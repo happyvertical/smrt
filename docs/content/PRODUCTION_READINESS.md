@@ -103,8 +103,7 @@ classify workspace members into four explicit operational categories (#6632):
   `@happyvertical/smrt-ios-cloud-session`, `@happyvertical/smrt-mobile` (Kotlin
   Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
-  (internal CI verification harnesses), plus `@happyvertical/smrt-gnode` (quarantined
-  stub below). `scripts/check-standards.mjs` forbids `"private": true` packages from
+  (internal CI verification harnesses). `scripts/check-standards.mjs` forbids `"private": true` packages from
   entering `.changeset/config.json`'s npm fixed release group.
 - **Sunset compatibility shims & quarantined single-app surfaces:**
   - `@happyvertical/smrt-affiliates`: **Deprecated compatibility shim** over
@@ -112,10 +111,6 @@ classify workspace members into four explicit operational categories (#6632):
     Carries npm `"deprecated"` metadata and `AFFILIATES_SUNSET_TARGET = '1.0.0'`;
     builders and agents must never add new dependencies on `smrt-affiliates`, and
     the package is scheduled for removal at `v1.0.0`.
-  - `@happyvertical/smrt-gnode`: **Quarantined private `0.1.0` stub** (`"private": true`,
-    excluded from npm releases). All methods return empty placeholders; must not be
-    recommended to builders or agents, and requires an approved multi-consumer L3
-    Graduation Gate RFC before any implementation.
   - `@happyvertical/smrt-education` single-app presets (`hearth-catalog-providers.ts`,
     `hearth-class-crunchlabs.ts`, `hearth-easy-peasy-grade4.ts`, `sources/class-crunchlabs*`):
     Neutral catalog feed contracts live in `catalog-provider-feeds.ts` with zero

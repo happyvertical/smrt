@@ -86,7 +86,6 @@ body:
         - "@happyvertical/smrt-accounts"
         - "@happyvertical/smrt-profiles"
         - "@happyvertical/smrt-tags"
-        - "@happyvertical/smrt-gnode"
         - "New package"
         - "Multiple packages"
         - "Framework-wide"
