@@ -63,6 +63,7 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
 | `src/lib/server/attention.ts`, `manual.ts`, `src/lib/ui/accent.ts` | Attention queue, Help (`manual_search`) and the product accent: [product surfaces](agents/product-surfaces.md). |
 | `src/lib/server/backup*.ts`, `src/routes/settings/backup/` | Backup and restore to a folder or the vault (desktop only): [product surfaces](agents/product-surfaces.md). |
 | `src/lib/server/phone-access.ts`, `phone-sessions.ts`, `src/routes/settings/phone-access/` | Phone access over home network, tailnet or relay (desktop only): [product surfaces](agents/product-surfaces.md). |
+| `src/lib/server/offered-packages.ts`, `package-operations.ts`, `src/lib/ui/operation-forms.ts`, `src/routes/actions/` | The packages a product offers and their operations as REST, tools and forms: [product surfaces](agents/product-surfaces.md) "Package actions". |
 | `src/routes/` | `/api/shell/*`, `/api/app/[...path]`, `/api/events`, `/mcp`, `/setup`, health and owner data pages. |
 
 ## Invariants

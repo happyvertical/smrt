@@ -270,3 +270,34 @@ for (const [type, preview, expected] of [
     expect(description.lines.join(' ')).toContain('Undo restores');
   });
 }
+
+it('shows every value an operation was asked with, at any depth', async () => {
+  const { inputLines } = await import('./approvals.ts');
+  const words = (name: string) => name.toUpperCase();
+  expect(
+    inputLines(
+      {
+        operationId: 'k',
+        note: 'x',
+        all: true,
+        ids: ['a', 'b'],
+        lines: [{ skuId: 's', qty: 3 }],
+        empty: '',
+        cleared: null,
+        none: [],
+        absent: undefined,
+      },
+      words,
+    ),
+  ).toEqual([
+    'NOTE: x',
+    'ALL: true',
+    'IDS 1: a',
+    'IDS 2: b',
+    'LINES 1 · SKUID: s',
+    'LINES 1 · QTY: 3',
+    'EMPTY: —',
+    'CLEARED: —',
+    'NONE: —',
+  ]);
+});

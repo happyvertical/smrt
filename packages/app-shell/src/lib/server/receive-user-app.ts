@@ -34,6 +34,7 @@ import {
   safeId,
   tenantAppDirs,
 } from './host.ts';
+import { offeredPackages } from './offered-packages.ts';
 import { assertOwner } from './owner.ts';
 import { ShellVersionStore } from './version-store.ts';
 
@@ -145,6 +146,7 @@ export async function receiveOwnUserApp(
       database: provider.config(schema),
       bundle,
       tenantId: tenant,
+      ...offeredPackages(),
       completion: {
         key: RECEIVE_COMPLETION_KEY,
         value: JSON.stringify({
@@ -213,6 +215,7 @@ export async function receiveOwnUserApp(
     bundle,
     database: provider.config(schema),
     tenantId: tenant,
+    ...offeredPackages(),
   });
   const after = await store.list();
   const historyOk =

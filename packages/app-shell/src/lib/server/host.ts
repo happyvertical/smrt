@@ -72,6 +72,7 @@ import {
   type HostMetrics,
 } from './host-lifecycle.ts';
 import { recordLimitNotice } from './limit-notices.ts';
+import { offeredPackages, setOfferedPackages } from './offered-packages.ts';
 import { assertOwner, PolicyError } from './owner.ts';
 import {
   bindAmbientShellScope,
@@ -198,6 +199,14 @@ export interface ShellContext {
   trustedProxyHops?: () => number;
   /** Session cookie name so guest admission refuses any cookie-bearing request. */
   sessionCookieName?: () => string | undefined;
+  /**
+   * The SMRT packages whose recipes an app here may turn on (package names),
+   * and where they are found (`offered-packages.ts`). The product decides;
+   * the shell names none. Absent: what the environment says
+   * (`SMRT_APP_SHELL_PACKAGES`), which is nothing unless a product set it.
+   */
+  packages?: readonly string[];
+  packagesFrom?: URL | string;
 }
 
 /** Everything the shell holds for one app (one tenant's, or the local one). */
@@ -248,6 +257,11 @@ const lifecycle = new HostLifecycle();
 
 export function configureShell(next: ShellContext): void {
   context = next;
+  setOfferedPackages(
+    next.packages
+      ? { packages: next.packages, packagesFrom: next.packagesFrom }
+      : undefined,
+  );
   profileCache = null;
   lifecycle.configure(next.lifecycle);
 }
@@ -720,6 +734,7 @@ export function openDraftHost(
       ...(appLimits ? { appLimits } : {}),
       ...(methodCode ? { methodCode } : {}),
       ...(methods ? { methods } : {}),
+      ...offeredPackages(),
       // A draft on PostgreSQL reopens with the LIVE app's config; its own
       // schema comes from the marker in `dir`.
       ...(database ? { database } : {}),
@@ -1007,6 +1022,7 @@ export async function migrateOwnAppToPostgres(): Promise<MigrateToPostgresResult
     database: provider.config(schema),
     versions: await store.list(),
     provision: () => provider.provision(schema),
+    ...offeredPackages(),
   });
 }
 
@@ -1042,6 +1058,7 @@ export async function downgradeOwnAppToSqlite(): Promise<DowngradeToSqliteResult
     dataDir: live,
     database: provider.config(appSchemaName(tenant, app.id as string)),
     versions: await store.list(),
+    ...offeredPackages(),
   });
 }
 
@@ -1199,6 +1216,7 @@ async function openLive(holder: Holder): Promise<AppHost> {
         : { admitWrite: requireContext().admitAppWrite }),
       ...(methodsOf(holder) ? { methods: methodsOf(holder) } : {}),
       ...(database ? { database } : {}),
+      ...offeredPackages(),
     }),
   );
   wireHostEvents(host, 'live', holder.tenantId);

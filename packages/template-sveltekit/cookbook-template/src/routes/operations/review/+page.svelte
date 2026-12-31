@@ -8,7 +8,7 @@ import { tick, untrack } from 'svelte';
 import { M } from '../../../lib/i18n/cookbook.js';
 import { MAX_STOCK_PRODUCTS } from '../../../lib/imported-units.js';
 import NativeRecordPager from '../../../lib/native-operations/NativeRecordPager.svelte';
-import type { NativePageState } from '../../../lib/native-operations/paging.js';
+import type { RecordPageState } from '@happyvertical/smrt-svelte/operations/forms';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
@@ -110,7 +110,7 @@ function submitting(event: SubmitEvent, name: string) {
 }
 
 /** Everything on one page needs no search or paging. */
-const paged = (state: NativePageState) => state.more || state.page > 1 || !!state.search;
+const paged = (state: RecordPageState) => state.more || state.page > 1 || !!state.search;
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>

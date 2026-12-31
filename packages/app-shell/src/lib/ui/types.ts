@@ -172,6 +172,13 @@ export interface Description {
   transactions?: TransactionBinding[];
   experience?: AppExperience;
   pendingApprovals: number;
+  /**
+   * Record actions a package list keeps to its package's own operations
+   * (#6693): nobody adds, edits or deletes such a row by hand.
+   */
+  packageKept?: Record<string, ('create' | 'update' | 'delete')[]>;
+  /** How many package operations the owner may run (#6693); absent with none. */
+  packageActions?: number;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;
   /** Staff only: what this member may do with each listed model. Absent for the owner (everything). */
@@ -219,6 +226,12 @@ export type ApprovalAction =
   | { kind: 'tool'; name: string; args: Record<string, unknown> }
   | { kind: 'rest'; method: string; url: string; body?: string }
   | { kind: 'record-delete'; model: string; id: string }
+  | {
+      kind: 'package-operation';
+      recipe: string;
+      operation: string;
+      input: Record<string, unknown>;
+    }
   | {
       kind: 'restore-backup';
       choice: {

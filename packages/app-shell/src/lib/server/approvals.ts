@@ -41,6 +41,13 @@ export type ApprovalAction =
   | { kind: 'tool'; name: string; args: Record<string, unknown> }
   | { kind: 'rest'; method: string; url: string; body?: string }
   | { kind: 'record-delete'; model: string; id: string }
+  /** A package's operation that cannot be undone (`package-operations.ts`). */
+  | {
+      kind: 'package-operation';
+      recipe: string;
+      operation: string;
+      input: Record<string, unknown>;
+    }
   /** Restore a backup a tool asked for; never with a recovery code (backup.ts). */
   | { kind: 'restore-backup'; choice: RestoreChoice }
   /** Apply the changes waiting; pinned to the digest the owner reviewed (changes.ts). */
@@ -319,6 +326,14 @@ function isAction(v: unknown): v is ApprovalAction {
     return typeof a.method === 'string' && typeof a.url === 'string';
   if (a.kind === 'record-delete')
     return typeof a.model === 'string' && typeof a.id === 'string';
+  if (a.kind === 'package-operation')
+    return (
+      typeof a.recipe === 'string' &&
+      typeof a.operation === 'string' &&
+      !!a.input &&
+      typeof a.input === 'object' &&
+      !Array.isArray(a.input)
+    );
   if (a.kind === 'restore-backup')
     return !!a.choice && typeof a.choice === 'object' && !('code' in a.choice);
   if (a.kind === 'apply-batch')
@@ -481,6 +496,14 @@ export async function decideApproval(
           authorCaller(decider, host),
           action.model,
           action.id,
+        );
+      else if (action.kind === 'package-operation')
+        result = await host.packageOperation(
+          authorCaller(decider, host),
+          action.recipe,
+          action.operation,
+          action.input,
+          { approved: true },
         );
       else
         result = await host.rest(
