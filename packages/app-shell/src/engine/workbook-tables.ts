@@ -1,13 +1,24 @@
 // Which rows of a worksheet belong to the table under one row of headings.
 // Plain data in, plain data out: no database, no app, no package.
+//
+// Nothing here guesses that a row is not data. A row is left out only for a
+// reason that can be checked (it repeats the headings, it adds up the rows
+// above it, it has nothing in the table's columns, the person said so);
+// every other row is data, and a row that cannot be data is a problem the
+// caller refuses by its number.
 import type { Cell, Sheet } from '@happyvertical/spreadsheets';
 
 /** Why a row of the chosen worksheet is not imported. */
 export type WorkbookLeftOutReason =
-  | 'heading'
+  /** It says the headings again. */
   | 'repeated_headings'
+  /** It adds up the counted column of the rows above it. */
   | 'total'
+  /** It has nothing in the columns the table reads. */
   | 'note'
+  /** The mapping names it as a row to leave out. */
+  | 'named'
+  /** It is at or below the headings of another table of the mapping. */
   | 'other_table'
   | 'after_last_row';
 
@@ -23,7 +34,18 @@ export interface WorkbookLeftOutRows {
 }
 
 type Cells = ReadonlyMap<number, Cell>;
-type Row = { row: number; cells: Cells };
+
+/** A row below the headings: data, left out for a reason, or a problem. */
+export interface WorkbookTableRow {
+  row: number;
+  cells: Cells;
+  leftOut?: WorkbookLeftOutReason;
+  /**
+   * `unnamed`: nothing in the columns that name a row, and it is no total.
+   * `total`: it is labelled a total and does not add up the rows above.
+   */
+  problem?: { kind: 'unnamed' } | { kind: 'total'; says: number; sum: number };
+}
 
 /** A cell that only has formatting, spaces or a formula showing nothing is blank. */
 export function filled(cell: Cell | undefined): cell is Cell {
@@ -34,15 +56,6 @@ export function filled(cell: Cell | undefined): cell is Cell {
   return typeof value !== 'string' || value.trim() !== '';
 }
 
-const isText = (cell: Cell | undefined) =>
-  filled(cell) && typeof cell.value === 'string' && !cell.formula;
-const isFigure = (cell: Cell | undefined) =>
-  filled(cell) &&
-  ((typeof cell.value === 'number' && Number.isFinite(cell.value)) ||
-    cell.value instanceof Date);
-/** A count typed as text. The row holding it is data that cannot be read. */
-const isTextFigure = (cell: Cell | undefined) =>
-  isText(cell) && /^[-+]?\d[\d.,\s]*$/.test(String(cell?.value).trim());
 const label = (cell: Cell | undefined) =>
   typeof cell?.value === 'string'
     ? cell.value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
@@ -62,214 +75,153 @@ function sumsRowsAbove(cell: Cell | undefined, sheet: string, row: number) {
     )
   );
 }
+const figure = (cell: Cell | undefined) =>
+  typeof cell?.value === 'number' && Number.isFinite(cell.value)
+    ? cell.value
+    : undefined;
 
 export interface WorkbookTableShape {
   headerRow: number;
-  start: number;
-  end: number;
   /** The columns a row is read from. */
   picked: readonly number[];
-  /** Columns that name a row or count it. */
-  keys: readonly number[];
-  /** Columns that hold figures in a data row, the counted one first. */
-  measures: readonly number[];
-  totalsRows?: readonly number[];
-  /** The person's own end of the table: nothing before it is another table. */
+  /** Columns that name a row. */
+  names: readonly number[];
+  /** The column that counts what a row adds. */
+  count?: number;
+  /** The person's own end of the table. */
   lastRow?: number;
+  /** The row of the next table's headings on this worksheet. */
+  nextTable?: number;
+  /** Rows the person said are not data. */
+  leaveOut?: readonly number[];
 }
 
 /**
- * Read a table row by row past blank rows. A blank row, formatted or not, does
- * not end the table; a table with its own headings does.
+ * Read a table row by row, in order, to the end of the worksheet. A blank
+ * row does not end it.
  */
 export function* tableRows(
   sheet: Sheet,
   table: WorkbookTableShape,
-): Generator<Row & { leftOut?: WorkbookLeftOutReason }> {
-  const { headerRow, start, end, picked, keys, measures, lastRow } = table;
-  const inside = (cells: Cells) =>
-    [...cells].filter(
-      ([col, cell]) => col >= start && col <= end && filled(cell),
+): Generator<WorkbookTableRow> {
+  const { headerRow, picked, names, count, lastRow, nextTable } = table;
+  const leaveOut = new Set(table.leaveOut);
+  const headings = picked.map(
+    (col) => [col, label(sheet.cells.get(headerRow, col))] as const,
+  );
+  const repeatsHeadings = (cells: Cells) => {
+    const said = headings.filter(([col]) => filled(cells.get(col)));
+    return (
+      said.length > 0 &&
+      names.every((col) => said.some(([c]) => c === col)) &&
+      said.every(
+        ([col, heading]) => heading && label(cells.get(col)) === heading,
+      )
     );
-  const headings = new Map<number, Cell>();
-  for (const col of picked) {
-    const cell = sheet.cells.get(headerRow, col);
-    if (cell) headings.set(col, cell);
-  }
-  const repeatsHeadings = (cells: Cells) =>
-    headings.size > 0 &&
-    [...headings].every(
-      ([col, cell]) => label(cell) && label(cells.get(col)) === label(cell),
-    );
-
-  const blocks: { rows: Row[]; touching: boolean }[] = [];
-  let previous = headerRow;
-  const elsewhere: Row[] = [];
-  for (const [row, cells] of sheet.cells.rows()) {
-    if (row <= headerRow) continue;
-    if (!inside(cells).length) {
-      if ([...cells.values()].some(filled)) elsewhere.push({ row, cells });
-      continue;
-    }
-    const block = blocks.at(-1);
-    if (block && previous === row - 1) block.rows.push({ row, cells });
-    else
-      blocks.push({ rows: [{ row, cells }], touching: row === headerRow + 1 });
-    previous = row;
-  }
-
-  // Below another table, until this one goes on. A block of notes has no figures.
-  let separate: false | 'notes' | 'table' = false;
-  let above: Cells | undefined;
-  // Running sums of each column.
+  };
+  // What each column adds up to: since the last total, and in all.
   let sinceTotal = new Map<number, number>();
   const overall = new Map<number, number>();
   const near = (value: number, sum = 0) =>
     Math.abs(value - sum) <= 1e-6 * Math.max(1, Math.abs(sum));
-  const isTotal = ({ row, cells }: Row) => {
-    if (table.totalsRows?.includes(row)) return true;
-    const count = cells.get(measures[0]);
-    if (
-      picked.some((col) => sumsRowsAbove(cells.get(col), sheet.name, row)) &&
-      (!filled(count) || sumsRowsAbove(count, sheet.name, row))
-    )
-      return true;
-    const texts = inside(cells).filter(([, cell]) => isText(cell));
-    const alone = texts.length === 1 && totalLabel.test(label(texts[0][1]));
-    if (alone && (!filled(count) || texts[0][0] === measures[0])) return true;
-    // A total can repeat the unit or the place of the row above. Anything else
-    // in the row, such as a date or a price, makes it a real row of that name.
-    const named = keys.find(
-      (col) => col !== measures[0] && totalLabel.test(label(cells.get(col))),
-    );
-    const repeats =
-      named !== undefined &&
-      inside(cells).every(
-        ([col, cell]) =>
-          col === named ||
-          col === measures[0] ||
-          (isText(cell) && label(cell) === label(above?.get(col))),
-      );
-    if (!alone && !repeats) return false;
-    // A date, or a price that does not add up the rows above, makes it a row of
-    // its own, such as the sale of something with this name.
-    return [sinceTotal, overall].some(
-      (sums) =>
-        typeof count?.value === 'number' &&
-        near(count.value, sums.get(measures[0])) &&
-        !inside(cells).some(
-          ([col, cell]) =>
-            isFigure(cell) &&
-            !sumsRowsAbove(cell, sheet.name, row) &&
-            (cell.value instanceof Date ||
-              !near(Number(cell.value), sums.get(col))),
-        ),
-    );
-  };
 
-  const results: (Row & { leftOut?: WorkbookLeftOutReason })[] = [];
-  for (const { rows, touching } of blocks) {
-    let judged = touching || lastRow !== undefined;
-    let note = false;
-    for (const [index, entry] of rows.entries()) {
-      const { row, cells } = entry;
-      const leave = (leftOut: WorkbookLeftOutReason) =>
-        results.push({ ...entry, leftOut });
-      if (lastRow !== undefined && row > lastRow) {
-        leave('after_last_row');
-        continue;
-      }
-      if (repeatsHeadings(cells)) {
-        separate = false;
-        judged = true;
-        leave('repeated_headings');
-        continue;
-      }
-      if (!judged) {
-        judged = true;
-        const rest = rows.slice(index);
-        const content = inside(cells).map(([, cell]) => cell);
-        const textCount = (other: Cells) =>
-          measures.some((col) => isTextFigure(other.get(col)));
-        const figures = rest.some(
-          (other) =>
-            textCount(other.cells) ||
-            inside(other.cells).some(([, cell]) => isFigure(cell)),
-        );
-        const ownHeadings =
-          !textCount(cells) &&
-          rest.length > 1 &&
-          content.filter(isText).length > 1 &&
-          !content.some(isFigure) &&
-          (measures.some((col) => isText(cells.get(col))) ||
-            !rest.some((other) =>
-              measures.some((col) => isFigure(other.cells.get(col))),
-            ));
-        if (ownHeadings && separate !== 'table')
-          separate = figures ? 'table' : 'notes';
-        note = !figures;
-      }
-      // A named row with a count below notes belongs to this table again.
-      const amount = cells.get(measures[0]);
-      if (
-        separate === 'notes' &&
-        (isFigure(amount) || isTextFigure(amount)) &&
-        keys.some((col) => col !== measures[0] && filled(cells.get(col)))
-      )
-        separate = false;
-      if (separate) {
-        leave('other_table');
-        continue;
-      }
-      if (isTotal(entry)) {
-        sinceTotal = new Map();
-        leave('total');
-        continue;
-      }
-      const read = picked.flatMap((col) => {
-        const cell = cells.get(col);
-        return filled(cell) ? [{ col, cell }] : [];
-      });
-      if (note || !read.length) {
-        leave('note');
-        continue;
-      }
-      if (!keys.some((col) => filled(cells.get(col)))) {
-        if (read.every(({ cell }) => cell.formula)) {
-          leave('note');
-          continue;
-        }
-        if (read.length === 1) {
-          leave('heading');
-          continue;
-        }
-      }
-      if (
-        read.length === 1 &&
-        isText(read[0].cell) &&
-        !measures.includes(read[0].col) &&
-        !inside(cells).some(([, cell]) => isFigure(cell))
-      ) {
-        leave('heading');
-        continue;
-      }
-      for (const [col, { value }] of cells)
-        if (typeof value === 'number' && Number.isFinite(value))
-          for (const sums of [sinceTotal, overall])
-            sums.set(col, (sums.get(col) ?? 0) + value);
-      above = cells;
-      results.push(entry);
-    }
-  }
-  for (const entry of elsewhere)
-    results.push({
-      ...entry,
-      leftOut:
-        lastRow !== undefined && entry.row > lastRow
-          ? 'after_last_row'
-          : 'other_table',
+  const rows = [...sheet.cells.rows()]
+    .filter(([row]) => row > headerRow)
+    .sort(([a], [b]) => a - b);
+  for (const [row, cells] of rows) {
+    if (![...cells.values()].some(filled)) continue;
+    const leave = (leftOut: WorkbookLeftOutReason): WorkbookTableRow => ({
+      row,
+      cells,
+      leftOut,
     });
-  yield* results.sort((a, b) => a.row - b.row);
+    if (lastRow !== undefined && row > lastRow) {
+      yield leave('after_last_row');
+      continue;
+    }
+    if (nextTable !== undefined && row >= nextTable) {
+      yield leave('other_table');
+      continue;
+    }
+    if (leaveOut.has(row)) {
+      yield leave('named');
+      continue;
+    }
+    if (!picked.some((col) => filled(cells.get(col)))) {
+      yield leave('note');
+      continue;
+    }
+    if (repeatsHeadings(cells)) {
+      yield leave('repeated_headings');
+      continue;
+    }
+    const named = names.filter((col) => filled(cells.get(col)));
+    const labelled =
+      named.length === 1 && totalLabel.test(label(cells.get(named[0])));
+    // With no counted column a row called Total is a thing of that name.
+    // A formula that adds up the rows above, and does: a subtotal, whatever
+    // its row is called, unless the row is named in full like a thing.
+    const subtotal =
+      count !== undefined &&
+      named.length < names.length &&
+      sumsRowsAbove(cells.get(count), sheet.name, row);
+    if (!named.length || ((labelled || subtotal) && count !== undefined)) {
+      const says = count === undefined ? undefined : figure(cells.get(count));
+      const sums = [sinceTotal, overall];
+      // Anything else in the row that is not a sum of the rows above (a
+      // date, a price of its own) makes it a row of that name.
+      const others = picked.filter(
+        (col) => col !== count && col !== named[0] && filled(cells.get(col)),
+      );
+      const adds =
+        says !== undefined &&
+        sums.some(
+          (sum) =>
+            near(says, sum.get(count as number)) &&
+            others.every((col) => {
+              const cell = cells.get(col);
+              if (cell?.value instanceof Date) return false;
+              const value = figure(cell);
+              return value === undefined || near(value, sum.get(col));
+            }),
+        );
+      if (adds) {
+        sinceTotal = new Map();
+        yield leave('total');
+        continue;
+      }
+      if (!named.length) {
+        yield { row, cells, problem: { kind: 'unnamed' } };
+        continue;
+      }
+      // Labelled a total, with nothing else that would make it a thing.
+      if (labelled && !others.length) {
+        if (!filled(cells.get(count as number))) {
+          yield leave('total');
+          continue;
+        }
+        if (says !== undefined) {
+          yield {
+            row,
+            cells,
+            problem: {
+              kind: 'total',
+              says,
+              sum: sinceTotal.get(count as number) ?? 0,
+            },
+          };
+          continue;
+        }
+      }
+    }
+    for (const col of picked) {
+      const value = figure(cells.get(col));
+      if (value !== undefined)
+        for (const sums of [sinceTotal, overall])
+          sums.set(col, (sums.get(col) ?? 0) + value);
+    }
+    yield { row, cells };
+  }
 }
 
 /** Adjacent rows left out for the same reason, as one named range. */

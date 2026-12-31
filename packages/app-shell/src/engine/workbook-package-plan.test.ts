@@ -290,29 +290,40 @@ describe.each(roles)('rows below a blank row: $role', (fixture) => {
     expect(reviewed.total?.sum).toBe(10);
   });
 
-  it('keeps a separate table out and names its rows', () => {
-    const { reviewed } = read([
+  it('refuses a table of something else typed below, until the person ends the table', () => {
+    const rows = [
       headings,
       ...range(1, 3).map(row),
       [],
       ['Supplier', 'Contact', 'Notes', 'City', 'Phone'],
       ['Acme', 'Ann', 'Weekly', 'Calgary', 5551234],
       ['Best', 'Bob', 'Monthly', 'Edmonton', 5554321],
-    ]);
+    ];
+    // Never a guess that rows are not data: the first of them is refused.
+    expect(() => read(rows)).toThrow(
+      expect.objectContaining({ code: 'rows', rows: [6] }),
+    );
+    const { reviewed } = read(rows, { lastRow: 4 });
     expect(reviewed.total?.sum).toBe(6);
     expect(reviewed.leftOut).toEqual([
-      { sheet: table.sheet, reason: 'other_table', from: 6, to: 8, count: 3 },
+      {
+        sheet: table.sheet,
+        reason: 'after_last_row',
+        from: 6,
+        to: 8,
+        count: 3,
+      },
     ]);
   });
 
-  it('leaves out notes, section names, totals and repeated headings, and names them', () => {
+  it('leaves out totals and repeated headings, and the rows the person names, and says which', () => {
     const section: Value[] = headings.map((_, index) =>
       index === 0 ? 'Preserves' : null,
     );
     const totals: Value[] = headings.map(() => null);
     totals[0] = 'Total';
     totals[headings.indexOf(counted)] = 10;
-    const { reviewed, leftOut } = read([
+    const rows = [
       headings,
       section,
       ...range(1, 2).map(row),
@@ -322,15 +333,50 @@ describe.each(roles)('rows below a blank row: $role', (fixture) => {
       totals,
       [],
       ['Counted by', 'Ann'],
-    ]);
+    ];
+    // A section name and a note stand in the table's columns: refused by
+    // their row until the person says they are not rows.
+    expect(() => read(rows)).toThrow(
+      expect.objectContaining({ code: 'rows', rows: [2] }),
+    );
+    expect(() => read(rows, { leaveOut: [2] })).toThrow(
+      expect.objectContaining({ code: 'rows', rows: [11] }),
+    );
+    const { reviewed, leftOut } = read(rows, { leaveOut: [2, 11] });
     expect(reviewed.total?.sum).toBe(10);
     expect(leftOut).toEqual([
-      ['heading', 2, 2],
+      ['named', 2, 2],
       ['repeated_headings', 6, 6],
       ['total', 9, 9],
-      ['note', 11, 11],
+      ['named', 11, 11],
     ]);
     expect(reviewed.leftOut[0].text).toBe('Preserves');
+  });
+
+  it('refuses a row below a blank row that it cannot read, never leaves it out', () => {
+    const at = headings.indexOf(counted);
+    for (const value of ['ten', null]) {
+      const broken = row(4);
+      broken[at] = value;
+      expect(() =>
+        read([headings, ...range(1, 3).map(row), [], broken]),
+      ).toThrow(
+        expect.objectContaining({
+          code: 'rows',
+          rows: [6],
+          message: expect.stringContaining(`“${counted}”`),
+        }),
+      );
+    }
+  });
+
+  it('refuses a total that does not add up the rows above it', () => {
+    const totals: Value[] = headings.map(() => null);
+    totals[headings.indexOf('Item')] = 'Total';
+    totals[headings.indexOf(counted)] = 99;
+    expect(() => read([headings, ...range(1, 4).map(row), totals])).toThrow(
+      /row 6: the total says 99 and the rows above it add up to 10/,
+    );
   });
 
   it('names the worksheet and row of a row it cannot read', () => {
@@ -419,60 +465,202 @@ describe('table reading', () => {
     });
   });
 
-  it('reads on below a block of notes', () => {
+  it('reads on below notes the person named, and refuses them unnamed', () => {
+    const rows = [
+      stockHeadings,
+      stockRow(1),
+      [],
+      ['Counted by', 'Ann'],
+      ['Checked by', 'Bob'],
+      [],
+      ...range(2, 3).map(stockRow),
+    ];
+    expect(() => read(rows)).toThrow(/“Stock”, row 4: “Quantity” is empty/);
     expect(
-      openings([
-        stockHeadings,
-        stockRow(1),
-        [],
-        ['Counted by', 'Ann'],
-        ['Checked by', 'Bob'],
-        [],
-        ...range(2, 3).map(stockRow),
-      ]),
+      read(rows, { ...stock, leaveOut: [4, 5] })
+        .runs.filter(({ step }) => step === 'opening')
+        .map(({ input }) => input.qty),
     ).toEqual([1, 2, 3]);
+  });
+
+  it('leaves out a note that stands beside the table, and says so', () => {
+    const result = read([
+      stockHeadings,
+      stockRow(1),
+      [null, null, 'checked', null, null],
+      stockRow(2),
+    ]);
+    expect(result.review.tables[0]).toMatchObject({
+      rows: 2,
+      leftOut: [{ reason: 'note', from: 3, to: 3, text: 'checked' }],
+    });
+  });
+
+  it('reads every row of a table of names only, below blank rows too', () => {
+    const things: WorkbookPackageTable = {
+      key: 'things',
+      sheet: 'Things',
+      headerRow: 1,
+      columns: { code: 'Code', item: 'Item' },
+      names: ['code', 'item'],
+      steps: [
+        {
+          key: 'thing',
+          recipe: 'shop',
+          operation: 'addThing',
+          each: ['code'],
+          input: { name: { column: 'item' }, code: { column: 'code' } },
+        },
+      ],
+    };
+    const names = (rows: Rows, table = things) =>
+      read(rows, table).runs.map(({ input }) => input.name);
+    expect(
+      names([
+        ['Code', 'Item'],
+        ['M1', 'Mug'],
+        [],
+        ['B1', 'Bowl'],
+        ['J1', 'Jug'],
+        [],
+        // A thing called Total, with a number for a code.
+        [101, 'Total'],
+      ]),
+    ).toEqual(['Mug', 'Bowl', 'Jug', 'Total']);
+    // One column.
+    expect(
+      names([['Item'], ['Shop'], [], ['Warehouse'], ['Total']], {
+        ...things,
+        columns: { item: 'Item' },
+        names: ['item'],
+        steps: [
+          {
+            key: 'thing',
+            recipe: 'shop',
+            operation: 'addThing',
+            each: ['item'],
+            input: { name: { column: 'item' } },
+          },
+        ],
+      }),
+    ).toEqual(['Shop', 'Warehouse', 'Total']);
+  });
+
+  it('keeps the zeros a code is shown with, and refuses a number shown another way', () => {
+    const shown = (numberFormat: string): Cell => ({
+      value: 123,
+      type: 'number',
+      numberFormat,
+    });
+    const codes = (code: Cell) =>
+      read([stockHeadings, [code, 'Eggs', 'jar', 1, 5]])
+        .runs.filter(({ step }) => step === 'thing')
+        .map(({ input }) => input.code);
+    expect(codes(shown('000000'))).toEqual(['000123']);
+    expect(codes(shown('General'))).toEqual(['123']);
+    expect(() => codes(shown('#,##0.00'))).toThrow(
+      /row 2: “Code” is a number shown as “#,##0.00”/,
+    );
   });
 
   it('names a count typed as text below notes', () => {
     expect(() =>
-      read([
-        stockHeadings,
-        stockRow(1),
-        [],
-        ['Counted by', 'Ann'],
-        ['Checked by', 'Bob'],
-        [],
-        ['K2', 'Item 2', 'jar', '2.50', '2'],
-        stockRow(3),
-      ]),
+      read(
+        [
+          stockHeadings,
+          stockRow(1),
+          [],
+          ['Counted by', 'Ann'],
+          ['Checked by', 'Bob'],
+          [],
+          ['K2', 'Item 2', 'jar', '2.50', '2'],
+          stockRow(3),
+        ],
+        { ...stock, leaveOut: [4, 5] },
+      ),
     ).toThrow(/“Stock”, row 7: “Quantity” is typed as text/);
   });
 
-  it('leaves a third table on the sheet out once, and reads the other two', () => {
+  it('reads two tables of one worksheet apart, and a third only when it is ended above', () => {
+    const rows: Rows = [
+      stockHeadings,
+      ...range(1, 3).map(stockRow),
+      [],
+      salesHeadings,
+      ...range(1, 2).map(saleRow),
+      [],
+      ['Supplier', 'Contact', 'City'],
+      ['Acme', 'Ann', 'Leduc'],
+      ['Bolt', 'Bob', 'Devon'],
+    ];
+    const both = (lastRow?: number): WorkbookPackageMapping => ({
+      version: 1,
+      tables: [
+        stock,
+        {
+          ...sales,
+          sheet: 'Stock',
+          headerRow: 6,
+          ...(lastRow ? { lastRow } : {}),
+        },
+      ],
+    });
+    expect(() => plan(workbook(['Stock', rows]), both())).toThrow(
+      expect.objectContaining({ rows: [10] }),
+    );
+    const result = plan(workbook(['Stock', rows]), both(8));
+    expect(result.review.tables.map(({ rows: read }) => read)).toEqual([3, 2]);
+    // The upper table stops at the lower one's headings.
+    expect(result.review.tables[0].leftOut).toEqual([
+      { sheet: 'Stock', reason: 'other_table', from: 6, to: 8, count: 3 },
+      { sheet: 'Stock', reason: 'other_table', from: 10, to: 12, count: 3 },
+    ]);
+    expect(result.review.tables[1].leftOut).toEqual([
+      { sheet: 'Stock', reason: 'after_last_row', from: 10, to: 12, count: 3 },
+    ]);
+    // An upper table may not be ended below the lower one's headings.
+    expect(() =>
+      plan(workbook(['Stock', rows]), {
+        version: 1,
+        tables: [
+          { ...stock, lastRow: 7 },
+          { ...sales, sheet: 'Stock', headerRow: 6, lastRow: 8 },
+        ],
+      }),
+    ).toThrow(/ends below the headings of another table/);
+  });
+
+  it('reads two tables with the same headings on one worksheet once each', () => {
+    const at = (name: string, key: string, headerRow: number) => ({
+      ...stock,
+      key,
+      headerRow,
+      steps: stock.steps.map((step) =>
+        step.key === 'place'
+          ? { ...step, input: { name: { value: name } } }
+          : step,
+      ),
+    });
     const result = plan(
       workbook([
         'Stock',
         [
           stockHeadings,
-          ...range(1, 3).map(stockRow),
+          stockRow(1),
+          stockRow(2),
           [],
-          salesHeadings,
-          ...range(1, 2).map(saleRow),
-          [],
-          ['Supplier', 'Contact', 'City'],
-          ['Acme', 'Ann', 'Leduc'],
-          ['Bolt', 'Bob', 'Devon'],
+          stockHeadings,
+          stockRow(1),
         ],
       ]),
-      {
-        version: 1,
-        tables: [stock, { ...sales, sheet: 'Stock', headerRow: 6 }],
-      },
+      { version: 1, tables: [at('Shop', 'shop', 1), at('Van', 'van', 5)] },
     );
-    expect(result.review.tables.map(({ rows }) => rows)).toEqual([3, 2]);
-    expect(result.review.tables[1].leftOut).toEqual([
-      { sheet: 'Stock', reason: 'other_table', from: 10, to: 12, count: 3 },
-    ]);
+    expect(result.review.tables.map(({ rows }) => rows)).toEqual([2, 1]);
+    const openings = result.runs.filter(({ step }) => step === 'opening');
+    expect(openings.map(({ rows }) => rows)).toEqual([[2], [3], [6]]);
+    // One thing, at two places: two requests that are not each other's.
+    expect(new Set(openings.map(({ id }) => id)).size).toBe(3);
+    expect(result.runs.filter(({ step }) => step === 'thing')).toHaveLength(2);
   });
 
   it('finds its columns by their headings, wherever they stand', () => {
@@ -721,11 +909,130 @@ describe('the same request again', () => {
     ).toThrow(/rows 3 and 6/);
   });
 
+  it('tells the stock of one thing at one place from its stock at another', () => {
+    const at = (name: string, key = 'stock'): WorkbookPackageTable => ({
+      ...stock,
+      key,
+      sheet: name,
+      steps: stock.steps.map((step) =>
+        step.key === 'place'
+          ? { ...step, input: { name: { value: name } } }
+          : step,
+      ),
+    });
+    const rows: Rows = [stockHeadings, stockRow(1)];
+    const opening = (
+      book: ReturnType<typeof workbook>,
+      tables: WorkbookPackageTable[],
+      sheet: string,
+    ) =>
+      plan(book, { version: 1, tables }).runs.find(
+        (run) => run.step === 'opening' && run.sheet === sheet,
+      )?.id;
+    // In two workbooks: not the same request.
+    const shop = opening(workbook(['Shop', rows]), [at('Shop')], 'Shop');
+    const van = opening(workbook(['Van', rows]), [at('Van')], 'Van');
+    expect(shop).not.toBe(van);
+    // In one workbook, whatever other tables stand before it: the same.
+    const book = workbook(['Yard', rows], ['Van', rows], ['Shop', rows]);
+    const all = [at('Yard', 'yard'), at('Van', 'van'), at('Shop', 'shop')];
+    expect(opening(book, all, 'Shop')).toBe(shop);
+    expect(opening(book, all, 'Van')).toBe(van);
+    // Whatever it counts this time.
+    expect(
+      opening(
+        workbook(['Shop', [stockHeadings, ['K1', 'Item 1', 'jar', 2.5, 40]]]),
+        [at('Shop')],
+        'Shop',
+      ),
+    ).toBe(shop);
+    // Twice at one place, from two tables, is asked once or refused.
+    expect(() =>
+      plan(workbook(['Shop', rows], ['Again', rows]), {
+        version: 1,
+        tables: [at('Shop'), { ...at('Shop', 'again'), sheet: 'Again' }],
+      }),
+    ).toThrow(/“Again”, row 2: this asks again for what “Shop” row 2 asks/);
+  });
+
+  it('refuses one place for the whole table that its rows name two ways', () => {
+    const placed: WorkbookPackageTable = {
+      ...stock,
+      columns: { ...stock.columns, place: 'Place' },
+      steps: stock.steps.map((step) =>
+        step.key === 'place'
+          ? { ...step, input: { name: { column: 'place' } } }
+          : step,
+      ),
+    };
+    const headings = [...stockHeadings, 'Place'];
+    const result = plan(
+      workbook([
+        'Stock',
+        [headings, [...stockRow(1), 'Shop'], [...stockRow(2), 'Shop']],
+      ]),
+      one(placed),
+    );
+    expect(result.runs.filter(({ step }) => step === 'place')).toHaveLength(1);
+    expect(() =>
+      plan(
+        workbook([
+          'Stock',
+          [headings, [...stockRow(1), 'Shop'], [...stockRow(2), 'Van']],
+        ]),
+        one(placed),
+      ),
+    ).toThrow(/rows 2 and 3: “Place” differs from row 2/);
+  });
+
+  it('asks nothing of a row for a step whose earlier step did not run for it', () => {
+    const labelled: WorkbookPackageTable = {
+      ...sales,
+      columns: { ...sales.columns, receipt: 'Receipt' },
+      steps: [
+        sales.steps[0],
+        { ...sales.steps[1], unless: { column: 'qty', equals: 0 } },
+        {
+          key: 'again',
+          recipe: 'shop',
+          operation: 'recordSale',
+          input: {
+            soldOn: { column: 'receipt' },
+            thingId: { step: 'sale', result: 'thingId' },
+            qty: { column: 'qty' },
+          },
+        },
+      ],
+    };
+    // Nothing sold: the sale is skipped, and so is the step that reads it,
+    // though the row has no receipt.
+    const result = plan(
+      workbook([
+        'Sales',
+        [
+          [...salesHeadings, 'Receipt'],
+          ['2026-12-01', 'Item 1', 0, 2, 'Ann', null],
+          ['2026-12-01', 'Item 2', 2, 2, 'Bob', 'R1'],
+        ],
+      ]),
+      one(labelled),
+    );
+    expect(
+      result.review.tables[0].steps.map(({ runs, skipped }) => [runs, skipped]),
+    ).toEqual([
+      [2, 0],
+      [1, 1],
+      [1, 1],
+    ]);
+  });
+
   it('changes its fingerprint with anything it would ask for, and with nothing else', () => {
     const rows: Rows = [stockHeadings, stockRow(1), stockRow(2)];
-    const print = (r: Rows) =>
-      plan(workbook(['Stock', r]), one(stock)).fingerprint;
-    expect(print(rows)).toBe(print([...rows, [], ['Counted by', 'Ann']]));
+    const print = (r: Rows, patch: Partial<WorkbookPackageTable> = {}) =>
+      plan(workbook(['Stock', r]), one({ ...stock, ...patch })).fingerprint;
+    expect(print(rows)).toBe(
+      print([...rows, [], ['Counted by', 'Ann']], { leaveOut: [5] }),
+    );
     expect(print(rows)).not.toBe(
       print([stockHeadings, stockRow(1), ['K2', 'Item 2', 'jar', 2.5, 3]]),
     );

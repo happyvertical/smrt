@@ -51,11 +51,19 @@ export interface WorkbookPackageTable {
   sheet: string;
   /** The row of headings, counted from 1. */
   headerRow: number;
-  /** The person's own end of the table. Left out: to the end of the sheet. */
+  /**
+   * The person's own end of the table. Left out: to the next table of this
+   * mapping on the worksheet, or to the end of the sheet.
+   */
   lastRow?: number;
+  /** Rows below the headings that are not data (a note typed in the table). */
+  leaveOut?: number[];
   /** Column key to the heading it has in `headerRow`. */
   columns: Record<string, string>;
-  /** Columns that name a row. A row with none of them is not data. */
+  /**
+   * Columns that name a row. A row with none of them filled is a total of
+   * the rows above it or is refused: it is never left out by a guess.
+   */
   names: string[];
   /** The column that counts what a row adds. Its sum is the review's total. */
   count?: string;
@@ -76,7 +84,9 @@ export interface WorkbookPackageRun {
   /**
    * What makes this request the same request when it is made again: the
    * operation and the values that name its row or its thing. Never the file,
-   * so the same product in next month's workbook is the same request.
+   * so the same product in next month's workbook is the same request. It
+   * holds what the request is about (the thing, and the run it belongs to,
+   * such as its place), not what it says of it (a count, a price).
    */
   id: string;
   table: string;
@@ -143,6 +153,7 @@ export const WORKBOOK_PACKAGE_LIMITS = {
   steps: 12,
   columns: 60,
   rows: 10_000,
+  leaveOut: 500,
 } as const;
 
 const KEY = /^[a-z][a-z0-9_]{0,62}$/;
@@ -282,6 +293,7 @@ export function validateWorkbookPackageMapping(
       'sheet',
       'headerRow',
       'lastRow',
+      'leaveOut',
       'columns',
       'names',
       'count',
@@ -301,6 +313,23 @@ export function validateWorkbookPackageMapping(
         (!Number.isSafeInteger(table[row]) || (table[row] as number) < 1)
       )
         mapping(`${what}: ${row} must be a row number.`);
+    if (
+      table.lastRow !== undefined &&
+      (table.lastRow as number) <= (table.headerRow as number)
+    )
+      mapping(`${what}: lastRow must be below the headings.`);
+    if (
+      table.leaveOut !== undefined &&
+      (!Array.isArray(table.leaveOut) ||
+        table.leaveOut.length > WORKBOOK_PACKAGE_LIMITS.leaveOut ||
+        table.leaveOut.some(
+          (row) =>
+            !Number.isSafeInteger(row) || row <= (table.headerRow as number),
+        ))
+    )
+      mapping(
+        `${what}: leaveOut lists up to ${WORKBOOK_PACKAGE_LIMITS.leaveOut} row numbers below the headings.`,
+      );
     if (
       !isRecord(table.columns) ||
       !Object.keys(table.columns).length ||
@@ -345,6 +374,13 @@ export function validateWorkbookPackageMapping(
       ...(table.lastRow === undefined
         ? {}
         : { lastRow: table.lastRow as number }),
+      ...(table.leaveOut === undefined
+        ? {}
+        : {
+            leaveOut: [...new Set(table.leaveOut as number[])].sort(
+              (a, b) => a - b,
+            ),
+          }),
       columns,
       names,
       ...(count === undefined ? {} : { count }),
@@ -465,6 +501,21 @@ export function validateWorkbookPackageMapping(
     }
     return parsed;
   });
+  // Two tables of one worksheet: the upper one ends above the lower one's
+  // headings, so no row is read into both by default.
+  for (const table of tables)
+    if (
+      table.lastRow !== undefined &&
+      tables.some(
+        (other) =>
+          other.sheet === table.sheet &&
+          other.headerRow > table.headerRow &&
+          other.headerRow <= (table.lastRow as number),
+      )
+    )
+      mapping(
+        `Table ${table.key} ends below the headings of another table on “${table.sheet}”.`,
+      );
   return { version: 1, tables };
 }
 
@@ -498,11 +549,20 @@ function valueProblem(value: Scalar, property: InputProperty) {
   return undefined;
 }
 
+/** A whole number shown with leading zeros, such as a code kept as 000123. */
+const ZEROS = /^0{2,}$/;
+
 /** A cell as text a person would read. */
 function cellText(cell: Cell): string | undefined {
   const { value } = cell;
   if (typeof value === 'string') return value.trim();
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const zeros = cell.numberFormat?.trim() ?? '';
+    return ZEROS.test(zeros) && Number.isSafeInteger(value) && value >= 0
+      ? String(value).padStart(zeros.length, '0')
+      : String(value);
+  }
   if (value instanceof Date && !Number.isNaN(value.getTime()))
     return value.toISOString();
   return undefined;
@@ -520,7 +580,7 @@ interface ReadTable {
 function readTable(
   book: Workbook,
   table: WorkbookPackageTable,
-  operations: ReadonlyMap<string, PackageOperationInfo>,
+  nextTable: number | undefined,
 ): ReadTable {
   const sheet = book.sheets.find(({ name }) => name === table.sheet);
   if (!sheet)
@@ -533,17 +593,16 @@ function readTable(
     throw new WorkbookPackageError(message, 'rows', sheet.name, rows);
   };
   const headings = new Map<string, number[]>();
-  let first = Number.POSITIVE_INFINITY;
   let last = 0;
-  const headed = new Set<number>();
   for (const [row, cells] of sheet.cells.rows()) {
     if ([...cells.values()].some(filled)) last = Math.max(last, row);
     if (row !== table.headerRow) continue;
     for (const [col, cell] of cells) {
       if (!filled(cell)) continue;
-      headed.add(col);
       const label = comparable(cellText(cell));
-      headings.set(label, [...(headings.get(label) ?? []), col]);
+      const cols = headings.get(label);
+      if (cols) cols.push(col);
+      else headings.set(label, [col]);
     }
   }
   const column = new Map<string, number>();
@@ -557,48 +616,38 @@ function readTable(
         [table.headerRow],
       );
     column.set(key, found[0]);
-    first = Math.min(first, found[0]);
   }
-  if (
-    table.lastRow !== undefined &&
-    (table.lastRow <= table.headerRow || table.lastRow > last)
-  )
+  if (table.lastRow !== undefined && table.lastRow > last)
     refuse(
       `Worksheet “${sheet.name}”: the last row must be between ${table.headerRow + 1} and ${last}.`,
     );
-  // The table is as wide as its headings run without a gap.
-  let start = first;
-  let end = Math.max(...column.values());
-  while (headed.has(start - 1)) start--;
-  while (headed.has(end + 1)) end++;
   const col = (key: string) => column.get(key) as number;
-  // Columns bound to a number hold figures; the counted one comes first.
-  const figures = new Set<number>();
-  for (const step of table.steps) {
-    const operation = operations.get(`${step.recipe}\n${step.operation}`);
-    if (!operation) continue;
-    const { properties } = inputsOf(operation);
-    for (const [name, binding] of Object.entries(step.input)) {
-      const type = properties.get(name)?.type;
-      if ('column' in binding && (type === 'number' || type === 'integer'))
-        figures.add(col(binding.column));
-    }
-  }
-  const counted = table.count === undefined ? undefined : col(table.count);
-  if (counted !== undefined) figures.delete(counted);
-  const measures = [...(counted === undefined ? [] : [counted]), ...figures];
-  const names = table.names.map(col);
+  const named = table.names
+    .map((key) => `“${table.columns[key]}”`)
+    .join(' or ');
   const data: ReadTable['data'] = [];
   const leftOut: ReadTable['leftOut'] = [];
-  for (const { row, cells, leftOut: reason } of tableRows(sheet, {
+  for (const { row, cells, leftOut: reason, problem } of tableRows(sheet, {
     headerRow: table.headerRow,
-    start,
-    end,
     picked: [...column.values()],
-    keys: [...new Set([...names, ...(counted === undefined ? [] : [counted])])],
-    measures,
-    lastRow: table.lastRow,
+    names: table.names.map(col),
+    ...(table.count === undefined ? {} : { count: col(table.count) }),
+    ...(table.lastRow === undefined ? {} : { lastRow: table.lastRow }),
+    ...(nextTable === undefined ? {} : { nextTable }),
+    ...(table.leaveOut ? { leaveOut: table.leaveOut } : {}),
   })) {
+    // Never left out by a guess: the person ends the table above the row,
+    // names it as one to leave out, or fills it in.
+    if (problem?.kind === 'unnamed')
+      refuse(
+        `Worksheet “${sheet.name}”, row ${row}: nothing is under ${named}. Fill it in, or if the row is not part of the table, leave it out or end the table above it.`,
+        [row],
+      );
+    if (problem?.kind === 'total')
+      refuse(
+        `Worksheet “${sheet.name}”, row ${row}: the total says ${problem.says} and the rows above it add up to ${problem.sum}. Correct the sheet, or leave the row out.`,
+        [row],
+      );
     if (reason) {
       const text = [...cells.values()]
         .flatMap((cell) => (filled(cell) ? (cellText(cell) ?? []) : []))
@@ -641,7 +690,14 @@ export function planWorkbookPackageImport(
   const review: WorkbookPackageReview = { tables: [] };
 
   for (const table of tables) {
-    const { sheet, column, data, leftOut } = readTable(book, table, offered);
+    const below = tables
+      .filter((t) => t.sheet === table.sheet && t.headerRow > table.headerRow)
+      .map((t) => t.headerRow);
+    const { sheet, column, data, leftOut } = readTable(
+      book,
+      table,
+      below.length ? Math.min(...below) : undefined,
+    );
     const heading = (key: string) => table.columns[key];
     const refuse = (message: string, rows: number[]): never => {
       throw new WorkbookPackageError(
@@ -677,8 +733,23 @@ export function planWorkbookPackageImport(
       if (cell.type === 'error')
         return refuse(`${at} shows an error.`, [entry.row]);
       let value: Scalar | undefined;
-      if (property.type === 'string') value = cellText(cell);
-      else if (property.type === 'boolean')
+      if (property.type === 'string') {
+        // A number shown through a format reads differently from what is
+        // kept (1,200 or 12% or a date): only a plain or zero-padded one is
+        // taken as text.
+        const format = cell.numberFormat?.trim() ?? '';
+        if (
+          typeof cell.value === 'number' &&
+          format &&
+          !/^(general|0|@)$/i.test(format) &&
+          !ZEROS.test(format)
+        )
+          return refuse(
+            `${at} is a number shown as “${format}”. Type it as text so it is read as it looks.`,
+            [entry.row],
+          );
+        value = cellText(cell);
+      } else if (property.type === 'boolean')
         value = typeof cell.value === 'boolean' ? cell.value : undefined;
       else if (typeof cell.value === 'number') value = cell.value;
       else if (typeof cell.value === 'string')
@@ -737,8 +808,17 @@ export function planWorkbookPackageImport(
             continue;
           }
         }
+        // A step that reads one that did not run for this row does not run
+        // either, and asks nothing of the row's cells.
+        if (
+          Object.values(step.input).some(
+            (binding) => 'step' in binding && !mine.has(binding.step),
+          )
+        ) {
+          skipped++;
+          continue;
+        }
         const resolved: WorkbookPackageRun['input'] = {};
-        let waits = false;
         for (const [name, binding] of Object.entries(step.input)) {
           const property = properties.get(name) as InputProperty;
           if ('value' in binding) resolved[name] = binding.value;
@@ -747,34 +827,81 @@ export function planWorkbookPackageImport(
             if (value !== undefined) resolved[name] = value;
             else if (required.includes(name))
               refuse(`“${heading(binding.column)}” is empty.`, [entry.row]);
-          } else {
-            const source = mine.get(binding.step);
-            // The step it reads from did not run for this row.
-            if (!source) waits = true;
-            else resolved[name] = { run: source.id, result: binding.result };
-          }
+          } else
+            resolved[name] = {
+              run: (mine.get(binding.step) as WorkbookPackageRun).id,
+              result: binding.result,
+            };
         }
-        if (waits) {
-          skipped++;
-          continue;
-        }
-        if (step.each) {
-          const named = step.each.map((c) => {
-            const text = comparable(textOf(entry, c));
-            if (!text) refuse(`“${heading(c)}” is empty.`, [entry.row]);
-            return text;
+        /** The runs this one belongs to (its place, its product), by input. */
+        const belongsTo = Object.keys(resolved)
+          .sort()
+          .flatMap((name) => {
+            const value = resolved[name];
+            return typeof value === 'object'
+              ? [[name, value.run, value.result]]
+              : [];
           });
+        /** A column's value, with the inputs it fills: what it is a name of. */
+        const nameOf = (c: string) => {
+          const text = comparable(textOf(entry, c));
+          if (!text) refuse(`“${heading(c)}” is empty.`, [entry.row]);
+          return [
+            Object.keys(step.input)
+              .filter((name) => {
+                const binding = step.input[name];
+                return 'column' in binding && binding.column === c;
+              })
+              .sort(),
+            text,
+          ];
+        };
+        const add = (id: string) => {
+          const run: WorkbookPackageRun = {
+            id,
+            table: table.key,
+            step: step.key,
+            recipe: step.recipe,
+            operation: step.operation,
+            sheet: sheet.name,
+            rows: [entry.row],
+            input: resolved,
+          };
+          byId.set(id, run);
+          runs.push(run);
+          mine.set(step.key, run);
+          made++;
+          if (runs.length > MAX_PACKAGE_BATCH)
+            throw new WorkbookPackageError(
+              `This workbook needs more than ${MAX_PACKAGE_BATCH} saves, the most one import takes. Import it in parts.`,
+              'rows',
+            );
+        };
+        const where = (known: WorkbookPackageRun) =>
+          known.sheet === sheet.name
+            ? `row ${known.rows[0]}`
+            : `“${known.sheet}” row ${known.rows[0]}`;
+        if (step.each) {
+          // One thing is told apart by what names it and what it belongs
+          // to. One thing for the whole table is told apart by what the
+          // mapping says of it, never by a row.
           const id = digest([
-            'workbook-package-v1',
+            'workbook-package-v2',
             step.recipe,
             step.operation,
             'each',
-            // One thing for the whole table is told apart by what it is.
-            ...(named.length
-              ? named
-              : Object.keys(resolved)
+            step.each.map(nameOf),
+            belongsTo,
+            step.each.length
+              ? []
+              : Object.keys(step.input)
                   .sort()
-                  .map((name) => [name, comparableInput(resolved[name])])),
+                  .flatMap((name) => {
+                    const binding = step.input[name];
+                    return 'value' in binding
+                      ? [[name, comparableInput(binding.value)]]
+                      : [];
+                  }),
           ]);
           const known = byId.get(id);
           if (known) {
@@ -795,12 +922,8 @@ export function planWorkbookPackageImport(
                 binding && 'column' in binding
                   ? `“${heading(binding.column)}”`
                   : differs;
-              const earlier =
-                known.sheet === sheet.name
-                  ? `row ${known.rows[0]}`
-                  : `“${known.sheet}” row ${known.rows[0]}`;
               refuse(
-                `${at} differs from ${earlier} for the same ${
+                `${at} differs from ${where(known)} for the same ${
                   step.each.map((c) => `“${heading(c)}”`).join(' and ') ||
                   'thing'
                 }. Make them agree.`,
@@ -813,52 +936,42 @@ export function planWorkbookPackageImport(
             mine.set(step.key, known);
             continue;
           }
-          const run: WorkbookPackageRun = {
-            id,
-            table: table.key,
-            step: step.key,
-            recipe: step.recipe,
-            operation: step.operation,
-            sheet: sheet.name,
-            rows: [entry.row],
-            input: resolved,
-          };
-          byId.set(id, run);
-          runs.push(run);
-          mine.set(step.key, run);
-          made++;
+          add(id);
           continue;
         }
         // A row is told from another by its own values, never by its file or
         // its place in it: the same row in a later workbook is the same
-        // request, and two rows alike in one workbook are two.
-        const identity = [
+        // request. With `unique`, a row is what those columns name, where it
+        // belongs: its count may change and it is still that row. Without,
+        // it is everything it says, and two rows alike are two.
+        const base = digest([
+          'workbook-package-v2',
+          'row',
           step.recipe,
           step.operation,
-          ...(table.unique
-            ? table.unique.map((c) => comparable(textOf(entry, c)))
+          table.unique
+            ? [table.unique.map(nameOf), belongsTo]
             : Object.keys(resolved)
                 .sort()
-                .map((name) => [name, comparableInput(resolved[name])])),
-        ];
-        const base = digest(['workbook-package-v1', 'row', ...identity]);
+                .map((name) => [name, comparableInput(resolved[name])]),
+        ]);
+        if (table.unique) {
+          const known = byId.get(base);
+          if (known)
+            refuse(
+              `this asks again for what ${where(known)} asks: the same ${table.unique
+                .map((c) => `“${heading(c)}”`)
+                .join(' and ')} in the same place. Keep one of them.`,
+              known.sheet === sheet.name
+                ? [known.rows[0], entry.row]
+                : [entry.row],
+            );
+          add(base);
+          continue;
+        }
         const nth = repeats.get(base) ?? 0;
         repeats.set(base, nth + 1);
-        const id = nth ? digest([base, nth]) : base;
-        const run: WorkbookPackageRun = {
-          id,
-          table: table.key,
-          step: step.key,
-          recipe: step.recipe,
-          operation: step.operation,
-          sheet: sheet.name,
-          rows: [entry.row],
-          input: resolved,
-        };
-        byId.set(id, run);
-        runs.push(run);
-        mine.set(step.key, run);
-        made++;
+        add(nth ? digest([base, nth]) : base);
       }
       stepReviews.push({
         key: step.key,
@@ -895,11 +1008,6 @@ export function planWorkbookPackageImport(
       steps: stepReviews,
     });
   }
-  if (runs.length > MAX_PACKAGE_BATCH)
-    throw new WorkbookPackageError(
-      `This workbook needs ${runs.length} saves and one import takes at most ${MAX_PACKAGE_BATCH}. Import it in parts.`,
-      'rows',
-    );
   return {
     version: 1,
     runs,

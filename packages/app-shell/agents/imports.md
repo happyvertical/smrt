@@ -517,17 +517,34 @@ them to that.
   one that only reads, one with no replay key, and one that leaves a required
   input unbound.
 - **Plan and review** (`planWorkbookPackageImport`,
-  `reviewWorkbookPackageImport`): pure. It reads the table the way a person
-  kept it (blank rows inside the data, a repeated heading row, a total row,
-  notes below: `workbook-tables.ts`), says how many rows it read, which rows
-  it left out and why, the column total it checked, and how many times each
-  step runs. A row it cannot read is refused with its worksheet and row
-  number; no row is dropped quietly. The plan has a fingerprint.
-- **Nothing twice.** Each run's replay key comes from what the row says (the
-  step, and the values that name the thing), never from the file, so the same
+  `reviewWorkbookPackageImport`): pure. It says how many rows it read, which
+  rows it left out and why, the column total it checked, and how many times
+  each step runs. The plan has a fingerprint.
+- **No row is left out by a guess** (`workbook-tables.ts`). A blank row does
+  not end the table. A row below the headings is left out only when that can
+  be checked: it repeats the headings; it adds up the counted column of the
+  rows above it (a total, by its label, by a sum formula, or with nothing in
+  the columns that name a row); it has nothing in the columns the table
+  reads; it is below `lastRow`, at or below the next mapped table's headings
+  on the worksheet, or listed in the mapping's `leaveOut`. Every other row is
+  data. One that cannot be data (a note or a section name typed in the
+  table's columns, another table typed below, a total that does not add up, a
+  count typed as text) is refused with its worksheet and row number, and the
+  person ends the table above it (`lastRow`), names it (`leaveOut`) or fixes
+  it. A number shown with leading zeros keeps them as text; a number shown
+  through any other format is refused where text is wanted.
+- **Nothing twice.** Each run's replay key comes from what the request is
+  about, never from the file or its place in it: for a thing (`each`), the
+  values that name it and the runs it belongs to; for a row with `unique`,
+  those values and the runs it belongs to (its product, its place), so the
+  same product at two places is two requests and a changed count is the same
+  one, which the package then refuses rather than adds; for a row without
+  `unique`, everything it says, with two rows alike counted as two. The same
   workbook, or a later one with the same rows, replays in the packages and
-  adds nothing. A row that names a known thing with other details is refused
-  by the package.
+  adds nothing. One thing asked for twice at one place in one workbook is
+  refused by both rows. A replay is as wide as the package makes it: Products
+  keeps one per user, so the same catalogue sheet imported by a second user
+  is that package's to refuse (it does when the rows carry codes).
 - **Apply** (`importWorkbookPackages`): takes the fingerprint the person
   reviewed and runs nothing when the workbook, the mapping or what the app
   offers now gives another plan. The runs go as one
