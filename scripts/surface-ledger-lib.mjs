@@ -279,12 +279,12 @@ export function template(item) {
     issue: 0,
     nearest: ['<existing ledger name you checked>'],
     reason: '<why the nearest surface was not extended>',
+    summary: '<one-line capability summary>',
   };
   if (item.kind === 'package') {
     return JSON.stringify(
       {
         ...base,
-        summary: '<one-line capability summary>',
         graduation: {
           tier: 'T3',
           owners: ['<primary-maintainer>', '<secondary-maintainer>'],
@@ -523,8 +523,15 @@ export function validate(
   }
   const ledgerNames = new Set([...present.values()].map((e) => e.name));
   for (const entry of present.values()) {
-    if (entry.grandfathered === true) continue;
     const id = `${entry.kind} ${entry.name}`;
+    if (entry.grandfathered === true) {
+      if (entry.summary !== undefined && !isSingleLineString(entry.summary)) {
+        problems.push(
+          `${id}: "summary" must be a non-empty single-line string`,
+        );
+      }
+      continue;
+    }
     if (!Number.isInteger(entry.issue) || entry.issue <= 0)
       problems.push(`${id}: "issue" must be a positive integer`);
     if (!isNonEmptyString(entry.reason))
@@ -548,6 +555,10 @@ export function validate(
     }
     if (entry.kind === 'package') {
       problems.push(...validatePackageGraduation(entry, { coverageRoster }));
+    } else if (entry.summary === undefined) {
+      problems.push(`${id}: missing one-line "summary"`);
+    } else if (!isSingleLineString(entry.summary)) {
+      problems.push(`${id}: "summary" must be a non-empty single-line string`);
     }
   }
   return { problems, missing };

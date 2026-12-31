@@ -180,8 +180,8 @@ pre-move table must plan no DDL.
 ## Period rollup
 
 Layer 3 lives under `src/rollup/` and the `./rollup` subpath. See
-[period-rollup.md](agents/period-rollup.md) for resolver, source clipping,
-confirmation, attributed adjustments, isolation, and transaction contracts.
+[period-rollup.md](agents/period-rollup.md) and [labour-valuation.md](agents/labour-valuation.md) for resolver, source clipping,
+confirmation, attributed adjustments, exact percentage labour, isolation, and transaction contracts.
 Timecards and adjustments have closed generated surfaces and service-only
 model writes; never bypass the instance capability with generic persistence.
 Payroll and jurisdiction policy are not built in: a consumer supplies a `PeriodRulesResolver`, and this package records time evidence and snapshots, not payroll.

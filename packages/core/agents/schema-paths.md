@@ -2687,33 +2687,6 @@ the previous record to `history` and records the release older databases must
 upgrade to first. Move it when old upgrade code must be deleted, never because
 time passed. Review and commit that decision with the code deletion.
 
-P8: the release workflow is not wired to this gate yet. A release job cannot be
-verified without publishing. This change supplies a tested command and a PR
-job; a later verified release change must wire the publishing path. Wiring the
-gate and `retired-table-facts.mjs check` (or `check:release-upgrade:owners`) into the
-release workflow is a follow-up for the release owner. Until then the manual
-step after publishing is `pnpm release:snapshot` on the built release checkout
-(which writes and, online, checks the overlay), then commit the snapshot, its
-seed plan and its owners file.
-
 Fallback registry aggregation includes `_sync_origin_device_id` and
 `_sync_revision` even without a generated manifest schema. Migration-created
 source-only models must support the same tracked delete path as compiled models.
-The fallback id-type regression also asserts these columns; the plugin fixture
-exercises delete after owner approval against a fresh runtime database.
-
-
-## Release snapshot owners overlay (#5005)
-
-`release:snapshot` (`release-upgrade-gate.mjs save`) writes the new
-  snapshot's `owners/<release>.json` from the same built checkout's manifests
-  (no registry needed) and, when npm answers, checks it and that release's
-  definitions against the published manifests (skipped with a message
-  offline); `prune` removes an overlay with its snapshot. After a base merge or
-  a rebase that adds or changes a snapshot, run
-  `pnpm release-upgrade:refresh-owners` (needs npm), the backfill and repair
-  tool: it writes an `owners/<release>.json` for every snapshot, deletes one
-  whose snapshot is gone, and regenerates every retired-table declaration's
-  `definitions` for the snapshot set (#5005). The gate fails on a missing or
-  stale overlay; `pnpm check:release-upgrade:owners` (`check --verify-owners`)
-  adds the npm comparison (opt-in, not in PR CI).

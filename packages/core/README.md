@@ -77,6 +77,55 @@ const matches = readMetadata(
   coverage separately. For searches across a collection, apply access,
   filtering and distinct-subject counting before paging at the data owner.
 
+## Query metadata across collections
+
+Use `collection.queryMetadata()` to find matching subject IDs and a total in
+one SQL statement. For example, find towns with more than 10,000 people and
+an adopted PDF map. Construct `places`, `links` (PlaceAsset) and `assets`
+with the same database handle and run in the authorized tenant context.
+
+```ts
+import type { MetadataQuery } from '@happyvertical/smrt-core/metadata';
+
+const search = {
+  tenantId,
+  fields: {
+    population: { column: 'metadata', key: 'population', type: 'number' },
+  },
+  conditions: [
+    { kind: 'condition', field: 'population', operator: 'gt', value: 10000 },
+  ],
+  related: [{
+    collection: links, localField: 'id', foreignField: 'placeId',
+    where: { relationship: 'map' },
+    related: [{
+      collection: assets, localField: 'assetId', foreignField: 'id',
+      where: { mimeType: 'application/pdf' },
+      fields: {
+        adopted: { column: 'metadata', key: 'adopted', type: 'boolean' },
+      },
+      conditions: [
+        { kind: 'condition', field: 'adopted', operator: 'eq', value: true },
+      ],
+    }],
+  }],
+} satisfies MetadataQuery;
+
+const { ids, total } = await places.queryMetadata({ ...search, limit: 25 });
+```
+
+Every condition on a related row must hold together. A draft PDF and an
+adopted image cannot satisfy the query. Multiple qualifying maps count
+once. Use separate sibling relations when different rows should match,
+such as two controlled fields on one profile. Omit `key` to read an entire
+text-backed scalar column such as `ProfileMetadata.value`, restricting
+the relation by its authorized `metafieldId`.
+
+The host owns the graph, field definitions, units, scope and equality
+restrictions. Only forward caller conditions for explicitly offered fields.
+See [collection query rules](agents/collection-reads.md#metadata-search)
+for access checks, storage formats, limits and indexing.
+
 ## Live cookbook exposure
 
 Generate the installed superset once with explicit `smrt({ expose })`, then install

@@ -12,7 +12,7 @@ application: install the development MCP server, point it at the app, run the
 handful of calls that answer real questions, and read the provenance label on
 every answer. Everything here is deterministic and never touches or mutates a
 database; only `harden-smrt-class` supports opt-in `write: true` (creating a
-new subclass file without overwriting), while all other 21 tools are strictly
+new subclass file without overwriting), while all other 22 tools are strictly
 read-only.
 
 ## 1. Install the development MCP server
@@ -73,12 +73,14 @@ cannot answer says why, and never fabricates.
    overwrites one. It never touches a database. The build and `smrt db:migrate`
    apply the rule.
 
-For a change review or a design question, **`build-context`** with
-`task: "review"` (changed files, focus) or `task: "architecture"` (an idea)
-returns the package experts to consult, file-anchored deterministic findings,
-package-level `reviewHints`, and a prompt bundle; architecture ranks packages
-by the idea text. `smrt-review` and `smrt-architecture` are deprecated aliases
-for the same call.
+For a change review or a design question, **`find-capability`** searches across
+installed and available upstream packages, `@smrt()` models, services, recipes,
+`./ui` slots, CLI commands, MCP tools, and intents before writing code, and
+**`build-context`** with `task: "review"` (changed files, focus) or
+`task: "architecture"` (an idea) returns the package experts to consult,
+file-anchored deterministic findings, package-level `reviewHints`, and a prompt
+bundle; architecture ranks packages by the idea text. `smrt-review` and
+`smrt-architecture` are deprecated aliases for the same call.
 
 ## 3. Read the provenance label
 
@@ -137,6 +139,7 @@ using the standalone `--http` host above.
 
 The same knowledge and checks are available without an MCP client:
 
+- `smrt knowledge:find "<query>" [--json]` mirrors `find-capability`.
 - `smrt dev:knowledge-index` and `smrt dev:knowledge-check --strict` mirror
   `reflect-knowledge` and `check-knowledge-freshness`.
 - `smrt dev:knowledge-review-context` and
@@ -162,7 +165,7 @@ The same knowledge and checks are available without an MCP client:
 ### Lean development MCP installation
 
 `@happyvertical/smrt-dev-mcp` installs its scanner and static tooling without the
-ORM, AI providers, files SDK, or SQL drivers. All 22 tools remain available in the
+ORM, AI providers, files SDK, or SQL drivers. All 23 tools remain available in the
 catalog. Generation, knowledge/context, skills, and built-manifest introspection
 work immediately. Source-scan enrichment and runtime observation/DB diagnostics
 use the smrt runtime installed in the selected project; install that project's

@@ -26,6 +26,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./playground": {
       "types": "./dist/playground.d.ts",
       "import": "./dist/playground.js"

@@ -29,6 +29,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./attendance": {
       "types": "./dist/attendance.d.ts",
       "import": "./dist/attendance.js"
