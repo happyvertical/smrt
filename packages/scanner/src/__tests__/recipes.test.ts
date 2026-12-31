@@ -740,6 +740,45 @@ export class A extends SmrtRecipe {
       expect(dup).toMatch(/lists `Order` more than once/);
     });
 
+    it('emits the lists a recipe keeps and rejects a duplicate or one it cannot resolve', async () => {
+      // A stock recipe keeps the order list another recipe of the package
+      // brought: it need not be one of its own models.
+      write(
+        'src/recipes.ts',
+        `${header}
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+}
+export class B extends SmrtRecipe {
+  static id = 'shop.b'; static label = 'B'; static summary = 'b';
+  static models = [Customer];
+  static keeps = [Order];
+  static requires = ['shop.a'];
+}`,
+      );
+      const { results } = await scan();
+      expect(results.errors).toEqual([]);
+      const byId = new Map(results.recipes.map((r) => [r.id, r]));
+      expect(byId.get('shop.b')?.keeps).toEqual(['Order']);
+      expect(byId.get('shop.a')).not.toHaveProperty('keeps');
+
+      const dup = await errorsFor(`
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [Customer, Customer];
+}`);
+      expect(dup).toMatch(/keeps lists `Customer` more than once/);
+      const unknown = await errorsFor(`
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [Nothing];
+}`);
+      expect(unknown).toMatch(/static keeps entry/);
+    });
+
     it('rejects bad requires: format, self, duplicate, cycle', async () => {
       const text = await errorsFor(`
 export class A extends SmrtRecipe {

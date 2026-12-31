@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../test/engine-principal.ts';
 import { harnessDatabase } from './db/harness.ts';
 import { PACKAGE_BINDINGS_TABLE } from './db/package-bindings.ts';
+import { keptByRecipe, packageWriteProblem, routeFor } from './definition.ts';
 import { PermissionDeniedError } from './errors.ts';
 import {
   AppHost,
@@ -430,6 +431,122 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     expect(await onHand(carrots)).toBe(before - 1);
   });
 
+  it("keeps a posted sale to the sale's own operations on every other way in", async () => {
+    // Market sales with stock keeps the Order list (which Sales brought) and
+    // its lines: changed from outside, a posted sale would keep its stock out.
+    const kept = /kept by its package/;
+    const sold = (await host.list(owner(), 'Order')).find(
+      (o) => o.status === 'accepted',
+    );
+    const id = String(sold?.id);
+    const [line] = await host.list(owner(), 'ContractLineItem');
+    const before = await onHand(carrots);
+    const standing = await orders();
+    expect(
+      host
+        .packageRecipes()
+        .find((r) => r.id === 'commerce.sales')
+        ?.models.map((m) => [m.name, m.actions, m.keptBy]),
+    ).toEqual([
+      ['Order', [], SALE],
+      ['ContractLineItem', [], SALE],
+    ]);
+
+    await expect(
+      host.update(owner(), 'Order', id, { status: 'cancelled' }),
+    ).rejects.toThrow(kept);
+    await expect(host.remove(owner(), 'Order', id)).rejects.toThrow(kept);
+    await expect(
+      host.create(owner(), 'Order', { customerId, status: 'accepted' }),
+    ).rejects.toThrow(kept);
+    await expect(
+      host.update(owner(), 'ContractLineItem', String(line.id), {
+        quantity: 99,
+      }),
+    ).rejects.toThrow(kept);
+    await expect(
+      host.callAppTool(
+        owner(),
+        'order_update',
+        { id, status: 'cancelled' },
+        { approved: true },
+      ),
+    ).rejects.toThrow(kept);
+    for (const method of ['PATCH', 'PUT', 'DELETE'])
+      expect(
+        (
+          await host.rest(
+            owner(),
+            {
+              method,
+              url: `/api/${routeFor('Order', host.def.models.Order)}/${id}`,
+              ...(method === 'DELETE'
+                ? {}
+                : { body: JSON.stringify({ status: 'cancelled' }) }),
+            },
+            { approved: true },
+          )
+        ).status,
+      ).toBe(405);
+    await expect(
+      run({
+        type: 'loadRecords',
+        model: 'Order',
+        mode: 'insert',
+        rows: [{ customerId, status: 'accepted' }],
+      }),
+    ).rejects.toThrow(kept);
+    // A method is the agent's code: its writes go the same way.
+    await run({
+      type: 'addMethod',
+      model: 'Customer',
+      name: 'cancelSale',
+      method: {
+        description: 'try to cancel a posted sale',
+        code: `app.update('Order', params.order, { status: 'cancelled' }); return 1;`,
+        params: { order: { type: 'text', required: true } },
+      },
+    } as Command);
+    await expect(
+      host.runMethod(owner(), 'Customer', 'cancelSale', null, { order: id }),
+    ).rejects.toThrow(kept);
+    expect(await orders()).toEqual(standing);
+    expect(await onHand(carrots)).toBe(before);
+
+    // A field the app added to the list is the app's to fill in.
+    await run({
+      type: 'addField',
+      model: 'Order',
+      field: 'stall',
+      definition: { type: 'text' },
+    });
+    await host.update(owner(), 'Order', id, { stall: 'north gate' });
+    await expect(
+      host.update(owner(), 'Order', id, { stall: 'x', status: 'cancelled' }),
+    ).rejects.toThrow(kept);
+    expect(
+      (await host.list(owner(), 'Order')).find((o) => o.id === id),
+    ).toMatchObject({ stall: 'north gate', status: 'accepted' });
+
+    // The sale's own operations still change it, and the stock with it.
+    await op(SALE, 'reverseMarketSale', {
+      operationId: randomUUID(),
+      effectiveAt: AT,
+      contractId: id,
+    });
+    expect(await onHand(carrots)).toBeGreaterThan(before);
+    // Put back as it was for the tests that follow.
+    const again = await draft([
+      {
+        skuId: carrots,
+        quantity: (await onHand(carrots)) - before,
+        unitPrice: 1,
+      },
+    ]);
+    await post(again.contractId);
+    expect(await onHand(carrots)).toBe(before);
+  });
+
   it('asks the other packages before a product code changes', async () => {
     // Commerce objects while an open order still carries the old code; the
     // question reaches it through the host, not through Products.
@@ -597,5 +714,40 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     ).rejects.toMatchObject({ details: { code: 'unavailable' } });
     expect(await orders()).toEqual(standing);
     expect(await onHand(carrots)).toBe(before - 1);
+  });
+});
+
+describe.skipIf(packed)('sales with no stock feature on', () => {
+  it('leaves orders to the record form, as before', async () => {
+    const store = new MemoryVersionStore();
+    const host = await AppHost.open(tmp('engine-sale-plain-'), {
+      store,
+      tenantId: TENANT,
+      packages: PACKAGES,
+      packagesFrom: PACKAGES_FROM,
+    });
+    try {
+      for (const recipe of [
+        'profiles.identity',
+        'commerce.customers',
+        'commerce.sales',
+      ])
+        await host.execute(
+          hostOwner(host, OWNER_ID),
+          { type: 'enableRecipe', recipe },
+          { author: 'owner', approved: true },
+        );
+      expect(keptByRecipe(host.def, 'Order')).toBeUndefined();
+      for (const action of ['create', 'update'] as const)
+        expect(packageWriteProblem(host.def, 'Order', action)).toBeNull();
+      expect(
+        host
+          .packageRecipes()
+          .find((r) => r.id === 'commerce.sales')
+          ?.models.find((m) => m.name === 'Order'),
+      ).toEqual({ name: 'Order', actions: ['create', 'update'] });
+    } finally {
+      await host.close();
+    }
   });
 });

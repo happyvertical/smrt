@@ -60,6 +60,11 @@ export interface Recipe {
   requires?: string[];
   /** Alternatives: one id of each inner list must be on. */
   requiresAny?: string[][];
+  /**
+   * Shipped classes (qualified) whose lists this recipe keeps to its
+   * package's operations while it is on; they may be another recipe's.
+   */
+  keeps?: string[];
   /** The recipe's operations: `[module file URL, export name]`. */
   operationSurface?: [module: string, exportName: string];
   /**
@@ -130,6 +135,7 @@ interface ManifestRecipe {
   models?: unknown;
   requires?: unknown;
   requiresAny?: unknown;
+  keeps?: unknown;
   operationSurface?: unknown;
   relationships?: unknown;
   relationshipPackage?: unknown;
@@ -352,6 +358,9 @@ export function installRecipePackages(
           : []
         ).map(strings),
         ...(typeof recipe.label === 'string' ? { label: recipe.label } : {}),
+        ...(strings(recipe.keeps).length
+          ? { keeps: strings(recipe.keeps) }
+          : {}),
       };
       for (const qn of strings(recipe.models)) {
         const object = manifest.objects[qn];

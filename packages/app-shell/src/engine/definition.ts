@@ -919,6 +919,23 @@ export function toRuntimeModel(
 }
 
 /**
+ * The recipe, on in this app, that keeps the list of `model` to its package's
+ * operations (`Recipe.keeps`), if one does. A posted sale's order is changed
+ * by the sale's own operations, which move its stock with it.
+ */
+export function keptByRecipe(
+  def: AppDefinition,
+  model: string,
+): string | undefined {
+  const md = Object.hasOwn(def.models, model) ? def.models[model] : undefined;
+  const parent = recipeModelFor(model, md)?.parent;
+  if (!parent) return undefined;
+  return def.recipes.find(
+    (id) => Object.hasOwn(RECIPES, id) && RECIPES[id].keeps?.includes(parent),
+  );
+}
+
+/**
  * Why a record of `model` cannot be created, updated or deleted from outside
  * its package (null: it can). A shipped model lists the record actions it
  * allows; the rest happen only through the package's own operations, which
@@ -928,6 +945,9 @@ export function toRuntimeModel(
  * least one: an update that names none still saves the row) is allowed. The
  * generated REST routes and tools are the package's declared
  * surface and take no `fields`: there its list of actions is the whole answer.
+ * A recipe that is on may keep a list that another recipe brought
+ * (`keptByRecipe`): then no record action is allowed, whatever the list's own
+ * recipe says.
  */
 export function packageWriteProblem(
   def: AppDefinition,
@@ -937,7 +957,9 @@ export function packageWriteProblem(
 ): string | null {
   const md = Object.hasOwn(def.models, model) ? def.models[model] : undefined;
   const actions = recipeModelFor(model, md)?.actions;
-  if (!md || !actions || actions.includes(action)) return null;
+  if (!md) return null;
+  if (!keptByRecipe(def, model) && (!actions || actions.includes(action)))
+    return null;
   if (
     action === 'update' &&
     fields?.length &&

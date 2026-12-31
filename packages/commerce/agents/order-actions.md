@@ -120,6 +120,12 @@ Posting, issuing, and receiving each require their own permission. Native
 hosts can keep generic lifecycle CRUD disabled and grant draft creation
 separately.
 
+Each stock recipe says which lists it keeps in `static keeps` (market: `Order`,
+`ContractLineItem`, `CommerceOrderAction`; warehouse adds `Fulfillment` and
+`FulfillmentLineItem`; purchase: `PurchaseOrder`, `ContractLineItem`,
+`CommerceOrderAction`). A host that reads the manifest (App Shell) refuses
+generic create, update and delete on those lists while the recipe is on.
+
 Supply an operation ID, UTC effective instant, uppercase supported currency,
 an active customer or vendor for the same tenant, and one to 100 lines.
 An optional business reference is trimmed and retained with the draft and

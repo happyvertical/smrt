@@ -168,6 +168,8 @@ export interface RawRecipe {
   summaryKey?: string;
   synonyms: string[];
   models: RawRecipeModelRef[];
+  /** `static keeps`: lists kept to the package's operations while it is on. */
+  keeps: RawRecipeModelRef[];
   nav: Array<{
     label: string;
     labelKey?: string;
@@ -585,6 +587,7 @@ export function extractRecipes(input: {
       summary: null,
       synonyms: [],
       models: [],
+      keeps: [],
       nav: [],
       requires: [],
       requiresAny: null,
@@ -660,6 +663,17 @@ export function extractRecipes(input: {
                 imports,
                 declaredHere,
                 'static models entry',
+                input.sourceText,
+              ),
+            );
+            break;
+          case 'keeps':
+            recipe.keeps = arrayElements(value, 'static keeps').map((entry) =>
+              modelRef(
+                entry,
+                imports,
+                declaredHere,
+                'static keeps entry',
                 input.sourceText,
               ),
             );
@@ -1767,6 +1781,21 @@ export function resolveRecipes(
       byLocal.set(model.className, model);
     }
 
+    // Lists kept to the package's operations: any model of this package.
+    const keeps: ResolvedClassDefinition[] = [];
+    for (const ref of raw.keeps) {
+      const model = attempt(
+        () => resolveModel(ref, raw, classes, 'static keeps entry'),
+        ref.line,
+      );
+      if (!model) continue;
+      if (keeps.includes(model)) {
+        report(`keeps lists \`${model.className}\` more than once`, ref.line);
+        continue;
+      }
+      keeps.push(model);
+    }
+
     const nav: RecipeDefinition['nav'] = [];
     for (const entry of raw.nav) {
       const model = attempt(
@@ -1951,6 +1980,9 @@ export function resolveRecipes(
       ...(raw.summaryKey ? { summaryKey: raw.summaryKey } : {}),
       synonyms: raw.synonyms,
       models: models.map((model) => model.className),
+      ...(keeps.length > 0
+        ? { keeps: keeps.map((model) => model.className) }
+        : {}),
       nav,
       requires,
       ...(requiresAny ? { requiresAny } : {}),

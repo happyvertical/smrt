@@ -5220,17 +5220,34 @@ export class AppHost extends EventEmitter {
               requires: [...(recipe.requires ?? [])],
               requiresAny: (recipe.requiresAny ?? []).map((any) => [...any]),
               operations: !!recipe.operationSurface,
-              models: Object.entries(recipe.models).map(([name, model]) => ({
-                name,
-                actions: (
-                  model.actions ?? ['list', 'get', 'create', 'update', 'delete']
-                ).filter(
-                  (action): action is 'create' | 'update' | 'delete' =>
-                    action === 'create' ||
-                    action === 'update' ||
-                    action === 'delete',
-                ),
-              })),
+              models: Object.entries(recipe.models).map(([name, model]) => {
+                // Another recipe that is on may keep this list to itself.
+                const keptBy = [...on].find(
+                  (other) =>
+                    Object.hasOwn(RECIPES, other) &&
+                    RECIPES[other].keeps?.includes(model.parent),
+                );
+                return {
+                  name,
+                  actions: keptBy
+                    ? []
+                    : (
+                        model.actions ?? [
+                          'list',
+                          'get',
+                          'create',
+                          'update',
+                          'delete',
+                        ]
+                      ).filter(
+                        (action): action is 'create' | 'update' | 'delete' =>
+                          action === 'create' ||
+                          action === 'update' ||
+                          action === 'delete',
+                      ),
+                  ...(keptBy ? { keptBy } : {}),
+                };
+              }),
             },
           ]
         : [],

@@ -75,6 +75,8 @@ export interface PackageRecipeInfo {
   models: Array<{
     name: string;
     actions: Array<'create' | 'update' | 'delete'>;
+    /** The recipe, on in this app, that keeps this list to its operations. */
+    keptBy?: string;
   }>;
 }
 

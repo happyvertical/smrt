@@ -147,6 +147,11 @@ for that package.
   (`packageWriteProblem`). The fields an app added are the app's: `update` and a
   method may set those. The generated REST routes and tools are the package's
   declared surface and do not change, the added fields included.
+  A recipe that is on may also keep a list another recipe brought (manifest
+  `keeps`, `keptByRecipe`): market sales with stock keeps Orders and order
+  lines, so a posted sale changes only through the sale's operations, which
+  move its stock. Then no record action is allowed on that list, whatever its
+  own recipe allows; the app's own added fields stay the app's.
 - **Operations.** `host.packageOperations(principal)` lists what the caller may
   run; `host.packageOperation(principal, recipe, operation, input, { approved })`
   runs one. `authorize.ts` lets it through only for a recipe the definition has
@@ -177,7 +182,8 @@ for that package.
   host thread, with no worker call and no package loaded: every recipe of the
   offered packages with `on`, `requires`, `requiresAny`, whether it publishes
   operations, and for each of its lists the record changes it allows from
-  outside its operations (`actions`: none for a list its package keeps).
+  outside its operations (`actions`: none for a list its package keeps, with
+  `keptBy` naming the recipe when another recipe that is on keeps it).
 - **One operation that needs another's** (`package-door.ts`). A sale takes
   stock: Commerce's `postMarketSale` calls Inventory's `issue`. The engine
   does not join them itself. It hands the source operation SMRT's own

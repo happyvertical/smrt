@@ -124,6 +124,13 @@ export abstract class SmrtRecipe {
   static synonyms: readonly string[] = [];
   /** Models the unit brings. They must belong to the declaring package. */
   static models: readonly SmrtRecipeModel[];
+  /**
+   * Lists this recipe keeps to its package's operations while it is on: a
+   * host takes no generic create, update or delete on them (a posted sale is
+   * changed by the sale's own operations, which also move its stock). They
+   * must belong to the declaring package and may be another recipe's models.
+   */
+  static keeps: readonly SmrtRecipeModel[] = [];
   /** Navigation entries; each model must also be listed in `models`. */
   static nav: readonly SmrtRecipeNavEntry[] = [];
   /** Ids of recipes needed first; they may live in other packages. */
