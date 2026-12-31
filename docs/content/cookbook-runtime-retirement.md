@@ -24,3 +24,12 @@ servers no longer install or dispatch Cookbook and app-editor tools.
   Historical journals and their
   list tables are preserved. `smrt cookbook status` and `export` can read
   older persisted definitions for migration.
+
+## Existing App Shell databases
+
+Back up the original database and stop legacy writers before migrating.
+Framework upgrades preserve the existing `apps`, `app_versions`, `app_drafts`,
+`app_draft_versions`, `approvals`, `assistant_threads` and `assistant_messages`
+tables for the operator. A fresh framework install creates none of them.
+Keep the original database until you verify the data in the owning application.
+The framework does not copy these records into another application.
