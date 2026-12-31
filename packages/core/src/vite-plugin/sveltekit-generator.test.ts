@@ -3014,6 +3014,55 @@ describe('SvelteKit Route Generator', () => {
       expect(route).toContain('secret.read');
     });
 
+    it('reads the sync route’s family from the complete manifest', async () => {
+      const child = item('@app/lib', 'Item', false);
+      child.decoratorConfig.api = { include: ['list', 'update'] };
+      const leaf = {
+        ...item('@app/lib', 'Item', false),
+        className: 'Leaf',
+        name: 'Leaf',
+        qualifiedName: '@app/lib:Leaf',
+        collection: 'leaves',
+        decoratorConfig: { api: { include: ['list', 'update'] } },
+      };
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.decoratorConfig.tenantScoped = {
+        mode: 'required',
+        field: 'tenantId',
+      };
+      base.fields = { tenantId: { type: 'text', required: true } };
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      const routed = {
+        '@app/lib:Item': child,
+        '@app/lib:Leaf': leaf,
+      } as Record<string, any>;
+      const manifest = (objects: Record<string, any>) => ({
+        version: '1.0.0',
+        timestamp: 1,
+        objects,
+      });
+      await generateSvelteKitRoutesImpl(
+        '/test/project',
+        manifest(routed),
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+        manifest({ ...routed, '@base/pkg:Item': base }),
+      );
+      const route = [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('sync/apply/+server.ts'),
+        )?.[1] as string;
+
+      expect(route).toContain('"leaves"');
+      expect(route).toMatch(/family: .*"@base\/pkg:Item"/);
+    });
+
     it('refuses to choose between two same-named parents', async () => {
       await expect(
         routes({

@@ -1733,7 +1733,9 @@ export async function generateSvelteKitRoutes(
     utilityManifests.sync,
     options,
     plan,
-    familyPolicyOf,
+    // The routed models are a subset; a family's policy needs all its members,
+    // as the item routes read it.
+    (objectDef) => familyPolicyOf(objectDef, semanticManifest),
   );
   // Change-feed route (#1758) — cleanup rides the generated-route sweep.
   generateChangesRoute(projectRoot, utilityManifests.changes, options, plan);
