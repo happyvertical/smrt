@@ -110,6 +110,11 @@ values and hidden columns are omitted from serialized results.
   `useControlRegistration`. It only stages proposals; the review panel shows
   plain field labels and a person applies them. The rich Form forwards native
   form attributes and takes SvelteKit's `enhance` as a prop.
+- When an agent's proposal is staged and its review is out of sight, `Form` and
+  `FormScope` open the closed `<details>` around it, scroll to it and announce
+  it. Focus never moves, and `prefers-reduced-motion` stops the animation. Set
+  `revealProposals={false}` to turn this off. An app with a sticky header sets
+  `--smrt-staged-control-review-scroll-margin` to the header's height.
 - `useListSurface` mirrors a rendered list (with a `find` text lookup over
   searchable columns), `useLinkSurface` makes a menu or tab row navigable,
   and `useStepSurface` lets an agent move a wizard forward — revealing, never

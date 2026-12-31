@@ -192,6 +192,7 @@
     "packages/smrt-svelte/src/components/forms/FileUpload.svelte": 8,
     "packages/smrt-svelte/src/components/forms/Form.svelte": 11,
     "packages/smrt-svelte/src/components/forms/FormMicButton.svelte": 4,
+    "packages/smrt-svelte/src/components/forms/FormScope.svelte": 3,
     "packages/smrt-svelte/src/components/forms/MeasurementInput.svelte": 4,
     "packages/smrt-svelte/src/components/forms/MoneyInput.svelte": 3,
     "packages/smrt-svelte/src/components/forms/NumberInput.svelte": 2,

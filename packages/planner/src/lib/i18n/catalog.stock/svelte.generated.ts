@@ -2481,6 +2481,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Propose changes to the {form} form for local human review',
     },
     {
+      key: 'ui.form.proposed_one',
+      locale: 'en',
+      template: '{count} proposed change is waiting for your review.',
+    },
+    {
+      key: 'ui.form.proposed_other',
+      locale: 'en',
+      template: '{count} proposed changes are waiting for your review.',
+    },
+    {
       key: 'ui.form.smrt_wordmark',
       locale: 'en',
       template: 'smrt',
@@ -9452,6 +9462,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Proponer cambios en el formulario {form} para que la persona los revise',
+    },
+    {
+      key: 'ui.form.proposed_one',
+      locale: 'es',
+      template: '{count} cambio propuesto espera su revisión.',
+    },
+    {
+      key: 'ui.form.proposed_other',
+      locale: 'es',
+      template: '{count} cambios propuestos esperan su revisión.',
     },
     {
       key: 'ui.form.smrt_wordmark',

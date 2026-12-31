@@ -588,6 +588,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.form.failed_to_extract_fields':
     'No se pudieron extraer los campos',
   'ui.form.listening_button': 'Escuchando... (di «done» para terminar)',
+  'ui.form.proposed_one': '{count} cambio propuesto espera su revisión.',
+  'ui.form.proposed_other': '{count} cambios propuestos esperan su revisión.',
   'ui.form.listening_status': 'Escuchando. Di «done» para terminar.',
   'ui.localized.form.microphone_access_failed': 'Falló el acceso al micrófono',
   'ui.localized.form.microphone_monitoring_unavailable':

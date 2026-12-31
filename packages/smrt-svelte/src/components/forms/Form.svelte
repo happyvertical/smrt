@@ -32,6 +32,7 @@ import {
 } from '../../state/form-context.js';
 import { useWebMcpTool } from '../../web/webmcp.svelte.js';
 import { tryGetWebMcpUiContext } from '../../web/webmcp-ui-context.js';
+import { useProposalReveal } from './reveal-proposals.svelte.js';
 import type { LLMModelId, STTAdapterType } from './types.js';
 
 /**
@@ -80,6 +81,12 @@ export interface Props
   oninteraction?: (event: ControlInteractionEvent) => void;
   /** Render the built-in human review surface for staged changes. */
   stagedReview?: boolean;
+  /**
+   * Bring an agent's proposal to the person when its review is out of sight:
+   * open closed `<details>`, scroll to it and announce it (default true).
+   * Focus never moves.
+   */
+  revealProposals?: boolean;
   /** HTML id attribute for the form element. */
   id?: string;
   /** HTML name attribute for the form element. */
@@ -113,6 +120,7 @@ const {
   interactionRegistry,
   oninteraction,
   stagedReview = true,
+  revealProposals = true,
   id,
   name,
   class: className = '',
@@ -963,6 +971,13 @@ async function submitCurrentForm(): Promise<string> {
   return t(L['ui.localized.form.submitted_successfully']);
 }
 
+const proposals = useProposalReveal(() => ({
+  registry: resolvedInteractionRegistry,
+  formId: resolvedFormId,
+  root: formElement,
+  enabled: revealProposals,
+}));
+
 async function stageForWebMcp(args: Record<string, unknown>): Promise<string> {
   const richArgs: Record<string, unknown> = {};
   const controlArgs: Record<string, unknown> = {};
@@ -1073,7 +1088,7 @@ useWebMcpTool(
       // never writes or submits data on its own (a human gesture still
       // applies it) — so it is write-class, not destructive.
       annotations: { readOnlyHint: false, destructiveHint: false },
-      execute: stageForWebMcp,
+      execute: (args) => proposals.during(() => stageForWebMcp(args)),
     };
   },
   // `<Form webmcp>` is an explicit component-level opt-in, so it supplies
@@ -1598,6 +1613,8 @@ export function getInteractionRegistry(): ControlInteractionRegistry {
       {t(M['ui.form.extracting'])}
     {:else if isFormListening}
       {t(M['ui.form.listening_status'])}
+    {:else if proposals.announced > 0}
+      {t(M[proposals.announced === 1 ? 'ui.form.proposed_one' : 'ui.form.proposed_other'], { count: proposals.announced })}
     {/if}
   </div>
 

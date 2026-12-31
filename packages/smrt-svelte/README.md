@@ -325,6 +325,12 @@ and composites registered with `useControlRegistration`. Proposals for either
 kind are staged for the person to review and apply; nothing is written or
 submitted by the tool.
 
+An agent's proposal can land while its review is off screen or in a closed
+`<details>`. `Form` and `FormScope` then open the `<details>`, scroll the
+review into view and announce it, once per proposal and without moving focus.
+Opt out with `revealProposals={false}`; keep it clear of a sticky header with
+`--smrt-staged-control-review-scroll-margin: 5rem`.
+
 `FormScope` (`@happyvertical/smrt-svelte/forms`) is the same tool and review
 surface without a `<form>` element — for a fetch-driven wizard, an editor
 saved in parts, or a page that must keep its own `<form>` markup. It joins
