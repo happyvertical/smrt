@@ -6,6 +6,7 @@ import {
   type Cell,
   createSheet,
   createWorkbook,
+  parseFormula,
 } from '@happyvertical/spreadsheets';
 import { describe, expect, it } from 'vitest';
 import {
@@ -33,15 +34,7 @@ const formatted: Cell = {
 const sum = (value: number, formula: string): Cell => ({
   value,
   type: 'number',
-  formula: {
-    text: formula,
-    functions: ['SUM'],
-    references: [
-      {
-        range: { start: { row: 2, col: 5 }, end: { row: 3, col: 5 } },
-      },
-    ],
-  } as unknown as Cell['formula'],
+  formula: parseFormula(formula),
 });
 
 function workbook(...sheets: [string, Rows][]) {
@@ -144,6 +137,7 @@ const stock: WorkbookPackageTable = {
       operation: 'addThing',
       each: ['code'],
       input: { name: { column: 'item' }, code: { column: 'code' } },
+      figures: ['name'],
     },
     {
       key: 'place',
@@ -151,6 +145,7 @@ const stock: WorkbookPackageTable = {
       operation: 'addPlace',
       each: [],
       input: { name: { value: 'Shop' } },
+      identity: ['name'],
     },
     {
       key: 'opening',
@@ -162,6 +157,7 @@ const stock: WorkbookPackageTable = {
         placeId: { step: 'place', result: 'id' },
         qty: { column: 'qty' },
       },
+      figures: ['qty'],
     },
   ],
 };
@@ -323,7 +319,8 @@ describe.each(roles)('rows below a blank row: $role', (fixture) => {
     const totals: Value[] = headings.map(() => null);
     totals[0] = 'Total';
     // A total is one a formula adds up; a typed figure could be a row.
-    totals[headings.indexOf(counted)] = sum(10, 'SUM(above)');
+    const at = 'ABCDE'[headings.indexOf(counted)];
+    totals[headings.indexOf(counted)] = sum(10, `SUM(${at}2:${at}8)`);
     const rows = [
       headings,
       section,
@@ -379,7 +376,8 @@ describe.each(roles)('rows below a blank row: $role', (fixture) => {
       /row 6: this may be a total of the rows above it or a row of its own, and the import does not guess \(it says 99; the rows above it add up to 10\)/,
     );
     // A formula that adds up the rows above and does not agree with them.
-    totals[headings.indexOf(counted)] = sum(99, 'SUM(above)');
+    const at = 'ABCDE'[headings.indexOf(counted)];
+    totals[headings.indexOf(counted)] = sum(99, `SUM(${at}2:${at}5)`);
     expect(() => read([headings, ...range(1, 4).map(row), totals])).toThrow(
       expect.objectContaining({ code: 'rows', rows: [6] }),
     );
@@ -447,31 +445,15 @@ describe('table reading', () => {
     ).toEqual(['Item 1', 'Total']);
   });
 
-  it('reads the sale of a thing called Total, with its date, price and buyer', () => {
-    const result = plan(
-      workbook([
-        'Sales',
-        [salesHeadings, saleRow(1), ['2026-12-02', 'Total', 3, 2, 'Ann']],
-      ]),
-      one(sales),
-    );
-    expect(result.review.tables[0]).toMatchObject({ rows: 2, leftOut: [] });
-  });
-
-  it('reads a sale of a thing called Total that happens to count what the rows above add up to', () => {
-    const result = plan(
-      workbook([
-        'Sales',
-        [
-          salesHeadings,
-          saleRow(1),
-          saleRow(2),
-          ['2026-12-02', 'Total', 3, 2, 'Ann'],
-        ],
-      ]),
-      one(sales),
-    );
-    expect(result.review.tables[0]).toMatchObject({ rows: 3, leftOut: [] });
+  it('refuses a row called Total that nothing else names, whatever else it says', () => {
+    // It may be a sale of a thing of that name: the person says which.
+    for (const rows of [
+      [saleRow(1), ['2026-12-02', 'Total', 3, 2, 'Ann']],
+      [saleRow(1), ['2026-12-02', 'Grand total', 1, 2, null]],
+    ] as Rows[])
+      expect(() =>
+        plan(workbook(['Sales', [salesHeadings, ...rows]]), one(sales)),
+      ).toThrow(expect.objectContaining({ code: 'rows', rows: [3] }));
   });
 
   it('refuses two tables that read the same rows', () => {
@@ -494,6 +476,7 @@ describe('table reading', () => {
               ...step,
               each: ['place'],
               input: { name: { column: 'place' } },
+              identity: [],
             }
           : step,
       ),
@@ -573,6 +556,7 @@ describe('table reading', () => {
           operation: 'addThing',
           each: ['code'],
           input: { name: { column: 'item' }, code: { column: 'code' } },
+          figures: ['name'],
         },
       ],
     };
@@ -592,7 +576,7 @@ describe('table reading', () => {
     ).toEqual(['Mug', 'Bowl', 'Jug', 'Total']);
     // One column.
     expect(
-      names([['Item'], ['Shop'], [], ['Warehouse'], ['Total']], {
+      names([['Item'], ['Shop'], [], ['Warehouse']], {
         ...things,
         columns: { item: 'Item' },
         names: ['item'],
@@ -606,7 +590,7 @@ describe('table reading', () => {
           },
         ],
       }),
-    ).toEqual(['Shop', 'Warehouse', 'Total']);
+    ).toEqual(['Shop', 'Warehouse']);
   });
 
   it('keeps the zeros a code is shown with, and refuses a number shown another way', () => {
@@ -678,8 +662,7 @@ describe('table reading', () => {
     expect(result.review.tables.map(({ rows: read }) => read)).toEqual([3, 2]);
     // The upper table stops at the lower one's headings.
     expect(result.review.tables[0].leftOut).toEqual([
-      { sheet: 'Stock', reason: 'other_table', from: 6, to: 8, count: 3 },
-      { sheet: 'Stock', reason: 'other_table', from: 10, to: 12, count: 3 },
+      { sheet: 'Stock', reason: 'other_table', from: 6, to: 12, count: 6 },
     ]);
     expect(result.review.tables[1].leftOut).toEqual([
       { sheet: 'Stock', reason: 'after_last_row', from: 10, to: 12, count: 3 },
@@ -808,7 +791,14 @@ describe('what one row asks for', () => {
   });
 
   it('refuses one code with two names, and names both rows', () => {
-    const { unique: _unique, ...loose } = stock;
+    // Without `unique` a row is all it says, and nothing of it is a figure.
+    const { unique: _unique, ...rest } = stock;
+    const loose: WorkbookPackageTable = {
+      ...rest,
+      steps: rest.steps.map(({ figures, ...step }) =>
+        step.each && figures ? { ...step, figures } : step,
+      ),
+    };
     expect(() =>
       read(
         [stockHeadings, ['K1', 'Eggs', '', 1, 5], ['K1', 'Milk', '', 1, 6]],
@@ -837,7 +827,9 @@ describe('what one row asks for', () => {
     ).toThrow(
       expect.objectContaining({
         rows: [2, 3],
-        message: expect.stringContaining('“Code” differs from row 2'),
+        message: expect.stringContaining(
+          '“Code” is spelled another way in row 2',
+        ),
       }),
     );
   });
@@ -851,6 +843,7 @@ describe('what one row asks for', () => {
           ...sales.steps[0],
           each: ['code'],
           input: { name: { column: 'item' }, code: { column: 'code' } },
+          figures: ['name'],
         },
         sales.steps[1],
       ],
@@ -974,6 +967,8 @@ describe('the same request again', () => {
             receipt: { column: 'receipt' },
             line: { column: 'line' },
           },
+          identity: ['soldOn'],
+          figures: ['qty'],
         },
       ],
     };
@@ -986,7 +981,7 @@ describe('the same request again', () => {
     ];
     expect(new Set(ids(lines, byLine, 'sale')).size).toBe(4);
     expect(() =>
-      ids([...lines, ['A1', 2, '2026-12-02', 'Honey', 9]], byLine, 'sale'),
+      ids([...lines, ['A1', 2, '2026-12-01', 'Honey', 9]], byLine, 'sale'),
     ).toThrow(/rows 3 and 6/);
   });
 
@@ -1423,6 +1418,8 @@ describe('a replay key covers the request and where it goes', () => {
         qty: { column: 'qty' },
         ...placeId,
       },
+      ...('step' in placeId.placeId ? {} : { identity: ['placeId'] }),
+      figures: ['qty'],
     }) satisfies WorkbookPackageTable['steps'][number];
   const table = (
     steps: WorkbookPackageTable['steps'],
@@ -1442,6 +1439,7 @@ describe('a replay key covers the request and where it goes', () => {
         operation: 'addThing',
         each: ['code'],
         input: { name: { column: 'item' }, code: { column: 'code' } },
+        figures: ['name'],
       },
       ...steps,
     ],
@@ -1460,6 +1458,7 @@ describe('a replay key covers the request and where it goes', () => {
       operation: 'addPlace',
       each,
       input,
+      identity: ['name'],
     }) satisfies WorkbookPackageTable['steps'][number];
   const toPlace = receive({ placeId: { step: 'place', result: 'id' } });
 
@@ -1529,7 +1528,9 @@ describe('a replay key covers the request and where it goes', () => {
     expect(() => two('North  Shop')).toThrow(
       expect.objectContaining({
         code: 'rows',
-        message: expect.stringContaining('name differs from “Stock” row 2'),
+        message: expect.stringContaining(
+          'name is spelled another way in “Stock” row 2',
+        ),
       }),
     );
     // In one table, from a column: both rows are named.
@@ -1552,7 +1553,9 @@ describe('a replay key covers the request and where it goes', () => {
     ).toThrow(
       expect.objectContaining({
         rows: [2, 3],
-        message: expect.stringContaining('“Place” differs from row 2'),
+        message: expect.stringContaining(
+          '“Place” is spelled another way in row 2',
+        ),
       }),
     );
   });
@@ -1746,13 +1749,7 @@ describe('the delta check of the review fixes', () => {
         },
       ],
     };
-    const guarded: Cell = {
-      ...sum(3, 'IF(FALSE,SUM(B2:B3),3)'),
-      formula: {
-        ...sum(3, 'x').formula,
-        functions: ['IF', 'SUM'],
-      } as Cell['formula'],
-    };
+    const guarded = sum(3, 'IF(FALSE,SUM(B2:B3),3)');
     expect(() =>
       plan(
         workbook([
@@ -1783,6 +1780,7 @@ describe('the delta check of the review fixes', () => {
           recipe: 'shop',
           operation: 'addThing',
           input: { name: { column: 'item' } },
+          identity: ['name'],
         },
       ],
     };
@@ -1918,5 +1916,329 @@ describe('the delta check of the review fixes', () => {
         one(codes),
       ).runs[0].input.code,
     ).toBe('4012');
+  });
+});
+
+// The manager's delta review of #6708: one rule each for totals, keys,
+// spellings, what a sheet shows, and how much is listed.
+describe('the simpler rules', () => {
+  const things: WorkbookPackageTable = {
+    key: 'things',
+    sheet: 'Things',
+    headerRow: 1,
+    columns: { item: 'Item', qty: 'Quantity', amount: 'Amount' },
+    names: ['item'],
+    count: 'qty',
+    steps: [
+      {
+        key: 'thing',
+        recipe: 'shop',
+        operation: 'addThing',
+        input: { name: { column: 'item' } },
+      },
+    ],
+  };
+  const head = ['Item', 'Quantity', 'Amount'];
+  const read = (rows: Rows, table = things) =>
+    plan(workbook(['Things', [head, ...rows]]), one(table));
+  const refusal = (run: () => unknown) => {
+    try {
+      run();
+    } catch (error) {
+      return error as Error & { rows: number[]; code: string };
+    }
+    throw new Error('it was not refused');
+  };
+  const above: Rows = [
+    ['Mug', 1, 10],
+    ['Bowl', 2, 20],
+  ];
+
+  it('refuses a typed total in a table with several figures', () => {
+    for (const total of [
+      ['Total', 3, 30],
+      ['Total', 3, sum(30, 'SUM(C2:C3)')],
+      ['Subtotal', null, 30],
+    ] as Value[][])
+      expect(refusal(() => read([...above, total])).rows).toEqual([4]);
+    // Every figure is a plain sum of its own column: a total.
+    expect(
+      read([...above, ['Total', sum(3, 'SUM(B2:B3)'), sum(30, 'SUM(C2:C3)')]])
+        .review.tables[0].leftOut,
+    ).toMatchObject([{ reason: 'total', from: 4 }]);
+  });
+
+  it('takes nothing but one plain sum of the column above for a total', () => {
+    for (const formula of [
+      'SUBTOTAL(1,B2:B3)',
+      'SUBTOTAL(4,B2:B3)',
+      'AGGREGATE(9,0,B2:B3)',
+      'SUM(C2:C3)',
+      'SUM(B2:C3)',
+      '3+0*SUM(B2:B3)',
+      '6-SUM(B2:B3)',
+      'SUM(B2:B3)*1',
+      'SUM(B2:B3*1)',
+      'SUM(B2:B3,0)',
+      "SUM('Other'!B2:B3)",
+      'IF(FALSE,SUM(B2:B3),3)',
+    ])
+      expect(
+        refusal(() => read([...above, ['Total', sum(3, formula)]])).rows,
+        formula,
+      ).toEqual([4]);
+    for (const formula of [
+      'SUM(B2:B3)',
+      'SUM($B$2:$B$3)',
+      'SUBTOTAL(9,B2:B3)',
+      'SUBTOTAL(109, B2:B3)',
+      'sum( B2:B3 )',
+    ])
+      expect(
+        read([...above, ['Total', sum(3, formula)]]).review.tables[0].leftOut,
+        formula,
+      ).toMatchObject([{ reason: 'total', from: 4 }]);
+  });
+
+  const deliveries = (
+    placeId: WorkbookPackageTable['steps'][number]['input'][string],
+    declared: Partial<WorkbookPackageTable['steps'][number]> = {
+      identity: ['placeId'],
+      figures: ['qty'],
+    },
+  ): WorkbookPackageTable => ({
+    key: 'in',
+    sheet: 'In',
+    headerRow: 1,
+    columns: { code: 'Code', place: 'Place', qty: 'Quantity' },
+    names: ['code'],
+    unique: ['code'],
+    steps: [
+      {
+        key: 'in',
+        recipe: 'shop',
+        operation: 'receive',
+        input: {
+          thingId: { column: 'code' },
+          placeId,
+          qty: { column: 'qty' },
+        },
+        ...declared,
+      },
+    ],
+  });
+  const received = (rows: Rows, table: WorkbookPackageTable) =>
+    plan(
+      workbook(['In', [['Code', 'Place', 'Quantity'], ...rows]]),
+      one(table),
+    ).runs.map((run) => run.id);
+
+  it('gives one destination one key, fixed or read from a column, and two places two', () => {
+    const column = deliveries({ column: 'place' });
+    const [east] = received([['K1', 'East', 4]], column);
+    expect(received([['K1', null, 4]], deliveries({ value: 'East' }))).toEqual([
+      east,
+    ]);
+    expect(
+      received([['K1', null, 9]], deliveries({ value: 'West' }))[0],
+    ).not.toBe(east);
+    const both = received(
+      [
+        ['K1', 'East', 4],
+        ['K1', 'West', 4],
+      ],
+      column,
+    );
+    expect(both[0]).toBe(east);
+    expect(both[1]).not.toBe(east);
+  });
+
+  it('covers an input the operation does not require, once it is declared', () => {
+    const kind = (
+      binding: WorkbookPackageTable['steps'][number]['input'][string],
+      row: Value[] = ['Mug', 'counted'],
+    ) =>
+      plan(workbook(['Kinds', [['Item', 'Kind'], row]]), {
+        version: 1,
+        tables: [
+          {
+            key: 'kinds',
+            sheet: 'Kinds',
+            headerRow: 1,
+            columns: { item: 'Item', kind: 'Kind' },
+            names: ['item'],
+            steps: [
+              {
+                key: 'thing',
+                recipe: 'shop',
+                operation: 'addThing',
+                each: ['item'],
+                input: { name: { column: 'item' }, kind: binding },
+                identity: ['kind'],
+              },
+            ],
+          },
+        ],
+      }).runs[0].id;
+    expect(kind({ value: 'counted' })).toBe(kind({ column: 'kind' }));
+    expect(kind({ value: 'counted' })).not.toBe(kind({ value: 'not_counted' }));
+  });
+
+  it('refuses a mapping that does not say what each input is', () => {
+    const check = (table: WorkbookPackageTable) =>
+      refusal(() => validateWorkbookPackageMapping(one(table), OPERATIONS));
+    const place = { value: 'East' };
+    for (const [declared, words] of [
+      [{ figures: ['qty'] }, 'input placeId: say'],
+      [{ identity: ['placeId'] }, 'input qty: say'],
+      [{ identity: ['placeId', 'qty'], figures: ['qty'] }, 'both'],
+      [{ identity: ['placeId', 'line'], figures: ['qty'] }, 'does not fill'],
+      // What names the row cannot be a figure that may change.
+      [{ identity: ['placeId'], figures: ['qty', 'thingId'] }, 'thingId'],
+    ] as const) {
+      const error = check(deliveries(place, declared as never));
+      expect(error.code).toBe('mapping');
+      expect(error.message).toContain(words);
+    }
+    // Rows alike are told apart by all they say: nothing there is a figure.
+    const { unique: _unique, ...alike } = deliveries(place, {
+      figures: ['qty'],
+    });
+    expect(check(alike).message).toContain('input qty');
+  });
+
+  it('refuses two spellings on every way to a key', () => {
+    // Rows alike.
+    const spelled = refusal(() =>
+      read([
+        ['Widget', 1, 1],
+        ['widget', 1, 1],
+      ]),
+    );
+    expect(spelled.rows).toEqual([2, 3]);
+    expect(spelled.message).toContain('“Item” is spelled another way in row 2');
+    // The same row twice is still two.
+    expect(
+      new Set(
+        read([
+          ['Widget', 1, 1],
+          ['Widget', 1, 1],
+        ]).runs.map((run) => run.id),
+      ).size,
+    ).toBe(2);
+    // A table whose rows are unique meets a step for each thing.
+    const grouped = (
+      key: string,
+      patch: Partial<WorkbookPackageTable>,
+      step: Partial<WorkbookPackageTable['steps'][number]>,
+    ): WorkbookPackageTable => ({
+      ...things,
+      key,
+      sheet: key,
+      columns: { item: 'Item', group: 'Group' },
+      count: undefined,
+      ...patch,
+      steps: [{ ...things.steps[0], identity: ['name'], ...step }],
+    });
+    const { count: _a, ...rows } = grouped('rows', { unique: ['group'] }, {});
+    const { count: _b, ...each } = grouped('each', {}, { each: ['group'] });
+    const meet = (group: string) =>
+      plan(
+        workbook(
+          [
+            'rows',
+            [
+              ['Item', 'Group'],
+              ['Mug', 'Group A'],
+            ],
+          ],
+          [
+            'each',
+            [
+              ['Item', 'Group'],
+              ['Mug', group],
+            ],
+          ],
+        ),
+        { version: 1, tables: [rows, each] },
+      );
+    expect(meet('Group A').runs).toHaveLength(1);
+    expect(refusal(() => meet('group a')).message).toContain(
+      '“Group” is spelled another way in “rows” row 2',
+    );
+  });
+
+  it('sends a number as text only where the sheet shows what is kept', () => {
+    const number = (value: number, numberFormat?: string) =>
+      ({
+        value,
+        type: 'number',
+        ...(numberFormat ? { numberFormat } : {}),
+      }) as Cell;
+    const code = (cell: Value) =>
+      plan(
+        workbook([
+          'In',
+          [
+            ['Code', 'Place', 'Quantity'],
+            [cell, 'x', 1],
+          ],
+        ]),
+        one(deliveries({ column: 'place' })),
+      ).runs[0].input.thingId;
+    for (const cell of [
+      number(1e-7),
+      number(0.00001),
+      number(1e21),
+      number(1.23456e24, 'General'),
+      number(123456789012345, '@'),
+      number(0.123456789012345, '@'),
+      number(9007199254740991, '0'),
+      number(9007199254740991, '00'),
+      number(12.7, '0'),
+      { value: new Date(Date.UTC(2026, 0, 2)), type: 'date' } as Cell,
+    ])
+      expect(refusal(() => code(cell)).rows).toEqual([2]);
+    expect(code(number(4012, '@'))).toBe('4012');
+    expect(code(number(-0.5))).toBe('-0.5');
+    expect(code(number(123456789012, '0'))).toBe('123456789012');
+  });
+
+  it('holds the rule that skips a row to what the sheet shows', () => {
+    const skipping: WorkbookPackageTable = {
+      ...things,
+      steps: [
+        { ...things.steps[0], unless: { column: 'amount', equals: '12.7' } },
+      ],
+    };
+    const amount = (numberFormat: string): Cell => ({
+      value: 12.7,
+      type: 'number',
+      numberFormat,
+    });
+    expect(
+      refusal(() => read([['Mug', 1, amount('0')]], skipping)).rows,
+    ).toEqual([2]);
+    expect(
+      read([['Mug', 1, amount('General')]], skipping).review.tables[0].steps,
+    ).toMatchObject([{ runs: 0, skipped: 1 }]);
+  });
+
+  it('lists only so many places where rows are left out', () => {
+    const notes = (n: number): Rows =>
+      Array.from({ length: n }, (_, i) => [
+        [`Item ${i}`, 1, 1],
+        [null, null, null, 'note'],
+      ]).flat();
+    expect(read(notes(500)).review.tables[0].leftOut).toHaveLength(500);
+    const error = refusal(() => read(notes(501)));
+    expect(error.code).toBe('rows');
+    expect(error.message).toContain('500');
+    // Everything below the end of the table is one place, gaps or not.
+    const below = range(1, 600).flatMap((n): Rows => [[], [`Note ${n}`]]);
+    expect(
+      read([['Mug', 1, 1], ...below], { ...things, lastRow: 2 }).review
+        .tables[0].leftOut,
+    ).toMatchObject([{ reason: 'after_last_row', count: 600 }]);
   });
 });

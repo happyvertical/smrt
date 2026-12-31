@@ -2,9 +2,9 @@
 // Plain data in, plain data out: no database, no app, no package.
 //
 // Nothing here guesses that a row is not data. A row is left out only on
-// complete evidence that can be checked: every heading is said again, a
-// formula adds up rows above it and its figures agree with them, nothing is
-// in the table's columns, or the person named the row. A row that could be
+// complete evidence that can be checked: every heading is said again, every
+// figure is one plain sum of its own column above and agrees with it, nothing
+// is in the table's columns, or the person named the row. A row that could be
 // data or something else (a row called Total with a typed figure, a row that
 // says only some of the headings) is a problem the caller refuses by its
 // number, until the person names it or ends the table above it.
@@ -14,7 +14,7 @@ import type { Cell, Sheet } from '@happyvertical/spreadsheets';
 export type WorkbookLeftOutReason =
   /** It says the headings again. */
   | 'repeated_headings'
-  /** It adds up the counted column of the rows above it. */
+  /** Its figures are plain sums of the rows above it. */
   | 'total'
   /** It has nothing in the columns the table reads. */
   | 'note'
@@ -46,13 +46,13 @@ export interface WorkbookTableRow {
    * `unnamed`: nothing in the columns that name a row, and no formula shows
    * it to be a total.
    * `total`: it may be a total of the rows above or a row of its own (it is
-   * called a total, or its count adds up rows above), and nothing proves
-   * which.
+   * called a total, or a figure of it adds up rows above), and nothing
+   * proves which.
    * `headings`: it says some of the headings again and nothing else.
    */
   problem?:
     | { kind: 'unnamed' }
-    | { kind: 'total'; says?: number; sum: number }
+    | { kind: 'total'; says?: number; sum?: number }
     | { kind: 'headings' };
 }
 
@@ -93,6 +93,35 @@ export function cellText(cell: Cell): string | undefined {
   return undefined;
 }
 
+/** The digits the general number format shows before it rounds. */
+const GENERAL_DIGITS = 10;
+
+/**
+ * What a cell says as text, only where the sheet shows what is kept. A
+ * number shown rounded, as a power, a date, a percentage or a price reads
+ * differently from the value kept, so it has no text here.
+ */
+export function shownText(cell: Cell): string | undefined {
+  const { value } = cell;
+  if (typeof value === 'string' || typeof value === 'boolean')
+    return cellText(cell);
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  // A cell with no format of its own is shown in the general one, and so is
+  // a number in a cell set to text.
+  const format = cell.numberFormat?.trim() || 'General';
+  if (format === '@' || /^general$/i.test(format)) {
+    const digits = String(value).replace(/[-.]/g, '');
+    const plain = value === 0 || Math.abs(value) >= 1e-4;
+    return plain && /^\d+$/.test(digits) && digits.length <= GENERAL_DIGITS
+      ? String(value)
+      : undefined;
+  }
+  // A sheet shows fifteen digits of a number and zeros after them.
+  if (!Number.isInteger(value) || Math.abs(value) >= 1e15) return undefined;
+  if (format === '0') return String(value);
+  return ZEROS.test(format) && value >= 0 ? cellText(cell) : undefined;
+}
+
 /** What a cell says, the way a heading is found by what it says. */
 const label = (cell: Cell | undefined) =>
   cell ? comparable(cellText(cell)) : '';
@@ -118,18 +147,27 @@ function sumsRowsAbove(cell: Cell | undefined, sheet: string, row: number) {
   );
 }
 
+const CELL = String.raw`\$?[A-Z]{1,3}\$?\d+`;
+const PLAIN_SUM = new RegExp(
+  String.raw`^\s*(?:SUM\s*\(|SUBTOTAL\s*\(\s*(?:9|109)\s*,)\s*${CELL}(?:\s*:\s*${CELL})?\s*\)\s*$`,
+  'i',
+);
+
 /**
- * A formula that is nothing but a sum of earlier rows of the same worksheet:
- * every function in it adds up, and everything it reads is above. One that
- * only holds a sum somewhere (inside an IF) proves nothing.
+ * A formula that is one plain sum of its own column, rows above only, and
+ * nothing else: no arithmetic, other function, column or worksheet.
  */
-function onlySumsRowsAbove(cell: Cell | undefined, sheet: string, row: number) {
+function plainSum(cell: Cell | undefined, row: number, col: number) {
   const formula = cell?.formula;
+  const [reference, ...more] = formula?.references ?? [];
   return !!(
-    formula?.functions.length &&
-    formula.functions.every((name) => aggregates.includes(name)) &&
-    formula.references.length &&
-    formula.references.every(above(sheet, row))
+    formula &&
+    PLAIN_SUM.test(formula.text) &&
+    reference &&
+    !more.length &&
+    reference.range.start.col === col &&
+    reference.range.end.col === col &&
+    reference.range.end.row < row
   );
 }
 const figure = (cell: Cell | undefined) =>
@@ -143,8 +181,6 @@ export interface WorkbookTableShape {
   picked: readonly number[];
   /** Columns that name a row. */
   names: readonly number[];
-  /** The column that counts what a row adds. */
-  count?: number;
   /** The person's own end of the table. */
   lastRow?: number;
   /** The row of the next table's headings on this worksheet. */
@@ -161,7 +197,7 @@ export function* tableRows(
   sheet: Sheet,
   table: WorkbookTableShape,
 ): Generator<WorkbookTableRow> {
-  const { headerRow, picked, names, count, lastRow, nextTable } = table;
+  const { headerRow, picked, names, lastRow, nextTable } = table;
   const leaveOut = new Set(table.leaveOut);
   const headings = picked.map(
     (col) => [col, label(sheet.cells.get(headerRow, col))] as const,
@@ -224,65 +260,62 @@ export function* tableRows(
       continue;
     }
     const named = names.filter((col) => filled(cells.get(col)));
-    if (count === undefined) {
-      // With no counted column there is no total to tell: a row called
-      // Total is a thing of that name.
-      if (!named.length) {
-        yield { row, cells, problem: { kind: 'unnamed' } };
-        continue;
-      }
-    } else {
-      const labelled =
-        named.length === 1 && totalLabel.test(label(cells.get(named[0])));
-      const formula = sumsRowsAbove(cells.get(count), sheet.name, row);
-      if (!named.length || labelled || formula) {
-        const says = figure(cells.get(count));
-        // Anything else the row says must be a sum of the rows above too,
-        // or the word for one.
-        const others = picked.filter(
-          (col) => col !== count && col !== named[0] && filled(cells.get(col)),
-        );
-        const agrees = ({ rows: summed, sums }: ReturnType<typeof scope>) =>
-          summed > 0 &&
-          says !== undefined &&
-          near(says, sums.get(count)) &&
-          others.every((col) => {
-            const cell = cells.get(col);
-            const value = figure(cell);
-            return value === undefined
-              ? totalLabel.test(label(cell))
-              : near(value, sums.get(col));
-          });
-        // A total: a formula adds up rows above, its figures agree with
-        // them, and the row is not named in full like a thing.
-        if (
-          onlySumsRowsAbove(cells.get(count), sheet.name, row) &&
-          (labelled || named.length < names.length) &&
-          (agrees(sinceTotal) || agrees(overall))
-        ) {
-          sinceTotal = scope();
-          yield leave('total');
-          continue;
-        }
-        if (!named.length) {
-          yield { row, cells, problem: { kind: 'unnamed' } };
-          continue;
-        }
-        // Called a total with nothing of its own, or counted by adding up
-        // the rows above: it may be a total, and it may be a row.
-        if (formula || !others.length) {
-          yield {
-            row,
-            cells,
-            problem: {
-              kind: 'total',
-              ...(says === undefined ? {} : { says }),
-              sum: sinceTotal.sums.get(count) ?? 0,
-            },
-          };
-          continue;
-        }
-      }
+    const figures = picked.filter(
+      (col) => figure(cells.get(col)) !== undefined,
+    );
+    // Called a total, and nothing else names it.
+    const labelled =
+      named.length > 0 &&
+      named.every((col) => totalLabel.test(label(cells.get(col))));
+    const agrees = ({ rows: summed, sums }: ReturnType<typeof scope>) =>
+      summed > 0 &&
+      figures.every((col) =>
+        near(figure(cells.get(col)) as number, sums.get(col)),
+      );
+    // A total: not named in full like a thing, and all it says is one plain
+    // sum after another of its own column above, each agreeing with it.
+    if (
+      (labelled || named.length < names.length) &&
+      figures.length > 0 &&
+      figures.every((col) => plainSum(cells.get(col), row, col)) &&
+      picked.every(
+        (col) =>
+          !filled(cells.get(col)) ||
+          figures.includes(col) ||
+          named.includes(col) ||
+          totalLabel.test(label(cells.get(col))),
+      ) &&
+      (agrees(sinceTotal) || agrees(overall))
+    ) {
+      sinceTotal = scope();
+      yield leave('total');
+      continue;
+    }
+    if (!named.length) {
+      yield { row, cells, problem: { kind: 'unnamed' } };
+      continue;
+    }
+    // Called a total, or a figure of it adds up rows above: it may be a
+    // total, and it may be a row.
+    if (
+      labelled ||
+      picked.some((col) => sumsRowsAbove(cells.get(col), sheet.name, row))
+    ) {
+      const col = figures.at(0);
+      yield {
+        row,
+        cells,
+        problem: {
+          kind: 'total',
+          ...(col === undefined
+            ? {}
+            : {
+                says: figure(cells.get(col)),
+                sum: sinceTotal.sums.get(col) ?? 0,
+              }),
+        },
+      };
+      continue;
     }
     for (const sums of [sinceTotal, overall]) {
       sums.rows++;
@@ -296,7 +329,11 @@ export function* tableRows(
   }
 }
 
-/** Adjacent rows left out for the same reason, as one named range. */
+/**
+ * Adjacent rows left out for the same reason, as one named range. Below the
+ * end of the table nothing else stands between them, so blank rows do not
+ * part them.
+ */
 export function leftOutRanges(
   sheet: string,
   rows: readonly {
@@ -309,7 +346,8 @@ export function leftOutRanges(
   let previous = 0;
   for (const { row, reason, text } of [...rows].sort((a, b) => a.row - b.row)) {
     const last = ranges.at(-1);
-    if (last?.reason === reason && previous === row - 1) {
+    const past = reason === 'after_last_row' || reason === 'other_table';
+    if (last?.reason === reason && (past || previous === row - 1)) {
       last.to = row;
       last.count++;
       delete last.text;

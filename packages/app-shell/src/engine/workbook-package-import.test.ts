@@ -83,6 +83,7 @@ const STOCK: WorkbookPackageMapping = {
           operation: 'setupStockProduct',
           each: ['code'],
           input: { name: { column: 'item' }, skuCode: { column: 'code' } },
+          figures: ['name'],
         },
         {
           key: 'place',
@@ -90,6 +91,7 @@ const STOCK: WorkbookPackageMapping = {
           operation: 'setupLocation',
           each: [],
           input: { name: { value: 'Shop' }, mode: { value: 'named' } },
+          identity: ['name', 'mode'],
         },
         {
           key: 'opening',
@@ -103,6 +105,8 @@ const STOCK: WorkbookPackageMapping = {
             reasonCode: { value: 'opening-balance' },
             note: { value: 'Workbook opening balance' },
           },
+          identity: ['reasonCode'],
+          figures: ['qty', 'note'],
         },
       ],
     },

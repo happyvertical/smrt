@@ -521,50 +521,45 @@ them to that.
   rows it left out and why, the column total it checked, and how many times
   each step runs. The plan has a fingerprint.
 - **No row is left out by a guess** (`workbook-tables.ts`). A blank row does
-  not end the table. A row below the headings is left out only on complete
-  evidence: it says every heading again, each in its own column (compared the
-  way the headings were found); a formula in its counted cell adds up rows
-  above it, at least one row was added, its figures agree with them, and it
-  is not named in full like a thing (a total); it has nothing in the columns
-  the table reads; it is below `lastRow`, at or below the headings of the
-  next mapped table that reads any of the same columns, or listed in
-  `leaveOut`. A table beside another, lower down, ends nothing. Every other
-  row is data, or is refused with its worksheet and row number: a row that
-  could be a total or a row of its own (called Total with a typed figure or
-  none, or counted by a formula over the rows above), one that says only some
-  of the headings, a note or a section name typed in the table's columns, a
-  count typed as text. The person ends the table above it (`lastRow`), names
-  it (`leaveOut`) or fixes it.
-- **A value is sent as the sheet shows it.** A number is taken as text only
-  when its format shows what is kept: the general format up to ten digits, a
-  whole number under `0`, a whole number with leading zeros, or text format.
-  An error in a cell a step reads, or in the column of its `unless`, refuses
-  the row. `unless` matches text in its own letters (the spaces around it
-  aside, as all text is read). A cell with no format is held to the general one.
-- **Nothing twice.** Each run's replay key comes from what the request is
-  about and where it goes, never from the file, its place in it, or how the
-  mapping came by a value: the operation, the inputs filled by the columns
-  that name the thing (`each`, or the table's `unique` for a row), every
-  input read from an earlier step's answer, and every fixed value of an
-  input the operation requires; for one thing for the whole table
-  (`each: []`), every required input. So a place typed into the mapping and
-  the same place read from a column are one request, two places are two, and
-  a changed count is the same request, which the package refuses rather than
-  adds. A fixed value of an optional input (a note) is not part of the key.
-  A key is steady for one mapping: a count moved out of a column into the
-  mapping as a fixed value becomes part of it.
-  Text in a key is read as a person reads it (case and spacing aside), so a
-  later workbook that spells a known code another way asks for the same
-  request and the package refuses the other spelling: never a second
-  product. Two spellings are never merged into one thing either: in one
-  import they are refused by their rows. A row without `unique` is everything
-  it says, with two rows alike counted as two. One thing for the whole table
-  that its rows name two ways is refused. Two tables may not read the rows
-  under one row of headings. The review says `repeat: 'same_person'`: a
-  replay is as wide as the package makes it and nothing a package declares
-  says how wide, and Products keeps one per user, so the same catalogue
-  sheet imported by a second user is that package's to refuse (it does when
-  the rows carry codes).
+  not end the table. A row below the headings is left out only when it says
+  every heading again in its own column; it is a total; it has nothing in the
+  columns the table reads; it is below `lastRow`, at or below the headings of
+  the next mapped table that reads any of the same columns, or listed in
+  `leaveOut`. **A total** is a row not named in full whose every figure is one
+  plain `SUM` (or `SUBTOTAL` 9 or 109) of its own column, rows above only, and
+  agrees with them; no other function, arithmetic or column counts. A row that
+  only a word for a total names, or with a figure that adds up rows above, is
+  otherwise refused by its number, as are one that says only some of the
+  headings, a note typed in the table's columns and a count typed as text. The
+  person ends the table above it, names it or fixes it. A thing really called
+  Total is read when another `names` column names it too. The review lists up
+  to 500 places where rows are left out; more is refused.
+- **A value is sent as the sheet shows it** (`shownText`, for text inputs and
+  the text of an `unless` alike). A number is text only when its format shows
+  what is kept: the general or text format up to ten digits and not as a
+  power, a whole number under `0`, or one with leading zeros. A date is not
+  text. An error in a cell a step reads, or in its `unless` column, refuses
+  the row.
+- **Every input is identity or a figure.** The replay key is the operation and
+  every input that is not listed in the step's `figures` (a count, a price, a
+  note: what may change of the same thing). What the columns of `each` or
+  `unique` fill, and an earlier step's answer, are always identity; any other
+  input must be listed in `identity` or `figures`, required or not, or the
+  mapping is refused. A row in a table with no `unique` is everything it says,
+  so it has no figures, and two rows alike are two. The key never depends on
+  how the mapping came by a value: a place typed into the mapping and the same
+  place read from a column are one request, two places are two, and a changed
+  figure is the same request, which the package refuses rather than adds.
+- **Two spellings are refused, never merged.** Text in a key is read as a
+  person reads it (case and spacing aside), so a later workbook that spells a
+  known code another way asks for the same request and its package refuses the
+  other spelling: never a second product. Within one import every way to a key
+  goes through one check that refuses the two rows until they agree. One thing
+  for the whole table that its rows name two ways is refused too, and two
+  tables may not read the rows under one row of headings. The review says
+  `repeat: 'same_person'`: nothing a package declares says how wide its replay
+  is, and Products keeps one per user, so the same sheet imported by a second
+  user is that package's to refuse (it does when the rows carry codes).
 - **Apply** (`importWorkbookPackages`): takes the fingerprint the person
   reviewed and runs nothing when the workbook, the mapping or what the app
   offers now gives another plan. The runs go as one
