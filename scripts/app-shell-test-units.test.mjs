@@ -198,7 +198,19 @@ test('turbo syncs app-shell once before any unit', () => {
   ).tasks;
   assert.equal(local['sync:kit']?.cache, false);
   assert.deepEqual(local['sync:kit'].dependsOn, ['build']);
+  // The units that run the engine suite also wait for Commerce's build: the
+  // package sale test loads its manifest through `packagesFrom`, and App Shell
+  // does not depend on Commerce (#6516). The shared sync stays first.
+  const withCommerce = new Set(['test:unit:1of2', 'test:unit:2of2', 'test:configs']);
   for (const task of SPLIT_TEST_UNITS[APP_SHELL]) {
-    assert.deepEqual(local[task]?.dependsOn, ['$TURBO_EXTENDS$', 'sync:kit'], task);
+    assert.deepEqual(
+      local[task]?.dependsOn,
+      [
+        '$TURBO_EXTENDS$',
+        'sync:kit',
+        ...(withCommerce.has(task) ? ['@happyvertical/smrt-commerce#build'] : []),
+      ],
+      task,
+    );
   }
 });
