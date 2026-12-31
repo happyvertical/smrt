@@ -65,7 +65,7 @@ smrt cookbook validate|apply|status|export # Cookbook check / scaffold / journal
 smrt kitchen [dir]           # Planner on localhost -> cookbook -> apply: agents/kitchen.md
 smrt kitchen apply <url|file> [dir] # same as cookbook apply (cookbook file or URL)
 smrt kitchen mcp             # stdio MCP server for the local Kitchen plugin: agents/kitchen.md
-smrt gnode                   # Scaffold gnode site
+smrt gnode create            # Deprecated alias for smrt app:create
 smrt dispatch:*              # Dispatch management (list/process/retry/cleanup)
 smrt app <op>                # App install/setup/start/migrate/worker…: agents/app-commands.md
 ```
@@ -309,11 +309,11 @@ skipping it: agents/db-drop-framework-base-tables.md.
 Beside the output file, `docs:agents` writes `smrt-knowledge/` (`.agents/smrt-knowledge/`; `docs:claude` → `.claude/`):
 `bundle.json` (`smrt-okf-bundle/1`: `exportedAt` kept while content is unchanged, `packages[{name,version,concept}]`,
 `intents`), `components/<unscoped>.md` per installed package shipping `dist/smrt-knowledge.okf.md` with
-`package_version` re-stamped from the installed `package.json`, and `intents/*` limited to intents with ≥1 installed
-home. `smrt-framework.md` leads with `## Find it by intent` over those same intents. Pages come from the published
-artifacts — `scripts/ship-knowledge-pages.mjs` (root `pnpm build`, `prepack-package.js`) copies the committed
-`docs/knowledge` pages into `dist/`; intents ship in smrt-cli `dist/knowledge/intents/` — never from a checkout (monorepo
-runs fall back to `docs/knowledge`). Links to uninstalled packages' pages dangle by design. The shape lives in
+`package_version` re-stamped from the installed `package.json`, and the full catalog in `intents/*`.
+`smrt-framework.md` leads with `## Find it by intent` and marks which home packages are installed.
+`scripts/ship-knowledge-pages.mjs` copies committed component pages into each package’s `dist/`. The CLI
+reads release intents from its pinned `smrt-dev-mcp` dependency’s `dist/knowledge/intents/` and supports older CLIs
+that still ship their own intent pages. Monorepo runs can use `docs/knowledge`. The bundle format lives in
 `@happyvertical/smrt-dev-mcp/knowledge` (`okf-bundle.ts`); `dev:knowledge-check` reads it (`stale-okf-bundle`).
 
 Skill install (#4708): unless `--no-install-skills`, `docs:agents` also writes the `smrt-catalog` skill from
