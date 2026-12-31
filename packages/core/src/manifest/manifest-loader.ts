@@ -830,6 +830,12 @@ interface ManifestLoadOptions {
   warn?: boolean;
   /** Resolve from this publicly loaded manifest; unknown provenance refuses. */
   fromManifest?: SmartObjectManifest;
+  /**
+   * Read the installed manifest instead of the process cache, and leave the
+   * cache alone. The cache holds what was registered last under a package's
+   * name, which may be one subpath's part of it (#6717).
+   */
+  published?: boolean;
 }
 
 // Provenance belongs to the loaded object, not serialized manifest metadata.
@@ -959,7 +965,8 @@ export function loadExternalManifestSync(
   if (options.fromManifest && !manifestDirectories.has(options.fromManifest)) {
     return null;
   }
-  const contextual = options.fromManifest !== undefined;
+  const contextual =
+    options.fromManifest !== undefined || options.published === true;
   if (!contextual && getManifestCacheMap().has(packageName)) {
     debugLog(`[manifest-loader] Using cached manifest for ${packageName}`);
     return getManifestCacheMap().get(packageName)!;

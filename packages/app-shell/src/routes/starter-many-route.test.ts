@@ -108,5 +108,7 @@ it.skipIf(!built)(
       expect(Object.keys(description.models)).toContain(list);
     expect(description.packageActions).toBeGreaterThan(0);
   },
-  300_000,
+  // Four to five minutes on a hosted CI runner; a retry finds the starter
+  // already added, so it cannot rescue a run that ends early.
+  600_000,
 );

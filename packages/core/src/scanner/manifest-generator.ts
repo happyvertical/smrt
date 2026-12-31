@@ -287,6 +287,41 @@ function targetsJsonAsset(condition: unknown): boolean {
 }
 
 /**
+ * The published manifest read beside each cached one. Read once: ancestry
+ * walks compare definitions by identity.
+ */
+const publishedManifests = new WeakMap<
+  SmartObjectManifest,
+  SmartObjectManifest | null
+>();
+
+/**
+ * A dependency's declaration of a class: from the process cache, else, for a
+ * class qualified with that package, from the manifest it publishes. A subpath
+ * entry (`@scope/pkg/part`) registers only its own models under the package's
+ * name, so a miss in the cache does not mean the package lacks the class
+ * (#6717).
+ */
+function lookupInPackage(
+  packageName: string,
+  name: string,
+): SmartObjectDefinition | undefined {
+  const cached = loadExternalManifestSync(packageName, { warn: false });
+  const entry = cached ? lookupInManifest(cached, name) : undefined;
+  if (entry || !cached || !isQualifiedName(name)) return entry;
+  if (parseQualifiedName(name).packageName !== packageName) return undefined;
+  let published = publishedManifests.get(cached);
+  if (published === undefined) {
+    published = loadExternalManifestSync(packageName, {
+      warn: false,
+      published: true,
+    });
+    publishedManifests.set(cached, published);
+  }
+  return published ? lookupInManifest(published, name) : undefined;
+}
+
+/**
  * Infer visibility from file path and explicit config
  *
  * Priority:
@@ -715,10 +750,7 @@ export class ManifestGenerator {
       if (!parent || !isQualifiedName(parent)) continue;
       const { packageName } = parseQualifiedName(parent);
       if (packageName === (obj.packageName ?? manifest.packageName)) continue;
-      const parentManifest = loadExternalManifestSync(packageName, {
-        warn: false,
-      });
-      if (parentManifest && lookupInManifest(parentManifest, parent)) continue;
+      if (lookupInPackage(packageName, parent)) continue;
       logger.debug(
         `[manifest-generator] ${obj.className}: ${packageName} does not declare ${parent}; keeping the unqualified parent "${obj.extends}"`,
       );
@@ -3473,15 +3505,8 @@ export class ManifestGenerator {
   ): SmartObjectDefinition | undefined {
     // Try each external SMRT dependency
     for (const packageName of smrtDependencies) {
-      const externalManifest = loadExternalManifestSync(packageName);
-
-      if (!externalManifest) {
-        continue;
-      }
-
-      // Use lookupInManifest for O(1) lookup via cached className index
       // Handles both qualified names and simple class names
-      const parentObj = lookupInManifest(externalManifest, parentClassName);
+      const parentObj = lookupInPackage(packageName, parentClassName);
 
       if (parentObj) {
         // Cache the loaded parent object for future lookups, but never over
