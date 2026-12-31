@@ -959,13 +959,18 @@ test('package admission needs a distinct framework rationale even with a consume
 
 test('ADR 0007 rejects product and builder coupling, domain-aware shells and live cookbook starters', () =>
   withRoot(recorded({
+    'packages/core/package.json': JSON.stringify({ name: '@happyvertical/smrt-core' }),
+    'packages/inventory/package.json': JSON.stringify({ name: '@happyvertical/smrt-inventory' }),
+    'packages/smrt-desktop/package.json': JSON.stringify({ name: '@happyvertical/smrt-desktop' }),
+    'packages/smrt-web/package.json': JSON.stringify({ name: '@happyvertical/smrt-web' }),
+    'packages/template-example/package.json': JSON.stringify({ name: '@happyvertical/smrt-template-example' }),
     'packages/core/src/vendor.ts': "export { foo } from '@happyvertical/ergot-sdk/client';",
     'packages/cli/src/editor.ts': "import '../../core/src/app-models.ts';",
     'packages/core/src/loader.mjs': "import('@happyvertical/smrt-app-shell/engine');",
     'packages/smrt-desktop/src/stock.ts': "import { stock } from '../../inventory/src/index.js';",
     'packages/smrt-web/src/Page.svelte': "<script>import '@happyvertical/smrt-sales';</script>",
     'packages/template-example/template/src/app.ts': "require('virtual:smrt-cookbook-app');",
-    'packages/template-example/host/server.ts': "readFile('smrt.cookbook.json');",
+    'packages/template-example/host/server.ts': "readFile('smrt.cookbook.json'); readFile('./smrt.cookbook.json');",
     'packages/template-example/template/package.json': JSON.stringify({
       dependencies: { adapter: 'npm:@happyvertical/tricia-sdk@1' },
       optionalDependencies: { '@ergot/client': '1' },
@@ -977,7 +982,7 @@ test('ADR 0007 rejects product and builder coupling, domain-aware shells and liv
     for (const name of [
       '@happyvertical/ergot-sdk/client', '@happyvertical/smrt-app-shell/engine',
       '@happyvertical/smrt-inventory', '@happyvertical/smrt-sales', '@happyvertical/smrt-core/app-models',
-      'virtual:smrt-cookbook-app', 'smrt.cookbook.json',
+      'virtual:smrt-cookbook-app', 'smrt.cookbook.json', './smrt.cookbook.json',
       '@happyvertical/tricia-sdk', '@ergot/client', '@happyvertical/smrt-cookbook',
     ]) {
       assert.ok(result.output.includes('→ ' + name), result.output);
@@ -986,6 +991,8 @@ test('ADR 0007 rejects product and builder coupling, domain-aware shells and liv
 
 test('ADR 0007 allows platform primitives, design tools, domain collaboration, tests and documentation', () =>
   withRoot(recorded({
+    'packages/smrt-desktop/package.json': JSON.stringify({ name: '@happyvertical/smrt-desktop' }),
+    'packages/template-example/package.json': JSON.stringify({ name: '@happyvertical/smrt-template-example' }),
     'packages/smrt-desktop/src/bridge.ts': "import '@happyvertical/smrt-core'; // '@happyvertical/smrt-sales'",
     'packages/cli/src/plan.ts': "import '@happyvertical/smrt-core/cookbook';",
     'packages/commerce/src/positions.ts': "import '@happyvertical/smrt-inventory';",
@@ -1056,6 +1063,8 @@ test('the platform gate rejects parallel hosts, retired packages and new depende
     'packages/alternate/package.json': JSON.stringify({ name: '@happyvertical/smrt-mobile-host' }),
     'packages/old/package.json': JSON.stringify({ name: '@happyvertical/smrt-android-host' }),
     'packages/other/package.json': JSON.stringify({ name: '@happyvertical/smrt-tauri-wrapper' }),
+    'packages/smrt-ios/package.json': JSON.stringify({ name: '@happyvertical/smrt-ios' }),
+    'packages/smrt-ios/host/package.json': JSON.stringify({ name: '@happyvertical/smrt-ios-host' }),
     'packages/smrt-ios/src/camera.ts': "import '@capacitor/camera';",
     'packages/smrt-android/src/home.ts': "import '@happyvertical/smrt-capacitor-app/local';",
     'packages/prompts/src/wrapper.ts': "import '@happyvertical/smrt-desktop/bundler';",
@@ -1063,7 +1072,7 @@ test('the platform gate rejects parallel hosts, retired packages and new depende
     const result = run(CHECK, root);
     assert.equal(result.code, 1);
     for (const item of ['platform:smrt-mobile-host', 'platform:smrt-android-host',
-      'platform:smrt-tauri-wrapper', '@capacitor/camera',
+      'platform:smrt-tauri-wrapper', 'platform:smrt-ios-host', '@capacitor/camera',
       '@happyvertical/smrt-capacitor-app/local', '@happyvertical/smrt-desktop/bundler']) {
       assert.ok(result.output.includes('→ ' + item), result.output);
     }
@@ -1106,5 +1115,84 @@ test('only matching platform peers can consume shared mobile and desktop impleme
     for (const [owner, dependency] of Object.entries(violations)) {
       assert.ok(result.output.includes(owner + '/src/index.ts → ' + dependency), result.output);
     }
+  });
+});
+
+test('platform ownership and relative imports use manifest names, including nested packages', () => {
+  withRoot(recorded({
+    'packages/windows/package.json': JSON.stringify({
+      name: '@happyvertical/smrt-windows',
+      dependencies: { '@happyvertical/smrt-desktop': 'workspace:*' },
+    }),
+    'packages/windows/src/package.json': JSON.stringify({ type: 'module' }),
+    'packages/windows/src/main.ts': "import '@happyvertical/smrt-desktop/client';",
+    'packages/windows/widget/package.json': JSON.stringify({ name: '@smrt-app/widget' }),
+    'packages/journals/package.json': JSON.stringify({ name: '@happyvertical/smrt-ledgers' }),
+    'packages/journals/src/package.json': JSON.stringify({ type: 'module' }),
+    'packages/journals/src/index.ts': 'export const journal = {};',
+    'packages/ui/bridge/package.json': JSON.stringify({ name: '@happyvertical/smrt-web' }),
+    'packages/ui/bridge/src/links.ts': "import '../../../journals/src/index.ts';",
+    'packages/windows/widget/main.ts': "import '@happyvertical/smrt-ledgers';",
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.doesNotMatch(result.output, /smrt-desktop/);
+    assert.match(result.output, /ui\/bridge\/src\/links.ts → @happyvertical\/smrt-ledgers\/index/);
+    assert.match(result.output, /windows\/widget\/main.ts → @happyvertical\/smrt-ledgers/);
+  });
+});
+
+test('package aliases are checked against their npm or workspace target', () => {
+  withRoot(recorded({
+    'packages/desktop-implementation/package.json': JSON.stringify({ name: '@happyvertical/smrt-desktop' }),
+    'packages/windows/package.json': JSON.stringify({
+      name: '@happyvertical/smrt-windows',
+      dependencies: { impl: 'workspace:@happyvertical/smrt-desktop@*' },
+    }),
+    'packages/web/package.json': JSON.stringify({
+      name: '@happyvertical/smrt-web',
+      dependencies: { impl: 'workspace:@happyvertical/smrt-desktop@*' },
+      optionalDependencies: { localImpl: 'workspace:../desktop-implementation' },
+      devDependencies: {
+        journal: 'npm:@happyvertical/smrt-ledgers@^1.0.0',
+        unpinnedJournal: 'npm:@happyvertical/smrt-ledgers',
+      },
+    }),
+    'packages/web/host/package.json': JSON.stringify({
+      name: '@smrt-app/private-workspace',
+      peerDependencies: { impl: 'workspace:../../desktop-implementation/' },
+    }),
+    'packages/web/src/main.ts': "import 'impl';",
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.doesNotMatch(result.output, /windows\/package.json/);
+    assert.match(result.output, /web\/package.json → @happyvertical\/smrt-desktop \(2 references/);
+    assert.match(result.output, /web\/package.json → @happyvertical\/smrt-ledgers \(2 references/);
+    assert.match(result.output, /web\/host\/package.json → @happyvertical\/smrt-desktop/);
+  });
+});
+
+test('ordinary Vite use passes but explicit cookbook opt-in is counted', () => {
+  const template = 'packages/starter/template/vite.config.ts';
+  const shell = 'packages/web/vite.config.ts';
+  const viteImport = "import { smrt as smrtVite } from '@happyvertical/smrt-core/vite';\n";
+  withRoot(recorded({
+    'packages/starter/package.json': JSON.stringify({ name: '@happyvertical/smrt-template-example' }),
+    'packages/starter/template/package.json': JSON.stringify({ name: '@smrt-app/starter' }),
+    'packages/web/package.json': JSON.stringify({ name: '@happyvertical/smrt-web' }),
+    [template]: viteImport + `smrtVite({ expose: [], cookbookExposure: false });
+      // smrtVite({ cookbookExposure: true });
+      const help = 'smrtVite({ cookbookExposure: true });';`,
+    [shell]: viteImport + 'smrtVite();',
+  }), (root) => {
+    const clean = run(CHECK, root);
+    assert.equal(clean.code, 0, clean.output);
+    writeFileSync(join(root, template), viteImport + `smrtVite({ /* legacy */ 'cookbookExposure': true as const });`);
+    writeFileSync(join(root, shell), viteImport + 'smrtVite({ cookbookExposure: true });');
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /starter\/template\/vite.config.ts → cookbookExposure:true/);
+    assert.match(result.output, /web\/vite.config.ts → cookbookExposure:true/);
   });
 });

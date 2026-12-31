@@ -35,32 +35,62 @@ const alternativeShell =
   /^smrt-(?:(?:capacitor|tauri|electron|react-native)(?:-|$)|(?:web|android|ios|windows|macos|linux|mobile|desktop)-(?:host|shell|wrapper|runtime)(?:-|$))/;
 
 const domains =
-  /^@happyvertical\/smrt-(?:commerce|inventory|products|sales|education|manufacturing|bookings|expenses|human-resources|timesheets|budgets|subscriptions|marketing|ads|affiliates)(?:[-/]|$)/;
+  /^@happyvertical\/smrt-(?:commerce|inventory|products|sales|education|manufacturing|bookings|expenses|human-resources|timesheets|budgets|subscriptions|marketing|ads|affiliates|ledgers)(?:[-/]|$)/;
 const cookbook =
   /^(?:virtual:smrt-cookbook|@happyvertical\/smrt-(?:svelte\/cookbook|core\/cookbook|cookbook|template-sveltekit\/host))(?:[-/]|$)|(?:^|\/)smrt\.cookbook\.json$/;
 
-function forbidden(file, specifier) {
+function happyVerticalName(specifier) {
+  return specifier?.match(/^@happyvertical\/([^/]+)/)?.[1];
+}
+
+function* enclosingManifests(dir, manifests) {
+  for (; dir !== '.'; dir = posix.dirname(dir)) {
+    const manifest = manifests.get(dir);
+    // A manifest that only sets module type does not declare a package owner.
+    if (manifest?.name) yield [dir, manifest];
+  }
+}
+
+function scope(file, manifests) {
+  const owners = [...enclosingManifests(posix.dirname(file), manifests)];
+  const owner = happyVerticalName(owners[0]?.[1].name);
+  let shell = false;
+  let platform = false;
+  let starter = false;
+  for (const [dir, manifest] of owners) {
+    const name = happyVerticalName(manifest.name);
+    const relative = posix.relative(dir, file);
+    shell ||= platforms.has(name) || internalConsumers.has(name);
+    platform ||=
+      name === 'smrt-app-runtime' ||
+      retiring.has(name) ||
+      (name === 'smrt-svelte' &&
+        /^src\/components\/(?:app|workspace)\//.test(relative));
+    starter ||=
+      name?.startsWith('smrt-template-') === true &&
+      /^(?:(?:cookbook-)?template\/|host\/|package\.json$)/.test(relative);
+  }
+  return {
+    dir: owners[0]?.[0],
+    owner,
+    shell,
+    platform: shell || platform,
+    starter,
+  };
+}
+
+function forbidden({ owner, shell, platform, starter }, specifier) {
   if (specifier.startsWith('platform:')) return true;
-  const starter =
-    /^template-[^/]+\/(?:(?:cookbook-)?template\/|host\/|package\.json$)/.test(
-      file,
-    );
-  const owner = file.split('/')[0];
-  const shell = platforms.has(owner) || internalConsumers.has(owner);
+  if (specifier === 'cookbookExposure:true') return true;
   if (shell && specifier.startsWith('@capacitor/')) return true;
-  const dependency = specifier.match(/^@happyvertical\/([^/]+)/)?.[1];
+  const dependency = happyVerticalName(specifier);
   if (dependency !== owner) {
     if (retiring.has(dependency)) return true;
     const allowed = internalConsumers.get(dependency);
     if (allowed && !allowed.has(owner)) return true;
   }
-  const platform =
-    owner === 'app-runtime' ||
-    shell ||
-    retiring.has(owner) ||
-    /^smrt-svelte\/src\/components\/(?:app|workspace)\//.test(file);
   if (products.test(specifier) || editor.test(specifier)) return true;
-  if (builder.test(specifier)) return !file.startsWith('app-shell/');
+  if (builder.test(specifier)) return owner !== 'smrt-app-shell';
   if ((starter || platform) && cookbook.test(specifier)) return true;
   return platform && domains.test(specifier);
 }
@@ -86,35 +116,34 @@ function* files(root, dir = '') {
   }
 }
 
-function* references(file, text) {
-  if (file.endsWith('/package.json')) {
-    const pkg = JSON.parse(text);
-    // Count the old packages themselves, so removing one also removes its
-    // admission. An approved change to platform ownership must amend ADR 0007.
-    if (
-      file.split('/').length === 2 &&
-      pkg.name?.startsWith('@happyvertical/')
-    ) {
-      const name = pkg.name.slice('@happyvertical/'.length);
-      if (retiring.has(name) || alternativeShell.test(name))
-        yield 'platform:' + name;
-    }
-    // A product or the previously proposed editor cannot join the workspace.
-    if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
-    for (const deps of [
-      pkg.dependencies,
-      pkg.optionalDependencies,
-      pkg.peerDependencies,
-      pkg.devDependencies,
-    ]) {
-      for (const [name, version] of Object.entries(deps ?? {})) {
-        yield name;
-        const alias = /^npm:(@[^/]+\/[^@]+)/.exec(version);
-        if (alias) yield alias[1];
-      }
-    }
-    return;
+function* manifestReferences(dir, pkg, manifests) {
+  // Removing an old package also removes its admission. Check nested manifests
+  // too, since the workspace can include members below the package root.
+  const name = happyVerticalName(pkg.name);
+  if (retiring.has(name) || alternativeShell.test(name)) {
+    yield 'platform:' + name;
   }
+  if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
+  for (const deps of [
+    pkg.dependencies,
+    pkg.optionalDependencies,
+    pkg.peerDependencies,
+    pkg.devDependencies,
+  ]) {
+    for (const [name, version] of Object.entries(deps ?? {})) {
+      yield name;
+      const alias =
+        /^(?:npm|workspace):((?:@[^/]+\/)?[\w.-]+)(?:@|$)/.exec(version);
+      const relative = /^workspace:(\.\.?\/.+)$/.exec(version);
+      const target = relative
+        ? manifests.get(posix.join(dir, relative[1]).replace(/\/$/, ''))?.name
+        : alias?.[1];
+      if (target && target !== name) yield target;
+    }
+  }
+}
+
+function* sourceReferences(file, text, context, manifests) {
   // Include literal runtime lookups as well as import/export.
   // Ignore prose in comments, including backtick-quoted examples.
   let code;
@@ -123,28 +152,66 @@ function* references(file, text) {
   )) {
     let spec = match[2];
     if (spec.startsWith('.')) {
-      const target = posix.join(posix.dirname(file), spec);
-      if (target.split('/')[0] !== file.split('/')[0]) {
-        const subpath = target
-          .replace(/^smrt-/, '')
-          .replace(/^([^/]+)\/src\//, '$1/')
+      const target = posix.join(posix.dirname(file), spec).replace(/\/$/, '');
+      const [dir, manifest] =
+        enclosingManifests(target, manifests).next().value ?? [];
+      if (manifest?.name && dir !== context.dir) {
+        const subpath = posix
+          .relative(dir, target)
+          .replace(/^src\//, '')
           .replace(/\.[cm]?[jt]sx?$/, '');
-        spec = '@happyvertical/smrt-' + subpath;
+        spec = subpath ? manifest.name + '/' + subpath : manifest.name;
       }
     }
-    if (!forbidden(file, spec)) continue;
+    if (!forbidden(context, spec)) continue;
     code ??= blankNonCode(text);
     if (code[match.index] === match[1]) yield spec;
+  }
+
+  if (
+    (context.starter || context.platform) &&
+    text.includes('cookbookExposure')
+  ) {
+    code ??= blankNonCode(text);
+    // Quoted keys are blanked; check their original spelling at the same offset.
+    for (const match of code.matchAll(
+      /[{,]\s*(cookbookExposure|(['"])\s*\2)\s*:\s*true(?:\s+as\s+const)?(?=\s*[,}])/dg,
+    )) {
+      const [start, end] = match.indices[1];
+      if (/^(['"]?)cookbookExposure\1$/.test(text.slice(start, end))) {
+        yield 'cookbookExposure:true';
+      }
+    }
   }
 }
 
 function boundaryCounts(root) {
   const counts = new Map();
   const packages = join(root, 'packages');
-  for (const file of files(packages)) {
-    const text = readFileSync(join(packages, file), 'utf8');
-    for (const spec of references(file, text)) {
-      if (!forbidden(file, spec)) continue;
+  const paths = [...files(packages)];
+  const manifests = new Map();
+  for (const file of paths) {
+    if (posix.basename(file) === 'package.json') {
+      manifests.set(
+        posix.dirname(file),
+        JSON.parse(readFileSync(join(packages, file), 'utf8')),
+      );
+    }
+  }
+  for (const file of paths) {
+    const context = scope(file, manifests);
+    const dir = posix.dirname(file);
+    const references =
+      posix.basename(file) === 'package.json'
+        ? manifestReferences(dir, manifests.get(dir), manifests)
+        : sourceReferences(
+            file,
+            readFileSync(join(packages, file), 'utf8'),
+            context,
+            manifests,
+          );
+    for (const spec of references) {
+      if (!forbidden(context, spec)) continue;
       const key = file + ' → ' + spec;
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }

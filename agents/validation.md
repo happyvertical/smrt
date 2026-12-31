@@ -53,11 +53,15 @@ applies to work within existing packages. Include ownership evidence in
 the issue or PR. For changes to shells and generators, include the
 behavior checks listed in the decision.
 
-`scripts/framework-boundaries.mjs` scans package manifests and literal
-references in JS, TypeScript and Svelte sources under `packages/`. It
-checks known product and builder dependencies, domain references in
-shared shells, and live cookbook dependencies in platform code, starter
-templates and their host. Only Android and iOS may add direct uses of
+`scripts/framework-boundaries.mjs` finds package owners by manifest name
+and scans root and nested manifests under `packages/` for reserved names,
+dependencies and `npm:` and `workspace:` alias targets. It scans literal
+references in JS, TypeScript and Svelte sources, including known product
+and builder dependencies and domain imports such as ledgers in shared
+shells. Platform code, starter templates and their host also reject live
+cookbook dependencies and explicit `cookbookExposure: true` options,
+including values written as `true as const` in TypeScript.
+Ordinary SMRT Vite setup is allowed. Only Android and iOS may add direct uses of
 `smrt-mobile`, and only Windows, macOS and Linux may add direct uses of
 `smrt-desktop`. Each library can reference itself. The scan skips tests,
 fixtures and build output.
