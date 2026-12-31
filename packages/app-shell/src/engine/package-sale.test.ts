@@ -552,23 +552,31 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
       .update(owner(), 'Agreement', id, { status: 'cancelled' })
       .catch(() => undefined);
     await host.remove(owner(), 'Agreement', id).catch(() => undefined);
-    // The ways in that take ids in bulk, through the same sibling list.
+    // The ways in that take ids in bulk, through the same sibling list: a
+    // real agreement to merge into, and the sale's own id.
+    const agreement = await host.create(owner(), 'Agreement', {
+      customerId,
+      reference: 'AGR-1',
+    });
     await run({
       type: 'mergeRecords',
       model: 'Agreement',
-      keep: randomUUID(),
+      keep: String(agreement.id),
       merge: [id],
     } as Command).catch(() => undefined);
-    for (const key of ['id', 'reference'])
+    // By id, and by what the sale and no agreement has (its customer and
+    // status): a match would change the sale's total.
+    for (const key of [['id'], ['customerId', 'status']])
       await run({
         type: 'loadRecords',
         model: 'Agreement',
         mode: 'upsert',
-        key: [key],
-        rows: [
-          { id, reference: sold?.reference, customerId, status: 'cancelled' },
-        ],
+        key,
+        rows: [{ id, customerId, status: 'accepted', totalAmount: 0 }],
       } as Command).catch(() => undefined);
+    expect((await host.list(owner(), 'Agreement')).map((a) => a.id)).toContain(
+      agreement.id,
+    );
     expect(await orders()).toEqual(standing);
     expect(
       (await host.list(owner(), 'Order')).find((o) => o.id === id),
