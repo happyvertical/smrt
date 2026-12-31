@@ -7,7 +7,8 @@ import type { NativeCookbookRecipeOptions, NativeStockLevelsRead } from '@happyv
 import { UserCollection } from '@happyvertical/smrt-users';
 import { nativeStockProfile } from 'virtual:smrt-cookbook-native-profile';
 import { declaredSurfaceOffer, exactlyOne, recipeIn } from '../native-operations/contracts.js';
-import { approvedOperationForms, operationSetupLink, type NativeOperationForm } from '../native-operations/forms.js';
+import { approvedOperationForms, type OperationFormSpec } from '@happyvertical/smrt-svelte/operations/forms';
+import { operationSetupLink } from '../native-operations/links.js';
 import { scopeModels } from '../native-operations/profile-models.js';
 
 const stockConsumers = ['commerce.market-stock', 'commerce.purchase-stock'] as const;
@@ -25,7 +26,7 @@ type LocationValidator = (input: {
 interface CompiledProfile {
   installed: Record<'commerce' | 'inventory' | 'reports' | 'products', InstalledRecipeRelationships>;
   inventory: {
-    inventoryStockForms: readonly NativeOperationForm[];
+    inventoryStockForms: readonly OperationFormSpec[];
     inventoryStockSetupOperation: SetupOperation;
     inventoryStockActivationModelIds: readonly string[];
     inventoryStockProtectedModelIds: readonly string[];
@@ -44,10 +45,10 @@ interface CompiledProfile {
     }): RecipeSurfaceDefinition;
   };
   commerce: {
-    commerceStockForms: readonly NativeOperationForm[];
+    commerceStockForms: readonly OperationFormSpec[];
     commerceStockProtectedModelIds: readonly string[];
     openOrderCodeReason: CodeGuard;
-    commerceVendorSetupForms: readonly NativeOperationForm[];
+    commerceVendorSetupForms: readonly OperationFormSpec[];
     commerceVendorSetupOperation: SetupOperation;
     commerceVendorSetupProtectedModels: readonly string[];
     commerceVendorRecipeSurface(): RecipeSurfaceDefinition;
@@ -72,7 +73,7 @@ interface CompiledProfile {
     ): RecipeSurfaceDefinition;
   };
   products: {
-    productStockForms: readonly NativeOperationForm[];
+    productStockForms: readonly OperationFormSpec[];
     productStockSetupOperation: SetupOperation;
     productStockCorrectionOperations: readonly SetupOperation[];
     productStockActivationModelIds: readonly string[];

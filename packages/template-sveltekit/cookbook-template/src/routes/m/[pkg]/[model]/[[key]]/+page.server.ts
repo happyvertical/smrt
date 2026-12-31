@@ -2,11 +2,11 @@ import { error } from '@sveltejs/kit';
 import { orderDetail, saleTasks } from './order-detail.js';
 import { productDetail } from './product-detail.js';
 import { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
-import { nativePage } from '../../../../../lib/native-operations/paging.js';
-import { approvedOperationForms } from '../../../../../lib/native-operations/forms.js';
+import { recordPage } from '@happyvertical/smrt-svelte/operations/forms';
+import { approvedOperationForms } from '@happyvertical/smrt-svelte/operations/forms';
 import { referenceLabels, scopeModels } from '../../../../../lib/native-operations/profile-models.js';
 import type { ListCell } from '../../../../../lib/native-operations/list.js';
-import type { NativeOperationForm } from '../../../../../lib/native-operations/forms.js';
+import type { OperationFormSpec } from '@happyvertical/smrt-svelte/operations/forms';
 import type { PageServerLoad } from './$types';
 
 type Kind = 'text' | 'number' | 'money' | 'date' | 'moment' | 'status' | 'state' | 'reason';
@@ -58,7 +58,7 @@ export const load: PageServerLoad = async (event) => {
     !!(await host.workbookImport?.historyList({ event }).catch(() => null))?.sales.length
   );
   const isProduct = model === scopeModels.catalogProduct || model === scopeModels.product;
-  const taskLink = ({ title, recipeId, operation }: NativeOperationForm) => ({
+  const taskLink = ({ title, recipeId, operation }: OperationFormSpec) => ({
     title,
     href: `/operations/${encodeURIComponent(recipeId)}/${encodeURIComponent(operation)}`,
   });
@@ -101,7 +101,7 @@ export const load: PageServerLoad = async (event) => {
     const recordingOff = record.status === 'draft' && possible.length > 0 && !orderTasks.length;
     return { ...page, protectedView: null, orderTasks, recordingOff, turnOnHref: canReview ? '/operations/review' : null, orderDetail: orderDetail(record, lines, typeof profile?.name === 'string' ? profile.name : null, purchase), backHref, historyLink };
   }
-  const paging = nativePage(event.url);
+  const paging = recordPage(event.url);
   // A stock row holds the product's id, so a name is looked up first.
   const byProduct = model === scopeModels.level || model === scopeModels.movement;
   const products = byProduct && paging.search ? await surface.modelPage(scopeModels.product, event.locals, 1, paging.search, undefined, 'include') : null;

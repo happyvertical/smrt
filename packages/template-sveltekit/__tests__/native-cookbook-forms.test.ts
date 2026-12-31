@@ -1,7 +1,7 @@
 import { declaredSurfaceOffer } from '../cookbook-template/src/lib/native-operations/contracts.js';
 import type { HostOperationDefinition } from '@happyvertical/smrt-core/operation-surface';
 import { describe, expect, it } from 'vitest';
-import { fieldBase, priceInMinorUnits, priceText, recordValues, removeRowField, sentRows, type NativeOperationForm, approvedOperationForms, operationFormView, parseOperationForm } from '../cookbook-template/src/lib/native-operations/forms.js';
+import { fieldBase, priceInMinorUnits, priceText, recordValues, removeRowField, sentRows, type OperationFormSpec, approvedOperationForms, operationFormView, parseOperationForm } from '@happyvertical/smrt-svelte/operations/forms';
 import { compileCookbookNativeProfile } from '../host/native-profile.js';
 
 const definition: HostOperationDefinition = {
@@ -18,7 +18,7 @@ const definition: HostOperationDefinition = {
     },
   },
 };
-const authored: NativeOperationForm = {
+const authored: OperationFormSpec = {
   recipeId: 'draft', operation: 'draft', title: 'Create draft', consequence: 'Record a draft', success: 'Created',
   fields: {
     effectiveAt: { label: 'Date', widget: 'date' },

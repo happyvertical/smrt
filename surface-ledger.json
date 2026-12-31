@@ -4724,6 +4724,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./operations",
+    "issue": 6693,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./forms",
+      "@happyvertical/smrt-svelte#./recipe-settings"
+    ],
+    "reason": "The form and record pager for a package's declared operations lived inside the cookbook host template, so App Shell could not show them. Moved here so both hosts render one copy. The forms entry holds generic field controls and recipe-settings holds a recipe's settings, neither turns an operation's input schema into a form."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./operations/forms",
+    "issue": 6693,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./operations",
+      "@happyvertical/smrt-svelte#./forms"
+    ],
+    "reason": "The pure half of the operations entry (build a form view from an operation, parse what was sent, page records) with no Svelte import, so server load functions and Node tests can use it without loading components."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./overview",
     "grandfathered": true
   },

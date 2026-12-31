@@ -28,6 +28,8 @@ import * as approvalRoute from './api/shell/approvals/[id]/+server.ts';
 import * as answerRoute from './api/shell/changes/questions/[id]/answer/+server.ts';
 import * as describeRoute from './api/shell/describe/+server.ts';
 import * as historyRoute from './api/shell/history/+server.ts';
+import * as packageOperationsRoute from './api/shell/package-operations/+server.ts';
+import * as packageOperationRoute from './api/shell/package-operations/[recipe]/[operation]/+server.ts';
 import * as recordsRoute from './api/shell/records/[model]/+server.ts';
 import * as recordRoute from './api/shell/records/[model]/[id]/+server.ts';
 import * as undoRoute from './api/shell/undo/+server.ts';
@@ -88,6 +90,23 @@ describe('every route needs the owner session', () => {
       (w) => historyRoute.GET(event(w, 'GET', '/api/shell/history')),
     ],
     ['POST undo', (w) => undoRoute.POST(event(w, 'POST', '/api/shell/undo'))],
+    [
+      'GET package operations',
+      (w) =>
+        packageOperationsRoute.GET(
+          event(w, 'GET', '/api/shell/package-operations'),
+        ),
+    ],
+    [
+      'POST package operation',
+      (w) =>
+        packageOperationRoute.POST(
+          event(w, 'POST', '/api/shell/package-operations/a.b/run', {
+            body: {},
+            params: { recipe: 'a.b', operation: 'run' },
+          }),
+        ),
+    ],
     [
       'GET approvals',
       (w) => approvalsRoute.GET(event(w, 'GET', '/api/shell/approvals')),

@@ -1,6 +1,6 @@
 import { host } from '#lib/server/smrt.js';
 import { error } from '@sveltejs/kit';
-import { approvedOperationForms } from '../../lib/native-operations/forms.js';
+import { approvedOperationForms } from '@happyvertical/smrt-svelte/operations/forms';
 import { nativeOperationForms, nativeReportRun } from '../../lib/server/native-recipes.js';
 import type { PageServerLoad } from './$types';
 
