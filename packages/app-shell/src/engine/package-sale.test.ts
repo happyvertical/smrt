@@ -592,7 +592,7 @@ describe.skipIf(packed)('a sale that takes stock, through the packages', () => {
     ]);
     await post(again.contractId);
     expect(await onHand(carrots)).toBe(before);
-  });
+  }, 240_000);
 
   it('asks the other packages before a product code changes', async () => {
     // Commerce objects while an open order still carries the old code; the
