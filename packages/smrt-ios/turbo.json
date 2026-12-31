@@ -10,6 +10,7 @@
         "CloudFixture/**",
         "LocalRuntimeFixture/**",
         "CLOUD-SESSION.md",
+        "LOCAL-HOST.md",
         "Tests/**",
         "project.yml",
         "scripts/**",

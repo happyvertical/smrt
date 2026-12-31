@@ -10,7 +10,8 @@ let package = Package(
         .target(
             name: "SmrtIos",
             dependencies: ["SmrtMobileSupport"],
-            path: "packages/smrt-ios/Sources/SmrtIosNative"
+            path: "packages/smrt-ios/Sources/SmrtIosNative",
+            resources: [.copy("Local/launch.mjs")]
         ),
         .testTarget(
             name: "SmrtIosNativeTests",
