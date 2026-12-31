@@ -1,4 +1,4 @@
-/** Tenant-wide owner preference controlling cookbook building-block tools. */
+/** Tenant-wide owner preference controlling pre-built components. */
 import { notifyRuntimeExposureChanged } from '@happyvertical/smrt-core/runtime-exposure';
 import {
   PreferenceAccessError,
