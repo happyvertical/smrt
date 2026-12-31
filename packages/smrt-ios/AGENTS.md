@@ -12,8 +12,9 @@ persisted storage namespace. Cloud WKWebView stays bridge-free.
   into the app's private directory before the picker releases them. Keep
   location separate from the photo bytes.
 - `CloudFixture/` preserves the warm/cold WebKit test. The opt-in
-  [LocalRuntimeFixture](LocalRuntimeFixture/README.md) verifies explicit iOS
-  SQL custody refusals. Do not add a fallback database opener.
+  [LocalRuntimeFixture](LocalRuntimeFixture/README.md) checks protected SQLite
+  restart and custody refusals. Swift owns the private root in `Sources/SmrtIosNative/Local`.
+  Do not add a fallback database opener.
 
 ## Legacy KMP sample
 

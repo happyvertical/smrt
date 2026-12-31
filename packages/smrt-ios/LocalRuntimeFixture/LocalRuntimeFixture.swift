@@ -29,11 +29,7 @@ final class LocalRuntimeSceneDelegate: UIResponder, UIWindowSceneDelegate, WKNav
         self.window = window
         webView = web
         do {
-            let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                appropriateFor: nil, create: true)
-            let state = support.appendingPathComponent("SmrtLocalRuntimeFixture", isDirectory: true)
-            try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true,
-                attributes: [.posixPermissions: 0o700])
+            let state = try LocalRuntimeStorage.prepare().root
             for name in ["ready.json", "rendered.json", "failed"] {
                 let file = state.appendingPathComponent(name)
                 if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
