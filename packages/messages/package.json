@@ -24,6 +24,7 @@
     },
     "./manifest": "./dist/manifest.json",
     "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json",
     "./providers/email": {
       "types": "./dist/providers/email.d.ts",
       "import": "./dist/providers/email.js"

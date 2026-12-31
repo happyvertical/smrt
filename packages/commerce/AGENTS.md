@@ -47,7 +47,7 @@ frozen fields. Every Invoice and Contract money write needs a tenant. Host
 bootstrap is `ensureCommerceTenant(db, tenantId, { cookbook })`, which returns
 `{ tenantId }`. Money data written by an earlier version is refused with
 `COMMERCE_DATA_NEEDS_UPGRADE` until `smrt db:upgrade-commerce-money` converts
-it; see [money data upgrade](agents/money-upgrade.md).
+it; see [money data upgrade](agents/money-upgrade.md) and [major-to-minor migration](agents/minor-unit-migration.md). Pure revenue journal builder: [agents/revenue-journal.md](agents/revenue-journal.md). Procurement RFQs: [agents/procurement-rfq.md](agents/procurement-rfq.md).
 See [seller identity](agents/seller-identity.md) for seller details, their
 issue-time snapshot and the printable invoice.
 See [reversing a payment recorded by hand](agents/payment-reversal.md) before
@@ -214,7 +214,7 @@ See [commercial UI composition](agents/commercial-ui.md) for native form recover
 
 `src/svelte/quote-types.ts` separates unparsed draft strings from explicit
 minor-unit revision DTOs. Native row submitters, caller-owned retry identity and
-extension conventions are documented in [agents/quote-ui.md](agents/quote-ui.md).
+extension conventions are documented in [agents/quote-ui.md](agents/quote-ui.md); pricing version presentation is in [agents/pricing-versions.md](agents/pricing-versions.md).
 
 ## Purchasing UI
 

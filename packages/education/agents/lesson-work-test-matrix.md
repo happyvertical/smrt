@@ -24,10 +24,7 @@ PostgreSQL execution is explicitly pending integration, never inferred from skip
 | Unknown is not wrong | Unreadable, unanswered, absent or context-free question | Explicit unassessed/null points, unknown help | Unknown enum/concept, out-of-page anchor, uncertain marking with score, unanswered zero rejected | Authorized submit; guardian confirms evidence | Validated immutable body before save | Node26 SQLite/PostgreSQL | Bounded schema/anchors/concepts; original asset hash and actual PDF page bound | Service integration | C, P |
 | Descriptive learning evidence | Guardian summary after wrong→assisted correction | Independent first incorrect separated from assisted correct; one episode; exact question/revision citations | Retry/reanalysis does not create practice; unassessed excluded from error counts; corrections never independent | Guardian-only first milestone | Deterministic fresh reduction over effective guardian revisions; provisional separate | Node26 SQLite/PostgreSQL | Curated server vocabulary; mapping proposed until guardian review | Reducer exercised through persisted service | C, P |
 
-Evidence outputs are external to source:
-`/Users/will/Work/tmp/hearth-upgrade-20261025/evidence/education-workbook/`.
-The coordinator records exact final commit and integrated review/PG/app/provider
-results. These synthetic contract tests do not establish handwriting accuracy,
+These synthetic contract tests do not establish handwriting accuracy,
 actual device camera quality, deliberate deletion/export or backup/restore policy.
 
 Real synthetic provider regression (2026-10-25): unsupported+incorrect is rejected,
