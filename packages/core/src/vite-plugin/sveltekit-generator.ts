@@ -478,7 +478,7 @@ function toFieldColumnAlias(fieldName: string): string {
 }
 
 function manifestObjectKey(objectDef: SmartObjectDefinition): string {
-  return objectDef.qualifiedName ?? objectDef.className;
+  return readScopeModelName(objectDef, objectDef.className);
 }
 
 function manifestObjectExtends(
@@ -510,14 +510,29 @@ function findManifestParent(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest,
 ): SmartObjectDefinition | undefined {
-  // A model may extend a same-named model of another package; matched by bare
-  // name, it would be its own parent.
   const key = manifestObjectKey(objectDef);
-  return Object.values(manifest.objects).find(
+  const parents = Object.values(manifest.objects).filter(
     (candidate) =>
       manifestObjectKey(candidate) !== key &&
       manifestObjectExtends(objectDef, candidate),
   );
+  // A model may extend a same-named model of another package. By bare name
+  // alone it would match itself; with no other match, or several, its parent
+  // is unknown, and so are the tenancy and read permissions it inherits.
+  if (
+    objectDef.extends === objectDef.className &&
+    !objectDef.extendsQualified &&
+    parents.length !== 1
+  ) {
+    throw new Error(
+      `[smrt] Cannot generate routes for ${key}: it extends another package's "${objectDef.extends}", and ${
+        parents.length === 0
+          ? 'no such model is in the manifest'
+          : `${parents.map(manifestObjectKey).join(' and ')} both match`
+      }. Import the parent from the package that declares it, and build that package so its manifest is available.`,
+    );
+  }
+  return parents[0];
 }
 
 function collectStiHierarchyObjects(

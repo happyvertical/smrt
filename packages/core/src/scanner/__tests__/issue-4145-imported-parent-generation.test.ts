@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ManifestGenerator } from '../manifest-generator';
 import type { ScanResult, SmartObjectDefinition } from '../types';
 
-const { COMMERCE, SALES, APP, manifests } = vi.hoisted(() => {
+const { COMMERCE, SALES, APP, manifests, partial } = vi.hoisted(() => {
   const COMMERCE = '@test4145/commerce';
   const SALES = '@test4145/sales';
   const APP = '@test4145/app';
@@ -49,13 +49,18 @@ const { COMMERCE, SALES, APP, manifests } = vi.hoisted(() => {
       },
     },
   };
-  return { COMMERCE, SALES, APP, manifests };
+  /** What the process cache holds instead, when a subpath registered last. */
+  const partial: Record<string, unknown> = {};
+  return { COMMERCE, SALES, APP, manifests, partial };
 });
 
 vi.mock('../../manifest/manifest-loader.js', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   loadExternalManifestSync: vi.fn(
-    (packageName: string) => manifests[packageName] ?? null,
+    (packageName: string, options?: { published?: boolean }) =>
+      (options?.published ? undefined : partial[packageName]) ??
+      manifests[packageName] ??
+      null,
   ),
 }));
 
@@ -92,6 +97,21 @@ describe('#4145 import-qualified parent in manifest generation', () => {
       expect.arrayContaining(['contractType', 'productId']),
     );
     expect(child?.fields.partyA).toBeUndefined();
+  });
+
+  it('confirms the parent when only a subpath of its package is registered (#6717)', () => {
+    partial[COMMERCE] = {
+      version: '1.0.0',
+      packageName: COMMERCE,
+      objects: {},
+    };
+    try {
+      const child = generate({ extendsQualified: `${COMMERCE}:Agreement` });
+      expect(child?.extendsQualified).toBe(`${COMMERCE}:Agreement`);
+      expect(child?.decoratorConfig.tableName).toBe('contracts');
+    } finally {
+      delete partial[COMMERCE];
+    }
   });
 
   it('drops a qualification the named package does not declare', () => {

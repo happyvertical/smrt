@@ -2975,12 +2975,20 @@ describe('SvelteKit Route Generator', () => {
       expect(route).toContain('@base/pkg:Item');
     });
 
-    it('has no parent when the other package is not in the manifest', async () => {
-      const route = await routes({
-        '@app/lib:Item': item('@app/lib', 'Item', false),
-      });
+    it('refuses when the other package is not in the manifest', async () => {
+      await expect(
+        routes({ '@app/lib:Item': item('@app/lib', 'Item', false) }),
+      ).rejects.toThrow(/no such model is in the manifest/);
+    });
 
-      expect(route).toContain('export const GET');
+    it('refuses to choose between two same-named parents', async () => {
+      await expect(
+        routes({
+          '@wrong/pkg:Item': item('@wrong/pkg', 'SmrtObject', true),
+          '@app/lib:Item': item('@app/lib', 'Item', false),
+          '@base/pkg:Item': item('@base/pkg', 'SmrtObject', true),
+        }),
+      ).rejects.toThrow(/@wrong\/pkg:Item and @base\/pkg:Item both match/);
     });
 
     it('ends when bare names make two models each other’s parent', async () => {
@@ -2990,6 +2998,24 @@ describe('SvelteKit Route Generator', () => {
       });
 
       expect(route).toContain('export const GET');
+    });
+
+    it('keeps the parent’s read permission when entries carry no qualified name', async () => {
+      const child = item('@app/lib', 'Item', false);
+      child.extendsQualified = '@base/pkg:Item';
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.fields = {
+        secret: { type: 'text', readPermission: 'secret.read' },
+      };
+      delete child.qualifiedName;
+      delete base.qualifiedName;
+
+      const route = await routes({
+        '@app/lib:Item': child,
+        '@base/pkg:Item': base,
+      });
+
+      expect(route).toContain('secret.read');
     });
   });
 
