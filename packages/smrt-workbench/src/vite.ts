@@ -1,6 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { glob } from 'tinyglobby';
+import { existsSync } from 'node:fs';
+import { isAbsolute, resolve } from 'node:path';
+import {
+  discoverPlaygroundTargets,
+  discoverWorkspacePlaygrounds,
+} from '@happyvertical/smrt-playground';
 import { normalizePath, type Plugin } from 'vite';
 import {
   buildWorkbenchProject,
@@ -17,11 +20,6 @@ import type {
 const VIRTUAL_WORKBENCH_PROJECT_MODULE_ID = 'virtual:smrt-workbench/project';
 const RESOLVED_VIRTUAL_WORKBENCH_PROJECT_MODULE_ID = `\0${VIRTUAL_WORKBENCH_PROJECT_MODULE_ID}`;
 
-interface PlaygroundSpecifier {
-  packageName?: string;
-  specifier: string;
-}
-
 function toViteImportSpecifier(specifier: string): string {
   if (!isAbsolute(specifier)) {
     return specifier;
@@ -36,115 +34,12 @@ function targetSpecifier(target: DiscoveredWorkbenchTarget): string | null {
   );
 }
 
-function readJson(path: string): Record<string, unknown> {
-  return JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>;
-}
-
-function exportKeys(exportsField: unknown): string[] {
-  if (typeof exportsField === 'string') {
-    return ['.'];
-  }
-
-  if (
-    exportsField &&
-    typeof exportsField === 'object' &&
-    !Array.isArray(exportsField)
-  ) {
-    return Object.keys(exportsField).sort();
-  }
-
-  return [];
-}
-
-function dependencyNames(packageJson: Record<string, unknown>): string[] {
-  return Object.keys({
-    ...(packageJson.dependencies as Record<string, string> | undefined),
-    ...(packageJson.devDependencies as Record<string, string> | undefined),
-    ...(packageJson.peerDependencies as Record<string, string> | undefined),
-  }).sort();
-}
-
-async function discoverWorkspacePlaygroundSpecifiers(
-  workspaceRoot: string,
-  packageName?: string,
-): Promise<PlaygroundSpecifier[]> {
-  const matches = await glob('packages/*/src/svelte/playground.ts', {
-    cwd: workspaceRoot,
-    expandDirectories: false,
-    absolute: true,
-    onlyFiles: true,
-  });
-
-  return matches
-    .sort()
-    .map((sourcePath) => {
-      const packageDir = dirname(dirname(dirname(sourcePath)));
-      const packageJson = readJson(join(packageDir, 'package.json'));
-      return {
-        packageName:
-          typeof packageJson.name === 'string' ? packageJson.name : undefined,
-        specifier: normalizePath(sourcePath),
-      };
-    })
-    .filter((target) =>
-      packageName ? target.packageName === packageName : true,
-    );
-}
-
-async function discoverConsumerPlaygroundSpecifiers(
-  projectRoot: string,
-  localPlaygroundPath: string,
-  packageName?: string,
-): Promise<PlaygroundSpecifier[]> {
-  const packageJsonPath = resolve(projectRoot, 'package.json');
-  if (!existsSync(packageJsonPath)) {
-    return [];
-  }
-
-  const packageJson = readJson(packageJsonPath);
-  const specifiers: PlaygroundSpecifier[] = [];
-
-  for (const dependencyName of dependencyNames(packageJson)) {
-    if (
-      (!dependencyName.startsWith('@happyvertical/smrt-') &&
-        dependencyName !== '@happyvertical/smrter') ||
-      dependencyName === '@happyvertical/smrt-playground' ||
-      dependencyName === '@happyvertical/smrt-workbench'
-    ) {
-      continue;
-    }
-
-    if (packageName && dependencyName !== packageName) {
-      continue;
-    }
-
-    const dependencyPackageJsonPath = resolve(
-      projectRoot,
-      'node_modules',
-      dependencyName,
-      'package.json',
-    );
-    if (!existsSync(dependencyPackageJsonPath)) {
-      continue;
-    }
-
-    const dependencyPackageJson = readJson(dependencyPackageJsonPath);
-    if (exportKeys(dependencyPackageJson.exports).includes('./playground')) {
-      specifiers.push({
-        packageName: dependencyName,
-        specifier: `${dependencyName}/playground`,
-      });
-    }
-  }
-
-  const localPlayground = resolve(projectRoot, localPlaygroundPath);
-  if (!packageName && existsSync(localPlayground)) {
-    specifiers.push({
-      specifier: normalizePath(localPlayground),
-    });
-  }
-
-  return specifiers;
+function isWorkbenchPlaygroundPackage(name: string): boolean {
+  return (
+    (name.startsWith('@happyvertical/smrt-') ||
+      name === '@happyvertical/smrter') &&
+    name !== '@happyvertical/smrt-workbench'
+  );
 }
 
 function buildVirtualModuleCode(
@@ -242,23 +137,38 @@ export function smrtWorkbenchVitePlugin(
         scope.packageName,
         options.packagesPattern,
       );
-      const playgroundTargetSpecifiers =
+      const playgroundSpecifiers =
         effectiveMode === 'workspace'
-          ? await discoverWorkspacePlaygroundSpecifiers(
-              scope.projectRoot,
-              scope.packageName,
-            )
-          : await discoverConsumerPlaygroundSpecifiers(
-              scope.projectRoot,
-              options.localPlaygroundPath || 'src/playground.ts',
-              scope.packageName,
-            );
+          ? (await discoverWorkspacePlaygrounds(scope.projectRoot))
+              .filter(
+                (target) =>
+                  !scope.packageName ||
+                  target.packageName === scope.packageName,
+              )
+              .map((target) => target.sourcePath)
+          : (
+              await discoverPlaygroundTargets(
+                scope.projectRoot,
+                'consumer',
+                options.localPlaygroundPath || 'src/playground.ts',
+              )
+            ).flatMap((target) => {
+              if (target.source === 'app') {
+                return !scope.packageName && target.sourcePath
+                  ? [target.sourcePath]
+                  : [];
+              }
+              const { packageName, importSpecifier } = target;
+              return packageName &&
+                importSpecifier &&
+                isWorkbenchPlaygroundPackage(packageName) &&
+                (!scope.packageName || scope.packageName === packageName)
+                ? [importSpecifier]
+                : [];
+            });
       const workbenchSpecifiers = workbenchTargets
         .map(targetSpecifier)
         .filter((specifier): specifier is string => Boolean(specifier));
-      const playgroundSpecifiers = playgroundTargetSpecifiers.map(
-        (target) => target.specifier,
-      );
 
       addWatchFileIfExists(this, resolve(scope.projectRoot, 'package.json'));
       addWatchFileIfExists(
