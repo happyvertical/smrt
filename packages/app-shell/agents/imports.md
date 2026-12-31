@@ -496,3 +496,51 @@ still has an active deadline. Schedule source cleanup
 before retiring owner memberships or removing app identities. Apply
 PostgreSQL's vacuum and backup retention policies to the cleared data. The
 deployment owns enumeration and the cleanup schedule.
+
+## Filling package models from a workbook
+
+An app with package recipes on (see `agents/engine.md`, Package recipes) keeps
+some lists in the packages' own models, and those take no plain record write.
+A workbook fills them through the operations the recipes declare
+(`host.packageOperations()`), never by naming a package in the import's code:
+`src/engine/workbook-package-plan.ts`, `workbook-package-apply.ts` and
+`workbook-tables.ts` name no package, recipe or operation, and a test holds
+them to that.
+
+- **Mapping** (`WorkbookPackageMapping`, version 1): data the person reviews.
+  Each table names a sheet, its heading row and the columns it reads, and a
+  list of steps. A step is one declared operation and where each input comes
+  from: a column, a fixed value, or what an earlier step answered. `each`
+  runs a step once per distinct thing (a product named on many rows), `[]`
+  once per table (the place the stock is at), and no `each` once per row.
+  `validateWorkbookPackageMapping` refuses a step the caller is not offered,
+  one that only reads, one with no replay key, and one that leaves a required
+  input unbound.
+- **Plan and review** (`planWorkbookPackageImport`,
+  `reviewWorkbookPackageImport`): pure. It reads the table the way a person
+  kept it (blank rows inside the data, a repeated heading row, a total row,
+  notes below: `workbook-tables.ts`), says how many rows it read, which rows
+  it left out and why, the column total it checked, and how many times each
+  step runs. A row it cannot read is refused with its worksheet and row
+  number; no row is dropped quietly. The plan has a fingerprint.
+- **Nothing twice.** Each run's replay key comes from what the row says (the
+  step, and the values that name the thing), never from the file, so the same
+  workbook, or a later one with the same rows, replays in the packages and
+  adds nothing. A row that names a known thing with other details is refused
+  by the package.
+- **Apply** (`importWorkbookPackages`): takes the fingerprint the person
+  reviewed and runs nothing when the workbook, the mapping or what the app
+  offers now gives another plan. The runs go as one
+  `host.packageOperationBatch`: a row a package refuses is reported as
+  `WorkbookPackageRefusal` with its worksheet, row and the package's own
+  reason, and nothing from the workbook is saved. A plan of more than
+  `MAX_PACKAGE_BATCH` runs is refused at review.
+- **Undo.** Before Apply nothing is written, so discarding the review is the
+  undo. After Apply the packages' records are not undone automatically (a
+  posted stock movement is corrected by another movement); the review must say
+  so before the person applies.
+
+Not here yet: the import screens do not call this (the mapping is not yet
+proposed or shown there); a product already in the catalogue under another
+spelling of its code is refused, not linked (it needs a declared read of the
+catalogue's stock units); past sales.

@@ -1,6 +1,8 @@
 // Run a reviewed workbook plan through the app's package operations (#6692).
 // Every write is the package's own: this file asks for the operations a plan
-// lists, in order, and hands an earlier answer to the step that reads it.
+// lists, in order and all together, and has an earlier answer handed to the
+// step that reads it. A row a package refuses leaves nothing of the import
+// behind.
 import type { Workbook } from '@happyvertical/spreadsheets';
 import { EngineError } from './errors.ts';
 import type { AppHost } from './host.ts';
@@ -11,15 +13,15 @@ import {
   type WorkbookPackageRun,
   workbookPackageReplayKey,
 } from './workbook-package-plan.ts';
+import type {
+  PackageBatchResult,
+  PackageOperationStep,
+} from './worker-protocol.ts';
 
 /** How the import reaches the app's package operations. */
 export interface WorkbookPackageRunner {
-  /** Run one declared operation. It rejects with the package's own reason. */
-  run(
-    recipe: string,
-    operation: string,
-    input: Record<string, unknown>,
-  ): Promise<unknown>;
+  /** Run every step, in order, saving all of them or none. */
+  runAll(steps: PackageOperationStep[]): Promise<PackageBatchResult>;
 }
 
 /** A row its package refused, in the package's own words. */
@@ -28,15 +30,9 @@ export class WorkbookPackageRefusal extends Error {
     readonly run: WorkbookPackageRun,
     /** What the package answered. */
     readonly reason: string,
-    /** Operations of this import that ran before it. */
-    readonly ranBefore: number,
   ) {
     super(
-      `Worksheet “${run.sheet}”, row ${run.rows[0]}: ${reason}${
-        ranBefore
-          ? ` The ${ranBefore} ${ranBefore === 1 ? 'row' : 'rows'} before it ${ranBefore === 1 ? 'was' : 'were'} saved. Fix this row and import the workbook again: what is saved is not added twice.`
-          : ' Nothing was saved.'
-      }`,
+      `Worksheet “${run.sheet}”, row ${run.rows[0]}: ${reason} Nothing from this workbook was saved. Fix this row and import the workbook again.`,
     );
     this.name = 'WorkbookPackageRefusal';
   }
@@ -50,54 +46,67 @@ export interface WorkbookPackageReceipt {
   answers: Record<string, Record<string, unknown>>;
 }
 
-/**
- * Ask for every operation of `plan`, in its order. The first refusal stops
- * the import and names the worksheet row and the package's reason.
- */
-export async function applyWorkbookPackagePlan(
-  runner: WorkbookPackageRunner,
+/** The plan's runs as one batch: a later run reads an earlier one by place. */
+export function workbookPackageSteps(
   plan: WorkbookPackagePlan,
-): Promise<WorkbookPackageReceipt> {
-  const answers = new Map<string, Record<string, unknown>>();
-  let ran = 0;
-  for (const run of plan.runs) {
+): PackageOperationStep[] {
+  const place = new Map(plan.runs.map((run, at) => [run.id, at]));
+  return plan.runs.map((run) => {
     const input: Record<string, unknown> = { ...workbookPackageReplayKey(run) };
+    const from: NonNullable<PackageOperationStep['from']> = {};
     for (const [name, value] of Object.entries(run.input)) {
       if (typeof value !== 'object') {
         input[name] = value;
         continue;
       }
-      const answer = answers.get(value.run)?.[value.result];
-      if (typeof answer !== 'string' && typeof answer !== 'number')
+      const step = place.get(value.run);
+      if (step === undefined)
         throw new EngineError(
-          `Worksheet “${run.sheet}”, row ${run.rows[0]}: an earlier step did not answer with “${value.result}”. Check the mapping.`,
+          `Worksheet “${run.sheet}”, row ${run.rows[0]}: a step reads one that is not in the plan. Check the mapping.`,
           'invalid',
         );
-      input[name] = answer;
+      from[name] = { step, result: value.result };
     }
-    let answer: unknown;
-    try {
-      answer = await runner.run(run.recipe, run.operation, input);
-    } catch (error) {
-      // A reason this row was not saved (the package's own, or the app's
-      // limits) is the row's. Who may ask, a busy database and waiting
-      // changes are not about a row and keep the engine's own error.
-      if (!(error instanceof EngineError) || error.code !== 'invalid')
-        throw error;
-      throw new WorkbookPackageRefusal(run, error.message, ran);
-    }
-    answers.set(
-      run.id,
-      typeof answer === 'object' && answer !== null
-        ? (answer as Record<string, unknown>)
-        : {},
-    );
-    ran++;
-  }
+    return {
+      recipe: run.recipe,
+      operation: run.operation,
+      input,
+      ...(Object.keys(from).length ? { from } : {}),
+    };
+  });
+}
+
+/**
+ * Ask for every operation of `plan`, in its order, as one piece of work. A
+ * refusal names the worksheet row and the package's reason, and nothing of
+ * the plan is saved.
+ */
+export async function applyWorkbookPackagePlan(
+  runner: WorkbookPackageRunner,
+  plan: WorkbookPackagePlan,
+): Promise<WorkbookPackageReceipt> {
+  if (!plan.runs.length)
+    return { fingerprint: plan.fingerprint, ran: 0, answers: {} };
+  const result = await runner.runAll(workbookPackageSteps(plan));
+  // A reason a row was not saved is the row's. Who may ask, the app's
+  // limits, a busy database and waiting changes are not about a row and
+  // keep the engine's own error.
+  if (!result.ok)
+    throw new WorkbookPackageRefusal(plan.runs[result.step], result.message);
   return {
     fingerprint: plan.fingerprint,
-    ran,
-    answers: Object.fromEntries(answers),
+    ran: plan.runs.length,
+    answers: Object.fromEntries(
+      plan.runs.map((run, at) => {
+        const answer = result.results[at];
+        return [
+          run.id,
+          typeof answer === 'object' && answer !== null
+            ? (answer as Record<string, unknown>)
+            : {},
+        ];
+      }),
+    ),
   };
 }
 
@@ -142,10 +151,7 @@ export async function importWorkbookPackages(
       'refused',
     );
   return applyWorkbookPackagePlan(
-    {
-      run: (recipe, operation, input) =>
-        host.packageOperation(principal, recipe, operation, input),
-    },
+    { runAll: (steps) => host.packageOperationBatch(principal, steps) },
     plan,
   );
 }

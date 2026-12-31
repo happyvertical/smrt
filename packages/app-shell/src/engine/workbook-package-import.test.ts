@@ -267,7 +267,6 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
       ).rejects.toMatchObject({
         name: 'WorkbookPackageRefusal',
         run: { rows: [2], operation: 'setupStockProduct' },
-        ranBefore: 0,
       });
       expect(await state()).toEqual(second);
     } finally {
@@ -275,7 +274,7 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
     }
   }, 120_000);
 
-  it("stops at a row its package refuses, with the package's reason and the row", async () => {
+  it("saves nothing when its package refuses a row, and gives the package's reason and the row", async () => {
     const { host, bring, state } = await open('engine-workbook-refused-');
     try {
       const rows = (bowls: number): Rows => [
@@ -292,17 +291,24 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
       expect(refusal).toMatchObject({
         run: { sheet: 'Stock', rows: [3], operation: 'postReceipt' },
         reason: expect.stringMatching(/\S/),
-        message: expect.stringMatching(/^Worksheet “Stock”, row 3: /),
+        message: expect.stringMatching(
+          /^Worksheet “Stock”, row 3: .+ Nothing from this workbook was saved\./,
+        ),
       });
-      // The refused row and the rows after it added no stock.
-      expect((await state()).onHand).toEqual({});
-      const before = await state();
+      // Not half an import: the good rows before the refused one are not in
+      // either, nor the place the sheet's stock was going to.
+      expect(await state()).toEqual({
+        products: [],
+        onHand: {},
+        movements: 0,
+        places: [],
+      });
       // With the row put right the whole workbook is in, each thing once.
       await bring(await saved(['Stock', rows(5)]));
       expect(await state()).toEqual({
         products: ['Bowl', 'Mug', 'Plate'],
         onHand: { Mug: 10, Bowl: 5, Plate: 8 },
-        movements: before.movements + 2,
+        movements: 3,
         places: ['Shop'],
       });
     } finally {

@@ -285,6 +285,28 @@ export {
   isEngineTool,
 } from './tool-definitions.ts';
 export {
+  applyWorkbookPackagePlan,
+  importWorkbookPackages,
+  reviewWorkbookPackageImport,
+  type WorkbookPackageReceipt,
+  WorkbookPackageRefusal,
+  type WorkbookPackageRunner,
+  workbookPackageSteps,
+} from './workbook-package-apply.ts';
+export {
+  planWorkbookPackageImport,
+  validateWorkbookPackageMapping,
+  WORKBOOK_PACKAGE_LIMITS,
+  type WorkbookPackageBinding,
+  WorkbookPackageError,
+  type WorkbookPackageMapping,
+  type WorkbookPackagePlan,
+  type WorkbookPackageReview,
+  type WorkbookPackageRun,
+  type WorkbookPackageStep,
+  type WorkbookPackageTable,
+} from './workbook-package-plan.ts';
+export {
   DEFAULT_WORKER_LIMITS,
   HOSTED_YOUNG_MB,
   type WorkerLimits,

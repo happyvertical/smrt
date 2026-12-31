@@ -13,7 +13,10 @@ import {
   type WorkbookLeftOutReason,
   type WorkbookLeftOutRows,
 } from './workbook-tables.ts';
-import type { PackageOperationInfo } from './worker-protocol.ts';
+import {
+  MAX_PACKAGE_BATCH,
+  type PackageOperationInfo,
+} from './worker-protocol.ts';
 
 /** Where the value of one input of an operation comes from. */
 export type WorkbookPackageBinding =
@@ -892,6 +895,11 @@ export function planWorkbookPackageImport(
       steps: stepReviews,
     });
   }
+  if (runs.length > MAX_PACKAGE_BATCH)
+    throw new WorkbookPackageError(
+      `This workbook needs ${runs.length} saves and one import takes at most ${MAX_PACKAGE_BATCH}. Import it in parts.`,
+      'rows',
+    );
   return {
     version: 1,
     runs,
