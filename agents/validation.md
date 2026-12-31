@@ -57,7 +57,10 @@ behavior checks listed in the decision.
 references in JS, TypeScript and Svelte sources under `packages/`. It
 checks known product and builder dependencies, domain references in
 shared shells, and live cookbook dependencies in platform code, starter
-templates and their host. It skips tests, fixtures and build output.
+templates and their host. Only Android and iOS may add direct uses of
+`smrt-mobile`, and only Windows, macOS and Linux may add direct uses of
+`smrt-desktop`. Each library can reference itself. The scan skips tests,
+fixtures and build output.
 Run `node --test scripts/check-new-surface.test.mjs` to test the rules.
 
 `scripts/framework-boundaries.json` records existing exceptions by file,

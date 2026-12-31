@@ -1068,3 +1068,43 @@ test('the platform gate rejects parallel hosts, retired packages and new depende
       assert.ok(result.output.includes('→ ' + item), result.output);
     }
   }));
+
+test('only matching platform peers can consume shared mobile and desktop implementation', () => {
+  const files = {};
+  for (const [library, peers] of [
+    ['mobile', ['android', 'ios']],
+    ['desktop', ['windows', 'macos', 'linux']],
+  ]) {
+    const name = '@happyvertical/smrt-' + library;
+    files['packages/smrt-' + library + '/package.json'] = JSON.stringify({ name });
+    files['packages/smrt-' + library + '/src/index.ts'] = "import '" + name + "/client';";
+    for (const peer of peers) {
+      files['packages/smrt-' + peer + '/package.json'] = JSON.stringify({
+        name: '@happyvertical/smrt-' + peer, dependencies: { [name]: 'workspace:*' },
+      });
+      files['packages/smrt-' + peer + '/src/index.ts'] = "import '" + name + "/client';";
+    }
+  }
+  withRoot(recorded(files), (root) => {
+    const clean = run(CHECK, root);
+    assert.equal(clean.code, 0, clean.output);
+    const violations = {
+      'smrt-android': '@happyvertical/smrt-desktop',
+      'smrt-linux': '@happyvertical/smrt-mobile/client',
+      'smrt-desktop': '@happyvertical/smrt-mobile',
+      'smrt-mobile': '@capacitor/camera',
+      'smrt-web': '@happyvertical/smrt-mobile',
+      'app-shell': '@happyvertical/smrt-desktop',
+    };
+    for (const [owner, dependency] of Object.entries(violations)) {
+      const file = join(root, 'packages', owner, 'src/index.ts');
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, "import '" + dependency + "';");
+    }
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const [owner, dependency] of Object.entries(violations)) {
+      assert.ok(result.output.includes(owner + '/src/index.ts → ' + dependency), result.output);
+    }
+  });
+});

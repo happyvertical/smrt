@@ -70,11 +70,26 @@ and tests on its platform. Keep native shells thin. Add device features when
 needed, starting with camera access. The app owns screens, workflows and
 overrides. The runtime owns execution and domain packages own business logic.
 
-Share implementation behind these interfaces. Embedded Node, WebViews and
-Tauri are implementation choices. Do not add a public mobile or desktop
-umbrella, a technology-specific wrapper or a competing host without an
-explicit architecture decision. No Capacitor dependency for new shells.
-Do not create empty packages or advertise build commands ahead of support.
+**Share implementation behind peer platform interfaces.** Applications target
+a platform directly. They should not have to select or depend on a particular
+host technology. Keep common code in two internal libraries within SMRT.
+
+| Internal library | Direct platform consumers | Shared responsibilities |
+| --- | --- | --- |
+| `smrt-mobile` | `smrt-android`, `smrt-ios` | Common packaging, bridge contracts, TypeScript client and conformance tests |
+| `smrt-desktop` | `smrt-windows`, `smrt-macos`, `smrt-linux` | Bundling, process supervision, window lifecycle and common updater logic |
+
+Keep Kotlin in `smrt-android` and Swift in `smrt-ios`. Keep OS-specific
+permissions, signing and installer behavior with the platform that owns them.
+Share code when targets have the same needs. A platform can expose a capability
+that others lack. Neither internal library is an application target, a public
+host or a place for product policy. This is an ownership rule. Existing
+distribution and imports change during migration.
+
+Embedded Node, WebViews and Tauri are implementation choices. Do not add
+a technology-specific wrapper or competing public host without an explicit
+architecture decision. No Capacitor dependency for new shells. Do not create
+empty packages or advertise build commands ahead of support.
 
 ### Removal order
 
@@ -82,12 +97,12 @@ Do not create empty packages or advertise build commands ahead of support.
    device behavior needed by the native targets. Fold useful standalone
    Android hosting into `smrt-android` and useful iOS session code into
    `smrt-ios`. Remove `smrt-android-host` and `smrt-ios-cloud-session`.
-2. Keep reusable native code behind the platform packages. Retire
-   `smrt-mobile` as a separate foundation. Audit `smrt-mobile-contract`
+2. Repurpose `smrt-mobile`. Extract useful native capabilities before removing
+   the Kotlin Multiplatform application framework. Audit `smrt-mobile-contract`
    independently because it also supplies protocol types to `smrt-users`.
-3. Move desktop integration to the three desktop targets. Share bundling
-   internally and move non-platform services to their owners. Remove
-   `smrt-desktop` once SMRT's own imports and packaging tests have moved.
+3. Move desktop integration to the three desktop targets. Keep shared Rust
+   and TypeScript implementation in `smrt-desktop`. Move non-platform services
+   to their owners and retire direct application use of the shared library.
 
 Remove superseded packages, exports, instructions and checks together.
 Update in-repository consumers and test the supported paths. Publish migration

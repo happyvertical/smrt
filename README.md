@@ -303,14 +303,14 @@ are reserved pending extraction. The catalog lists current implementations.
 | [`smrt-playground`](./packages/smrt-playground/README.md) | Preview | Package playground discovery, runtime, and host components. |
 | [`smrt-playground-host`](./packages/smrt-playground/host/README.md) | Internal | Private SvelteKit end-to-end test host for the playground runtime. |
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
-| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | **Retiring.** Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
+| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Shared desktop implementation for Windows, macOS and Linux. Direct application use is retiring. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
 | [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-access-relay`](./packages/access-relay/README.md) | Experimental | Blind relay between a paired phone and a desktop app, for access from outside the home network without port forwarding. |
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
-| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | **Retiring.** Kotlin Multiplatform offline, sync, auth, and platform seams. |
+| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Shared mobile implementation for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
 | [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | **Retiring.** Packages a `smrt-desktop` app as a standalone Android app (test builds). |
 | [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |

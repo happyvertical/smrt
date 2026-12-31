@@ -5,7 +5,7 @@ import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
 
 // Freeze existing debt alongside the per-file checks. Lower this ceiling
 // when retiring exceptions. A new exception is never an admission path.
-const MAX_LEGACY_REFERENCES = 144;
+const MAX_LEGACY_REFERENCES = 142;
 
 const products =
   /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;
@@ -21,9 +21,11 @@ const platforms = new Set([
   'smrt-macos',
   'smrt-linux',
 ]);
+const internalConsumers = new Map([
+  ['smrt-mobile', new Set(['smrt-android', 'smrt-ios'])],
+  ['smrt-desktop', new Set(['smrt-windows', 'smrt-macos', 'smrt-linux'])],
+]);
 const retiring = new Set([
-  'smrt-desktop',
-  'smrt-mobile',
   'smrt-android-host',
   'smrt-ios-cloud-session',
   'smrt-capacitor-app',
@@ -44,12 +46,17 @@ function forbidden(file, specifier) {
       file,
     );
   const owner = file.split('/')[0];
-  if (platforms.has(owner) && specifier.startsWith('@capacitor/')) return true;
+  const shell = platforms.has(owner) || internalConsumers.has(owner);
+  if (shell && specifier.startsWith('@capacitor/')) return true;
   const dependency = specifier.match(/^@happyvertical\/([^/]+)/)?.[1];
-  if (retiring.has(dependency) && dependency !== owner) return true;
+  if (dependency !== owner) {
+    if (retiring.has(dependency)) return true;
+    const allowed = internalConsumers.get(dependency);
+    if (allowed && !allowed.has(owner)) return true;
+  }
   const platform =
     owner === 'app-runtime' ||
-    platforms.has(owner) ||
+    shell ||
     retiring.has(owner) ||
     /^smrt-svelte\/src\/components\/(?:app|workspace)\//.test(file);
   if (products.test(specifier) || editor.test(specifier)) return true;
