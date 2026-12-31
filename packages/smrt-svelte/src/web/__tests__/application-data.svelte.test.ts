@@ -146,6 +146,30 @@ it('forwards refresh and publishes denial to the screen and its subscribers', as
     status: 'denied',
     value: undefined,
   });
+  screen.unmount();
+  const remounted = render(Harness, { props: { data, view } });
+  await tick();
+  expect(remounted.container.textContent).toBe('north:denied:');
+  expect(view.load).toHaveBeenCalledTimes(2);
+});
+
+it('shows an error instead of crashing on invalid view parameters', async () => {
+  const data = owner('north');
+  const view = summary();
+  const screen = render(Harness, {
+    props: {
+      data,
+      view: {
+        ...view,
+        parseParams() {
+          throw new Error('Invalid parameters');
+        },
+      },
+    },
+  });
+  await tick();
+  expect(screen.container.textContent).toBe('north:error:');
+  expect(view.load).not.toHaveBeenCalled();
 });
 
 it('releases the last reader on unmount and ignores late results', async () => {

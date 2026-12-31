@@ -12,6 +12,13 @@ consumers. Disposal clears view state synchronously and returns a promise for
 collection cleanup. Await it before creating a replacement owner and remounting
 consumers. Keep the owner across route transitions.
 
+Read `data.status` for the active, denied or disposed lifetime. Pass
+`{ onDenied }` as the second argument to `createApplicationData` to notify the
+host once when the owner revokes itself. Clear the host's session-bound UI and
+obtain fresh authorization before replacing the owner. Collection subscribers
+receive a final empty change notification and can read the empty snapshot
+before teardown. A route mounting under a denied owner shows denied state.
+
 ## Reads and writes
 
 - Create each `data.collection(definition, options)` handle once at the app

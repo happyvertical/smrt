@@ -220,3 +220,38 @@ it('revokes views on a denied collection action and blocks late writes', async (
   await expect(before).rejects.toThrow('disposed');
   expect(view.load).toHaveBeenCalledTimes(1);
 });
+
+it('clears collection observers and tells the host once when a view denies access', async () => {
+  const onDenied = vi.fn(() => {
+    throw new Error('host failure');
+  });
+  const data = createApplicationData(scope, { onDenied });
+  onTestFinished(() => data.dispose());
+  const view = summary();
+  const handle = data.open(view, 'one');
+  const collection = data.collection(definition, {
+    fetchers: {
+      list: async () => [{ id: '1', title: 'private' }],
+      create: async () => ({}),
+    },
+  });
+  await collection.preload();
+  let visible = collection.toArray;
+  const seen = vi.fn();
+  collection.subscribeChanges(() => {
+    throw new Error('broken observer');
+  });
+  collection.subscribeChanges(() => {
+    visible = collection.toArray;
+    seen(data.status, handle.state.status, visible);
+  });
+  expect(visible).toHaveLength(1);
+  expect(data.status).toBe('active');
+  view.load.mockResolvedValueOnce({ kind: 'denied' });
+  await handle.refresh();
+  expect(visible).toEqual([]);
+  expect(seen).toHaveBeenLastCalledWith('denied', 'denied', []);
+  expect(data.status).toBe('denied');
+  await data.dispose();
+  expect(onDenied).toHaveBeenCalledTimes(1);
+});

@@ -53,6 +53,7 @@ export interface ApplicationViewHandle<T> {
 
 export interface ApplicationData {
   readonly scope: Readonly<ApplicationDataScope>;
+  readonly status: 'active' | 'disposed' | 'denied';
   collection<T extends object>(
     definition: SmrtWebCollectionDefinition<T>,
     options?: Pick<
@@ -84,6 +85,7 @@ interface CollectionOwner {
     options: CreateSmrtCollectionOptions<T>,
     onWrite: () => void,
     onDenied: () => void,
+    isClosed: () => boolean,
   ): SmrtWebCollection<T>;
   clear(): void;
 }
@@ -91,15 +93,18 @@ interface CollectionOwner {
 export function createApplicationDataOwner(
   input: ApplicationDataScope,
   collections: CollectionOwner,
+  onDenied?: () => void,
 ): ApplicationData {
   const scope = snapshotScope(input);
   const owned = new Set<SmrtWebCollection<object>>();
   let shutdown: Promise<void> | undefined;
+  let lifetime: ApplicationData['status'] = 'active';
   const views = createViewRegistry(scope, () => close('denied'));
 
   function close(status: 'idle' | 'denied'): Promise<void> {
     if (shutdown) return shutdown;
     // Publish the terminal lifetime before calling any observer or abort handler.
+    lifetime = status === 'denied' ? 'denied' : 'disposed';
     const pending = [...owned];
     owned.clear();
     const cleanup: Promise<void>[] = [];
@@ -112,13 +117,23 @@ export function createApplicationDataOwner(
     });
     // Denial can initiate teardown without a caller awaiting dispose().
     void shutdown.catch(() => {});
-    for (const handle of pending) cleanup.push(handle.cleanup());
     views.dispose(status);
+    for (const handle of pending) cleanup.push(handle.cleanup());
+    if (status === 'denied') {
+      try {
+        onDenied?.();
+      } catch {
+        // A host notification cannot undo revocation or replace the denial.
+      }
+    }
     return shutdown;
   }
 
   return Object.freeze<ApplicationData>({
     scope,
+    get status() {
+      return lifetime;
+    },
     collection<T extends object>(
       definition: SmrtWebCollectionDefinition<T>,
       options: Pick<
@@ -145,6 +160,7 @@ export function createApplicationDataOwner(
         },
         onWrite,
         () => close('denied'),
+        () => lifetime !== 'active',
       );
       owned.add(handle);
       return handle;

@@ -69,7 +69,23 @@ export function useApplicationView<P, T>(
 
   onMount(() => {
     if (disposed) return;
-    const opened = data.open(view, params);
+    let opened: ApplicationViewHandle<T>;
+    try {
+      opened = data.open(view, params);
+    } catch {
+      // A route can mount during host teardown, after a denial, or with
+      // invalid parameters. Keep the component mounted without old data.
+      disposed = true;
+      const status =
+        data.status === 'denied'
+          ? 'denied'
+          : data.status === 'disposed'
+            ? 'idle'
+            : 'error';
+      publish(Object.freeze({ status, value: undefined }));
+      listeners.clear();
+      return;
+    }
     if (disposed) {
       opened.dispose();
       return;

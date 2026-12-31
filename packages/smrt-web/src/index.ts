@@ -73,17 +73,22 @@ export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
 
 export function createApplicationData(
   scope: ApplicationDataScope,
+  options?: { onDenied?: () => void },
 ): ApplicationData {
   const client = createSmrtWebClient();
-  return createApplicationDataOwner(scope, {
-    create: (definition, options, onWrite, onDenied) =>
-      createCollectionHandle(
-        definition,
-        { ...options, client },
-        { onWrite, onDenied },
-      ),
-    clear: () => resolveQueryClient(client).clear(),
-  });
+  return createApplicationDataOwner(
+    scope,
+    {
+      create: (definition, options, onWrite, onDenied, isClosed) =>
+        createCollectionHandle(
+          definition,
+          { ...options, client },
+          { onWrite, onDenied, isClosed },
+        ),
+      clear: () => resolveQueryClient(client).clear(),
+    },
+    options?.onDenied,
+  );
 }
 
 export type {
@@ -1367,7 +1372,7 @@ export function createSmrtCollection<TData extends object>(
 function createCollectionHandle<TData extends object>(
   definition: SmrtWebCollectionDefinition<TData>,
   options: CreateSmrtCollectionOptions<TData>,
-  owner?: { onWrite(): void; onDenied(): void },
+  owner?: { onWrite(): void; onDenied(): void; isClosed(): boolean },
 ): SmrtWebCollection<TData> {
   type Row = SmrtWebRow<TData>;
 
@@ -1508,9 +1513,9 @@ function createCollectionHandle<TData extends object>(
   // SHARED query cache after teardown (which could suppress the next collection's
   // real fetch on the same client/key) nor preloads the dead engine.
   let disposed = false;
+  const closed = () => owner && (disposed || owner.isClosed());
   function checkLifetime(): void {
-    if (owner && disposed)
-      throw new Error('Application collection is disposed');
+    if (closed()) throw new Error('Application collection is disposed');
   }
   async function authorized<T>(run: () => Promise<T>): Promise<T> {
     checkLifetime();
@@ -1519,7 +1524,7 @@ function createCollectionHandle<TData extends object>(
       checkLifetime();
       return result;
     } catch (error) {
-      if (owner && !disposed && isDenied(error)) owner.onDenied();
+      if (owner && !closed() && isDenied(error)) owner.onDenied();
       throw error;
     }
   }
@@ -1842,19 +1847,22 @@ function createCollectionHandle<TData extends object>(
   // projects rows to plain DTOs at every read boundary (toArray/get and change
   // payloads) so the engine's virtual props never escape, and confines the
   // engine's own types to this module.
-  const subscriptions = new Set<SmrtWebSubscription>();
+  const subscriptions = new Map<
+    SmrtWebSubscription,
+    (changes: unknown) => void
+  >();
   const handle: SmrtWebCollection<TData> = {
     get toArray() {
-      return owner && disposed ? [] : listOrderedRows();
+      return closed() ? [] : listOrderedRows();
     },
     get size() {
-      return owner && disposed ? 0 : collection.size;
+      return closed() ? 0 : collection.size;
     },
     has(key) {
-      return !(owner && disposed) && collection.has(key);
+      return !closed() && collection.has(key);
     },
     get(key) {
-      if (owner && disposed) return undefined;
+      if (closed()) return undefined;
       const row = collection.get(key);
       return row === undefined ? undefined : toPlainRow<TData>(row);
     },
@@ -1886,8 +1894,18 @@ function createCollectionHandle<TData extends object>(
       disposed = true;
       if (owner) {
         mutationResults.clear();
-        for (const subscription of subscriptions) subscription.unsubscribe();
+        // Existing consumers may retain a displayed snapshot. Detach first so
+        // no engine events can republish old rows after the terminal reset.
+        const pending = [...subscriptions];
         subscriptions.clear();
+        for (const [subscription] of pending) subscription.unsubscribe();
+        for (const [, callback] of pending) {
+          try {
+            callback([]);
+          } catch {
+            // A failed observer must not prevent other screens from clearing.
+          }
+        }
       }
       // Tear down the engine first, THEN each capability (#1755) — so a
       // capability's teardown runs against a stopped engine. Awaited so async
@@ -1906,9 +1924,11 @@ function createCollectionHandle<TData extends object>(
     },
     subscribeChanges(callback) {
       checkLifetime();
-      const subscription = subscribeWithListOrder(callback);
-      if (!owner) return subscription;
-      subscriptions.add(subscription);
+      if (!owner) return subscribeWithListOrder(callback);
+      const subscription = subscribeWithListOrder((changes) => {
+        if (!closed()) callback(changes);
+      });
+      subscriptions.set(subscription, callback);
       return {
         unsubscribe() {
           if (subscriptions.delete(subscription)) subscription.unsubscribe();
