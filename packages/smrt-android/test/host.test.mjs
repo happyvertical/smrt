@@ -6,7 +6,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import { assertPageAligned, gradle, nodeArchive } from '../lib/build.mjs';
 import { nativeManifest } from '../lib/native-manifest.mjs';

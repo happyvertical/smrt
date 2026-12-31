@@ -99,7 +99,7 @@ The JVM regression suite exercises the upload engine, persistent queue,
 scope and URL policy, and loopback server protocol with JDK 21.
 
 ```bash
-node --test test/uploads.test.mjs
+pnpm exec vitest run test/uploads.test.mjs
 ```
 
 [port]: https://github.com/happyvertical/smrt/pull/6667

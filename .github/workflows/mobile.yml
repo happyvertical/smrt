@@ -150,7 +150,8 @@ jobs:
             echo "//npm.pkg.github.com/:always-auth=true"
           } > "${userconfig}"
           export NPM_CONFIG_USERCONFIG="${userconfig}"
-          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-android..."
+          # Phone pairing tests use the desktop listener from source.
+          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-android..." --filter "@happyvertical/smrt-desktop"
 
       # Fails the job if the install step left a registry credential behind,
       # before any step that runs pull-request code.
@@ -188,13 +189,9 @@ jobs:
           --filter="@happyvertical/smrt-connection-ticket"
 
       - name: Test platform tooling and shared device contracts
-        run: >-
-          node --test
-          packages/smrt-android/test/host.test.mjs
-          packages/smrt-android/test/native-session-config.test.mjs
-          packages/smrt-android/test/apk-release.test.mjs
-          packages/smrt-android/test/uploads.test.mjs
-          packages/smrt-mobile/src/media/media.test.ts
+        run: |
+          pnpm --filter @happyvertical/smrt-android test
+          node --test packages/smrt-mobile/src/media/media.test.ts
 
       # The published package is not the checkout: file modes differ (#6474).
       - name: Build an APK with the packed tool

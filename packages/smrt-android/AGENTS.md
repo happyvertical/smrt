@@ -18,10 +18,10 @@ execution in SMRT and OS integration in this package.
 - Native capture uses a scoped temporary URI. Location is opt-in at build time
   and by user permission at runtime. Keep permission and device results
   independent of KMP models.
-- Run `node --test test/host.test.mjs` and build the APK via `node test/packed.mjs`
-  with the installed SDK and NDK. For phone pairing coverage, build the
-  workspace desktop listener, access relay and connection-ticket packages,
-  then run `node --test test/computer.test.mjs`.
+- Run `pnpm test` for platform tooling and phone pairing, and `pnpm test:packed`
+  with the installed SDK and NDK for APK validation. The T2 coverage check
+  measures the shipped JavaScript tools and platform entry points. Keep
+  Gradle, JVM and packed installation checks alongside the line floor.
 
 ## Earlier KMP foundation
 

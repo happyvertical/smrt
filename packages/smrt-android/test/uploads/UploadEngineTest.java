@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Plain-Java test (no JUnit, no Android): runs {@link UploadEngine} against a
  * local HTTP server that implements the upload contract. Run by
- * node --test test/uploads.test.mjs.
+ * pnpm exec vitest run test/uploads.test.mjs.
  */
 public final class UploadEngineTest {
 

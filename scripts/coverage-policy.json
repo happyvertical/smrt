@@ -368,10 +368,8 @@
   },
   {
     "path": "packages/smrt-android",
-    "status": "alternate",
-    "private": false,
-    "rationale": "Publishes build tooling, a browser bridge client and a Kotlin Android app template.",
-    "verification": "Run the package Node tests, Gradle app JVM tests and lint, and build from the packed npm artifact via mobile.yml."
+    "tier": "T2",
+    "status": "enforced"
   },
   {
     "path": "packages/smrt-app-mcp",

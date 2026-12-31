@@ -21,8 +21,8 @@
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew test",
     "clean": "rm -rf build library/build sample/build .gradle .kotlin dist",
-    "test": "node --test test/host.test.mjs test/native-session-config.test.mjs test/apk-release.test.mjs test/uploads.test.mjs",
-    "test:connected": "node --test test/computer.test.mjs",
+    "test": "vitest run",
+    "test:connected": "vitest run test/computer.test.mjs",
     "test:packed": "node test/packed.mjs",
     "build:device": "tsc -p tsconfig.device.json",
     "prepack": "npm run build:device"
@@ -44,7 +44,8 @@
   "devDependencies": {
     "@peculiar/x509": "2.2.0",
     "reflect-metadata": "0.2.2",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "4.1.12"
   },
   "engines": {
     "node": ">=26.0.0"
@@ -55,12 +56,12 @@
   },
   "exports": {
     "./media": {
-      "types": "./dist/device/media/index.d.ts",
-      "import": "./dist/device/media/index.js"
+      "types": "./dist/device/smrt-android/src/media.d.ts",
+      "import": "./dist/device/smrt-android/src/media.js"
     },
     "./uploads": {
-      "types": "./dist/device/uploads/index.d.ts",
-      "import": "./dist/device/uploads/index.js"
+      "types": "./dist/device/smrt-android/src/uploads.d.ts",
+      "import": "./dist/device/smrt-android/src/uploads.js"
     }
   }
 }

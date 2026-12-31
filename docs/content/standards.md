@@ -76,7 +76,8 @@ and browser client. `packages/smrt-capacitor-session` publishes a native Java
 plugin. These native-toolchain packages qualify for the test and configuration
 exceptions in `NON_TYPESCRIPT_PACKAGES` in `scripts/check-standards.mjs`.
 The structural validators run on the normal build path. Android also builds
-its client declarations. Native builds, lint and unit tests run through
+its client declarations and runs Vitest with a T2 line floor for its Node
+tooling. Native builds, lint and unit tests run through
 Gradle or SwiftPM in `.github/workflows/mobile.yml`.
 
 ### Forbidden at any package root or src

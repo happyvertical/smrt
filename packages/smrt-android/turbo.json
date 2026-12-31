@@ -4,11 +4,20 @@
     "//"
   ],
   "tasks": {
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/lan/**",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/remote/**",
+        "$TURBO_ROOT$/packages/smrt-desktop/src/internal/publish-file.ts"
+      ]
+    },
     "build": {
       "dependsOn": [
         "^build"
       ],
       "inputs": [
+        "src/**",
         "bin/**",
         "lib/**",
         "library/src/**",

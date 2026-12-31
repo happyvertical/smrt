@@ -10,7 +10,7 @@ import { connect as connectTcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { text } from 'node:stream/consumers';
-import { afterEach, describe, it } from 'node:test';
+import { afterEach, describe, it } from 'vitest';
 import { createServer as createTlsServer } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { startAccessRelay } from '@happyvertical/smrt-access-relay';
@@ -18,7 +18,7 @@ import {
   readTicketUnverified,
   ticketEndpoints,
 } from '@happyvertical/smrt-connection-ticket';
-import { createPhoneAccess } from '../../smrt-desktop/dist/lan.js';
+import { createPhoneAccess } from '../../smrt-desktop/src/lan/index.ts';
 import * as x509 from '@peculiar/x509';
 import { connectOne, isRelay } from '../lib/computer/dial.mjs';
 import { createPairingStore } from '../lib/computer/pairing.mjs';

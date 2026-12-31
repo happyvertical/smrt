@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import { test } from 'vitest';
 import { signApk, writeApkManifest } from '../lib/apk-release.mjs';
 
 const digest = 'ab'.repeat(32);
@@ -11,7 +11,7 @@ const fakePassword = 'synthetic-signing-password';
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'smrt-release-test-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  t.onTestFinished(() => rm(root, { recursive: true, force: true }));
   const path = (name) => join(root, name);
   const env = {
     KEYTOOL: path('keytool'),

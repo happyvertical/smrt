@@ -51,22 +51,23 @@ alternate verification use the checks recorded in their workspace disposition.
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
 and subsequent activations, the inventory covers **103** workspace members (**101**
-`packages/*` directories plus **2** nested host workspaces). Of these, **63** have
+`packages/*` directories plus **2** nested host workspaces). Of these, **64** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
-at 11%), **24** have assigned tiers and are awaiting floor activation, **8** use
+at 11%), **24** have assigned tiers and are awaiting floor activation, **7** use
 alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
-- **Enforced (63):** packages use their tier floor or a measured interim floor
+- **Enforced (64):** packages use their tier floor or a measured interim floor
   (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
   `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3). The Windows,
-  macOS and Linux target packages enter at T3.
+  macOS and Linux target packages enter at T3. Android tooling and its platform
+  entries meet T2 alongside native JVM and packed APK verification.
 - **Pending (24):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
   activation. Each pending package must collect coverage over shipped source,
   exclude test fixtures, and verify the required browser or database suites ran.
   CI prevents adding packages to this set.
-- **Alternate (8):** packages use the verification specified in the inventory. This
+- **Alternate (7):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
 - **Scaffold (5):** `T4` packages use smoke or consumer checks. Keep scaffold status
