@@ -1060,6 +1060,15 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-runtime#./recipe-transactions",
+    "issue": 6516,
+    "nearest": [
+      "@happyvertical/smrt-app-runtime#./sveltekit"
+    ],
+    "reason": "The coordinator that runs one recipe operation inside another's transaction, moved out of ./sveltekit unchanged so a host that is not a SvelteKit mount (App Shell's engine worker) uses the same one. ./sveltekit still re-exports it; importing ./sveltekit from an engine worker would load SvelteKit, which the engine's entry graph forbids."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-runtime#./service-account",
     "issue": 6445,
     "nearest": [
