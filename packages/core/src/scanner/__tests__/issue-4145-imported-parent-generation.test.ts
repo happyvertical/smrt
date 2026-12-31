@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ManifestGenerator } from '../manifest-generator';
 import type { ScanResult, SmartObjectDefinition } from '../types';
 
-const { COMMERCE, SALES, APP, manifests } = vi.hoisted(() => {
+const { COMMERCE, SALES, APP, manifests, partial } = vi.hoisted(() => {
   const COMMERCE = '@test4145/commerce';
   const SALES = '@test4145/sales';
   const APP = '@test4145/app';
@@ -49,13 +49,19 @@ const { COMMERCE, SALES, APP, manifests } = vi.hoisted(() => {
       },
     },
   };
-  return { COMMERCE, SALES, APP, manifests };
+  /** What the process cache holds instead, when a subpath registered last. */
+  const partial: Record<string, unknown> = {};
+  return { COMMERCE, SALES, APP, manifests, partial };
 });
 
 vi.mock('../../manifest/manifest-loader.js', async (importOriginal) => ({
   ...((await importOriginal()) as Record<string, unknown>),
   loadExternalManifestSync: vi.fn(
-    (packageName: string) => manifests[packageName] ?? null,
+    (packageName: string, options?: { published?: boolean }) =>
+      options?.published
+        ? // Each read of the published file parses it anew.
+          structuredClone(manifests[packageName] ?? null)
+        : (partial[packageName] ?? manifests[packageName] ?? null),
   ),
 }));
 
@@ -92,6 +98,86 @@ describe('#4145 import-qualified parent in manifest generation', () => {
       expect.arrayContaining(['contractType', 'productId']),
     );
     expect(child?.fields.partyA).toBeUndefined();
+  });
+
+  it('confirms the parent when only a subpath of its package is registered (#6717)', () => {
+    partial[COMMERCE] = {
+      version: '1.0.0',
+      packageName: COMMERCE,
+      objects: {},
+    };
+    try {
+      const child = generate({ extendsQualified: `${COMMERCE}:Agreement` });
+      expect(child?.extendsQualified).toBe(`${COMMERCE}:Agreement`);
+      expect(child?.decoratorConfig.tableName).toBe('contracts');
+    } finally {
+      delete partial[COMMERCE];
+    }
+  });
+
+  it('keeps one identity for a parent read from the published manifest (#6717)', () => {
+    // An unscoped base outside the STI table, a scoped STI root, an STI leaf.
+    const dependency = '@test4145/scoped';
+    const definition = (className: string, extra: Record<string, unknown>) => ({
+      name: className.toLowerCase(),
+      className,
+      qualifiedName: `${dependency}:${className}`,
+      collection: `${className.toLowerCase()}s`,
+      filePath: `/node_modules/${dependency}/dist/index.js`,
+      fields: {},
+      methods: {},
+      decoratorConfig: {},
+      packageName: dependency,
+      ...extra,
+    });
+    manifests[dependency] = {
+      version: '1.0.0',
+      packageName: dependency,
+      objects: {
+        [`${dependency}:Plain`]: definition('Plain', {
+          decoratorConfig: { tenantScoped: false },
+        }),
+        [`${dependency}:Root`]: definition('Root', {
+          extends: 'Plain',
+          extendsQualified: `${dependency}:Plain`,
+          fields: { tenantId: { type: 'text', required: true } },
+          decoratorConfig: {
+            tableStrategy: 'sti',
+            tenantScoped: { mode: 'required', field: 'tenantId' },
+          },
+        }),
+      },
+    };
+    partial[dependency] = {
+      version: '1.0.0',
+      packageName: dependency,
+      objects: {},
+    };
+    const leaf = {
+      name: 'leaf',
+      className: 'Leaf',
+      collection: 'leaves',
+      filePath: '/app/src/lib/models/Leaf.ts',
+      fields: {},
+      methods: {},
+      decoratorConfig: {},
+      extends: 'Root',
+      extendsQualified: `${dependency}:Root`,
+      packageName: APP,
+    } as SmartObjectDefinition;
+    try {
+      const { objects } = new ManifestGenerator().generateManifest(
+        [{ filePath: leaf.filePath, objects: [leaf], errors: [] }],
+        { packageName: APP, smrtDependencies: [dependency] },
+      );
+      expect(objects[`${APP}:Leaf`]?.decoratorConfig.tenantScoped).toEqual({
+        mode: 'required',
+        field: 'tenantId',
+      });
+    } finally {
+      delete manifests[dependency];
+      delete partial[dependency];
+    }
   });
 
   it('drops a qualification the named package does not declare', () => {
