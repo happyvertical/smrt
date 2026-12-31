@@ -358,8 +358,8 @@ interface Props {
   /**
    * Phone bottom tab bar (default `false`): on phones, the footer region's
    * phone presentation (conceptually the footer's center slot) shows the first
-   * N navigation items as icon + label tabs (`aria-current` from
-   * `currentHref`), then a tab for the first `dockToggles` entry (or a "Tools"
+   * N navigation items as icon + label tabs (`aria-current` from a nav
+   * item's or group's `current`, else the longest `currentHref` match), then a tab for the first `dockToggles` entry (or a "Tools"
    * tab when the right edge has tools), then "More" opening the left drawer
    * when navigation overflows. `N` defaults to 4 and counts the dock tab;
    * `{ items }` overrides it. While on, the header "Tools" opener and the

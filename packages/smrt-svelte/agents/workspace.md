@@ -119,7 +119,7 @@ fills `AdminShell`'s `phoneBottomBar` track; conceptually that is the footer
 region's phone presentation (its center slot), not a new region. Tabs, in
 order: the first N top-level nav items (flat `nav`, then group entries, or one
 per group in `navMode: 'sections'`; icon + label, `aria-current="page"` from
-`currentHref`, placeholder glyph when no icon), the dock tab (first
+`currentHref`, placeholder glyph when no icon; see "Current tab" below), the dock tab (first
 `dockToggles` entry, else a "Tools" tab while the right edge has tools), then
 "More" (opens the left drawer) only when nav overflows. `N` defaults to 4 and
 includes the dock tab; `phoneTabBar={{ items: n }}` overrides. Selection is the
@@ -134,6 +134,12 @@ tab bar. Both props are read once at mount (like `config`). Header-end slot
 content (`slots['header.end']`, e.g. a future account avatar) stays in the
 header band on phones. Safe-area padding is `env(safe-area-inset-bottom)` in
 the bar's CSS.
+
+**Current tab (#6636).** `currentPhoneTabIds`: if any entry is flagged
+`current: true`, the flags alone decide; otherwise only the longest matching
+`href` is current and a `current: false` entry never is. In the sections modes
+an entry takes its group's `current` (else `true` when an item of it is); in
+`items` mode the items' own flags count.
 
 Edge config: `viewportDefaults` (applied per class change; such an edge never
 stores its state), `phone: 'drawer' | 'sheet' | 'hidden'` (`sheet` is right

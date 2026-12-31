@@ -24,7 +24,7 @@ import {
   runDockTogglePress,
 } from './dock-toggle.js';
 import {
-  isTabCurrent,
+  currentPhoneTabIds,
   type PhoneTabNavEntry,
   planPhoneTabs,
 } from './phone-tabs.js';
@@ -32,7 +32,7 @@ import {
 interface Props {
   /** Navigation destinations in order (see `phoneTabNavEntries`). */
   entries: PhoneTabNavEntry[];
-  /** Current path, for `aria-current`. */
+  /** Current path, for `aria-current` when no entry is flagged current. */
   currentHref?: string;
   /** Navigation and dock tabs before "More". */
   budget: number;
@@ -72,6 +72,7 @@ const hasDockTab = $derived(
   Boolean(dockToggle) || toolsTab || Boolean(panelTab),
 );
 const plan = $derived(planPhoneTabs(entries, budget, hasDockTab));
+const currentIds = $derived(currentPhoneTabIds(entries, currentHref));
 
 function dockIcon(toggle: DockToggle): string {
   const icon =
@@ -106,7 +107,7 @@ const items = $derived.by(() => {
     label: entry.label,
     href: entry.href,
     iconName: entry.icon ?? SHELL_PLACEHOLDER_ICON,
-    active: isTabCurrent(entry.href, currentHref),
+    active: currentIds.has(entry.id),
   }));
   if (dockToggle) {
     const tool = dockToggle.tool;

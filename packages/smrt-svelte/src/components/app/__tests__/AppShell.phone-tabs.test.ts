@@ -62,6 +62,27 @@ describe('AppShell phone tab bar', () => {
     expect((current[0] as HTMLElement).dataset.item).toBe('/n2');
   });
 
+  it("marks a current group's tab, not the path prefix", async () => {
+    await render({
+      navItems: [{ href: '/app', label: 'Overview' }],
+      navGroups: [
+        {
+          id: 'projects',
+          heading: 'Projects',
+          href: '/app/projects/overview',
+          current: true,
+          items: [],
+        },
+      ],
+      navMode: 'sections',
+      currentHref: '/app/board',
+    });
+    const current = bar()!.querySelectorAll<HTMLElement>(
+      '[aria-current="page"]',
+    );
+    expect([...current].map((el) => el.dataset.item)).toEqual(['projects']);
+  });
+
   it('omits More when navigation fits, and honours { items }', async () => {
     await render({ count: 3 });
     expect(tabs()).toEqual(['/n1', '/n2', '/n3', 'dock:assistant']);
