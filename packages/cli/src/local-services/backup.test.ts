@@ -2524,6 +2524,8 @@ describe('the hosted service', () => {
     // Everybody is in the account, and the last to join can restore.
     const { value } = records.get('acct-a') as { value: string };
     expect(JSON.parse(value).head.devices).toHaveLength(3);
+    // confirmCode starts a backup. Let it finish before requesting a restore.
+    await settled(third.service);
     expect(
       (
         await third.service.prepareRestore(TENANT, {
