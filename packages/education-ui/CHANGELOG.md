@@ -1,5 +1,12 @@
 # @happyvertical/smrt-education-ui
 
+## 0.81.8
+
+### Patch Changes
+
+- @happyvertical/smrt-education@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

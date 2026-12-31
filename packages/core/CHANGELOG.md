@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.81.8
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - keep consumed sibling models and end the same-named parent walk (#6719) (core)
+  - number a work item without blocking writes that refer to its project (#6715) (projects)
+- @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-scanner@0.81.8
+  - @happyvertical/smrt-types@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

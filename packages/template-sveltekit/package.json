@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-template-sveltekit",
-  "version": "0.81.7",
+  "version": "0.81.8",
   "description": "Minimal SvelteKit project template with smrt framework integration",
   "type": "module",
   "main": "index.js",
