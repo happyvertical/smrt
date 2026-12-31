@@ -139,39 +139,6 @@
       "@happyvertical/smrt-app-runtime/windows-storage": [
         "./packages/app-runtime/src/windows-storage.ts"
       ],
-      "@happyvertical/smrt-app-shell": [
-        "./packages/app-shell/src/lib/objects/index.ts"
-      ],
-      "@happyvertical/smrt-app-shell/embed": [
-        "./packages/app-shell/src/lib/server/embed.ts"
-      ],
-      "@happyvertical/smrt-app-shell/engine": [
-        "./packages/app-shell/src/engine/index.ts"
-      ],
-      "@happyvertical/smrt-app-shell/engine/worker": [
-        "./packages/app-shell/src/engine/app-worker.ts"
-      ],
-      "@happyvertical/smrt-app-shell/i18n/catalog": [
-        "./packages/app-shell/src/i18n/catalog.ts"
-      ],
-      "@happyvertical/smrt-app-shell/i18n/catalogs": [
-        "./packages/app-shell/src/i18n/catalogs.ts"
-      ],
-      "@happyvertical/smrt-app-shell/local-help": [
-        "./packages/app-shell/src/lib/server/local-help-provider.ts"
-      ],
-      "@happyvertical/smrt-app-shell/runner": [
-        "./packages/app-shell/src/runner/wire.ts"
-      ],
-      "@happyvertical/smrt-app-shell/shutdown": [
-        "./packages/app-shell/src/lib/server/shutdown.ts"
-      ],
-      "@happyvertical/smrt-app-shell/vault-backup": [
-        "./packages/app-shell/src/lib/server/vault-backup-host.ts"
-      ],
-      "@happyvertical/smrt-app-shell/worker-bundle-recipe": [
-        "./packages/app-shell/src/engine/worker-bundle-recipe.ts"
-      ],
       "@happyvertical/smrt-approvals": [
         "./packages/approvals/src/index.ts"
       ],

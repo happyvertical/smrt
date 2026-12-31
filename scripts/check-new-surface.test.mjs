@@ -989,6 +989,15 @@ test('ADR 0007 rejects product and builder coupling, domain-aware shells and liv
     }
   }));
 
+test('ADR 0007 forbids adding back the retired App Shell package', () =>
+  withRoot(recorded({
+    'packages/app-shell/package.json': JSON.stringify({ name: '@happyvertical/smrt-app-shell' }),
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /app-shell\/package\.json → @happyvertical\/smrt-app-shell/);
+  }));
+
 test('ADR 0007 allows platform primitives, design tools, domain collaboration, tests and documentation', () =>
   withRoot(recorded({
     'packages/smrt-desktop/package.json': JSON.stringify({ name: '@happyvertical/smrt-desktop' }),

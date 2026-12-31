@@ -32,7 +32,6 @@ import {
   marker,
   setMarker,
 } from './restore-test-support.js';
-import { loadTestEngine } from './user-app-test-support.js';
 
 @smrt({ api: { include: ['list', 'create'] }, cli: true })
 class VaultCliNote extends SmrtObject {
@@ -63,7 +62,6 @@ async function appCommand(h: Harness, data: string, argv: string[]) {
       resolveRuntime: async () =>
         resolveApplicationRuntime({ profile: 'local' }) as never,
       snapshotKeys: h.keys,
-      userAppEngine: async () => loadTestEngine(),
       vaultRestore: h.relay.provider('device-laptop'),
     },
   });

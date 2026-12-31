@@ -90,7 +90,7 @@ function forbidden({ owner, shell, platform, starter }, specifier) {
     if (allowed && !allowed.has(owner)) return true;
   }
   if (products.test(specifier) || editor.test(specifier)) return true;
-  if (builder.test(specifier)) return owner !== 'smrt-app-shell';
+  if (builder.test(specifier)) return true;
   if ((starter || platform) && cookbook.test(specifier)) return true;
   return platform && domains.test(specifier);
 }
@@ -123,7 +123,7 @@ function* manifestReferences(dir, pkg, manifests) {
   if (retiring.has(name) || alternativeShell.test(name)) {
     yield 'platform:' + name;
   }
-  if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
+  if (products.test(pkg.name) || editor.test(pkg.name) || builder.test(pkg.name)) yield pkg.name;
   for (const deps of [
     pkg.dependencies,
     pkg.optionalDependencies,

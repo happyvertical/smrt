@@ -58,7 +58,6 @@ import {
 } from './backup.js';
 import {
   type CandidateRules,
-  isCookbookData,
   RestoreRefused,
   readRestoreRequest,
   settlePendingRestore,
@@ -173,7 +172,12 @@ function computer(name: string): BackupPlace {
 /** This app's snapshots are the ones without a cookbook host's table. */
 const rules: CandidateRules = {
   verify: (_candidate, db) => {
-    if (isCookbookData(db)) throw new RestoreRefused('other_kind');
+    const otherKind = db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_smrt_cookbook_host'",
+      )
+      .get();
+    if (otherKind) throw new RestoreRefused('other_kind');
   },
 };
 

@@ -78,27 +78,11 @@ export interface CandidateRules {
    * Throws {@link RestoreRefused} for data this app could not open:
    * `other_kind` for another kind of app, `backup_damaged` for its own data
    * when that is not whole. Asked before anything is replaced. `database` is
-   * the candidate's application database, already found whole.
+   * the candidate's application database, already found whole. The application
+   * verifies any additional databases and their recorded definitions here.
    */
   verify(candidate: string, database: DatabaseSync): void | Promise<void>;
-  /** Passed to `restoreLatest`, which checks the app shell's second database. */
-  userAppEngine?: NonNullable<
-    Parameters<
-      typeof import('../app/index.js').restoreLatest
-    >[0]['userAppEngine']
-  >;
 }
-
-/**
- * Whether an application database was made by a generated cookbook app, which
- * the app shell cannot open. Told by its own table, so a backup needs no mark.
- */
-export const isCookbookData = (database: DatabaseSync): boolean =>
-  database
-    .prepare(
-      "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = '_smrt_cookbook_host'",
-    )
-    .get() !== undefined;
 
 /** Which data the swap put in place, written before the swap is final. */
 interface Installed {
@@ -566,7 +550,6 @@ async function installVault(
     originRetired: false,
     expectHead: source.expectHead,
     acceptUnverifiedHead: source.acceptUnverifiedHead,
-    ...(rules.userAppEngine ? { userAppEngine: rules.userAppEngine } : {}),
   });
 }
 

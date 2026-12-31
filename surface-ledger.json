@@ -97,12 +97,6 @@
   },
   {
     "kind": "package",
-    "name": "@happyvertical/smrt-app-shell",
-    "grandfathered": true,
-    "summary": "[Deployable application/service] SvelteKit adapter-node application host and desktop sidecar running user-defined smrt applications (not a reusable domain library)."
-  },
-  {
-    "kind": "package",
     "name": "@happyvertical/smrt-approvals",
     "grandfathered": true,
     "summary": "Approval decision gate for the smrt framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger."
@@ -145,7 +139,6 @@
       "consumers": [
         "@happyvertical/smrt-projects",
         "@happyvertical/smrt-product-kit",
-        "@happyvertical/smrt-app-shell",
         "@happyvertical/smrter"
       ]
     }
@@ -325,8 +318,13 @@
     "graduation": {
       "frameworkReason": "Controls implement the shared Education activity format while schools and applications choose their own screens.",
       "tier": "T3",
-      "owners": ["@willgriffin", "@happyvertical/maintainers"],
-      "consumers": ["happyvertical/hearthed.org"],
+      "owners": [
+        "@willgriffin",
+        "@happyvertical/maintainers"
+      ],
+      "consumers": [
+        "happyvertical/hearthed.org"
+      ],
       "consumerExemption": "Owner-approved standalone preview in #6654 for the Svelte rendering boundary. The initial consumer is Hearth (#497). Model and service hosts must not load the Svelte compiler or component tree, and the generic UI kernel cannot depend on Education."
     },
     "nearest": [
@@ -537,8 +535,8 @@
         "@happyvertical/maintainers"
       ],
       "consumers": [
-        "@happyvertical/smrt-app-shell",
-        "@happyvertical/smrt-template-sveltekit"
+        "@happyvertical/smrt-product-kit",
+        "@happyvertical/smrt-svelte"
       ]
     }
   },
@@ -644,9 +642,9 @@
         "@happyvertical/maintainers"
       ],
       "consumers": [
-        "@happyvertical/smrt-app-shell",
         "@happyvertical/smrt-svelte"
-      ]
+      ],
+      "consumerExemption": "The product-side support and error-reporting adapters isolate framework integrations from application policy. The Svelte package composes its public message catalogs and applications opt into the server adapters."
     }
   },
   {
@@ -1346,130 +1344,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#.",
-    "grandfathered": true,
-    "summary": "Primary root entry point for smrt-app-shell: A smrt app that builds and runs a person's own smrt app from definitions."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./embed",
-    "issue": 5546,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./start",
-      "@happyvertical/smrt-app-shell#./shutdown"
-    ],
-    "reason": "The shell's request handler without a listener, plus an awaitable drain that never closes a listener or exits, for a host that owns its HTTP listener, signals and exit (readiness 503, drain, then exit). ./start owns the listener and the process exit, and ./shutdown is the engine-free sequence that cannot import the SvelteKit server bundle, so neither could hand an embedder the handler or the bundle's own drain.",
-    "summary": "Subpath ./embed of smrt-app-shell exporting handler, drain, enableDesktopSupportMenu."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./engine",
-    "grandfathered": true,
-    "summary": "Subpath ./engine of smrt-app-shell exporting discardDraftDirectory, checkSyntax, runMethod."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./engine/worker",
-    "grandfathered": true,
-    "summary": "Public engine worker subpath (./engine/worker) of smrt-app-shell."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./i18n/catalog",
-    "issue": 5813,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#.",
-      "@happyvertical/smrt-ui#./i18n/catalog"
-    ],
-    "reason": "@happyvertical/smrt-app-shell's owned English/Spanish interface defaults must be discoverable before components or lazy routes load. Its existing runtime entry cannot supply a pure message-data import boundary, and the shared UI catalog owns ui.* defaults rather than this package's keys (#5813; registration #5876).",
-    "summary": "Internationalization message catalog and locale helpers (./i18n/catalog) for smrt-app-shell."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./i18n/catalogs",
-    "issue": 5813,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#.",
-      "@happyvertical/smrt-ui#./i18n/catalog"
-    ],
-    "reason": "Expose @happyvertical/smrt-app-shell's deterministic required-production catalog closure for explicit host composition, preserving owning package identities and rejecting conflicts. The nearest single-package catalog cannot represent this dependency closure; the runtime root would load application/component code during inventory (#5813; registration #5876).",
-    "summary": "Internationalization message catalog and locale helpers (./i18n/catalogs) for smrt-app-shell."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./local-help",
-    "issue": 6132,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./start",
-      "@happyvertical/smrt-app-shell#./embed",
-      "@happyvertical/smrt-manual#."
-    ],
-    "reason": "Product startup needs a side-effect-free entry to select its on-device Help provider before importing the shell's start or embed entry, which initialize the server on import. The manual package owns navigation and retrieval.",
-    "summary": "Subpath ./local-help of smrt-app-shell exporting installLocalHelpProviders, installLocalHelpProvider, localHelpTarget, localHelpProvider."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./manifest",
-    "grandfathered": true,
-    "summary": "Compiled SMRT object, collection, and recipe manifest for @happyvertical/smrt-app-shell."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./runner",
-    "issue": 5781,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./engine",
-      "@happyvertical/smrt-app-shell#./shutdown"
-    ],
-    "reason": "The method runner's wire format: signing, verification and request bodies, over node:crypto alone. A client or a smoke test of a deployed runner must sign requests without loading the engine, and ./engine would pull the engine in; ./shutdown is the server's process lifecycle.",
-    "summary": "Subpath ./runner of smrt-app-shell exporting RUNNER_PROTOCOL, RUN_PATH, CHECK_PATH, RunnerPath."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./shutdown",
-    "issue": 5494,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#.",
-      "@happyvertical/smrt-app-shell#./engine"
-    ],
-    "reason": "The ordered SIGTERM/SIGINT shutdown (end streams, stop imports, drain open apps, exit) that the published server's ./start installs and a host embedding the build can install itself. The root entry is the shell's browser-safe surface and ./engine is the engine that must not import the shell, so neither can hold server process lifecycle.",
-    "summary": "smrt-app-shell ./shutdown: Graceful shutdown for a process that serves the shell (#5494)."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./start",
-    "issue": 5494,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#.",
-      "@happyvertical/smrt-app-shell#./engine"
-    ],
-    "reason": "Starts the published SvelteKit server build (the packaged build/ directory and the bin) with the graceful shutdown installed. The root entry exports no runnable server and ./engine must not import SvelteKit or the shell, so a package consumer had no way to run the shipped build.",
-    "summary": "Public start subpath (./start) of smrt-app-shell."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./vault-backup",
-    "issue": 6445,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./local-help",
-      "@happyvertical/smrt-app-shell#./embed"
-    ],
-    "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account.",
-    "summary": "Subpath ./vault-backup of smrt-app-shell exporting installVaultBackupHost, VaultAccountRecords, VaultBackupHost, vaultBackupHost."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./worker-bundle-recipe",
-    "issue": 6349,
-    "nearest": [
-      "@happyvertical/smrt-app-shell#./engine",
-      "@happyvertical/smrt-app-shell#./engine/worker"
-    ],
-    "reason": "The esbuild recipe and manifest writer for the split worker bundle, so the package build and a host that bundles the worker from its own locked install tree (the desktop bundler) share one definition. ./engine is the runtime API and must not pull the build-time manifest writer, and ./engine/worker is the compiled worker, not how to bundle it.",
-    "summary": "Subpath ./worker-bundle-recipe of smrt-app-shell exporting WORKER_BUNDLE_EXTERNALS, WORKER_BUNDLE_BANNER, WORKER_BUNDLE_ENTRY, WORKER_BUNDLE_MANIFEST."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-approvals#.",
     "grandfathered": true,
     "summary": "Primary root entry point for smrt-approvals: Approval decision gate for the smrt framework: revision-bound, single-use approvals with quorum, expiry, and an append-only event ledger."
@@ -1864,7 +1738,7 @@
     "name": "@happyvertical/smrt-cli#./local-services",
     "issue": 6445,
     "nearest": [
-      "@happyvertical/smrt-app-shell#./vault-backup",
+      "@happyvertical/smrt-app-runtime#./vault-key-lifecycle",
       "@happyvertical/smrt-cli#./app"
     ],
     "reason": "Backup, restore and phone access of an app on its owner's computer, beside the snapshot code they drive. ./app is the operator's command line with its snapshot format and has no HTTP, owner session or MCP side; the app shell's ./vault-backup only registers a product's vault account.",
@@ -2275,15 +2149,14 @@
   {
     "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./metadata",
-    "summary": "Resolve typed metadata observations and describe scoped searches across existing collection projections.",
+    "summary": "smrt-core ./metadata: Typed, effective-dated metadata observation resolution over authorized slices of existing owner data.",
     "issue": 6690,
     "nearest": [
       "@happyvertical/smrt-core#.",
       "@happyvertical/smrt-core#./app-models",
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package.",
-    "summary": "smrt-core ./metadata: Typed, effective-dated metadata observation resolution over authorized slices of existing owner data."
+    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
   },
   {
     "kind": "entry-point",
@@ -7185,154 +7058,6 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:App",
-    "grandfathered": true,
-    "summary": "App (smrt-app-shell): The shell's one app: a singleton row holding the current definition."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AppApprovedImport",
-    "issue": 6233,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppImport",
-      "@happyvertical/smrt-app-shell:AppDraft",
-      "@happyvertical/smrt-app-shell:AppVersion"
-    ],
-    "reason": "A private receipt of the workbook mapping and exact cards that published. Keeping the receipt separate from AppImport lets workflow progress, recovery and cleanup update staged state independently of the atomic live publication.",
-    "summary": "AppApprovedImport (smrt-app-shell): A desktop publication receipt."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AppDraft",
-    "grandfathered": true,
-    "summary": "AppDraft (smrt-app-shell): One draft of the user app (shell.db): a test copy the owner builds in while the live app keeps serving records."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AppDraftVersion",
-    "grandfathered": true,
-    "summary": "AppDraftVersion (smrt-app-shell): One version of a draft's definition (shell.db), the same shape as AppVersion plus the draft it belongs to."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AppImport",
-    "issue": 5034,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppDraft",
-      "@happyvertical/smrt-education:CourseBundleImport",
-      "@happyvertical/smrt-jobs:SmrtJob"
-    ],
-    "reason": "The shell's record of one workbook import: stored file, owner-facing state, findings, retained plan and the draft it created. The run itself stays in the workflow and job tables; AppDraft holds draft data, not import status, and CourseBundleImport is education-specific.",
-    "summary": "AppImport (smrt-app-shell): Durable ownership and proof for a workbook; bytes live under imports/.xlsx."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AppVersion",
-    "grandfathered": true,
-    "summary": "AppVersion (smrt-app-shell): One version of the user app's definition (shell.db)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:Approval",
-    "grandfathered": true,
-    "summary": "Approval (smrt-app-shell): Compatibility facade for installed Tricia approval storage and generated decide/pending operations."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AssistantMessage",
-    "grandfathered": true,
-    "summary": "AssistantMessage (smrt-app-shell): One message of an assistant thread (shell.db): the owner's text, the model's reply (with the tool calls it asked for) or a tool result."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:AssistantThread",
-    "grandfathered": true,
-    "summary": "AssistantThread (smrt-app-shell): One assistant conversation (shell.db)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:ChangeBatch",
-    "issue": 5203,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppDraft",
-      "@happyvertical/smrt-app-shell:AppImport",
-      "@happyvertical/smrt-jobs:SmrtJob"
-    ],
-    "reason": "The owner's changes waiting (#5178): the ordered structural changes not yet applied to the live app, with the digest, check state, generation counter and the live versions Apply made (what Undo takes back). AppDraft is only the private working copy rebuilt from these cards, and has no owner-facing state, digest or applied-undo record.",
-    "summary": "ChangeBatch (smrt-app-shell): The owner's \"changes waiting\" (#5178): the ordered structural changes the assistant, an import or the API made that are not in the live app yet."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:ChangeCard",
-    "issue": 5203,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppDraftVersion",
-      "@happyvertical/smrt-app-shell:AppImport",
-      "@happyvertical/smrt-jobs:SmrtJob"
-    ],
-    "reason": "One owner-meaningful change in a ChangeBatch: its engine commands, order, source, revision, checks and review questions, soft-removable so it can be put back. AppDraftVersion stores resulting definitions without the commands, so a card cannot be removed from the middle of a chain from it.",
-    "summary": "ChangeCard (smrt-app-shell): One owner-meaningful change in a ChangeBatch: it may hold several engine commands (\"add a Fulfillment field\" is one card)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:CloudWorkbookImport",
-    "issue": 6663,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppImport",
-      "@happyvertical/smrt-app-shell:AppDraft",
-      "@happyvertical/smrt-app-shell:AppApprovedImport"
-    ],
-    "reason": "The tenant and app scoped slot for a hosted workbook rehearsal and its expiring PostgreSQL source. AppImport is a desktop workflow with local files, AppDraft journals the engine copy, and AppApprovedImport holds the desktop mapping after publication.",
-    "summary": "CloudWorkbookImport (smrt-app-shell): Tenant- and app-scoped import slot for hosted workbook rehearsals and expiring PostgreSQL sources."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:GuestModelConfig",
-    "issue": 5197,
-    "nearest": [
-      "@happyvertical/smrt-users:TenantGuestGrant",
-      "@happyvertical/smrt-app-shell:ModelAccessGrant"
-    ],
-    "reason": "Shell-side metadata for per-model public guest access (#5197): the user-app model's creation stamp and owner-selected allowedFields for public submissions. TenantGuestGrant in smrt-users stores only tenantId and permissionSlug (no model creation stamp or field allow-list), and ModelAccessGrant stores one row per staff action without guest submission field lists or guest-grant coupling.",
-    "summary": "GuestModelConfig (smrt-app-shell): Shell-side metadata for per-model public (guest) access (#5197 G2)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:ModelAccessGrant",
-    "issue": 5197,
-    "nearest": [
-      "@happyvertical/smrt-users:ResourceGrant",
-      "@happyvertical/smrt-users:Permission",
-      "@happyvertical/smrt-app-shell:Approval"
-    ],
-    "reason": "The owner's per-model staff access (#5197): one row per model and slug the owner has granted to staff. ResourceGrant and Permission are core users-package grants to a user or role over a resource and cannot express the shell's own per-model slugs read from the app definition; this table is written only by owner-only statics and read to build the staff principal, with no generated surface.",
-    "summary": "ModelAccessGrant (smrt-app-shell): One thing the tenant's staff may do with one model of the user app (#5197): read, create or update, as a group (not per person)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:ReceiveLink",
-    "issue": 5638,
-    "nearest": [
-      "@happyvertical/smrt-app-shell:AppImport",
-      "@happyvertical/smrt-app-shell:Approval"
-    ],
-    "reason": "The tenant's one owner-minted link token for the CLI's receive (#5638): the hash of its secret, scope, expiry and spent time, one row per tenant so a mint revokes the last. Approval records an owner decision on a pending action and is consumed by the shell's own executor, not presented by an outside client as a credential; AppImport tracks a workbook import and has no credential, expiry or single-use state.",
-    "summary": "ReceiveLink (smrt-app-shell): A scoped, single-use link token the verified owner minted so the CLI can hand a desktop app to POST /api/shell/app/receive (#5638)."
-  },
-  {
-    "kind": "model",
-    "name": "@happyvertical/smrt-app-shell:TenantAllowedOrigin",
-    "issue": 5197,
-    "nearest": [
-      "@happyvertical/smrt-users:TenantIntegration",
-      "@happyvertical/smrt-app-shell:ModelAccessGrant",
-      "@happyvertical/smrt-users:Tenant"
-    ],
-    "reason": "Exact allow-listed cross-site origins per tenant for session-less guest record requests (#5197). Tenant and TenantIntegration belong to smrt-users identity/integration configuration rather than shell CORS policy, and ModelAccessGrant is model-scoped and wiped on model lifecycle transitions whereas allowed origins are tenant-scoped across model changes.",
-    "summary": "TenantAllowedOrigin (smrt-app-shell): Exact cross-site origins a tenant owner allows for session-less guest calls on record routes (#5197 G3)."
-  },
-  {
-    "kind": "model",
     "name": "@happyvertical/smrt-approvals:ApprovalEvent",
     "grandfathered": true,
     "summary": "ApprovalEvent (smrt-approvals): One immutable entry in an approval request's history."
@@ -11325,17 +11050,6 @@
     ],
     "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
     "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-app-mcp."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-app-shell#./smrt-knowledge.json",
-    "issue": 6629,
-    "nearest": [
-      "@happyvertical/smrt-core#./smrt-knowledge.json",
-      "@happyvertical/smrt-app-shell#./manifest"
-    ],
-    "reason": "Publish per-package deterministic agent knowledge artifact alongside its SMRT manifest so planning tools and downstream consumers can discover models, recipes, surfaces, and docs without scanning source.",
-    "summary": "Deterministic SMRT domain knowledge JSON artifact for @happyvertical/smrt-app-shell."
   },
   {
     "kind": "entry-point",

@@ -2,8 +2,7 @@
  * Local-to-cloud migration and cloud-to-local downgrade (#4806).
  *
  * Built on a cloud link (`smrt-cloud-link-v1`, `@happyvertical/smrt-app-runtime`)
- * and on the schemaVersion-2/3 logical bundle of `smrt app export` (3 adds the
- * app shell's `userApp` section, carried whole into a per-user plan, #5193):
+ * and on the schemaVersion-2/3 logical bundle of `smrt app export`.
  *
  * - **Per-user target** (an empty cloud database owned by one account): the
  *   checked bundle is imported by the existing `importApplication` contract,
@@ -62,6 +61,7 @@ import type {
   SyncApplyItem,
 } from '@happyvertical/smrt-core';
 import { errorCode } from './errors.js';
+import { LEGACY_BUILDER_MIGRATION_ERROR } from './legacy-builder-data.js';
 import {
   BUNDLE_SCHEMA_VERSIONS,
   canonicalValue,
@@ -373,6 +373,11 @@ function requireBundle(
       'The bundle belongs to a different application than the link.',
     );
   }
+  if (Object.hasOwn(bundle, 'userApp'))
+    throw new CloudMigrationError(
+      'plan_refused',
+      LEGACY_BUILDER_MIGRATION_ERROR,
+    );
   validateImportBundle(
     { tables: bundle.tables },
     new Map(tables.map((table) => [table.name, table])),
@@ -668,7 +673,6 @@ export function planCloudMigration(
     assets: filterAssets(bundle.assets, assetKeysOf(tables)),
     // The app shell's user app travels whole, so a per-user move keeps every
     // record, version and undo point. The shared target cannot take it yet.
-    ...(bundle.userApp ? { userApp: bundle.userApp } : {}),
   };
   return Object.freeze({
     target: shared ? ('shared' as const) : ('per-user' as const),
@@ -765,20 +769,6 @@ export interface SharedCloudTransport {
    * must fail.
    */
   putAsset(asset: CloudAssetUpload): Promise<'stored' | 'exists'>;
-  /**
-   * Hand the bundle's whole `userApp` section to the hosted receiver of the
-   * session's own tenant (#5193). Idempotent: the same section again answers
-   * `already-received`. The answer carries the section digest and whether the
-   * receiver's verification pass (counts and digests of every table and the
-   * version history) agreed. A transport without it cannot carry a user app.
-   */
-  receiveUserApp?(
-    userApp: NonNullable<LogicalExportBundle['userApp']>,
-  ): Promise<{
-    status: 'received' | 'already-received';
-    digest: string;
-    verified: boolean;
-  }>;
 }
 
 function camelField(column: string): string {
@@ -879,8 +869,6 @@ export interface SharedMigrationJournal {
   assetsStored: string[];
   /** SHA-256 of each acknowledged batch, in order. */
   acknowledgedBatches: string[];
-  /** Digest of the user app section the hosted receiver verified (#5193). */
-  userAppReceived?: string;
   status: 'in-progress' | 'applied';
 }
 
@@ -952,13 +940,10 @@ export async function runSharedCloudMigration(
   options: SharedMigrationOptions,
 ): Promise<SharedMigrationResult> {
   const { plan, transport } = options;
-  if (plan.bundle.userApp && !transport.receiveUserApp) {
-    // The hosted receiver (#5193) is what carries run-time tables into the
-    // tenant's own schema; a transport with none cannot, so refuse rather than
-    // drop the user app.
+  if (Object.hasOwn(plan.bundle, 'userApp')) {
     throw new CloudMigrationError(
       'plan_refused',
-      'This application has an app shell user app, which this cloud transport has no receiver for; nothing was sent.',
+      LEGACY_BUILDER_MIGRATION_ERROR,
     );
   }
   const batchSize = options.batchSize ?? DEFAULT_BATCH_SIZE;
@@ -1044,23 +1029,6 @@ export async function runSharedCloudMigration(
     journal.acknowledgedBatches.push(digests[index]);
     writeJsonAtomic(options.journalPath, journal);
   }
-  const userApp = plan.bundle.userApp;
-  if (userApp && journal.userAppReceived !== userApp.digest) {
-    // One receive per tenant, verified on the hosted side; a rerun after a
-    // crash is the same call (the receiver converges, never duplicates).
-    const received = await transport.receiveUserApp?.(userApp);
-    if (
-      !received ||
-      received.digest !== userApp.digest ||
-      received.verified !== true
-    )
-      throw new CloudMigrationError(
-        'verification_failed',
-        'The hosted receiver did not confirm the user app against its digest; nothing was overwritten. Rerun to converge.',
-      );
-    journal.userAppReceived = userApp.digest;
-    writeJsonAtomic(options.journalPath, journal);
-  }
   journal.status = 'applied';
   writeJsonAtomic(options.journalPath, journal);
   return {
@@ -1082,8 +1050,6 @@ export interface CloudMigrationVerification {
   /** Per table, columns whose values differ on the target. */
   changedColumns: Record<string, string[]>;
   assets: { missing: string[]; mismatched: string[] };
-  /** Present when the plan carries a user app: the target's copy has the same digest. */
-  userApp?: { matches: boolean };
 }
 
 /** JSON with object keys sorted, so jsonb key order never reads as a change. */
@@ -1124,8 +1090,13 @@ function comparableValue(
  */
 export function verifyCloudMigration(
   plan: CloudMigrationPlan,
-  target: Pick<LogicalExportBundle, 'tables' | 'assets' | 'userApp'>,
+  target: Pick<LogicalExportBundle, 'tables' | 'assets'>,
 ): CloudMigrationVerification {
+  if (Object.hasOwn(plan.bundle, 'userApp') || Object.hasOwn(target, 'userApp'))
+    throw new CloudMigrationError(
+      'plan_refused',
+      LEGACY_BUILDER_MIGRATION_ERROR,
+    );
   const manifest = new Map(plan.tables.map((table) => [table.name, table]));
   const targetRows = new Map<string, Map<string, PortableRow>>();
   for (const table of target.tables ?? []) {
@@ -1180,14 +1151,10 @@ export function verifyCloudMigration(
       [...columns].sort(),
     ]),
   );
-  const userApp = plan.bundle.userApp
-    ? { matches: target.userApp?.digest === plan.bundle.userApp.digest }
-    : undefined;
   const ok =
     missing.length === 0 &&
     assetsMissing.length === 0 &&
-    assetsMismatched.length === 0 &&
-    (userApp?.matches ?? true);
+    assetsMismatched.length === 0;
   return {
     ok,
     exact: ok && Object.keys(changedColumns).length === 0,
@@ -1195,7 +1162,6 @@ export function verifyCloudMigration(
     missing,
     changedColumns,
     assets: { missing: assetsMissing, mismatched: assetsMismatched },
-    ...(userApp ? { userApp } : {}),
   };
 }
 

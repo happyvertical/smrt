@@ -40,14 +40,6 @@
     "name": "@happyvertical/smrt-app-runtime"
   },
   {
-    "path": "packages/app-shell",
-    "status": "pending",
-    "tier": "T2",
-    "rationale": "Measure all unit, packed, browser and PostgreSQL shards over the shipped server and UI surface.",
-    "issue": 6539,
-    "name": "@happyvertical/smrt-app-shell"
-  },
-  {
     "path": "packages/approvals",
     "tier": "T2",
     "status": "enforced"

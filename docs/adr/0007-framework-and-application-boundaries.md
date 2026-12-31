@@ -149,13 +149,10 @@ semantic ownership and verify behavior. A static check cannot establish either.
 
 Existing departures remain visible until their owners remove them.
 
-- Tricia owns the whole builder currently in `packages/app-shell`, including
-  its worker, versioned definitions, editor and execution of user-defined apps.
-  Tricia may expose its own SDK. Keep the generic primitives in SMRT, including
-  `SmrtObject`, `SmrtCollection`, `ObjectRegistry`, `registerRuntimeModel`,
-  `migrateSmrtSchemas`, recipe declarations and operation interfaces.
-- The CLI and desktop packaging still know about that builder. Their owners
-  must retire the special cases when the product takes over packaging.
+- Tricia owns its builder, including the worker, stored definitions, editor,
+  and execution. The framework retains `SmrtObject`, `SmrtCollection`,
+  `ObjectRegistry`, `registerRuntimeModel`, `migrateSmrtSchemas`, recipe
+  declarations, and operation interfaces.
 - Cookbook apply and the bundled SvelteKit starter generate application
   source. Existing applications can migrate at their own pace using the
   [source migration guide](../../packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source).

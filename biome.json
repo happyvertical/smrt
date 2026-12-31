@@ -338,9 +338,6 @@
     },
     {
       "includes": [
-        "packages/app-shell/src/**/*.ts",
-        "packages/app-shell/src/**/*.tsx",
-        "packages/app-shell/src/**/*.svelte",
         "packages/reports/src/**/*.ts",
         "packages/reports/src/**/*.tsx",
         "packages/reports/src/**/*.svelte"
@@ -357,8 +354,6 @@
       "includes": [
         "packages/app-runtime/src/**/*.ts",
         "packages/app-runtime/src/**/*.tsx",
-        "packages/app-shell/src/**/*.ts",
-        "packages/app-shell/src/**/*.tsx",
         "packages/assets-ergot/src/**/*.ts",
         "packages/assets-ergot/src/**/*.tsx",
         "packages/chat/src/**/*.ts",
@@ -420,8 +415,6 @@
         "packages/app-cli/src/**/*.tsx",
         "packages/app-runtime/src/**/*.ts",
         "packages/app-runtime/src/**/*.tsx",
-        "packages/app-shell/src/**/*.ts",
-        "packages/app-shell/src/**/*.tsx",
         "packages/approvals/src/**/*.ts",
         "packages/approvals/src/**/*.tsx",
         "packages/assets/src/**/*.ts",

@@ -65,6 +65,7 @@ import {
   writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
 import { AppCommandError, errorCode } from './errors.js';
+import { hasLegacyBuilderDatabase } from './legacy-builder-data.js';
 import { type AppContext, preparedStateRoot } from './runtime.js';
 import {
   decryptSnapshot,
@@ -73,12 +74,6 @@ import {
   type SnapshotKeyProvider,
   type SnapshotOpenContext,
 } from './snapshot-framing.js';
-import {
-  hasUserApp,
-  loadUserAppEngine,
-  type UserAppEngine,
-  userAppDirectory,
-} from './user-app-portability.js';
 import {
   isVaultHeadReport,
   openVaultHead,
@@ -236,7 +231,6 @@ export interface RestoreLatestOptions {
   /** Only settle an interrupted swap. */
   recoverOnly?: boolean;
   /** Test seam: replace the loader of the app shell engine. */
-  userAppEngine?: () => Promise<UserAppEngine>;
 }
 
 /** Secret-free outcome. */
@@ -293,42 +287,6 @@ function verifyDatabase(candidate: string): void {
     );
   } finally {
     database?.close();
-  }
-}
-
-/**
- * The app shell's user app database (`user-app/app.db`), when the snapshot
- * carries one: SQLite integrity and a readable, valid recorded definition,
- * checked by the engine (the only code that opens it). Without the engine the
- * restore fails closed rather than install a database nothing has checked.
- */
-export async function verifyUserAppDatabase(
-  candidate: string,
-  load: () => Promise<UserAppEngine>,
-): Promise<void> {
-  if (!hasUserApp(candidate)) return;
-  let inspection: Awaited<ReturnType<UserAppEngine['inspectUserApp']>>;
-  try {
-    inspection = await (await load()).inspectUserApp({
-      dataDir: userAppDirectory(candidate),
-    });
-  } catch {
-    throw new RestoreLatestError(
-      'candidate_invalid',
-      'The snapshot carries an app shell user app that could not be checked.',
-    );
-  }
-  if (!inspection.integrity) {
-    throw new RestoreLatestError(
-      'candidate_invalid',
-      'The snapshot user app database failed its integrity check.',
-    );
-  }
-  if (!inspection.recorded) {
-    throw new RestoreLatestError(
-      'candidate_invalid',
-      'The snapshot user app database has no readable definition.',
-    );
   }
 }
 
@@ -835,15 +793,17 @@ export async function restoreLatest(
       await renewal.check();
       rmSync(download, { force: true });
       verifyDatabase(candidate);
-      await verifyUserAppDatabase(
-        candidate,
-        options.userAppEngine ?? (() => loadUserAppEngine(options.sourceRoot)),
-      );
       verifyInstallation(
         candidate,
         liveRoot,
         options.replaceInstallation === true,
       );
+      if (hasLegacyBuilderDatabase(candidate) && !vault.verifyCandidate) {
+        throw new RestoreLatestError(
+          'candidate_invalid',
+          'This snapshot contains builder data. Restore it through the application that owns it.',
+        );
+      }
       await vault.verifyCandidate?.(candidate);
       await renewal.check();
       await renewal.stop();
@@ -1194,7 +1154,6 @@ export async function runRestoreLatestOperation(
       originRetired: args.includes('--origin-retired'),
       recoverOnly: args.includes('--recover'),
       ...consent,
-      userAppEngine: context.deps.userAppEngine,
     }),
   );
   context.io.stdout(`${JSON.stringify(report, null, 2)}\n`);

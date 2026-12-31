@@ -20,7 +20,6 @@ describe('app starter orientation', () => {
       'packages/core/agents/cookbook.md',
       'packages/smrt-svelte/AGENTS.md',
       'packages/chat/AGENTS.md',
-      'packages/app-shell/AGENTS.md',
       'packages/projects/AGENTS.md',
       'packages/smrt-dev-mcp/AGENTS.md',
     ]) {

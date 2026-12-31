@@ -88,12 +88,11 @@ Not every workspace directory in `packages/*` is a reusable npm domain library.
 `surface-ledger.json`, `.changeset/config.json`, and `scripts/check-standards.mjs`
 classify workspace members into four explicit operational categories (#6632):
 
-- **Reusable npm library & CLI packages (`93` packages in `.changeset/config.json` fixed group alongside `4` deployable hosts/services = `97` publishable workspace packages):**
+- **Reusable npm library & CLI packages (`93` packages in `.changeset/config.json` fixed group alongside `3` deployable hosts/services = `96` publishable workspace packages):**
   Shared L3/L4 framework primitives, domain suites, and platform/provider adapters
   that publish lockstep semver releases to npm.
-- **Deployable applications & services (`4` workspace packages):**
-  `@happyvertical/smrt-app-shell` (SvelteKit adapter-node application host and
-  desktop sidecar), `@happyvertical/smrt-vault-relay` (standalone encrypted backup
+- **Deployable applications & services (`3` workspace packages):**
+  `@happyvertical/smrt-vault-relay` (standalone encrypted backup
   snapshot relay service), `@happyvertical/smrt-playground` (component preview
   application host), and `@happyvertical/smrt-workbench` (package/project developer
   workbench host). These are deployable applications/hosts rather than reusable

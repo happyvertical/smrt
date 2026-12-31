@@ -65,13 +65,11 @@ batch loading, counts, sums and source-row-ordered stored values. Test an adapte
 against `createSqliteReferenceTarget()` from
 `@happyvertical/smrt-spreadsheets/testing`.[^s1][^s2][^s3][^s4]
 
-In app-shell, use the existing owner-only `/import` flow and
-`POST /api/shell/import`. Its `app-shell.import` workflow plans from bounded
-workbook facts and loads through `createEngineImportTarget(draftHost)` from
-`@happyvertical/smrt-app-shell/engine`. Successful proof leaves a draft for the
-existing publish approval. For another host, register a definition with
-`createWorkflowRunJobs()` from `@happyvertical/smrt-workflows` before starting a
-claim-fenced jobs runner; keep large input behind `inputRef` and `readInput`.[^s5][^s6][^s7]
+Register the application’s workflow with `createWorkflowRunJobs()` from
+`@happyvertical/smrt-workflows` before starting a claim-fenced jobs runner.
+Keep large input behind `inputRef` and `readInput`. The application owns draft
+creation and publish approval. The historical builder implementation shows
+one prior adapter for this contract.[^s5][^s6][^s7]
 
 # Why not hand-roll it
 
@@ -86,16 +84,15 @@ proof.[^s1][^s2]
 `ImportTarget` requires all-or-nothing batches and source-row provenance; money
 uses minor units and unsafe integer/money totals remain `bigint`. The SQLite
 reference target gives adapters a reusable contract instead of a second import
-implementation.[^s3][^s4] App-shell records the import-owned draft before loading,
-discards only that draft on repeat or proof failure, and keeps live publication
-behind the existing owner approval. The workflow job bridge retains the run's
+implementation.[^s3][^s4] The historical builder recorded the import-owned draft
+before loading, discarded only that draft on repeat or proof failure, and kept
+live publication behind owner approval. The workflow job bridge retains the run's
 owner, tenant, checkpoint and claim fence across recovery, so retrying a worker
 does not justify loading its half-built tables again.[^s5][^s6][^s7]
 
 # Component pages
 
 - [smrt-spreadsheets](/components/smrt-spreadsheets.md)
-- [smrt-app-shell](/components/smrt-app-shell.md)
 - [smrt-workflows](/components/smrt-workflows.md)
 
 # Detection signals

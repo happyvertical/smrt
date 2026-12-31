@@ -13,7 +13,6 @@
       "@happyvertical/smrt-app-cli",
       "@happyvertical/smrt-app-mcp",
       "@happyvertical/smrt-app-runtime",
-    "@happyvertical/smrt-app-shell",
       "@happyvertical/smrt-approvals",
       "@happyvertical/smrt-attention",
       "@happyvertical/smrt-assets",

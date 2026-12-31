@@ -8,8 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { evaluate, findUses, scanPackages } from './check-runtime-managed-databases.mjs';
 
 const script = fileURLToPath(new URL('./check-runtime-managed-databases.mjs', import.meta.url));
-const ENGINE = 'packages/app-shell/src/engine/app-runtime.ts';
-const ENGINE_POSTGRES = 'packages/app-shell/src/engine/db/postgres.ts';
+const ENGINE = 'packages/example/src/engine.ts';
 const CALL = `import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core';
 declareRuntimeManagedDatabase(db, { owner: 'x', reason: 'y' });
 `;
@@ -35,10 +34,8 @@ declareRuntimeManagedDatabase(db, d);`),
   );
 });
 
-test('the allowed engine call passes; tests and core exports are not flagged', () => {
+test('tests and core exports are not flagged', () => {
   const root = repo({
-    [ENGINE]: CALL,
-    [ENGINE_POSTGRES]: CALL,
     'packages/core/src/migrations/index.ts': 'export { declareRuntimeManagedDatabase } from "./x.js";\n',
     'packages/core/src/migrations/runtime-managed-database.ts':
       'export function declareRuntimeManagedDatabase() {}\n',
@@ -55,7 +52,6 @@ test('the allowed engine call passes; tests and core exports are not flagged', (
 
 test('a new caller fails with file and line, also through an alias', () => {
   const root = repo({
-    [ENGINE]: CALL,
     'packages/p/src/db.ts': CALL,
     'packages/q/src/db.ts':
       "import { declareRuntimeManagedDatabase as skip } from '@happyvertical/smrt-core';\nskip(db, d);\n",

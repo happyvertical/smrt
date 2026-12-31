@@ -442,7 +442,7 @@ hands each operation its own open transaction). The definition carries the rest:
 `create(host, hooks)`. A host reads the name from the manifest, imports the
 module on the server, calls the factory, and invokes operations through the
 surface with its own `permit`. App Shell's engine does this for any package a
-host offers (`packages/app-shell/agents/engine.md`, "Package recipes");
+host offers using the owning application’s explicit configuration;
 `@happyvertical/smrt-inventory` is the first package to declare one.
 
 ## Executable recipe relationships

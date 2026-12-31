@@ -474,7 +474,7 @@ carries that attribute (so a `scope="local"` provider cannot be held by a stale 
 
 **The user-pick signal is `data-palette-picked`** (a boolean attribute) on the themed
 element: `<html>` for a root provider, the wrapper for any provider. A product accent
-stylesheet (app-shell's `packages/app-shell/src/lib/ui/accent.ts`) yields to a user pick
+stylesheet (the `smrt-svelte` product accent helper) yields to a user pick
 by adding `:not([data-palette-picked])` to each selector it emits:
 
 ```css

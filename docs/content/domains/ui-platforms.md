@@ -6,7 +6,7 @@ sidebar_label: Browser, desktop & mobile UI
 
 # Browser, desktop and native mobile UI
 
-> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-app-shell`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-desktop`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`) · **`Internal`** (`smrt-android-host`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-workbench-host`, `smrt-playground-host`)
+> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-desktop`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`) · **`Internal`** (`smrt-android-host`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-workbench-host`, `smrt-playground-host`)
 
 Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive collections, deploy across local/self-hosted/cloud runtime profiles, and package for desktop or native mobile without duplicating contracts.
 
@@ -27,7 +27,6 @@ Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive
 
 - **`@happyvertical/smrt-app-runtime` (`Preview`)**: Validated local, self-hosted, and cloud composition, safe bootstrap, provider diagnostics, and profile-selected workers. Targets SvelteKit 3—see the [SvelteKit 3 migration guide](../sveltekit-3-migration.md).
 - **`@happyvertical/smrt-template-sveltekit` & `@happyvertical/smrt-template-site-static-json` (`Stable`)**: Starter application templates.
-- **`@happyvertical/smrt-app-shell` (`Preview`)**: Self-hosted app builder/runner with versioned schema changes, undo, owner approvals, sandboxed methods, and `ConnectAi`.
 - **Discovery & composition tools (`Preview`)**: `@happyvertical/smrt-planner`, `@happyvertical/smrt-playground`, `@happyvertical/smrt-workbench`, and `@happyvertical/smrt-preferences`.
 - **Product delivery & support kits (`Preview`)**: `@happyvertical/smrt-product-kit` (support proxy & guest session), `@happyvertical/smrt-support-contract` (signed intake wire contract), `@happyvertical/smrt-manual` (help chapters & `createManualSearchTool`), and `@happyvertical/smrt-connection-ticket` (Ed25519 signed pairing tickets).
 
@@ -54,7 +53,6 @@ Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive
 | [`@happyvertical/smrt-template-site-static-json`](../packages/template-site-static-json.md) | `Stable` | Static JSON community-site template |
 | [`@happyvertical/smrt-web`](../packages/smrt-web.md) | `Preview` | Reactive browser collections, offline outbox, live invalidation |
 | [`@happyvertical/smrt-app-runtime`](../packages/app-runtime.md) | `Preview` | Validated local, self-hosted, and cloud runtime composition |
-| [`@happyvertical/smrt-app-shell`](../packages/app-shell.md) | `Preview` | Self-hosted app builder/runner with undo and owner approvals |
 | [`@happyvertical/smrt-planner`](../packages/planner.md) | `Preview` | Recipe picker and cookbook export |
 | [`@happyvertical/smrt-playground`](../packages/smrt-playground.md) | `Preview` | Component and view playground runtime |
 | [`@happyvertical/smrt-workbench`](../packages/smrt-workbench.md) | `Preview` | CWD-scoped dev workbench for docs, APIs, and previews |
