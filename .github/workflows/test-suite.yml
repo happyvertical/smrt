@@ -1135,11 +1135,27 @@ jobs:
           ref: ${{ env.CHECKOUT_REF }}
           fetch-depth: 0
 
+      # Policy validation needs pnpm workspace discovery even on an empty diff.
+      # Only the Vitest measurement needs installed dependencies and built dist.
+      - name: Select non-core coverage work
+        id: scope
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          checked=$(node scripts/check-coverage.mjs --exclude core --list-checked)
+          if [ -n "$checked" ]; then
+            echo "measure=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "measure=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup environment
         uses: ./.github/actions/setup-environment
         with:
           node-version: '26.12.1'
-          install-deps: 'true'
+          install-deps: ${{ steps.scope.outputs.measure }}
+          pnpm-cache: ${{ steps.scope.outputs.measure }}
+          turbo-cache-shim: ${{ steps.scope.outputs.measure == 'true' && 'auto' || 'off' }}
           setup-playwright: 'false'
           registry-url: 'https://npm.pkg.github.com'
           auth-token: ${{ secrets.GITHUB_TOKEN }}
@@ -1167,6 +1183,7 @@ jobs:
       # job runs only after `build` has seeded it, so this is a cache hit rather
       # than a rebuild.
       - name: Build packages
+        if: steps.scope.outputs.measure == 'true'
         run: pnpm run build
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
