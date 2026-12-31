@@ -337,7 +337,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # A real CLI-generated cookbook app must redirect its anonymous /.
+          # The CLI generates a standalone starter with a public home page.
           - app: cookbook
             label: macos
             runner: macos-15
@@ -438,7 +438,7 @@ jobs:
             node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}" | tee "$RUNNER_TEMP/desktop-launch.log"
           fi
           if [ "$APP" = "cookbook" ]; then
-            grep -Fq 'home page: redirects to /setup, which was checked above' "$RUNNER_TEMP/desktop-launch.log"
+            grep -Fxq 'home page: 200, no terminal command' "$RUNNER_TEMP/desktop-launch.log"
           fi
 
       # The smoke above runs the cargo build. This one runs what a user gets:
