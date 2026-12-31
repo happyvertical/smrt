@@ -483,30 +483,31 @@ Keep schema changes and write preconditions on the adapter's live API.
 
 `defineNamedQuery` from core declares `packageName`, `name`, default `select`,
 `allowedSelect`, `requiredSelect`, `batchSize` and `maxBatchSize`. It snapshots
-its definition; `resolve()` reads current `getPackageConfig(packageName)` on
-every call, including runtime changes. Configure an app with:
+its definition. `resolve()` reads current `getPackageConfig(packageName)` on
+every call, including runtime changes. For example, this app extends the
+Education package’s lesson projection.
 
 ```typescript
 packages: {
   education: { queries: { planLessons: {
-    select: { mode: 'extend', fields: ['description'] },
+    select: { mode: 'extend', fields: ['estimatedMinutes'] },
     batchSize: 200,
   } } },
 }
 ```
 
-The owning descriptor must allow each field. `extend` adds fields; `restrict`
-selects a subset of defaults; `replace` selects any allowed subset. Each result
+The owning descriptor must allow each field. `extend` adds fields. `restrict`
+selects a subset of defaults. `replace` selects any allowed subset. Each result
 must retain required fields. Unknown options, fields, malformed selections and
 out-of-range batch sizes throw. No predicates, actor, tenant or scope options
 can come from named-query configuration.
 
 `query.list(collection, { where, orderBy, limit, offset })` executes one plain
 projection page through normal collection policies, defaulting `limit` to the
-resolved batch size and rejecting a greater limit. Zero remains zero; collection
-maximums still apply. Only required columns are statically guaranteed; other
-allowed columns are optional because app overrides may remove them. This is a
-server composition API, not a new public endpoint. Request-facing hosts still
+resolved batch size and rejecting a greater limit. Zero remains zero. Collection
+maximums still apply. Only required columns are statically guaranteed. Other
+allowed columns are optional because app overrides may remove them. This API is for
+server composition. Request-facing hosts still
 validate caller filters and ordering with `assertQueryAccess`.
 
 Services can use `resolve()` directly to bound batches of parent IDs while
