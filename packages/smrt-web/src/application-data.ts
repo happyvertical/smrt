@@ -30,6 +30,8 @@ export interface ApplicationView<P, T> {
   staleTimeMs?: number;
   /** Explicit public hosted snapshot eligibility. The owner must also opt in. */
   offlineMaxAgeMs?: number;
+  /** Validate the stored public projection if the wire parser transforms its input. */
+  parseSnapshot?(input: unknown): T;
   parseParams(input: unknown): P;
   parseResult(input: unknown): T;
   load(

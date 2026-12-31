@@ -11,6 +11,7 @@ const reasons = [
   'invalidate',
   'live',
   'recheck',
+  'unavailable',
 ] as const;
 
 const failures = ['load', 'invalid', 'capacity'] as const;

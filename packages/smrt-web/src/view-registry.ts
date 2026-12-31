@@ -228,6 +228,7 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     policy,
     staleTimeMs,
     offlineMaxAgeMs,
+    parseSnapshot,
     parseParams,
     parseResult,
     load,
@@ -237,6 +238,8 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     typeof parseResult !== 'function' ||
     typeof load !== 'function' ||
     (policy !== 'protected' && policy !== 'public') ||
+    (parseSnapshot !== undefined &&
+      (offlineMaxAgeMs === undefined || typeof parseSnapshot !== 'function')) ||
     (offlineMaxAgeMs !== undefined &&
       (policy !== 'public' ||
         !Number.isSafeInteger(offlineMaxAgeMs) ||
@@ -254,6 +257,7 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     policy,
     staleTimeMs,
     offlineMaxAgeMs,
+    parseSnapshot,
     parseParams,
     parseResult,
     load,
@@ -329,6 +333,7 @@ export function createViewRegistry(
         existing.view.policy !== view.policy ||
         existing.view.staleTimeMs !== view.staleTimeMs ||
         existing.view.offlineMaxAgeMs !== view.offlineMaxAgeMs ||
+        existing.view.parseSnapshot !== view.parseSnapshot ||
         existing.view.parseParams !== view.parseParams ||
         existing.view.parseResult !== view.parseResult ||
         existing.view.load !== view.load ||
@@ -375,11 +380,22 @@ export function createViewRegistry(
     };
   }
 
-  function parse(view: View, value: unknown, revision: unknown) {
+  function parse(
+    view: View,
+    value: unknown,
+    revision: unknown,
+    offline = false,
+  ) {
+    const validate = offline
+      ? (view.parseSnapshot ?? view.parseResult)
+      : view.parseResult;
     const result = json(
-      view.parseResult(json(value, MAX_RESULT).value),
+      validate.call(view, json(value, MAX_RESULT).value),
       MAX_RESULT,
     );
+    // A restored projection must round-trip without applying a wire transform twice.
+    if (offline && JSON.stringify(result.value) !== JSON.stringify(value))
+      invalid();
     const token = revision === undefined ? undefined : text(revision);
     return {
       value: result.value,
@@ -451,7 +467,7 @@ export function createViewRegistry(
         const snapshot = await snapshots.load(entry.key, maxAgeMs);
         if (entry.flight !== flight) return;
         if (!snapshot) invalid();
-        const restored = parse(entry.view, snapshot.value, undefined);
+        const restored = parse(entry.view, snapshot.value, undefined, true);
         if (entry.flight !== flight) return;
         const now = Date.now();
         if (snapshot.savedAt > now || snapshot.expiresAt <= now) invalid();
@@ -540,7 +556,18 @@ export function createViewRegistry(
     });
     const flight = { controller: new AbortController(), promise, settle };
     entry.flight = flight;
-    publish(entry, state('loading'));
+    // A timer rechecks the same active representation. Existing subscribers
+    // may keep it while the service checks access. New subscribers wait for
+    // admission, and a transport gap or explicit invalidation hides all values.
+    if (
+      reason === 'recheck' &&
+      entry.state.status === 'ready' &&
+      entry.retained
+    ) {
+      entry.state = state('loading');
+    } else {
+      publish(entry, state('loading'));
+    }
     old?.settle();
     old?.controller.abort();
     if (entry.flight === flight) void load(entry, flight);
@@ -634,12 +661,15 @@ export function createViewRegistry(
   ): void {
     if (closed) return;
     seeded = false;
-    if (reason !== 'recheck') void snapshots?.clear().catch(() => {});
+    if (reason !== 'recheck' && reason !== 'unavailable')
+      void snapshots?.clear().catch(() => {});
     const affected = dependencies.affected(sources);
     for (const entry of [...entries.values()]) {
       if (!affected.has(entry.view.name)) continue;
-      entry.retained = undefined;
-      entry.source = undefined;
+      if (reason !== 'recheck') {
+        entry.retained = undefined;
+        entry.source = undefined;
+      }
       if (entry.handles.size) void activate(entry, reason);
       else remove(entry);
     }

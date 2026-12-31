@@ -88,7 +88,12 @@ describe('application live invalidation', () => {
     stream.onerror?.(null);
     stream.onopen?.(null);
     stream.send('{}', '10', 'resync');
-    expect(invalidate.mock.calls).toEqual(Array(9).fill([undefined, 'live']));
+    expect(invalidate.mock.calls).toEqual([
+      ...Array(6).fill([undefined, 'live']),
+      [undefined, 'unavailable'],
+      [undefined, 'live'],
+      [undefined, 'live'],
+    ]);
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(
       'private',
     );
@@ -139,7 +144,7 @@ describe('application live invalidation', () => {
     );
     expect(invalidate.mock.calls).toEqual([
       [undefined, 'live'],
-      [undefined, 'live'],
+      [undefined, 'unavailable'],
     ]);
     owner.close();
   });
@@ -212,9 +217,9 @@ describe('application live invalidation', () => {
       );
     await vi.advanceTimersByTimeAsync(4000);
     expect(invalidate.mock.calls).toEqual([
-      [undefined, 'live'],
-      [undefined, 'live'],
-      [undefined, 'live'],
+      [undefined, 'unavailable'],
+      [undefined, 'unavailable'],
+      [undefined, 'unavailable'],
       [['Note'], 'live'],
     ]);
     expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(

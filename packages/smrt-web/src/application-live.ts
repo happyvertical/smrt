@@ -15,7 +15,7 @@ export function createApplicationLive(
   options: ApplicationLiveOptions,
   invalidate: (
     sources: readonly string[] | undefined,
-    reason: 'live' | 'recheck',
+    reason: 'live' | 'recheck' | 'unavailable',
   ) => void,
   onDenied: () => void,
 ): { close(): void } {
@@ -42,6 +42,7 @@ export function createApplicationLive(
   let closed = false;
   const subscriber = createEventSubscriber(options, {
     invalidateAll: () => invalidate(undefined, 'live'),
+    onUnavailable: () => invalidate(undefined, 'unavailable'),
     onDenied() {
       close();
       onDenied();

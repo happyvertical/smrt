@@ -242,6 +242,7 @@ export function createSmrtWebEventSubscriber(
 
 interface ApplicationFeedObserver {
   invalidateAll(): void;
+  onUnavailable(): void;
   onDenied(): void;
 }
 
@@ -500,7 +501,7 @@ export function createEventSubscriber(
         return;
       }
       if (observer && !response.ok) {
-        invalidateAll();
+        fire(observer.onUnavailable);
         return;
       }
       const page = (await response.json()) as ChangesPageLike;
@@ -529,7 +530,7 @@ export function createEventSubscriber(
       // ticking so the next poll self-heals.
       if (closed) return;
       warn('poll failed; will retry on the next interval');
-      if (observer) invalidateAll();
+      if (observer) fire(observer.onUnavailable);
     } finally {
       polling = false;
     }
@@ -575,7 +576,7 @@ export function createEventSubscriber(
         (observer || sseConnection === 'open')
       ) {
         sseConnection = 'dropped';
-        if (observer) invalidateAll();
+        if (observer) fire(observer.onUnavailable);
         if (closed) return;
       }
       // Only a fatal (CLOSED) error means SSE is unavailable for good — fall

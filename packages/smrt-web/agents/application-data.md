@@ -87,7 +87,10 @@ Changes trigger fresh reads. Silent losses, filtered frames and schema swaps
 can escape the feed. The owner rechecks active views every 30 seconds by
 default. Set `recheckMs` between 1000 and 60000. Resync, dropped streams,
 reconnects, incomplete pages and uncertain cursor coverage invalidate all
-views. A poll returning HTTP 401 or 403 revokes the owner. Feed access and
+views. A dropped connection hides views and rechecks access while preserving
+eligible public snapshots. Periodic checks retain the last admitted value for
+current subscribers while the service checks its revision. New subscribers
+wait for admission. A poll returning HTTP 401 or 403 revokes the owner. Feed access and
 live admission remain the responsibility of the host and service. A browser
 timer can pause in the background. Call `resume()` on return or reconnect.
 
@@ -112,6 +115,9 @@ Successful live bodies are validated before storage. The browser stores at
 most 64 entries and 2 MiB per scope in IndexedDB. The namespace includes
 the app, server, tenant, actor, opaque authorization handle and contract.
 The view name, version and canonical parameters distinguish entries.
+If `parseResult` transforms the wire response, supply `parseSnapshot` to
+validate the stored projection. The validated projection must round-trip
+unchanged. Raw response fields removed by the parser stay out of storage.
 
 Return `{ kind: 'offline' }` only when the host has identified offline
 operation. The owner validates the saved result again and publishes

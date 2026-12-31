@@ -348,6 +348,104 @@ it('hides all active values before aborting and reauthorizes after suspend', asy
   expect(other.state.value).toBe('actoraway');
 });
 
+it('checks the current revision in the background without admitting new subscribers early', async () => {
+  vi.useFakeTimers();
+  const data = createApplicationData(scope, {
+    live: {
+      eventsUrl: '/events',
+      changesUrl: '/changes',
+      tables: {},
+      eventSourceFactory: () => null,
+      recheckMs: 1000,
+    },
+  });
+  onTestFinished(() => data.dispose());
+  const view = summary();
+  view.load.mockResolvedValueOnce({
+    kind: 'data',
+    value: 'first',
+    revision: 'v1',
+  });
+  const handle = data.open(view, 'home');
+  await Promise.resolve();
+  const pending =
+    Promise.withResolvers<Awaited<ReturnType<typeof view.load>>>();
+  view.load.mockReturnValueOnce(pending.promise);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(handle.state.value).toBe('first');
+  expect(view.load.mock.calls[1][1].revision).toBe('v1');
+  const entrant = data.open(view, 'home');
+  expect(entrant.state.value).toBeUndefined();
+  expect(view.load).toHaveBeenCalledTimes(2);
+  pending.resolve({ kind: 'unchanged', revision: 'v1' });
+  await pending.promise;
+  expect(entrant.state.value).toBe('first');
+  expect(data.diagnostics().views[0]).toMatchObject({
+    reason: 'recheck',
+    source: 'unchanged',
+  });
+  view.load.mockRejectedValueOnce(new Error('transport failed'));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(handle.state.value).toBeUndefined();
+  expect(entrant.state.value).toBeUndefined();
+});
+
+it('keeps a validated public projection through a dropped feed and rechecks it on reconnect', async () => {
+  const hosted = { ...scope, learner: undefined, app: 'offline-live' };
+  const stream: SmrtWebEventSource = {
+    readyState: 1,
+    onmessage: null,
+    onopen: null,
+    onerror: null,
+    addEventListener: vi.fn(),
+    close: vi.fn(),
+  };
+  const data = createApplicationData(hosted, {
+    live: {
+      eventsUrl: '/events',
+      changesUrl: '/changes',
+      tables: { orders: ['orders'] },
+      eventSourceFactory: () => stream,
+    },
+    offline: true,
+  });
+  onTestFinished(() => data.dispose());
+  const original = summary();
+  const view = {
+    ...original,
+    policy: 'public' as const,
+    offlineMaxAgeMs: 60_000,
+    parseResult(value: unknown) {
+      return original.parseResult((value as { title: string }).title);
+    },
+    parseSnapshot: original.parseResult,
+  };
+  stream.onopen?.(null);
+  view.load.mockResolvedValueOnce({
+    kind: 'data',
+    value: { title: 'catalog', extra: 'unpublished' },
+  });
+  const handle = data.open(view, 'abc');
+  await Promise.resolve();
+  expect(handle.state.value).toBe('catalog');
+  view.load.mockResolvedValueOnce({ kind: 'offline' });
+  stream.onerror?.(null);
+  expect(handle.state.value).toBeUndefined();
+  await vi.waitFor(() => expect(handle.state.offline).toBeDefined());
+  expect(handle.state.value).toBe('catalog');
+  expect(data.diagnostics().views[0]).toMatchObject({
+    source: 'offline',
+    reason: 'unavailable',
+  });
+  view.load.mockResolvedValueOnce({
+    kind: 'data',
+    value: { title: 'updated' },
+  });
+  stream.onopen?.(null);
+  await vi.waitFor(() => expect(handle.state.value).toBe('updated'));
+  expect(handle.state.offline).toBeUndefined();
+});
+
 it('registers a read-only tool against the actual owner, then revokes it on denial', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const data = owner();
