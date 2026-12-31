@@ -144,18 +144,23 @@ const starters = $derived(
   (data?.templates ?? []).filter(({ recipes }) => recipes?.length),
 );
 
-function chooseStarter(id: string) {
+async function chooseStarter(id: string) {
   error = '';
   needAi = false;
   startView = 'template';
   templateSelected = id;
+  // The option that had focus is gone: move it to the step's heading.
+  await tick();
+  heading?.focus();
 }
 
 // Choosing a way to start. Importing and starting blank use the assistant,
 // so with none connected say so, with a way back to step 2, instead of
 // failing quietly. A template is ready-made: it needs no assistant.
-function choose(view: 'import' | 'template' | 'blank') {
+async function choose(view: 'import' | 'template' | 'blank') {
   error = '';
+  // Not known yet is not "none connected": wait for the answer first.
+  if (view !== 'template' && aiConnected === null) await refreshAi();
   if (view !== 'template' && aiConnected !== true) {
     needAi = true;
     return;
@@ -192,6 +197,7 @@ async function applyTemplate(id: string, publishedAttempt?: string) {
       ));
     appliedTemplate = { id, attempt };
     await completeTemplate(attempt);
+    if (aiConnected === null) await refreshAi();
     await invalidateAll();
     await goto('/');
     // With no AI connected there is no assistant to open: the app opens on
@@ -493,8 +499,9 @@ async function skip() {
     {:else if step === 3}
       {#if startView !== 'options'}
         <button type="button" class="smrt-app-shell__btn smrt-app-shell-welcome__back" onclick={backToStart} disabled={busy || !!workbookStart}><span aria-hidden="true" class="smrt-app-shell-welcome__arrow">←</span> {shellT(ShellM["app_shell.page.back"])}</button>
-      {:else if aiConnected === false}
-        <!-- Reached without an AI: the way out to an empty app is here. -->
+      {:else if aiConnected === false && !publishedTemplateAttempt}
+        <!-- Reached without an AI: the way out to an empty app is here. A
+             template that is already live is finished, not skipped. -->
         <button type="button" class="smrt-app-shell__btn" onclick={skip} disabled={busy}>{shellT(ShellM["app_shell.page.skip_for_now"])}</button>
       {/if}
     {:else if aiConnected === true}

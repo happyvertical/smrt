@@ -886,15 +886,17 @@ describe.each([
       assistantPreferences.assistantSettings().write({ engine: undefined }),
     );
     const unconfigured = mountOnboardingRoutes({ config: { env: {} } });
-    const picked = await select('contacts');
-    expect(picked.status, await picked.clone().text()).toBe(200);
-    expect((await state()).count).toBe(1);
+    // Asked while nothing waits, so the refusal can only be the AI's.
     const blank = await unconfigured.complete(
       request(shell.owner, 'POST', '/api/shell/onboarding/complete', {
         start: 'blank',
       }),
     );
     expect(blank.status).toBe(409);
+    expect((await blank.json()).error).toMatch(/Connect your AI first/);
+    const picked = await select('contacts');
+    expect(picked.status, await picked.clone().text()).toBe(200);
+    expect((await state()).count).toBe(1);
   });
 });
 
