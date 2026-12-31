@@ -23,6 +23,11 @@ export {
   type ShellActivityInput,
 } from './activity-feed.svelte.js';
 export {
+  provideApplicationData,
+  useApplicationData,
+  useApplicationView,
+} from './application-data.svelte.js';
+export {
   type UseLinkSurfaceOptions,
   useLinkSurface,
 } from './link-surface.svelte.js';
