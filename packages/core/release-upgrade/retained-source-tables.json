@@ -29,5 +29,54 @@
       }
     ],
     "reason": "The work item and pull request comment backfill uses this operator-only archive. Preserve source rows and their legacy issue links."
+  },
+  {
+    "table": "apps",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:App"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original apps data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "app_versions",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:AppVersion"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original app_versions data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "app_drafts",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:AppDraft"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original app_drafts data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "app_draft_versions",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:AppDraftVersion"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original app_draft_versions data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "approvals",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:Approval"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original approvals data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "assistant_threads",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:AssistantThread"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original assistant_threads data and schema for application-owned migration or rollback after App Shell removal (#6728)."
+  },
+  {
+    "table": "assistant_messages",
+    "packageName": "@happyvertical/smrt-app-shell",
+    "publishedOwners": ["@happyvertical/smrt-app-shell:AssistantMessage"],
+    "removedPackage": true,
+    "reason": "Preserve the operator’s original assistant_messages data and schema for application-owned migration or rollback after App Shell removal (#6728)."
   }
 ]

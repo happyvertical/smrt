@@ -140,7 +140,7 @@ export function tokenFromSetupLocation(location) {
 }
 
 /**
- * Whether a signed-out `/` answered the one redirect a cookbook-template app
+ * Whether a signed-out `/` answered the one redirect an application
  * gives before an owner exists: a same-origin redirect to exactly `/setup`
  * (smrt#5764). Anything else, including an absolute URL, another path, or a
  * `/setup?token=` Location (which would leak the one-time token to a visitor
@@ -856,7 +856,7 @@ async function main() {
       assertDesktopPage(setup.body, { setup: true });
       console.log('setup page: 200, no owner form and no terminal command');
 
-      // A cookbook-template app sends a signed-out `/` to `/setup`, which was
+      // An app may send a signed-out `/` to `/setup`, which was
       // just checked above; an app that answers 200 must pass the same page
       // check. Either way nothing may show a terminal command (smrt#5764).
       const home = await get(origin, '/');

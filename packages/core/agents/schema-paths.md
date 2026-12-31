@@ -2586,8 +2586,7 @@ new code cannot insert. Ship a needed data step with the schema change. A field 
 `table`, `column`, `since` and a non-empty `reason`. Review that reason as a data
 decision. Entries that match no leftover in either rehearsal fail as stale.
 
-A table a package declares retired (see "Retiring a table (#5005)") is the one
-way a model table leaves a release. For each rehearsed snapshot that holds it,
+A retirement (see "Retiring a table (#5005)") explicitly drops a model table. For each rehearsed snapshot that holds it,
 the gate seeds the table like any model table, migrates, and asserts the table
 is gone and the schema converges. It also fails a declaration whose table is in
 no supported snapshot (stale), whose `lastOwner` did not declare it in a
@@ -2596,6 +2595,14 @@ supported release (`owners/<release>.json`, written by
 manifests, pruned with its snapshot), or whose `lastOwner` is not in the
 declaring package. A table the code simply stopped declaring, with no
 declaration, still fails as an old column that holds data.
+
+An archive stays in the database. The rehearsal checks each declaration in
+[`retained-source-tables.json`](../release-upgrade/README.md) against the
+published owners, original schema and complete seeded rows. An active package
+must name the current models that receive its backfill. Use
+`removedPackage: true` only when the package and its former owners have left
+the workspace and the operator retains the data for application migration or
+rollback. Neither declaration creates a table on fresh installs.
 
 Migrate refuses a database whose last migrate record is older than the floor.
 It names the supported release and the first upgrade to run.

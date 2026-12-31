@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-android",
-  "version": "0.81.7",
+  "version": "0.81.8",
   "description": "Packages one smrt application as a standalone Android test app with a local Node server and native device capabilities",
   "author": "HappyVertical",
   "license": "MIT",
