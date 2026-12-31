@@ -80,6 +80,7 @@ import PhoneTabBar from './PhoneTabBar.svelte';
 import {
   type PhoneTabBarOptions,
   phoneTabNavEntries,
+  planPhoneTabs,
   resolvePhoneTabBar,
 } from './phone-tabs.js';
 import RuntimeDiagnosticsWebMcp from './RuntimeDiagnosticsWebMcp.svelte';
@@ -368,6 +369,15 @@ interface Props {
    */
   phoneTabBar?: boolean | PhoneTabBarOptions;
   /**
+   * Phone context bar over the top of the main region; see `AdminShell`
+   * `phoneTopBar` (`PhoneTopBar` with `phoneTopBarFor` fits it). It replaces
+   * the default "Menu" strip, also while the header is shown, so without a
+   * "More" tab it must offer its own way to the navigation. With
+   * `header={false}` and a "More" tab the default strip is left out, and this
+   * is how an app fills it.
+   */
+  phoneTopBar?: Snippet<[{ hidden: boolean }]>;
+  /**
    * How the right edge (dock tools) presents on phones: `'sheet'` rises from
    * the bottom above the tab bar (grabber, swipe down or Escape to close),
    * `'drawer'` slides in from the side. Default `'sheet'` when `phoneTabBar`
@@ -447,6 +457,7 @@ let {
   hotkeys,
   phoneTabBar = false,
   phoneDock,
+  phoneTopBar,
   chrome = true,
   children,
 }: Props = $props();
@@ -664,6 +675,18 @@ const tabBarOn = $derived(
       Boolean(panel && panelToggle)),
 );
 const tabDockToggle = $derived(tabBarOn ? dockToggles[0] : undefined);
+// Without a dock toggle, a "Tools" tab opens the right edge while it has tools.
+const tabToolsTab = $derived(
+  !tabDockToggle && shell.isEdgeShown('right') && shell.focusTools.length > 0,
+);
+// Decided here once: the bar draws it, and its "More" replaces the top strip.
+const tabPlan = $derived(
+  planPhoneTabs(
+    tabEntries,
+    tabBarBudget,
+    Boolean(tabDockToggle) || tabToolsTab || Boolean(panel && panelToggle),
+  ),
+);
 
 const slotIds = $derived(resolveShellPlacements(entries, effectiveLayout));
 const entriesFor = (name: ShellSlot): PlacedEntry[] => {
@@ -1296,7 +1319,8 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
   <PhoneTabBar
     entries={tabEntries}
     {currentHref}
-    budget={tabBarBudget}
+    plan={tabPlan}
+    toolsTab={tabToolsTab}
     dockToggle={tabDockToggle}
     panelTab={panel && panelToggle ? { label: panelToggle.label, icon: panelToggle.icon ?? 'chat', open: panelOpenNow, toggle: togglePanel } : undefined}
     {iconComponent}
@@ -1338,6 +1362,8 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
       brandInSlot
       phoneDockOpener={dockToggles.length === 0 && !tabBarOn}
       phoneBottomBar={tabBarOn ? phoneTabs : undefined}
+      phoneMenuOpener={!(tabBarOn && tabPlan.more)}
+      {phoneTopBar}
       tenantRailFooter={accountInRail || railEntries.length > 0 ? railAccount : undefined}
       tenantUtilities={colorSchemeInSidebar ? colorSchemeItem : undefined}
       bind:rootElement={shellRoot}

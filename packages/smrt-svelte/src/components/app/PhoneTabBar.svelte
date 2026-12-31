@@ -26,7 +26,7 @@ import {
 import {
   currentPhoneTabIds,
   type PhoneTabNavEntry,
-  planPhoneTabs,
+  type PhoneTabPlan,
 } from './phone-tabs.js';
 
 interface Props {
@@ -34,9 +34,11 @@ interface Props {
   entries: PhoneTabNavEntry[];
   /** Current path, for `aria-current` when no entry is flagged current. */
   currentHref?: string;
-  /** Navigation and dock tabs before "More". */
-  budget: number;
-  /** The dock toggle that gets a tab; without one a "Tools" tab opens the right edge when it has tools. */
+  /** The tabs to show and whether "More" follows (see `planPhoneTabs`). */
+  plan: PhoneTabPlan;
+  /** Show the "Tools" tab that opens the right edge. */
+  toolsTab: boolean;
+  /** The dock toggle that gets a tab. */
   dockToggle?: DockToggle;
   /**
    * A tab for the docked panel (`AppShell` `panel` + `panelToggle`): pressed
@@ -55,7 +57,8 @@ interface Props {
 let {
   entries,
   currentHref = '',
-  budget,
+  plan,
+  toolsTab,
   dockToggle,
   panelTab,
   iconComponent,
@@ -65,13 +68,6 @@ const { t } = useI18n();
 const shell = useAdminShell();
 const dock = useShellDock();
 
-const toolsTab = $derived(
-  !dockToggle && shell.isEdgeShown('right') && shell.focusTools.length > 0,
-);
-const hasDockTab = $derived(
-  Boolean(dockToggle) || toolsTab || Boolean(panelTab),
-);
-const plan = $derived(planPhoneTabs(entries, budget, hasDockTab));
 const currentIds = $derived(currentPhoneTabIds(entries, currentHref));
 
 function dockIcon(toggle: DockToggle): string {

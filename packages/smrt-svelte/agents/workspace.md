@@ -135,6 +135,14 @@ content (`slots['header.end']`, e.g. a future account avatar) stays in the
 header band on phones. Safe-area padding is `env(safe-area-inset-bottom)` in
 the bar's CSS.
 
+**Phone top strip (#6635).** The default strip holds only the "Menu" and
+"Tools" openers. While the bar has a "More" tab (and no header band is
+rendered), `AppShell` sets `AdminShell` `phoneMenuOpener={false}`, so the strip
+is not rendered; it returns while a form's action bar replaces the tabs.
+Account, search and slot content are unaffected: without a header they sit in
+the drawer that "More" opens. `AppShell phoneTopBar` passes through to
+`AdminShell` to fill the strip.
+
 **Current tab (#6636).** `currentPhoneTabIds`: if any entry is flagged
 `current: true`, the flags alone decide; otherwise only the longest matching
 `href` is current and a `current: false` entry never is. In the sections modes

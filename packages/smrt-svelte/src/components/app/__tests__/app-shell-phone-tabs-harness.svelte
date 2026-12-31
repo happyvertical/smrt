@@ -19,6 +19,11 @@ let {
   navItems,
   navGroups,
   navMode,
+  header,
+  phoneTopBar = false,
+  formBar = false,
+  slotText,
+  user,
 }: {
   count?: number;
   toggles?: DockToggle[];
@@ -30,6 +35,11 @@ let {
   navItems?: ShellNavItem[];
   navGroups?: ShellNavGroup[];
   navMode?: 'items' | 'sections' | 'sections-with-items';
+  header?: boolean;
+  phoneTopBar?: boolean;
+  formBar?: boolean;
+  slotText?: string;
+  user?: { id: string; name: string; email: string };
 } = $props();
 
 const nav: ShellNavItem[] = $derived(
@@ -42,13 +52,17 @@ const nav: ShellNavItem[] = $derived(
 );
 </script>
 
-<AppShell {nav} {navGroups} {navMode} {currentHref} dockToggles={toggles} {phoneTabBar} {phoneDock} {config}>
+<AppShell {nav} {navGroups} {navMode} {currentHref} dockToggles={toggles} {phoneTabBar} {phoneDock} {config} {header} {user} phoneTopBar={phoneTopBar ? topBar : undefined} slots={slotText ? { 'header.end': slotContent } : undefined}>
   {#snippet dock()}
     {#if withTool}
       <ShellDockTool id="assistant" label="Assistant" render={body} />
     {/if}
   {/snippet}
   <p>Main</p>
+  {#if formBar}<div data-form-action-bar><button type="button">Save</button></div>{/if}
 </AppShell>
+
+{#snippet topBar()}<a href="/search">Search</a>{/snippet}
+{#snippet slotContent()}<span data-testid="slot-content">{slotText}</span>{/snippet}
 
 {#snippet body()}<input aria-label="Ask" />{/snippet}
