@@ -2003,4 +2003,60 @@ export const M = defineMessages({
   'app_shell.actions.currency': 'Currency',
   'app_shell.actions.date': 'Date',
   'app_shell.actions.request': 'Request',
+  'app_shell.menu.documents': 'Documents',
+  'app_shell.documents.title': 'Documents',
+  'app_shell.documents.intro':
+    'Add a PDF and read what is in it. Each document waits here until you close it.',
+  'app_shell.documents.privacy':
+    'The file stays on this computer. An AI reads its text only when you allow it on the document’s page.',
+  'app_shell.documents.not_shared':
+    'No AI can read this document. If you allow it, its text is sent to the AI you use when it answers you. That AI may be online.',
+  'app_shell.documents.shared':
+    'Your AI can read this document. Its text is sent to the AI you use when it answers you. That AI may be online.',
+  'app_shell.documents.share': 'Let AI read it',
+  'app_shell.documents.stop_sharing': 'Stop AI reading it',
+  'app_shell.documents.share_failed': 'That choice was not saved. Try again.',
+  'app_shell.documents.limits':
+    'PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.',
+  'app_shell.documents.refuse_too_large': 'That file is larger than {size} MB.',
+  'app_shell.documents.refuse_unsupported': 'Choose a PDF file.',
+  'app_shell.documents.refuse_invalid': 'Choose one PDF file.',
+  'app_shell.documents.processing': 'Reading the text on this computer…',
+  'app_shell.documents.reason_no_text':
+    'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+  'app_shell.documents.reason_cut_short':
+    'This document is very long, so part of it was not read. Split it into smaller files to add the rest.',
+  'app_shell.documents.reason_some_pages':
+    'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+  'app_shell.documents.reason_failed':
+    'Needs attention: this document could not be read.',
+  'app_shell.documents.back': 'All documents',
+  'app_shell.documents.document': 'Document',
+  'app_shell.documents.pick_help': 'Choose a PDF file from this computer.',
+  'app_shell.documents.add': 'Add document',
+  'app_shell.documents.drop_help': 'Or drop it here.',
+  'app_shell.documents.adding': 'Adding your document…',
+  'app_shell.documents.add_failed':
+    'Your document may not have been added. Check the list below, then try again.',
+  'app_shell.documents.search': 'Search by file name',
+  'app_shell.documents.search_none': 'No document has “{query}” in its name.',
+  'app_shell.documents.search_partial':
+    'Only the documents shown so far are searched. Show more to search older ones.',
+  'app_shell.documents.list': 'Your documents',
+  'app_shell.documents.loading': 'Loading your documents…',
+  'app_shell.documents.load_failed': 'Your documents could not be loaded.',
+  'app_shell.documents.retry': 'Try again',
+  'app_shell.documents.empty': 'No documents yet',
+  'app_shell.documents.empty_help':
+    'Add a PDF, such as a bill or a letter, and its text appears here.',
+  'app_shell.documents.more': 'Show more',
+  'app_shell.documents.open': 'Open',
+  'app_shell.documents.unnamed': 'Document {id}',
+  'app_shell.documents.state_unresolved': 'Ready to read',
+  'app_shell.documents.state_failed': 'Needs attention',
+  'app_shell.documents.state_closed': 'Closed',
+  'app_shell.documents.close': 'Close this document',
+  'app_shell.documents.close_note': 'Note (optional)',
+  'app_shell.documents.original': 'Your file',
+  'app_shell.documents.text': 'Text in this document',
 });

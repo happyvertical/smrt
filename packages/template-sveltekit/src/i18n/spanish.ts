@@ -245,6 +245,8 @@ export const spanishMessages = {
     'La IA en línea puede leer este documento. Su texto se envía a esa IA cuando te responde.',
   'cookbook.intake.share': 'Permitir que la IA en línea lo lea',
   'cookbook.intake.stop_sharing': 'No permitir que la IA en línea lo lea',
+  'cookbook.intake.share_failed':
+    'No se guardó esa elección. Inténtalo de nuevo.',
   'cookbook.intake.limits':
     'Solo archivos PDF, de hasta {size} MB. Las páginas escaneadas se leen en los Mac con chip de Apple y macOS 13 o posterior.',
   'cookbook.intake.refuse_too_large': 'Ese archivo pesa más de {size} MB.',

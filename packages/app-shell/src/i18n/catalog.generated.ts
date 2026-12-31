@@ -2028,6 +2028,232 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Draft purchase order',
     },
     {
+      key: 'app_shell.documents.add',
+      locale: 'en',
+      template: 'Add document',
+    },
+    {
+      key: 'app_shell.documents.add_failed',
+      locale: 'en',
+      template:
+        'Your document may not have been added. Check the list below, then try again.',
+    },
+    {
+      key: 'app_shell.documents.adding',
+      locale: 'en',
+      template: 'Adding your document…',
+    },
+    {
+      key: 'app_shell.documents.back',
+      locale: 'en',
+      template: 'All documents',
+    },
+    {
+      key: 'app_shell.documents.close',
+      locale: 'en',
+      template: 'Close this document',
+    },
+    {
+      key: 'app_shell.documents.close_note',
+      locale: 'en',
+      template: 'Note (optional)',
+    },
+    {
+      key: 'app_shell.documents.document',
+      locale: 'en',
+      template: 'Document',
+    },
+    {
+      key: 'app_shell.documents.drop_help',
+      locale: 'en',
+      template: 'Or drop it here.',
+    },
+    {
+      key: 'app_shell.documents.empty',
+      locale: 'en',
+      template: 'No documents yet',
+    },
+    {
+      key: 'app_shell.documents.empty_help',
+      locale: 'en',
+      template:
+        'Add a PDF, such as a bill or a letter, and its text appears here.',
+    },
+    {
+      key: 'app_shell.documents.intro',
+      locale: 'en',
+      template:
+        'Add a PDF and read what is in it. Each document waits here until you close it.',
+    },
+    {
+      key: 'app_shell.documents.limits',
+      locale: 'en',
+      template:
+        'PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'app_shell.documents.list',
+      locale: 'en',
+      template: 'Your documents',
+    },
+    {
+      key: 'app_shell.documents.load_failed',
+      locale: 'en',
+      template: 'Your documents could not be loaded.',
+    },
+    {
+      key: 'app_shell.documents.loading',
+      locale: 'en',
+      template: 'Loading your documents…',
+    },
+    {
+      key: 'app_shell.documents.more',
+      locale: 'en',
+      template: 'Show more',
+    },
+    {
+      key: 'app_shell.documents.not_shared',
+      locale: 'en',
+      template:
+        'No AI can read this document. If you allow it, its text is sent to the AI you use when it answers you. That AI may be online.',
+    },
+    {
+      key: 'app_shell.documents.open',
+      locale: 'en',
+      template: 'Open',
+    },
+    {
+      key: 'app_shell.documents.original',
+      locale: 'en',
+      template: 'Your file',
+    },
+    {
+      key: 'app_shell.documents.pick_help',
+      locale: 'en',
+      template: 'Choose a PDF file from this computer.',
+    },
+    {
+      key: 'app_shell.documents.privacy',
+      locale: 'en',
+      template:
+        'The file stays on this computer. An AI reads its text only when you allow it on the document’s page.',
+    },
+    {
+      key: 'app_shell.documents.processing',
+      locale: 'en',
+      template: 'Reading the text on this computer…',
+    },
+    {
+      key: 'app_shell.documents.reason_cut_short',
+      locale: 'en',
+      template:
+        'This document is very long, so part of it was not read. Split it into smaller files to add the rest.',
+    },
+    {
+      key: 'app_shell.documents.reason_failed',
+      locale: 'en',
+      template: 'Needs attention: this document could not be read.',
+    },
+    {
+      key: 'app_shell.documents.reason_no_text',
+      locale: 'en',
+      template:
+        'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'app_shell.documents.reason_some_pages',
+      locale: 'en',
+      template:
+        'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'app_shell.documents.refuse_invalid',
+      locale: 'en',
+      template: 'Choose one PDF file.',
+    },
+    {
+      key: 'app_shell.documents.refuse_too_large',
+      locale: 'en',
+      template: 'That file is larger than {size} MB.',
+    },
+    {
+      key: 'app_shell.documents.refuse_unsupported',
+      locale: 'en',
+      template: 'Choose a PDF file.',
+    },
+    {
+      key: 'app_shell.documents.retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'app_shell.documents.search',
+      locale: 'en',
+      template: 'Search by file name',
+    },
+    {
+      key: 'app_shell.documents.search_none',
+      locale: 'en',
+      template: 'No document has “{query}” in its name.',
+    },
+    {
+      key: 'app_shell.documents.search_partial',
+      locale: 'en',
+      template:
+        'Only the documents shown so far are searched. Show more to search older ones.',
+    },
+    {
+      key: 'app_shell.documents.share',
+      locale: 'en',
+      template: 'Let AI read it',
+    },
+    {
+      key: 'app_shell.documents.share_failed',
+      locale: 'en',
+      template: 'That choice was not saved. Try again.',
+    },
+    {
+      key: 'app_shell.documents.shared',
+      locale: 'en',
+      template:
+        'Your AI can read this document. Its text is sent to the AI you use when it answers you. That AI may be online.',
+    },
+    {
+      key: 'app_shell.documents.state_closed',
+      locale: 'en',
+      template: 'Closed',
+    },
+    {
+      key: 'app_shell.documents.state_failed',
+      locale: 'en',
+      template: 'Needs attention',
+    },
+    {
+      key: 'app_shell.documents.state_unresolved',
+      locale: 'en',
+      template: 'Ready to read',
+    },
+    {
+      key: 'app_shell.documents.stop_sharing',
+      locale: 'en',
+      template: 'Stop AI reading it',
+    },
+    {
+      key: 'app_shell.documents.text',
+      locale: 'en',
+      template: 'Text in this document',
+    },
+    {
+      key: 'app_shell.documents.title',
+      locale: 'en',
+      template: 'Documents',
+    },
+    {
+      key: 'app_shell.documents.unnamed',
+      locale: 'en',
+      template: 'Document {id}',
+    },
+    {
       key: 'app_shell.events.applied',
       locale: 'en',
       template: 'Applied. Your app is live.',
@@ -3727,6 +3953,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.menu.attention_waiting',
       locale: 'en',
       template: 'Waiting for you: {count}',
+    },
+    {
+      key: 'app_shell.menu.documents',
+      locale: 'en',
+      template: 'Documents',
     },
     {
       key: 'app_shell.menu.help',

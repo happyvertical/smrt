@@ -326,7 +326,6 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     // `/svelte` entry (types and views), never the service.
     expect(named.sort()).toEqual(
       [
-        'cookbook-template/src/lib/intake-client.ts',
         'cookbook-template/src/routes/intake/+page.svelte',
         'cookbook-template/src/routes/intake/[id]/+page.svelte',
         ...Shims,

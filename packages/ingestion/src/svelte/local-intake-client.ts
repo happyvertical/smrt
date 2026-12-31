@@ -1,5 +1,6 @@
-// The browser's `IntakeReviewHost` for the published review components, over
-// the owner's same-origin JSON routes (`/api/intake/**`, host/intake-api.ts).
+// The browser half of local document intake (`../local-intake`): the
+// `IntakeReviewHost` for the review components, over the owner's same-origin
+// JSON routes (`local-intake/intake-api.ts`, mounted where the host says).
 //
 // Only what the routes offer is implemented: list, load, upload, and "handled,
 // no action". Everything else the contract requires (preview, decide, apply,
@@ -14,9 +15,9 @@ import type {
   InboxState,
   IntakeReviewHost,
   ItemReviewView,
-} from '@happyvertical/smrt-ingestion/svelte';
+} from '../review-dto.js';
 
-/** The same 50 MiB the host accepts (host/intake.ts MAX_INTAKE_UPLOAD_BYTES; a test pins them equal). */
+/** The same 50 MiB the server accepts (`MAX_INTAKE_UPLOAD_BYTES`; a test pins them equal). */
 export const INTAKE_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /** Why a document needs the owner, as the host classifies it (never text). */
@@ -60,15 +61,73 @@ export interface IntakeClientOptions {
   onreasons?: (reasons: Record<string, IntakeReason>) => void;
   /** Told about one loaded item: its reason, if it needs the owner. */
   onitem?: (itemId: string, reason: IntakeReason | undefined) => void;
+  /** Where the host mounted the routes; `/api/intake` when left out. */
+  base?: string;
 }
 
-const BASE = '/api/intake/items';
+/**
+ * Every string the two pages show, by name. A host words them in its own
+ * catalog (`text(key, vars)`), so the pages carry no wording of their own.
+ */
+export const LOCAL_INTAKE_TEXT_KEYS = [
+  'title',
+  'intro',
+  'privacy',
+  'not_shared',
+  'shared',
+  'share',
+  'stop_sharing',
+  'share_failed',
+  'limits',
+  'refuse_too_large',
+  'refuse_unsupported',
+  'refuse_invalid',
+  'processing',
+  'reason_no_text',
+  'reason_cut_short',
+  'reason_some_pages',
+  'reason_failed',
+  'back',
+  'document',
+  'pick_help',
+  'add',
+  'drop_help',
+  'adding',
+  'add_failed',
+  'search',
+  'search_none',
+  'search_partial',
+  'list',
+  'loading',
+  'load_failed',
+  'retry',
+  'empty',
+  'empty_help',
+  'more',
+  'open',
+  'unnamed',
+  'state_unresolved',
+  'state_failed',
+  'state_closed',
+  'close',
+  'close_note',
+  'original',
+  'text',
+] as const;
+export type LocalIntakeTextKey = (typeof LOCAL_INTAKE_TEXT_KEYS)[number];
+export type LocalIntakeText = (
+  key: LocalIntakeTextKey,
+  vars?: Record<string, string | number>,
+) => string;
 
 const unavailable = (what: string) => () =>
   Promise.reject(new Error(`${what} is not offered`));
 
-export function createIntakeClient(options: IntakeClientOptions): IntakeReviewHost {
+export function createIntakeClient(
+  options: IntakeClientOptions,
+): IntakeReviewHost {
   const send = options.fetch ?? ((...args) => fetch(...args));
+  const BASE = `${options.base ?? '/api/intake'}/items`;
   /** The ETag each item was last shown with; a decision sends it back. */
   const etags = new Map<string, string>();
 
@@ -118,15 +177,18 @@ export function createIntakeClient(options: IntakeClientOptions): IntakeReviewHo
       const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
       const loaded = (await (
         await request(`${BASE}/${encodeURIComponent(itemId)}${query}`)
-      ).json()) as { view: ItemReviewView; etag: string; reason?: IntakeReason };
+      ).json()) as {
+        view: ItemReviewView;
+        etag: string;
+        reason?: IntakeReason;
+      };
       etags.set(itemId, loaded.etag);
       options.onitem?.(itemId, loaded.reason);
       return loaded.view;
     },
 
     async upload(files) {
-      if (files.length !== 1)
-        throw new UploadRefused(options.refusals.invalid);
+      if (files.length !== 1) throw new UploadRefused(options.refusals.invalid);
       const [file] = files;
       if (file.size > INTAKE_MAX_UPLOAD_BYTES)
         throw new UploadRefused(options.refusals.tooLarge);

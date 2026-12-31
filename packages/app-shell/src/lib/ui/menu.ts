@@ -81,6 +81,7 @@ export function createLocalizedMenu(
       | 'salePosting'
       | 'transactions'
       | 'packageActions'
+      | 'documents'
     > | null,
   ): MenuItem[] {
     const items: MenuItem[] = [
@@ -113,6 +114,14 @@ export function createLocalizedMenu(
         href: '/actions',
         label: shellTranslate('app_shell.menu.actions'),
         icon: 'clipboard',
+      });
+    // The owner's documents, where the product turned document intake on (#6711).
+    if (description?.documents)
+      items.push({
+        id: 'documents',
+        href: '/documents',
+        label: shellTranslate('app_shell.menu.documents'),
+        icon: 'fileText',
       });
     if (Object.keys(description?.reports ?? {}).length)
       items.push({

@@ -438,6 +438,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Let online AI read it',
     },
     {
+      key: 'cookbook.intake.share_failed',
+      locale: 'en',
+      template: 'That choice was not saved. Try again.',
+    },
+    {
       key: 'cookbook.intake.shared',
       locale: 'en',
       template:

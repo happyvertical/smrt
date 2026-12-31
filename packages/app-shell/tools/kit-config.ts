@@ -2,6 +2,7 @@ import adapter from '@sveltejs/adapter-node';
 import type { Config } from '@sveltejs/kit/vite';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { DOCUMENT_BODY_MAX_BYTES } from '../src/lib/document-limits.ts';
 import { IMPORT_MAX_BYTES } from '../src/lib/import-limits.ts';
 
 const nodeAdapter = adapter();
@@ -24,7 +25,11 @@ export const shellKitConfig: Pick<Config, 'adapter'> = {
         // schema and exits, without the startup gate (tools/migrate-entry.js,
         // #5767).
         await rename('build/index.js', 'build/server-start.js');
-        const limit = String(IMPORT_MAX_BYTES);
+        // The largest body any route takes: a workbook, or a document where
+        // the product turned document intake on. Each route checks its own.
+        const limit = String(
+          Math.max(IMPORT_MAX_BYTES, DOCUMENT_BODY_MAX_BYTES),
+        );
         for (const [from, to] of [
           ['tools/start-entry.js', 'build/index.js'],
           ['tools/embed-entry.js', 'build/embed.js'],

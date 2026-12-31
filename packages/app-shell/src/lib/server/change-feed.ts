@@ -5,6 +5,7 @@ import {
   ObjectRegistry,
   setChangeFeedAuthorizer,
 } from '@happyvertical/smrt-core';
+import { documentTables } from './documents.ts';
 import { shellProfile } from './host.ts';
 import { isOwner, principalFromLocals } from './owner.ts';
 import { hostedOnlyTables, TENANT_SCOPED_TABLES } from './schema.ts';
@@ -26,7 +27,11 @@ export async function authorizeChangeFeedForOwner(request: {
       // feature overrides): never offer them.
       Object.values(ObjectRegistry.getAllSchemasAsDefinitions())
         .map((s) => s.tableName)
-        .filter((t) => !hostedOnlyTables().has(t));
+        .filter((t) => !hostedOnlyTables().has(t))
+        // Documents and their stored originals are read only through the
+        // owner's own browser session and the consent each one carries
+        // (`documents.ts`); a credential that reads this feed has neither.
+        .filter((t) => !documentTables().has(t));
   return request.tables ? all.filter((t) => request.tables?.includes(t)) : all;
 }
 

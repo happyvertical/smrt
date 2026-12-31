@@ -207,6 +207,12 @@ export interface ShellContext {
    */
   packages?: readonly string[];
   packagesFrom?: URL | string;
+  /**
+   * Document intake (`documents.ts`): the owner adds PDFs, kept and read on
+   * this computer. The product decides; off unless it says so. Absent: what
+   * the environment says (`SMRT_APP_SHELL_DOCUMENTS=1`). Desktop only.
+   */
+  documents?: boolean;
 }
 
 /** Everything the shell holds for one app (one tenant's, or the local one). */
@@ -322,6 +328,16 @@ export async function hasInstallationOwners(): Promise<boolean> {
   return (
     (await shellProfile()) === 'local' &&
     requireContext().installationOwner !== undefined
+  );
+}
+
+/**
+ * Whether the product turned document intake on. Says nothing about the
+ * profile: `documents.ts` also asks for the desktop.
+ */
+export function documentsConfigured(): boolean {
+  return (
+    context?.documents ?? process.env.SMRT_APP_SHELL_DOCUMENTS?.trim() === '1'
   );
 }
 

@@ -19,11 +19,13 @@ import {
 } from '@happyvertical/smrt-attention';
 import { listApprovalViews } from './approvals.ts';
 import { changesState } from './changes.ts';
+import { pendingDocuments } from './documents.ts';
 import { assertOwner, type Principal, runAs } from './owner.ts';
 
 export type ShellAttention =
   | { kind: 'approval'; summary: string; requestedBy: string }
-  | { kind: 'change'; group: string };
+  | { kind: 'change'; group: string }
+  | { kind: 'document'; itemId: string; failed: boolean };
 
 export type ShellAttentionItem = AttentionItem<ShellAttention>;
 
@@ -90,10 +92,43 @@ const changesSource: AttentionSource<ShellAttention> = {
   },
 };
 
+/** What every document row is called: never its file name or any of its text. */
+export const DOCUMENT_ATTENTION_TITLE = 'Document to look at';
+
+/**
+ * Documents waiting on the owner (read, or not readable), where the product
+ * turned document intake on. The title is one fixed phrase and the data is
+ * the item id: these rows feed the menu count and a paired phone's queue.
+ */
+const documentsSource: AttentionSource<ShellAttention> = {
+  id: 'documents',
+  async list(scope) {
+    const owner = await verifiedOwner(scope);
+    const pending = await pendingDocuments({
+      tenantId: owner.tenantId,
+      userId: owner.id,
+    });
+    return pending.map((row) => ({
+      id: `document-${row.id}`,
+      tenantId: owner.tenantId,
+      recipient: { type: 'human' as const, id: owner.id },
+      title: DOCUMENT_ATTENTION_TITLE,
+      status: 'pending' as const,
+      href: `/documents/${row.id}`,
+      data: {
+        kind: 'document' as const,
+        itemId: row.id,
+        failed: row.state === 'failed',
+      },
+    }));
+  },
+};
+
 /** The sources, in display order: decisions first, then changes waiting for Apply. */
 export const attentionSources: readonly AttentionSource<ShellAttention>[] = [
   approvalsSource,
   changesSource,
+  documentsSource,
 ];
 
 /** The owner's queue. Rejects when any source fails: the caller shows "unavailable". */

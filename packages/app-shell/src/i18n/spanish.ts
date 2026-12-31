@@ -2084,4 +2084,62 @@ export const spanishMessages = {
   'app_shell.actions.currency': 'Moneda',
   'app_shell.actions.date': 'Fecha',
   'app_shell.actions.request': 'Solicitud',
+  'app_shell.menu.documents': 'Documentos',
+  'app_shell.documents.title': 'Documentos',
+  'app_shell.documents.intro':
+    'Añade un PDF y lee lo que contiene. Cada documento espera aquí hasta que lo cierres.',
+  'app_shell.documents.privacy':
+    'El archivo se queda en este equipo. Una IA lee su texto solo si lo permites en la página del documento.',
+  'app_shell.documents.not_shared':
+    'Ninguna IA puede leer este documento. Si lo permites, su texto se envía a la IA que usas cuando te responde. Esa IA puede estar en línea.',
+  'app_shell.documents.shared':
+    'Tu IA puede leer este documento. Su texto se envía a la IA que usas cuando te responde. Esa IA puede estar en línea.',
+  'app_shell.documents.share': 'Permitir que la IA lo lea',
+  'app_shell.documents.stop_sharing': 'No permitir que la IA lo lea',
+  'app_shell.documents.share_failed':
+    'No se guardó esa elección. Inténtalo de nuevo.',
+  'app_shell.documents.limits':
+    'Solo archivos PDF, de hasta {size} MB. Las páginas escaneadas se leen en los Mac con chip de Apple y macOS 13 o posterior.',
+  'app_shell.documents.refuse_too_large': 'Ese archivo pesa más de {size} MB.',
+  'app_shell.documents.refuse_unsupported': 'Elige un archivo PDF.',
+  'app_shell.documents.refuse_invalid': 'Elige un solo archivo PDF.',
+  'app_shell.documents.processing': 'Leyendo el texto en este equipo…',
+  'app_shell.documents.reason_no_text':
+    'Requiere atención: no se pudo leer texto en este PDF. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
+  'app_shell.documents.reason_cut_short':
+    'Este documento es muy largo, así que no se leyó una parte. Divídelo en archivos más pequeños para añadir el resto.',
+  'app_shell.documents.reason_some_pages':
+    'Algunas páginas no tienen texto que se pueda leer. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
+  'app_shell.documents.reason_failed':
+    'Requiere atención: no se pudo leer este documento.',
+  'app_shell.documents.back': 'Todos los documentos',
+  'app_shell.documents.document': 'Documento',
+  'app_shell.documents.pick_help': 'Elige un archivo PDF de este equipo.',
+  'app_shell.documents.add': 'Añadir documento',
+  'app_shell.documents.drop_help': 'O suéltalo aquí.',
+  'app_shell.documents.adding': 'Añadiendo tu documento…',
+  'app_shell.documents.add_failed':
+    'Es posible que tu documento no se haya añadido. Revisa la lista de abajo y vuelve a intentarlo.',
+  'app_shell.documents.search': 'Buscar por nombre de archivo',
+  'app_shell.documents.search_none':
+    'Ningún documento tiene «{query}» en su nombre.',
+  'app_shell.documents.search_partial':
+    'Solo se busca en los documentos mostrados hasta ahora. Muestra más para buscar en los anteriores.',
+  'app_shell.documents.list': 'Tus documentos',
+  'app_shell.documents.loading': 'Cargando tus documentos…',
+  'app_shell.documents.load_failed': 'No se pudieron cargar tus documentos.',
+  'app_shell.documents.retry': 'Volver a intentarlo',
+  'app_shell.documents.empty': 'Aún no hay documentos',
+  'app_shell.documents.empty_help':
+    'Añade un PDF, como una factura o una carta, y su texto aparecerá aquí.',
+  'app_shell.documents.more': 'Mostrar más',
+  'app_shell.documents.open': 'Abrir',
+  'app_shell.documents.unnamed': 'Documento {id}',
+  'app_shell.documents.state_unresolved': 'Listo para leer',
+  'app_shell.documents.state_failed': 'Requiere atención',
+  'app_shell.documents.state_closed': 'Cerrado',
+  'app_shell.documents.close': 'Cerrar este documento',
+  'app_shell.documents.close_note': 'Nota (opcional)',
+  'app_shell.documents.original': 'Tu archivo',
+  'app_shell.documents.text': 'Texto de este documento',
 };

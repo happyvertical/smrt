@@ -7,7 +7,7 @@ import {
   createIntakeClient,
   INTAKE_MAX_UPLOAD_BYTES,
   IntakeRequestError,
-} from '../cookbook-template/src/lib/intake-client.js';
+} from '../../ingestion/src/svelte/local-intake-client.js';
 import {
   IntakeError,
   MAX_INTAKE_UPLOAD_BYTES,

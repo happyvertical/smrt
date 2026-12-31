@@ -602,6 +602,7 @@ export const M = defineMessages({
   "cookbook.intake.shared": "Online AI can read this document. Its text is sent to that AI when it answers you.",
   "cookbook.intake.share": "Let online AI read it",
   "cookbook.intake.stop_sharing": "Stop online AI reading it",
+  "cookbook.intake.share_failed": "That choice was not saved. Try again.",
   "cookbook.intake.limits": "PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.",
   "cookbook.intake.refuse_too_large": "That file is larger than {size} MB.",
   "cookbook.intake.refuse_unsupported": "Choose a PDF file.",

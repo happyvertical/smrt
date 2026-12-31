@@ -59,6 +59,12 @@ import {
 import { requestBackupRestore, runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
+import {
+  documentTools,
+  IntakeError,
+  isDocumentTool,
+  runDocumentTool,
+} from './documents.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync, shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
@@ -327,6 +333,16 @@ export async function listShellTools(
     ...((await shellProfile()) === 'local'
       ? [...phoneAccessMcpTools, ...backupMcpTools]
       : []),
+    // The owner's documents, read only, where the product turned document
+    // intake on (`documents.ts`): only what the owner allowed is listed or read.
+    ...(await documentTools()).map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      inputSchema: tool.inputSchema,
+      annotations: { readOnlyHint: true },
+      side: 'shell' as const,
+      risky: false,
+    })),
     // Help search: present only when the product ships a manual.
     ...(manualTool
       ? [
@@ -840,6 +856,28 @@ async function dispatchInner(
           const { execute: searchManual } = manualTool;
           const value = await searchManual(args);
           return { content: asText(value), structuredContent: value };
+        }
+        if (isDocumentTool(tool.name)) {
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          try {
+            const value = await runDocumentTool(
+              tool.name,
+              { tenantId: owner.tenantId, userId: owner.id },
+              args,
+            );
+            return { content: asText(value), structuredContent: value };
+          } catch (error) {
+            // The intake's own refusals are written for the reader; anything
+            // else stays a failure of the tool.
+            if (!(error instanceof IntakeError)) throw error;
+            return {
+              content: [{ type: 'text', text: error.message }],
+              isError: true,
+            };
+          }
         }
         if (tool.name === CHANGE_REVISE_TOOL.name) {
           // Only the card this turn was scoped to, whatever the model asks for.

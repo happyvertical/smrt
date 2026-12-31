@@ -179,6 +179,8 @@ export interface Description {
   packageKept?: Record<string, ('create' | 'update' | 'delete')[]>;
   /** How many package operations the owner may run (#6693); absent with none. */
   packageActions?: number;
+  /** The product turned document intake on (#6711): the menu offers Documents. */
+  documents?: boolean;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;
   /** Staff only: what this member may do with each listed model. Absent for the owner (everything). */
