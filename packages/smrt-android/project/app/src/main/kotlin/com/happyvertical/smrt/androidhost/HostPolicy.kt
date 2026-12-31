@@ -16,6 +16,10 @@ internal object HostPolicy {
         }
     }
 
+    fun allowsNativeBridge(mainFrame: Boolean, source: String, page: String?, origin: String): Boolean =
+        mainFrame && destination(source, origin) == Destination.APP &&
+            page != null && destination(page, origin) == Destination.APP
+
     /** The path to reopen after a restart, or null when it is not the app's. */
     fun pathWithin(url: String?, origin: String, launchUrl: String? = null): String? {
         val uri = url?.let(::parse) ?: return null

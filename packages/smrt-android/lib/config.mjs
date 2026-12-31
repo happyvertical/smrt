@@ -6,7 +6,7 @@ export const CONFIG_FILE = 'smrt-android.json';
 const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
-const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'location', 'computer']);
+const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'location', 'computer', 'media', 'files']);
 
 export class ConfigError extends Error {}
 
@@ -41,7 +41,7 @@ export function parseConfig(value, directory) {
       COLOR.test(value.iconBackground),
     'iconBackground must be a #rrggbb colour',
   );
-  for (const capability of ['location', 'computer'])
+  for (const capability of ['location', 'computer', 'media', 'files'])
     check(
       value[capability] === undefined || typeof value[capability] === 'boolean',
       `${capability} must be true or false`,
@@ -52,6 +52,8 @@ export function parseConfig(value, directory) {
     icon: resolve(directory, value.icon),
     iconBackground: value.iconBackground,
     location: value.location === true,
+    media: value.media === true,
+    files: value.files === true,
     computer: value.computer === true,
   });
 }

@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -48,6 +47,7 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import java.io.ByteArrayInputStream
 import java.io.File
+import org.json.JSONObject
 
 /** Shows the app's own pages once its server is ready. */
 open class HostActivity : Activity() {
@@ -73,10 +73,21 @@ open class HostActivity : Activity() {
     private var bound = false
     private var failures = 0
     private var readyAt: Long? = null
-    private val locationEnabled by lazy {
-        packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
-            .metaData?.getBoolean("com.happyvertical.smrt.android.location") == true
+    private val bundledApp get() = service == ServerService::class.java
+    private val nativeOptions by lazy {
+        packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
     }
+
+    private fun enabled(capability: String) =
+        bundledApp && nativeOptions?.getBoolean("com.happyvertical.smrt.android.$capability") == true
+
+    private val locationEnabled get() = enabled("location")
+    private val mediaEnabled get() = enabled("media")
+    private val filesEnabled get() = enabled("files")
+    private val fileStore by lazy { DeviceFileStore(this) }
+    private var nativeMedia: DeviceMedia? = null
+    private var nativeLocation: DeviceLocation? = null
+    private var nativeBridge: DeviceBridge? = null
     private var locationRequest: Pair<String, GeolocationPermissions.Callback>? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var fileRequest: Int? = null
@@ -174,6 +185,7 @@ open class HostActivity : Activity() {
     override fun onDestroy() {
         disconnect()
         closePage()
+        nativeMedia?.dispose()
         super.onDestroy()
     }
 
@@ -265,6 +277,9 @@ open class HostActivity : Activity() {
 
     protected fun closePage() {
         resumePath = currentPath()
+        nativeBridge?.close()
+        nativeBridge = null
+        nativeLocation?.dispose()
         fileCallback?.onReceiveValue(null)
         fileCallback = null
         locationRequest?.let { (address, callback) -> callback.invoke(address, false, false) }
@@ -292,13 +307,39 @@ open class HostActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        webViewClient = PageClient()
+        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || locationEnabled }?.let { home ->
+            DeviceBridge(this, home) { web === this }.also { device ->
+                device.start { method, params, reply -> dispatchNative(method, params, reply, device) }
+            }
+        }
+        nativeBridge = bridge
+        webViewClient = PageClient(bridge)
         settings.setGeolocationEnabled(locationEnabled)
         webChromeClient = AppChromeClient()
         setDownloadListener { url, _, disposition, type, _ -> startDownload(url, disposition, type) }
     }
 
-    private inner class PageClient : WebViewClient() {
+    private fun dispatchNative(method: String, params: JSONObject, reply: DeviceReply, bridge: DeviceBridge) {
+        try {
+            when {
+                method == "location.get" && locationEnabled -> {
+                    val location = nativeLocation ?: DeviceLocation(this).also { nativeLocation = it }
+                    location.get(params, reply)
+                }
+                (method.startsWith("media.") && mediaEnabled) ||
+                    (method in setOf("files.pick", "files.pickTree") && filesEnabled) ||
+                    (method in setOf("files.open", "files.metadata", "files.delete") && (mediaEnabled || filesEnabled)) -> {
+                    val media = nativeMedia ?: DeviceMedia(this, fileStore).also { nativeMedia = it }
+                    media.dispatch(method, params, reply, bridge)
+                }
+                else -> reply.failure("unsupported", "This device capability is unavailable")
+            }
+        } catch (_: Exception) {
+            reply.failure("io", "Could not use the device capability")
+        }
+    }
+
+    private inner class PageClient(private val bridge: DeviceBridge?) : WebViewClient() {
         private var settled = false
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -316,6 +357,7 @@ open class HostActivity : Activity() {
          * form. "No content" leaves the page where it is.
          */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            bridge?.intercept(request)?.let { return it }
             val embedded = request.requestHeaders.entries.any { (name, value) ->
                 name.equals("Sec-Fetch-Dest", ignoreCase = true) && (value == "iframe" || value == "frame")
             }
@@ -327,7 +369,10 @@ open class HostActivity : Activity() {
 
         /** A redirected form is not asked about at all, so leave its page. */
         override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
-            if (view !== web || !url.startsWith("http")) return
+            if (view !== web) return
+            bridge?.navigate()
+            nativeLocation?.dispose()
+            if (!url.startsWith("http")) return
             if (HostPolicy.destination(url, origin) != HostPolicy.Destination.APP) openPage()
         }
 
@@ -414,7 +459,7 @@ open class HostActivity : Activity() {
             }
             val multiple = parameters.mode == FileChooserParams.MODE_OPEN_MULTIPLE
             fileCallback = callback
-            when (HostPolicy.fileSource(types, parameters.isCaptureEnabled, multiple)) {
+            when (HostPolicy.fileSource(types, mediaEnabled && parameters.isCaptureEnabled, multiple)) {
                 HostPolicy.FileSource.CAMERA -> requestCamera()
                 HostPolicy.FileSource.PHOTO_PICKER -> {
                     if (!openPhotoPicker(multiple)) openDocument(types, multiple)
@@ -455,6 +500,9 @@ open class HostActivity : Activity() {
 
     override fun onRequestPermissionsResult(request: Int, names: Array<String>, results: IntArray) {
         super.onRequestPermissionsResult(request, names, results)
+        if (nativeMedia?.onPermissionResult(request, results) == true ||
+            nativeLocation?.onPermissionResult(request) == true
+        ) return
         if (request == REQUEST_LOCATION_PERMISSION) {
             locationRequest?.let { (address, callback) ->
                 callback.invoke(address, canLocate(address) && hasLocationPermission(), false)
@@ -478,10 +526,7 @@ open class HostActivity : Activity() {
             captureFile = output
             val target = FileProvider.getUriForFile(this, "$packageName.photos", output)
             captureUri = target
-            val intent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                .putExtra(MediaStore.EXTRA_OUTPUT, target)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                .apply { clipData = ClipData.newRawUri(null, target) }
+            val intent = DeviceIntents.capture(target, video = false)
             launchFileRequest(intent, REQUEST_CAPTURE, reportUnavailable = false)
         }.getOrDefault(false)
         if (!launched) {
@@ -575,6 +620,7 @@ open class HostActivity : Activity() {
 
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         super.onActivityResult(request, result, data)
+        if (nativeMedia?.onActivityResult(request, result, data) == true) return
         when (request) {
             REQUEST_CAPTURE -> if (fileRequest == request) finishCapture(result == RESULT_OK)
             REQUEST_OPEN -> {

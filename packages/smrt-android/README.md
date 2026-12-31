@@ -64,19 +64,37 @@ The app opens in standalone mode by default. Set `"computer": true` to offer
 the user a choice between this phone and their paired computer. Each mode
 keeps separate WebView storage and data.
 
-## Photos and location
+## Native capabilities
 
-Use a file input with `accept="image/*"` to open Android's photo picker when
-available. On older devices the system document picker provides image selection.
-A single-image input with `capture` can open Android's camera. Capture prompts
-for the camera permission and uses a private temporary file for the
-full-resolution result. The application handles selected files and decides
-how to validate or persist them.
+Each capability is opt-in in `smrt-android.json`. The exact bundled
+application origin can call the native bridge from its main frame.
+Paired-computer pages use the separate computer session.
 
-Location is off by default. Set `"location": true` if the app needs standard
-WebView geolocation. Android still asks the user for a location permission
-when the ready app origin requests it. The shell does not attach location to
-the photo result.
+| Option | Behavior |
+| --- | --- |
+| `"media": true` | Full-resolution photo capture, file-backed video capture, and photo selection. Camera use requires the user's permission. |
+| `"files": true` | Pick files or import a folder through Android's document picker, including removable storage offered by the system. |
+| `"location": true` | Query location explicitly, with separate precise, approximate, denied and unavailable results. |
+
+The regular HTML file chooser remains available. A single-image input with
+`capture` launches the camera when `media` is enabled. Ordinary image inputs
+open the system photo picker when available.
+
+A native import copies the selected file into private storage. The result
+contains an opaque ID, a display name, media type, size and optional folder
+relative path. Reopen or delete that ID after a restart. The bridge serves
+bytes as a short-lived same-origin stream using a document-local URL.
+Persist the ID and reacquire the URL when you need to read it. Apps can
+stream directly to their own consumers and keep large files out of WebView
+memory.
+
+The message port is `window.smrtNative`. It takes JSON messages containing
+`id`, `method`, and optional `params`. Replies carry the same `id` with a
+`result` or an `error` with `code` and `message`. The shared mobile client
+maps `media.capturePhoto`, `media.captureVideo`, `media.pickPhotos`,
+`files.pick`, `files.pickTree`, `files.metadata`, `files.open`,
+`files.delete` and `location.get` to application-facing methods.
+Pass `requestPermission: true` to allow Android to prompt for location.
 
 ## Migration
 

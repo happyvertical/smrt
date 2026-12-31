@@ -80,6 +80,16 @@ class HostPolicyTest {
     }
 
     @Test
+    fun nativeBridgeRequiresTheCurrentBundledMainFrame() {
+        assertTrue(HostPolicy.allowsNativeBridge(true, origin, "$origin/app", origin))
+        assertFalse(HostPolicy.allowsNativeBridge(false, origin, "$origin/app", origin))
+        assertFalse(HostPolicy.allowsNativeBridge(true, "https://elsewhere.example", "$origin/app", origin))
+        assertFalse(HostPolicy.allowsNativeBridge(true, origin, "https://elsewhere.example", origin))
+        assertFalse(HostPolicy.allowsNativeBridge(true, origin, null, origin))
+        assertFalse(HostPolicy.allowsNativeBridge(true, "http://127.0.0.1:1999", "$origin/app", origin))
+    }
+
+    @Test
     fun givesUpAfterThreeFailures() {
         assertTrue(HostPolicy.shouldRestart(1))
         assertTrue(HostPolicy.shouldRestart(2))

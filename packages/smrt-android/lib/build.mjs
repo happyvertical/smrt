@@ -13,13 +13,14 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { bundleComputer } from './computer-bundle.mjs';
 import { readConfig, versionCode } from './config.mjs';
+import { nativeManifest } from './native-manifest.mjs';
 import { DEFAULT_NODE_VERSION, NODE_PINS } from './node-pins.mjs';
 import { stagePayload, writeServerDescription } from './payload.mjs';
 
@@ -210,8 +211,15 @@ export async function buildAndroid({
 
   for (const name of omitted) log(`left out, not made for Android: ${name}`);
 
-  await cp(join(PACKAGE, 'project'), project, { recursive: true });
+  const generated = new Set(['.gradle', '.kotlin', 'build', 'local.properties', 'product.properties']);
+  await cp(join(PACKAGE, 'project'), project, {
+    recursive: true,
+    filter: (path) => !generated.has(basename(path)),
+  });
   const main = join(project, 'app/src/main');
+  const debug = join(project, 'app/src/debug');
+  await mkdir(debug, { recursive: true });
+  await writeFile(join(debug, 'AndroidManifest.xml'), nativeManifest(config));
   const assets = join(main, 'assets');
   await mkdir(assets, { recursive: true });
   await zip(stage, files, join(assets, 'server.zip'));

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { assertPageAligned, gradle, nodeArchive } from '../lib/build.mjs';
+import { nativeManifest } from '../lib/native-manifest.mjs';
 import { parseConfig, versionCode } from '../lib/config.mjs';
 import { excludesAndroid, stagePayload } from '../lib/payload.mjs';
 
@@ -40,6 +41,8 @@ describe('smrt-android.json', () => {
       icon: '/repo/apps/android/icon.png',
       iconBackground: '#1a1a1a',
       location: false,
+      media: false,
+      files: false,
       computer: false,
     });
     assert.equal(parseConfig({ ...valid, location: true }, '/repo').location, true);
@@ -59,6 +62,19 @@ describe('smrt-android.json', () => {
       { computer: 'true' },
     ])
       assert.throws(() => parseConfig({ ...valid, ...change }, '/'), /smrt-android\.json/);
+  });
+
+  it('adds only opted-in native permissions', () => {
+    const empty = nativeManifest(parseConfig(valid, '/repo'));
+    assert.doesNotMatch(empty, /CAMERA|LOCATION|\.media|\.files/);
+    const media = nativeManifest(parseConfig({ ...valid, media: true, files: true }, '/repo'));
+    assert.match(media, /android.permission.CAMERA/);
+    assert.match(media, /smrt.android.files/);
+    assert.doesNotMatch(media, /LOCATION/);
+    const location = nativeManifest(parseConfig({ ...valid, location: true }, '/repo'));
+    assert.match(location, /ACCESS_COARSE_LOCATION/);
+    assert.match(location, /ACCESS_FINE_LOCATION/);
+    assert.doesNotMatch(location, /CAMERA/);
   });
 
   it('derives increasing version codes', () => {

@@ -30,16 +30,13 @@ android {
         }
     }
 
-    if (product.getProperty("location") == "true") {
-        sourceSets.getByName("debug").manifest.srcFile("src/location/AndroidManifest.xml")
-    }
-
     // Already a compressed archive.
     androidResources { noCompress += "zip" }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.webkit:webkit:1.14.0")
     // Only for scanning a computer's code: the versions of packages/smrt-android.
     // AndroidX is Apache-2.0. ML Kit is under Google's own terms.
     implementation("androidx.annotation:annotation-experimental:1.4.1")
@@ -49,4 +46,5 @@ dependencies {
     implementation("androidx.camera:camera-view:1.6.2")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }
