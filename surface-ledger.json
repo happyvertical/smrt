@@ -2191,6 +2191,7 @@
   {
     "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./metadata",
+    "summary": "Resolve typed metadata observations and describe scoped searches across existing collection projections.",
     "issue": 6690,
     "nearest": [
       "@happyvertical/smrt-core#.",

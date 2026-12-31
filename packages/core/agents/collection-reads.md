@@ -14,6 +14,46 @@ and is limited to column-backed fields; it cannot combine with `include`.
 Declared text fields preserve their stored strings, including date-like values
 in date-named fields. Other values retain the projection's existing formatting.
 
+## Metadata search
+
+[`queryMetadata()`](../README.md#query-metadata-across-collections) selects
+a bounded page of distinct root IDs and the total before paging. Order is
+ascending ID. A zero limit returns only the total. An offset past the end
+still returns the total. The default is 50 and the maximum is 1,000, subject
+to the collection's configured limits. The DataQuery expression budget counts
+the root, each relation, each equality in `where` and each condition. Related
+rows use correlated `EXISTS` and the DataQuery nesting limit.
+
+- This is a server-side composition API. Never deserialize a caller-supplied
+  graph. The host selects the collections, exact tenant, public columns,
+  relation keys, JSON keys and fixed equality filters. Every node uses
+  `buildProjectionQuery()` on the same database handle. This applies public
+  column policy, STI and `beforeList` on each owner. A trusted restriction
+  must be expressible at that stage. Hydration, `afterList` and download
+  permissions do not participate. Obtaining an ID never grants file access.
+- Every owner must project `tenantId`. An explicit null selects shared records
+  only where the current context allows them. All rows must match that same
+  scope. Use matching storage types for the local and foreign columns, and
+  a root whose public `id` is unique within scope.
+- Conditions are ANDed. Each `field` names an entry in its local `fields`
+  map. Use `eq` and `isNotNull` on strings, booleans and numbers, plus
+  `gt`, `gte`, `lt` and `lte` on numbers. Supply values in the fixed storage
+  unit. A `key` selects one simple top-level JSON property. Missing, null,
+  malformed or differently typed JSON does not match. A JSON string
+  containing digits stays a string. Without a key, use a text column
+  holding a literal string, an exact lowercase boolean or a JSON number.
+  Numbers compare at double precision within the safe integer range.
+- Search current, owner-approved values. Resolve corrections, time bounds,
+  conflicting observations and evidence through the owner and
+  [single-subject reader](../README.md#typed-metadata-reads) before treating
+  a value as authoritative. This search does not scan history or add
+  arbitrary dotted paths to `list()`.
+- Tested on SQLite, DuckDB, PGlite and PostgreSQL. PostgreSQL uses
+  `pg_input_is_valid` (16+). The query adds no schema. Index tenant and join
+  keys on the owning models. Runtime JSON keys have no fixed index target,
+  so extraction can scan scoped rows. Promote hot fields to indexed
+  projections at the owner before relying on index-backed range search.
+
 ## Linked display names
 
 A model can name its records through one `foreignKey` or qualified
