@@ -31,6 +31,7 @@ const SPEC = [
   { path: 'CLAUDE.md', mustContain: ['@AGENTS.md'] },
   { path: 'README.md' },
   { path: 'CLOUD-SESSION.md' },
+  { path: 'LOCAL-HOST.md' },
   { path: 'CloudFixture/CloudBrowserFixture.xcodeproj/project.pbxproj', mustContain: ['productName = SmrtIos'] },
   { path: 'Sources/SmrtIosNative/Cloud/CloudBrowserSession.swift', mustContain: ['WKWebView'] },
   { path: 'Tests/SmrtIosNativeTests/BrowserReturnTests.swift', mustContain: ['@testable import SmrtIos'] },
@@ -160,6 +161,7 @@ if (failures.length > 0) {
 }
 console.log(`✓ smrt-ios structural validation passed (${SPEC.length} files, ${contentChecks} content checks).`);
 
+run(process.execPath, ['--test', 'Tests/local-launch.test.mjs'], PKG);
 if (!NATIVE) process.exit(0);
 
 // -------------------------------------------------------------------------

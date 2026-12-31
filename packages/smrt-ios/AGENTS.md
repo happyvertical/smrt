@@ -11,6 +11,8 @@ persisted storage namespace. Cloud WKWebView stays bridge-free.
   location. Capture uses a scene-owned presenter and copies selected bytes
   into the app's private directory before the picker releases them. Keep
   location separate from the photo bytes.
+- [Local host](LOCAL-HOST.md) describes the one-app server bundle, native
+  entry and loopback owner handoff. Run `node --test packages/smrt-ios/Tests/local-launch.test.mjs`.
 - `CloudFixture/` preserves the warm/cold WebKit test. The opt-in
   [LocalRuntimeFixture](LocalRuntimeFixture/README.md) checks protected SQLite
   restart and custody refusals. Swift owns the private root in `Sources/SmrtIosNative/Local`.
