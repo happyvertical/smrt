@@ -45,12 +45,6 @@ signature until `scripts/update-node-pins.mjs` is run with `gpg`; each pin's
 provenance is recorded in the report and `--require-verified-pins` refuses an
 unverified one (a test fails if a pin says `gpg-verified` without evidence).
 
-The optional `worker_bundle` stage (`"workerBundle": true`, smrt#6349) builds
-the app shell's split worker bundle with esbuild that the CLI passes in
-(`createBundleSeams({ loadEsbuild })`, pinned in smrt-cli): never add esbuild as
-a dependency of this package; the stage runs nothing from the staged tree but
-the built-ins-only recipe. See README "Worker bundle".
-
 `smrt desktop build` is `src/builder` behind the Node-only `./builder` entry
 (never imported by the root; `exports.test.ts` checks); the CLI command stays
 thin. Every effect is a seam (`BuildSeams`), tests never run tauri or cargo,
@@ -77,12 +71,6 @@ unsigned with no secrets, and the signing path refuses to start without every
 secret, a real updater key, a gpg-verified Node pin and a non-placeholder
 product identity. Never add a default, fallback or generated value for any of
 them; the owner inputs still missing are listed in `wrapper/README.md`.
-
-`examples/tricia/smrt-desktop.json` is the Tricia product (the app shell,
-`packages/app-shell`); `wrapper/scripts/build-desktop-app.mjs --app tricia`
-copies the shell's source into an app tree and installs the packed shell as a
-dependency (the shell build marks it external). The shell itself carries no
-product identity. Do not add signing or updater values to the example.
 
 The plugin launcher lives in `src/launcher` behind the Node-only `./launcher`
 entry (the root must never import it; `exports.test.ts` enforces that). It is a

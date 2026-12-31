@@ -19,7 +19,6 @@ export type {
   BundleResult,
   BundleSeams,
   CreateBundleSeamsOptions,
-  EsbuildLike,
   NodeArchiveTransfer,
   TargetTriple,
 } from '@happyvertical/smrt-desktop/bundler';
