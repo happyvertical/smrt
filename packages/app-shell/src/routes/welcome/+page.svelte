@@ -160,7 +160,15 @@ async function chooseStarter(id: string) {
 async function choose(view: 'import' | 'template' | 'blank') {
   error = '';
   // Not known yet is not "none connected": wait for the answer first.
-  if (view !== 'template' && aiConnected === null) await refreshAi();
+  // The options are disabled meanwhile, so no second choice overtakes it.
+  if (view !== 'template' && aiConnected === null) {
+    busy = true;
+    try {
+      await refreshAi();
+    } finally {
+      busy = false;
+    }
+  }
   if (view !== 'template' && aiConnected !== true) {
     needAi = true;
     return;
