@@ -2927,6 +2927,180 @@ describe('SvelteKit Route Generator', () => {
     });
   });
 
+  describe('models extending a same-named model of another package (#6717)', () => {
+    const item = (packageName: string, base: string, sti: boolean) =>
+      ({
+        className: 'Item',
+        name: 'Item',
+        qualifiedName: `${packageName}:Item`,
+        packageName,
+        filePath: '',
+        collection: `${packageName.slice(1).replace('/', '-')}-items`,
+        extends: base,
+        fields: {},
+        methods: {},
+        decoratorConfig: {
+          ...(sti ? { tableStrategy: 'sti' } : {}),
+          api: { include: ['list'] },
+        },
+      }) as any;
+
+    async function routes(objects: Record<string, any>) {
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      await generateSvelteKitRoutes(
+        '/test/project',
+        { version: '1.0.0', timestamp: 1, objects },
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+      );
+      return [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('app-lib-items/+server.ts'),
+        )?.[1] as string;
+    }
+
+    it('takes the other package as the parent, not the model itself', async () => {
+      const route = await routes({
+        '@app/lib:Item': item('@app/lib', 'Item', false),
+        '@base/pkg:Item': item('@base/pkg', 'SmrtObject', true),
+      });
+
+      expect(route).toContain('@app/lib:Item');
+      expect(route).toContain('@base/pkg:Item');
+    });
+
+    it('refuses when the other package is not in the manifest', async () => {
+      await expect(
+        routes({ '@app/lib:Item': item('@app/lib', 'Item', false) }),
+      ).rejects.toThrow(/no such model is in the manifest/);
+    });
+
+    it('hosts only the child when the complete manifest has its parent', async () => {
+      const child = item('@app/lib', 'Item', false);
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.fields = {
+        secret: { type: 'text', readPermission: 'secret.read' },
+      };
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      const manifest = (objects: Record<string, any>) => ({
+        version: '1.0.0',
+        timestamp: 1,
+        objects,
+      });
+      await generateSvelteKitRoutesImpl(
+        '/test/project',
+        manifest({ '@app/lib:Item': child }),
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+        manifest({ '@app/lib:Item': child, '@base/pkg:Item': base }),
+      );
+      const route = [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('app-lib-items/+server.ts'),
+        )?.[1] as string;
+
+      expect(route).toContain('secret.read');
+    });
+
+    it('reads the sync route’s family from the complete manifest', async () => {
+      const child = item('@app/lib', 'Item', false);
+      child.decoratorConfig.api = { include: ['list', 'update'] };
+      const leaf = {
+        ...item('@app/lib', 'Item', false),
+        className: 'Leaf',
+        name: 'Leaf',
+        qualifiedName: '@app/lib:Leaf',
+        collection: 'leaves',
+        decoratorConfig: { api: { include: ['list', 'update'] } },
+      };
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.decoratorConfig.tenantScoped = {
+        mode: 'required',
+        field: 'tenantId',
+      };
+      base.fields = { tenantId: { type: 'text', required: true } };
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      const routed = {
+        '@app/lib:Item': child,
+        '@app/lib:Leaf': leaf,
+      } as Record<string, any>;
+      const manifest = (objects: Record<string, any>) => ({
+        version: '1.0.0',
+        timestamp: 1,
+        objects,
+      });
+      await generateSvelteKitRoutesImpl(
+        '/test/project',
+        manifest(routed),
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+        manifest({ ...routed, '@base/pkg:Item': base }),
+      );
+      const route = [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('sync/apply/+server.ts'),
+        )?.[1] as string;
+
+      expect(route).toContain('"leaves"');
+      expect(route).toMatch(/family: .*"@base\/pkg:Item"/);
+    });
+
+    it('refuses to choose between two same-named parents', async () => {
+      await expect(
+        routes({
+          '@wrong/pkg:Item': item('@wrong/pkg', 'SmrtObject', true),
+          '@app/lib:Item': item('@app/lib', 'Item', false),
+          '@base/pkg:Item': item('@base/pkg', 'SmrtObject', true),
+        }),
+      ).rejects.toThrow(/@wrong\/pkg:Item and @base\/pkg:Item both match/);
+    });
+
+    it('ends when bare names make two models each other’s parent', async () => {
+      const route = await routes({
+        '@app/lib:Item': item('@app/lib', 'Item', false),
+        '@base/pkg:Item': item('@base/pkg', 'Item', false),
+      });
+
+      expect(route).toContain('export const GET');
+    });
+
+    it('keeps the parent’s read permission when entries carry no qualified name', async () => {
+      const child = item('@app/lib', 'Item', false);
+      child.extendsQualified = '@base/pkg:Item';
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.fields = {
+        secret: { type: 'text', readPermission: 'secret.read' },
+      };
+      delete child.qualifiedName;
+      delete base.qualifiedName;
+
+      const route = await routes({
+        '@app/lib:Item': child,
+        '@base/pkg:Item': base,
+      });
+
+      expect(route).toContain('secret.read');
+    });
+  });
+
   describe('STI subtypes inherit the base ownership column', () => {
     const model = (
       className: string,

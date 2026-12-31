@@ -1563,14 +1563,17 @@ function carriedExistingObjects(
       kept[key] = entry;
       continue;
     }
-    // When consumer packages are explicitly configured, any external entry
-    // whose provider is not in the current aggregation was removed from
-    // `consumer.packages` and must be dropped (#6625).
-    const provider =
+    // When consumer packages are explicitly configured, an entry consumed from
+    // a provider that is not in the current aggregation was removed from
+    // `consumer.packages` and must be dropped (#6625). An entry without a
+    // provider was never consumed: `smrtPlugin()` scanned it from a sibling
+    // workspace package, so the package list says nothing about it (#6717).
+    const consumedFrom =
       typeof providerPackageName === 'string' && providerPackageName
         ? providerPackageName
-        : owner;
-    if (explicitProviders || authoritativeProviders.has(provider)) continue;
+        : undefined;
+    if (explicitProviders && consumedFrom) continue;
+    if (authoritativeProviders.has(consumedFrom ?? owner)) continue;
     carried[key] = entry;
   }
   return {
