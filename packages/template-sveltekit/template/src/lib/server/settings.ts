@@ -21,9 +21,12 @@ import { PromptSettingsService } from '@happyvertical/smrt-prompts';
 import { PROMPTS_CUSTOMIZE_PERMISSION } from './settings-registry';
 import { runtime } from './smrt';
 
+export {
+  readPayload,
+  requireSettingsSession,
+} from '@happyvertical/smrt-template-sveltekit/host/settings';
 export { PROMPTS_CUSTOMIZE_PERMISSION };
 
-export { requireSettingsSession, readPayload } from '@happyvertical/smrt-template-sveltekit/host/settings';
 import type { SettingsSession } from '@happyvertical/smrt-template-sveltekit/host/settings';
 
 /**
@@ -75,26 +78,38 @@ export function inferenceSettingsController(): InferenceSettingsController {
 export function promptSettingsService(
   session: SettingsSession,
 ): Promise<PromptSettingsService> {
-  return PromptSettingsService.create(
-    runtime.classOptions('PromptOverride'),
-    {
-      authorize: (request) =>
-        session.can(PROMPTS_CUSTOMIZE_PERMISSION) &&
-        (request.scopeType === 'app' ||
-          request.scopeId === session.tenantId),
-    },
-  );
+  return PromptSettingsService.create(runtime.classOptions('PromptOverride'), {
+    authorize: (request) =>
+      session.can(PROMPTS_CUSTOMIZE_PERMISSION) &&
+      (request.scopeType === 'app' || request.scopeId === session.tenantId),
+  });
 }
 
 /** A `{ error }` body for a failed write: the message names no key or secret. */
-export function settingsFailure(cause: unknown, presentation?: { denied: string; refused: string }): { status: number; error: string } {
-  if ((cause as { name?: string })?.name === 'PromptOverrideAuthorizationError') {
-    return { status: 403, error: presentation?.denied ?? 'You are not allowed to change this setting.' };
+export function settingsFailure(
+  cause: unknown,
+  presentation?: { denied: string; refused: string },
+): { status: number; error: string } {
+  if (
+    (cause as { name?: string })?.name === 'PromptOverrideAuthorizationError'
+  ) {
+    return {
+      status: 403,
+      error:
+        presentation?.denied ?? 'You are not allowed to change this setting.',
+    };
   }
-  if (presentation && (cause as { name?: string })?.name === 'InferenceOverrideAuthorizationError') return { status: 403, error: presentation.denied };
+  if (
+    presentation &&
+    (cause as { name?: string })?.name === 'InferenceOverrideAuthorizationError'
+  )
+    return { status: 403, error: presentation.denied };
   if (presentation && !(cause instanceof Error)) {
     const status = (cause as { status?: unknown } | null)?.status;
-    return { status: typeof status === 'number' ? status : 400, error: presentation.refused };
+    return {
+      status: typeof status === 'number' ? status : 400,
+      error: presentation.refused,
+    };
   }
   return inferenceSettingsFailure(cause);
 }

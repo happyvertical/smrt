@@ -1,7 +1,7 @@
-import adapter from '@sveltejs/adapter-node';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import { sveltekit } from '@sveltejs/kit/vite';
 import { smrt } from '@happyvertical/smrt-core/vite';
+import adapter from '@sveltejs/adapter-node';
+import { sveltekit } from '@sveltejs/kit/vite';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
 // `smrt()` applies the legacy-decorator transform, consumes the manifests and

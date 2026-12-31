@@ -54,6 +54,15 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
         <p class="smrt-app-shell__muted">{chosen.description}</p>
       </div>
     </div>
+    {#if chosen.recipes?.length}
+      <h3>{t(ShellM['app_shell.templates.turns_on'])}</h3>
+      <ul class="smrt-app-shell-templates__models">
+        {#each chosen.recipes as recipe (recipe.id)}
+          <li><strong>{recipe.label}</strong></li>
+        {/each}
+      </ul>
+    {/if}
+    {#if chosen.models.length}
     <h3>{t(ShellM['app_shell.templates.creates'])}</h3>
     <ul class="smrt-app-shell-templates__models">
       {#each chosen.models as model (model.name)}
@@ -67,6 +76,7 @@ const chosen = $derived(templates.find((entry) => entry.id === selected));
         </li>
       {/each}
     </ul>
+    {/if}
     <div>
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={busy} onclick={() => onadd(chosen.id)}>
         {busy ? t(ShellM['app_shell.templates.adding']) : t(ShellM['app_shell.templates.add'])}

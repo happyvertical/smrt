@@ -14,9 +14,7 @@ export const load: PageServerLoad = async (event) => {
   if (!(await host.attention.state(event))) error(403);
   return {
     id: event.params.id,
-    shared: await host.intake
-      .shared(event, event.params.id)
-      .catch(() => false),
+    shared: await host.intake.shared(event, event.params.id).catch(() => false),
   };
 };
 

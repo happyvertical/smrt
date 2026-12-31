@@ -1,62 +1,70 @@
 <script lang="ts">
-  // One open question with its answer form. The form posts to the page's own
-  // `answer` and `dismiss` actions.
-  import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
-  import { Alert } from '@happyvertical/smrt-ui/feedback';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { Button } from '@happyvertical/smrt-ui/ui';
-  import { enhance, type SubmitFunction } from '$app/forms';
-  import { M } from '../i18n/cookbook.js';
-  import type { QuestionRow } from '../waiting.js';
+// One open question with its answer form. The form posts to the page's own
+// `answer` and `dismiss` actions.
+import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { enhance, type SubmitFunction } from '$app/forms';
+import { M } from '../i18n/cookbook.js';
+import type { QuestionRow } from '../waiting.js';
 
-  let {
-    item,
-    busy,
-    dismissing,
-    submit,
-    outcome,
-  }: {
-    item: QuestionRow;
-    /** The id being saved, or ''. */
-    busy: string;
-    dismissing: boolean;
-    submit: SubmitFunction;
-    outcome: { tone: 'ok' | 'warn'; text: string } | null;
-  } = $props();
-  const { t } = useI18n();
+let {
+  item,
+  busy,
+  dismissing,
+  submit,
+  outcome,
+}: {
+  item: QuestionRow;
+  /** The id being saved, or ''. */
+  busy: string;
+  dismissing: boolean;
+  submit: SubmitFunction;
+  outcome: { tone: 'ok' | 'warn'; text: string } | null;
+} = $props();
+const { t } = useI18n();
 
-  function money(spend: NonNullable<QuestionRow['spend']>): string {
-    try {
-      const digits = ISO_4217_MINOR_UNITS.get(spend.currency) ?? 2;
-      return new Intl.NumberFormat(undefined, {
-        style: 'currency', currency: spend.currency, minimumFractionDigits: digits, maximumFractionDigits: digits,
-      }).format(spend.amountMinor / 10 ** digits);
-    } catch {
-      return `${spend.amountMinor} ${spend.currency}`;
-    }
+function money(spend: NonNullable<QuestionRow['spend']>): string {
+  try {
+    const digits = ISO_4217_MINOR_UNITS.get(spend.currency) ?? 2;
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: spend.currency,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    }).format(spend.amountMinor / 10 ** digits);
+  } catch {
+    return `${spend.amountMinor} ${spend.currency}`;
   }
+}
 
-  function raisedBy(item: QuestionRow): string {
-    if (item.raisedBy.kind === 'earlier') return t(M['cookbook.waiting.raised_by_earlier']);
-    if (item.raisedBy.kind === 'client') return t(M['cookbook.waiting.raised_by_client'], { name: item.raisedBy.name });
-    return item.raisedBy.task
-      ? t(M['cookbook.waiting.raised_by_task'], { task: item.raisedBy.task })
-      : t(M['cookbook.waiting.raised_by_assistant']);
-  }
+function raisedBy(item: QuestionRow): string {
+  if (item.raisedBy.kind === 'earlier')
+    return t(M['cookbook.waiting.raised_by_earlier']);
+  if (item.raisedBy.kind === 'client')
+    return t(M['cookbook.waiting.raised_by_client'], {
+      name: item.raisedBy.name,
+    });
+  return item.raisedBy.task
+    ? t(M['cookbook.waiting.raised_by_task'], { task: item.raisedBy.task })
+    : t(M['cookbook.waiting.raised_by_assistant']);
+}
 
-  const urgencyLabel = (urgency: string) =>
-    t(
-      urgency === 'urgent'
-        ? M['cookbook.waiting.urgency_urgent']
-        : urgency === 'high'
-          ? M['cookbook.waiting.urgency_high']
-          : urgency === 'low'
-            ? M['cookbook.waiting.urgency_low']
-            : M['cookbook.waiting.urgency_normal'],
-    );
+const urgencyLabel = (urgency: string) =>
+  t(
+    urgency === 'urgent'
+      ? M['cookbook.waiting.urgency_urgent']
+      : urgency === 'high'
+        ? M['cookbook.waiting.urgency_high']
+        : urgency === 'low'
+          ? M['cookbook.waiting.urgency_low']
+          : M['cookbook.waiting.urgency_normal'],
+  );
 
-  const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString() : '');
-  const inApp = (link: string) => link.startsWith('/');
+const day = (iso: string | null) =>
+  iso ? new Date(iso).toLocaleDateString() : '';
+const inApp = (link: string) => link.startsWith('/');
 </script>
 
 <article class="cookbook-question" data-testid="waiting-item" data-question-id={item.id} data-urgency={item.urgency}>

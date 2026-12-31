@@ -912,8 +912,8 @@ assistant, an MCP client or a plugin-delegated token.
   and `no-store`. CSP `sandbox` is left out on purpose: it stops the browsers'
   built-in PDF viewers from drawing the file.
 
-  The browser `IntakeReviewHost` over those routes is `createIntakeClient`
-  from `@happyvertical/smrt-ingestion/svelte`, shared with the App Shell. It implements `list`, `load`, `upload` and `resolve`
+  `createIntakeClient` (`@happyvertical/smrt-ingestion/svelte`) is the browser
+  host over those routes. It implements `list`, `load`, `upload` and `resolve`
   (sending the ETag it last saw; none is a 412 before any request); `preview`,
   `decide`, `apply`, `candidates`, `assign` and `split` reject without a
   request, and the optional calls are left out so the components draw no
@@ -923,10 +923,9 @@ assistant, an MCP client or a plugin-delegated token.
   sent: a closed item reads as closed by "Owner".
 - **Pages.** `/intake` (PDF-only picker, local-only notice, 50 MB limit,
   processing/needs-attention/failed rows) and `/intake/:id` (`IntakeReview`,
-  with an Apple silicon macOS 13+ banner when pages lack text). Both pages are
-  `LocalIntakeList` and `LocalIntakeDocument` from
-  `@happyvertical/smrt-ingestion/svelte`, shared with the App Shell; the route
-  files give them this app's wording (`cookbook.intake.*`) and addresses.
+  with an Apple silicon macOS 13+ banner when pages lack text). Both are
+  that package's `LocalIntakeList` and `LocalIntakeDocument`; the route files
+  add wording and addresses.
   Both `load` functions check owner authority only; data loads via the routes
   above. The owner-only nav entry "Documents" precedes Attention.
   `@happyvertical/smrt-ingestion` is a template production dependency so its

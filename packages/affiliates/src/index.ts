@@ -20,9 +20,14 @@
  * - The data/API migration path (table, column, and status mappings) is
  *   documented in `packages/affiliates/README.md#migration`.
  *
- * This shim will be removed in a future major release.
+ * This shim is scheduled for removal in **v1.0.0** (after the
+ * 2-minor-release compatibility window). Builders and agents must never add new
+ * dependencies on `@happyvertical/smrt-affiliates`; use
+ * `@happyvertical/smrt-sales` instead.
  *
- * @deprecated Use `@happyvertical/smrt-sales` instead. See
+ * @deprecated Scheduled for removal in v1.0.0 (after the 2-minor-release
+ * compatibility window). Use `@happyvertical/smrt-sales` instead, and never add
+ * new dependencies on `@happyvertical/smrt-affiliates`. See
  * `packages/affiliates/README.md#migration` for the data/API migration path.
  * @packageDocumentation
  */
@@ -32,6 +37,14 @@ import type {
   CommissionPayoutOptions as SalesCommissionPayoutOptions,
   EarnerOptions as SalesEarnerOptions,
 } from '@happyvertical/smrt-sales';
+
+/**
+ * Scheduled removal target for `@happyvertical/smrt-affiliates` compatibility
+ * shim (after the 2-minor-release compatibility window).
+ *
+ * @deprecated Scheduled removal target for `@happyvertical/smrt-affiliates` compatibility shim.
+ */
+export const AFFILIATES_SUNSET_TARGET = '1.0.0' as const;
 
 // ---------------------------------------------------------------------------
 // Class / collection aliases

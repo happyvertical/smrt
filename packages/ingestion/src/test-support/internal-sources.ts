@@ -1035,9 +1035,13 @@ export function internalSourceSuite(
       expect(item.scope_digest).toBe('redacted');
       expect(String(item.delivery_key)).not.toContain(mine.id);
       expect(String(item.delivery_key)).not.toContain(sender);
-      const ceiling = (json(item.data) as Record<string, any>).capturedCeiling;
+      const ceiling = (
+        json(item.data) as {
+          capturedCeiling: { execution?: { principalId?: string } };
+        }
+      ).capturedCeiling;
       expect(ceiling.execution).toBeDefined();
-      expect(ceiling.execution.principalId).toBeUndefined();
+      expect(ceiling.execution?.principalId).toBeUndefined();
       expect(JSON.stringify(json(item.data))).not.toContain(sender);
       for (const [table, column] of [
         ['intake_analyses', 'input_digest'],
@@ -1508,7 +1512,9 @@ export function internalSourceSuite(
       const [item] = (
         await db.query('SELECT data FROM intake_items WHERE id=?', mine.itemId)
       ).rows;
-      const data = json(item.data) as Record<string, any>;
+      const data = json(item.data) as {
+        capturedCeiling: { execution: { principalId: string } };
+      };
       data.capturedCeiling.execution.principalId = bot;
       await db.query(
         'UPDATE intake_items SET data=? WHERE id=?',

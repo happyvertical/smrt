@@ -206,6 +206,36 @@ what the packages declare. No file here names a package.
   choices for a package model the app has no list for (a stock-keeping unit
   under `products.simple`).
 
+## Starters (#6694)
+
+A starter is a catalog template whose `template.definition.recipes` names
+package recipes. It is the product's data (a `*.template.json` file in
+`SMRT_APP_SHELL_TEMPLATES_DIR`); `lib/templates/shipped.ts` names no package.
+
+- **One format.** The engine's `Template`, as every other catalog entry. The
+  lists a recipe brings are the package's: a starter does not spell them out
+  (a model with `extends` is ignored), and may add plain lists of its own.
+- **Loads without packages.** `entryProblem` checks the recipe ids' form and
+  the template's own lists only. Whether the recipes are offered is asked when
+  the catalog is listed (`listTemplateSummaries` leaves out a starter whose
+  package this shell does not have) and when one is added (409, in words).
+- **Applied as any template**: one change waiting, then Apply, undone from
+  History. `templateCommands(entry, { on, needs })` puts `enableRecipe` first,
+  each recipe after what it builds on (`requires`, and the alternative of
+  `requiresAny` the starter itself names), skipping what is already on.
+- **Against the copy it is added to.** What is already on is read from the
+  working copy while changes wait (`structureHost()`), from live on Welcome,
+  which stages only while nothing waits. Welcome asks for the commands only
+  when it stages a new card, never on a retry of a saved one. A starter with
+  nothing left to add is a 409, not an empty change.
+- **Limits.** A starter's own list cannot link to a recipe's list (the
+  catalog checks own lists with no package loaded, so the file is skipped
+  with a warning); add the link afterwards. A recipe the engine cannot turn
+  on in this build is refused by the engine when the starter is added.
+- **Not here:** a starter chosen for the person without a pick. The product
+  hides the shipped templates with `SMRT_APP_SHELL_TEMPLATES_HIDE` and the
+  person picks its starter on Welcome or the Templates page.
+
 ## Documents (#6711)
 
 Document intake is `@happyvertical/smrt-ingestion`'s; the shell mounts it.
@@ -248,6 +278,7 @@ and the two page components in `@happyvertical/smrt-ingestion/svelte`
 - **Upload size.** `lib/document-limits.ts` (50 MiB, equal to the package's
   limit, pinned by a test); `tools/kit-config.ts` takes the larger of the
   import and document limits as the server's body limit, for every profile.
+
 
 ## Product accent
 

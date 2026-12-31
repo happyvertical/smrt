@@ -81,6 +81,49 @@ against pnpm's workspace list and detect new pending dispositions since the
 branch point. CI runs this check independently of package selection. In the merge
 queue, the comparison uses the queue's base commit.
 
+### Package taxonomy & release group dispositions
+
+Not every workspace directory in `packages/*` is a reusable npm domain library.
+`surface-ledger.json`, `.changeset/config.json`, and `scripts/check-standards.mjs`
+classify workspace members into four explicit operational categories (#6632):
+
+- **Reusable npm library & CLI packages (`89` packages in `.changeset/config.json` fixed group alongside `4` deployable hosts/services = `93` publishable workspace packages):**
+  Shared L3/L4 framework primitives, domain suites, and platform/provider adapters
+  that publish lockstep semver releases to npm.
+- **Deployable applications & services (`4` workspace packages):**
+  `@happyvertical/smrt-app-shell` (SvelteKit adapter-node application host and
+  desktop sidecar), `@happyvertical/smrt-vault-relay` (standalone encrypted backup
+  snapshot relay service), `@happyvertical/smrt-playground` (component preview
+  application host), and `@happyvertical/smrt-workbench` (package/project developer
+  workbench host). These are deployable applications/hosts rather than reusable
+  domain-model libraries; downstream consumer applications must not depend on them
+  for business-object schemas or services.
+- **Private native wrappers & internal test gates (`7` workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
+  `@happyvertical/smrt-android`, `@happyvertical/smrt-ios`,
+  `@happyvertical/smrt-ios-cloud-session`, `@happyvertical/smrt-mobile` (Kotlin
+  Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
+  `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
+  (internal CI verification harnesses), plus `@happyvertical/smrt-gnode` (quarantined
+  stub below). `scripts/check-standards.mjs` forbids `"private": true` packages from
+  entering `.changeset/config.json`'s npm fixed release group.
+- **Sunset compatibility shims & quarantined single-app surfaces:**
+  - `@happyvertical/smrt-affiliates`: **Deprecated compatibility shim** over
+    `@happyvertical/smrt-sales` (`earners`, `commissions`, `commission_payouts`).
+    Carries npm `"deprecated"` metadata and `AFFILIATES_SUNSET_TARGET = '1.0.0'`;
+    builders and agents must never add new dependencies on `smrt-affiliates`, and
+    the package is scheduled for removal at `v1.0.0`.
+  - `@happyvertical/smrt-gnode`: **Quarantined private `0.1.0` stub** (`"private": true`,
+    excluded from npm releases). All methods return empty placeholders; must not be
+    recommended to builders or agents, and requires an approved multi-consumer L3
+    Graduation Gate RFC before any implementation.
+  - `@happyvertical/smrt-education` single-app presets (`hearth-catalog-providers.ts`,
+    `hearth-class-crunchlabs.ts`, `hearth-easy-peasy-grade4.ts`, `sources/class-crunchlabs*`):
+    Neutral catalog feed contracts live in `catalog-provider-feeds.ts` with zero
+    single-app dependencies; app-branded Hearth / Class CrunchLabs / Easy Peasy
+    Grade 4 shims are marked `@deprecated` for extraction into the consuming
+    application's `src/lib/modules/<domain>/`, and `scripts/check-standards.mjs`
+    blocks new packages from introducing single-app branding modules.
+
 ### Coverage-floor policy: hard floor
 
 A PR that touches a package with an active floor must bring it **to or above its effective floor**

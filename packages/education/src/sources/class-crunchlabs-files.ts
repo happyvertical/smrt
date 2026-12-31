@@ -4,6 +4,8 @@
  * are read lazily from their central directory, so a multi-gigabyte part that
  * is mostly video costs only the few entries that are actually used. Server
  * only (`node:fs`, `node:zlib`).
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 import { type Dirent, lstatSync } from 'node:fs';
 import { open, readdir, readFile } from 'node:fs/promises';
@@ -163,6 +165,8 @@ const exportOf = (zipName: string) =>
  * Every unit file under `directory`: plain files, and the entries of any `.zip`
  * (a zip is not expanded into the filesystem, and a zip inside a zip is not
  * opened). Symbolic links are skipped; hidden files are ignored.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function folderClassCrunchLabsSource(
   directory: string,

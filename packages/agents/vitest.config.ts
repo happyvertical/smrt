@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     // The shared Svelte component-test harness (S11 #1416). The harness only
     // activates under a DOM, so node-environment tests are unaffected; the
     // agent-admin shell component tests opt in with `// @vitest-environment

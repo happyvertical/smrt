@@ -6,7 +6,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
     testTimeout: 60000,
     hookTimeout: 60000,
     // Run test files sequentially to avoid SQLite locking issues

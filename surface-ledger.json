@@ -32,7 +32,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-affiliates",
     "grandfathered": true,
-    "summary": "DEPRECATED compatibility shim over @happyvertical/smrt-sales — re-exports the legacy Partner/Commission/Payout names. See README.md#migration."
+    "summary": "[Deprecated shim — sunset v1.0.0] Compatibility re-exports over @happyvertical/smrt-sales; do not add new dependencies (see packages/affiliates/README.md#migration)."
   },
   {
     "kind": "package",
@@ -97,7 +97,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-app-shell",
     "grandfathered": true,
-    "summary": "A smrt app that builds and runs a person's own smrt app from definitions."
+    "summary": "[Deployable application/service] SvelteKit adapter-node application host and desktop sidecar running user-defined smrt applications (not a reusable domain library)."
   },
   {
     "kind": "package",
@@ -308,7 +308,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-education",
     "grandfathered": true,
-    "summary": "Tenant-aware learning catalog models and authorized catalog access for smrt."
+    "summary": "Tenant-aware learning catalog models, neutral catalog feed adapters, and learner/course authoring services (legacy Hearth/Class CrunchLabs presets deprecated for downstream extraction)."
   },
   {
     "kind": "package",
@@ -361,7 +361,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-gnode",
     "grandfathered": true,
-    "summary": "Internal stub placeholder for federated local knowledge bases (gnodes) — not implemented."
+    "summary": "[Quarantined private 0.1.0 stub — excluded from npm releases] Unimplemented federation placeholder; do not use without an approved multi-consumer L3 RFC."
   },
   {
     "kind": "package",
@@ -561,7 +561,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-playground",
     "grandfathered": true,
-    "summary": "Shared playground discovery, runtime, and host components for smrt UI packages."
+    "summary": "[Deployable UI host application] Shared component playground discovery, runtime, and preview host application (not a reusable domain library)."
   },
   {
     "kind": "package",
@@ -783,7 +783,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-vault-relay",
     "grandfathered": true,
-    "summary": "Blind snapshot relay: device-signed, per-account encrypted blob store gated by backup.vault."
+    "summary": "[Deployable application/service] Standalone encrypted backup snapshot relay service gated by backup.vault (not a reusable domain library)."
   },
   {
     "kind": "package",
@@ -819,7 +819,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-workbench",
     "grandfathered": true,
-    "summary": "Shared smrt package and project workbench."
+    "summary": "[Deployable UI host application] Shared package and project developer workbench host application (not a reusable domain library)."
   },
   {
     "kind": "package",

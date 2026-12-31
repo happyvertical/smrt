@@ -29,9 +29,8 @@ const COOKBOOK_INTAKE_NAMES: Partial<IntakeNames> = {
   policyVersions: ['tricia-app-1', 'tricia-tenant-1', 'tricia-source-1'],
 };
 
-export const reviewOnlyHandler = localReviewOnlyHandler({
-  reviewHandler: INTAKE_REVIEW_HANDLER,
-});
+export const reviewOnlyHandler: ReturnType<typeof localReviewOnlyHandler> =
+  localReviewOnlyHandler({ reviewHandler: INTAKE_REVIEW_HANDLER });
 
 export type CookbookIntakeOptions = Omit<LocalIntakeOptions, 'names'>;
 

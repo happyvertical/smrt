@@ -60,8 +60,17 @@ export function detectPlaygroundMode(
   return findSmrtWorkspaceRoot(projectRoot) ? 'workspace' : 'consumer';
 }
 
-function readJson(path: string): any {
-  return JSON.parse(readFileSync(path, 'utf-8'));
+interface PlaygroundPackageJson {
+  name: string;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  exports?: Record<string, unknown>;
+}
+
+function readJson(path: string): PlaygroundPackageJson {
+  return JSON.parse(readFileSync(path, 'utf-8')) as PlaygroundPackageJson;
 }
 
 function findInstalledPackageJson(packageName: string, parentURL: URL) {

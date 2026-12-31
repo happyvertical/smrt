@@ -4,7 +4,10 @@
 commissions core. This package declares **no models and owns no persistence**
 — every export is a re-export (or a legacy-shaped alias) of the sales
 package's neutral commissions module, kept so existing imports compile while
-consumers migrate. It will be removed in a future major release.
+consumers migrate. It is scheduled for removal at the **v1.0.0** checkpoint
+(after the 2-minor-release compatibility window). Builders and agents must
+never add new dependencies on `@happyvertical/smrt-affiliates`; use
+`@happyvertical/smrt-sales` instead.
 
 - Migration path (tables, columns, statuses, behavioral changes):
   `packages/affiliates/README.md#migration`.

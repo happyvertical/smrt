@@ -1,50 +1,55 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../lib/i18n/notes.js';
+
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 // A trusted code node occupies the named placeholder without HTML interpolation.
-const migrationGuidance = $derived(shellT(ShellM['template_sveltekit.page.migration_guidance'], { command: '\uFFFC' }).split('\uFFFC'));
+const migrationGuidance = $derived(
+  shellT(ShellM['template_sveltekit.page.migration_guidance'], {
+    command: '\uFFFC',
+  }).split('\uFFFC'),
+);
 
-  import { enhance, type SubmitFunction } from '$app/forms';
-  import { invalidate } from '$app/navigation';
-  import { Form, FormGroup, Input, Textarea } from '@happyvertical/smrt-ui/forms';
-  import { EmptyState } from '@happyvertical/smrt-ui/layout';
-  import { Button, Card } from '@happyvertical/smrt-ui/ui';
-  import { fromAction } from 'svelte/attachments';
-  import type { PageProps } from './$types';
+import { Form, FormGroup, Input, Textarea } from '@happyvertical/smrt-ui/forms';
+import { EmptyState } from '@happyvertical/smrt-ui/layout';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { fromAction } from 'svelte/attachments';
+import { enhance, type SubmitFunction } from '$app/forms';
+import { invalidate } from '$app/navigation';
+import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
-  let creating = $state(false);
-  let title = $state('');
-  let body = $state('');
-  let composing = $state(false);
+let { data, form }: PageProps = $props();
+let creating = $state(false);
+let title = $state('');
+let body = $state('');
+let composing = $state(false);
 
-  // The form shows once the owner has notes, or after "Start your first note".
-  const showForm = $derived(
-    data.canCreate && (data.notes.length > 0 || composing),
-  );
+// The form shows once the owner has notes, or after "Start your first note".
+const showForm = $derived(
+  data.canCreate && (data.notes.length > 0 || composing),
+);
 
-  // Match `enhance`'s generics: a SubmitFunction with SvelteKit's default
-  // `Record<string, any>` params is not assignable to the action's argument.
-  const submit: SubmitFunction<
-    Record<string, unknown> | undefined,
-    Record<string, unknown> | undefined
-  > = () => {
-    creating = true;
-    return async ({ result, update }) => {
-      try {
-        await update({ invalidateAll: false, reset: false });
-        if (result.type === 'success') {
-          title = '';
-          body = '';
-          await invalidate('smrt:notes');
-        }
-      } finally {
-        creating = false;
+// Match `enhance`'s generics: a SubmitFunction with SvelteKit's default
+// `Record<string, any>` params is not assignable to the action's argument.
+const submit: SubmitFunction<
+  Record<string, unknown> | undefined,
+  Record<string, unknown> | undefined
+> = () => {
+  creating = true;
+  return async ({ result, update }) => {
+    try {
+      await update({ invalidateAll: false, reset: false });
+      if (result.type === 'success') {
+        title = '';
+        body = '';
+        await invalidate('smrt:notes');
       }
-    };
+    } finally {
+      creating = false;
+    }
   };
+};
 </script>
 
 <svelte:head>

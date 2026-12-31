@@ -91,6 +91,6 @@ describe('the names a host stores intake under', () => {
     expect(reviewOnlyHandler().id).toBe(DEFAULT_INTAKE_NAMES.reviewHandler);
     const named = reviewOnlyHandler({ reviewHandler: 'app.review' });
     expect(named.id).toBe('app.review');
-    expect(named.operation.playbookKey).toBe('app.review');
+    expect(named.operation).toMatchObject({ playbookKey: 'app.review' });
   });
 });

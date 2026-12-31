@@ -106,7 +106,7 @@ async function share() {
 
 <svelte:head><title>{text('document')}</title></svelte:head>
 
-<main class="smrt-local-intake-document__root" data-testid="intake-item-page" data-smrt-component="LocalIntakeDocument" style:--intake-close-note={JSON.stringify(text('close_note'))}>
+<main class="smrt-local-intake-document__root" data-testid="intake-item-page" data-smrt-component="LocalIntakeDocument" style:--smrt-local-intake-document-close-note={JSON.stringify(text('close_note'))}>
   <nav><a href={backHref}>{text('back')}</a></nav>
 
   {#if reason}
@@ -192,7 +192,7 @@ async function share() {
     }
     /* The note is labelled for screen readers only; say it for everyone. */
     .smrt-local-intake-document__root :global(.smrt-review-view__resolve)::after {
-      content: var(--intake-close-note) / '';
+      content: var(--smrt-local-intake-document-close-note) / '';
       order: -1;
     }
     .smrt-local-intake-document__warn {
@@ -232,7 +232,8 @@ async function share() {
     }
     /* Reading is the point of this page; no button here leads. */
     .smrt-local-intake-document__root :global([data-testid='intake-review'] .smrt-button__root) {
-      border: 1px solid var(--smrt-color-outline);
+      border: var(--smrt-hairline);
+      border-color: var(--smrt-color-outline);
       background: transparent;
       color: var(--smrt-color-on-surface);
     }
