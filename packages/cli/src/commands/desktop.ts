@@ -1,16 +1,6 @@
 /**
- * `smrt desktop build`: build an unsigned installer from a runtime bundle with
- * the wrapper that ships in `@happyvertical/smrt-desktop` (smrt#4965). Same
- * rules as below: thin; the logic lives in `@happyvertical/smrt-desktop/builder`.
- *
- * `smrt desktop bundle`: build the runtime bundle of an SMRT desktop app
- * (the Node sidecar, the production dependencies, the adapter-node build, the
- * bridge and the contract manifests) for one target.
- *
- * This file is deliberately thin. Parsing and exit-code mapping live here;
- * the pipeline lives in `@happyvertical/smrt-desktop/bundler`, which is
- * imported lazily so that no other `smrt` command pays for it. See that
- * package's README for the layout, the report and the threat model.
+ * Desktop commands delegate to the selected platform package. The shared
+ * implementation loads only when the user runs a desktop command.
  */
 
 import type { CLICommand } from '../cli-generator.js';
@@ -41,28 +31,49 @@ export interface DesktopBundleCliOptions {
   json?: boolean;
 }
 
-type BundlerModule = typeof import('@happyvertical/smrt-desktop/bundler');
+type PlatformModule = typeof import('@happyvertical/smrt-macos');
+type BundlerModule = Pick<
+  PlatformModule,
+  | 'BundleError'
+  | 'BUNDLE_STAGES'
+  | 'bundleFailureDocument'
+  | 'createBundlePlan'
+  | 'createBundleSeams'
+  | 'runBundle'
+  | 'serializeBundleReport'
+>;
 type BundleOptionsInput =
-  import('@happyvertical/smrt-desktop/bundler').BundleOptionsInput;
+  import('@happyvertical/smrt-macos').BundleOptionsInput;
+
+export function loadDesktopTarget(target?: string): Promise<PlatformModule> {
+  let platform = process.platform;
+  if (typeof target === 'string') {
+    if (target.endsWith('-apple-darwin')) platform = 'darwin';
+    else if (target.includes('-windows-')) platform = 'win32';
+    else if (target.endsWith('-linux-gnu')) platform = 'linux';
+  }
+  if (platform === 'darwin') return import('@happyvertical/smrt-macos');
+  if (platform === 'win32') return import('@happyvertical/smrt-windows');
+  // The Linux adapter also produces a structured usage error on an unknown host.
+  return import('@happyvertical/smrt-linux');
+}
 
 /** Everything the command touches outside its own logic. */
 export interface DesktopBundleIo {
-  loadBundler(): Promise<BundlerModule>;
-  nodeArchiveTransfer?: import('@happyvertical/smrt-desktop/bundler').NodeArchiveTransfer;
+  loadBundler(target?: string): Promise<BundlerModule>;
+  nodeArchiveTransfer?: import('@happyvertical/smrt-macos').NodeArchiveTransfer;
   /**
    * The pinned esbuild of this build tooling, for a product that turns
    * `workerBundle` on (smrt#6349). It is a dependency of smrt-cli, never of
-   * smrt-desktop, so it stays out of the app's `--prod` tree.
+   * the platform packages, so it stays out of the app's `--prod` tree.
    */
-  loadEsbuild?(): Promise<
-    import('@happyvertical/smrt-desktop/bundler').EsbuildLike
-  >;
+  loadEsbuild?(): Promise<import('@happyvertical/smrt-macos').EsbuildLike>;
   stdout(text: string): void;
   stderr(text: string): void;
 }
 
 const defaultIo: DesktopBundleIo = {
-  loadBundler: () => import('@happyvertical/smrt-desktop/bundler'),
+  loadBundler: loadDesktopTarget,
   nodeArchiveTransfer: async (request) => {
     const { expectedBytes } = request;
     if (
@@ -89,7 +100,7 @@ const defaultIo: DesktopBundleIo = {
   loadEsbuild: async () =>
     (await import(
       'esbuild'
-    )) as unknown as import('@happyvertical/smrt-desktop/bundler').EsbuildLike,
+    )) as unknown as import('@happyvertical/smrt-macos').EsbuildLike,
   stdout: (text) => {
     process.stdout.write(text);
   },
@@ -110,17 +121,20 @@ export interface DesktopBuildCliOptions {
   json?: boolean;
 }
 
-type BuilderModule = typeof import('@happyvertical/smrt-desktop/builder');
+type BuilderModule = Pick<
+  PlatformModule,
+  'BuildError' | 'createBuildPlan' | 'createBuildSeams' | 'runBuild'
+>;
 
 /** Everything `smrt desktop build` touches outside its own logic. */
 export interface DesktopBuildIo {
-  loadBuilder(): Promise<BuilderModule>;
+  loadBuilder(target?: string): Promise<BuilderModule>;
   stdout(text: string): void;
   stderr(text: string): void;
 }
 
 const defaultBuildIo: DesktopBuildIo = {
-  loadBuilder: () => import('@happyvertical/smrt-desktop/builder'),
+  loadBuilder: loadDesktopTarget,
   stdout: defaultIo.stdout,
   stderr: defaultIo.stderr,
 };
@@ -226,7 +240,7 @@ function formatBytes(bytes: number): string {
 /**
  * Run the command and return its process exit code. Never throws: every
  * failure is mapped through `bundleExitCode` (the closed table in
- * `@happyvertical/smrt-desktop/bundler`).
+ * the desktop platform package).
  */
 export async function runDesktopBundle(
   args: readonly string[],
@@ -235,7 +249,7 @@ export async function runDesktopBundle(
 ): Promise<number> {
   let bundler: BundlerModule;
   try {
-    bundler = await io.loadBundler();
+    bundler = await io.loadBundler(options.target);
   } catch {
     io.stderr('smrt desktop bundle: the bundler could not be loaded\n');
     return 1;
@@ -345,7 +359,7 @@ export async function runDesktopBuild(
 ): Promise<number> {
   let builder: BuilderModule;
   try {
-    builder = await io.loadBuilder();
+    builder = await io.loadBuilder(options.target);
   } catch {
     io.stderr('smrt desktop build: the builder could not be loaded\n');
     return 1;

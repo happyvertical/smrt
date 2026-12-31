@@ -1,7 +1,9 @@
 # @happyvertical/smrt-desktop
 
-The versioned sidecar manifest and the runtime bundler for smrt desktop
-apps. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
+Shared implementation for the [Windows](../smrt-windows/README.md),
+[macOS](../smrt-macos/README.md) and [Linux](../smrt-linux/README.md) targets.
+Apps choose their platform package. Build and bundle commands select it from
+`--target` or the host when omitted. The three peers share this runtime. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
 wrapper (`wrapper/`) reads it before launching the packaged executable. The
 root and bundler use only Node built-ins; the optional `./launcher` entry needs
 `@happyvertical/smrt-app-runtime` (a regular dependency).
@@ -231,8 +233,8 @@ root and the token store). `issueToken` is a test seam, not for production use.
 
 ## Runtime bundler
 
-`smrt desktop bundle` (the Node-only `@happyvertical/smrt-desktop/bundler`
-entry, `runBundle(plan, seams)`) turns a built smrt app into the runtime half of
+`smrt desktop bundle` (or the target package's `runBundle(plan, seams)`)
+turns a built SMRT app into the runtime half of
 a desktop bundle: a pinned Node binary for the Tauri `externalBin`, the
 adapter-node build, a pruned production `node_modules`, the MCP bridge, the
 two contract manifests above and a provenance report. It does not run the app
@@ -1106,8 +1108,9 @@ dependencies from that lockfile). In a repository that has a workspace, give the
 app directory its own `pnpm-workspace.yaml` (a standalone one; the keys the
 bundler accepts are under "What the install takes from the app") and its own
 lockfile, and leave it out of the root's `packages`. It depends on
-`@happyvertical/smrt-cli` (provides `smrt`), `@happyvertical/smrt-desktop` and
-`@happyvertical/smrt-app-cli` (the bridge). It has a health route and, for the
+`@happyvertical/smrt-cli` for `smrt` and `@happyvertical/smrt-app-cli` for the
+bridge. Install a target package directly if your app imports its build or
+native host API. It has a health route and, for the
 owner sign-in, `sidecar.ownerClaimRoute` mounted with app-runtime's
 `createOwnerLinkHandler` (see `examples/generic-app/overlay`). The SvelteKit
 template's `.gitignore` ignores `src/routes/api/**/+server.ts`; apps scaffolded
@@ -1124,8 +1127,8 @@ route is silently left out of the commit.
 3. `smrt desktop build --app . --bundle <bundle> --target <triple> --out
    <installer dir> [--smoke] [--json]`.
 
-`smrt desktop build` (CLI in `packages/cli`, logic in
-`@happyvertical/smrt-desktop/builder`) verifies the bundle (report, target,
+`smrt desktop build` uses the selected target's installer policy and verifies
+the bundle (report, target,
 product identity, `tauri.bundle.json` shape, every digest, no unlisted file or
 symlink), refuses a wrapper whose `Cargo.toml` or `Cargo.lock` version differs
 from the package version (`wrapper_version_drift`), copies the packaged wrapper
@@ -1737,8 +1740,9 @@ the owner session. Do not give a child process the sidecar's stdin
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
 for a consuming repository (consumer apps call it). It
-resolves the desktop scripts from the caller's installed
-`@happyvertical/smrt-desktop`.
+resolves the desktop scripts through the target packages in the caller's
+installed CLI dependencies. Match the workflow pin to a CLI version that
+includes the desktop target packages.
 
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile

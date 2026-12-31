@@ -1,5 +1,10 @@
 # @happyvertical/smrt-desktop
 
+Shared implementation behind `smrt-windows`, `smrt-macos` and `smrt-linux`.
+The platform packages own their target triples, installer policy and native
+feature availability. The common supervisor and builder apply the selected
+policy and enforce the sidecar and release contracts.
+
 The sidecar manifest is shared by the desktop runtime bundler and supervisor.
 Its v1 wire format (including optional `env` and `ownerClaimRoute`, reserved
 supervisor env names, the `buildSidecarEnv` helper, duplicate-key rejection,

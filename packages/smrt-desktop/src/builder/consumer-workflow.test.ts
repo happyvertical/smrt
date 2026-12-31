@@ -470,6 +470,10 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('resolves every release script from the installed package', () => {
     const code = nonComment(text);
     expect(code).not.toMatch(/packages\/smrt-desktop|WRAPPER_DIR|\.github\//);
+    expect(code).not.toContain('@happyvertical/smrt-desktop/package.json');
+    expect(job('tools').body).toContain('resolveReleaseTools');
+    expect(job('tools').body).toContain('@happyvertical/smrt-windows');
+    expect(job('build').body).toContain('@happyvertical/smrt-windows');
     for (const id of [
       'release-preflight',
       'sign',
