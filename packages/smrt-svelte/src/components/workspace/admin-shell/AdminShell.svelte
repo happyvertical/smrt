@@ -211,7 +211,8 @@ import { resolveShellPanelLabel } from "./settings.js";
      * Show the built-in "Menu" button in the default phone top strip. Set false
      * when `phoneBottomBar` already opens the left drawer: a strip with nothing
      * else in it is then not rendered. It returns while a form's action bar
-     * replaces the bottom bar.
+     * replaces the bottom bar. While the keyboard merely hides the tabs, the
+     * strip stays out.
      */
     phoneMenuOpener?: boolean;
     /** Keep the phone top bar shown (e.g. while a banner is visible). */

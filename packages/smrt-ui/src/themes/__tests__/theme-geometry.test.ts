@@ -57,6 +57,11 @@ const stylesheet = (theme: typeof plain) =>
   `${generateThemeCSS(theme, false)}\n${generateCompactDensityCSS(theme)}`;
 
 describe('theme geometry', () => {
+  it('exports the density rules from the public themes entry', async () => {
+    const entry = await import('../index');
+    expect(entry.generateCompactDensityCSS).toBe(generateCompactDensityCSS);
+  });
+
   it('leaves a theme without it unchanged', () => {
     expect(plain).not.toHaveProperty('geometry');
     expect(pick(generateThemeVariables(plain, false))).toEqual(defaults);

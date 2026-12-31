@@ -145,7 +145,8 @@ the drawer that "More" opens. `AppShell phoneTopBar` passes through to
 
 **Current tab (#6636).** `currentPhoneTabIds`: if any entry is flagged
 `current: true`, the flags alone decide; otherwise only the longest matching
-`href` is current and a `current: false` entry never is. In the sections modes
+`href` is current and a `current: false` entry never is; an `exact` item matches
+only its own `href`. In the sections modes
 an entry takes its group's `current` (else `true` when an item of it is); in
 `items` mode the items' own flags count.
 

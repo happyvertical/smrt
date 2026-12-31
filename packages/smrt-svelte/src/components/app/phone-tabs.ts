@@ -18,6 +18,8 @@ export interface PhoneTabNavEntry {
   label: string;
   href: string;
   icon?: string;
+  /** Match `href` exactly, never as an ancestor (see `ShellNavItem.exact`). */
+  exact?: boolean;
   /** The host's explicit current state (see `currentPhoneTabIds`). */
   current?: boolean;
 }
@@ -55,9 +57,13 @@ export function phoneTabNavEntries(
   sectionHref?: (sectionId: string) => string | undefined,
 ): PhoneTabNavEntry[] {
   const out: PhoneTabNavEntry[] = [];
-  const add = ({ current, ...entry }: PhoneTabNavEntry) => {
+  const add = ({ current, exact, ...entry }: PhoneTabNavEntry) => {
     if (out.some((existing) => existing.id === entry.id)) return;
-    out.push(current === undefined ? entry : { ...entry, current });
+    out.push({
+      ...entry,
+      ...(exact ? { exact } : {}),
+      ...(current === undefined ? {} : { current }),
+    });
   };
   const addItem = (item: ShellNavItem) =>
     add({
@@ -65,6 +71,7 @@ export function phoneTabNavEntries(
       label: item.label,
       href: item.href,
       icon: item.icon,
+      exact: item.exact,
       current: item.current,
     });
   for (const item of nav) addItem(item);
@@ -111,7 +118,8 @@ export function isTabCurrent(href: string, currentHref: string): boolean {
  * Ids of the current tabs, over every entry (also those behind "More"). When
  * any entry is flagged `current: true`, the flags alone decide. Otherwise the
  * path does: only the longest matching `href` is current, and an entry
- * flagged `current: false` never is.
+ * flagged `current: false` never is. An `exact` entry matches only its own
+ * `href`.
  */
 export function currentPhoneTabIds(
   entries: readonly PhoneTabNavEntry[],
@@ -120,7 +128,9 @@ export function currentPhoneTabIds(
   let current = entries.filter((entry) => entry.current === true);
   if (current.length === 0) {
     const matches = entries.filter((entry) =>
-      isTabCurrent(entry.href, currentHref),
+      entry.exact
+        ? entry.href === currentHref
+        : isTabCurrent(entry.href, currentHref),
     );
     const longest = Math.max(0, ...matches.map((entry) => entry.href.length));
     current = matches.filter(

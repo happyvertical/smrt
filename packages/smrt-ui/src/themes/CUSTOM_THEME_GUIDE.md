@@ -143,9 +143,21 @@ createTheme({
 ```
 
 `ThemeProvider` writes a registered theme's variables inline. If the app ships
-the theme's own stylesheet (`generateThemeCSS` for both schemes, then
-`generateCompactDensityCSS`), pass `inlineVariables={false}` to `ThemeProvider`
-or `AppShell`.
+the theme's own stylesheet, pass `inlineVariables={false}` to `ThemeProvider` or
+`AppShell`, and include the density rules after both schemes:
+
+```typescript
+import {
+  generateCompactDensityCSS,
+  generateThemeCSS,
+} from '@happyvertical/smrt-ui/themes';
+
+const css = [
+  generateThemeCSS(brandTheme, false),
+  generateThemeCSS(brandTheme, true),
+  generateCompactDensityCSS(brandTheme), // compact and touch overrides
+].join('\n\n');
+```
 
 ## Method 2: CSS-Only Theme
 

@@ -81,6 +81,16 @@ describe('current phone tab', () => {
     expect(current([overview, settings], [], '/elsewhere')).toEqual([]);
   });
 
+  it('matches an exact item only on its own href', () => {
+    const settings = { href: '/app/settings', label: 'Settings', exact: true };
+    const nav = [overview, settings];
+    expect(current(nav, [], '/app/settings/team')).toEqual(['/app']);
+    expect(current(nav, [], '/app/settings')).toEqual(['/app/settings']);
+    expect(
+      current([overview, { ...settings, current: true }], [], '/app/x'),
+    ).toEqual(['/app/settings']);
+  });
+
   it.each([
     'sections',
     'sections-with-items',
