@@ -100,3 +100,4 @@ Standalone private bytes use the explicit database capability and a transaction-
 `private-bytes` driver. See the same guide for the portable locator and `readBytes`.
 For display metadata (name, mime type, version) use `AssetRuntime.getPrivateAssetMetadata`
 instead of reading raw `assets` rows to discover the owner.
+Native private attachment components (`AttachmentPanel`, `AttachmentList`, `AttachmentUpload`): [agents/attachments.md](agents/attachments.md).

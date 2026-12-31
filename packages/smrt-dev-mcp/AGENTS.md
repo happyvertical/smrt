@@ -17,6 +17,7 @@ deterministic SMRT ecosystem knowledge, and portable agent workflows.
 | `build-context` | One context entry: `task: review` (file-anchored findings + `reviewHints` + prompt bundle) or `task: architecture` (ranked packages + recommendations); replaces the four `build-*-context` tools (#2780) |
 | `smrt-review` | Deprecated name for `build-context` `task: review`; removed next minor |
 | `build-package-specialist-context` | Builds deterministic package-specific Workbench context and source references |
+| `find-capability` | Deterministic capability search across packages, `@smrt()` models, services, recipes, UI slots (`./ui`), CLI commands, MCP tools, SDK capabilities, and intents (read-only, #6630) |
 | `smrt-architecture` | Deprecated name for `build-context` `task: architecture`; removed next minor |
 | `list-agent-skills` | Lists bundled harness-agnostic agent skills |
 | `get-agent-skill` | Returns a bundled agent skill as Markdown plus optional references |
@@ -153,7 +154,7 @@ Trigger evals, the registry and install contract, and the drift rule: [agents/ag
 ## Project runtime prerequisite
 
 The standalone MCP installation includes static tooling and the scanner, not
-SMRT core, SQL drivers, AI, or filesystem providers. All 22 tools remain listed.
+SMRT core, SQL drivers, AI, or filesystem providers. All 23 tools remain listed.
 Code generation, knowledge/context tools, agent skills, and introspection of a
 built manifest work without an installed runtime.
 
@@ -221,7 +222,7 @@ when `dist` is missing or older, so rebuild `dist` after server edits. Guarded b
 
 ## Gotchas
 
-- **Read-only by default**: only `harden-smrt-class` opts into `write: true` (new file only); all other 21 tools are read-only and never execute code
+- **Read-only by default**: only `harden-smrt-class` opts into `write: true` (new file only); all other 22 tools are read-only and never execute code
 - **Model-agnostic**: review and architecture tools return deterministic
   findings/context and prompt bundles; they do not call model providers
 - **Domain artifacts first**: discovery must prefer `.smrt/smrt-knowledge.json`,
@@ -323,7 +324,7 @@ when `dist` is missing or older, so rebuild `dist` after server edits. Guarded b
 client against an isolated consumer workspace with model manifests and docs.
 It checks protocol behavior and resource freshness with the official deadline;
 it does not measure large-monorepo indexing latency. Broader discovery coverage
-remains in the knowledge tests. See the [protocol fixture contract](agents/protocol-conformance.md).
+remains in the knowledge tests. See the [protocol fixture contract](agents/protocol-conformance.md) and [runtime fixture isolation](agents/runtime-fixture-isolation.md).
 
 Run package `test`, `typecheck`, and `build`, then
 `pnpm --filter @happyvertical/smrt-dev-mcp verify:pack`. The packaging gate packs

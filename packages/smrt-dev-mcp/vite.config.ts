@@ -1,4 +1,4 @@
-import { chmodSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defineConfig } from 'vite';
@@ -9,6 +9,7 @@ import {
 } from './src/knowledge/sdk-catalog.js';
 
 const packageDir = resolve(__dirname);
+const monorepoRoot = resolve(packageDir, '..', '..');
 
 function shipSdkCatalog() {
   const input = loadPinnedSdkCatalog(
@@ -23,13 +24,22 @@ function shipSdkCatalog() {
   writeFileSync(resolve(packageDir, 'dist', PACKAGED_SDK_CATALOG), input.bytes);
 }
 
+async function shipMonorepoKnowledge() {
+  const shipper = resolve(monorepoRoot, 'scripts', 'ship-knowledge-pages.mjs');
+  const intentsDir = resolve(monorepoRoot, 'docs', 'knowledge', 'intents');
+  if (!existsSync(shipper) || !existsSync(intentsDir)) return;
+  const { shipPackageKnowledge } = await import(pathToFileURL(shipper).href);
+  shipPackageKnowledge(packageDir, monorepoRoot);
+}
+
 export default defineConfig({
   plugins: [
     {
       name: 'smrt-dev-mcp-executable-entrypoint',
-      writeBundle() {
+      async writeBundle() {
         chmodSync(resolve(packageDir, 'dist/index.js'), 0o755);
         shipSdkCatalog();
+        await shipMonorepoKnowledge();
       },
     },
     declarations({ packageDir: __dirname }),

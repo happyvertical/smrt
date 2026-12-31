@@ -49,6 +49,7 @@ smrt onboard [--format json] # Short versioned orientation for coding agents
 smrt catalog:browse|search|suggest # Project and shipped release discovery (README)
 smrt docs:agents             # Generate .agents/smrt-framework.md
 smrt docs:claude             # Deprecated alias writing .claude/smrt-framework.md
+smrt knowledge:find <query> [--json] # Capability search across packages, models, services, recipes, UI slots, CLI/MCP, intents
 smrt dev:knowledge-*         # Deterministic agent knowledge index/check/diff
 smrt dev:knowledge-index --scope installed # Installed @happyvertical/* deps, versions, AGENTS.md hashes
 smrt knowledge:review-context --scope package --package <name>
@@ -369,4 +370,6 @@ Workspace roots, AGENTS.md block: `agents/docs-agents.md`. The shipped text name
 Runtime object-command discovery invalidates its cache on
 `ObjectRegistry.getGeneration()`; do not cache generated field options across
 registry changes. `src/__tests__/runtime-model-refresh.test.ts` covers both
-refreshed field options and newly registered lists.
+refreshed field options and newly registered lists. Cookbook exposure guard:
+[agents/runtime-exposure.md](agents/runtime-exposure.md). Isolated CLI process
+fixtures: [agents/process-fixture-isolation.md](agents/process-fixture-isolation.md).

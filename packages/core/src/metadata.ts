@@ -7,11 +7,18 @@ import type {
   DataQueryFieldDescriptor,
   DataQueryScalar,
 } from '@happyvertical/smrt-types';
+import { normalizedInstant, scalarForField } from './data-query';
 import {
-  normalizedInstant,
-  normalizeFilter,
-  scalarForField,
-} from './data-query';
+  metadataOperators,
+  normalizeMetadataCondition,
+} from './metadata-condition';
+
+export type {
+  MetadataPage,
+  MetadataQuery,
+  MetadataQueryField,
+  MetadataRelation,
+} from './metadata-query';
 
 export interface MetadataSubject {
   /** Explicit null denotes a shared record. It never matches a tenant. */
@@ -81,10 +88,7 @@ function descriptorFor(field: MetadataDefinition): DataQueryFieldDescriptor {
   return {
     id: field.id,
     type: field.type,
-    filterOperators:
-      field.type === 'number' || field.type === 'datetime'
-        ? ['isNotNull', 'eq', 'gt', 'gte', 'lt', 'lte']
-        : ['isNotNull', 'eq'],
+    filterOperators: metadataOperators(field.type),
   };
 }
 
@@ -143,17 +147,8 @@ function predicate(
   field: DataQueryFieldDescriptor,
 ) {
   if (condition === undefined) return () => true;
-  const test = normalizeFilter(condition, new Map([[field.id, field]]));
-  if (test.kind !== 'condition' || test.value === null)
-    throw new TypeError('Expected one non-null metadata predicate');
+  const test = normalizeMetadataCondition(condition, field);
   const right = test.value;
-  if (
-    typeof right === 'number' &&
-    Number.isInteger(right) &&
-    !Number.isSafeInteger(right)
-  ) {
-    throw new RangeError('Unsafe metadata comparison integer');
-  }
   if (test.operator === 'isNotNull') return () => true;
   if (field.type === 'datetime' && typeof right === 'string')
     requireFourDigitYear(right);
