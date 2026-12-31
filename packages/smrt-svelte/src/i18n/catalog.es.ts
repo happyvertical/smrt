@@ -72,6 +72,28 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.list_surface.find': 'Buscar',
   'ui.list_surface.find_description':
     'Busca filas por {labels}. Carga útil: {payload}. Las filas que contienen el texto, sin distinguir mayúsculas y minúsculas, se publican en state.rows. Envía texto vacío para borrar la búsqueda.',
+  'ui.application_data_inspection.title':
+    'Inspección de datos de la aplicación',
+  'ui.application_data_inspection.refresh': 'Actualizar diagnóstico',
+  'ui.application_data_inspection.unavailable': 'Diagnóstico no disponible',
+  'ui.application_data_inspection.total':
+    'Se muestran {shown} de {total} vistas',
+  'ui.application_data_inspection.dependencies': 'Dependencias',
+  'ui.application_data_inspection.policy': 'Política',
+  'ui.application_data_inspection.status': 'Estado',
+  'ui.application_data_inspection.subscribers': 'Suscriptores',
+  'ui.application_data_inspection.inFlight': 'En curso',
+  'ui.application_data_inspection.yes': 'Sí',
+  'ui.application_data_inspection.no': 'No',
+  'ui.application_data_inspection.updatedAt': 'Actualización (ms Unix)',
+  'ui.application_data_inspection.source': 'Origen',
+  'ui.application_data_inspection.reason': 'Motivo',
+  'ui.application_data_inspection.hits': 'Aciertos',
+  'ui.application_data_inspection.misses': 'Fallos de caché',
+  'ui.application_data_inspection.failure': 'Error',
+  'ui.application_data_inspection.lastRefreshAt':
+    'Última actualización (ms Unix)',
+  'ui.application_data_inspection.ageMs': 'Antigüedad (ms)',
   'ui.webmcp_ui.list_form_controls':
     'Lista los controles montados actualmente en los formularios de smrt.',
   'ui.webmcp_ui.inspect_form_control':

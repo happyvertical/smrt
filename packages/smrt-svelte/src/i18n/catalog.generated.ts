@@ -390,6 +390,101 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Light',
     },
     {
+      key: 'ui.application_data_inspection.ageMs',
+      locale: 'en',
+      template: 'Age (ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.dependencies',
+      locale: 'en',
+      template: 'Dependencies',
+    },
+    {
+      key: 'ui.application_data_inspection.failure',
+      locale: 'en',
+      template: 'Failure',
+    },
+    {
+      key: 'ui.application_data_inspection.hits',
+      locale: 'en',
+      template: 'Hits',
+    },
+    {
+      key: 'ui.application_data_inspection.inFlight',
+      locale: 'en',
+      template: 'In flight',
+    },
+    {
+      key: 'ui.application_data_inspection.lastRefreshAt',
+      locale: 'en',
+      template: 'Last refresh (Unix ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.misses',
+      locale: 'en',
+      template: 'Misses',
+    },
+    {
+      key: 'ui.application_data_inspection.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.application_data_inspection.policy',
+      locale: 'en',
+      template: 'Policy',
+    },
+    {
+      key: 'ui.application_data_inspection.reason',
+      locale: 'en',
+      template: 'Reason',
+    },
+    {
+      key: 'ui.application_data_inspection.refresh',
+      locale: 'en',
+      template: 'Refresh diagnostics',
+    },
+    {
+      key: 'ui.application_data_inspection.source',
+      locale: 'en',
+      template: 'Source',
+    },
+    {
+      key: 'ui.application_data_inspection.status',
+      locale: 'en',
+      template: 'Status',
+    },
+    {
+      key: 'ui.application_data_inspection.subscribers',
+      locale: 'en',
+      template: 'Subscribers',
+    },
+    {
+      key: 'ui.application_data_inspection.title',
+      locale: 'en',
+      template: 'Application data inspection',
+    },
+    {
+      key: 'ui.application_data_inspection.total',
+      locale: 'en',
+      template: 'Showing {shown} of {total} views',
+    },
+    {
+      key: 'ui.application_data_inspection.unavailable',
+      locale: 'en',
+      template: 'Diagnostics unavailable',
+    },
+    {
+      key: 'ui.application_data_inspection.updatedAt',
+      locale: 'en',
+      template: 'Updated (Unix ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.yes',
+      locale: 'en',
+      template: 'Yes',
+    },
+    {
       key: 'ui.assistant_tools.agent_message',
       locale: 'en',
       template: 'Check what it will send.',
