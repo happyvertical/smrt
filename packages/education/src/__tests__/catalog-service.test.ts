@@ -355,6 +355,17 @@ describe('CatalogService projections', () => {
         assetId: 'worksheet-asset',
       },
     ]);
+    const materials = await service.projectCourseMaterials({
+      tenantId: 'family-a',
+      actorUserId: 'learner-a',
+      courseId: 'course-1',
+    });
+    expect(materials?.sections[0]?.lessons).toEqual([
+      {
+        lesson: { id: 'lesson-1' },
+        assets: projection?.sections[0]?.lessons[0]?.assets,
+      },
+    ]);
     listAssets.mockClear();
     const structure = await service.projectCourse({
       tenantId: 'family-a',

@@ -12,6 +12,7 @@
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { withPageReadScope } from '@happyvertical/smrt-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GroupCollection } from '../collections/GroupCollection.js';
 import { GroupMemberCollection } from '../collections/GroupMemberCollection.js';
@@ -546,6 +547,49 @@ describe('PermissionResolver', () => {
     expect(result.permissions.has('articles.create')).toBe(true);
     expect(result.permissions.has('articles.update')).toBe(true);
     expect(result.permissions.has('articles.delete')).toBe(false);
+  });
+
+  it('shares page tenant, membership and grant rows but computes a fresh result each time', async () => {
+    const user = await users.create({ email: 'page-reader@example.com' });
+    const tenant = await tenants.create({ name: 'Page Reader Org' });
+    const role = await roles.create({ name: 'Page Reader' });
+    const permission = await permissions.create({
+      slug: 'articles.read',
+      name: 'Read Articles',
+    });
+    for (const row of [user, tenant, role, permission]) await row.save();
+    await rolePermissions.addPermission(role.id!, permission.id!);
+    const membership = await memberships.create({
+      userId: user.id,
+      tenantId: tenant.id,
+      roleId: role.id,
+    });
+    await membership.save();
+
+    const resolver = await PermissionResolver.create({ db: tenants.db });
+    const query = vi.spyOn(tenants.db, 'query');
+    const reads = (tablePattern: RegExp) =>
+      query.mock.calls.filter(([sql]) => tablePattern.test(sql));
+    const resolve = () => resolver.resolvePermissions(user.id!, tenant.id!);
+
+    await withPageReadScope(async () => {
+      const first = await resolve();
+      expect(first.permissions.delete('articles.read')).toBe(true);
+      const second = await resolve();
+      expect(second.permissions.has('articles.read')).toBe(true);
+    });
+
+    expect(reads(/SELECT .* FROM "?tenants"?\s+WHERE/i)).toHaveLength(1);
+    expect(reads(/SELECT .* FROM "?role_permissions"?\s+WHERE/i)).toHaveLength(
+      1,
+    );
+    expect(reads(/SELECT .* FROM "?permissions"?\s+WHERE/i)).toHaveLength(1);
+    expect(reads(/SELECT .* FROM "?memberships"?\s+WHERE/i)).toHaveLength(1);
+
+    await rolePermissions.removePermission(role.id!, permission.id!);
+    await expect(withPageReadScope(resolve)).resolves.toMatchObject({
+      permissions: new Set(),
+    });
   });
 
   it('should reuse a provided membership instead of querying it again', async () => {

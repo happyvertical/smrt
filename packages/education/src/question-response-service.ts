@@ -306,6 +306,7 @@ export class QuestionResponseService extends LearnerService {
     const enrollment = await this.requireEnrollment(
       request,
       'education.learner.respond',
+      true,
     );
     await this.requireResponseAuthor(request, enrollment, 'learner');
     const lesson = await this.lessonQuestions(
@@ -353,6 +354,7 @@ export class QuestionResponseService extends LearnerService {
     const enrollment = await this.requireEnrollment(
       request,
       own ? 'education.learner.respond' : 'education.learner.review-response',
+      true,
     );
     const lesson = await this.lessonQuestions(
       request.tenantId,
@@ -432,11 +434,13 @@ export class QuestionResponseService extends LearnerService {
   async listActivityResponseLessons(
     request: ListActivityResponseLessonsRequest,
   ): Promise<ActivityResponseLessonPage> {
-    const enrollment = await this.requireEnrollment(
+    const { enrollment, learner } = await this.requireEnrollmentAccess(
       request,
       'education.learner.review-response',
+      true,
     );
-    await this.requireResponseAuthor(request, enrollment, 'guardian');
+    if (learner.userId === request.actorUserId)
+      throw new LearnerAuthorizationError();
     const limit = request.limit ?? DEFAULT_ACTIVITY_LESSON_PAGE_SIZE;
     if (
       !Number.isSafeInteger(limit) ||
@@ -464,6 +468,7 @@ export class QuestionResponseService extends LearnerService {
       this.db,
       request.tenantId,
       enrollmentId,
+      this.canSharePageReads,
     );
     if (!selection) return { lessons: [], nextCursor: null };
     if ([...selection.pinLearnerIds].some((id) => id !== enrollment.learnerId))
@@ -606,6 +611,7 @@ export class QuestionResponseService extends LearnerService {
       this.db,
       tenantId,
       String(enrollment.id),
+      this.canSharePageReads,
     );
     if (!selection) throw new QuestionResponseScopeError();
     // Pins always belong to the enrollment's own learner.

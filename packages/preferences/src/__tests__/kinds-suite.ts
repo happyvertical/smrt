@@ -1,12 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { withPageReadScope } from '@happyvertical/smrt-core';
 import {
   resetTenancy,
   setupTestTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
+import {
+  PermissionCatalogService,
+  registerPermissionDefinitions,
+} from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UiPreferenceRecordCollection } from '../collections/UiPreferenceRecordCollection.js';
 import {
   ASSISTANT_SETTINGS_PREFERENCE_KIND,
@@ -100,6 +104,35 @@ export function preferenceKindsSuite(
       NOTE_TENANT,
       NOTE_USER,
     ];
+
+    it('shares only definitions across tier reads and checks grants every time', async () => {
+      const catalog = vi.spyOn(
+        PermissionCatalogService.prototype,
+        'getCatalog',
+      );
+      const load = (permissions: string[]) =>
+        withTenant(
+          { tenantId, userId: alice, permissions: new Set(permissions) },
+          () => store.load(NOTE_KIND, 'admin'),
+        );
+      try {
+        await withPageReadScope(async () => {
+          expect((await load([NOTE_USER])).canCustomize).toEqual({
+            user: true,
+            tenant: false,
+          });
+          expect((await load([NOTE_TENANT])).canCustomize).toEqual({
+            user: false,
+            tenant: true,
+          });
+        });
+        expect(catalog).toHaveBeenCalledTimes(1);
+        await withPageReadScope(() => load([]));
+        expect(catalog).toHaveBeenCalledTimes(2);
+      } finally {
+        catalog.mockRestore();
+      }
+    });
 
     it('round trips owner assistant settings, conflicts on stale writes and resets to all on', async () => {
       const dispose = registerPermissionDefinitions([

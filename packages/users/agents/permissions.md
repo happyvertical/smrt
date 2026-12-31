@@ -42,6 +42,15 @@ consumers; membership null can mean inherited authority.
    carries no membership, so `membershipId` stays null: a session bound to that
    ancestor does not load (#6044).
 
+## Read-only page loads
+
+Within an explicit core `withPageReadScope()`, catalog scope entry and
+permission resolution can reuse identical tenant, membership, tenant override, role
+grant, and permission slug SQL reads on the same executor. Collection
+interceptors, catalog authorizers and the final
+permission calculation still run per call. Session admission and
+transaction-bound reads query live.
+
 ## Permission precedence
 
 Apply these layers in order, later layers overriding earlier ones:

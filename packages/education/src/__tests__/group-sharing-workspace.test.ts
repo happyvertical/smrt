@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { getTestDatabase, withPageReadScope } from '@happyvertical/smrt-core';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import { getCurrentTenant, withTenant } from '@happyvertical/smrt-tenancy';
 import {
@@ -31,6 +31,21 @@ const classes = [
   'Session',
   'EducationGroup',
 ];
+it('retries failed workspace metadata reads within one page', async () => {
+  const id = randomUUID();
+  let calls = 0;
+  const db = {
+    get: async () => {
+      calls++;
+      return null;
+    },
+  } as unknown as DatabaseInterface;
+  await withPageReadScope(async () => {
+    await expect(isGroupTenant(db, id)).rejects.toThrow();
+    await expect(isGroupTenant(db, id)).rejects.toThrow();
+  });
+  expect(calls).toBe(2);
+});
 describe('trusted exact workspace-kind metadata', () => {
   let db: DatabaseInterface;
   let admin: DatabaseInterface | undefined;

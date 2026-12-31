@@ -1,14 +1,22 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { getTestDatabase, withPageReadScope } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { LessonProgressCollection } from '../collections.js';
 import { resolveEnrollmentLessons } from '../course-release-scope.js';
 import {
@@ -243,6 +251,38 @@ async function setup() {
 }
 
 describe('LearnerService release pins', () => {
+  it('shares the effective release read with the plan and isolates mutable data', async () => {
+    const s = await setup();
+    await s.pin();
+    const { db, own, as } = s.f;
+    const query = vi.spyOn(db, 'query');
+    const request = { ...own, enrollmentId: s.enrollmentId };
+    const ids = s.ids(s.rel1);
+    await as(own, () =>
+      withPageReadScope(async () => {
+        const selection = await resolveEnrollmentLessons(
+          db,
+          own.tenantId,
+          s.enrollmentId,
+          true,
+        );
+        if (!selection) throw new Error('Expected a release pin');
+        selection.lessons.length = 0;
+        const plan = await s.plans.getEnrollmentPlan(request);
+        expect(plan.lessons.map(({ lesson }) => lesson.id)).toEqual([
+          ids.a,
+          ids.b,
+          ids.c,
+        ]);
+        expect(
+          query.mock.calls.filter(([sql]) =>
+            /FROM ["\x60]?enrollment_release_pins\b/i.test(sql),
+          ),
+        ).toHaveLength(1);
+      }),
+    );
+  });
+
   it('unpinned: enrollments on a plain course behave as before', async () => {
     const s = await setup();
     const { f } = s;

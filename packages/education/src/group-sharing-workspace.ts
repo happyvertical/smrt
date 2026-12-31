@@ -1,5 +1,8 @@
-import { isPostgresDatabase } from '@happyvertical/smrt-core';
+import { createPageRead, isPostgresDatabase } from '@happyvertical/smrt-core';
+import { getCurrentTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
+
+const readGroupKind = createPageRead<boolean>();
 
 /**
  * Trusted exact-tenant kind metadata, independent of activation or membership.
@@ -19,6 +22,23 @@ export async function isGroupTenant(
     )
   )
     throw new Error('Tenant kind is unavailable');
+  const actor = getCurrentTenant();
+  return readGroupKind(
+    db,
+    [
+      tenantId,
+      actor?.tenantId ?? null,
+      actor?.userId ?? null,
+      actor?.superAdminBypass === true,
+    ],
+    () => readKind(db, tenantId),
+  );
+}
+
+async function readKind(
+  db: DatabaseInterface,
+  tenantId: string,
+): Promise<boolean> {
   if (!(await db.get('tenants', { id: tenantId })))
     throw new Error('Tenant kind is unavailable');
   if (isPostgresDatabase(db)) {

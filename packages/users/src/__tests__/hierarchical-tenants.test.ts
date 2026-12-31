@@ -14,12 +14,16 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  GlobalInterceptors,
+  withPageReadScope,
+} from '@happyvertical/smrt-core';
+import {
   disableTenancy,
   enableTenancy,
   getTenantHierarchyReadScope,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PermissionCollection } from '../collections/PermissionCollection.js';
 import {
   TenantCollection,
@@ -346,6 +350,49 @@ describe('Tenant Hierarchy', () => {
           ),
         ).rejects.toThrow('authorization was denied'),
       );
+    });
+
+    it('shares the tenant SQL read while rechecking hooks and catalog authorization', async () => {
+      enableTenancy();
+      const authorize = vi
+        .fn()
+        .mockReturnValueOnce(true)
+        .mockReturnValue(false);
+      const beforeGet = vi.fn();
+      const interceptor = { beforeGet };
+      const query = vi.spyOn(tenants.db, 'query');
+      const callback = vi.fn(async () => 'allowed');
+      const options = {
+        collections: ['@happyvertical/smrt-education:Course'],
+        authorize,
+      };
+
+      GlobalInterceptors.register(interceptor);
+      try {
+        await withTenant(
+          { tenantId: grandchild1.id!, userId: 'guardian' },
+          () =>
+            withPageReadScope(async () => {
+              await expect(
+                tenants.withTenantCatalogReadScope(options, callback),
+              ).resolves.toBe('allowed');
+              await expect(
+                tenants.withTenantCatalogReadScope(options, callback),
+              ).rejects.toThrow('authorization was denied');
+            }),
+        );
+        expect(authorize).toHaveBeenCalledTimes(2);
+        expect(beforeGet).toHaveBeenCalledTimes(2);
+        expect(callback).toHaveBeenCalledTimes(1);
+        expect(
+          query.mock.calls.filter(([sql]) =>
+            /SELECT .* FROM "?tenants"?\s+WHERE/i.test(sql),
+          ),
+        ).toHaveLength(1);
+      } finally {
+        query.mockRestore();
+        GlobalInterceptors.unregister(interceptor);
+      }
     });
 
     it('keeps authorized local catalog scope at the active tenant', async () => {

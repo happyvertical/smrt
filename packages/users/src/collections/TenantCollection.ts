@@ -276,7 +276,10 @@ export class TenantCollection extends SmrtCollection<Tenant> {
     callback: () => Promise<T>,
   ): Promise<T> {
     const actor = this.requireReadScopeActor();
-    const actorTenant = await this.get({ id: actor.tenantId });
+    const actorTenant = await this.get(
+      { id: actor.tenantId },
+      { pageRead: true, cache: false },
+    );
     if (!actorTenant?.id) {
       throw new TenantHierarchyError(
         `Active tenant not found: ${actor.tenantId}`,
@@ -304,7 +307,10 @@ export class TenantCollection extends SmrtCollection<Tenant> {
     callback: () => Promise<T>,
   ): Promise<T> {
     const actor = this.requireReadScopeActor();
-    const tenant = await this.get({ id: actor.tenantId });
+    const tenant = await this.get(
+      { id: actor.tenantId },
+      { pageRead: true, cache: false },
+    );
     if (!tenant?.id || tenant.status !== TenantStatus.ACTIVE) {
       throw new TenantHierarchyError(
         'Active local tenant is unavailable',

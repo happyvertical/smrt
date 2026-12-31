@@ -1016,6 +1016,11 @@ export {
   type OperationPermissionAlias,
   resolveOperationPermissionAlias,
 } from './operation-permission.js';
+export {
+  createPageRead,
+  withoutPageReadScope,
+  withPageReadScope,
+} from './page-read.js';
 export { resolvePermissionCollection } from './permission-collection.js';
 export * from './runtime-exposure.js';
 // Plain numbers shared with the jobs and app-runtime packages (#4978).

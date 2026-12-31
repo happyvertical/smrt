@@ -62,6 +62,7 @@ export class MembershipCollection extends SmrtCollection<Membership> {
   ): Promise<Membership | null> {
     const results = await this.list({
       where: { userId, tenantId },
+      pageRead: true,
       limit: 1,
     });
     return results.length > 0 ? results[0] : null;

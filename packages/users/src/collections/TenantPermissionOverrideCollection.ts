@@ -145,6 +145,8 @@ export class TenantPermissionOverrideCollection extends SmrtCollection<TenantPer
     // Fetch all overrides for all tenants in a single query
     const allOverrides = await this.list({
       where: { tenantId: tenantIds },
+      pageRead: true,
+      cache: false,
     });
 
     // Organize overrides by tenant and effect

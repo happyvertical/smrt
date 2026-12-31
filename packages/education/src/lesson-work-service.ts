@@ -201,7 +201,10 @@ export class LessonWorkService extends SubmissionService {
         tenantId: request.tenantId,
         learnerId: request.learnerId,
       },
-      { cache: false },
+      {
+        cache: false,
+        pageRead: this.canSharePageReads && action === 'education.learner.read',
+      },
     );
     if (!row) throw new LearnerAuthorizationError();
     if (
@@ -1068,6 +1071,7 @@ export class LessonWorkService extends SubmissionService {
       await LessonActivityCollection.create({ db: this.db })
     ).list({
       where: { tenantId: request.tenantId, learnerId: request.learnerId },
+      pageRead: this.canSharePageReads,
     });
     const result: LessonActivityView[] = [];
     for (const row of rows) {

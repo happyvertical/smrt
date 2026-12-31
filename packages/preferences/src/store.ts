@@ -8,9 +8,13 @@
  * rewritten), and names the permission for each tier. Identity always comes
  * from the ambient principal.
  */
-import { RuntimeError } from '@happyvertical/smrt-core';
+import { createPageRead, RuntimeError } from '@happyvertical/smrt-core';
 import './kinds/builtin.js';
-import { checkOperationPermission } from '@happyvertical/smrt-users';
+import {
+  checkOperationPermission,
+  type PermissionCatalog,
+  PermissionCatalogService,
+} from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { UiPreferenceRecordCollection } from './collections/UiPreferenceRecordCollection.js';
 import {
@@ -131,13 +135,19 @@ function assertSurfaceId(surfaceId: string): void {
   }
 }
 
+// Permission definitions are identical across the tiers read by one page.
+// Each tier still checks the current principal, ceiling and permission set.
+const pagePermissionCatalog = createPageRead<PermissionCatalog>();
+
 async function holds(
   principal: PreferencePrincipal,
   slug: string,
   db: DatabaseInterface,
+  catalog?: PermissionCatalog,
 ): Promise<boolean> {
   const decision = await checkOperationPermission({
     ...splitPermissionSlug(slug),
+    catalog,
     db,
     tenantId: principal.tenantId,
     userId: principal.userId ?? null,
@@ -152,14 +162,15 @@ async function canWrite(
   kind: PreferenceKindDefinition,
   scope: PreferenceScope,
   db: DatabaseInterface,
+  catalog?: PermissionCatalog,
 ): Promise<boolean> {
   if (scope === 'user') {
     return (
       Boolean(principal.userId) &&
-      (await holds(principal, kind.permissions.user, db))
+      (await holds(principal, kind.permissions.user, db, catalog))
     );
   }
-  return holds(principal, kind.permissions.tenant, db);
+  return holds(principal, kind.permissions.tenant, db, catalog);
 }
 
 /** Validate one stored row for use (lenient). */
@@ -294,9 +305,14 @@ export function createPreferenceStore(
               tenant.payload,
             )
           : null;
+        const catalog = await pagePermissionCatalog(
+          db,
+          [principal.tenantId, principal.userId ?? null],
+          async () => PermissionCatalogService.create({ db }).getCatalog(),
+        );
         const [tenantWrite, userWrite] = await Promise.all([
-          canWrite(principal, kind, 'tenant', db),
-          canWrite(principal, kind, 'user', db),
+          canWrite(principal, kind, 'tenant', db, catalog),
+          canWrite(principal, kind, 'user', db, catalog),
         ]);
         return {
           kind: kind.kind,

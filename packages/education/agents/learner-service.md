@@ -34,6 +34,12 @@ executor. Host policy reads, including relationship and revocation checks, must
 use that executor so they share a `withTransaction` or `withExecutor` boundary.
 Same-tenant membership alone never grants sibling access.
 
+Hosts can wrap an authenticated, read-only page load in the core
+`withPageReadScope` helper. Learner reads then share identical identity,
+membership, enrollment and lesson facts on the same executor for that page.
+Learner and catalog authorizers still run for each operation, and each call
+receives its own projection. Transactions and delegated writes use fresh reads.
+
 ## Supported workflow
 
 - `getLearnerSetupStatus({ tenantId, actorUserId, learnerUserId })` is a
@@ -225,3 +231,10 @@ against SQLite and PostgreSQL, including actor/resource/context denial,
 concurrent creation, rollback, history preservation, and zero/null scores.
 Full DuckDB schemas remain blocked by existing upstream DDL restrictions;
 no full learner workflow support on DuckDB is claimed.
+
+For printable lists, `CatalogService.projectCourseMaterials` checks course
+visibility, reads ordered lesson identifiers within the course's sections
+and returns learner-visible assets only. It omits lesson content and never
+grants answer-key access. Identifiers use the collection projection contract
+(before-list scope plus explicit tenant checks). Use full course projections
+where hydrated lesson hooks or content are required.

@@ -52,6 +52,7 @@ import {
   type MetadataQuery,
 } from './metadata-query';
 import type { SmrtObject, SmrtObjectOptions } from './object';
+import { createPageRead, hasPageReadScope } from './page-read.js';
 import {
   DEFAULT_LIST_LIMIT,
   MAX_LIST_LIMIT,
@@ -245,6 +246,21 @@ function assertOptionalListBound(
     );
   }
   return value;
+}
+
+const readPageRows = createPageRead<Record<string, unknown>[]>();
+
+// Non-scalar binds may alias in JSON (Dates, binary, nested objects, etc).
+// Leave those queries on the ordinary path.
+function isPageBind(value: unknown): boolean {
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    (typeof value === 'number' &&
+      Number.isFinite(value) &&
+      !Object.is(value, -0))
+  );
 }
 
 /**
@@ -581,6 +597,8 @@ export interface SmrtListOptions<ModelType extends SmrtObject> {
    * Opt-in read-through cache for this call (issue #1498).
    */
   cache?: CollectionCacheConfig | false;
+  /** Share identical final SELECTs only inside an explicit read-only page scope. */
+  pageRead?: boolean;
   /**
    * Opt in to reading an allowlist of sibling types through an STI child
    * collection. Omit to retain the child-only discriminator scope.
@@ -3316,7 +3334,18 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     params: unknown[],
     cacheConfig: CollectionCacheConfig | undefined,
     describeUuidOutputs: boolean,
+    pageRead = false,
   ): Promise<Record<string, unknown>[]> {
+    if (pageRead && hasPageReadScope() && params.every(isPageBind)) {
+      const rows = await readPageRows(
+        this.db,
+        [sql, JSON.stringify(params), describeUuidOutputs],
+        () =>
+          this.queryDuckDbCanonicalSelectRows(sql, params, describeUuidOutputs),
+      );
+      // Hydration and after hooks can mutate rows. Each reader owns a copy.
+      return structuredClone(rows);
+    }
     if (!cacheConfig) {
       return await this.queryDuckDbCanonicalSelectRows(
         sql,
@@ -3466,6 +3495,8 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     filter: string | SmrtWhereClause<ModelType>,
     options: {
       cache?: CollectionCacheConfig | false;
+      /** Share identical final SELECTs only inside an explicit read-only page scope. */
+      pageRead?: boolean;
       displayLabel?: boolean;
     } = {},
   ): Promise<ModelType | null> {
@@ -3546,6 +3577,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         ? undefined
         : this.resolveReadCacheConfig(options.cache),
       this.hasDuckDbUuidColumnsOutsideHydrationSelect(),
+      options.pageRead === true,
     );
 
     if (!rows?.[0]) {
@@ -3776,6 +3808,7 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
               .cache,
           ),
       !projection && this.hasDuckDbUuidColumnsOutsideHydrationSelect(),
+      (interceptedOptions as SmrtListOptions<ModelType>).pageRead === true,
     );
 
     if (projection) {
