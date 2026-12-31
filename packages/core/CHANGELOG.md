@@ -1,5 +1,25 @@
 # @happyvertical/smrt-core
 
+## 0.82.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - reuse preview discovery and deduplicate offline knowledge packaging (#6735)
+  - skip install and build for an empty non-core coverage scope (#6737) (ci)
+  - standardize platform ownership and retire runtime Cookbook and App Shell hosting (#6734)
+  
+  ### Features
+  
+  - theme geometry, table row headings and phone shell tab fixes (#6729) (smrt-svelte)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.82.0
+  - @happyvertical/smrt-scanner@0.82.0
+  - @happyvertical/smrt-types@0.82.0
+
 ## 0.81.8
 
 ### Patch Changes
