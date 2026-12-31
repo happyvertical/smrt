@@ -2981,6 +2981,39 @@ describe('SvelteKit Route Generator', () => {
       ).rejects.toThrow(/no such model is in the manifest/);
     });
 
+    it('hosts only the child when the complete manifest has its parent', async () => {
+      const child = item('@app/lib', 'Item', false);
+      const base = item('@base/pkg', 'SmrtObject', true);
+      base.fields = {
+        secret: { type: 'text', readPermission: 'secret.read' },
+      };
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      const manifest = (objects: Record<string, any>) => ({
+        version: '1.0.0',
+        timestamp: 1,
+        objects,
+      });
+      await generateSvelteKitRoutesImpl(
+        '/test/project',
+        manifest({ '@app/lib:Item': child }),
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+        manifest({ '@app/lib:Item': child, '@base/pkg:Item': base }),
+      );
+      const route = [...vi.mocked(writeFileSync).mock.calls]
+        .reverse()
+        .find((call) =>
+          call[0].toString().endsWith('app-lib-items/+server.ts'),
+        )?.[1] as string;
+
+      expect(route).toContain('secret.read');
+    });
+
     it('refuses to choose between two same-named parents', async () => {
       await expect(
         routes({

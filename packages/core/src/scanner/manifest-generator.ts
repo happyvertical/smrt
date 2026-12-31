@@ -287,6 +287,15 @@ function targetsJsonAsset(condition: unknown): boolean {
 }
 
 /**
+ * The published manifest read beside each cached one. Read once: ancestry
+ * walks compare definitions by identity.
+ */
+const publishedManifests = new WeakMap<
+  SmartObjectManifest,
+  SmartObjectManifest | null
+>();
+
+/**
  * A dependency's declaration of a class: from the process cache, else, for a
  * class qualified with that package, from the manifest it publishes. A subpath
  * entry (`@scope/pkg/part`) registers only its own models under the package's
@@ -301,10 +310,14 @@ function lookupInPackage(
   const entry = cached ? lookupInManifest(cached, name) : undefined;
   if (entry || !cached || !isQualifiedName(name)) return entry;
   if (parseQualifiedName(name).packageName !== packageName) return undefined;
-  const published = loadExternalManifestSync(packageName, {
-    warn: false,
-    published: true,
-  });
+  let published = publishedManifests.get(cached);
+  if (published === undefined) {
+    published = loadExternalManifestSync(packageName, {
+      warn: false,
+      published: true,
+    });
+    publishedManifests.set(cached, published);
+  }
   return published ? lookupInManifest(published, name) : undefined;
 }
 

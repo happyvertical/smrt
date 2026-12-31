@@ -510,26 +510,46 @@ function findManifestParent(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest,
 ): SmartObjectDefinition | undefined {
+  return findManifestParents(objectDef, manifest)[0];
+}
+
+/**
+ * Every model `objectDef` may extend by the manifest. A model can extend a
+ * same-named model of another package, so it is never its own parent.
+ */
+function findManifestParents(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition[] {
   const key = manifestObjectKey(objectDef);
-  const parents = Object.values(manifest.objects).filter(
+  return Object.values(manifest.objects).filter(
     (candidate) =>
       manifestObjectKey(candidate) !== key &&
       manifestObjectExtends(objectDef, candidate),
   );
-  // A model may extend a same-named model of another package. By bare name
-  // alone it would match itself; with no other match, or several, its parent
-  // is unknown, and so are the tenancy and read permissions it inherits.
+}
+
+/**
+ * The parent whose tenancy and read permissions a route inherits, looked up in
+ * the complete manifest. Refuses a same-named parent known only by its bare
+ * name when none or several match: what it declares would be unknown (#6717).
+ */
+function requireManifestParent(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition | undefined {
+  const parents = findManifestParents(objectDef, manifest);
   if (
     objectDef.extends === objectDef.className &&
     !objectDef.extendsQualified &&
     parents.length !== 1
   ) {
     throw new Error(
-      `[smrt] Cannot generate routes for ${key}: it extends another package's "${objectDef.extends}", and ${
+      `[smrt] Cannot generate routes for ${manifestObjectKey(objectDef)}: it extends another package's "${objectDef.extends}", and ${
         parents.length === 0
           ? 'no such model is in the manifest'
           : `${parents.map(manifestObjectKey).join(' and ')} both match`
-      }. Import the parent from the package that declares it, and build that package so its manifest is available.`,
+      }. Import the parent from the package that declares it with @smrt(), and build that package so its manifest is available.`,
     );
   }
   return parents[0];
@@ -547,7 +567,7 @@ function collectStiHierarchyObjects(
   const walked = new Set<string>();
   while (cursor && !walked.has(manifestObjectKey(cursor))) {
     walked.add(manifestObjectKey(cursor));
-    const parent = findManifestParent(cursor, manifest);
+    const parent = requireManifestParent(cursor, manifest);
     if (!parent) break;
     if (parent.decoratorConfig?.tableStrategy === 'sti') {
       stiBase = parent;
