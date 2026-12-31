@@ -121,6 +121,37 @@ beforeEach(() => {
   mocks.registerDocuments.mockResolvedValue(undefined);
   mocks.startDocuments.mockResolvedValue(undefined);
   mocks.stopDocuments.mockResolvedValue(undefined);
+  mocks.stopImports.mockResolvedValue(undefined);
+});
+it('waits for the documents runner when the imports cannot let their handler go yet', async () => {
+  mocks.imports.mockResolvedValue({});
+  mocks.createDrain.mockClear();
+  await init();
+  const { stopWork } = mocks.createDrain.mock.calls[0][0];
+  // smrt-jobs refuses while any runner of this process still runs.
+  let reading = true;
+  let finish = () => {};
+  mocks.stopDocuments.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = () => {
+          reading = false;
+          resolve();
+        };
+      }),
+  );
+  mocks.stopImports.mockReset().mockImplementation(async () => {
+    if (reading) throw new Error('registration closed');
+  });
+  const stopping = stopWork();
+  await vi.waitFor(() => expect(mocks.stopImports).toHaveBeenCalledOnce());
+  finish();
+  await expect(stopping).resolves.toBeUndefined();
+  expect(mocks.stopImports).toHaveBeenCalledTimes(2);
+  // A refusal that is not about the documents is still reported.
+  mocks.stopImports.mockReset().mockRejectedValue(new Error('broken'));
+  await expect(stopWork()).rejects.toThrow('broken');
+  mocks.stopImports.mockReset();
 });
 it('serves the shell when import initialization or recovery fails and can retry imports lazily', async () => {
   const warn = vi.spyOn(process.stderr, 'write').mockReturnValue(true);

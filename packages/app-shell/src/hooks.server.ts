@@ -101,19 +101,24 @@ export const init = async () => {
         endStreams: closeAllStreams,
         stopWork: async () => {
           stopHostedProvisioning();
+          // The document being read finishes; no new one starts (#6711).
+          const documents = stopDocuments();
           await Promise.all([
             settleHostedProvisioning(),
-            stopShellImports(),
+            // smrt-jobs lets the imports' handler go only once every runner
+            // has stopped, so a refusal is tried again after the documents'.
+            stopShellImports().catch(async () => {
+              await documents;
+              await stopShellImports();
+            }),
             // Method runs in flight finish (at most 5 s); no new one starts.
             drainMethodRunner(),
             // Phones have their own listener in this process (#6447).
             stopPhoneAccess(),
             // A backup in progress finishes; what is due waits (#6445).
             stopBackups(),
-            // The document being read finishes; no new one starts (#6711).
-            stopDocuments(),
+            documents,
           ]);
-          // smrt-jobs lets a handler go only once every runner has stopped.
           releaseDocuments();
         },
       }),
