@@ -22,6 +22,7 @@ class AndroidSessionStoreTest {
     private fun code(state: String) = "${settings.redirectUrl}?state=$state&code=issued"
     private fun token() = JSONObject().put("audience", "https://upload.example")
         .put("scope", "profile upload:write").put("token", "test-bearer")
+        .put("upload_owner", "account-1:tenant-1")
         .put("expiresAt", System.currentTimeMillis() + 60_000)
 
     @Test fun callbackClaimsColdAttemptExactlyOnce() {
@@ -87,10 +88,34 @@ class AndroidSessionStoreTest {
         store.accept(code(next.state), 105)
         store.complete(next.state, token().put("expiresAt", 1), 106)
         val expired = store.uploadIdentity(scope, origin)!!
-        assertNotEquals(identity, expired)
+        assertEquals(identity, expired)
         assertNull(store.accessToken(scope, origin, expired))
+
+        val renewed = store.start(107)!!
+        store.accept(code(renewed.state), 108)
+        store.complete(renewed.state, token().put("token", "renewed-bearer"), 109)
+        assertEquals(identity, store.uploadIdentity(scope, origin))
+        assertEquals("renewed-bearer", store.accessToken(scope, origin, identity))
+
+        val tenantSwitch = store.start(110)!!
+        store.accept(code(tenantSwitch.state), 111)
+        store.complete(tenantSwitch.state, token().put("upload_owner", "account-1:tenant-2"), 112)
+        assertNotEquals(identity, store.uploadIdentity(scope, origin))
+        assertNull(store.accessToken(scope, origin, identity))
+
+        val noOwner = store.start(113)!!
+        store.accept(code(noOwner.state), 114)
+        store.complete(noOwner.state, token().apply { remove("upload_owner") }, 115)
+        assertNull(store.uploadIdentity(scope, origin))
+        assertNull(store.accessToken(scope, origin, ""))
+        assertTrue(store.status(116).getBoolean("signedIn"))
         store.signOut()
         assertNull(store.uploadIdentity(scope, origin))
+        val returning = store.start(117)!!
+        store.accept(code(returning.state), 118)
+        store.complete(returning.state, token(), 119)
+        assertEquals(identity, store.uploadIdentity(scope, origin))
+        assertFalse(records.value!!.contains("account-1:tenant-1"))
     }
 
     @Test fun envelopeBindsValueToItsRecordAndRejectsDamage() {

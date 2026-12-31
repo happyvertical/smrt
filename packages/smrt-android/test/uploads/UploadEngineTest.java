@@ -484,6 +484,24 @@ public final class UploadEngineTest {
             check("done".equals(store.read("capture-1").get("state")), "a waiting record is picked up again");
         }
 
+        // A verification window can end before the server finishes. Request a later poll.
+        try (FakeServer server = new FakeServer()) {
+            UploadStore store = new UploadStore(Files.createTempDirectory("smrt-q").toFile());
+            File clip = new File(media, "clip.mp4");
+            TestHost host = new TestHost();
+            queue(store, server, media, "capture-1", 1);
+            server.verifyPolls = 1000;
+            UploadRunner runner = new UploadRunner(store, source(clip), true, host).timing(60_000, 1, 2);
+            check(runner.drain(() -> false) == UploadRunner.Result.RETRY, "unfinished verification schedules another run");
+            check("verifying".equals(store.read("capture-1").get("state")), "the record keeps verifying");
+            long sent = server.count("PUT", "/store/");
+            server.verifyPolls = 1;
+            UploadRunner reopened = new UploadRunner(store, source(clip), true, host).timing(60_000, 1, 2);
+            check(reopened.drain(() -> false) == UploadRunner.Result.IDLE, "later verification completes");
+            check("done".equals(store.read("capture-1").get("state")), "the persisted upload is done");
+            check(sent == server.count("PUT", "/store/"), "retry only checks the existing committed upload");
+        }
+
         // Refused by the server: failed, and the next upload still runs.
         try (FakeServer server = new FakeServer()) {
             UploadStore store = new UploadStore(Files.createTempDirectory("smrt-q").toFile());

@@ -30,13 +30,14 @@ into uploads in `smrt-android.json`. These are the upload-related fields.
 }
 ```
 
-The authentication server must explicitly return the required `scope` and
-an `audience` equal to the exact configured HTTPS origin. The upload engine
-uses the native session's scoped token. Android separates queued records
-by the private session identity and packaged upload configuration. The
-queue survives a process restart under that identity. Signing out and
-authorizing another session starts a different queue. Keep the same product
-configuration across upgrades when you need to resume existing jobs.
+The trusted token endpoint must return the required `scope`, an `audience`
+equal to the exact configured HTTPS origin, and a stable opaque `upload_owner`
+for the granted account and any active tenant. A missing owner leaves uploads
+unavailable. The queue stays private to that owner and packaged configuration.
+After reauthorization as the same owner, call `uploads.resume` to retry
+records that needed sign-in. A different owner receives a separate queue.
+The scheduler retries when the server is still verifying a committed
+upload at the end of a polling window.
 
 ## Call from the app
 

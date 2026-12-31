@@ -37,6 +37,8 @@ final class UploadRunner {
     enum Result {
         /** Nothing more can be done now without the user. */
         IDLE,
+        /** Continue this drain, then request a later verification run. */
+        VERIFY_LATER,
         /** An upload is waiting for the network or the server; run again later. */
         RETRY,
         /** Stopped on request before the queue was empty. */
@@ -117,6 +119,7 @@ final class UploadRunner {
             }
             try {
                 Set<String> tried = new HashSet<>();
+                boolean verificationPending = false;
                 while (true) {
                     if (stop.stopped() || !host.active()) {
                         return Result.STOPPED;
@@ -137,12 +140,14 @@ final class UploadRunner {
                                 continue;
                             }
                             draining = false;
-                            return Result.IDLE;
+                            return verificationPending ? Result.RETRY : Result.IDLE;
                         }
                     }
                     tried.add(UploadJson.string(next.get("id")));
                     Result result = sendOne(next, stop);
-                    if (result != null) {
+                    if (result == Result.VERIFY_LATER) {
+                        verificationPending = true;
+                    } else if (result != null) {
                         return result;
                     }
                 }
@@ -330,6 +335,7 @@ final class UploadRunner {
                 finish(id, UploadPolicy.STATE_DONE, null);
             } else {
                 finish(id, UploadPolicy.STATE_VERIFYING, "The server is still checking the file.");
+                return Result.VERIFY_LATER;
             }
             return null;
         } catch (UploadEngine.SignedOutException e) {

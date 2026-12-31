@@ -17,6 +17,13 @@ internal object AuthPolicy {
     fun challenge(verifier: String): String =
         encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
 
+    /** The trusted token endpoint identifies the account and any tenant behind the grant. */
+    fun uploadIdentity(descriptor: String, owner: String?): String? {
+        if (owner == null || !owner.matches(Regex("[A-Za-z0-9_:.~-]{1,256}"))) return null
+        val input = "smrt-upload-owner-v1\u0000$descriptor\u0000$owner".toByteArray(Charsets.UTF_8)
+        return encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(input))
+    }
+
     fun form(vararg fields: Pair<String, String>) = fields.joinToString("&") { (name, value) ->
         "$name=${URLEncoder.encode(value, "UTF-8")}"
     }

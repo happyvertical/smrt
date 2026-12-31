@@ -88,7 +88,12 @@ internal class AndroidSessionStore(
         if (attempt?.optString("state") == state && !attempt.has("verifier")) {
             record.remove("attempt")
             record.put("status", if (token == null) "failed" else "signedIn")
-            if (token != null) record.put("session", token.put("identity", AuthPolicy.nonce()))
+            if (token != null) {
+                val owner = token.remove("upload_owner") as? String
+                val config = checkNotNull(settings)
+                val identity = AuthPolicy.uploadIdentity(config.descriptor, owner)
+                record.put("session", token.put("identity", identity))
+            }
             save(record)
         }
     }
@@ -123,12 +128,13 @@ internal class AndroidSessionStore(
     }
 
     fun uploadIdentity(scope: String, origin: String): String? = synchronized(lock) {
-        uploadSession(scope, origin)?.getString("identity")
+        uploadSession(scope, origin)?.optString("identity")?.takeIf(String::isNotEmpty)
     }
 
     fun accessToken(scope: String, origin: String, identity: String): String? = synchronized(lock) {
         val session = uploadSession(scope, origin) ?: return null
-        if (session.optString("identity") != identity || session.getLong("expiresAt") <= System.currentTimeMillis()) {
+        if (identity.isEmpty() || session.optString("identity") != identity ||
+            session.getLong("expiresAt") <= System.currentTimeMillis()) {
             return null
         }
         session.getString("token")

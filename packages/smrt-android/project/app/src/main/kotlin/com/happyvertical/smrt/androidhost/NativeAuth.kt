@@ -117,6 +117,7 @@ internal fun exchangeAuthCode(
         val audience = (response.opt("audience") as? String)?.takeIf { it == settings.uploadOrigin }.orEmpty()
         return JSONObject().put("token", token).put("expiresAt", now() + expires * 1000)
             .put("scope", scope).put("audience", audience)
+            .put("upload_owner", response.opt("upload_owner") as? String)
     } finally {
         connection.disconnect()
     }
