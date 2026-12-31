@@ -80,6 +80,7 @@ import {
   staffPrincipalFor,
 } from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
+import { runPackageOperation } from './package-operations.ts';
 import {
   allowsPhoneAccessMcp,
   isPhoneAccessTool,
@@ -107,6 +108,8 @@ export interface CatalogTool {
   risky: boolean;
   /** Engine-owned search over the named app model. */
   recordSearchModel?: string;
+  /** An operation a package recipe of the app publishes (`package-operations.ts`). */
+  packageOperation?: { recipe: string; name: string };
   /**
    * Set only by `listStaffCatalog` (#5197): the tool is in a STAFF member's
    * catalog and runs as the staff principal, never the owner's.
@@ -463,8 +466,34 @@ export async function listAppTools(
     risky: isRiskyTool(t.name),
     ...(isRiskyTool(t.name) ? { annotations: { destructiveHint: true } } : {}),
   }));
+  const taken = new Set([...reserved, ...tools.map((t) => t.name)]);
+  // Package operations run on the live app only (the engine refuses them in
+  // a draft). A tool name a model client cannot use, or one another tool
+  // already has, is left out: the operation stays on REST and its form.
+  const operations: CatalogTool[] = [];
+  if (target === 'live' && host.def.recipes?.length)
+    for (const o of await host.packageOperations(caller)) {
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(o.tool) || taken.has(o.tool)) continue;
+      taken.add(o.tool);
+      operations.push({
+        name: o.tool,
+        description: o.description,
+        inputSchema: o.inputSchema,
+        side: 'app',
+        risky: o.effect === 'destructive',
+        annotations:
+          o.effect === 'read'
+            ? { readOnlyHint: true }
+            : {
+                readOnlyHint: false,
+                destructiveHint: o.effect === 'destructive',
+              },
+        packageOperation: { recipe: o.recipe, name: o.name },
+      });
+    }
   return [
     ...generated,
+    ...operations,
     ...(target === 'live' && host.def.salePosting
       ? SALE_POSTING_TOOLS.map((t) => ({
           name: t.name,
@@ -480,11 +509,7 @@ export async function listAppTools(
           annotations: { readOnlyHint: false, idempotentHint: true },
         }))
       : []),
-    ...recordSearchTools(
-      host.def,
-      caller,
-      new Set([...reserved, ...tools.map((t) => t.name)]),
-    ),
+    ...recordSearchTools(host.def, caller, taken),
   ];
 }
 
@@ -874,6 +899,17 @@ async function dispatchInner(
     );
   }
   const who = { id: principal.id, tenantId: principal.tenantId ?? '' };
+  if (tool.packageOperation) {
+    // The same call the REST route and the form make: an operation that
+    // cannot be undone comes back as a pending approval, never run here.
+    const outcome = await runPackageOperation(
+      await requireOwner(who),
+      tool.packageOperation.recipe,
+      tool.packageOperation.name,
+      args,
+    );
+    return { content: asText(outcome), structuredContent: outcome };
+  }
   if (tool.recordSearchModel) {
     try {
       const output = await runRecordSearch(
