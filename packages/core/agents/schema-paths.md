@@ -898,7 +898,7 @@ with `table.retire-unsupported`. An identically named table later on
 `search_path` is outside the app and is left alone.
 
 **Table-limited runs.** A run limited to named tables (`tables`: lazy
-activation, the run-time model editor, `requireComplete`) neither plans nor
+activation and `requireComplete`) neither plans nor
 reports retirements: retiring waits for the next whole-schema migrate. A
 limited run writes no migrate record, so the build stamp still forces that
 migrate before production starts, except for a lazily activated local database
@@ -911,18 +911,11 @@ throws `RetiredTableInUseError` for a run-time table under a retired name; its
 time: `generateDDLFromColumns` (registry/schema-builder.ts) and
 `SchemaGenerator.generateSQL` only render preview text.
 
-**Run-time lists.** The app model editor journals every list in
-`_smrt_app_model_changes`; a whole-schema migrate in any process reads it
-(in the active schema, `public` for implicit PostgreSQL retirements) and counts each list's table,
-its snake-cased plural, as declared. `createAppModelEditor` therefore refuses a
-custom `store` that does not append through a store `createAppModelHistory`
-made (`MODEL_HISTORY_JOURNAL_REQUIRED`); a wrapper that delegates to one is
-fine. A run-time model app code registers directly with `registerRuntimeModel`
-is not in the journal: only the process that registered it knows it, so in any
-other process only the retirement's definition match protects its table. The
-template host's own tables (`template-sveltekit/host/state.ts`,
-`onboarding.ts`) are created with raw `CREATE TABLE`, are not models and are
-unknown to the retire step; that matters only if a retirement ever names one.
+**Run-time lists.** A whole-schema migrate continues to read existing
+`_smrt_app_model_changes` rows to protect historical list tables. A model
+registered directly with `registerRuntimeModel` is known to the process that
+registered it. In another process, the retirement's definition match protects
+that table.
 
 **Build stamp.** `retiredTablesStampInput()` (table, whether rows may be
 discarded, and the columns of each definition, not their releases) is part of
@@ -2593,8 +2586,7 @@ new code cannot insert. Ship a needed data step with the schema change. A field 
 `table`, `column`, `since` and a non-empty `reason`. Review that reason as a data
 decision. Entries that match no leftover in either rehearsal fail as stale.
 
-A table a package declares retired (see "Retiring a table (#5005)") is the one
-way a model table leaves a release. For each rehearsed snapshot that holds it,
+A retirement (see "Retiring a table (#5005)") explicitly drops a model table. For each rehearsed snapshot that holds it,
 the gate seeds the table like any model table, migrates, and asserts the table
 is gone and the schema converges. It also fails a declaration whose table is in
 no supported snapshot (stale), whose `lastOwner` did not declare it in a
@@ -2603,6 +2595,14 @@ supported release (`owners/<release>.json`, written by
 manifests, pruned with its snapshot), or whose `lastOwner` is not in the
 declaring package. A table the code simply stopped declaring, with no
 declaration, still fails as an old column that holds data.
+
+An archive stays in the database. The rehearsal checks each declaration in
+[`retained-source-tables.json`](../release-upgrade/README.md) against the
+published owners, original schema and complete seeded rows. An active package
+must name the current models that receive its backfill. Use
+`removedPackage: true` only when the package and its former owners have left
+the workspace and the operator retains the data for application migration or
+rollback. Neither declaration creates a table on fresh installs.
 
 Migrate refuses a database whose last migrate record is older than the floor.
 It names the supported release and the first upgrade to run.

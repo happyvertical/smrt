@@ -158,11 +158,10 @@ test('template run plans execute the real DOM inventory through its existing con
   const third = templateVitestRuns('template-3', expectedFiles);
   assert.deepEqual(third.map((run) => run.config), [
     'vitest.config.ts',
-    'vitest.integration.config.ts',
     'vitest.dom.config.ts',
   ]);
-  assert.deepEqual(third[2].files, domFiles);
-  assert.deepEqual(third[2].args, ['--config', 'vitest.dom.config.ts', ...domFiles]);
+  assert.deepEqual(third[1].files, domFiles);
+  assert.deepEqual(third[1].args, ['--config', 'vitest.dom.config.ts', ...domFiles]);
   for (const file of domFiles) assert.ok(third[0].args.includes(`--exclude=**/${file}`), file);
   // Existing part count and public result version do not change for a config run.
   assert.equal(PARTS.length, 5);
@@ -266,7 +265,7 @@ test('a zero-file shard fails even when every required case passes elsewhere', (
   assert.equal(verdict.passed, false);
   assert.match(messages(verdict), /part template-2 ran no test files/);
   // Its files are then absent from every part.
-  assert.match(messages(verdict), /cookbookHost\.part3\.test\.ts ran in no part/);
+  assert.match(messages(verdict), /languages-session-ssr\.integration\.test\.ts ran in no part/);
 });
 
 test('a non-zero shard exit fails even when every required case passes', () => {
@@ -339,16 +338,16 @@ test('the per-file floor catches a split file that lost its tests', () => {
   const parts = healthyParts();
   const file = parts
     .flatMap((p) => p.files)
-    .find((f) => f.file === '__tests__/cookbookApply.welder.integration.test.ts');
+    .find((f) => f.file === '__tests__/cookbook-generation.integration.test.ts');
   file.tests = 0;
   file.passed = 0;
   const verdict = run({ parts });
   assert.equal(verdict.passed, false);
   assert.match(
     messages(verdict),
-    /cookbookApply\.welder\.integration\.test\.ts ran no passing tests/,
+    /cookbook-generation\.integration\.test\.ts ran no passing tests/,
   );
-  assert.match(messages(verdict), /cookbookApply\.welder\.integration\.test\.ts ran 0 passing/);
+  assert.match(messages(verdict), /cookbook-generation\.integration\.test\.ts ran 0 passing/);
 });
 
 test('a test file in no part, in two parts, or outside the glob fails', () => {

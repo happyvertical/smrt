@@ -17,7 +17,7 @@ and adds no tables, routes, global registry or migration.
 | Need | Existing owner |
 | --- | --- |
 | Declared subclass field in the shared STI table | `@meta()` or `Meta<T>` and the model's save path |
-| An app-defined field or list with its own schema | [App model editor](agents/app-models.md) |
+| An app-defined field or list with its own schema | [Runtime model primitives](agents/runtime-model.md) |
 | Scoped working memory | [Object memory](agents/memory.md) |
 | Stored profile, place or asset values | Their respective model APIs |
 | Accepted facts and provenance | [Facts](../facts/README.md) |
@@ -126,16 +126,13 @@ restrictions. Only forward caller conditions for explicitly offered fields.
 See [collection query rules](agents/collection-reads.md#metadata-search)
 for access checks, storage formats, limits and indexing.
 
-## Live cookbook exposure
+## Application-configured runtime exposure
 
-Generate the installed superset once with explicit `smrt({ expose })`, then install
-`createCookbookRuntimeExposure()` with `setRuntimeExposureGate()` before serving.
-REST answers 404 for disabled models; MCP/CLI and assistant manifest tools filter
-listings and refuse stale calls. Tenant engines and a host predicate decide each
-request. Enable/disable needs no regeneration or restart. Use the same gate to
-project screen definitions and cookbook navigation. See
-[the host integration contract](agents/runtime-exposure.md) for examples,
-notifications, fail-closed storage handling, and the remaining eager-startup limit.
+Declare the installed REST allowlist with `smrt({ expose })`. An application
+can narrow it at runtime by installing its own rule with
+`setRuntimeExposureGate()`. Generated transports evaluate the rule with trusted
+tenant context when listing or calling an operation. See
+[the runtime exposure contract](agents/runtime-exposure.md).
 
 ## Installation
 

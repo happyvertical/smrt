@@ -8,14 +8,14 @@ const { postSetting } = vi.hoisted(() => ({
     }),
   ),
 }));
-vi.mock('@happyvertical/smrt-template-sveltekit/host/sveltekit-client', () => ({
+vi.mock('../../template/src/lib/settings-client.js', () => ({
   postSetting,
 }));
 vi.mock('@happyvertical/smrt-svelte/app', async () => ({
   ShellSettingsPage: (await import('./AcceptedFeedbackFrame.svelte')).default,
 }));
 
-import InferenceSettingsPage from '../../host/InferenceSettingsPage.svelte';
+import InferenceSettingsPage from '../../template/src/lib/components/InferenceSettingsPage.svelte';
 
 const refused = (key: string) => ({
   ok: false,

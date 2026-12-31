@@ -55,8 +55,8 @@ describe('application shell', () => {
     expect(read('settings/[section=settingsSection]/+page.svelte')).toContain(
       'onSignOut={signOut}',
     );
-    expect(read('../lib/sign-out.ts')).toContain('@happyvertical/smrt-template-sveltekit/host/sveltekit-client');
-    const client = readFileSync(join(__dirname, '..', 'host', 'sveltekit-client.ts'), 'utf8');
+    expect(read('../lib/sign-out.ts')).toContain('./settings-client.js');
+    const client = read('../lib/settings-client.ts');
     expect(client).toContain("method: 'POST'");
     expect(read('sign-out/+server.ts')).toContain(
       'export const POST = createSignOutHandler(runtime)',

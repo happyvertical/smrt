@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Applications publish a built server bundle (`build/`), not source that a
 // consumer's Vite compiles, so they have no library condition to declare.
-const APPLICATIONS = new Set(['@happyvertical/smrt-app-shell']);
+const APPLICATIONS = new Set();
 const NOT_SHIPPED = /(^|\/)(__tests__|__fixtures__|fixtures|tests?|stories)\//;
 
 function shipsSvelte(dir, prefix = '') {

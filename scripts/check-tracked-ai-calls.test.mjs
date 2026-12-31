@@ -52,23 +52,6 @@ const ai = await getAI({ type: 'openai' });
   }
 });
 
-test('admits prepared-client construction but still rejects an untracked call there', () => {
-  const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
-  const root = repo({
-    [file]: `const { getAI } = await import('@happyvertical/ai');
-const ai = await getAI(authorizedOptions);
-await ai.chat(messages, { promptKey: 'test.chat' });
-`,
-  });
-  try {
-    const errors = evaluate(scanRepository(root), { [file]: ALLOWED[file] });
-    assert.equal(errors.length, 1);
-    assert.match(errors[0], /on a client that did not come from the tracked path/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test('admits one private Ollama chat delegation and rejects any extra dispatch or provider setup', () => {
   const file = 'packages/chat/src/local-ollama-context.ts';
   const allowed = { [file]: ALLOWED[file] };
@@ -82,25 +65,6 @@ test('admits one private Ollama chat delegation and rejects any extra dispatch o
     "import ollama from 'ollama';",
   ]) {
     assert.equal(evaluateOllama(`${delegate}\n${extra}`).length, 1, extra);
-  }
-});
-
-test('rejects direct dispatch on a factory result in the prepared-binding module', () => {
-  const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
-  for (const call of [
-    'await (await getAI(authorizedOptions)).chat(messages);',
-    'const response = await (await getAI(authorizedOptions))\n  .chat(messages);',
-  ]) {
-    const root = repo({
-      [file]: `const { getAI } = await import('@happyvertical/ai');\n${call}\n`,
-    });
-    try {
-      const errors = evaluate(scanRepository(root), { [file]: ALLOWED[file] });
-      assert.equal(errors.length, 1);
-      assert.match(errors[0], /builds a provider client with getAI/);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
   }
 });
 

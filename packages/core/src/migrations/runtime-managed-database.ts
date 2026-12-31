@@ -11,7 +11,7 @@ const logger = createLogger({ level: 'info' });
  * can name them.
  */
 export interface RuntimeManagedDatabaseDeclaration {
-  /** The package that opens the database and builds its schema, e.g. `@happyvertical/smrt-app-shell`. */
+  /** The package that opens the database and builds its schema, such as an application package. */
   owner: string;
   /** Why core's migrate never runs against it, in one sentence. */
   reason: string;
@@ -29,12 +29,7 @@ const revokedRecords = new WeakSet<DeclarationRecord>();
 
 // Keyed by handle and driver client (`handle-registry.ts`), and by object
 // identity only: no file path, and it is not
-// shared across threads (a worker thread has its own module instance and
-// registry). The app-shell engine therefore declares in `AppRuntime.boot`, once
-// per handle it opens: each engine worker is its own thread with its own
-// handle, and a new worker is spawned on every definition change; a draft copy
-// or publish rehearsal is a different file with its own handle. Each of those
-// boots declares its own handle; none inherits another's.
+// shared across threads (a worker must declare each handle it opens).
 const declarations = new HandleRegistry<DeclarationRecord>(
   (record) => !revokedRecords.has(record),
 );

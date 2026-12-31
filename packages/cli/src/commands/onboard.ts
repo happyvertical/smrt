@@ -36,12 +36,12 @@ const layout = [
 const concepts = [
   'Objects are @smrt() domain classes. Collections query and manage objects through the configured database.',
   'The build manifest records models, schemas, and declared operations. Migrations apply the schema.',
-  'Recipes bundle domain features. A cookbook selects recipes, features, and policies for a host.',
+  'Cookbooks are design-time inputs only. Use one platform shell per app. Products own their policy and SDKs.',
   'Generated REST, CLI, MCP, and AI surfaces expose declared operations. Runtime permissions and tenant context govern access.',
 ];
 const gettingStarted = [
-  `Run smrt cookbook validate <file>, then smrt cookbook apply <file> [dir]. Apply defaults to the CLI-bundled SvelteKit template (${DEFAULT_TEMPLATE}).`,
-  'Run smrt kitchen to compose a cookbook and scaffold a project.',
+  `Use smrt cookbook validate <file> to check a blueprint. The smrt cookbook apply default (${DEFAULT_TEMPLATE}) still bundles a legacy host. Do not extend it.`,
+  'Use smrt kitchen for planning. Keep routes and composition in app source.',
   'See the separate smrt-start repository for a production-shaped reference and an explicit git-template option.',
 ];
 const nextSteps = [

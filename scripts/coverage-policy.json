@@ -40,14 +40,6 @@
     "name": "@happyvertical/smrt-app-runtime"
   },
   {
-    "path": "packages/app-shell",
-    "status": "pending",
-    "tier": "T2",
-    "rationale": "Measure all unit, packed, browser and PostgreSQL shards over the shipped server and UI surface.",
-    "issue": 6539,
-    "name": "@happyvertical/smrt-app-shell"
-  },
-  {
     "path": "packages/approvals",
     "tier": "T2",
     "status": "enforced"
@@ -439,6 +431,16 @@
     "verification": "Run swift test at the repository root for the native XCTests. Build and run the iOS simulator WKWebView fixture as documented in the package's Fixture/README.md."
   },
   {
+    "path": "packages/smrt-linux",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
+    "path": "packages/smrt-macos",
+    "tier": "T3",
+    "status": "enforced"
+  },
+  {
     "path": "packages/smrt-manual",
     "status": "pending",
     "tier": "T3",
@@ -500,6 +502,11 @@
     "status": "enforced",
     "tier": "T2",
     "rationale": "V8 reported 2542/2791 shipped lines. All 434 tests passed."
+  },
+  {
+    "path": "packages/smrt-windows",
+    "tier": "T3",
+    "status": "enforced"
   },
   {
     "path": "packages/smrt-workbench",

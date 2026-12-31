@@ -120,8 +120,8 @@ describe('issue #2954: workspace subpaths resolve to source', () => {
       join(packagesDir, 'products/src/i18n/catalogs.ts'),
     );
     expect(
-      replacementFor('@happyvertical/smrt-template-sveltekit/host/i18n'),
-    ).toBe(join(packagesDir, 'template-sveltekit/host/i18n.ts'));
+      replacementFor('@happyvertical/smrt-template-sveltekit/i18n/catalog'),
+    ).toBe(join(packagesDir, 'template-sveltekit/src/i18n/catalog.ts'));
     // Previously unaliased: resolved to dist/ai.js while the package root
     // resolved to source (the issue's concrete instance).
     expect(replacementFor('@happyvertical/smrt-web/ai')).toMatch(

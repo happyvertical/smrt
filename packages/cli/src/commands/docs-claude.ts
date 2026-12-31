@@ -660,7 +660,8 @@ export function generateMarkdown(
     'For routine changes, start with this app’s existing models, pages, and workflows. Choose Kitchen for explicit recipe composition, Cookbook planning or scaffolding.',
     'For architecture or package fit, use `smrt knowledge:architecture-context --scope project --idea "<idea>"` or Dev MCP `build-context` with `task: architecture`. Both check the full packaged intent index when a row is absent from the local bundle.',
     '',
-    'A cookbook seeds the bundled starter. Add production navigation and features in the app layout and route files, and declare hosted package models in `smrt.application.json`. Choose `--runtime-composition` for a new app that intentionally uses `smrt.cookbook.json`.',
+    'Keep product composition, policy and SDKs downstream. Use one platform shell per app. Choose local or remote execution independently.',
+    'Cookbooks are design-time inputs only. Application source owns routes, models and layout. Set the generated provider packages and hosted models in `smrt.config.ts`.',
     '',
   );
 

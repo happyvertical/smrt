@@ -22,6 +22,7 @@ import {
   verifyRetiredFactsOnline,
   writeOwnersOverlay,
 } from './retired-table-facts.mjs';
+import { discoverWorkspaces } from '../workspaces.mjs';
 import { validateRetainedSources } from './retained-source-tables.mjs';
 import {
   getSystemTableShapes,
@@ -1239,9 +1240,14 @@ export async function check({
     ]),
   );
   const archiveFile = path.join(directory, 'retained-source-tables.json');
+  const archives = existsSync(archiveFile) ? readJSON(archiveFile) : [];
+  const workspaceNames = Array.isArray(archives) && archives.some((entry) => entry?.removedPackage)
+    ? new Set((await discoverWorkspaces(root)).map(({ name }) => name))
+    : undefined;
   const retainedSources = validateRetainedSources(
-    existsSync(archiveFile) ? readJSON(archiveFile) : [],
+    archives,
     {
+      workspaceNames,
       snapshots: supported,
       owners,
       registry: build.ObjectRegistry,

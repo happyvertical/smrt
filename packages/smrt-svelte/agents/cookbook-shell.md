@@ -1,6 +1,6 @@
 # smrt-svelte/cookbook
 
-Use `CookbookApp` for the planner and for rendering retained recipe screens. The CLI starter renders its own `AppShell` in `src/lib/ApplicationShell.svelte` through `shellComponent`. Add production pages and routes in application source, using `smrt.application.json` for the original seed and explicit REST allowlist.
+Use `CookbookApp` for design-time planner previews. The CLI starter renders its own `AppShell` in `src/lib/ApplicationShell.svelte` through `shellComponent`. Add production pages and routes in application source, using `smrt.application.json` for the original seed and explicit REST allowlist.
 
 Module semantics for `src/components/cookbook/` (`./cookbook` and
 `./cookbook/server`, #3749). Package orientation and cross-module invariants are
@@ -342,9 +342,8 @@ provider recipes keep their entry ids, labels and surface paths after a same-nam
 app replacement. Generated `replacedQualifiedNames` is the only alias authority;
 canonical app rows override provider contributions without erasing sparse metadata.
 
-Live exposure remains host-owned: subscribe to exposure changes, refresh navigation
-with `filterRuntimeCookbookSnapshot`, filter definitions with `filterRuntimeExposure`,
-and check direct URLs before mounting a screen. An installed lazy surface map is an
+Applications own navigation and selection. Subscribe to exposure changes, filter
+definitions with `filterRuntimeExposure`, and check direct URLs before mounting a screen. An installed lazy surface map is an
 AOT superset, not authorization. The component integration case closes the host
 preference, removes the projected screen/navigation, then reopens it without a build.
 
@@ -354,8 +353,6 @@ lookup. Save payloads preserve existing IDs and use valid raw defaults only on c
 
 Core's scanned app/STI fixture drives the existing screen field/draft functions into
 REST create and verifies the effective app discriminator and hidden default in SQLite.
-The existing durable cookbook-tool fixture proves policy metadata is unchanged while
-a replacement is held, is published after owner decision/consumption, and cannot replay.
 UI read-only metadata does not grant permission or approve assistant tools.
 
 Reuse audit repeated MCP reviews for core/fields/smrt-svelte and intent-index/name/purpose

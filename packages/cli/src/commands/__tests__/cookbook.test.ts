@@ -14,7 +14,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAppModelHistory } from '@happyvertical/smrt-core/app-models';
 import { COOKBOOK_SCHEMA_URL } from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { getDatabase } from '@happyvertical/sql';
@@ -296,6 +295,7 @@ describe('cookbook apply', () => {
       result: applyCookbook({
         cookbook: report.cookbook as Cookbook,
         packages: report.packages,
+        hostedModels: report.hostedModels,
         dir,
         template,
         install: false,
@@ -323,7 +323,10 @@ describe('cookbook apply', () => {
     );
     // Named from the directory, never the template's shared identity.
     expect(pkg.name).toBe(`@smrt-app/out-${name}`);
-    expect(readJson(join(dir, 'smrt.cookbook.json'))).toEqual(report.cookbook);
+    expect(existsSync(join(dir, 'smrt.cookbook.json'))).toBe(false);
+    const source = readFileSync(join(dir, result.plan.configFile), 'utf8');
+    for (const model of report.hostedModels ?? [])
+      expect(source).toContain(model);
     // Template files copied, .git left behind.
     expect(existsSync(join(dir, 'src', 'app.ts'))).toBe(true);
     expect(existsSync(join(dir, '.git'))).toBe(false);
@@ -343,6 +346,7 @@ describe('cookbook apply', () => {
     applyCookbook({
       cookbook: report.cookbook as Cookbook,
       packages: report.packages,
+      hostedModels: report.hostedModels,
       dir,
       template,
       install: false,
@@ -365,6 +369,7 @@ describe('cookbook apply', () => {
       applyCookbook({
         cookbook: report.cookbook as Cookbook,
         packages: report.packages,
+        hostedModels: report.hostedModels,
         dir,
         template,
         install: false,
@@ -475,108 +480,30 @@ describe('cookbook apply', () => {
       expectLeftBehind(dir);
     });
 
-    it('plans the skip in a dry run, and an update never reports one', async () => {
+    it('plans the skip in a dry run', async () => {
       addRepositoryMetadata(template);
       const dir = join(work, 'dry-metadata');
       const { result } = await apply('yoga-studio', dir, { dryRun: true });
       expect(result.plan.skippedTemplateFiles).toEqual(skipped);
       expect(existsSync(dir)).toBe(false);
-
-      const project = join(work, 'existing');
-      await apply('yoga-studio', project);
-      const { result: update } = await apply('yoga-studio', project);
-      expect(update.plan.mode).toBe('update');
-      expect(update.plan.skippedTemplateFiles).toEqual([]);
     });
   });
 
-  it('is idempotent and preserves user edits when re-applying an edited cookbook', async () => {
-    const dir = join(work, 'idem');
-    await apply('yoga-studio', dir);
-    const before = readFileSync(join(dir, 'package.json'), 'utf-8');
-
-    const again = await apply('yoga-studio', dir);
-    expect(again.result.plan.mode).toBe('update');
-    expect(again.result.plan.config).toBe('unchanged');
-    expect(again.result.written).toEqual([]);
-    expect(readFileSync(join(dir, 'package.json'), 'utf-8')).toBe(before);
-
-    // User edits elsewhere.
-    const pkgPath = join(dir, 'package.json');
-    const pkg = readJson(pkgPath);
-    pkg.scripts.custom = 'echo hi';
-    pkg.dependencies['@happyvertical/smrt-commerce'] = '~0.55.9';
-    writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
-    writeFileSync(join(dir, 'src', 'app.ts'), '// mine\n');
-
-    // Edited cookbook: the bakery adds the products package and more.
-    const edited = await apply('bakery', dir);
-    expect(edited.result.plan.mode).toBe('update');
-    expect(edited.result.plan.config).toBe('update');
-    const after = readJson(pkgPath);
-    expect(after.scripts.custom).toBe('echo hi');
-    expect(after.dependencies['@happyvertical/smrt-commerce']).toBe('~0.55.9');
-    expect(after.name).toBe('@smrt-app/idem');
-    expect(readFileSync(join(dir, 'src', 'app.ts'), 'utf-8')).toBe('// mine\n');
-    expect(readJson(join(dir, 'smrt.cookbook.json')).recipes).toContain(
-      'commerce.wholesale',
-    );
-  });
-
-  it('previews and preserves customized policies and app model declarations', async () => {
-    const dir = join(work, 'customized');
-    await apply('yoga-studio', dir);
-    const file = join(dir, 'smrt.cookbook.json');
-    const before = readJson(file);
-    before.models = {
-      version: 1,
-      packageName: '@fixture/custom',
-      lists: {},
-      fields: {},
-    };
-    before.policies[0] = {
-      ...before.policies[0],
-      label: 'My wording',
-      visibility: 'hidden',
-    };
-    writeFileSync(file, `${JSON.stringify(before, null, 2)}\n`);
-    const preview = await apply('bakery', dir, { dryRun: true });
-    expect(preview.result.plan.cookbookDiff.before).toEqual(before);
-    expect(preview.result.plan.cookbookDiff.after.models).toEqual(
-      before.models,
-    );
-    expect(preview.result.plan.cookbookDiff.after.policies).toContainEqual(
-      before.policies[0],
-    );
-    expect(readJson(file)).toEqual(before);
-    await apply('bakery', dir);
-    expect(readJson(file)).toEqual(preview.result.plan.cookbookDiff.after);
-    expect((await apply('bakery', dir)).result.written).toEqual([]);
-  });
-
-  it('applies --into an existing project', async () => {
-    const dir = join(work, 'existing');
-    mkdirSync(dir);
-    writeFileSync(
-      join(dir, 'package.json'),
-      JSON.stringify({
-        name: 'mine',
-        dependencies: { '@happyvertical/smrt-core': '^1.2.3' },
-      }),
-    );
-    const { result } = await apply('welder', dir, { into: true });
-    expect(result.plan.mode).toBe('update');
-    const pkg = readJson(join(dir, 'package.json'));
-    expect(pkg.name).toBe('mine');
-    expect(pkg.dependencies['@happyvertical/smrt-commerce']).toBe('^1.2.3');
-    expect(existsSync(join(dir, 'smrt.cookbook.json'))).toBe(true);
-  });
-
-  it('refuses a non-empty directory that is not a prior apply', async () => {
+  it('refuses a non-empty directory including a previously generated app', async () => {
     const dir = join(work, 'busy');
     mkdirSync(dir);
     writeFileSync(join(dir, 'notes.txt'), 'x');
-    await expect(apply('bakery', dir)).rejects.toThrow(/not empty/);
+    await expect(apply('bakery', dir)).rejects.toThrow(
+      /must be absent or empty/,
+    );
+    const project = join(work, 'existing');
+    const { result } = await apply('bakery', project);
+    const file = join(project, result.plan.configFile);
+    writeFileSync(file, '// My application');
+    await expect(apply('bakery', project)).rejects.toThrow(
+      /existing applications in source/,
+    );
+    expect(readFileSync(file, 'utf8')).toBe('// My application');
   });
 
   it('--dry-run writes nothing', async () => {
@@ -647,6 +574,7 @@ describe("apply pins smrt to the CLI's release (#4055)", () => {
     const result = applyCookbook({
       cookbook: report.cookbook as Cookbook,
       packages: report.packages,
+      hostedModels: report.hostedModels,
       dir,
       template: stale,
       install: false,
@@ -668,7 +596,8 @@ describe("apply pins smrt to the CLI's release (#4055)", () => {
     expect(
       result.plan.repinnedDependencies['@happyvertical/smrt-core'],
     ).toEqual({ from: '^0.55.21', to: '0.57.0' });
-    expect(result.warnings).toEqual([]);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('src/lib/application.ts');
   });
 
   it('gives recipe-added smrt packages the CLI version', async () => {
@@ -720,6 +649,7 @@ describe("apply pins smrt to the CLI's release (#4055)", () => {
     const result = applyCookbook({
       cookbook: report.cookbook as Cookbook,
       packages: report.packages,
+      hostedModels: report.hostedModels,
       dir,
       template: stale,
       install: false,
@@ -741,6 +671,7 @@ describe("apply pins smrt to the CLI's release (#4055)", () => {
     const result = applyCookbook({
       cookbook: report.cookbook as Cookbook,
       packages: report.packages,
+      hostedModels: report.hostedModels,
       dir,
       template: repo,
       install: false,
@@ -772,34 +703,6 @@ describe("apply pins smrt to the CLI's release (#4055)", () => {
     expect(existsSync(join(dir, 'pnpm-lock.yaml'))).toBe(true);
     expect(result.plan.smrtVersion).toBeUndefined();
     expect(result.warnings.join(' ')).toMatch(/not a published release/);
-  });
-
-  it('does not repin an existing project on --into or re-apply', async () => {
-    const dir = join(work, 'mine');
-    mkdirSync(dir);
-    writeFileSync(
-      join(dir, 'package.json'),
-      JSON.stringify({
-        name: 'mine',
-        dependencies: { '@happyvertical/smrt-core': '0.56.2' },
-      }),
-    );
-    writeFileSync(join(dir, 'pnpm-lock.yaml'), 'keep');
-    const report = await validate(doc({ recipes: ['commerce.customers'] }));
-    const result = applyCookbook({
-      cookbook: report.cookbook as Cookbook,
-      packages: report.packages,
-      dir,
-      into: true,
-      install: false,
-      cliVersion: '0.57.0',
-      cwd: work,
-    });
-    const pkg = readJson(join(dir, 'package.json'));
-    expect(pkg.dependencies['@happyvertical/smrt-core']).toBe('0.56.2');
-    expect(pkg.dependencies['@happyvertical/smrt-commerce']).toBe('0.56.2');
-    expect(readFileSync(join(dir, 'pnpm-lock.yaml'), 'utf-8')).toBe('keep');
-    expect(result.plan.repinnedDependencies).toEqual({});
   });
 });
 
@@ -1062,6 +965,7 @@ describe('apply hardening (review of #3765)', () => {
       applyCookbook({
         cookbook: report.cookbook as Cookbook,
         packages: report.packages,
+        hostedModels: report.hostedModels,
         dir,
         template,
         install: false,
@@ -1189,17 +1093,7 @@ describe('cookbook apply refreshes agent docs (#4878)', () => {
     await run(dir);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(refresh.mock.calls[0][0]).toMatchObject({ cwd: dir, mode: 'write' });
-    expect(existsSync(join(dir, 'smrt.cookbook.json'))).toBe(true);
-  });
-
-  it('refreshes for --into too', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const dir = join(work, 'existing');
-    await run(dir);
-    const refresh = seam();
-    await run(dir, { into: true });
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(refresh.mock.calls[0][0]).toMatchObject({ cwd: dir });
+    expect(existsSync(join(dir, 'src/lib/application.ts'))).toBe(true);
   });
 
   it('does not refresh on --dry-run', async () => {
@@ -1224,7 +1118,7 @@ describe('cookbook apply refreshes agent docs (#4878)', () => {
     expect(err.mock.calls.join('\n')).toContain(
       'agent docs refresh failed: boom',
     );
-    expect(existsSync(join(dir, 'smrt.cookbook.json'))).toBe(true);
+    expect(existsSync(join(dir, 'src/lib/application.ts'))).toBe(true);
   });
 
   it('nothing installed prints one stderr hint and leaves stdout alone', async () => {
@@ -1266,45 +1160,6 @@ describe('source-checkout SDK identity', () => {
       expect(existsSync(join(dir, '.pnpmfile.cjs'))).toBe(Boolean(smrtRoot));
     } finally {
       vi.unstubAllEnvs();
-    }
-  });
-
-  it('bundles the complete authored provider closure independently of generated manifests', () => {
-    const bundled = acquireTemplate('bundled:sveltekit');
-    try {
-      const dependencies = readJson(
-        join(bundled.root, 'package.json'),
-      ).dependencies;
-      const packagesDir = join(fixtureDir, '../../../..');
-      const providers = new Map(
-        readdirSync(packagesDir, { withFileTypes: true })
-          .filter(
-            (entry) =>
-              entry.isDirectory() &&
-              existsSync(join(packagesDir, entry.name, 'package.json')),
-          )
-          .map((entry) =>
-            readJson(join(packagesDir, entry.name, 'package.json')),
-          )
-          .map((pkg) => [pkg.name, pkg]),
-      );
-      for (const name of Object.keys(dependencies)) {
-        const pkg = providers.get(name);
-        if (!pkg) continue;
-        for (const dependency of Object.keys({
-          ...pkg.dependencies,
-          ...pkg.optionalDependencies,
-        })) {
-          if (dependency.startsWith('@happyvertical/smrt-'))
-            expect(
-              dependencies,
-              `${name} requires ${dependency}`,
-            ).toHaveProperty(dependency);
-        }
-      }
-      expect(dependencies).toHaveProperty('@happyvertical/smrt-personas');
-    } finally {
-      bundled.cleanup();
     }
   });
 
@@ -1514,54 +1369,6 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
     expect(missingList.errors[0]).toContain('does not exist in models.lists');
   });
 
-  it('rebinds portable models.packageName on new apply and fails closed before writing on conflicting --into models', async () => {
-    const newDir = join(work, 'loaner-app');
-    const report = await validate(JSON.stringify(loanerMatFixture));
-    expect(report.ok).toBe(true);
-
-    const applied = applyCookbook({
-      cookbook: report.cookbook!,
-      packages: report.packages,
-      hostedModels: report.hostedModels,
-      dir: newDir,
-      template,
-      install: false,
-      cliVersion: '9.9.9',
-      cwd: work,
-    });
-    expect(applied.plan.projectName).toBe('@smrt-app/loaner-app');
-    const writtenCookbook = readJson(join(newDir, 'smrt.cookbook.json'));
-    expect(writtenCookbook.models.packageName).toBe('@smrt-app/loaner-app');
-    expect(writtenCookbook.features).toEqual([
-      '@smrt-app/loaner-app:LoanerMat',
-    ]);
-    expect(writtenCookbook.policies[0].objectRef).toBe(
-      '@smrt-app/loaner-app:LoanerMat',
-    );
-
-    // Conflicting models.packageName on --into fails BEFORE writing package.json or smrt.cookbook.json.
-    const pkgBefore = readFileSync(join(newDir, 'package.json'), 'utf-8');
-    const cookbookBefore = readFileSync(
-      join(newDir, 'smrt.cookbook.json'),
-      'utf-8',
-    );
-    expect(() =>
-      applyCookbook({
-        cookbook: loanerMatFixture,
-        packages: ['@happyvertical/smrt-commerce'],
-        dir: newDir,
-        into: true,
-        install: false,
-        cliVersion: '9.9.9',
-        cwd: work,
-      }),
-    ).toThrow(/Cannot apply cookbook models/);
-    expect(readFileSync(join(newDir, 'package.json'), 'utf-8')).toBe(pkgBefore);
-    expect(readFileSync(join(newDir, 'smrt.cookbook.json'), 'utf-8')).toBe(
-      cookbookBefore,
-    );
-  });
-
   it('keeps Planner library.json, CLI cookbooks, and Core fixtures in exact parity', () => {
     const cliCookbooksDir = join(
       dirname(fileURLToPath(import.meta.url)),
@@ -1604,12 +1411,6 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
       expect(freshStatus.inSync).toBe(true);
       expect(freshStatus.liveSource).toBe('none');
 
-      const history = await createAppModelHistory({
-        db,
-        application: '@smrt-app/journal-app',
-        tenantId: '00000000-0000-4000-8000-000000000001',
-      });
-
       const liveDoc: Cookbook = {
         ...seedDoc,
         recipes: [...seedDoc.recipes, 'commerce.wholesale'].sort(),
@@ -1619,18 +1420,28 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
           packageName: '@smrt-app/journal-app',
         },
       };
-      await history.append(
-        {
-          revision: 1,
-          requestId: 'req-1',
-          actor: 'owner-1',
-          command: 'app.addList',
-          before: seedDoc,
-          after: liveDoc,
-          status: 'pending',
-        },
-        0,
-      );
+      // Archived installs already have this journal. The CLI reads its rows
+      // without loading or installing the former editor.
+      await db.query(`CREATE TABLE _smrt_app_model_changes (
+        application TEXT, tenant_id TEXT, revision INTEGER, status TEXT,
+        before_doc TEXT, after_doc TEXT, receipt_json TEXT, result_json TEXT
+      )`);
+      const addJournalRow = (
+        revision: number,
+        status: string,
+        before: Cookbook,
+        after: Cookbook,
+      ) =>
+        db.query(
+          'INSERT INTO _smrt_app_model_changes VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)',
+          '@smrt-app/journal-app',
+          '00000000-0000-4000-8000-000000000001',
+          revision,
+          status,
+          JSON.stringify(before),
+          JSON.stringify(after),
+        );
+      await addJournalRow(1, 'pending', seedDoc, liveDoc);
 
       // Pending revision reports not inSync and surfaces pendingRevision.
       const pendingStatus = await inspectCookbookStatus({
@@ -1640,22 +1451,14 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
       expect(pendingStatus.inSync).toBe(false);
       expect(pendingStatus.pendingRevision).toBe(1);
 
-      await history.complete(1, 12);
-
-      // Append and abandon revision 2 -> status ignores abandoned row and uses revision 1.
-      await history.append(
-        {
-          revision: 2,
-          requestId: 'req-2',
-          actor: 'owner-1',
-          command: 'app.removeList',
-          before: liveDoc,
-          after: seedDoc,
-          status: 'pending',
-        },
-        1,
+      await db.query(
+        "UPDATE _smrt_app_model_changes SET status = 'applied' WHERE revision = 1",
       );
-      await history.abandon!(2, { actor: 'operator', reason: 'test' });
+      await addJournalRow(2, 'applied', liveDoc, seedDoc);
+      await db.query(
+        'UPDATE _smrt_app_model_changes SET result_json = ? WHERE revision = 2',
+        JSON.stringify({ abandoned: true, abandonedBy: 'operator' }),
+      );
 
       const driftedStatus = await inspectCookbookStatus({
         cwd: appDir,

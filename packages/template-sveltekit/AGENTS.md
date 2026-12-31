@@ -5,8 +5,6 @@ Starter SvelteKit 3 template (`smrt app:create --template=sveltekit` /
 
 ## Exports
 
-- [Cookbook host](agents/cookbook-host.md); its [workflow runs](agents/cookbook-workflow-runs.md) and [local QA mode](agents/qa.md).
-
 - `getTemplatePath()` returns the template directory.
 - `copyTemplate(destination, options)` copies authored files, substitutes the
   package name, and skips `.svelte-kit` and test-fixture directories.
@@ -71,22 +69,20 @@ Starter SvelteKit 3 template (`smrt app:create --template=sveltekit` /
   pnpm's strict layout hides CLI/core transitive deps from the app root (#2297).
 - `vite.config.ts` is `[sveltekit(), smrt()]`. `smrt.config.ts` (`runtime.profile`,
   `consumer.packages`: profiles, tenancy, users, reports) plus authored TS
-  (`src/lib/objects`) is the ongoing code-first definition; `*.cookbook.json` is
-  an initial scaffold blueprint (`smrt cookbook apply`), and live mutable runtime
-  hosting (`createCookbookHost` / `cookbookHostVite`, `agents/cookbook-host.md`) is
-  opt-in. Base template hosts `@happyvertical/smrt-reports:RuntimeReport` over
-  REST; the Cookbook overlay uses `hostedModels` or opted-in recipe superset (#3749).
+  (`src/lib/objects`) is the ongoing code-first definition. Cookbook apply adds
+  source-owned package mounts and explicit API exposure in `smrt.config.ts`,
+  and initial navigation in `src/lib/application.ts`. The base template hosts
+  `@happyvertical/smrt-reports:RuntimeReport` over REST. Cookbook generation
+  installs the recipe-derived allowlist instead.
 - `pnpm db:migrate` builds first to refresh generated artifacts, then holds the
   shared operation/writer lock across the manifest-driven migration. Never
   restore deprecated `smrt db:setup` docs or split the check from migration.
 
-## Cookbook graduation
+## Cookbook generation
 
-`smrt cookbook apply` uses the CLI-bundled SvelteKit starter. Use a cookbook
-to seed the app, then make production changes in the layout and route files.
-The app's `smrt.application.json` declares its initial composition and
-explicit `hostedModels`. [The graduation guide](../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host)
-covers the opt-in transition and rollback for an existing runtime-composed app.
+`smrt cookbook apply` uses the bundled SvelteKit starter. Edit the app's
+`src/lib/application.ts`, routes and layout to develop the generated project.
+See [Cookbook apply](../cli/agents/cookbook-apply.md) for migration guidance.
 
 ## Application patterns
 
@@ -98,7 +94,7 @@ covers the opt-in transition and rollback for an existing runtime-composed app.
   `src/lib/server/commerce.ts` (`bootstrapCommerceTenant`) calls
   `ensureCommerceTenant()` only when the app has installed
   `@happyvertical/smrt-commerce` (resolved from its own `node_modules`, with a
-  variable import specifier), passing `smrt.cookbook.json` when present. `/setup`
+  variable import specifier). `/setup`
   runs it from `onOwnerClaimed`, after the claim created the tenant, and logs a
   failure because the runtime ignores hook errors. Any other
   tenant-creation path an app adds should call it too (#4009).

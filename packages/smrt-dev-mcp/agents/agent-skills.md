@@ -4,7 +4,7 @@
   code in a project that depends on smrt packages; reads `.agents/smrt-knowledge/intents/index.md`, the intent
   page, then the component page, proposes the smrt package and entry point before code, falls back to
   `build-context` when the bundle is missing or stale, and drafts an upstream issue plus a marked temporary shim
-  when the home package lacks the behaviour. The description is the design: `skills/smrt-catalog/evals.json`
+  only for missing framework behavior under [ADR 0007](../../../docs/adr/0007-framework-and-application-boundaries.md). The description is the design: `skills/smrt-catalog/evals.json`
   holds the positive/negative trigger prompts and `src/agent-skills.test.ts` asserts every positive signal class
   is named. `smrt docs:agents` installs it into consumers (`./agent-skills` export: `getAgentSkill`,
   `getAgentSkillsPackageVersion`).

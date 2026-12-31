@@ -137,6 +137,8 @@ describe('smrt onboarding and catalog commands', () => {
       appStartGuide: APP_START_GUIDE_URL,
       omittedPackageGuides: 4,
     });
+    expect(json().concepts.join(' ')).toContain('one platform shell per app');
+    expect(json().concepts.join(' ')).toContain('design-time inputs only');
     expect(json().gettingStarted[0]).toContain(DEFAULT_TEMPLATE);
     expect(json().gettingStarted.at(-1)).toContain(
       'production-shaped reference',

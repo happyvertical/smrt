@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 /**
  * The palette precedence order (#6137), proven in a real cascade rather than
  * a specificity calculation: the shipped smrt-ui stylesheets plus an accent
- * rule shaped exactly like app-shell's (`packages/app-shell/src/lib/ui/accent.ts`,
+ * rule shaped exactly like the framework product accent helper (`product-accent.ts`,
  * (0,3,0)), in both source orders. No screenshots.
  *
  *   preset default < app default palette < product accent < user pick

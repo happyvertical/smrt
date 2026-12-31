@@ -5,6 +5,14 @@
 - Issue: [#6628](https://github.com/happyvertical/smrt/issues/6628) (parent [#6618](https://github.com/happyvertical/smrt/issues/6618))
 - Related ADRs: [ADR 0003 (`smrt add` & `smrt-package.json`)](0003-smrt-add-declarative-package-install.md)
 
+## Amendment of 2026-12-31
+
+[ADR 0007](0007-framework-and-application-boundaries.md) supersedes the proposal
+to publish the mutable editor as `smrt-app-models`. The existing boundary
+contains legacy code until removal. Design-time cookbook commands remain
+eligible for framework ownership under the normal admission rules. The
+worker registration and migration hook decisions still apply.
+
 ## Context
 
 `@happyvertical/smrt-core` has grown to 44 `package.json#exports` subpaths spanning three distinct architectural responsibilities:
