@@ -42,6 +42,8 @@ export interface PackageImportReview {
   /** How many saves the packages will be asked for. */
   runs: number;
   tables: WorkbookPackageReview['tables'];
+  /** Who may import the same workbook again and have nothing saved twice. */
+  repeat: WorkbookPackageReview['repeat'];
   /** Whether what Apply saves can be taken back by the app. */
   undo: 'none';
 }
@@ -58,6 +60,8 @@ export interface PackageImportRefusal {
   code: 'rows' | 'mapping' | 'refused' | 'stale' | 'waiting' | 'nothing';
   sheet?: string;
   rows?: number[];
+  /** The table of the mapping the rows are refused in, by its key. */
+  table?: string;
 }
 
 export interface PackageImportUpload {
@@ -110,19 +114,21 @@ export async function readPackageImportUpload(
   };
 }
 
+const refusedWorkbook = (
+  error: WorkbookPackageError,
+): PackageImportRefusal => ({
+  error: error.message,
+  code: error.code,
+  ...(error.sheet ? { sheet: error.sheet } : {}),
+  ...(error.rows.length ? { rows: error.rows } : {}),
+  ...(error.table ? { table: error.table } : {}),
+});
+
 function refusal(error: unknown): Response | undefined {
   const answer = (body: PackageImportRefusal, status: number) =>
     json(body, status);
   if (error instanceof WorkbookPackageError)
-    return answer(
-      {
-        error: error.message,
-        code: error.code,
-        ...(error.sheet ? { sheet: error.sheet } : {}),
-        ...(error.rows.length ? { rows: error.rows } : {}),
-      },
-      422,
-    );
+    return answer(refusedWorkbook(error), 422);
   if (error instanceof WorkbookPackageRefusal)
     return answer(
       {
@@ -165,6 +171,7 @@ const reviewOf = (plan: WorkbookPackagePlan): PackageImportReview => ({
   fingerprint: plan.fingerprint,
   runs: plan.runs.length,
   tables: plan.review.tables,
+  repeat: plan.review.repeat,
   undo: 'none',
 });
 
@@ -299,12 +306,7 @@ export async function proposePackageImport(
         // The mapping stands; the person decides about the rows.
         return json({
           mapping,
-          refusal: {
-            error: error.message,
-            code: 'rows',
-            ...(error.sheet ? { sheet: error.sheet } : {}),
-            ...(error.rows.length ? { rows: error.rows } : {}),
-          } satisfies PackageImportRefusal,
+          refusal: refusedWorkbook(error),
         });
       if (attempt >= PROPOSAL_TRIES)
         return json(

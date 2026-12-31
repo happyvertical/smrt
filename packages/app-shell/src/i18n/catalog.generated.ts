@@ -4074,6 +4074,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'it is a total of the rows above',
     },
     {
+      key: 'app_shell.package_import.repeat_same_person',
+      locale: 'en',
+      template:
+        'If you import this workbook again and it is read the same way, nothing is saved twice. That holds for you only: if someone else imports it, some of it may be refused or saved again.',
+    },
+    {
       key: 'app_shell.package_import.review_title',
       locale: 'en',
       template: 'What will be saved',

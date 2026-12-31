@@ -2116,6 +2116,8 @@ export const spanishMessages = {
     '{description} Número de veces: {runs}. Filas que no lo necesitan: {skipped}.',
   'app_shell.package_import.no_undo':
     'Al guardar, estos registros quedan en tu aplicación. No se deshacen automáticamente: para retirar uno, corrígelo u ocúltalo después en la aplicación.',
+  'app_shell.package_import.repeat_same_person':
+    'Si vuelves a importar este libro y se lee de la misma manera, nada se guarda dos veces. Eso vale solo para ti: si lo importa otra persona, una parte puede rechazarse o guardarse de nuevo.',
   'app_shell.package_import.apply': 'Guardar en la aplicación',
   'app_shell.package_import.saving': 'Guardando…',
   'app_shell.package_import.saved':

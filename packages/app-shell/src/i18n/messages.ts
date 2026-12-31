@@ -2034,6 +2034,8 @@ export const M = defineMessages({
     '{description} Number of times: {runs}. Rows that need none: {skipped}.',
   'app_shell.package_import.no_undo':
     'Saving puts these records in your app. They are not undone automatically: to take one back, correct or hide it in the app afterwards.',
+  'app_shell.package_import.repeat_same_person':
+    'If you import this workbook again and it is read the same way, nothing is saved twice. That holds for you only: if someone else imports it, some of it may be refused or saved again.',
   'app_shell.package_import.apply': 'Save to the app',
   'app_shell.package_import.saving': 'Saving…',
   'app_shell.package_import.saved':

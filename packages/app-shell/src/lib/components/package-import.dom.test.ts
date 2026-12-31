@@ -21,15 +21,16 @@ afterEach(async () => {
 const mapping: PackageMapping = {
   version: 1,
   tables: [
-    { sheet: 'Stock', headerRow: 1 },
-    { sheet: 'Stock', headerRow: 20 },
-    { sheet: 'Other', headerRow: 2 },
+    { key: 'stock', sheet: 'Stock', headerRow: 1 },
+    { key: 'beside', sheet: 'Stock', headerRow: 3 },
+    { key: 'other', sheet: 'Other', headerRow: 2 },
   ],
 };
 const review = {
   fingerprint: 'f1',
   runs: 5,
   undo: 'none',
+  repeat: 'same_person',
   tables: [
     {
       key: 'stock',
@@ -80,23 +81,25 @@ function answers(replies: Record<string, [number, unknown][]>) {
   return calls;
 }
 
-it('changes a mapping only for the table the row lies under', () => {
-  expect(endTableAbove(mapping, 'Stock', 25)?.tables).toEqual([
-    { sheet: 'Stock', headerRow: 1 },
-    { sheet: 'Stock', headerRow: 20, lastRow: 24 },
-    { sheet: 'Other', headerRow: 2 },
+it('changes only the table the refusal names, not one beside it', () => {
+  // Both tables of “Stock” lie over row 7; the refusal is about the first.
+  expect(leaveRowOut(mapping, 'stock', 7)?.tables).toEqual([
+    { key: 'stock', sheet: 'Stock', headerRow: 1, leaveOut: [7] },
+    mapping.tables[1],
+    mapping.tables[2],
   ]);
-  const once = leaveRowOut(mapping, 'Stock', 7) as PackageMapping;
-  expect(leaveRowOut(once, 'Stock', 5)?.tables[0]).toEqual({
-    sheet: 'Stock',
-    headerRow: 1,
-    leaveOut: [5, 7],
-  });
-  // A table cannot end on its headings, and a row above every table has none.
-  expect(endTableAbove(mapping, 'Stock', 2)).toBeUndefined();
-  expect(leaveRowOut(mapping, 'Other', 2)).toBeUndefined();
-  expect(leaveRowOut(mapping, 'Missing', 9)).toBeUndefined();
-  expect(mapping.tables[0]).toEqual({ sheet: 'Stock', headerRow: 1 });
+  expect(endTableAbove(mapping, 'beside', 7)?.tables).toEqual([
+    mapping.tables[0],
+    { key: 'beside', sheet: 'Stock', headerRow: 3, lastRow: 6 },
+    mapping.tables[2],
+  ]);
+  const once = leaveRowOut(mapping, 'stock', 7) as PackageMapping;
+  expect(leaveRowOut(once, 'stock', 5)?.tables[0].leaveOut).toEqual([5, 7]);
+  // A table cannot end on its headings, nor leave them out.
+  expect(endTableAbove(mapping, 'stock', 2)).toBeUndefined();
+  expect(leaveRowOut(mapping, 'other', 2)).toBeUndefined();
+  expect(leaveRowOut(mapping, undefined, 9)).toBeUndefined();
+  expect(mapping.tables[0].leaveOut).toBeUndefined();
 });
 
 it('shows what will be saved, says it is not undone, and saves what was reviewed', async () => {
@@ -129,6 +132,7 @@ it('shows what will be saved, says it is not undone, and saves what was reviewed
     'Row 6 is left out: it is a total of the rows above.',
     'Rows 8 to 9 are left out: you said to leave it out.',
     'They are not undone automatically',
+    'if someone else imports it, some of it may be refused or saved again',
   ])
     expect(text).toContain(phrase);
 
@@ -149,11 +153,12 @@ it('offers to end the table or leave the row out when a row is refused', async (
     code: 'rows',
     sheet: 'Stock',
     rows: [7],
+    table: 'stock',
   };
   const calls = answers({
     propose: [[200, { mapping, refusal }]],
     review: [
-      [422, { ...refusal, rows: [9], error: 'Worksheet “Stock”, row 9.' }],
+      [422, { ...refusal, rows: [4, 9], error: 'Worksheet “Stock”, row 9.' }],
       [200, review],
     ],
     apply: [[422, { error: 'Row 3: no. Nothing was saved.', code: 'refused' }]],
@@ -177,6 +182,7 @@ it('offers to end the table or leave the row out when a row is refused', async (
   button('The table ends above row 9').click();
   await settle();
   expect(JSON.parse(calls[2].form.get('mapping') as string).tables[0]).toEqual({
+    key: 'stock',
     sheet: 'Stock',
     headerRow: 1,
     leaveOut: [7],

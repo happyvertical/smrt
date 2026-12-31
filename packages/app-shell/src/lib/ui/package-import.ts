@@ -7,6 +7,7 @@ export interface PackageImportReview {
   fingerprint: string;
   runs: number;
   undo: 'none';
+  repeat: 'same_person';
   tables: {
     key: string;
     sheet: string;
@@ -28,9 +29,12 @@ export interface PackageImportRefusal {
   code: string;
   sheet?: string;
   rows?: number[];
+  /** The table the rows are refused in. */
+  table?: string;
 }
 
 interface Table {
+  key: string;
   sheet: string;
   headerRow: number;
   lastRow?: number;
@@ -41,63 +45,49 @@ export interface PackageMapping {
   tables: Table[];
 }
 
-/** The table of the worksheet that the row lies under, if any. */
-function tableOver(
-  mapping: PackageMapping,
-  sheet: string | undefined,
-  row: number,
-): number {
-  let found = -1;
-  mapping.tables.forEach((table, at) => {
-    if (
-      (sheet === undefined || table.sheet === sheet) &&
-      table.headerRow < row &&
-      (found < 0 || table.headerRow > mapping.tables[found].headerRow)
-    )
-      found = at;
-  });
-  return found;
-}
-
+/**
+ * The mapping with the refused table edited. The refusal says which table it
+ * is: two tables side by side both lie over the row, and an edit to the wrong
+ * one would leave out a row that was good.
+ */
 function change(
   mapping: PackageMapping,
-  sheet: string | undefined,
-  row: number,
-  edit: (table: Table) => Table,
+  key: string | undefined,
+  edit: (table: Table) => Table | undefined,
 ): PackageMapping | undefined {
-  const at = tableOver(mapping, sheet, row);
-  if (at < 0) return undefined;
-  return {
-    ...mapping,
-    tables: mapping.tables.map((table, i) => (i === at ? edit(table) : table)),
-  };
+  const at = mapping.tables.findIndex((table) => table.key === key);
+  const next = at < 0 ? undefined : edit(mapping.tables[at]);
+  return next
+    ? { ...mapping, tables: mapping.tables.with(at, next) }
+    : undefined;
 }
 
-/** The mapping with the table over `row` ending on the row above it. */
+/** The mapping with the refused table ending on the row above `row`. */
 export function endTableAbove(
   mapping: PackageMapping,
-  sheet: string | undefined,
+  key: string | undefined,
   row: number,
 ): PackageMapping | undefined {
-  const at = tableOver(mapping, sheet, row);
   // A table cannot end on its own headings.
-  if (at < 0 || row - 1 <= mapping.tables[at].headerRow) return undefined;
-  return change(mapping, sheet, row, (table) => ({
-    ...table,
-    lastRow: row - 1,
-  }));
+  return change(mapping, key, (table) =>
+    row - 1 > table.headerRow ? { ...table, lastRow: row - 1 } : undefined,
+  );
 }
 
-/** The mapping with `row` named as a row that is not data. */
+/** The mapping with `row` of the refused table named as not data. */
 export function leaveRowOut(
   mapping: PackageMapping,
-  sheet: string | undefined,
+  key: string | undefined,
   row: number,
 ): PackageMapping | undefined {
-  return change(mapping, sheet, row, (table) => ({
-    ...table,
-    leaveOut: [...new Set([...(table.leaveOut ?? []), row])].sort(
-      (a, b) => a - b,
-    ),
-  }));
+  return change(mapping, key, (table) =>
+    row > table.headerRow
+      ? {
+          ...table,
+          leaveOut: [...new Set([...(table.leaveOut ?? []), row])].sort(
+            (a, b) => a - b,
+          ),
+        }
+      : undefined,
+  );
 }

@@ -150,8 +150,10 @@ export class WorkbookPackageError extends Error {
     /** `mapping`: the mapping is wrong. `rows`: the sheet has to change. */
     readonly code: 'mapping' | 'rows',
     readonly sheet?: string,
-    /** The sheet rows the message is about. */
+    /** The sheet rows the message is about, the refused table's own last. */
     readonly rows: number[] = [],
+    /** The table of the mapping that was being read, by its key. */
+    readonly table?: string,
   ) {
     super(message);
     this.name = 'WorkbookPackageError';
@@ -578,9 +580,17 @@ function findTable(book: Workbook, table: WorkbookPackageTable): FoundTable {
       `The workbook has no worksheet named “${table.sheet}”.`,
       'rows',
       table.sheet,
+      [],
+      table.key,
     );
   const refuse = (message: string, rows: number[] = []): never => {
-    throw new WorkbookPackageError(message, 'rows', sheet.name, rows);
+    throw new WorkbookPackageError(
+      message,
+      'rows',
+      sheet.name,
+      rows,
+      table.key,
+    );
   };
   const headings = new Map<string, number[]>();
   let last = 0;
@@ -633,7 +643,13 @@ function readTable(
   nextTable: number | undefined,
 ): ReadTable {
   const refuse = (message: string, rows: number[] = []): never => {
-    throw new WorkbookPackageError(message, 'rows', sheet.name, rows);
+    throw new WorkbookPackageError(
+      message,
+      'rows',
+      sheet.name,
+      rows,
+      table.key,
+    );
   };
   const col = (key: string) => column.get(key) as number;
   const named = table.names
@@ -744,6 +760,7 @@ export function planWorkbookPackageImport(
         'rows',
         sheet.name,
         rows,
+        table.key,
       );
     };
     const cellOf = (

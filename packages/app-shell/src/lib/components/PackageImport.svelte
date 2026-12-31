@@ -39,17 +39,18 @@ const reasons: Record<string, keyof typeof ShellM> = {
   other_table: 'app_shell.package_import.reason_other_table',
   after_last_row: 'app_shell.package_import.reason_after_last_row',
 };
+// Of two rows that disagree, the last is always the refused table's own.
 const refusedRow = $derived(
-  refusal?.code === 'rows' ? refusal.rows?.[0] : undefined,
+  refusal?.code === 'rows' ? refusal.rows?.at(-1) : undefined,
 );
 const canEnd = $derived(
   mapping && refusedRow !== undefined
-    ? endTableAbove(mapping, refusal?.sheet, refusedRow)
+    ? endTableAbove(mapping, refusal?.table, refusedRow)
     : undefined,
 );
 const canLeave = $derived(
   mapping && refusedRow !== undefined
-    ? leaveRowOut(mapping, refusal?.sheet, refusedRow)
+    ? leaveRowOut(mapping, refusal?.table, refusedRow)
     : undefined,
 );
 
@@ -176,6 +177,7 @@ function choose(next: File | undefined) {
       </div>
     {/each}
     <p data-smrt-part="description"><strong>{shellT(ShellM['app_shell.package_import.no_undo'])}</strong></p>
+    {#if review.repeat === 'same_person'}<p data-smrt-part="description">{shellT(ShellM['app_shell.package_import.repeat_same_person'])}</p>{/if}
     <div class="smrt-app-shell__actions">
       <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-primary" disabled={!!busy} onclick={save}>{shellT(ShellM[busy === 'saving' ? 'app_shell.package_import.saving' : 'app_shell.package_import.apply'])}</button>
       <button type="button" class="smrt-app-shell__btn" disabled={!!busy} onclick={() => choose(undefined)}>{shellT(ShellM['app_shell.package_import.start_again'])}</button>

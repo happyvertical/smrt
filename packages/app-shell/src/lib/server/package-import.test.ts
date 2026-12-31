@@ -158,20 +158,33 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     ['J1', 'Jug', 0],
     ['Total', null, 15],
   ];
+  /** The person said row 6 is a total. */
+  const NAMED = {
+    version: 1,
+    tables: [{ ...MAPPING.tables[0], leaveOut: [6] }],
+  };
 
   it('is reviewed before anything is written, and says it cannot be undone', async () => {
-    const { status, body } = await send(shell.owner, 'review', rows);
+    // A typed total may be a row of its own: the person says which.
+    expect(await send(shell.owner, 'review', rows)).toMatchObject({
+      status: 422,
+      body: { code: 'rows', sheet: 'Stock', rows: [6], table: 'stock' },
+    });
+    const { status, body } = await send(shell.owner, 'review', rows, {
+      mapping: NAMED,
+    });
     expect(status).toBe(200);
     expect(body).toMatchObject({
       fingerprint: expect.any(String),
       runs: 6,
       undo: 'none',
+      repeat: 'same_person',
       tables: [
         {
           sheet: 'Stock',
           rows: 3,
           total: { heading: 'Quantity', sum: 15 },
-          leftOut: [{ reason: 'total', from: 6, to: 6 }],
+          leftOut: [{ reason: 'named', from: 6, to: 6 }],
         },
       ],
     });
@@ -215,7 +228,7 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     ).toMatchObject({ status: 422, body: { code: 'mapping' } });
     // Apply needs the review, and the one of this very workbook.
     expect((await send(shell.owner, 'apply', rows)).status).toBe(400);
-    const { body } = await send(shell.owner, 'review', rows);
+    const { body } = await send(shell.owner, 'review', rows.slice(0, 3));
     expect(
       await send(
         shell.owner,
@@ -250,9 +263,14 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     });
     expect(await state()).toEqual({ products: [], onHand: [], movements: 0 });
 
-    const { body } = await send(shell.owner, 'review', rows);
+    const { body } = await send(shell.owner, 'review', rows, {
+      mapping: NAMED,
+    });
     const apply = () =>
-      send(shell.owner, 'apply', rows, { reviewed: body.fingerprint });
+      send(shell.owner, 'apply', rows, {
+        mapping: NAMED,
+        reviewed: body.fingerprint,
+      });
     expect(await apply()).toEqual({
       status: 200,
       body: { status: 'imported', saved: 6 },
@@ -381,11 +399,16 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
 
   it('waits while other changes to the app are waiting', async () => {
     const host = await getHost();
-    const { body } = await send(shell.owner, 'review', rows);
+    const { body } = await send(shell.owner, 'review', rows, {
+      mapping: NAMED,
+    });
     host.setFrozen(true);
     try {
       expect(
-        await send(shell.owner, 'apply', rows, { reviewed: body.fingerprint }),
+        await send(shell.owner, 'apply', rows, {
+          mapping: NAMED,
+          reviewed: body.fingerprint,
+        }),
       ).toMatchObject({ status: 409, body: { code: 'waiting' } });
     } finally {
       host.setFrozen(false);
