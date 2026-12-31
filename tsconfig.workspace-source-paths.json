@@ -70,6 +70,12 @@
       "@happyvertical/smrt-analytics/ui": [
         "./packages/analytics/src/ui.ts"
       ],
+      "@happyvertical/smrt-android/media": [
+        "./packages/smrt-android/src/media.ts"
+      ],
+      "@happyvertical/smrt-android/uploads": [
+        "./packages/smrt-android/src/uploads.ts"
+      ],
       "@happyvertical/smrt-app-cli": [
         "./packages/app-cli/src/index.ts"
       ],
