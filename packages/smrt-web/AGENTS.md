@@ -35,6 +35,7 @@ module you are editing. This file keeps what holds in every module.
 
 | Module | Scope | Module doc |
 |---|---|---|
+| `application-data.ts` + `view-registry.ts` | App-owned collections and bounded typed service views with protected re-admission, dependency invalidation and scope teardown | [agents/application-data.md](agents/application-data.md) |
 | `index.ts` hooks + `durable-store.ts` + `durable-store-sweep.ts` | the six capability hook points, hook error isolation, the no-op guarantee, the shared durable-store namespacing/wipe registry, and the shared-device namespace list/prune sweep | [agents/capability-seam.md](agents/capability-seam.md) |
 | `offline/` | durable offline writes — config, sync-apply or consumer-declared transport replay (#3021), idempotency, the shared namespace-keyed engine, and Web Locks leader election | [agents/offline-outbox.md](agents/offline-outbox.md) |
 | `sse-client.ts` | the client half of live cache invalidation — the app-wide subscriber, the wire contract it consumes, and SSE-vs-polling behaviour | [agents/live-invalidation.md](agents/live-invalidation.md) |
