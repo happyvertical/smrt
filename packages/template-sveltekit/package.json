@@ -169,6 +169,7 @@
     "@happyvertical/smrt-tenancy": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",
+    "@happyvertical/smrt-vitest": "workspace:*",
     "@happyvertical/smrt-web": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*",
     "@happyvertical/sql": "catalog:",
