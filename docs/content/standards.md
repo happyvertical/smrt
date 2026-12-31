@@ -895,9 +895,9 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 ## 12. Upstream package graduation standard
 
-Apply [ADR 0007](../adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
+Apply [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
 
-Only the [six platform packages](../adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, new uses of retiring packages and new Capacitor dependencies in platform targets. Keep `smrt-mobile` internal to Android and iOS and `smrt-desktop` internal to Windows, macOS and Linux. Applications target a platform directly. Downstream migration does not gate removal.
+Only the [six platform packages](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, new uses of retiring packages and new Capacitor dependencies in platform targets. Keep `smrt-mobile` internal to Android and iOS and `smrt-desktop` internal to Windows, macOS and Linux. Applications target a platform directly. Downstream migration does not gate removal.
 
 Record the independent framework or domain contract and why an application or its SDK cannot own it. For a new package put that evidence in `graduation.frameworkReason`, separate from the reason for declining the nearest existing package. This is required even with a consumer exemption.
 
@@ -982,7 +982,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Rule | Status | Gate / Mechanism |
 |---|---|---|
 | Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| Application-owned composition, one app per platform shell, design-time cookbooks | **Progressive ratchet** for known dependencies, review for behavior | [ADR 0007](../adr/0007-framework-and-application-boundaries.md), `pnpm check:new-surface` |
+| Application-owned composition, one app per platform shell, design-time cookbooks | **Progressive ratchet** for known dependencies, review for behavior | [ADR 0007](https://github.com/happyvertical/smrt/blob/main/docs/adr/0007-framework-and-application-boundaries.md), `pnpm check:new-surface` |
 | `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, matching `testTimeout === hookTimeout`, `biome.json`, and `test`/`lint`/`format-check` scripts | **Enforced** (templates) / **Advisory** (external) | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), `packages/template-sveltekit/template/` |
 | Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Enforced** (`smrt doctor --check`) | `smrt doctor --check`, `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
 
