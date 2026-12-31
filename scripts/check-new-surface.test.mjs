@@ -95,6 +95,7 @@ const FULL = {
   issue: 5005,
   nearest: ['_smrt_ai_runs'],
   reason: 'Ordered per-step events need their own rows and retention.',
+  summary: 'Ordered per-step lifecycle and tool events recorded during tracked AI runs.',
 };
 
 test('inventory finds packages, exports keys, tables and decorated models only', () =>
@@ -480,6 +481,7 @@ function withNewPackage(mutate, { coveragePolicy = null } = {}) {
       issue: 6622,
       nearest: ['@x/core#.'],
       reason: 'Primary root entry point for @x/fresh.',
+      summary: 'Primary root entry point for @x/fresh.',
     };
     writeEntries(root, [...readEntries(root), entry, entryPoint]);
     return run(CHECK, root);
@@ -903,3 +905,40 @@ test('system-table discovery finds _smrt_app_model_changes, _smrt_cookbook_host*
       assert.equal(run(CHECK, root).code, 0);
     },
   ));
+
+test('non-grandfathered non-package entries require a non-empty single-line summary', () => {
+  const missing = withNewTable(({ summary, ...rest }) => rest);
+  assert.equal(missing.code, 1);
+  assert.match(missing.output, /_smrt_ai_run_events: missing one-line "summary"/);
+
+  const blank = withNewTable((e) => ({ ...e, summary: '   ' }));
+  assert.equal(blank.code, 1);
+  assert.match(blank.output, /"summary" must be a non-empty single-line string/);
+
+  const multiline = withNewTable((e) => ({ ...e, summary: 'Line 1\nLine 2' }));
+  assert.equal(multiline.code, 1);
+  assert.match(multiline.output, /"summary" must be a non-empty single-line string/);
+});
+
+test('grandfathered entries reject blank or multi-line summary values', () =>
+  withRoot(recorded(), (root) => {
+    const entries = readEntries(root);
+    entries[0] = { ...entries[0], summary: 'Bad\nsummary' };
+    writeEntries(root, entries);
+    const r = run(CHECK, root);
+    assert.equal(r.code, 1);
+    assert.match(r.output, /"summary" must be a non-empty single-line string/);
+  }));
+
+test('repository surface-ledger.json carries a non-empty single-line summary on every entry', () => {
+  const entries = readEntries(ROOT);
+  assert.ok(entries.length > 1000);
+  const lacking = entries.filter((e) => {
+    const s = e.summary ?? e.graduation?.summary;
+    return typeof s !== 'string' || s.trim() === '' || /[\r\n]/.test(s);
+  });
+  assert.deepEqual(
+    lacking.map((e) => `${e.kind} ${e.name}`),
+    [],
+  );
+});

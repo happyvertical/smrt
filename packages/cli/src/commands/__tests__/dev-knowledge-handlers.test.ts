@@ -16,18 +16,33 @@ const knowledgeMocks = vi.hoisted(() => ({
   diffKnowledgeIndex: vi.fn(),
   buildReviewContext: vi.fn(),
   buildArchitectureContext: vi.fn(),
+  findCapability: vi.fn(),
+  renderFindCapabilityMarkdown: vi.fn(() => '# SMRT Capability Search: mock'),
   renderKnowledgeIndexMarkdown: vi.fn(() => '# Knowledge Index Markdown'),
   renderFreshnessResult: vi.fn(() => 'Freshness OK'),
   buildArchitectureContextDefault: vi.fn(),
 }));
 
 vi.mock('@happyvertical/smrt-dev-mcp/knowledge', () => ({
+  CAPABILITY_ENTITY_KINDS: [
+    'intent',
+    'package',
+    'model',
+    'service',
+    'recipe',
+    'ui-slot',
+    'cli-command',
+    'mcp-tool',
+    'sdk-capability',
+  ],
   compactContextResult: knowledgeMocks.compactContextResult,
   buildKnowledgeIndex: knowledgeMocks.buildKnowledgeIndex,
   checkKnowledgeFreshness: knowledgeMocks.checkKnowledgeFreshness,
   diffKnowledgeIndex: knowledgeMocks.diffKnowledgeIndex,
   buildReviewContext: knowledgeMocks.buildReviewContext,
   buildArchitectureContext: knowledgeMocks.buildArchitectureContext,
+  findCapability: knowledgeMocks.findCapability,
+  renderFindCapabilityMarkdown: knowledgeMocks.renderFindCapabilityMarkdown,
   renderKnowledgeIndexMarkdown: knowledgeMocks.renderKnowledgeIndexMarkdown,
   renderFreshnessResult: knowledgeMocks.renderFreshnessResult,
 }));
@@ -314,6 +329,55 @@ describe('dev:knowledge-* handlers', () => {
       expect(printed).toContain('(none)');
       expect(printed).not.toContain('## Deterministic Findings');
       expect(printed).toContain('Only bundle');
+    });
+  });
+
+  describe('knowledge:find', () => {
+    it('renders ranked capability search results in markdown and json modes', async () => {
+      knowledgeMocks.findCapability.mockResolvedValue({
+        query: 'webhook signature',
+        rootDir: '.',
+        totalCandidates: 100,
+        totalMatches: 2,
+        matches: [
+          {
+            rank: 1,
+            score: 42,
+            kind: 'intent',
+            id: '/intents/webhooks-and-events.md',
+            name: 'Inbound and outbound webhooks',
+            packageName: '@happyvertical/smrt-webhooks',
+            installStatus: 'available',
+            installHint: 'smrt add @happyvertical/smrt-webhooks',
+            entrypoint: 'WebhookDispatcher',
+            summary: 'Signed webhook delivery',
+            matchedTerms: ['webhook', 'signature'],
+          },
+        ],
+      });
+
+      await requireCommandHandler(devKnowledgeCommands['knowledge:find'])(
+        ['webhook', 'signature'],
+        { kind: 'intent,service', limit: 5 },
+      );
+      expect(knowledgeMocks.findCapability).toHaveBeenCalledWith({
+        query: 'webhook signature',
+        kinds: ['intent', 'service'],
+        package: undefined,
+        installedOnly: false,
+        limit: 5,
+      });
+      expect(logSpy).toHaveBeenCalledWith('# SMRT Capability Search: mock');
+
+      logSpy.mockClear();
+      await requireCommandHandler(devKnowledgeCommands['knowledge:find'])(
+        ['webhook', 'signature'],
+        { json: true, 'installed-only': true },
+      );
+      expect(JSON.parse(String(logSpy.mock.calls[0]?.[0]))).toMatchObject({
+        query: 'webhook signature',
+        totalMatches: 2,
+      });
     });
   });
 });

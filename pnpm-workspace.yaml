@@ -75,8 +75,8 @@ overrides:
   'picomatch@>=2.0.0 <2.3.2': 2.3.2
   'picomatch@>=4.0.0 <4.0.5': 4.0.5
   'esbuild@>=0.17.0 <0.28.1': 0.28.1
-  # GHSA-37g9-w4hg-h9qr subsumes the earlier ws8 advisory range.
-  'ws@>=8.0.0 <8.23.0': 8.23.0
+  # GHSA-37g9-w4hg-h9qr, GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr: patched in >=8.23.2.
+  'ws@>=8.0.0 <8.23.2': 8.23.4
   'form-data@>=4.0.0 <4.0.6': 4.0.6
   'devalue@>=5.6.3 <5.8.1': 5.8.1
   'vitest@>=4.0.0 <4.1.0': 4.1.12
@@ -96,7 +96,8 @@ overrides:
   'fast-uri@>=3.0.0 <3.1.9': 3.1.9 # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr
   'ip-address@<=10.7.3': 10.7.5 # GHSA-rxp7-6hxx-x8q5 and earlier
   'fast-xml-builder@>=1.0.0 <1.1.7': 1.2.1
-  'js-yaml@>=4.0.0 <4.3.2': 4.3.2
+  # GHSA-2xrw-5p2q-h55j: uncontrolled resource consumption in js-yaml 4.x <4.3.3.
+  'js-yaml@>=4.0.0 <4.3.3': 4.3.3
   'svelte@>=5.0.0 <5.54.0': 5.57.1
   'brace-expansion@>=4.0.0 <5.0.11': 5.0.11
   'js-yaml@>=3.0.0 <3.15.2': 3.15.2

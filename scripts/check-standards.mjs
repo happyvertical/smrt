@@ -203,10 +203,20 @@ function checkPackage(name) {
     }
   }
 
+  const hasManifestExport =
+    json.exports &&
+    typeof json.exports === 'object' &&
+    (json.exports['./manifest'] !== undefined ||
+      json.exports['./manifest.json'] !== undefined);
   const hasKnowledgeExport =
     json.exports &&
     typeof json.exports === 'object' &&
     json.exports['./smrt-knowledge.json'] !== undefined;
+  if (hasManifestExport && json.private !== true && !hasKnowledgeExport) {
+    violations.push(
+      'exports map declares "./manifest" or "./manifest.json" without "./smrt-knowledge.json" — add `"./smrt-knowledge.json": "./dist/smrt-knowledge.json"`',
+    );
+  }
   if (hasKnowledgeExport) {
     if (json.exports['./smrt-knowledge.json'] !== './dist/smrt-knowledge.json') {
       violations.push(

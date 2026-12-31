@@ -98,7 +98,7 @@ describe('docs:agents knowledge bundle (#4689)', () => {
     logSpy.mockRestore();
   });
 
-  it('lists only intents whose home package is installed, naming versions', async () => {
+  it('lists all intents downstream, marking installed versions and available uninstalled homes (#6629)', async () => {
     installCliWithIntents();
     install('smrt-jobs', '1.2.3');
 
@@ -107,26 +107,34 @@ describe('docs:agents knowledge bundle (#4689)', () => {
     const out = printed();
     expect(out).toContain('## Find it by intent');
     expect(out).toContain('Background work and retries');
-    expect(out).toContain('smrt-jobs@1.2.3');
+    expect(out).toContain('smrt-jobs@1.2.3 (installed)');
     expect(out).toContain('(smrt-knowledge/intents/background-work.md)');
-    // smrt-core is a home but not installed; smrt-approvals is not installed.
-    expect(out).not.toContain('smrt-core@');
-    expect(out).not.toContain('Human approval steps');
+    // Uninstalled homes remain discoverable and explicitly annotated.
+    expect(out).toContain(
+      'available via @happyvertical/smrt-core (`smrt add @happyvertical/smrt-core`)',
+    );
+    expect(out).toContain('Human approval steps');
+    expect(out).toContain(
+      'available via @happyvertical/smrt-approvals (`smrt add @happyvertical/smrt-approvals`)',
+    );
     expect(out.indexOf('## Find it by intent')).toBeLessThan(
       out.indexOf('## Installed SMRT Packages'),
     );
   });
 
-  it('omits the intent section when no home package is installed', async () => {
+  it('still includes the full intent catalog when none of the intent homes are installed yet', async () => {
     installCliWithIntents();
     install('smrt-content', '1.0.0');
 
     await run({ 'dry-run': true });
 
-    expect(printed()).not.toContain('Find it by intent');
+    const out = printed();
+    expect(out).toContain('## Find it by intent');
+    expect(out).toContain('available via @happyvertical/smrt-jobs');
+    expect(out).toContain('available via @happyvertical/smrt-approvals');
   });
 
-  it('exports installed component pages and matching intents, re-stamping package_version', async () => {
+  it('exports installed component pages plus the full intent catalog, re-stamping package_version', async () => {
     installCliWithIntents();
     install('smrt-jobs', '1.2.3', { shipsPage: true });
     // Installed but ships no page (older release): reported, not fatal.
@@ -150,11 +158,17 @@ describe('docs:agents knowledge bundle (#4689)', () => {
       true,
     );
     expect(existsSync(join(bundle, 'intents', 'human-approvals.md'))).toBe(
-      false,
+      true,
     );
     const index = readFileSync(join(bundle, 'intents', 'index.md'), 'utf-8');
     expect(index).toContain('background-work');
-    expect(index).not.toContain('human-approvals');
+    expect(index).toContain(
+      '[smrt-jobs](/components/smrt-jobs.md) (installed @1.2.3)',
+    );
+    expect(index).toContain('human-approvals');
+    expect(index).toContain(
+      '[smrt-approvals](/components/smrt-approvals.md) (available via @happyvertical/smrt-approvals — `smrt add @happyvertical/smrt-approvals`)',
+    );
     // Intent pages carry the version of the smrt-cli that supplied them.
     expect(index).toContain('package_version: 2.5.0');
 
@@ -169,7 +183,7 @@ describe('docs:agents knowledge bundle (#4689)', () => {
         concept: '/components/smrt-jobs.md',
       },
     ]);
-    expect(manifest.intents).toEqual(['background-work']);
+    expect(manifest.intents).toEqual(['background-work', 'human-approvals']);
     expect(printed()).toContain('knowledge bundle exported');
     expect(printed()).toContain('ship no knowledge page');
   });
@@ -280,7 +294,8 @@ describe('docs:agents knowledge bundle (#4689)', () => {
     expect(bumped.exportedAt).not.toBe('2026-01-01T00:00:00Z');
     expect(bumped.packages[0].version).toBe('1.3.0');
 
-    // Uninstalling the home package removes its pages from the bundle.
+    // Uninstalling the home package removes its component page while keeping
+    // the full intent catalog annotated as available via @happyvertical/smrt-jobs.
     rmSync(join(tempDir, 'node_modules/@happyvertical/smrt-jobs'), {
       recursive: true,
     });
@@ -288,8 +303,11 @@ describe('docs:agents knowledge bundle (#4689)', () => {
     await run();
     expect(existsSync(join(bundle, 'components', 'smrt-jobs.md'))).toBe(false);
     expect(existsSync(join(bundle, 'intents', 'background-work.md'))).toBe(
-      false,
+      true,
     );
+    expect(
+      readFileSync(join(bundle, 'intents', 'index.md'), 'utf-8'),
+    ).toContain('available via @happyvertical/smrt-jobs');
     expect(existsSync(join(bundle, 'components', 'smrt-content.md'))).toBe(
       true,
     );

@@ -8,7 +8,7 @@ or architecture prompt bundles.
 ## Project runtime prerequisite
 
 The standalone MCP installation includes static tooling and the scanner, not
-smrt core, SQL drivers, AI, or filesystem providers. All 22 tools remain listed.
+smrt core, SQL drivers, AI, or filesystem providers. All 23 tools remain listed.
 Code generation, knowledge/context tools, agent skills, and introspection of a
 built manifest work without an installed runtime.
 
@@ -494,6 +494,22 @@ context.
 | `rootDir` | `string` | No | Project root directory (default: cwd) |
 | `package` | `string` | Yes | Package name or short package query |
 | `focus` | `string` | No | Package concern to prioritize |
+
+### `find-capability`
+
+Search across smrt packages, `@smrt()` models, services, recipes, UI slots
+(`./ui`), CLI commands, MCP tools, SDK capabilities, and developer intents,
+returning deterministic ranked matches with owning package home, installation
+status and `smrt add` hint, entry point, and summary.
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `query` | `string` | Yes | Capability search query |
+| `rootDir` | `string` | No | Project root directory (default: cwd) |
+| `kinds` | `('intent' \| 'package' \| 'model' \| 'service' \| 'recipe' \| 'ui-slot' \| 'cli-command' \| 'mcp-tool' \| 'sdk-capability')[]` | No | Restrict entity kinds returned |
+| `package` | `string` | No | Optional package name or substring filter |
+| `installedOnly` | `boolean` | No | Omit uninstalled upstream packages when `true` (default: `false`) |
+| `limit` | `number` | No | Maximum ranked matches to return (default 15, max 100) |
 
 ### `smrt-architecture`
 

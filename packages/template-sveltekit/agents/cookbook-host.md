@@ -25,31 +25,15 @@ runtime definitions before saved layout preferences apply. Manually composed
 hosts can pass their generated definitions as `compiledCollections` to adopt
 the same projection. Hosts that omit them retain the existing screen selection.
 
-The real-HTTP CLI fixture in `__tests__/cookbookHost.part*.test.ts` (one suite in four files, see below) models a compatible
-app-tool host for both stream protocols: it accepts the secured flags, preflights
-successfully, and calls the app MCP endpoint. Claude has built-ins absent; native
-Codex 0.162.1 now enables its necessary code-mode host and confines incidental
-patch/command items in disposable workspaces (inference's engine contract). The introduction assertion
-uses the test's current cookbook (renamed Members plus enabled Memos), rather than
-the earlier Customers-only snapshot. It still requires configured readiness and
-the same full create/hold/decision/revocation behavior for both compatible stubs.
-
-The host supports one app model registry per process. Disposable host tests
-snapshot and restore it through core's public `testing` API, after streamed turns
-settle and the host shuts down. Applied runtime subclasses must not leak into the
-next fixture's catalog. Native CLI approval tests await the actual streamed hold;
-revocation tests gate the real persisted MCP response before delivering it to the
-stub. They do not depend on CLI startup completing within a polling interval.
-
-The host suite is split over `cookbookHost.part1..4.test.ts` so the M5 gate can
-run them on different runners (#5694). The four files keep the original
-`describe` titles, so every test's full name is unchanged and the gate's name
-matching still holds. Each file repeats the `vi.mock('@happyvertical/smrt-workflows')`
-registration, the module state and the top-level and inner `beforeEach`/`afterEach`
-(tests reassign `host`, `permissions` and `response`, which an imported binding
-cannot do); only stateless fixtures live in `__tests__/support/cookbookHost*.ts`.
-A new test goes in the part that is lightest in `e2e/support/gateSpec.mjs`'s
-`SPLIT_FILE_MINIMUMS`, and a change to the shared setup must be made in all four.
+The host supports one app model registry per process; disposable host tests
+snapshot and restore it through core's public `testing` API after streamed turns
+settle and the host shuts down so applied runtime subclasses never leak across
+fixtures. The host suite is split over `__tests__/cookbookHost.part1..4.test.ts`
+so the M5 gate can run them on different runners (#5694): keep the original
+`describe` titles, add new tests to the lightest part in
+`e2e/support/gateSpec.mjs`'s `SPLIT_FILE_MINIMUMS`, and mirror shared setup
+changes across all four files (stateless helpers live in
+`__tests__/support/cookbookHost*.ts`).
 
 Cookbook/app workflow results return both text content and the same object as
 `structuredContent`, matching the bridge's declared object `outputSchema`.
@@ -203,60 +187,7 @@ reply to a message just sent is read, once, without markup or code blocks. Every
 turn reloads the page's data before its reply is shown, so nothing here may
 start over on a reload with the same language. Typing,
 dictating, sending, opening another conversation, closing the assistant, leaving
-the page, "Stop speaking" and turning it off all stop it. Playback is
-`createReplyPlayback` in `smrt-ui`, shared with the app shell.
-
-## Test design
-
-All persistence cases are Node 26/in-process SQLite; external providers and
-containers are excluded. Fake models and CLI fixtures are the external executors.
-
-| Invariant / reachable trigger | Positive | Negative/failure | Actor/context and executor | Contract / level / command |
-| --- | --- | --- | --- | --- |
-| Gate on request | Enabled REST/MCP/nav visible | Disabled or preference off denies | Session owner/tenant, runtime-bound SQLite | HTTP and layout / integration / template test |
-| Recipe activation | Assistant tool enables installed recipe, nav appears | Unknown/stale revision refused | Owner, one CAS + audit transaction before publication | Principal tool / integration / template test |
-| Business records | Stub reads Customers and creates Profile + Customer | No Bot discriminator | Owner, existing manifest dispatcher/SQLite | Assistant stream / integration / template test |
-| Durable delete | Pending hold, decision executes once | Deny, repeat, foreign owner/tenant, closure refuses | Captured actor/ceiling, runtime approval store and dispatcher | Decision HTTP / integration / template test |
-| State restart/concurrency | Saved engine reloaded; one CAS succeeds | Failed audit rolls back cookbook; stale CAS refused | Two host state instances, same SQLite transaction | Persistence / integration / template test |
-| Dock | Receives transport/registry, toggle changes visibility, phone opener | Embed mounts no assistant | Browser/jsdom, no SQL (presentation only) | CookbookApp / component / smrt-svelte test |
-| Engine selection | Stored user's configured engine | Unknown/unready engine fails before authoring | Authenticated owner, inference fakes/subprocess fixture | Connect AI/chat / integration / template test |
-
-Run each touched package's filtered dependency build, full `pnpm test` and
-`pnpm typecheck`; root lint, format-check and strict knowledge check. App smoke
-must additionally build, boot on a free port above 4900, owner-sign-in, make a
-REST request and complete a stub turn.
-
-## Reuse check
-
-MCP `review_smrt_project` inspected template-sveltekit and smrt-svelte;
-`build_context` searched SvelteKit host/template composition, cookbook runtime,
-MCP and assistant. The configured server has context and model inventory tools,
-not separate component/recipe/intent search endpoints. Read the intent index and
-searched smrt-ui, smrt-svelte, chat, core, runtime, inference, preferences and
-template by names and purpose: host/composition, mountAssistantRoutes,
-AssistantDock/transport/registry, cookbook state/store, engine selection,
-approval/hold, MCP workflow and subclass generation.
-
-| New production file | Reused capability / reason |
-| --- | --- |
-| `host/client.ts` | Existing AssistantDock, HTTP transport and data-surface registry; supplies CookbookApp's new optional composition prop. No new chat UI or transport. |
-| `host/server.ts` | Existing SvelteKit runtime, core engine/gate/recipe tools, generated MCP descriptors, app-MCP route, chat mount/dispatcher/approvals/summaries, inference adapters/connection/controller and ConnectAi mount. No existing template API composed these services. |
-| `host/state.ts` | Existing cookbook engine's versioned state plus SDK SQLite transactions; the template owns host lifecycle and publication. Existing browser cookbook storage is a planner draft and preferences store UI deltas, neither provides cookbook-state CAS plus audit. No domain model or parallel recipe tool. |
-
-Test-only fixtures reuse the package Vitest harness and existing SQLite/users
-collections. `assistant-fixture.svelte` only observes injected dock props.
-
-| Additional new production file | Search and reuse |
-| --- | --- |
-| `host/generate.ts` | MCP host/subclass context and `rg` same-name/app-subclass/generate in core, CLI and template. Uses installed catalog, cookbook validation and the existing replacement contract; no existing cookbook command generated these customization points. |
-| `host/preferences.ts` | MCP package reviews; `rg` cookbook persistence/overview/shell settings across preferences, core, template and smrt-svelte. Composes existing preference kinds, overview store, shell adapter and recipe registry. |
-| `host/settings.ts` | `rg` inference settings page/controller/saveKey in template and inference. Extracts the existing template actions, preserving permission checks before reading keys. |
-| `host/sveltekit-client.ts` | `rg` signOut/postSetting/logout in template, smrt-svelte and users. Publishes the existing template helpers. |
-| `host/InferenceSettingsPage.svelte` | MCP template review; `rg` InferenceSettingsPanel/settings page in template and inference. Moves the existing template page to a reusable data-prop component backed by the same panel. |
-
-`cookbookSubclasses.test.ts` is a filesystem fixture proving regeneration preserves
-app edits and refuses path escapes. `cookbookHost.part*.test.ts` reuses the inference stub
-CLI, runtime principal branding, users collections and SQLite.
+the page, "Stop speaking" and turning it off all stop it. Playback is `createReplyPlayback` in `smrt-ui`, shared with the app shell.
 
 ## SQLite lazy host and live model publication
 
@@ -304,41 +235,22 @@ executor-owned consumption. Cookbook context fingerprints remain unchanged.
 Chat's existing owner list/decision routes and card handle these holds; generic
 MCP deletes use continuation-owned consumption. Already executing calls do not
 replay after a crash; generic external effects cannot claim transactional
-exactly-once guarantees. No live provider account was used.
+exactly-once guarantees.
 
-Follow-up reuse check repeated MCP reviews and name/purpose searches across
-smrt-ui/smrt-svelte/chat/core/runtime/approvals. Existing host/server.ts and state.ts
-compose activation, editor, migration tracker, engine projection and APIGenerator;
-no new production file/model/component was added. The app removes its manual
-surface resolver and reuses the existing owner approval card/transport.
-
-The Profile fixture is now an empty same-name app subclass. The real customer
-turn asserts exact upstream registration is absent, effective lookup returns the
-app constructor, persisted create uses that app Profile discriminator (never Bot),
-and Customer's JSON projects the linked Profile displayLabel. Published dynamic
-definitions are cached only for editor-managed lists/fields; unchanged collections
-retain their ordinary generated routes and are not duplicated in layout data.
-CookbookToolError uses the existing workflow mapError contract, preserving authored
-activation errors while unexpected exception details remain redacted.
-
-The second rebase onto fcf069448e adopts C6's native journal publication path,
-removing the host's former duplicate editor-import wrapper. New host tests hold
-app.removeField from an assistant turn (one native hold), approve it, hold
-app.removeList over MCP and recreate the host before decision. Template apply also
-survives host/preview-cache recreation. An owner request resumes an approved but
+Published dynamic definitions are cached only for editor-managed lists/fields;
+unchanged collections retain their ordinary generated routes and are not
+duplicated in layout data. `CookbookToolError` uses the existing workflow
+`mapError` contract, preserving authored activation errors while unexpected
+exception details remain redacted. An owner request resumes an approved but
 unconsumed continuation after restart; executing calls remain explicit unknown
 outcomes. Repeated outcome reads never replay an already completed call. MCP
-control aliases reuse core's public toSnakeCase helper and preserve canonical slugs.
+control aliases reuse core's public `toSnakeCase` helper and preserve canonical
+slugs.
 
-Publication reuses users' seedNewCatalogPermissions inside the existing embedded
+Publication reuses users' `seedNewCatalogPermissions` inside the existing embedded
 transaction helper, so newly registered operations get grants without
 re-granting removed permissions; a new owner-made list then follows the default
-role matrix (below). It runs before checkpoint publication. The host
-fixture resolves permissions from the real SQLite role mappings instead of
-injecting new-list scopes, and proves an old customers.create revocation stays
-removed. Reuse search: MCP users package review plus rg seedNew/catalog/created
-across users/runtime/core/host found this existing users upgrade API; no parallel
-permission algorithm or helper is added.
+role matrix (below). It runs before checkpoint publication.
 
 The host's own `/api/<list>` route serves owner-made lists and packaged lists the
 owner has added a field to. It decides every method as the packaged routes do:
@@ -363,45 +275,10 @@ Publishing a new owner-made list gives the built-in roles the default matrix
 
 ### Lists published before this rule
 
-Until now any signed-in user could write to these lists, and publishing granted
-their writes to `owner` alone. Their permissions are already catalogued, so
-nothing grants the rest on its own: `admin` and `member` get 403 on writes until
-you run this once per list, after a backup. It needs only the database, not a
-running host.
-
-```ts
-import {
-  DEFAULT_ROLE_PERMISSION_PATTERNS,
-  PermissionCollection,
-  RolePermissionCollection,
-} from '@happyvertical/smrt-users';
-
-const list = 'studio_keys'; // the name in /api/<name>
-const permissions = await PermissionCollection.create({ db });
-const grants = await RolePermissionCollection.create({ db });
-const definitions = (await permissions.list({}))
-  .filter(({ slug }) => slug?.startsWith(`${list}.`))
-  .map(({ slug }) => ({ slug: slug! }));
-const { added } = await grants.seedRolePermissions(
-  DEFAULT_ROLE_PERMISSION_PATTERNS,
-  {
-    catalog: {
-      permissions: definitions,
-      manifestPermissions: [],
-      customPermissions: [],
-      runtimePermissions: [],
-    },
-    syncCatalog: false,
-  },
-);
-console.log(added); // the permissions each role gained
-```
-
-It cannot tell a grant you removed from one that was never made, so **it
-restores every default grant you removed for that list**. Check `added` and
-remove those again with `removePermission(roleId, permissionId)`, or skip the
-script and add only the grants you want with `addPermission`. It touches no
-other list and no custom role, and a second run adds nothing.
+Earlier builds granted owner-made list writes to `owner` alone. Because their
+permissions are already catalogued, `admin` and `member` retain 403 on writes
+until an operator runs a one-time backfill against a backed-up database using
+`PermissionCollection` + `RolePermissionCollection.seedRolePermissions(DEFAULT_ROLE_PERMISSION_PATTERNS, { catalog: { permissions: matchingDefs, manifestPermissions: [], customPermissions: [], runtimePermissions: [] }, syncCatalog: false })` from `@happyvertical/smrt-users`. That call restores any default grant previously removed on that list (inspect `added` and re-revoke intentional removals with `removePermission`, or use `addPermission` selectively); it touches no other list or custom role and is idempotent.
 
 `/mcp` serves the owner of the caller's own tenant: somebody with the `owner`
 role in the tenant of their session or key. It need not be the installation's
@@ -417,46 +294,6 @@ tool's own (an alias, or a method name with capitals) an action that needs
 approval is not offered. That includes every such action without a declared
 effect, because those count as destructive: declare `effect: 'write'` on one
 that is safe to run without asking.
-
-## Rebased D1 verification (Node 26.8.1)
-
-Base: `fcf069448e6144578bee8b5bfe01165cb56ff670`. Generated knowledge was
-rebuilt with the full build, OKF and graph commands, not hand-merged. Dependency
-builds passed for all six changed packages (48 tasks); the full root build passed
-85 tasks. Full suites and each package typecheck passed:
-
-| Package | Passed | Skipped |
-| --- | ---: | ---: |
-| core | 7016 | 513 (+4 existing todos) |
-| smrt-svelte | 2052 Vitest + 5 Node + 4 conformance | 0 |
-| template-sveltekit | 118 | 16 |
-| chat | 1119 | 16 |
-| app-runtime | 917 | 17 |
-| content | 1276 | 3 |
-
-Root lint, format-check, strict knowledge and all 87 instruction chains pass.
-Knowledge retains seven existing ingestion static-surface warnings; Svelte
-typecheck retains 29 warnings. Provider behavior uses fakes/stub CLIs only.
-The SQLite disk-reopen continuation cases and live publication/permission tests
-run in process. No container, desktop packaging or real account verification.
-
-## Second integration rebase
-
-Base `437a68c806191603fe1c00032e8b1fd0f3417f81` already contains the first
-eleven D1 commits. The remaining six are replayed. Conflicts preserve both legacy
-and continuation approval documentation, the card's presentation/detail props
-and its optional thread transport. Generated pages are rebuilt, not hand-merged.
-The authority audit retains legacy TTL/input options and settled waits.
-
-Host interaction tests parameterize the Customer/Profile assistant scenario with
-omitted and explicit `createType` selecting the same-name app Profile. MCP creates
-that effective app base and refuses a gated Bot or unrelated model before writes.
-These extend the existing gate, STI/display-name, recipe activation, reference
-picker/publication and durable approval coverage; no host-side create dispatcher
-is introduced. Reuse: public ObjectRegistry create-target APIs and the existing
-MCP/assistant dispatchers, found through generators.md and name/purpose searches.
-All new execution cases use in-process SQLite, fake providers and existing CLI
-fixtures. Tricia's suites are run unchanged as downstream compatibility evidence.
 
 First-run onboarding: [composition and test contract](onboarding.md).
 
@@ -512,29 +349,10 @@ The CLI's `cookbook-template/` overlay contains only ordinary app routes and
 presentation plus calls to these public services. Generic profile-capable
 `template/` remains the base. Local sign-in and settings use their original
 runtime/controllers. No new assistant, persistence model or record CRUD exists.
-
-D2 reuse: MCP package reviews covered CLI, core, template, profiles, commerce
-and content. `build_context` searched snapshot/namespace, recipe prerequisites,
-serializer defaults, source checkout and model-page composition; the intent
-index and owning sources (including UI, Svelte, chat and core) were searched by
-name and purpose. The configured MCP offers context/inventory tools, not
-standalone component/recipe/intent search endpoints.
-
-| New production paths | Existing implementation reused |
-| --- | --- |
-| `host/CookbookModelPage.svelte` | Extracted the existing product route's composition of RecipeScreens, createRecipeScreenEntry and createRecipeScreenReferences. No replacement screens or data source. |
-| `cookbook-template/src/**` (route and server mounts) | Existing D1 product mounts, createCookbookApplication, preference/settings controllers, CookbookApp/SectionPage, ConnectAi and approval card. The model route mounts the extracted component/loader. |
-| `cookbook-template/vite.config.ts` | New public cookbookHostVite over the existing core preset. |
-| `cookbook-template/.pnpmfile.cjs` | The CLI-owned checkout hook, included by `cookbook apply` when the new host selects `SMRT_ROOT`. Published scaffolds omit it so the registry lock is compatible with inert desktop installation. |
-| `cli/scripts/source-checkout.cjs` | Moved the existing product checkout integration intact except enabling the published-config path. `rg SMRT_ROOT/local checkout/npm_execpath` found no existing source-link service; build forwarding reuses createPackageManagerRunner. |
-
-New tests `template-sveltekit/__tests__/cookbookApply.<name>.test.ts` use the existing
-apply engine and actual adapter Server with offline packages; it is not a new
-runtime or domain helper. ProfileIdentityRecipe extends SmrtRecipe in the
-existing profiles recipe file and reuses Profile/ProfileType; CustomersRecipe
+`ProfileIdentityRecipe` extends `SmrtRecipe` in profiles; `CustomersRecipe`
 requires it without importing foreign models into commerce's recipe models.
 
-### D2 prerequisite visibility and rebase interactions
+### Prerequisite visibility and packaged source boundaries
 
 An identity prerequisite has models and an empty `nav`; keep it in the cookbook
 for activation, migrations and framework tools. Do not add its classes as
@@ -543,128 +361,43 @@ only shell entries, so unplaced identity URLs return 404 and reference pickers
 retain lookup access without linking to an invented page. Core's `app.describe`
 uses the same placement boundary for assistant-facing list names.
 
-The four applied-host proofs check active Profile/ProfileType HTTP collections,
-refused identity pages, refused installed-but-disabled Leases, every list screen's
-cookbook title, and sidebar/shortcut paths. Their labels must come from selected
-recipe menus or cookbook layout overrides. The in-process host regression combines
-same-name Profile replacement, dependency-only exposure, reference-page mapping,
-durable business removal across restart and refusal of approval replay.
-
-The integration rebase keeps its compiled-host Vitest aliases; D2's package-root
-fallback was dropped. Inference settings retains integration's Svelte runtime
-export alongside the new cookbook page export. Generated knowledge is rebuilt.
-Reuse search: MCP review/core architecture context, the intent index, and name
-and purpose searches for prerequisite/nav/features/describeApp in core, Svelte,
-chat and UI found these existing projections; this follow-up adds no production
-component, model, route or file. The packed-consumer fixture extends its existing
-external-version map with parent-qualified selectors; its isolated pnpm regression
-verifies CLI's MCP SDK 2.3.1 and app-mcp's 2.4.0 coexist without global pinning.
-
 Packed providers retain `importPath`/version provenance when authored source files
 are not shipped. Host preparation removes foreign absolute `filePath` metadata that is missing or
 outside the actual installed owning package (even if a publisher checkout exists) before computing the source-root boundary; app source and existing linked
-provider files still require matching digests. The subclass/snapshot fixture proves
-missing or existing out-of-package publisher source is omitted, changed app source
-is refused, and missing
-app source is never discarded. No fallback import or verification bypass is added.
-
-The installed-package boundary reuses core consumer-plugin's existing
-`findInstalledPackageJson` resolver, now public; it follows real workspace links
-without assuming published package source exists beside its compiled exports.
-
-
-## D2 onboarding integration rebase
+provider files still require matching digests. The installed-package boundary reuses core consumer-plugin's public
+`findInstalledPackageJson` resolver, following real workspace links without
+assuming published package source exists beside its compiled exports.
 
 The apply overlay opts into `onboarding: true`, mounts the existing host endpoint
 and `FirstRunOnboarding`, forwards `assistantIntroduction`, hides shell chrome on
 first-run screens, and exposes the existing Settings restart confirmation. Fresh
 renders the shared empty state. No second onboarding authority or component exists.
 
-The four real generated hosts exercise welcome → skip AI → Fresh → owner approval
-→ empty app, then Settings-style restart → their template → approval → populated
-sections. Each creates a named Customer using the declared inline name/email/phone
-inputs, reads the projected name, and checks readable Customer table headers rendered from its
-actual generated effective web definition. Identity routes stay active while identity
-navigation/screens remain absent. Existing host tests retain restart-safe holds,
-live exposure, explicit/omitted STI create dispatch and reference label controls.
-
-Reuse check: repeated MCP `review_smrt_project` and `build_context` for first-run
-composition, writeThrough and display.list; read the intent index and searched
-FirstRunOnboarding/createOnboardingClient/first-run/typed Customer/default columns
-across UI, Svelte, chat, core and template. New scaffold files
-`src/routes/onboarding/{+page.server.ts,+page.svelte}` and
-`src/routes/api/onboarding/+server.ts` reuse the landed product's thin mounts of
-host.onboarding and FirstRunOnboarding. They contain no new workflow/helper/model.
-The existing Fresh, settings and layout mounts are extended. The packed CLI route
-test includes onboarding so pnpm cannot silently omit it. Integration's authored
-source aliases remain the sole Vitest host-resolution mechanism.
-
-## Onboarding write-through regression
-
-`__tests__/onboardingWriteThrough.integration.test.ts` starts with an empty cookbook and a
-fresh local state root, claims an owner, completes onboarding/template approval,
-and uses deferred activation with same-name app contact replacements. Each
-bundled template exercises generated REST and the assistant create dispatcher
-with a typed name/email and an untouched blank phone. It uses real SQLite,
-sessions, permissions, approval and migration paths; only the external AI reply
-and SvelteKit response helpers are substituted.
-
-Reuse check: MCP review, the intent index and `rg` searches for onboarding, lazy
-activation, cookbookHost, runtimeProfileReference, create-targets and inline
-contact writes found existing host and generated-route fixtures, but none
-combined fresh lazy activation with template approval and inline contact
-creation. The new test composes the existing host, activation/route generators,
-manifest catalog, real runtime writer lease and assistant stream reader. Its
-empty Customer/Profile/ProfileType fixture subclasses reproduce the generated
-app replacements; they add no production model or parallel write path.
-
-
-The Q1 onboarding regression additionally starts each bundled template's contact
-with name only, reads it through the generated item route, edits all contact
-fields, reads projected list/detail values, clears email and phone, then checks
-the refreshed list. It uses the same real owner session, template approval and
-lazy activation path; it does not pre-apply a cookbook or replace REST handlers.
-
 The CLI bridge mints scopes from its actual canonical MCP name map, intersected
 with the original permission ceiling. The API catalog is larger than the package
 MCP surface and must not inflate the token request (local tokens keep their
-64-scope bound). No extra scope is minted for an operation that cannot be called.
-The host stub regression asserts API-only deletes are absent from that bridge;
-package MCP restrictions remain in force.
-
-Yoga Studio's Customer omits public MCP delete; the bridge never widens it.
+64-scope bound); package MCP restrictions remain in force and never widen.
 CLI turn tokens and tool lists use the selected cookbook's existing shell
 placements, so dependency-only identity models remain available to framework
 lookups without being offered as model-facing lists. Same-name app replacements
-are matched through the registry's qualified identity. Inline Customer contact
-inputs come from the existing write-through schema and ordinary save path.
+are matched through the registry's qualified identity, and inline contact
+inputs use the existing write-through schema and ordinary save path.
 
-The CLI path now captures thread-bound destructive MCP calls through the same
-OwnerApprovalContinuations adapter as non-thread MCP. The existing chat owner
+The CLI path captures thread-bound destructive MCP calls through the same
+`OwnerApprovalContinuations` adapter as non-thread MCP. The chat owner
 decision route resumes them with the original argument/permission ceiling, and
 the executor rechecks the live MCP offer as well as permissions before effects.
-No raw delete, new dispatch authority, route or approval store is added. The
-driver observes the persisted outcome; a second decision cannot execute again.
+The driver observes the persisted outcome; a second decision cannot execute again.
 The host publishes a persisted pending hold synchronously before returning its
-MCP response; only terminal states are polled. This fixes a fast-response race
-that reached chat's protected-result guard before the 100 ms poll. Observers are
+MCP response; only terminal states are polled. Observers are
 bound to a random turn holder as well as the original thread/user/tenant, so an
 unrelated hold cannot satisfy the wait. Approval ids from model output remain
-unauthoritative. The extended CLI cases failed at that guard before this fix.
+unauthoritative.
 
-The per-turn `describeTool` callback reuses chat's existing label mechanism with
-the shell's selected noun/label; successful inline create therefore says
-“Added member Test Person” without exposing internal Profile identities. The
+The per-turn `describeTool` callback reuses chat's label mechanism with
+the shell's selected noun/label without exposing internal Profile identities. The
 introduction reports only operations common to its offered lists, and model
-guidance limits claims/alternatives to each live tool schema. It cannot promise
-deletion for every list merely because one exposed list supports it.
-
-Both stub CLI host cases check inline name/email/phone creation, inherited
-contact-name projection, hidden prerequisite offerings, the canonical alias
-mapping, recipe vocabulary, thread-bound continuation context, foreign-owner
-refusal and one delete after approval with a refused repeat. Existing explicit
-STI/replacement, reference-picker and restart/permission-revocation cases remain
-intact; no separate model/reference dispatcher is introduced.
+guidance limits claims/alternatives to each live tool schema.
 
 Local harness setup and Settings: [plugin mode](plugin-mode.md).
 
@@ -686,18 +419,6 @@ continues to replace its own models array. Request/session/tenant state is not
 shared through the catalog. Editable cookbook documents still use the engine's
 existing independent copies, and registry schema copies remain independent.
 
-| Behavior/invariant | Positive / negative case | Actor/context/executor/runtime/edge | Evidence |
-| --- | --- | --- | --- |
-| Slim catalog preserves features and recipe help | Existing catalog model selection plus optional rich projection; no object schemas in payload | Build-only installed metadata; no DB or provider requests; Node 26 + Vite public virtual module | Catalog unit suite, host generation suite and real Yoga/all-recipes harness |
-| Immutable sharing preserves edits | Frozen model/array refuses direct mutation; host owns writable envelope | Separate per-tenant engine and model editor, existing transactions and permission checks unchanged | Host generation freeze test, full host model/history/approval tests |
-| Unrelated modules remain untouched | Virtual resolve/load returns null for unrelated ids | Vite build/dev; no external contract | Host generation suite |
-
-Reuse: MCP reviews for template-sveltekit/smrt-svelte and product app, the intent
-index and searches by installed manifest, recipe catalog, virtual modules and
-immutable metadata found `catalogFromManifests`, the host's `app` injection seam,
-`prepareCookbookHost`, and the preset's generated type directory. No parallel
-catalog, runtime route or provider implementation is added.
-
 The same virtual module exports `initialApp` for the no-principal preferences
 fallback. It uses `narrowCatalog` over the shared records, so resolving the initial
 shell does not re-read every installed manifest. It contains only the initial
@@ -713,14 +434,6 @@ otherwise hoist the SDK into a shared host chunk despite dynamic imports. This
 is a host packaging boundary, not an application-supplied external/alias list;
 Node cookbook hosts already retain installed runtime packages. The generated
 initial preferences data also preserves cookbook validation warnings.
-
-The published-host startup test refuses CLI and MCP SDK resolution, then checks
-the plugin's first-use read rejects with the original CLI import error. It fails
-against the eager build. The existing real-token/SQLite/stdio plugin test still
-covers setup, live tools, writes, owner decisions, revocation and secret refusal;
-no auth, persistence, retry or protocol implementation is duplicated. Reuse searches
-for CLI setup/config and bridge imports found `generateLocalMcpSetup`,
-`saveCliConfig`, and the existing async plugin operations; no new helper is added.
 
 ## Which model answers, limits and assistant settings (#5005)
 
@@ -818,41 +531,15 @@ If initialization failed after creating resources, shutdown still stops the
 partially-started runner and releases the workflow definition. The original
 initialization caller owns its error; only cleanup failures reject shutdown.
 No signal handler, forced process exit, detached runner or timer unref workaround
-is added. Tests use the actual runner for idle and initialization-race shutdown,
-reject first initialization after the shutdown event, and clean a runner that
-started before initialization failed without a second failure or exit-code change.
+is added.
 
 
-C4 follow-up: `/favicon.ico` redirects with public caching to the shipped
-`/favicon.svg` before runtime authorization/initialization (browser requests need
-no owner session). Cookbook host regression checks this conventional icon path.
-OpenAI models reuse inference's reviewed rankings and single-step fallback;
-ChatGPT catalogs stay account-bound, and fallback memos include catalog and
-connection generation. Codex gets the same fallback-store seam as Claude. No app-local engine, token or approval implementation is introduced.
-
-Drive-by validation repair: onboardingWriteThrough's test fixture uses core's public
-`resolveManifestPath` rather than assuming every package emits dist/manifest.json.
-Products exports dist/lib/manifest.json; dropping it made all four template
-activation cases fail with ContractLineItem -> Product unresolved. All original
-REST/assistant write and linked-contact assertions remain. No production registry
-or exposure behavior changes.
-
-`onboardingWriteThrough.integration.test.ts` retains the generated contact route coverage for
-every bundled template. Mechanic additionally adds a field through the existing
-host MCP HTTP workflow and through a three-step workflow run with the native owner
-approval POST. There is currently no structural field-editor UI in this product;
-the MCP case exercises its existing HTTP mutation seam rather than claiming a
-browser editor. Both cases start with the real generated REST fallback, then
-exercise the edited dynamic URL and reopen the host over the same on-disk SQLite
-app after restoring compiled registrations. This is a same-process host replay
-with the existing runtime and public activation coordinator's stable scope;
-the fresh host/editor/job worker retains the composed activation gate. The
-runtime-owned database handles stay alive until both hosts have drained and are
-closed once in final teardown. Separate-process restart belongs to the built
-product browser gate. These cases preserve the same-name configured app
-Customer's curated columns, API metadata, cookbook policy/exposure, original rows
-and custom value. No template-host route workaround is added for a core registry
-or exposure defect.
+`/favicon.ico` redirects with public caching to the shipped `/favicon.svg`
+before runtime authorization/initialization (browser requests need no owner
+session). OpenAI models reuse inference's reviewed rankings and single-step
+fallback; ChatGPT catalogs stay account-bound, and fallback memos include
+catalog and connection generation. Codex gets the same fallback-store seam as
+Claude.
 
 The host opts chat and its client into generic public tool presentation. Trusted
 internal step SSE retains its structured handoff; public events and thread reads
@@ -881,12 +568,10 @@ Canonical approval captions describe pending, approved and executing changes in
 prospective language; successful captions and history describe completed changes.
 The bounded human-caption validator preserves business labels and rejects unsafe
 implementation/identity labels. Recipe and template captions reuse their canonical
-catalog labels. Whole remove grammar changes to “Remove … and keep its data”;
+catalog labels. Whole remove grammar is “Remove … and keep its data”;
 Undo is “Reverse the last structure change” and completed history is “Reversed
 the last structure change”, without promising record restoration. Stored approval
-summaries, operation bindings, receipts and history commands are unchanged. Tests
-cover delayed real execution through these statuses and its actual Undo/history,
-as well as Settings-to-native memo selection and scope/key invalidation.
+summaries, operation bindings, receipts and history commands are unchanged.
 
 The browser assistant observes canonical approval responses through its existing
 transport. Once it has seen a pending, approved or executing hold, a later
@@ -903,9 +588,7 @@ The cookbook Settings composition connects OwnerApprovalsSettings's optional
 `onsettled` callback to the existing `invalidateAll`, separately from `ondecided`.
 Its observer owns approval discovery and canonical status polling; whole-page
 timed invalidation is unnecessary. The vanilla template Settings page remains
-the section menu and has no approval composition. Client tests cover delayed
-approved/executing/succeeded observations, stale responses, historical success,
-transport recreation, refusal states and unchanged send/resume/decision behavior.
+the section menu and has no approval composition.
 
 Native approval presentation follows the same offering source as its saved
 continuation executor: plugin and thread holds use the app manifest with the
@@ -915,40 +598,27 @@ generated MCP delete is excluded, so MCP eligibility cannot be a prerequisite
 for its person-facing preview. The exact saved tool must still belong to the
 continuation's allow-list. Safe business vocabulary comes from the registered
 current placement/layout, and the client label from the canonical continuation;
-raw stored summaries never become a native preview fallback. The plugin fixture
-retains its original MCP-enabled case and separately covers API-only native delete
-through a real delegated token, pending and succeeded owner-list captions, one
-actual deletion and unchanged ledger summary.
+raw stored summaries never become a native preview fallback.
 
 One private same-file placement resolver supplies registered identity matching
 and layout/noun precedence to the manifest, generated MCP and native approval
 presentation paths. An unknown qualified identity returns no placement before
 entry matching, so two missing registrations cannot match through undefined
-values. A retained hold for an unavailable model stays a generic review caption;
-the owning plugin fixture checks this without executing or approving that hold.
+values. A retained hold for an unavailable model stays a generic review caption.
 
 ## S1 assistant safety composition
 
 The assistant-settings facade stores per-app owner safety choices. Reads report editability only for a verified owner session; writes/reset require that session, live owner membership and revision checks, and protection-off requires explicit confirmation. No tool exposes these settings. Both the built-in chat policy and native/model MCP dispatch read the same removal preference. Only a short-lived token bound to this host's actual thread may opt out; outside MCP/plugin/local tokens always hold. Purges stay held. Only canonical single-record deletes from placed app-data lists receive trusted `recordDeletion` metadata; chat refuses that waiver for security/control identities and sensitive models. Native cookbook services always hold structure removals, undo and recipe disable, independently of both owner settings; workflow preview remains independent for non-removal changes. There is no host-side structural waiver or duplicate downstream check. Existing CRUD/audit execution is retained. CLI protection reaches turn specs and the same mode-specific readiness preflight; it never alters credential or cancellation boundaries.
 
-Reuse check: smrt-dev-mcp reviews and purpose/name searches covered app-runtime, chat, core, inference, preferences, smrt-svelte, template-sveltekit and app-shell, plus `docs/knowledge/intents/index.md`. No new production files/components/helpers were introduced. Extended the existing settings types/facade, approval policy/authority, CLI specs/parsers/preflight, failure reporter/redactor, runtime cookie, ConnectAi route/client and UI primitives.
+In-flight removal settings: the MCP boundary honors both the current owner preference and the running turn's existing `requiresApproval` gate. Tightening can add a hold immediately; relaxing never waives a hold already bound to that request. This prevents an effect from running and then being rejected by result authoring.
 
-In-flight removal settings: the MCP boundary honors both the current owner preference and the running turn's existing `requiresApproval` gate. Tightening can add a hold immediately; relaxing never waives a hold already bound to that request. This prevents an effect from running and then being rejected by result authoring. CLI host tests flip the preference just before MCP execution and still require the original owner decision exactly once.
-
-The browser gate accepts `SMRT_BROWSER_TEST_PORT` to reserve an assigned loopback port. Installed Chrome is supported through `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`; this worker used port 4969.
+The browser gate accepts `SMRT_BROWSER_TEST_PORT` to reserve an assigned loopback port and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to select installed Chrome.
 
 The shared prepack script verifies and reuses prepared CI artifacts without
 building dependency closures. Outside CI it builds and verifies the host itself;
-its dependencies must already be built. The real CLI/template tarball tests build
-both closures in `test.before`. Release shards restore `dist` without `.turbo`;
-packing preserves the prepared exports and all dependency artifacts.
-
-The bundled-template integration fixtures declare commerce, inventory and events
-as test dependencies, so a template-only dependency build includes their real
-recipe manifests. The lazy onboarding fixture links only this declared runtime
-closure, using the desktop build script's existing `readWorkspacePackages` /
-`workspaceClosure` functions. It must not link every workspace package: doing
-so makes unrelated, unbuilt activation imports a prerequisite for M5.
+its dependencies must already be built. The lazy onboarding fixture links only its
+declared runtime closure (`readWorkspacePackages` / `workspaceClosure`) rather
+than every workspace package.
 
 ## Installed native recipe operations
 
@@ -1031,7 +701,7 @@ to the chosen table, `workbook-match.ts` compares them with the app, and
   rows on a product. An answer is used, or its question is shown again; matching
   only suggests. "New" joins another new product only for the same code, name and
   unit, and only when there is one such product. A place has one answer, however
-  its name is written. `workbookAnswers.test.ts` checks this for small workbooks.
+  its name is written.
 - **Repeated sales:** a line ID counts together with its receipt. A sale equal to
   one already imported is listed as a possible repeat. The owner leaves the rows
   out or says they are different sales before the import can be saved. An answer
@@ -1106,7 +776,7 @@ when the generated activation manifest has them). `host/generate.ts` adds the
 packages and leaves the full `smrt-projects` manifest out of the catalog, so
 no other projects model or recipe is installed. Boot is additive and
 forward-only: it creates the five tables when missing and never alters another
-table (`cookbookWaiting.boot.integration.test.ts`).
+table.
 
 `host/questions.ts` builds two `ProjectQuestionsService` instances:
 
@@ -1155,44 +825,31 @@ JSON routes below (and the `/intake` pages built on them); there is no MCP tool
 or generic REST route for it, and nothing here may be reached by the
 assistant, an MCP client or a plugin-delegated token.
 
-- **Catalog.** `host/host-owned.ts` lists packages the host registers itself.
-  `@happyvertical/smrt-ingestion` is one: installing it adds no `ingestion.*`
-  recipe or generic surface (`cookbookHostOwned.integration.test.ts`).
-  `smrt-assets` and `smrt-tags` are host-owned too: the stored originals are
-  `Asset` rows, and an app that lists either package would otherwise offer
-  `assets.library`, `assets.attachments` and `tags.taxonomy`. Driven for real,
-  an MCP client holding the owner's recipe scope enabled `assets.library`
-  without approval and `Asset` opened on REST, CLI, MCP and the assistant
-  (`cookbookIntake.surfaces.integration.test.ts` now pins that every model of
-  the three packages stays closed on every surface, that those recipes cannot
-  be found or enabled, and that the MCP and assistant tool lists name nothing
-  about documents, files or tags). No cookbook, fixture, example or template in
-  this repository names those recipes; an app that wants an asset library of
-  its own needs a different mechanism. All three packages are required peers
-  and are registered as providers (`INTAKE_PACKAGES`); an app without them
-  fails at generate time. `attention_summary` already covers documents (kind
-  `document`, a count), so there is no intake tool; the summary is withheld
-  from the plugin's delegated token.
+- **Catalog.** `host/host-owned.ts` lists packages the host registers itself
+  (`@happyvertical/smrt-ingestion`, `@happyvertical/smrt-assets`, and
+  `@happyvertical/smrt-tags`). Installing them adds no `ingestion.*`,
+  `assets.library`, `assets.attachments`, or `tags.taxonomy` recipe or generic
+  REST/CLI/MCP/assistant surface (`cookbookHostOwned.integration.test.ts`,
+  `cookbookIntake.surfaces.integration.test.ts`). All three packages are required
+  peers and registered providers (`INTAKE_PACKAGES`); an app without them fails
+  at generate time. `attention_summary` covers documents (kind `document`, a
+  count), withheld from the plugin's delegated token.
 - **Schema.** `host/intake-models.ts` lists the 22 models registered for storage
   (13 ingestion, 7 assets, 2 tags) and adds them to the always-on activation
   set, filtered to what the manifest has, so an older build still boots a newer
-  profile. Boot creates missing tables additively
-  (`cookbookIntake.boot.integration.test.ts`).
+  profile. Boot creates missing tables additively.
 - **Authority.** `host/intake.ts` builds the `IngestionService`. `authorize`
   allows only an `owner:<id>` actor on a receipt the same owner made (checked
   live against the tenant owner, through the executor ingestion hands in), and
   the host's `worker:intake` actor for read, process and delete. A bare user
   id, assistant, MCP client or plugin principal is refused for every operation.
   The service is reached only through `intake.session(principal)`, minted after
-  an owner check. `execution` has one handler, `tricia.intake.review`
-  (`reviewOnlyHandler`), and a policy of three layers that offers it to the
-  asking owner session only. The handler is a playbook with no operation: it
-  cannot be previewed, validated, expanded or applied, nothing proposes it (no
-  proposals provider is configured) and the transport has no start-action
-  route. It exists because ingestion 0.79.8 authorizes `resolveItem`
-  ("handled, no action") only under a handler the item's captured ceiling
-  offers (`IntakeExecutionService.reviewerAccess`). Items uploaded before this
-  handler existed carry an empty ceiling and cannot be closed.
+  an owner check. `execution` registers one no-op playbook handler
+  (`tricia.intake.review`, `reviewOnlyHandler`) offered to the asking owner
+  session only (no preview, proposals provider or start-action route) so
+  ingestion's `IntakeExecutionService.reviewerAccess` authorizes `resolveItem`
+  ("handled, no action"); items uploaded before that handler existed have an
+  empty ceiling and cannot be closed.
 - **Upload.** `POST` one multipart `file`; same origin required, session cookie
   only (any `authorization` header is refused), `%PDF-` signature and `.pdf`
   extension, at most `MAX_INTAKE_UPLOAD_BYTES` (50 MiB, under Tricia's 64 MiB body
@@ -1219,10 +876,8 @@ assistant, an MCP client or a plugin-delegated token.
   the one extraction deadline. Elsewhere (Intel Mac, Windows, Linux, no
   desktop helper) scanned pages stay `unsupported_type`. Documents extracted
   before the helper existed are not read again; upload them again.
-- **Retention.** `INTAKE_RETENTION_MS` is the longest ingestion permits (it has
-  no cap; deadlines are ISO text, so the year must stay four digits). It is an
-  owner-decision placeholder: the sweep never expires earlier.
-- **No network.** The extraction test runs under the Tricia network guard.
+- **Retention.** `INTAKE_RETENTION_MS` uses the longest 4-digit-year ISO horizon
+  ingestion permits so the sweep never expires items prematurely.
 - **JSON transport for the review components.** `host/intake-api.ts`, reached
   as `host.intake.api` from the one route `routes/api/intake/[...path]`. Each
   route asks `intakeSession` for the owner session first: any `Authorization`
@@ -1266,18 +921,14 @@ assistant, an MCP client or a plugin-delegated token.
   they are. File names are the owner's own and appear only on these pages and
   routes (never in attention, MCP or logs). The closing actor id is never
   sent: a closed item reads as closed by "Owner".
-- **Pages.** `/intake` (inbox: PDF-only picker, the plain statement that the
-  file stays on this computer and its text is read on this computer, the 50 MB limit,
-  rows for processing, needs attention and failed) and `/intake/:id` (the
-  published `IntakeReview`, with a banner when pages have no text, saying that
-  scanned pages are read only on Apple silicon Macs with macOS 13 or later). Both `load` functions only check
-  the owner; everything else is read through the routes above. The nav entry
-  "Documents" sits before Attention and, like it, shows
-  only for the owner. `IntakeScope.svelte` replaces the one published help line
-  that offers "documents, images, email, or audio" with "Choose a PDF file";
-  no other published string is overridden. `@happyvertical/smrt-ingestion` is a
-  production dependency of the template so its catalog is composed
-  (`generate-application-catalogs`).
+- **Pages.** `/intake` (PDF-only picker, local-only notice, 50 MB limit,
+  processing/needs-attention/failed rows; `IntakeScope.svelte` overrides only
+  the file-type help line to "Choose a PDF file") and `/intake/:id`
+  (`IntakeReview`, with an Apple silicon macOS 13+ banner when pages lack text).
+  Both `load` functions check owner authority only; data loads via the routes
+  above. The owner-only nav entry "Documents" precedes Attention.
+  `@happyvertical/smrt-ingestion` is a template production dependency so its
+  catalog is composed (`generate-application-catalogs`).
 - **Attention.** A `documents` source (`createCookbookAttention` in
   `server.ts`) lists the items in inbox state `unresolved` or `failed` through
   `intake.owner.pending`, which returns ids and states only, from a session
@@ -1290,13 +941,6 @@ assistant, an MCP client or a plugin-delegated token.
   most 1,000 items are read; beyond that the source is `unavailable`, never a
   low count. `intake.attention: false` leaves the source out for a unit host
   whose database has no document tables.
-- **Tests.** `__tests__/i18n/intake-pages.dom.test.ts` (page states, hostile
-  filename, close sends the shown ETag), `attention-nav.dom.test.ts`, `cookbookIntake.test.ts` (authorize, upload checks, source
-  invariants), `cookbookIntakeApi.test.ts` (every route's auth, origin, size
-  and revision rules; evidence headers; the browser client),
-  `cookbookIntake.integration.test.ts` and
-  `cookbookIntake.review.integration.test.ts` (real boot: upload, list, load,
-  close, stale decisions, every non-owner principal refused).
 
 ## Models on this computer
 

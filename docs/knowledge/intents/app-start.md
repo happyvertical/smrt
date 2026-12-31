@@ -9,7 +9,7 @@ status: draft
 generated:
   by: codex/smrt-6015
   at: 2026-12-15T00:00:00Z
-  stale_after: 2027-03-15T00:00:00Z
+stale_after: 2027-03-30T00:00:00Z
 audience: internal
 evidence_level: source-inspected
 package_version: 0.78.11

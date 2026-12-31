@@ -8,8 +8,8 @@ tags:
 status: draft
 generated:
   by: claude/smrt-4688
-  at: 2026-11-26T00:00:00Z
-stale_after: 2027-02-03T00:00:00Z
+  at: 2026-12-30T00:00:00Z
+stale_after: 2027-03-30T00:00:00Z
 audience: internal
 sources:
   - id: okf
@@ -73,7 +73,7 @@ To correct a generated page's content, fix its source: the package `AGENTS.md`, 
 Intents, solutions and this page are written by people and agents and are not covered by the pin.
 
 - Keep OKF frontmatter, `status: draft` until reviewed, and an `audience`.
-- Set `stale_after` to a deliberate next review deadline (90 days is the default horizon at authoring time). It is a backstop, not a promise of stability, and `knowledge:check` does not yet enforce it: review the date when you touch the page, and do not roll it forward without re-inspecting the sources.
+- Set `stale_after` to a deliberate next review deadline (90 days is the default horizon at authoring time). `pnpm knowledge:check` enforces that every hand-authored page declares a valid future ISO-8601 `stale_after` timestamp (`okf-stale-after-missing`, `okf-stale-after-invalid`, `okf-stale-after-expired`) and that `CONTEXT-MAP.md` covers every workspace package: review the date when you touch the page, and never roll it forward without re-inspecting the referenced sources against current repo truth.
 - Record `sources` with the repository path and the commit inspected (`path`, `source_revision`). Use committed source, excluding unrelated working-tree edits.
 - Link components by generated ID (`/components/<name>.md`). A page that names a package that does not exist fails the check.
 - When a concept ID changes, list the old one in `previous_ids` so external references can be redirected, and keep a replacement link rather than deleting the old page silently.
