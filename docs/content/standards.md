@@ -637,9 +637,9 @@ a package's `files` allowlist.
 This is **opt-in**, not the default. Most packages are library-only. To opt in, the package must:
 
 - Add `src/{lib,app,federation}/`
-- Add `federation.config.ts`, `index.html`
+- Add `index.html` for the standalone entry
 - Add scripts `dev:standalone`, `dev:federation`, `build:app`, `build:federation`
-- Use a hand-written `vite.config.ts` (not `createPackageConfig`)
+- Configure federation mode in a hand-written `vite.config.ts` (not `createPackageConfig`)
 - Document in its `AGENTS.md` why it needs all three modes
 
 Don't scaffold federation/standalone for a package unless there's a real consumer. `commerce`, `ads`, `affiliates`, `ledgers`, `analytics` — currently library-only — should stay that way.
