@@ -186,13 +186,25 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
           ['Total', null, null, null, 15],
         ],
       ]);
-      const plan = await review(book);
+      // A typed total could be a row called Total: refused by its number
+      // until the person says which it is.
+      await expect(review(book)).rejects.toMatchObject({
+        code: 'rows',
+        sheet: 'Stock',
+        rows: [6],
+      });
+      const mapping = {
+        ...STOCK,
+        tables: [{ ...STOCK.tables[0], leaveOut: [6] }],
+      };
+      const plan = await review(book, mapping);
+      expect(plan.review.repeat).toBe('same_person');
       expect(plan.review.tables).toMatchObject([
         {
           sheet: 'Stock',
           rows: 3,
           total: { heading: 'Quantity', sum: 15 },
-          leftOut: [{ reason: 'total', from: 6, to: 6, count: 1 }],
+          leftOut: [{ reason: 'named', from: 6, to: 6, count: 1 }],
           steps: [
             {
               key: 'product',
@@ -212,7 +224,7 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
         places: [],
       });
 
-      const { receipt } = await bring(book);
+      const { receipt } = await bring(book, mapping);
       expect(receipt.ran).toBe(6);
       expect(await state()).toEqual({
         products: ['Bowl', 'Jug', 'Mug'],
@@ -258,10 +270,11 @@ describe.skipIf(packed)('a stock workbook in an app with packages on', () => {
         places: ['Shop'],
       };
       expect(await state()).toEqual(second);
-      // A file that spells a known code another way is the same product. The
-      // package will not take other details for it, so it is refused by its
-      // row: never a second Bowl. (Linking it needs a way to read the
-      // catalogue's stock units, which a simple catalogue does not offer yet.)
+      // A file that spells a known code another way asks for the same
+      // product. The package will not take another spelling for it, so it is
+      // refused by its row: never a second Bowl. (Linking it needs a way to
+      // read the catalogue's stock units, which a simple catalogue does not
+      // offer yet.)
       await expect(
         bring(await saved(['Stock', [headings, ['b1', 'Bowl', 'each', 6, 5]]])),
       ).rejects.toMatchObject({
