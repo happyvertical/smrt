@@ -452,6 +452,63 @@ describe('table reading', () => {
     expect(result.review.tables[0]).toMatchObject({ rows: 2, leftOut: [] });
   });
 
+  it('reads a sale of a thing called Total that happens to count what the rows above add up to', () => {
+    const result = plan(
+      workbook([
+        'Sales',
+        [
+          salesHeadings,
+          saleRow(1),
+          saleRow(2),
+          ['2026-12-02', 'Total', 3, 2, 'Ann'],
+        ],
+      ]),
+      one(sales),
+    );
+    expect(result.review.tables[0]).toMatchObject({ rows: 3, leftOut: [] });
+  });
+
+  it('refuses two tables that read the same rows', () => {
+    expect(() =>
+      plan(workbook(['Stock', [stockHeadings, stockRow(1)]]), {
+        version: 1,
+        tables: [stock, { ...stock, key: 'again' }],
+      }),
+    ).toThrow(/Two tables read the rows under row 1 of “Stock”/);
+  });
+
+  it('takes one thing at two places named by a column of one table', () => {
+    const placed: WorkbookPackageTable = {
+      ...stock,
+      columns: { ...stock.columns, place: 'Place' },
+      unique: ['code', 'place'],
+      steps: stock.steps.map((step) =>
+        step.key === 'place'
+          ? {
+              ...step,
+              each: ['place'],
+              input: { name: { column: 'place' } },
+            }
+          : step,
+      ),
+    };
+    const result = plan(
+      workbook([
+        'Stock',
+        [
+          [...stockHeadings, 'Place'],
+          [...stockRow(1), 'Shop'],
+          [...stockRow(1), 'Van'],
+        ],
+      ]),
+      one(placed),
+    );
+    const openings = result.runs.filter(({ step }) => step === 'opening');
+    expect(openings).toHaveLength(2);
+    expect(openings[0].id).not.toBe(openings[1].id);
+    expect(result.runs.filter(({ step }) => step === 'thing')).toHaveLength(1);
+  });
+
   it('leaves out a total typed in with the unit repeated', () => {
     const result = read([
       stockHeadings,
@@ -558,6 +615,9 @@ describe('table reading', () => {
         .map(({ input }) => input.code);
     expect(codes(shown('000000'))).toEqual(['000123']);
     expect(codes(shown('General'))).toEqual(['123']);
+    expect(() =>
+      codes({ value: -12, type: 'number', numberFormat: '000000' }),
+    ).toThrow(/row 2: “Code” is a number shown as “000000”/);
     expect(() => codes(shown('#,##0.00'))).toThrow(
       /row 2: “Code” is a number shown as “#,##0.00”/,
     );
@@ -734,7 +794,9 @@ describe('what one row asks for', () => {
     ).toThrow(
       expect.objectContaining({
         rows: [2, 3],
-        message: expect.stringMatching(/rows 2 and 3: both are “Code”/),
+        message: expect.stringMatching(
+          /rows 2 and 3: this asks again for what row 2 asks: the same “Code”/,
+        ),
       }),
     );
   });

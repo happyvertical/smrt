@@ -542,7 +542,10 @@ them to that.
   `unique`, everything it says, with two rows alike counted as two. The same
   workbook, or a later one with the same rows, replays in the packages and
   adds nothing. One thing asked for twice at one place in one workbook is
-  refused by both rows. A replay is as wide as the package makes it: Products
+  refused by both rows. A destination typed into the mapping as a fixed id
+  is not part of the key (a fixed value may be a note that changes): name the
+  place by a step or a `unique` column. Two tables may not read the rows
+  under one row of headings. A replay is as wide as the package makes it: Products
   keeps one per user, so the same catalogue sheet imported by a second user
   is that package's to refuse (it does when the rows carry codes).
 - **Apply** (`importWorkbookPackages`): takes the fingerprint the person

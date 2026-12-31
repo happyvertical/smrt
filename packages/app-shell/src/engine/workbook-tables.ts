@@ -168,8 +168,9 @@ export function* tableRows(
     if (!named.length || ((labelled || subtotal) && count !== undefined)) {
       const says = count === undefined ? undefined : figure(cells.get(count));
       const sums = [sinceTotal, overall];
-      // Anything else in the row that is not a sum of the rows above (a
-      // date, a price of its own) makes it a row of that name.
+      // Anything else in the row that is not a sum of the rows above or
+      // the word for one (a date, a buyer, a price of its own) makes it a
+      // row of that name.
       const others = picked.filter(
         (col) => col !== count && col !== named[0] && filled(cells.get(col)),
       );
@@ -180,9 +181,10 @@ export function* tableRows(
             near(says, sum.get(count as number)) &&
             others.every((col) => {
               const cell = cells.get(col);
-              if (cell?.value instanceof Date) return false;
               const value = figure(cell);
-              return value === undefined || near(value, sum.get(col));
+              return value === undefined
+                ? totalLabel.test(label(cell))
+                : near(value, sum.get(col));
             }),
         );
       if (adds) {

@@ -503,6 +503,18 @@ export function validateWorkbookPackageMapping(
   });
   // Two tables of one worksheet: the upper one ends above the lower one's
   // headings, so no row is read into both by default.
+  for (const [at, table] of tables.entries())
+    if (
+      tables.some(
+        (other, index) =>
+          index < at &&
+          other.sheet === table.sheet &&
+          other.headerRow === table.headerRow,
+      )
+    )
+      mapping(
+        `Two tables read the rows under row ${table.headerRow} of “${table.sheet}”. Give one table all their steps.`,
+      );
   for (const table of tables)
     if (
       table.lastRow !== undefined &&
@@ -742,7 +754,11 @@ export function planWorkbookPackageImport(
           typeof cell.value === 'number' &&
           format &&
           !/^(general|0|@)$/i.test(format) &&
-          !ZEROS.test(format)
+          !(
+            ZEROS.test(format) &&
+            Number.isSafeInteger(cell.value) &&
+            cell.value >= 0
+          )
         )
           return refuse(
             `${at} is a number shown as “${format}”. Type it as text so it is read as it looks.`,
@@ -763,24 +779,6 @@ export function planWorkbookPackageImport(
       if (problem) refuse(`${at} ${problem}.`, [entry.row]);
       return value;
     };
-
-    if (table.unique) {
-      const seen = new Map<string, number>();
-      for (const entry of data) {
-        const key = JSON.stringify(
-          table.unique.map((c) => comparable(textOf(entry, c))),
-        );
-        const before = seen.get(key);
-        if (before !== undefined)
-          refuse(
-            `both are ${table.unique.map((c) => `“${heading(c)}”`).join(' and ')} ${table.unique
-              .map((c) => `“${textOf(entry, c)}”`)
-              .join(', ')}. Keep one of them.`,
-            [before, entry.row],
-          );
-        seen.set(key, entry.row);
-      }
-    }
 
     /** For each row, the run each step gave it (absent: the step skipped it). */
     const ranFor = new Map<number, Map<string, WorkbookPackageRun>>();
