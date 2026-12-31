@@ -208,7 +208,7 @@ export interface LearningObjectiveInput {
 }
 export interface LearningObjectiveView {
   id: string;
-  /** Stable key shared with consumers (for example hearthed.org#35). */
+  /** Stable key shared with consumers (for example an external consumer namespace key). */
   externalKey: string;
   headRevisionId: string;
   sequence: number;

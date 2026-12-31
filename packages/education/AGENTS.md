@@ -82,7 +82,7 @@ Family-owned unassigned originals and audited learner adoption use
 [FamilyIntakeService](agents/family-intake.md). Keep family source scope immutable;
 assignment alone never creates learning history or grants learner inbox access.
 
-Publisher catalog previews use [the preview contract](agents/catalog-previews.md); provider synchronization uses [agents/catalog-sync.md](agents/catalog-sync.md) and stock field labels live in [agents/field-catalogs.md](agents/field-catalogs.md). Paper intake bridge (`./ingestion`): [agents/ingestion.md](agents/ingestion.md); lesson-work test matrix: [agents/lesson-work-test-matrix.md](agents/lesson-work-test-matrix.md).
+Publisher catalog previews use [the preview contract](agents/catalog-previews.md); provider synchronization uses [agents/catalog-sync.md](agents/catalog-sync.md) and stock field labels live in [agents/field-catalogs.md](agents/field-catalogs.md). `catalog-provider-feeds.ts` owns neutral catalog feed adapters (`CatalogProviderId`, `AuthorizedCatalogFeedAdapter`, `openCatalogProviderFeedRequirements`), while `hearth-*` and `sources/class-crunchlabs*` are `@deprecated` single-app shims slated for downstream `src/lib/modules/` extraction. Paper intake bridge (`./ingestion`): [agents/ingestion.md](agents/ingestion.md); lesson-work test matrix: [agents/lesson-work-test-matrix.md](agents/lesson-work-test-matrix.md).
 Keep independent image rights and source revisions; serve via `CatalogPreviewService`
 with live actor/tenant authorization, never direct provider image URLs.
 

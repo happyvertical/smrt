@@ -15,6 +15,8 @@
  * and files from an injected `ClassCrunchLabsFileSource` (Node folder and zip
  * readers are in `class-crunchlabs-files.ts`). The files are CrunchLabs' own
  * downloads, never hosted by us.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 
 import { naturalCompare } from '../course-bundle.js';
@@ -34,11 +36,26 @@ import {
   type MaterialAudience,
 } from '../lesson-assets.js';
 
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_PROVIDER_ID = 'class-crunchlabs' as const;
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_SUBJECT = 'Science';
-/** The licence a family's own copy of a CrunchLabs unit carries. */
+/**
+ * The licence a family's own copy of a CrunchLabs unit carries.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_LICENSE_KIND = 'personal-use-copy' as const;
 
+/**
+ * Error thrown by Class CrunchLabs bundle parsing and access checks.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export class ClassCrunchLabsError extends Error {
   constructor(
     readonly code:
@@ -57,7 +74,11 @@ export class ClassCrunchLabsError extends Error {
 
 // -- inputs -------------------------------------------------------------------
 
-/** One file of a unit download. Bytes are read lazily, and only for files that are used. */
+/**
+ * One file of a unit download. Bytes are read lazily, and only for files that are used.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsFile {
   /** Path inside its source (folder-relative, or the zip entry name). */
   path: string;
@@ -68,11 +89,20 @@ export interface ClassCrunchLabsFile {
   exportId?: string;
   read(): Promise<Uint8Array>;
 }
+/**
+ * Source of files from a Class CrunchLabs unit download.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsFileSource {
   files(): Promise<ClassCrunchLabsFile[]>;
 }
 
-/** An in-memory source (tests, or a host that already holds the files). */
+/**
+ * An in-memory source (tests, or a host that already holds the files).
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function memoryClassCrunchLabsSource(
   files: ReadonlyArray<{
     path: string;
@@ -94,12 +124,21 @@ export function memoryClassCrunchLabsSource(
   };
 }
 
+/**
+ * One item in a Class CrunchLabs YouTube playlist.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsPlaylistItem {
   videoId: string;
   title: string;
   position: number;
 }
-/** A YouTube course playlist of the @ClassCrunchLabs channel. */
+/**
+ * A YouTube course playlist of the `@ClassCrunchLabs` channel.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsPlaylist {
   id: string;
   title: string;
@@ -107,11 +146,20 @@ export interface ClassCrunchLabsPlaylist {
   unit?: string;
   items: ClassCrunchLabsPlaylistItem[];
 }
-/** Injected: tests use fixtures, a host fetches the channel's playlists. Never called from a test with a network. */
+/**
+ * Injected: tests use fixtures, a host fetches the channel's playlists. Never called from a test with a network.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsPlaylistSource {
   playlists(): Promise<ClassCrunchLabsPlaylist[]>;
 }
 
+/**
+ * Callback that counts pages in a PDF or Office document.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export type ClassCrunchLabsPageCounter = (input: {
   bytes: Uint8Array;
   kind: 'pdf' | OfficeDocumentKind;
@@ -120,7 +168,11 @@ export type ClassCrunchLabsPageCounter = (input: {
 // -- names --------------------------------------------------------------------
 
 const squash = (value: string) => value.replace(/\s+/g, ' ').trim();
-/** Case, punctuation and spacing insensitive key. */
+/**
+ * Case, punctuation and spacing insensitive key.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const classCrunchLabsKey = (value: string) =>
   squash(value)
     .toLowerCase()
@@ -290,6 +342,11 @@ function headlineTitle(text: string): string {
 
 // -- videos -------------------------------------------------------------------
 
+/**
+ * Parsed components of a Class CrunchLabs lesson video filename.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsVideoName {
   lesson: number;
   /** Lower-case step such as `6` or `1b`. */
@@ -300,7 +357,11 @@ export interface ClassCrunchLabsVideoName {
   title: string;
 }
 const VIDEO_NAME = /^L0*(\d{1,2})\.0*(\d{1,3}[a-z]?)[ _]+Video_(.+)$/i;
-/** Parse `Lnn.step_Video_Kind_Title_Unit.mp4`; null when the name is not a lesson video. */
+/**
+ * Parse `Lnn.step_Video_Kind_Title_Unit.mp4`; null when the name is not a lesson video.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function parseClassCrunchLabsVideoName(
   fileName: string,
   unit: string,
@@ -325,6 +386,11 @@ export function parseClassCrunchLabsVideoName(
   };
 }
 
+/**
+ * Matched Class CrunchLabs video paired with a YouTube playlist item.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsVideoMatch {
   lesson: number;
   step: string;
@@ -333,6 +399,11 @@ export interface ClassCrunchLabsVideoMatch {
   videoId: string;
   playlistItem: string;
 }
+/**
+ * Unmatched Class CrunchLabs video and reason it could not be paired.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsVideoMiss {
   lesson: number;
   step: string;
@@ -344,7 +415,11 @@ export interface ClassCrunchLabsVideoMiss {
 const ITEM_CODE = /\bL0*(\d{1,2})[.\-\s]0*(\d{1,3}[a-z]?)\b/i;
 const ITEM_LESSON = /\bLesson\s*0*(\d{1,2})\b/i;
 const ITEM_STEP = /\bStep\s*0*(\d{1,3}[a-z]?)\b/i;
-/** The (lesson, step) a playlist item title names: `L03.6`, `Lesson 3 ... Step 6`. */
+/**
+ * The (lesson, step) a playlist item title names: `L03.6`, `Lesson 3 ... Step 6`.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function parsePlaylistItemTitle(
   title: string,
 ): { lesson: number; step: string } | null {
@@ -358,7 +433,11 @@ export function parsePlaylistItemTitle(
     : null;
 }
 
-/** The playlist for a unit: its title (or `unit`) names the unit; the shortest title wins. */
+/**
+ * The playlist for a unit: its title (or `unit`) names the unit; the shortest title wins.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function pickUnitPlaylist(
   playlists: readonly ClassCrunchLabsPlaylist[],
   unit: string,
@@ -396,6 +475,8 @@ const miss = (v: ClassCrunchLabsVideoName) => ({
  * share a step (a materials-prep and a hands-on video) are told apart by the
  * item title naming their title or kind; if that cannot decide, they are left
  * unmatched as `ambiguous` rather than guessed. Each item is used once.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function matchClassCrunchLabsVideos(
   videos: readonly ClassCrunchLabsVideoName[],
@@ -852,6 +933,11 @@ function isUnitWideAggregate(l: Located): boolean {
 
 // -- bundle -------------------------------------------------------------------
 
+/**
+ * Options for building a Class CrunchLabs manifest v2 bundle.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsBuildOptions {
   files: ClassCrunchLabsFileSource;
   /** Without one, videos are reported unmatched (`no_playlist`) and no reference is written. */
@@ -885,6 +971,11 @@ export interface ClassCrunchLabsBuildOptions {
   maxPartBytes?: number;
 }
 
+/**
+ * Summary report produced by `buildClassCrunchLabsBundle`.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsReport {
   unit: string;
   lessons: number;
@@ -910,7 +1001,11 @@ export interface ClassCrunchLabsReport {
   ignored: Array<{ path: string; reason: string }>;
   warnings: string[];
 }
-/** One importable bundle: a manifest version 2 and the files it names. */
+/**
+ * One importable bundle: a manifest version 2 and the files it names.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsBundlePart {
   bundle: { files: Array<{ path: string; bytes: Uint8Array }> };
   manifest: Record<string, unknown>;
@@ -920,6 +1015,8 @@ export interface ClassCrunchLabsBundlePart {
 /**
  * The stable unit key every part of a unit carries (`course.key`): the
  * provider and the unit name folded to a manifest key.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function classCrunchLabsUnitKey(unitName: string): string {
   const slug = unitName
@@ -930,6 +1027,11 @@ export function classCrunchLabsUnitKey(unitName: string): string {
     .slice(0, 100);
   return `${CLASS_CRUNCHLABS_PROVIDER_ID}:${slug || 'unit'}`;
 }
+/**
+ * Output of `buildClassCrunchLabsBundle`.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsBuild {
   unit: string;
   /** The unit key in every part's manifest (`course.key`). */
@@ -963,6 +1065,8 @@ function stepOrder(a: string, b: string) {
 /**
  * The numeric order of a step code (SMRT #4656): its number, plus a small
  * fraction for a letter suffix so `1` < `1b` < `2` (`1a` is 1.01, `1b` 1.02).
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function classCrunchLabsStepOrder(code: string): number {
   const m = /^0*(\d+)([a-z]?)$/i.exec(code.trim());
@@ -978,7 +1082,11 @@ const CHECK_STEP = {
   label: 'Status check',
 } as const;
 
-/** Read a Class CrunchLabs unit download and build a manifest version 2 bundle. */
+/**
+ * Read a Class CrunchLabs unit download and build a manifest version 2 bundle.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export async function buildClassCrunchLabsBundle(
   options: ClassCrunchLabsBuildOptions,
 ): Promise<ClassCrunchLabsBuild> {
@@ -1515,6 +1623,8 @@ export async function buildClassCrunchLabsBundle(
  * and PowerPoint files by asking the injected converter to render them. Without
  * a converter, only PDFs are counted. The count is a convenience for the page
  * range; the importer still renders the member itself.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function createClassCrunchLabsPageCounter(
   options: {

@@ -81,7 +81,7 @@ function requireProvenance(value: string) {
 })
 export class LearningObjective extends SmrtObject {
   @tenantId() tenantId = '';
-  /** Stable coordination key (for example with hearthed.org#35); unique per tenant. */
+  /** Stable coordination key (for example an external consumer namespace key); unique per tenant. */
   externalKey = '';
   createdByUserId = '';
   requestKey = '';

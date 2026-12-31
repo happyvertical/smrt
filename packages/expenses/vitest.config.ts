@@ -6,7 +6,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    exclude: ['**/node_modules/**', 'src/svelte/**/*.spec.ts', 'src/i18n/__tests__/business-review.spec.ts'],
     testTimeout: 30000,
     // Hooks never inherit testTimeout; the PostgreSQL lane migrates in setup.
     hookTimeout: 60000,

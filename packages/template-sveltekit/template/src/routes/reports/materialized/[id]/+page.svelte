@@ -1,65 +1,72 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../../../lib/i18n/surface.js';
+
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
-  import { goto } from '$app/navigation';
-  import { onMount } from 'svelte';
-  import { MaterializedReportTable } from '@happyvertical/smrt-reports/svelte';
-  import MaterializedReportDrilldown from '#lib/components/MaterializedReportDrilldown.svelte';
-  import { Alert } from '@happyvertical/smrt-ui/feedback';
-  import type { PageProps } from './$types';
+import { MaterializedReportTable } from '@happyvertical/smrt-reports/svelte';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { onMount } from 'svelte';
+import MaterializedReportDrilldown from '#lib/components/MaterializedReportDrilldown.svelte';
+import { goto } from '$app/navigation';
+import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
-  let details = $state<unknown>(undefined);
-  let drilldownFailed = $state(false);
-  let loading = $state(false);
-  let hydrated = $state(false);
-  let requestSequence = 0;
+let { data }: PageProps = $props();
+let details = $state<unknown>(undefined);
+let drilldownFailed = $state(false);
+let loading = $state(false);
+let hydrated = $state(false);
+let requestSequence = 0;
 
-  onMount(() => {
-    hydrated = true;
-  });
+onMount(() => {
+  hydrated = true;
+});
 
-  async function drilldown(cell: { id: string; columnId: string }): Promise<void> {
-    const request = ++requestSequence;
-    loading = true;
-    drilldownFailed = false;
-    details = undefined;
-    try {
-      const response = await fetch(`/reports/materialized/${encodeURIComponent(data.hostId)}/drilldown`, {
+async function drilldown(cell: {
+  id: string;
+  columnId: string;
+}): Promise<void> {
+  const request = ++requestSequence;
+  loading = true;
+  drilldownFailed = false;
+  details = undefined;
+  try {
+    const response = await fetch(
+      `/reports/materialized/${encodeURIComponent(data.hostId)}/drilldown`,
+      {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(cell),
-      });
-      if (!response.ok) throw new Error('Report drilldown failed');
-      const responseDetails = await response.json();
-      if (request !== requestSequence) return;
-      details = responseDetails;
-    } catch {
-      if (request !== requestSequence) return;
-      drilldownFailed = true;
-    } finally {
-      if (request === requestSequence) loading = false;
-    }
+      },
+    );
+    if (!response.ok) throw new Error('Report drilldown failed');
+    const responseDetails = await response.json();
+    if (request !== requestSequence) return;
+    details = responseDetails;
+  } catch {
+    if (request !== requestSequence) return;
+    drilldownFailed = true;
+  } finally {
+    if (request === requestSequence) loading = false;
   }
+}
 
-  async function changePage(page: number): Promise<void> {
-    if (!Number.isSafeInteger(page) || page < 1) return;
-    requestSequence += 1;
-    details = undefined;
-    drilldownFailed = false;
-    loading = false;
-    const offset = (page - 1) * data.page.limit;
-    if (!Number.isSafeInteger(offset)) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set('offset', String(offset));
-    url.searchParams.set('limit', String(data.page.limit));
-    await goto(`${url.pathname}?${url.searchParams.toString()}`, {
-      reset: false,
-    });
-  }
+async function changePage(page: number): Promise<void> {
+  if (!Number.isSafeInteger(page) || page < 1) return;
+  requestSequence += 1;
+  details = undefined;
+  drilldownFailed = false;
+  loading = false;
+  const offset = (page - 1) * data.page.limit;
+  if (!Number.isSafeInteger(offset)) return;
+  const url = new URL(window.location.href);
+  url.searchParams.set('offset', String(offset));
+  url.searchParams.set('limit', String(data.page.limit));
+  await goto(`${url.pathname}?${url.searchParams.toString()}`, {
+    reset: false,
+  });
+}
 </script>
 
 <svelte:head><title>{data.page.descriptor.reportClassName}</title></svelte:head>

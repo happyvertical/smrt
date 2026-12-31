@@ -1,5 +1,11 @@
 <script module lang="ts">
-export type DesignerStage = 'reading' | 'designing' | 'binding' | 'checking' | 'loading' | 'proving';
+export type DesignerStage =
+  | 'reading'
+  | 'designing'
+  | 'binding'
+  | 'checking'
+  | 'loading'
+  | 'proving';
 </script>
 
 <script lang="ts">

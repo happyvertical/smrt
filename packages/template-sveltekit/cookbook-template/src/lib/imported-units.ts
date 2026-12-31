@@ -25,9 +25,11 @@ export function importedUnits(
     ),
   );
   return Object.fromEntries(
-    saved.receipt.products.flatMap(({ key, skuId }) => {
-      const unit = units.get(key);
-      return unit ? [[skuId, unit]] : [];
-    }).slice(0, MAX_STOCK_PRODUCTS),
+    saved.receipt.products
+      .flatMap(({ key, skuId }) => {
+        const unit = units.get(key);
+        return unit ? [[skuId, unit]] : [];
+      })
+      .slice(0, MAX_STOCK_PRODUCTS),
   );
 }

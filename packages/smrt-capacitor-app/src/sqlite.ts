@@ -39,7 +39,7 @@ export interface OpenCapacitorSqliteOptions {
 
 export interface CapacitorSqliteDatabase extends DatabaseInterface {
   readonly type: 'sqlite';
-  query<T extends Record<string, unknown> = Record<string, any>>(
+  query<T extends Record<string, unknown> = Record<string, unknown>>(
     sql: string,
     ...params: unknown[]
   ): Promise<{ rows: T[]; rowCount: number }>;

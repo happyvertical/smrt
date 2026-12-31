@@ -67,7 +67,9 @@ const BASE = '/api/intake/items';
 const unavailable = (what: string) => () =>
   Promise.reject(new Error(`${what} is not offered`));
 
-export function createIntakeClient(options: IntakeClientOptions): IntakeReviewHost {
+export function createIntakeClient(
+  options: IntakeClientOptions,
+): IntakeReviewHost {
   const send = options.fetch ?? ((...args) => fetch(...args));
   /** The ETag each item was last shown with; a decision sends it back. */
   const etags = new Map<string, string>();
@@ -118,15 +120,18 @@ export function createIntakeClient(options: IntakeClientOptions): IntakeReviewHo
       const query = cursor ? `?${new URLSearchParams({ cursor })}` : '';
       const loaded = (await (
         await request(`${BASE}/${encodeURIComponent(itemId)}${query}`)
-      ).json()) as { view: ItemReviewView; etag: string; reason?: IntakeReason };
+      ).json()) as {
+        view: ItemReviewView;
+        etag: string;
+        reason?: IntakeReason;
+      };
       etags.set(itemId, loaded.etag);
       options.onitem?.(itemId, loaded.reason);
       return loaded.view;
     },
 
     async upload(files) {
-      if (files.length !== 1)
-        throw new UploadRefused(options.refusals.invalid);
+      if (files.length !== 1) throw new UploadRefused(options.refusals.invalid);
       const [file] = files;
       if (file.size > INTAKE_MAX_UPLOAD_BYTES)
         throw new UploadRefused(options.refusals.tooLarge);

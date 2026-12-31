@@ -12,6 +12,8 @@
  * pending". Making it public is one explicit switch, `publicListing: true`,
  * which only the operator sets in host configuration; it is off by default and
  * is never read from a request.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 import type {
   CatalogActor,
@@ -39,18 +41,39 @@ import {
   classCrunchLabsKey,
 } from './sources/class-crunchlabs.js';
 
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export { CLASS_CRUNCHLABS_PROVIDER_ID };
 
-/** The operator's switch for a public listing. Off until the operator turns it on. */
+/**
+ * The operator's switch for a public listing. Off until the operator turns it on.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_PUBLIC_LISTING_DEFAULT = false;
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_LICENSE_PENDING =
   'free curriculum, permission pending';
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_LICENSE_FREE = 'free curriculum';
+/**
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const CLASS_CRUNCHLABS_LICENSE_IDENTIFIER =
   'class-crunchlabs-free-curriculum';
 
 const PLAYLIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
 
+/**
+ * Configuration for the Class CrunchLabs catalog adapter.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface ClassCrunchLabsCatalogConfig {
   /** The channel's unit course playlists. Injected; the adapter never touches the network. */
   playlists: ClassCrunchLabsPlaylistSource;
@@ -64,7 +87,11 @@ export interface ClassCrunchLabsCatalogConfig {
 
 const MAX_PLAYLIST_TITLE_LENGTH = 500;
 
-/** The unit a playlist is about: its `unit`, else the title before any `|`, dash or parenthetical. */
+/**
+ * The unit a playlist is about: its `unit`, else the title before any `|`, dash or parenthetical.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function classCrunchLabsUnitOfPlaylist(
   playlist: Pick<ClassCrunchLabsPlaylist, 'title' | 'unit'>,
 ): string {
@@ -80,12 +107,19 @@ export function classCrunchLabsUnitOfPlaylist(
   );
 }
 
+/**
+ * Canonical YouTube playlist URL for a Class CrunchLabs unit playlist ID.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const classCrunchLabsPlaylistUrl = (playlistId: string): string =>
   `https://www.youtube.com/playlist?list=${encodeURIComponent(playlistId)}`;
 
 /**
  * The privacy-enhanced embed URL previewing a listed unit's playlist, or null
  * when the record is not a Class CrunchLabs unit with a playlist.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function classCrunchLabsPreviewEmbedUrl(
   record: Pick<CatalogSourceRecord, 'providerId' | 'canonicalUrl'>,
@@ -172,6 +206,8 @@ async function recordFor(
  * Lists the channel's unit playlists as Science units. A snapshot feed: one
  * terminal page, no cursor. Visibility and licence follow `publicListing`;
  * flipping it changes every record's revision, so the next sync rewrites them.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export function createClassCrunchLabsCatalogAdapter(
   config: ClassCrunchLabsCatalogConfig,
@@ -229,13 +265,19 @@ export function createClassCrunchLabsCatalogAdapter(
  * The visibility the listing has right now, derived from the host's own
  * configuration (the same `publicListing` the adapter was built with), never
  * from a record or flag a caller supplies.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export const classCrunchLabsListingVisibility = (
   config: Pick<ClassCrunchLabsCatalogConfig, 'publicListing'>,
 ): 'catalog' | 'operator' =>
   config.publicListing === true ? 'catalog' : 'operator';
 
-/** True when the actor may see (and so add) the Class CrunchLabs listing. */
+/**
+ * True when the actor may see (and so add) the Class CrunchLabs listing.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function canAddClassCrunchLabsUnit(
   actor: CatalogActor,
   policy: CatalogPolicy,
@@ -247,6 +289,11 @@ export function canAddClassCrunchLabsUnit(
   );
 }
 
+/**
+ * Request to add a Class CrunchLabs unit download into a family course.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface AddClassCrunchLabsUnitRequest {
   service: CourseBundleImportService;
   /** The authenticated course author (the family's guardian). */
@@ -267,6 +314,11 @@ export interface AddClassCrunchLabsUnitRequest {
   onProgress?: ImportCourseBundleRequest['onProgress'];
   receiveMember?: ImportCourseBundleRequest['receiveMember'];
 }
+/**
+ * Result of building and importing a Class CrunchLabs unit bundle.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface AddClassCrunchLabsUnitResult {
   build: ClassCrunchLabsBuild;
   /** One import per bundle part, in order (one for a unit that fits one archive). */
@@ -282,6 +334,8 @@ export interface AddClassCrunchLabsUnitResult {
  * Store each part's accepted members, then `service.attachCourse` each
  * `build.parts[i].bundle` (any order): every part lands in one family course,
  * a `personal-use-copy` (`build.licenseKind`).
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export async function addClassCrunchLabsUnit(
   request: AddClassCrunchLabsUnitRequest,

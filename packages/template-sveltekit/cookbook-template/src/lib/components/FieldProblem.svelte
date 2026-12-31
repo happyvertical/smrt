@@ -6,14 +6,25 @@ import { tick } from 'svelte';
  * browser's own validation bubble, so a missed field used to look like a
  * button that does nothing.
  */
-let problem = $state<{ field: HTMLElement; message: string; top: number; left: number } | null>(null);
+let problem = $state<{
+  field: HTMLElement;
+  message: string;
+  top: number;
+  left: number;
+} | null>(null);
 let first: HTMLElement | null = null;
 
-type Checked = HTMLElement & { validationMessage?: string; labels?: NodeListOf<HTMLLabelElement> | null };
+type Checked = HTMLElement & {
+  validationMessage?: string;
+  labels?: NodeListOf<HTMLLabelElement> | null;
+};
 
 function place(field: HTMLElement) {
   const box = field.getBoundingClientRect();
-  return { top: box.bottom + 6, left: Math.max(8, Math.min(box.left, window.innerWidth - 328)) };
+  return {
+    top: box.bottom + 6,
+    left: Math.max(8, Math.min(box.left, window.innerWidth - 328)),
+  };
 }
 
 async function oninvalid(event: Event) {
@@ -31,15 +42,26 @@ async function oninvalid(event: Event) {
   problem = { field, message: field.validationMessage || '', ...place(field) };
 }
 function clear(event: Event) {
-  if (problem && (event.type !== 'focusin' || event.target !== problem.field)) problem = null;
+  if (problem && (event.type !== 'focusin' || event.target !== problem.field))
+    problem = null;
 }
 function follow() {
   if (problem) problem = { ...problem, ...place(problem.field) };
 }
 $effect(() => {
-  const listeners: [string, (event: Event) => void][] = [['invalid', oninvalid], ['input', clear], ['change', clear], ['focusin', clear], ['scroll', follow]];
-  for (const [name, listener] of listeners) document.addEventListener(name, listener, true);
-  return () => { for (const [name, listener] of listeners) document.removeEventListener(name, listener, true); };
+  const listeners: [string, (event: Event) => void][] = [
+    ['invalid', oninvalid],
+    ['input', clear],
+    ['change', clear],
+    ['focusin', clear],
+    ['scroll', follow],
+  ];
+  for (const [name, listener] of listeners)
+    document.addEventListener(name, listener, true);
+  return () => {
+    for (const [name, listener] of listeners)
+      document.removeEventListener(name, listener, true);
+  };
 });
 </script>
 

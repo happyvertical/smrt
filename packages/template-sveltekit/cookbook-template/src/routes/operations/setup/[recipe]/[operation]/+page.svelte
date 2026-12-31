@@ -15,20 +15,28 @@ let editing = $state(false);
 let notice = $state<HTMLElement>();
 const review = $derived(editing ? undefined : form?.review);
 const problem = $derived(
-  form?.invalidField ? t(M['cookbook.native.setup_invalid'], { field: form.invalidField })
-    : form?.message ? form.message
-      : form?.reviewAgain ? t(M['cookbook.native.setup_review_again'])
-        : form?.unavailable ? t(M['cookbook.native.setup_unavailable'])
+  form?.invalidField
+    ? t(M['cookbook.native.setup_invalid'], { field: form.invalidField })
+    : form?.message
+      ? form.message
+      : form?.reviewAgain
+        ? t(M['cookbook.native.setup_review_again'])
+        : form?.unavailable
+          ? t(M['cookbook.native.setup_unavailable'])
           : '',
 );
 
 const back = $derived(data.record?.href ?? '/operations/review');
 /** The change stays on its product through each step. */
-const step = (name: string) => `?/${name}${data.record ? `&record=${encodeURIComponent(data.record.id)}` : ''}`;
-const shown = (name: string) => form?.values?.[name] ?? data.record?.values[name] ?? '';
+const step = (name: string) =>
+  `?/${name}${data.record ? `&record=${encodeURIComponent(data.record.id)}` : ''}`;
+const shown = (name: string) =>
+  form?.values?.[name] ?? data.record?.values[name] ?? '';
 
 // A form post reloads the page, so its answer has to be brought to the reader.
-$effect(() => { notice?.focus(); });
+$effect(() => {
+  notice?.focus();
+});
 
 /** The first submit wins; the page is replaced by its answer. */
 function submitting(event: SubmitEvent) {

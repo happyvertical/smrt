@@ -412,6 +412,7 @@ interface DoctorOptions {
   db?: boolean;
   ai?: boolean;
   packages?: boolean;
+  check?: boolean;
   json?: boolean;
   probe?: boolean;
   verbose?: boolean;
@@ -3383,10 +3384,16 @@ export default testManifest;
           'Verify declarative package mounts, consumer.packages, smrt-package.json descriptors, and .smrt/manifest.json parity (ADR 0003)',
         default: false,
       },
+      check: {
+        type: 'boolean',
+        description:
+          'Run portable static source guardrails (DDL ban, direct model construction, requiredFor, integer money, module $app/$env leaks)',
+        default: false,
+      },
       json: {
         type: 'boolean',
         description:
-          'Output machine-readable JSON when combined with --packages',
+          'Output machine-readable JSON when combined with --packages or --check',
         default: false,
       },
       probe: {
@@ -3430,13 +3437,117 @@ export default testManifest;
       const { resolve } = await import('node:path');
 
       const cwd = process.cwd();
-      if (options.packages && options.json) {
-        const { runDoctorPackagesCheck } = await import('./doctor-packages.js');
-        const report = runDoctorPackagesCheck(cwd, {
-          includeWorkspaceFallback: true,
-        });
+      const snapshotOptionNames = [
+        'generation-snapshot',
+        'generation-snapshot-sha256',
+        'generation-snapshot-provenance',
+        'generation-snapshot-source-root',
+      ] as const;
+      const hasSnapshotOption = snapshotOptionNames.some(
+        (name) => options[name] !== undefined,
+      );
+
+      if (options.json) {
+        const unsupportedJsonFlags = [
+          options.db ? '--db' : null,
+          options.ai ? '--ai' : null,
+          options.probe ? '--probe' : null,
+          options.fix ? '--fix' : null,
+          options['update-permission-baseline']
+            ? '--update-permission-baseline'
+            : null,
+          hasSnapshotOption ? '--generation-snapshot*' : null,
+        ].filter((flag): flag is string => flag !== null);
+
+        if (unsupportedJsonFlags.length > 0) {
+          console.log(
+            JSON.stringify(
+              {
+                ok: false,
+                error: `--json is only supported with --packages and/or --check (unsupported combination with: ${unsupportedJsonFlags.join(', ')})`,
+              },
+              null,
+              2,
+            ),
+          );
+          process.exit(1);
+        }
+
+        if (!options.packages && !options.check) {
+          console.log(
+            JSON.stringify(
+              {
+                ok: false,
+                error:
+                  '--json requires --packages and/or --check (e.g. "smrt doctor --check --json")',
+              },
+              null,
+              2,
+            ),
+          );
+          process.exit(1);
+        }
+
+        if (options.packages && options.check) {
+          const [{ runDoctorPackagesCheck }, { runDoctorStaticCheck }] =
+            await Promise.all([
+              import('./doctor-packages.js'),
+              import('./doctor-check.js'),
+            ]);
+          const packagesReport = runDoctorPackagesCheck(cwd, {
+            includeWorkspaceFallback: true,
+          });
+          const checkReport = runDoctorStaticCheck(cwd);
+          const combined = {
+            ok: packagesReport.ok && checkReport.ok,
+            packages: packagesReport,
+            check: checkReport,
+          };
+          console.log(JSON.stringify(combined, null, 2));
+          if (!combined.ok) process.exit(1);
+          return;
+        }
+
+        if (options.packages) {
+          const { runDoctorPackagesCheck } = await import(
+            './doctor-packages.js'
+          );
+          const report = runDoctorPackagesCheck(cwd, {
+            includeWorkspaceFallback: true,
+          });
+          console.log(JSON.stringify(report, null, 2));
+          if (!report.ok) process.exit(1);
+          return;
+        }
+
+        const { runDoctorStaticCheck } = await import('./doctor-check.js');
+        const report = runDoctorStaticCheck(cwd);
         console.log(JSON.stringify(report, null, 2));
         if (!report.ok) process.exit(1);
+        return;
+      }
+
+      if (
+        options.check &&
+        !options.db &&
+        !options.ai &&
+        !options.packages &&
+        !options.fix &&
+        !options['update-permission-baseline'] &&
+        !hasSnapshotOption
+      ) {
+        const { formatDoctorStaticCheckReport, runDoctorStaticCheck } =
+          await import('./doctor-check.js');
+        console.log('\n🩺 SMRT Doctor - Static Source Guardrails\n');
+        console.log('🛡️  Static Source Guardrails (--check)\n');
+        const report = runDoctorStaticCheck(cwd);
+        for (const line of formatDoctorStaticCheckReport(report)) {
+          console.log(line);
+        }
+        console.log();
+        if (!report.ok) {
+          process.exit(1);
+        }
         return;
       }
 
@@ -3569,15 +3680,6 @@ export default testManifest;
         console.log();
       }
 
-      const snapshotOptionNames = [
-        'generation-snapshot',
-        'generation-snapshot-sha256',
-        'generation-snapshot-provenance',
-        'generation-snapshot-source-root',
-      ] as const;
-      const hasSnapshotOption = snapshotOptionNames.some(
-        (name) => options[name] !== undefined,
-      );
       if (hasSnapshotOption) {
         console.log('📸 Generation Snapshot\n');
         const missingOptions = snapshotOptionNames.filter(
@@ -4238,6 +4340,42 @@ export default testManifest;
             'Declarative package mounts & manifest parity',
             false,
             `package check failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        console.log();
+      }
+
+      // ========== Static Source Guardrails (opt-in, #6633) ==========
+      if (options.check) {
+        console.log('🛡️  Static Source Guardrails (--check)\n');
+        try {
+          const { formatDoctorStaticCheckReport, runDoctorStaticCheck } =
+            await import('./doctor-check.js');
+          const staticReport = runDoctorStaticCheck(cwd);
+          for (const line of formatDoctorStaticCheckReport(staticReport)) {
+            console.log(line);
+          }
+          for (const finding of staticReport.findings) {
+            const location = `${finding.file}:${finding.line}`;
+            if (finding.severity === 'error') {
+              issues.push(`[${finding.code}] ${location}: ${finding.message}`);
+            } else if (finding.severity === 'warning') {
+              warnings.push(
+                `[${finding.code}] ${location}: ${finding.message}`,
+              );
+            }
+          }
+          if (
+            staticReport.summary.errors === 0 &&
+            staticReport.summary.warnings === 0
+          ) {
+            passed.push('Static source guardrails');
+          }
+        } catch (error) {
+          check(
+            'Static source guardrails',
+            false,
+            `static source check failed: ${error instanceof Error ? error.message : String(error)}`,
           );
         }
         console.log();

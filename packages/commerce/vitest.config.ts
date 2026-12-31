@@ -22,7 +22,8 @@ export default defineConfig({
     },
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    exclude: ['**/node_modules/**', 'src/svelte/**/*.spec.ts', 'src/i18n/__tests__/business-review.spec.ts'],
     testTimeout: 30000,
     hookTimeout: 30000,
     // Run test files sequentially to avoid SQLite locking issues

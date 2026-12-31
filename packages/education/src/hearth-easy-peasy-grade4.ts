@@ -1,9 +1,19 @@
+/**
+ * Easy Peasy Grade 4 single-app course and theme catalog presets.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 import type {
   SourceImportRequest,
   SourceImportResult,
   SourceImportService,
 } from './source-import-service.js';
 
+/**
+ * Variant classification for Easy Peasy Grade 4 courses.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export type EasyPeasyGrade4Variant =
   | 'core'
   | 'shared-theme-choice'
@@ -12,6 +22,8 @@ export type EasyPeasyGrade4Variant =
 /**
  * Official source pointers only. Theme rows represent a family choice and are
  * never automatically combined into an enrollment.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export interface EasyPeasyGrade4Course {
   courseRef: string;
@@ -21,16 +33,31 @@ export interface EasyPeasyGrade4Course {
   variant: EasyPeasyGrade4Variant;
   enrollmentMode: 'individual' | 'choose-one-theme';
 }
+/**
+ * Easy Peasy Grade 4 shared-theme rotation entry.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface EasyPeasyGrade4Theme {
   themeId: 'theme-1' | 'theme-2' | 'theme-3' | 'theme-4';
   title: string;
   courses: readonly EasyPeasyGrade4Course[];
 }
+/**
+ * Result of importing an Easy Peasy Grade 4 shared theme rotation.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export interface EasyPeasyThemeImportResult {
   themeId: EasyPeasyGrade4Theme['themeId'];
   courseIds: readonly string[];
 }
 
+/**
+ * Official Easy Peasy Grade 4 course pointers.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export const easyPeasyGrade4Courses: readonly EasyPeasyGrade4Course[] = [
   {
     courseRef: 'grade-4-math',
@@ -106,6 +133,11 @@ export const easyPeasyGrade4Courses: readonly EasyPeasyGrade4Course[] = [
   },
 ];
 
+/**
+ * Returns Easy Peasy Grade 4 courses, optionally filtered by variant.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function grade4Courses(
   variant?: EasyPeasyGrade4Variant,
 ): readonly EasyPeasyGrade4Course[] {
@@ -134,6 +166,8 @@ function themeCourse(
  * Theme constituents are the official lower-level course pointers linked by
  * the source's themes and individual-course pages. A caller imports one theme,
  * never all four rotations.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
  */
 export const easyPeasyGrade4Themes: readonly EasyPeasyGrade4Theme[] = [
   {
@@ -306,6 +340,11 @@ export const easyPeasyGrade4Themes: readonly EasyPeasyGrade4Theme[] = [
   },
 ];
 
+/**
+ * Looks up a single Easy Peasy Grade 4 theme rotation by ID.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export function grade4Theme(
   themeId: EasyPeasyGrade4Theme['themeId'],
 ): EasyPeasyGrade4Theme {
@@ -316,7 +355,11 @@ export function grade4Theme(
   return theme;
 }
 
-/** Calls the public pointer-only importer; it never fetches packets or lesson bodies. */
+/**
+ * Calls the public pointer-only importer; it never fetches packets or lesson bodies.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export async function importEasyPeasyGrade4Course(
   service: Pick<SourceImportService, 'importCourse'>,
   request: Omit<SourceImportRequest, 'courseRef' | 'pageUrl'> & {
@@ -338,6 +381,11 @@ export async function importEasyPeasyGrade4Course(
   });
 }
 
+/**
+ * Imports the constituent courses for a single chosen Easy Peasy Grade 4 theme.
+ *
+ * @deprecated Single-app Hearth / Class CrunchLabs / Easy Peasy Grade 4 preset retained as a backwards-compatible shim; extract app-branded presets into the consuming downstream application's src/lib/modules/<domain>/ (#6632).
+ */
 export async function importEasyPeasyGrade4Theme(
   service: Pick<SourceImportService, 'importCourse'>,
   request: Omit<SourceImportRequest, 'courseRef' | 'pageUrl'> & {
