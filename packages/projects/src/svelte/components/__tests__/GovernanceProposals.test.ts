@@ -329,7 +329,7 @@ describe('resolveProposalForms', () => {
     );
     expect([...forms.keys()]).toEqual(['question:a b', 'decision:d1']);
     expect(forms.get('question:a b')).toEqual({
-      name: 'answer_question_a_b',
+      name: 'answer_question_a_20_b',
       formId: 'answer_question-a b',
       description:
         'Propose an answer. The person reviews, applies and submits it.',
@@ -358,9 +358,101 @@ describe('resolveProposalForms', () => {
       'reply_decision-q1 reply-form-decision-q1',
     ]);
     expect(names(all.slice(1))).toEqual(names(all).slice(1));
+    // Answering the others does not rename the one that is left.
+    expect(
+      names([
+        question('q1', { status: 'answered' }),
+        question('q2', { status: 'answered' }),
+        question('q3'),
+      ]),
+    ).toEqual(names(all).slice(2));
     expect(
       resolveProposalForms({ answer: same }, [all[0]], []).get('question:q1')
         ?.subject,
     ).toEqual({ type: 'thread', id: 't1' });
+  });
+
+  /** Checks that no two records share a name or a form id. */
+  function distinct(
+    records: ProjectQuestionView[],
+    answer: (record: ProjectQuestionView) => { name: string; formId?: string },
+  ) {
+    const named = (list: ProjectQuestionView[]) =>
+      resolveProposalForms(
+        { answer: (one) => ({ description: 'Propose.', ...answer(one) }) },
+        list,
+        [],
+      );
+    const forms = named(records);
+    expect(new Set([...forms.values()].map((form) => form.name)).size).toBe(
+      forms.size,
+    );
+    expect(new Set([...forms.values()].map((form) => form.formId)).size).toBe(
+      forms.size,
+    );
+    // The order of the records decides nothing.
+    const reversed = named([...records].reverse());
+    for (const [key, form] of forms) expect(reversed.get(key)).toEqual(form);
+    return forms;
+  }
+
+  it("keeps a generated name off a third record's own", () => {
+    const own: Record<string, string> = { q3: 'reply_question-q1' };
+    const forms = distinct(
+      [question('q1'), question('q2'), question('q3')],
+      ({ id }) => ({ name: own[id] ?? 'reply' }),
+    );
+    expect(forms.size).toBe(3);
+    const ids: Record<string, string> = { q3: 'f-question-q1' };
+    expect(
+      distinct([question('q1'), question('q2'), question('q3')], ({ id }) => ({
+        name: `reply_${id}`,
+        formId: ids[id] ?? 'f',
+      })).size,
+    ).toBe(3);
+  });
+
+  it('tells apart ids that differ only in punctuation', () => {
+    const ids = ['a.b', 'a b', 'a_b', 'a-b', 'a:b', 'a_2e_b'];
+    const forms = resolveProposalForms(
+      webmcp,
+      ids.map((id) => question(id)),
+      ids.map((id) => decision(id)),
+    );
+    const names = [...forms.values()].map(({ name }) => name);
+    expect(new Set(names).size).toBe(12);
+    expect(names.every((name) => /^[A-Za-z0-9_-]+$/.test(name))).toBe(true);
+  });
+
+  it('offers no form when nothing tells two records apart', () => {
+    const names: Record<string, string> = {
+      '1 question-2': 'r',
+      other: 'r',
+      '2': 'r_question-1_20',
+      another: 'r_question-1_20',
+    };
+    const forms = distinct(
+      Object.keys(names).map((id) => question(id)),
+      ({ id }) => ({ name: names[id], formId: id }),
+    );
+    expect([...forms.keys()].sort()).toEqual([
+      'question:another',
+      'question:other',
+    ]);
+  });
+});
+
+describe('ProjectInterview steps', () => {
+  it('never reuses a name for the next step', async () => {
+    render(ProjectInterview, {
+      questions: [question('q1'), question('q2')],
+      webmcp: {
+        answer: () => ({ name: 'reply', description: 'Propose an answer.' }),
+      },
+    });
+    await toolWith('reply_question-q1', 'selectedOptionId', 'answer');
+    await userEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    await toolWith('reply_question-q2', 'selectedOptionId', 'answer');
+    expect(live.size).toBe(1);
   });
 });

@@ -223,8 +223,9 @@ function handleKeydown(e: KeyboardEvent) {
   .smrt-confirm-dialog__content {
     padding: var(--smrt-spacing-6);
     max-width: 400px;
-    /* A long message scrolls, so the buttons always stay on screen. */
-    max-height: calc(100% - 2 * var(--smrt-spacing-6));
+    /* A long message scrolls, so the buttons always stay on screen, also on a
+    page without a theme. */
+    max-height: calc(100% - 2 * var(--smrt-spacing-6, 1.5rem));
     width: 100%;
     display: flex;
     flex-direction: column;

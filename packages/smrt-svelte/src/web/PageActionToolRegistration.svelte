@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { ConfirmGateAsk } from '@happyvertical/smrt-ui/feedback';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { onDestroy, tick } from 'svelte';
+import { getAbortSignal, tick } from 'svelte';
 import { M } from '../i18n/strings.page-action.js';
 import {
   type PageActionKit,
@@ -28,11 +28,6 @@ const { tool, kit, ask, reload, scope, scopeHeaders, isScopeConflict }: Props =
   $props();
 const { t } = useI18n();
 
-let mounted = true;
-onDestroy(() => {
-  mounted = false;
-});
-
 // Text, so fresh page data that offers the same tool does not register it anew.
 const spec = $derived(
   JSON.stringify({
@@ -48,14 +43,35 @@ const spec = $derived(
   }),
 );
 
-useWebMcpTool(
-  () => ({
+/** Aborts when any of these does. */
+function either(...signals: (AbortSignal | undefined)[]): AbortSignal {
+  const controller = new AbortController();
+  for (const signal of signals) {
+    if (signal?.aborted) controller.abort();
+    signal?.addEventListener('abort', () => controller.abort(), {
+      once: true,
+      signal: controller.signal,
+    });
+  }
+  return controller.signal;
+}
+
+/**
+ * One registration of the tool. When it ends, for whatever reason (a Provider
+ * policy, a changed schema, the tool or the page going away), a call it took
+ * ends with it: the confirm closes as refused and nothing is posted. The same
+ * tool offered again is a new registration and does not revive the call.
+ */
+function registration() {
+  // Of the effect in `useWebMcpTool` that calls this and owns the registration.
+  const ended = getAbortSignal();
+  return {
     ...JSON.parse(spec),
-    execute: async (args, options) =>
+    execute: async (args: unknown, options?: { signal?: AbortSignal }) =>
       JSON.stringify(
         await runPageAction(
           {
-            tool: () => (mounted ? tool : undefined),
+            tool: () => (ended.aborted ? undefined : tool),
             kit,
             ask,
             reload: async () => {
@@ -73,10 +89,14 @@ useWebMcpTool(
             },
           },
           args,
-          options?.signal,
+          either(ended, options?.signal),
         ),
       ),
-  }),
+  };
+}
+
+useWebMcpTool(
+  registration,
   // The page asked for these tools and a person confirms each call. A
   // Provider's own `webmcp.effects` policy still wins.
   { effects: ['read', 'write', 'destructive'] },

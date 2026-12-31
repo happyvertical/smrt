@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 /** Registration, the shared confirm and unmounting of page tools (#6587). */
 import { render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { PageActionKit, PageActionTool } from '../page-action-tool.js';
 import type { WebMcpToolSpec } from '../webmcp.svelte.js';
 import PageActionToolsFixture from './page-action-tools.fixture.svelte';
@@ -38,6 +46,8 @@ function installModelContext() {
   return { live, registerTool };
 }
 
+// Loaded on first use; a busy machine can take longer than a test waits.
+beforeAll(() => import('@happyvertical/smrt-web'), 60_000);
 beforeEach(() => {
   history.replaceState(null, '', '/projects/p1');
   vi.stubGlobal(
@@ -125,6 +135,74 @@ describe('PageActionTools', () => {
     allow(true);
     await expect(call).rejects.toMatchObject({ code: 'conflict' });
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  describe('while a confirm is open', () => {
+    /** Opens the confirm, lets `end` happen, and expects a refusal. */
+    async function endsWith(
+      effects: readonly string[] | undefined,
+      end: (rerender: (props: object) => Promise<void>) => Promise<void>,
+    ) {
+      const { live } = installModelContext();
+      const { rerender } = render(PageActionToolsFixture, {
+        tools: [tool()],
+        kit,
+        effects: effects as never,
+      });
+      await vi.waitFor(() => expect(live.size).toBe(1));
+      const call = live.get('archive_project')?.execute({}) as Promise<string>;
+      const outcome = expect(call).rejects.toMatchObject({
+        code: 'cancelled_by_person',
+      });
+      await screen.findByRole('dialog');
+      await end(rerender);
+      await outcome;
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(fetch).not.toHaveBeenCalled();
+      return live;
+    }
+
+    it('refuses when the Provider policy drops the tool', async () => {
+      const live = await endsWith(['read', 'write'], (rerender) =>
+        rerender({ effects: ['read'] }),
+      );
+      expect(live.size).toBe(0);
+    });
+
+    it('refuses when the tool leaves the page, also if it comes back', async () => {
+      const live = await endsWith(undefined, async (rerender) => {
+        await rerender({ tools: [] });
+        await rerender({ tools: [tool()] });
+      });
+      await vi.waitFor(() => expect(live.size).toBe(1));
+    });
+
+    it('refuses when the tool is registered anew under its name', async () => {
+      await endsWith(undefined, (rerender) =>
+        rerender({ tools: [tool({ description: 'Archive it for good.' })] }),
+      );
+    });
+
+    it("posts nothing for a host's own gate that allows afterwards", async () => {
+      const { live } = installModelContext();
+      let allow: (allowed: boolean) => void = () => {};
+      const ask = () =>
+        new Promise<boolean>((resolve) => {
+          allow = resolve;
+        });
+      const { rerender } = render(PageActionToolsFixture, {
+        tools: [tool()],
+        kit,
+        ask,
+      });
+      await vi.waitFor(() => expect(live.size).toBe(1));
+      const call = live.get('archive_project')?.execute({});
+      await rerender({ tools: [] });
+      await rerender({ tools: [tool()] });
+      allow(true);
+      await expect(call).rejects.toMatchObject({ code: 'conflict' });
+      expect(fetch).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps its registration on a data refresh and drops a tool that left', async () => {

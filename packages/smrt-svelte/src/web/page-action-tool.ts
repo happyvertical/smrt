@@ -87,29 +87,44 @@ export interface PageActionTool {
   plan: (args: PageActionArgs) => PageActionPlan;
 }
 
-/** A form action's result, in the shape SvelteKit reports it. */
+/**
+ * A form action's result, exactly as SvelteKit's `ActionResult`, so kit's own
+ * functions can be passed as they are. This package does not import kit.
+ */
 export type PageActionResult =
   | {
-      type: 'success' | 'failure';
+      type: 'success';
       status: number;
       data?: Record<string, unknown>;
-      location?: string;
+      location: string;
+    }
+  | {
+      type: 'failure';
+      status: number;
+      data?: Record<string, unknown>;
+      location: string;
     }
   | { type: 'redirect'; status: number; location: string }
-  | { type: 'error'; status?: number; error: unknown; location?: string };
+  | {
+      type: 'error';
+      status?: number;
+      // biome-ignore lint/suspicious/noExplicitAny: kit's `App.Error`, which each app declares for itself
+      error: any;
+      location?: string;
+    };
 
 /** The SvelteKit functions this needs; the app imports and passes them. */
 export interface PageActionKit {
   /** `deserialize` from `$app/forms`. */
-  deserialize(text: string): PageActionResult;
+  deserialize: (text: string) => PageActionResult;
   /** `applyAction` from `$app/forms`. */
-  applyAction(result: PageActionResult): Promise<void>;
+  applyAction: (result: PageActionResult) => Promise<void>;
   /** `invalidateAll` from `$app/navigation`. */
-  invalidateAll(): Promise<void>;
+  invalidateAll: () => Promise<void>;
   /** `goto` from `$app/navigation`. */
-  goto(url: string): Promise<unknown>;
+  goto: (url: string) => Promise<unknown>;
   /** The page's current data: `() => page.data` with `page` from `$app/state`. */
-  pageData(): unknown;
+  pageData: () => unknown;
 }
 
 /** Who the page acts for, when another tab can change it: a workspace id. */
@@ -491,7 +506,7 @@ export async function runPageAction(
   // The person's yes stands from here on, so an abort no longer stops it:
   // half-stopping a write would leave everyone guessing.
   const result = await post(host, current, url, planned, scope);
-  await settle(host, current, result, path);
+  await settle(host, current, url, result, path, scope);
   const problem = problemWith(current, result);
   if (problem) throw problem;
   return { status: 'done' };
@@ -595,6 +610,7 @@ async function post(
     type: response.ok ? 'success' : 'failure',
     status: response.status,
     data: jsonObject(text),
+    location: url,
   };
 }
 
@@ -625,30 +641,79 @@ function formBody(
   return body;
 }
 
-/** Shows the person what their own click would show, on fresh data. */
+/**
+ * Where the browser would land after posting to this action: the action's page
+ * without its `?/name`, which is also the `location` kit puts on a result.
+ */
+function landingPath(url: string, result: PageActionResult): string {
+  // An older kit sends no location.
+  const landing = new URL(result.location ?? url, location.origin);
+  if (landing.origin !== location.origin) return '';
+  const query = landing.search
+    .slice(1)
+    .split('&')
+    .filter((part) => part && !part.startsWith('/'));
+  return `${landing.pathname}${query.length ? `?${query.join('&')}` : ''}`;
+}
+
+/** Whether two paths are one page; kit ignores the order of the query too. */
+function samePage(one: string, other: string): boolean {
+  const [a, b] = [one, other].map((path) => {
+    const { pathname, searchParams } = new URL(path, location.origin);
+    searchParams.sort();
+    return `${pathname}?${searchParams}`;
+  });
+  return a === b;
+}
+
+/**
+ * Shows the person what their own click would show, on fresh data. A result
+ * belongs to the page its action is on, so another route's is shown there, as
+ * kit's `enhance` does, and never on the page that offered the tool.
+ */
 async function settle(
   host: PageActionHost,
   tool: PageActionTool,
+  url: string,
   result: PageActionResult,
   path: string,
+  scope: PageActionScope,
 ): Promise<void> {
   const { kit } = host;
+  // Another tab can change the scope at any await. The write is done, but its
+  // result is not for the page as it is now.
+  const sameScope = () => host.scope?.() === scope;
+  const here = () => currentPath() === path && sameScope();
   try {
+    if (!sameScope()) return;
     if (result.type === 'redirect') {
-      await kit.applyAction(result);
+      if (here()) await kit.applyAction(result);
       return;
     }
     // Fresh versions first, so the agent's next call does not reuse spent ones.
     await kit.invalidateAll();
+    if (!sameScope()) return;
     // An `error` would replace the whole page, so only the agent hears of it.
     if (!tool.method && result.type !== 'error') {
+      const landing = landingPath(url, result);
+      if (!landing) return;
+      if (!samePage(landing, path)) {
+        // The person's own click would have left with them. If they already
+        // went somewhere else, let them be.
+        if (!here()) return;
+        await kit.goto(landing);
+        if (sameScope() && samePage(landing, currentPath())) {
+          await kit.applyAction(result);
+        }
+        return;
+      }
       // The person may have moved to another record, which must not show this
       // result. If they leave again, drop it.
       if (currentPath() !== path) await kit.goto(path);
-      if (currentPath() !== path) return;
+      if (!here()) return;
       await kit.applyAction(result);
     }
-    if (currentPath() === path) await host.reload?.();
+    if (here()) await host.reload?.();
   } catch (error) {
     // The write already has its answer. A failed refresh must not read as a
     // failed write, or the agent would do it again.

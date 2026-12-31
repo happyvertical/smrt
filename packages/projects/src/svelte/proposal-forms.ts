@@ -41,16 +41,50 @@ export type ResolvedProposalForm = Required<ProjectProposalForm>;
 const recordKey = (kind: 'question' | 'decision', id: string) =>
   `${kind}:${id}`;
 
-const forRecord = (form: ProjectProposalForm, id: string) => ({
-  ...form,
-  name: `${form.name}_${id.replace(/[^A-Za-z0-9_-]+/g, '_')}`,
-  formId: `${form.formId ?? form.name}-${id}`,
-});
+/** An id as part of a tool name. Different ids never read the same. */
+const inName = (id: string) =>
+  id.replace(
+    /[^A-Za-z0-9-]/gu,
+    (character) => `_${character.codePointAt(0)?.toString(16)}_`,
+  );
+
+/** One way to name a record's form, and a longer one that names the record. */
+interface Candidate {
+  key: string;
+  plain: string;
+  own: string;
+}
+
+/**
+ * Gives every record a value no other record has. Those that share one take
+ * their own, until nothing is shared, so the order of the records never
+ * matters. A record that cannot get one of its own is left out.
+ */
+function unique(candidates: readonly Candidate[]): Map<string, string> {
+  const values = new Map(candidates.map(({ key, plain }) => [key, plain]));
+  const own = new Map(
+    candidates.map((candidate) => [candidate.key, candidate]),
+  );
+  for (;;) {
+    const holders = new Map<string, string[]>();
+    for (const [key, value] of values) {
+      holders.set(value, [...(holders.get(value) ?? []), key]);
+    }
+    const shared = [...holders.values()].filter((keys) => keys.length > 1);
+    if (!shared.length) return values;
+    for (const keys of shared) {
+      const plain = keys.filter((key) => values.get(key) !== own.get(key)?.own);
+      for (const key of plain) values.set(key, own.get(key)?.own ?? '');
+      if (!plain.length) for (const key of keys) values.delete(key);
+    }
+  }
+}
 
 /**
  * The proposal form of each open record, keyed by `question:<id>` or
  * `decision:<id>`. Two forms never share a name or a form id: a proposal must
- * not land on another record.
+ * not land on another record. Closed records keep their names taken, so
+ * answering one does not rename the others.
  */
 export function resolveProposalForms(
   webmcp: ProjectGovernanceWebMcp | undefined,
@@ -59,9 +93,11 @@ export function resolveProposalForms(
 ): Map<string, ResolvedProposalForm> {
   const forms: {
     key: string;
-    id: string;
-    subject: { type: string; id: string };
+    open: boolean;
     form: ProjectProposalForm;
+    subject: { type: string; id: string };
+    name: Candidate;
+    formId: Candidate;
   }[] = [];
   const collect = <R extends ProjectQuestionView | ProjectDecisionView>(
     kind: 'question' | 'decision',
@@ -70,48 +106,46 @@ export function resolveProposalForms(
   ) => {
     if (!option) return;
     for (const record of records) {
-      if (record.status !== 'open' || !record.canResolve) continue;
       const { id } = record;
-      const form =
-        typeof option === 'function' ? option(record) : forRecord(option, id);
+      const each = typeof option === 'function';
+      const form = each ? option(record) : option;
       if (!form) continue;
+      const key = recordKey(kind, id);
+      const formId = form.formId ?? form.name;
       forms.push({
-        key: recordKey(kind, id),
-        id,
-        subject: { type: `project_${kind}`, id },
+        key,
+        open: record.status === 'open' && Boolean(record.canResolve),
         form,
+        subject: form.subject ?? { type: `project_${kind}`, id },
+        name: {
+          key,
+          plain: each ? form.name : `${form.name}_${inName(id)}`,
+          own: `${form.name}_${kind}-${inName(id)}`,
+        },
+        formId: {
+          key,
+          plain: each ? formId : `${formId}-${id}`,
+          own: `${formId}-${kind}-${id}`,
+        },
       });
     }
   };
   collect('question', questions, webmcp?.answer);
   collect('decision', decisions, webmcp?.decide);
 
-  const shared = (read: (form: ProjectProposalForm) => string) => {
-    const seen = new Set<string>();
-    const twice = new Set<string>();
-    for (const { form } of forms) {
-      const value = read(form);
-      (seen.has(value) ? twice : seen).add(value);
-    }
-    return twice;
-  };
-  const formIdOf = (form: ProjectProposalForm) => form.formId ?? form.name;
-  const sharedNames = shared((form) => form.name);
-  const sharedIds = shared(formIdOf);
-  return new Map(
-    forms.map(({ key, id, subject, form }) => {
-      // By record, not by position: a name must not move to another record
-      // when one of them is answered.
-      const own = forRecord(form, `${key.split(':')[0]}-${id}`);
-      return [
-        key,
-        {
-          name: sharedNames.has(form.name) ? own.name : form.name,
-          formId: sharedIds.has(formIdOf(form)) ? own.formId : formIdOf(form),
-          description: `${form.description} The person reviews, applies and submits it.`,
-          subject: form.subject ?? subject,
-        },
-      ];
-    }),
-  );
+  const names = unique(forms.map(({ name }) => name));
+  const formIds = unique(forms.map(({ formId }) => formId));
+  const resolved = new Map<string, ResolvedProposalForm>();
+  for (const { key, open, form, subject } of forms) {
+    const name = names.get(key);
+    const formId = formIds.get(key);
+    if (!open || !name || !formId) continue;
+    resolved.set(key, {
+      name,
+      formId,
+      description: `${form.description} The person reviews, applies and submits it.`,
+      subject,
+    });
+  }
+  return resolved;
 }

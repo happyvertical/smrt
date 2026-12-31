@@ -38,9 +38,17 @@ const remove = (over: Partial<PageActionTool> = {}): PageActionTool => ({
   ...over,
 });
 
-function answer(result: PageActionResult, status = 200) {
+const HERE = '/projects/p1?tab=plan';
+const DONE = JSON.stringify({ type: 'success', status: 200, location: HERE });
+
+/** The server's answer, from this page's own action unless it says otherwise. */
+function answer(
+  result: { type: string; status: number } & Record<string, unknown>,
+  status = 200,
+) {
   fetchMock.mockImplementation(
-    async () => new Response(JSON.stringify(result), { status }),
+    async () =>
+      new Response(JSON.stringify({ location: HERE, ...result }), { status }),
   );
 }
 
@@ -231,7 +239,7 @@ describe('a confirmed call', () => {
     });
     fetchMock.mockImplementation(async () => {
       order.push('post');
-      return new Response('{"type":"success","status":200}');
+      return new Response(DONE);
     });
     await runPageAction(host, { section: 's1' });
     expect(order).toEqual([
@@ -304,7 +312,7 @@ describe('a confirmed call', () => {
     const host = hostFor(remove());
     fetchMock.mockImplementation(async () => {
       controller.abort();
-      return new Response('{"type":"success","status":200}');
+      return new Response(DONE);
     });
     await runPageAction(host, { section: 's1' }, controller.signal);
     expect(sent()[1].signal).toBeUndefined();
@@ -525,6 +533,52 @@ describe('the scope the person confirmed in', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['success', { type: 'success', status: 200 }],
+    ['a failure', { type: 'failure', status: 409, data: { error: 'Taken.' } }],
+    ['a redirect', { type: 'redirect', status: 303, location: '/w1/plans' }],
+    [
+      "another route's success",
+      { type: 'success', status: 200, location: '/x' },
+    ],
+  ])('drops %s from the page when it changed during the post', async (_what, result) => {
+    for (const when of ['post', 'refresh', 'goto']) {
+      let scope = 'w1';
+      const host = scoped(() => scope);
+      answer(result);
+      const reply = fetchMock.getMockImplementation();
+      fetchMock.mockImplementation(async (...args) => {
+        if (when === 'post') scope = 'w2';
+        if (when === 'goto') history.replaceState(null, '', '/elsewhere');
+        return (reply as typeof fetch)(...args);
+      });
+      let refreshes = 0;
+      host.kit.invalidateAll.mockImplementation(async () => {
+        data = { ...data };
+        refreshes += 1;
+        if (when === 'refresh' && refreshes === 2) scope = 'w2';
+      });
+      host.kit.goto.mockImplementation(async (url: string) => {
+        history.replaceState(null, '', url);
+        scope = 'w2';
+      });
+      const outcome = await runPageAction(host, { section: 's1' }).then(
+        ({ status }) => status,
+        ({ code }) => code,
+      );
+      // The write happened, so the agent hears how it really ended.
+      expect(outcome).toBe(
+        { success: 'done', failure: 'conflict', redirect: 'redirected' }[
+          result.type
+        ],
+      );
+      if (when === 'refresh' && result.type === 'redirect') continue;
+      expect(host.kit.applyAction).not.toHaveBeenCalled();
+      if (when !== 'goto') expect(host.kit.goto).not.toHaveBeenCalled();
+      history.replaceState(null, '', HERE);
+    }
+  });
+
   it('reads the response the app calls a scope conflict', async () => {
     fetchMock.mockResolvedValue(new Response('nope', { status: 412 }));
     const host = scoped(() => 'w1');
@@ -538,7 +592,7 @@ describe('the scope the person confirmed in', () => {
 
 describe('a call that did not work', () => {
   const failing = async (
-    result: PageActionResult,
+    result: Parameters<typeof answer>[0],
     over: Partial<PageActionTool> = {},
   ) => {
     answer(result);
@@ -645,7 +699,7 @@ describe('a call that did not work', () => {
   });
 
   it('does not show the page an answer of an unknown kind', async () => {
-    answer({ type: 'surprise', status: 200 } as never);
+    answer({ type: 'surprise', status: 200 });
     const host = hostFor(remove());
     await expect(runPageAction(host, { section: 's1' })).rejects.toMatchObject({
       code: 'operation_failed',
@@ -679,11 +733,65 @@ describe('a call that did not work', () => {
     ).rejects.toMatchObject({ message: 'The change could not be saved.' });
   });
 
+  it.each([
+    ['a success', { type: 'success', status: 200 }],
+    ['a failure', { type: 'failure', status: 400 }],
+  ])("shows %s of another route's action on that route", async (_what, result) => {
+    for (const location of ['/mail?box=in', undefined]) {
+      history.replaceState(null, '', HERE);
+      answer({ ...result, location });
+      const host = hostFor(remove({ action: '/mail?box=in&/approve' }));
+      const shownOn: string[] = [];
+      host.kit.applyAction.mockImplementation(async () => {
+        shownOn.push(`${window.location.pathname}${window.location.search}`);
+      });
+      await runPageAction(host, { section: 's1' }).catch(() => undefined);
+      expect(host.kit.goto.mock.calls).toEqual([['/mail?box=in']]);
+      expect(shownOn).toEqual(['/mail?box=in']);
+    }
+  });
+
+  it("drops another route's result when that route is not reached", async () => {
+    answer({ type: 'success', status: 200, location: '/mail' });
+    const host = hostFor(remove({ action: '/mail?/approve' }));
+    host.kit.goto.mockImplementation(async () =>
+      history.replaceState(null, '', '/sign-in'),
+    );
+    await runPageAction(host, { section: 's1' });
+    expect(host.kit.applyAction).not.toHaveBeenCalled();
+  });
+
+  it('leaves a person alone who went elsewhere before a redirect or another route', async () => {
+    for (const result of [
+      { type: 'redirect', status: 303, location: '/plans' },
+      { type: 'success', status: 200, location: '/mail' },
+    ]) {
+      history.replaceState(null, '', HERE);
+      const host = hostFor(remove({ action: '/mail?/approve' }));
+      fetchMock.mockImplementation(async () => {
+        history.replaceState(null, '', '/elsewhere');
+        return new Response(JSON.stringify(result));
+      });
+      await runPageAction(host, { section: 's1' }).catch(() => undefined);
+      expect(host.kit.goto).not.toHaveBeenCalled();
+      expect(host.kit.applyAction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('stays put when only the order of the query differs', async () => {
+    history.replaceState(null, '', '/projects/p1?a=1&b=2');
+    answer({ type: 'success', status: 200, location: '/projects/p1?b=2&a=1' });
+    const host = hostFor(remove());
+    await runPageAction(host, { section: 's1' });
+    expect(host.kit.goto).not.toHaveBeenCalled();
+    expect(host.kit.applyAction).toHaveBeenCalledTimes(1);
+  });
+
   it('brings the person back to the page the result belongs to', async () => {
     const host = hostFor(remove());
     fetchMock.mockImplementation(async () => {
       history.replaceState(null, '', '/elsewhere');
-      return new Response('{"type":"success","status":200}');
+      return new Response(DONE);
     });
     await runPageAction(host, { section: 's1' });
     expect(host.kit.goto).toHaveBeenCalledWith('/projects/p1?tab=plan');

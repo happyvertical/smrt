@@ -131,14 +131,10 @@ $effect(() => {
 let pendingKey = $state<string | null>(null);
 let selections = $state<Record<string, string>>({});
 let fieldset = $state<HTMLFieldSetElement>();
-const form = $derived(
-  current &&
-    resolveProposalForms(
-      webmcp,
-      current.kind === 'question' ? [current.record] : [],
-      current.kind === 'decision' ? [current.record] : [],
-    ).get(current.key),
-);
+// Named among all steps: two steps must not share a name, or a late proposal
+// for one could land on the next.
+const forms = $derived(resolveProposalForms(webmcp, questions, decisions));
+const form = $derived(current && forms.get(current.key));
 
 /** Ties a radio group's fieldset to its proposal control. */
 function choiceAttributes(

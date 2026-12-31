@@ -298,6 +298,17 @@ What a call does, in order:
 5. Refreshes the page, shows the result there, and returns
    `{ "status": "done" }`. The action's data never reaches the agent.
 
+The result is shown where the person's own click would show it: on the page the
+action belongs to. For another route's action, or one that drops the page's
+query, that means going there, as kit's `enhance` does; repeat the query in
+`action` (`?tab=plan&/remove`) to stay. If the scope changed during the post, or
+the person already left for a redirect or another route, the page is left alone.
+The agent still gets the true outcome.
+
+The confirm closes as refused, and nothing is posted, when the tool's
+registration ends while it is open: a Provider policy drops it, its schema
+changes, or the tool or the page goes away.
+
 Keep record text out of `description` and argument names. A choice's `label` is
 shown to the person and is never put in the tool's schema.
 
