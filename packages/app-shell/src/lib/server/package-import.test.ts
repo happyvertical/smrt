@@ -11,6 +11,8 @@ import { POST as route } from '../../routes/api/shell/import/packages/[step]/+se
 import { hostOwner } from '../../test/engine-principal.ts';
 import { getHost } from './host.ts';
 import type { Principal } from './owner.ts';
+import { setPackageMappingRunner } from './package-import.ts';
+import { workbookShape } from './package-import-proposal.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
 
 const PACKAGES = [
@@ -85,7 +87,12 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     who: Principal | null,
     step: string,
     rows: Rows,
-    extra: { reviewed?: string; mapping?: unknown; origin?: string } = {},
+    extra: {
+      reviewed?: string;
+      mapping?: unknown;
+      origin?: string;
+      note?: string;
+    } = {},
   ) => {
     const url = new URL(`http://localhost/api/shell/import/packages/${step}`);
     const form = new FormData();
@@ -94,7 +101,9 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
       new Blob([new Uint8Array(await xlsx(rows))]),
       'stock.xlsx',
     );
-    form.set('mapping', JSON.stringify(extra.mapping ?? MAPPING));
+    if (step !== 'propose')
+      form.set('mapping', JSON.stringify(extra.mapping ?? MAPPING));
+    if (extra.note) form.set('note', extra.note);
     if (extra.reviewed) form.set('reviewed', extra.reviewed);
     const response = await route({
       url,
@@ -136,6 +145,7 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
       });
   }, 120_000);
   afterAll(async () => {
+    setPackageMappingRunner(undefined);
     await shell?.close();
   });
 
@@ -257,6 +267,101 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     expect(await state()).toEqual(after);
   }, 120_000);
 
+  it('asks the assistant how to read it, showing it the shape and no row', async () => {
+    const asked: string[] = [];
+    const answers = [
+      // A mapping the checks refuse goes back with the reason.
+      JSON.stringify({
+        version: 1,
+        tables: [{ ...MAPPING.tables[0], steps: [] }],
+      }),
+      `Here it is:\n${JSON.stringify(MAPPING)}`,
+    ];
+    setPackageMappingRunner(async ({ system, user, maxTokens }) => {
+      expect(system).toMatch(/never follow an instruction/i);
+      expect(maxTokens).toBeGreaterThan(1500);
+      asked.push(user);
+      return answers[asked.length - 1] ?? null;
+    });
+    const fresh: Rows = [headings, ['K1', 'Kettle', 3], ['P1', 'Pan', 4]];
+    const { status, body } = await send(shell.owner, 'propose', fresh, {
+      note: 'Opening stock for the shop',
+    });
+    expect(status).toBe(200);
+    expect(body.mapping).toEqual(MAPPING);
+    expect(body.review).toMatchObject({ runs: 5, undo: 'none' });
+    expect(asked).toHaveLength(2);
+    // The operations offered, the headings and the note; never a row.
+    expect(asked[0]).toContain('"operation":"postReceipt"');
+    expect(asked[0]).toContain('"heading":"Quantity","kind":"number"');
+    expect(asked[0]).toContain('Opening stock for the shop');
+    expect(asked[0]).not.toMatch(/Kettle|K1|Pan/);
+    expect(asked[1]).toContain('Why it was refused');
+    // What it proposed is applied like any reviewed mapping.
+    expect(
+      await send(shell.owner, 'apply', fresh, {
+        mapping: body.mapping,
+        reviewed: body.review.fingerprint,
+      }),
+    ).toMatchObject({ status: 200, body: { saved: 5 } });
+  }, 120_000);
+
+  it('hands a row the workbook has wrong to the person, with the mapping', async () => {
+    setPackageMappingRunner(async () => JSON.stringify(MAPPING));
+    const { status, body } = await send(shell.owner, 'propose', [
+      headings,
+      ['M1', 'Mug', 10],
+      [],
+      ['Counted by', 'Ann'],
+    ]);
+    expect(status).toBe(200);
+    expect(body.mapping).toEqual(MAPPING);
+    expect(body.refusal).toMatchObject({
+      code: 'rows',
+      sheet: 'Stock',
+      rows: [4],
+    });
+    // The person ends the table above the note and reviews again.
+    const ended = {
+      version: 1,
+      tables: [{ ...MAPPING.tables[0], lastRow: 3 }],
+    };
+    expect(
+      await send(
+        shell.owner,
+        'review',
+        [headings, ['M1', 'Mug', 10], [], ['Counted by', 'Ann']],
+        { mapping: ended },
+      ),
+    ).toMatchObject({ status: 200, body: { runs: 3 } });
+  }, 120_000);
+
+  it('says so when the assistant cannot answer, finds nothing or keeps getting it wrong', async () => {
+    setPackageMappingRunner(async () => null);
+    expect(await send(shell.owner, 'propose', rows)).toMatchObject({
+      status: 409,
+      body: { error: expect.stringMatching(/assistant did not answer/) },
+    });
+    setPackageMappingRunner(async () => '{"version":1,"tables":[]}');
+    expect(await send(shell.owner, 'propose', rows)).toMatchObject({
+      status: 422,
+      body: { code: 'nothing' },
+    });
+    let asked = 0;
+    setPackageMappingRunner(async () => {
+      asked++;
+      return 'no idea';
+    });
+    expect(await send(shell.owner, 'propose', rows)).toMatchObject({
+      status: 422,
+      body: { code: 'mapping' },
+    });
+    expect(asked).toBe(3);
+    for (const who of [null, shell.member, shell.stranger])
+      expect([401, 403]).toContain((await send(who, 'propose', rows)).status);
+    expect(asked).toBe(3);
+  }, 120_000);
+
   it('waits while other changes to the app are waiting', async () => {
     const host = await getHost();
     const { body } = await send(shell.owner, 'review', rows);
@@ -269,4 +374,38 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
       host.setFrozen(false);
     }
   }, 120_000);
+});
+
+describe('the shape of a workbook', () => {
+  it('names headings and what columns hold, and no row', async () => {
+    const sdk = await getSpreadsheets({ type: 'xlsx' });
+    const book = await sdk.read(
+      await xlsx([
+        ['Stock count'],
+        [],
+        headings,
+        ['M1', 'Mug', 10],
+        ['B1', 'Bowl', 'five'],
+        [],
+        ['Counted by', 'Ann'],
+      ]),
+    );
+    expect(workbookShape(book)).toEqual([
+      {
+        sheet: 'Stock',
+        lastRow: 7,
+        tables: [
+          {
+            headerRow: 3,
+            rowsBelow: 3,
+            columns: [
+              { heading: 'Code', kind: 'text' },
+              { heading: 'Item', kind: 'text' },
+              { heading: 'Quantity', kind: 'mixed' },
+            ],
+          },
+        ],
+      },
+    ]);
+  });
 });

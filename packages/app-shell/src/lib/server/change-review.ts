@@ -52,9 +52,12 @@ export type ReviewRunner = (input: {
   system: string;
   user: string;
   signal: AbortSignal;
+  /** The most the answer may run to. Left out: a short review. */
+  maxTokens?: number;
 }) => Promise<string | null>;
 
 const REVIEW_TIMEOUT_MS = 60_000;
+const REVIEW_MAX_TOKENS = 1500;
 const SAMPLE_ROWS = 5;
 const SAMPLE_CHARS = 80;
 
@@ -220,6 +223,7 @@ async function reviewOnCli(
     system: string;
     user: string;
     signal: AbortSignal;
+    maxTokens?: number;
   },
   options: CliReviewOptions,
 ): Promise<string> {
@@ -262,7 +266,7 @@ async function reviewOnCli(
     },
     selection: { engine, tier: 'good', ...(model ? { model } : {}) },
     signal: input.signal,
-    maxTokens: 1500,
+    maxTokens: input.maxTokens ?? REVIEW_MAX_TOKENS,
     tracking: { tracked, prompt },
     db,
     systemPrompt: prompt.text,
@@ -299,7 +303,7 @@ export function productionReviewRunner(
   } = {},
 ): ReviewRunner {
   const factory = options.modelFactory ?? createAiModelFactory(options);
-  return async ({ owner, system, user, signal }) => {
+  return async ({ owner, system, user, signal, maxTokens }) => {
     let engine: AssistantEngineId;
     try {
       engine = await assistantEngine(owner);
@@ -312,7 +316,7 @@ export function productionReviewRunner(
       if (cli === 'claude-code' || cli === 'codex')
         return await reviewOnCli(
           cli,
-          { owner, system, user, signal },
+          { owner, system, user, signal, maxTokens },
           options.cli ?? {},
         );
       const model = await factory({ principal: owner, engine });
@@ -322,7 +326,7 @@ export function productionReviewRunner(
           { role: 'user', content: user },
         ],
         tools: [],
-        maxTokens: 1500,
+        maxTokens: maxTokens ?? REVIEW_MAX_TOKENS,
         signal,
         onText: () => {},
       });
