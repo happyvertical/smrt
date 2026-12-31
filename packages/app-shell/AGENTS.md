@@ -29,6 +29,8 @@ Per-tenant storage metering (`storage.bytes` gauge, wake/idle-close samples, one
 
 Workbook workflow ownership, upload limits, proof and recovery: [imports](agents/imports.md).
 
+Several package operations as one transaction (`host.packageOperationBatch`): [package operations](agents/package-operations.md).
+
 Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md](agents/shared-pieces.md).
 
 ## Where things live
