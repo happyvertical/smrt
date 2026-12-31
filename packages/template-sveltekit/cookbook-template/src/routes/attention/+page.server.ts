@@ -1,6 +1,6 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { type QuestionRow, shapeQuestion } from '#lib/waiting.js';
 import { host } from '#lib/server/smrt.js';
+import { type QuestionRow, shapeQuestion } from '#lib/waiting.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** The most open questions one page draws; the attention count stops here too. */
@@ -66,8 +66,12 @@ export const load: PageServerLoad = async (event) => {
       items: read.items.flatMap((item) => {
         const { kind } = item.data;
         const question =
-          item.data.kind === 'question' ? asked.get(item.data.questionId) : undefined;
-        return kind === 'question' && !question ? [] : [{ ...item, data: { kind, question } }];
+          item.data.kind === 'question'
+            ? asked.get(item.data.questionId)
+            : undefined;
+        return kind === 'question' && !question
+          ? []
+          : [{ ...item, data: { kind, question } }];
       }),
       openTotal: open.total,
       history: history.items,
@@ -91,7 +95,8 @@ function refuse(cause: unknown) {
   throw cause;
 }
 
-const text = (value: FormDataEntryValue | null) => (typeof value === 'string' ? value : '');
+const text = (value: FormDataEntryValue | null) =>
+  typeof value === 'string' ? value : '';
 
 export const actions: Actions = {
   /** Answer one decision at the revision this page showed. */
@@ -101,7 +106,11 @@ export const actions: Actions = {
     const revision = Number(text(form.get('revision')));
     const selectedOptionId = text(form.get('selectedOptionId')).trim();
     const answer = text(form.get('answer')).trim();
-    if (!id || !Number.isSafeInteger(revision) || (!selectedOptionId && !answer))
+    if (
+      !id ||
+      !Number.isSafeInteger(revision) ||
+      (!selectedOptionId && !answer)
+    )
       return fail(400, { code: 'invalid' as const, id });
     try {
       await host.waiting.answer(event, {
@@ -122,9 +131,13 @@ export const actions: Actions = {
     const form = await event.request.formData();
     const id = text(form.get('id'));
     const revision = Number(text(form.get('revision')));
-    if (!id || !Number.isSafeInteger(revision)) return fail(400, { code: 'invalid' as const, id });
+    if (!id || !Number.isSafeInteger(revision))
+      return fail(400, { code: 'invalid' as const, id });
     try {
-      await host.waiting.dismiss(event, { questionId: id, expectedRevision: revision });
+      await host.waiting.dismiss(event, {
+        questionId: id,
+        expectedRevision: revision,
+      });
       return { done: 'dismissed' as const, id };
     } catch (cause) {
       const failed = refuse(cause);
@@ -135,9 +148,13 @@ export const actions: Actions = {
     const form = await event.request.formData();
     const id = text(form.get('id'));
     const revision = Number(text(form.get('revision')));
-    if (!id || !Number.isSafeInteger(revision)) return fail(400, { code: 'invalid' as const, id });
+    if (!id || !Number.isSafeInteger(revision))
+      return fail(400, { code: 'invalid' as const, id });
     try {
-      await host.waiting.reopen(event, { questionId: id, expectedRevision: revision });
+      await host.waiting.reopen(event, {
+        questionId: id,
+        expectedRevision: revision,
+      });
       return { done: 'reopened' as const, id };
     } catch (cause) {
       const failed = refuse(cause);

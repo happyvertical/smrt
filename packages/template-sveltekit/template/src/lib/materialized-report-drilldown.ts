@@ -16,12 +16,17 @@ const minor = (value: unknown): value is number | null | undefined =>
 export function parseMaterializedReportDrilldown(
   value: unknown,
 ): MaterializedReportDrilldownPresentation | undefined {
-  if (!isRecord(value) || value.version !== 1 || !isRecord(value.selectedMeasure))
+  if (
+    !isRecord(value) ||
+    value.version !== 1 ||
+    !isRecord(value.selectedMeasure)
+  )
     return undefined;
   if (
     !nonemptyText(value.selectedMeasure.id) ||
     !nonemptyText(value.selectedMeasure.label) ||
-    (value.selectedMeasure.labelKey !== undefined && !nonemptyText(value.selectedMeasure.labelKey)) ||
+    (value.selectedMeasure.labelKey !== undefined &&
+      !nonemptyText(value.selectedMeasure.labelKey)) ||
     !nonemptyText(value.currency) ||
     !Array.isArray(value.contributors) ||
     !Array.isArray(value.warnings) ||
@@ -30,7 +35,8 @@ export function parseMaterializedReportDrilldown(
     return undefined;
   if (!/^[A-Za-z]{3}$/.test(value.currency)) return undefined;
   for (const contributor of value.contributors) {
-    if (!isRecord(contributor) || !isRecord(contributor.values)) return undefined;
+    if (!isRecord(contributor) || !isRecord(contributor.values))
+      return undefined;
     if (
       !nonemptyText(contributor.id) ||
       !nonemptyText(contributor.source) ||
@@ -49,7 +55,15 @@ export function parseMaterializedReportDrilldown(
       !nonemptyText(warning.code) ||
       !nonemptyText(warning.message) ||
       (warning.messageKey !== undefined && !nonemptyText(warning.messageKey)) ||
-      (warning.messageVariables !== undefined && (!isRecord(warning.messageVariables) || !Object.values(warning.messageVariables).every(variable=>variable===null||typeof variable==='string'||typeof variable==='boolean'||typeof variable==='number'&&Number.isFinite(variable)))) ||
+      (warning.messageVariables !== undefined &&
+        (!isRecord(warning.messageVariables) ||
+          !Object.values(warning.messageVariables).every(
+            (variable) =>
+              variable === null ||
+              typeof variable === 'string' ||
+              typeof variable === 'boolean' ||
+              (typeof variable === 'number' && Number.isFinite(variable)),
+          ))) ||
       (warning.kind !== 'incomplete' && warning.kind !== 'drift')
     )
       return undefined;

@@ -1,20 +1,24 @@
 <script lang="ts">
-import NativeRecordPager from '../../../../../lib/native-operations/NativeRecordPager.svelte';
-import { type ListCell, listWord, readableCode } from '../../../../../lib/native-operations/list.js';
-import OrderDocument from './order-detail.svelte';
-import ProductPage from './product-detail.svelte';
-import SalesActivityNav from '../../../../../lib/components/SalesActivityNav.svelte';
-import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { M } from '../../../../../lib/i18n/cookbook.js';
 import CookbookModelPage from '@happyvertical/smrt-template-sveltekit/host/CookbookModelPage.svelte';
-import { goto } from '$app/navigation';
-import { page } from '$app/state';
 import { DataTable, type DataTableColumn } from '@happyvertical/smrt-ui/data';
 import { CurrencyDisplay, StatusBadge } from '@happyvertical/smrt-ui/display';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { collectionDefinitions } from '@smrt/web';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
+import SalesActivityNav from '../../../../../lib/components/SalesActivityNav.svelte';
+import { M } from '../../../../../lib/i18n/cookbook.js';
+import {
+  type ListCell,
+  listWord,
+  readableCode,
+} from '../../../../../lib/native-operations/list.js';
+import NativeRecordPager from '../../../../../lib/native-operations/NativeRecordPager.svelte';
 import type { PageProps } from './$types';
+import OrderDocument from './order-detail.svelte';
+import ProductPage from './product-detail.svelte';
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -22,23 +26,35 @@ const { t } = i18n;
 let { data }: PageProps = $props();
 
 type Row = { id: string; cells: Record<string, ListCell> };
-type ViewColumn = NonNullable<PageProps['data']['protectedView']>['columns'][number];
+type ViewColumn = NonNullable<
+  PageProps['data']['protectedView']
+>['columns'][number];
 const view = $derived('protectedView' in data ? data.protectedView : null);
 const title = $derived.by(() => {
   const key = data.entry.labelKey;
   const translated = key ? t(key) : '';
   return translated && translated !== key ? translated : data.entry.label;
 });
-const number = $derived(new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }));
-const kinds = $derived(new Map((view?.columns ?? []).map((entry) => [entry.id, entry.kind])));
-const columns = $derived((view?.columns ?? []).map((entry: ViewColumn): DataTableColumn<Row> => ({
-  id: entry.id,
-  label: t(M[entry.label as keyof typeof M]),
-  accessor: `cells.${entry.id}.text`,
-  align: entry.kind === 'number' || entry.kind === 'money' ? 'right' : 'left',
-})));
+const number = $derived(
+  new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }),
+);
+const kinds = $derived(
+  new Map((view?.columns ?? []).map((entry) => [entry.id, entry.kind])),
+);
+const columns = $derived(
+  (view?.columns ?? []).map(
+    (entry: ViewColumn): DataTableColumn<Row> => ({
+      id: entry.id,
+      label: t(M[entry.label as keyof typeof M]),
+      accessor: `cells.${entry.id}.text`,
+      align:
+        entry.kind === 'number' || entry.kind === 'money' ? 'right' : 'left',
+    }),
+  ),
+);
 const opens = $derived(!!view && (view.isOrder || view.isProduct));
-const recordHref = (id: string) => `${view?.backHref ?? ''}?record=${encodeURIComponent(id)}`;
+const recordHref = (id: string) =>
+  `${view?.backHref ?? ''}?record=${encodeURIComponent(id)}`;
 const word = (kind: string, code: string) => {
   const known = listWord(kind, code);
   return known ? t(M[known]) : readableCode(code);
@@ -46,16 +62,26 @@ const word = (kind: string, code: string) => {
 function written(id: string, cell: ListCell | undefined) {
   if (!cell?.text) return '';
   const kind = kinds.get(id);
-  if (kind === 'number') return (cell.direction ?? '') + number.format(Number(cell.text));
+  if (kind === 'number')
+    return (cell.direction ?? '') + number.format(Number(cell.text));
   if (kind === 'reason') return word(kind, cell.text);
   if (kind === 'moment') {
     const at = new Date(cell.text);
-    return Number.isNaN(at.getTime()) ? cell.text : new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium' }).format(at);
+    return Number.isNaN(at.getTime())
+      ? cell.text
+      : new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium' }).format(
+          at,
+        );
   }
   if (kind === 'date') {
     // A stored day is a calendar day, whatever the time zone.
     const day = /^\d{4}-\d{2}-\d{2}/.exec(cell.text)?.[0];
-    return day ? new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`)) : cell.text;
+    return day
+      ? new Intl.DateTimeFormat(i18n.locale, {
+          dateStyle: 'medium',
+          timeZone: 'UTC',
+        }).format(new Date(`${day}T00:00:00Z`))
+      : cell.text;
   }
   return cell.text;
 }

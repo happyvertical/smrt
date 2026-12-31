@@ -1,29 +1,38 @@
 <script lang="ts">
-  import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
-  import { page } from '$app/state';
-  import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
-  import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
-  import { M } from '../lib/i18n/surface.js';
-  import { AppShell } from '@happyvertical/smrt-svelte/app';
-  import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
-  import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
-  import { signOut } from '#lib/sign-out.js';
-  import type { LayoutProps } from './$types';
+import { AppShell } from '@happyvertical/smrt-svelte/app';
+import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
+import { getRegisteredDefault } from '@happyvertical/smrt-ui/i18n';
+import { webMcpToolDefinitions } from '@happyvertical/smrt-virt-web';
+import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
+import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
+import { signOut } from '#lib/sign-out.js';
+import { page } from '$app/state';
+import { M } from '../lib/i18n/surface.js';
+import type { LayoutProps } from './$types';
 
-  let { data, children }: LayoutProps = $props();
+let { data, children }: LayoutProps = $props();
 
-  // Add application routes here. Generated REST routes live under /api and do
-  // not automatically imply a human-facing page.
-  const nav: ShellNavItem[] = $derived([
-    { href: '/settings', label: data.i18n.messages['app.nav.settings'], icon: 'settings', description: data.i18n.messages['app.nav.settingsDescription'] },
-  ]);
+// Add application routes here. Generated REST routes live under /api and do
+// not automatically imply a human-facing page.
+const nav: ShellNavItem[] = $derived([
+  {
+    href: '/settings',
+    label: data.i18n.messages['app.nav.settings'],
+    icon: 'settings',
+    description: data.i18n.messages['app.nav.settingsDescription'],
+  },
+]);
 
-  // Generated read-only WebMCP tools, only in browsers that expose WebMCP.
-  const webmcp = $derived(
-    typeof document !== 'undefined' && 'modelContext' in document
-      ? { definitions: webMcpToolDefinitions, basePath: '/api', effects: ['read'] as const }
-      : false,
-  );
+// Generated read-only WebMCP tools, only in browsers that expose WebMCP.
+const webmcp = $derived(
+  typeof document !== 'undefined' && 'modelContext' in document
+    ? {
+        definitions: webMcpToolDefinitions,
+        basePath: '/api',
+        effects: ['read'] as const,
+      }
+    : false,
+);
 </script>
 
 <LanguageLayout snapshot={data.i18n} direction={data.direction}>

@@ -5,12 +5,15 @@
 // template is skipped with one stderr line; it never breaks the list.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { type AppHost, RECIPES } from '../../engine/index.ts';
 import {
   TemplateCatalog,
   type TemplateEntry,
   type TemplateSummary,
 } from '../templates/catalog.ts';
+import type { TemplateRecipes } from '../templates/commands.ts';
 import { SHIPPED_TEMPLATES } from '../templates/shipped.ts';
+import { hostFor } from './host.ts';
 
 export type HostEnv = Readonly<Record<string, string | undefined>>;
 
@@ -56,6 +59,54 @@ export function shellTemplates(): TemplateCatalog {
   return shared;
 }
 
-export function listTemplateSummaries(): TemplateSummary[] {
-  return shellTemplates().list();
+/**
+ * What the pickers show. A starter is listed only when every recipe it turns
+ * on is one this shell offers (its package is installed): a starter for
+ * packages the product did not ship is not a choice. The recipes carry the
+ * packages' own words.
+ */
+export async function listTemplateSummaries(
+  catalog: TemplateCatalog = shellTemplates(),
+): Promise<TemplateSummary[]> {
+  const all = catalog.list();
+  if (!all.some(({ recipes }) => recipes?.length)) return all;
+  // Opening the app is what installs the offered packages' recipes.
+  await hostFor('live');
+  return all
+    .filter(({ recipes = [] }) =>
+      recipes.every(({ id }) => Object.hasOwn(RECIPES, id)),
+    )
+    .map((summary) =>
+      summary.recipes
+        ? {
+            ...summary,
+            recipes: summary.recipes.map(({ id, label }) => ({
+              id,
+              label: RECIPES[id].label ?? label,
+            })),
+          }
+        : summary,
+    );
+}
+
+/**
+ * What a starter needs to know about the copy of the app it is added to
+ * (`host`: the working copy while changes wait, else live): the recipes
+ * already on there, and what each of its own builds on. `missing` names the
+ * first recipe this shell does not offer.
+ */
+export function recipesFor(
+  wanted: readonly string[],
+  host: AppHost,
+): TemplateRecipes | { missing: string } {
+  // Opening a host is what installs the offered packages' recipes.
+  const missing = wanted.find((id) => !Object.hasOwn(RECIPES, id));
+  if (missing) return { missing };
+  return {
+    on: host.def.recipes,
+    needs: (id) => ({
+      all: RECIPES[id]?.requires ?? [],
+      any: RECIPES[id]?.requiresAny ?? [],
+    }),
+  };
 }

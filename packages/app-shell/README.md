@@ -1034,6 +1034,34 @@ approval for one that cannot be undone) and tools for the assistant under the
 package's own tool names. All three are the owner's. See
 [product surfaces](agents/product-surfaces.md).
 
+## Starters
+
+A product can hand the shell a starter: a template that turns package recipes
+on. Put a `*.template.json` file in `SMRT_APP_SHELL_TEMPLATES_DIR`:
+
+```json
+{
+  "id": "stock",
+  "name": "Stock",
+  "description": "Products, stock on hand and what moved.",
+  "icon": "box",
+  "template": {
+    "format": 1,
+    "definition": {
+      "format": 1,
+      "name": "Stock",
+      "recipes": ["products.simple", "inventory.stock"],
+      "models": {}
+    }
+  }
+}
+```
+
+The packages are the ones named in `SMRT_APP_SHELL_PACKAGES`. A starter whose
+package is not offered is left out of the picker. Picking it on Welcome or the
+Templates page adds one change; applying it turns the recipes on in the order
+they build on each other, and History can undo it.
+
 ## Product accent
 
 A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional

@@ -7,9 +7,14 @@ import type { ActionData } from './$types';
 type Questions = NonNullable<NonNullable<ActionData>['questions']>;
 type Option = Questions['products'][number]['options'][number];
 
-let { questions, day }: { questions: Questions; day: (value: string) => string } = $props();
+let {
+  questions,
+  day,
+}: { questions: Questions; day: (value: string) => string } = $props();
 const { t, locale } = useI18n();
-const number = $derived(new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }));
+const number = $derived(
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 6 }),
+);
 let picked = $state<string>();
 const choice = $derived(picked ?? questions.repeatChoice);
 const listed = $derived(questions.repeats.length === questions.repeatCount);
@@ -19,7 +24,8 @@ function optionLabel({ product, code, unit, stock }: Option) {
   const details = [
     code && t(M['cookbook.workbook.option_code'], { code }),
     unit,
-    stock !== undefined && t(M['cookbook.workbook.option_stock'], { stock: number.format(stock) }),
+    stock !== undefined &&
+      t(M['cookbook.workbook.option_stock'], { stock: number.format(stock) }),
   ].filter(Boolean);
   return details.length ? `${product} · ${details.join(' · ')}` : product;
 }

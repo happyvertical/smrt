@@ -1,29 +1,38 @@
 <script lang="ts">
-  import { goto, invalidateAll } from '$app/navigation';
-  import { page } from '$app/state';
-  import { LanguageFillPanel, LanguageSettingsPanel } from '@happyvertical/smrt-languages/svelte';
-  import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { M } from '#lib/i18n/messages.js';
-  import type { PageProps } from './$types';
-  let { data }: PageProps = $props();
-  const { t } = useI18n();
-  async function command(payload: unknown) {
-    const response = await fetch('/api/settings/languages', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(payload as Record<string, unknown>), scope: data.appScope ? 'app' : 'tenant' }),
-    });
-    if (!response.ok) throw new Error(t(M['app.settings.languageSaveFailed']));
-    return response.status === 204 ? undefined : response.json();
-  }
-  async function save(payload: unknown) {
-    await command(payload);
-    await invalidateAll();
-  }
-  function target(locale: string) {
-    const url = new URL(page.url.href);
-    url.searchParams.set('locale', locale);
-    return goto(url.pathname + url.search);
-  }
+import {
+  LanguageFillPanel,
+  LanguageSettingsPanel,
+} from '@happyvertical/smrt-languages/svelte';
+import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { M } from '#lib/i18n/messages.js';
+import { goto, invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
+import type { PageProps } from './$types';
+
+let { data }: PageProps = $props();
+const { t } = useI18n();
+async function command(payload: unknown) {
+  const response = await fetch('/api/settings/languages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      ...(payload as Record<string, unknown>),
+      scope: data.appScope ? 'app' : 'tenant',
+    }),
+  });
+  if (!response.ok) throw new Error(t(M['app.settings.languageSaveFailed']));
+  return response.status === 204 ? undefined : response.json();
+}
+async function save(payload: unknown) {
+  await command(payload);
+  await invalidateAll();
+}
+function target(locale: string) {
+  const url = new URL(page.url.href);
+  url.searchParams.set('locale', locale);
+  return goto(url.pathname + url.search);
+}
 </script>
 
 <svelte:head><title>{t(M['app.settings.languages'])}</title></svelte:head>

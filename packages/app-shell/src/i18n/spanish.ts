@@ -596,6 +596,7 @@ export const spanishMessages = {
   'app_shell.templates.intro':
     'Empieza con un conjunto de listas ya preparado. Después puedes cambiar lo que quieras pidiéndoselo al asistente.',
   'app_shell.templates.creates': 'Qué crea',
+  'app_shell.templates.turns_on': 'Qué activa',
   'app_shell.templates.relationship': '{field} enlaza con {target}.',
   'app_shell.templates.add': 'Añadir a mi app',
   'app_shell.templates.adding': 'Añadiendo…',

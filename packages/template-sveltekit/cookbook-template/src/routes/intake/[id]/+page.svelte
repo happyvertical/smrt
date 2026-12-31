@@ -1,46 +1,49 @@
 <script lang="ts">
-  import { IntakeReview } from '@happyvertical/smrt-ingestion/svelte';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { Button } from '@happyvertical/smrt-ui/ui';
-  import { enhance } from '$app/forms';
-  import { invalidateAll } from '$app/navigation';
-  import { M } from '../../../lib/i18n/cookbook.js';
-  import IntakeScope from '../../../lib/IntakeScope.svelte';
-  import { createIntakeClient, type IntakeReason } from '../../../lib/intake-client.js';
-  import type { PageProps } from './$types';
+import { IntakeReview } from '@happyvertical/smrt-ingestion/svelte';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { enhance } from '$app/forms';
+import { invalidateAll } from '$app/navigation';
+import IntakeScope from '../../../lib/IntakeScope.svelte';
+import { M } from '../../../lib/i18n/cookbook.js';
+import {
+  createIntakeClient,
+  type IntakeReason,
+} from '../../../lib/intake-client.js';
+import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
-  const { t } = useI18n();
+let { data }: PageProps = $props();
+const { t } = useI18n();
 
-  // Why this document needs the owner, as the host last reported it.
-  let reason = $state<IntakeReason | undefined>();
+// Why this document needs the owner, as the host last reported it.
+let reason = $state<IntakeReason | undefined>();
 
-  const client = createIntakeClient({
-    refusals: { tooLarge: '', unsupported: '', invalid: '' },
-    onitem: (id, next) => {
-      if (id === data.id) reason = next;
-    },
-  });
-  // Closing a document changes the nav count, so the layout reads again.
-  const host = {
-    ...client,
-    async resolve(...args: Parameters<NonNullable<typeof client.resolve>>) {
-      await client.resolve?.(...args);
-      await invalidateAll();
-    },
-  };
+const client = createIntakeClient({
+  refusals: { tooLarge: '', unsupported: '', invalid: '' },
+  onitem: (id, next) => {
+    if (id === data.id) reason = next;
+  },
+});
+// Closing a document changes the nav count, so the layout reads again.
+const host = {
+  ...client,
+  async resolve(...args: Parameters<NonNullable<typeof client.resolve>>) {
+    await client.resolve?.(...args);
+    await invalidateAll();
+  },
+};
 
-  const reasonText = $derived(
-    t(
-      reason === 'no_text'
-        ? M['cookbook.intake.reason_no_text']
-        : reason === 'some_pages_no_text'
-          ? M['cookbook.intake.reason_some_pages']
-          : reason === 'cut_short'
-            ? M['cookbook.intake.reason_cut_short']
-            : M['cookbook.intake.reason_failed'],
-    ),
-  );
+const reasonText = $derived(
+  t(
+    reason === 'no_text'
+      ? M['cookbook.intake.reason_no_text']
+      : reason === 'some_pages_no_text'
+        ? M['cookbook.intake.reason_some_pages']
+        : reason === 'cut_short'
+          ? M['cookbook.intake.reason_cut_short']
+          : M['cookbook.intake.reason_failed'],
+  ),
+);
 </script>
 
 <svelte:head><title>{t(M['cookbook.intake.document'])}</title></svelte:head>

@@ -22,7 +22,7 @@ export default defineConfig({
           name: 'server',
           globals: true,
           environment: 'node',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
           exclude: ['src/svelte/**'],
           testTimeout: 30000,
           // Hooks never inherit testTimeout; manifest generation happens in setup.
@@ -40,7 +40,7 @@ export default defineConfig({
           name: 'svelte',
           globals: true,
           environment: 'jsdom',
-          include: ['src/svelte/**/*.test.ts'],
+          include: ['src/svelte/**/*.test.ts', 'src/svelte/**/*.spec.ts'],
           testTimeout: 30000,
           hookTimeout: 30000,
           fileParallelism: false,

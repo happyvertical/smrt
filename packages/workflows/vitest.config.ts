@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [smrtVitestPlugin({ verbose: true })],
   test: {
     environment: 'node',
-    include: ['src/__tests__/**/*.test.ts'],
+    include: ['src/__tests__/**/*.test.ts', 'src/__tests__/**/*.spec.ts'],
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

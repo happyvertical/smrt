@@ -1,13 +1,27 @@
 <script lang="ts">
+import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
 import { Checkbox, FormGroup, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
-import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
-import { untrack, type Snippet } from 'svelte';
+import { type Snippet, untrack } from 'svelte';
 import { M } from '../i18n/cookbook.js';
 import WorkbookDesignerProgress from './WorkbookDesignerProgress.svelte';
 
-let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, canRevise = false, onRevise, onInterpret, revisionNote = $bindable(''), children }: {
+let {
+  proposal,
+  recipeIds,
+  hints,
+  filename,
+  pending,
+  busy,
+  onToggle,
+  onMapField,
+  canRevise = false,
+  onRevise,
+  onInterpret,
+  revisionNote = $bindable(''),
+  children,
+}: {
   proposal: OnboardingProposal;
   recipeIds: string[];
   hints: OnboardingProposal['mappingHints'];
@@ -27,16 +41,37 @@ const id = $props.id();
 // An empty app starts from the list of tasks, so it is open at once.
 let showTasks = $state(untrack(() => !proposal.uploadId && !recipeIds.length));
 let taskQuery = $state('');
-const relevant = $derived(new Set([
-  ...proposal.evidence.map(({ recipeId }) => recipeId),
-  ...hints.map(({ recipeId }) => recipeId),
-]));
-const primaryTasks = $derived(proposal.recipes.filter(recipe =>
-  recipe.selected || recipe.inUse || recipeIds.includes(recipe.id) || relevant.has(recipe.id)));
-const additionalTasks = $derived(proposal.recipes.filter(recipe =>
-  !recipe.selected && !recipe.inUse && !recipeIds.includes(recipe.id) && !relevant.has(recipe.id)));
-const filteredTasks = $derived(additionalTasks.filter(recipe =>
-  recipe.label.toLocaleLowerCase().includes(taskQuery.trim().toLocaleLowerCase())));
+const relevant = $derived(
+  new Set([
+    ...proposal.evidence.map(({ recipeId }) => recipeId),
+    ...hints.map(({ recipeId }) => recipeId),
+  ]),
+);
+const primaryTasks = $derived(
+  proposal.recipes.filter(
+    (recipe) =>
+      recipe.selected ||
+      recipe.inUse ||
+      recipeIds.includes(recipe.id) ||
+      relevant.has(recipe.id),
+  ),
+);
+const additionalTasks = $derived(
+  proposal.recipes.filter(
+    (recipe) =>
+      !recipe.selected &&
+      !recipe.inUse &&
+      !recipeIds.includes(recipe.id) &&
+      !relevant.has(recipe.id),
+  ),
+);
+const filteredTasks = $derived(
+  additionalTasks.filter((recipe) =>
+    recipe.label
+      .toLocaleLowerCase()
+      .includes(taskQuery.trim().toLocaleLowerCase()),
+  ),
+);
 
 function fieldLabel(field: string) {
   const key = `cookbook.workbook.${field}` as keyof typeof M;

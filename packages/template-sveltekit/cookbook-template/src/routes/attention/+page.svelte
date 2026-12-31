@@ -1,59 +1,77 @@
 <script lang="ts">
-  import {
-    AttentionCount,
-    AttentionItemCard,
-    AttentionQueue,
-  } from '@happyvertical/smrt-attention/svelte';
-  import { Alert } from '@happyvertical/smrt-ui/feedback';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
-  import { Button, Card } from '@happyvertical/smrt-ui/ui';
-  import { enhance, type SubmitFunction } from '$app/forms';
-  import QuestionCard from '../../lib/components/QuestionCard.svelte';
-  import { M } from '../../lib/i18n/cookbook.js';
-  import type { PageProps } from './$types';
+import {
+  AttentionCount,
+  AttentionItemCard,
+  AttentionQueue,
+} from '@happyvertical/smrt-attention/svelte';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { enhance, type SubmitFunction } from '$app/forms';
+import QuestionCard from '../../lib/components/QuestionCard.svelte';
+import { M } from '../../lib/i18n/cookbook.js';
+import type { PageProps } from './$types';
 
-  let { data, form }: PageProps = $props();
-  const { t } = useI18n();
+let { data, form }: PageProps = $props();
+const { t } = useI18n();
 
-  const questions = $derived(data.items.flatMap((entry) => entry.data.question ?? []));
-  // Questions past the page's bound still count.
-  const hidden = $derived(Math.max(data.openTotal - questions.length, 0));
+const questions = $derived(
+  data.items.flatMap((entry) => entry.data.question ?? []),
+);
+// Questions past the page's bound still count.
+const hidden = $derived(Math.max(data.openTotal - questions.length, 0));
 
-  // What the last action did, for the question it was about.
-  const DONE_KEYS = {
-    answered: 'cookbook.waiting.done_answered',
-    dismissed: 'cookbook.waiting.done_dismissed',
-    reopened: 'cookbook.waiting.done_reopened',
-  } as const;
-  const done = $derived(
-    form && 'done' in form && typeof form.done === 'string' && form.done in DONE_KEYS ? (form.done as keyof typeof DONE_KEYS) : null,
-  );
-  const outcome = $derived(
-    form && done
-      ? { id: form.id, tone: 'ok' as const, text: t(M[DONE_KEYS[done]]) }
-      : form && 'code' in form
-        ? {
-            id: form.id,
-            tone: 'warn' as const,
-            text: t(form.code === 'stale' ? M['cookbook.waiting.stale'] : form.code === 'invalid' ? M['cookbook.waiting.invalid'] : M['cookbook.waiting.failed']),
-          }
-        : null,
-  );
-  // An answered row leaves the queue: its outcome is said above the list.
-  const orphaned = $derived(
-    outcome &&
-      !questions.some((item) => item.id === outcome.id) &&
-      !(outcome.tone === 'warn' && data.history.some((item) => item.id === outcome.id))
-      ? outcome.text
-      : '',
-  );
+// What the last action did, for the question it was about.
+const DONE_KEYS = {
+  answered: 'cookbook.waiting.done_answered',
+  dismissed: 'cookbook.waiting.done_dismissed',
+  reopened: 'cookbook.waiting.done_reopened',
+} as const;
+const done = $derived(
+  form &&
+    'done' in form &&
+    typeof form.done === 'string' &&
+    form.done in DONE_KEYS
+    ? (form.done as keyof typeof DONE_KEYS)
+    : null,
+);
+const outcome = $derived(
+  form && done
+    ? { id: form.id, tone: 'ok' as const, text: t(M[DONE_KEYS[done]]) }
+    : form && 'code' in form
+      ? {
+          id: form.id,
+          tone: 'warn' as const,
+          text: t(
+            form.code === 'stale'
+              ? M['cookbook.waiting.stale']
+              : form.code === 'invalid'
+                ? M['cookbook.waiting.invalid']
+                : M['cookbook.waiting.failed'],
+          ),
+        }
+      : null,
+);
+// An answered row leaves the queue: its outcome is said above the list.
+const orphaned = $derived(
+  outcome &&
+    !questions.some((item) => item.id === outcome.id) &&
+    !(
+      outcome.tone === 'warn' &&
+      data.history.some((item) => item.id === outcome.id)
+    )
+    ? outcome.text
+    : '',
+);
 
-  let busy = $state('');
-  let dismissing = $state(false);
+let busy = $state('');
+let dismissing = $state(false);
 
-  /** One request at a time: a second press while one is being saved is ignored. */
-  const send = (id: string): SubmitFunction => ({ cancel, submitter }) => {
+/** One request at a time: a second press while one is being saved is ignored. */
+const send =
+  (id: string): SubmitFunction =>
+  ({ cancel, submitter }) => {
     if (busy) {
       cancel();
       return;

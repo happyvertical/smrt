@@ -1,5 +1,8 @@
 import type { AssistantApprovalView } from '@happyvertical/smrt-chat/assistant-turn';
-import { apiKeyServices, createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import {
+  apiKeyServices,
+  createInferenceSettingsPage,
+} from '@happyvertical/smrt-template-sveltekit/host/settings';
 import { redirect } from '@sveltejs/kit';
 import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { host } from '#lib/server/smrt.js';
@@ -21,7 +24,8 @@ export const load: PageServerLoad = async (event) => {
   return {
     inference: apiKeyServices(await inferenceSettings.load(event)),
     hasNativeRecipes: !!host.recipeSurfaces,
-    canImportWorkbook: !!host.workbookImport && (await event.fetch('/api/recipes/approval')).ok,
+    canImportWorkbook:
+      !!host.workbookImport && (await event.fetch('/api/recipes/approval')).ok,
     approvals: (await approvals.json()).approvals as AssistantApprovalView[],
     prebuilt: (await response.json()) as {
       enabled: boolean;

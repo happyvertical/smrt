@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { RecordPageState } from '@happyvertical/smrt-svelte/operations/forms';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Form, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -8,7 +9,6 @@ import { tick, untrack } from 'svelte';
 import { M } from '../../../lib/i18n/cookbook.js';
 import { MAX_STOCK_PRODUCTS } from '../../../lib/imported-units.js';
 import NativeRecordPager from '../../../lib/native-operations/NativeRecordPager.svelte';
-import type { RecordPageState } from '@happyvertical/smrt-svelte/operations/forms';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
@@ -16,37 +16,96 @@ const { t } = useI18n();
 let { data, form }: PageProps = $props();
 
 // "Change these choices" on the confirm step starts from what was reviewed.
-const reviewed = untrack(() => form?.review
-  ? JSON.parse(form.review.sharedSettings).value as NonNullable<PageProps['data']['draft']>
-  : undefined);
+const reviewed = untrack(() =>
+  form?.review
+    ? (JSON.parse(form.review.sharedSettings).value as NonNullable<
+        PageProps['data']['draft']
+      >)
+    : undefined,
+);
 const initial = untrack(() => form?.draft ?? reviewed ?? data.draft);
 let units = $state<Record<string, string>>({ ...initial?.skuUnits });
-let locationId = $state(untrack(() => {
-  if (form?.omittedLocation ?? data.omittedLocation) return '';
-  return initial?.locationId || (data.locations.length === 1 && !data.locationPage.more && data.locationPage.page === 1 && !data.locationPage.search ? data.locations[0].id : '');
-}));
-let selectedLocation = $state<{ id: string; label: string } | undefined>(untrack(() => form?.location
-  ?? (reviewed && form?.review ? { id: reviewed.locationId, label: form.review.location } : data.selectedLocation)));
-let expectedRevision = $state(untrack(() => form?.expectedRevision ?? form?.review?.revision ?? data.revision));
-let expectedApprovalId = $state(untrack(() => form?.expectedRevision !== undefined ? form.expectedApprovalId
-  : form?.review ? form.review.expectedApprovalId : data.approvalId));
+let locationId = $state(
+  untrack(() => {
+    if (form?.omittedLocation ?? data.omittedLocation) return '';
+    return (
+      initial?.locationId ||
+      (data.locations.length === 1 &&
+      !data.locationPage.more &&
+      data.locationPage.page === 1 &&
+      !data.locationPage.search
+        ? data.locations[0].id
+        : '')
+    );
+  }),
+);
+let selectedLocation = $state<{ id: string; label: string } | undefined>(
+  untrack(
+    () =>
+      form?.location ??
+      (reviewed && form?.review
+        ? { id: reviewed.locationId, label: form.review.location }
+        : data.selectedLocation),
+  ),
+);
+let expectedRevision = $state(
+  untrack(
+    () => form?.expectedRevision ?? form?.review?.revision ?? data.revision,
+  ),
+);
+let expectedApprovalId = $state(
+  untrack(() =>
+    form?.expectedRevision !== undefined
+      ? form.expectedApprovalId
+      : form?.review
+        ? form.review.expectedApprovalId
+        : data.approvalId,
+  ),
+);
 let staleReview = $state(untrack(() => form?.staleReview === true));
 const recovered = untrack(() => form?.reconcile === true);
 const canRecover = $derived(recovered || !staleReview);
-let setupName = $state(untrack(() => form?.setupName ?? form?.locationReview?.name ?? 'Main stock'));
+let setupName = $state(
+  untrack(() => form?.setupName ?? form?.locationReview?.name ?? 'Main stock'),
+);
 let omittedProducts = $state(untrack(() => form?.omittedProducts ?? 0));
-let omittedLocation = $state(untrack(() => form?.omittedLocation ?? data.omittedLocation));
-const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
+let omittedLocation = $state(
+  untrack(() => form?.omittedLocation ?? data.omittedLocation),
+);
+const setupOperationId = untrack(
+  () => form?.setupOperationId ?? data.setupOperationId,
+);
 let ready = $state(false);
-$effect(() => { ready = true; });
+$effect(() => {
+  ready = true;
+});
 const tooManyUnits = $derived(Object.keys(units).length > MAX_STOCK_PRODUCTS);
-const stale = $derived(staleReview || expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
-const changedUnits = $derived(Object.entries(data.draft?.skuUnits ?? {})
-  .filter(([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit).length);
-const removedUnits = $derived(data.omittedProducts + Object.keys(data.draft?.skuUnits ?? {})
-  .filter((id) => !Object.hasOwn(units, id)).length);
-const title = $derived(t(data.approvalId ? M['cookbook.native.recording_settings'] : M['cookbook.native.review']));
-const hasUnavailableProducts = $derived(omittedProducts > 0 || data.omittedProducts > 0);
+const stale = $derived(
+  staleReview ||
+    expectedRevision !== data.revision ||
+    expectedApprovalId !== data.approvalId,
+);
+const changedUnits = $derived(
+  Object.entries(data.draft?.skuUnits ?? {}).filter(
+    ([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit,
+  ).length,
+);
+const removedUnits = $derived(
+  data.omittedProducts +
+    Object.keys(data.draft?.skuUnits ?? {}).filter(
+      (id) => !Object.hasOwn(units, id),
+    ).length,
+);
+const title = $derived(
+  t(
+    data.approvalId
+      ? M['cookbook.native.recording_settings']
+      : M['cookbook.native.review'],
+  ),
+);
+const hasUnavailableProducts = $derived(
+  omittedProducts > 0 || data.omittedProducts > 0,
+);
 
 function reconcileWithCurrent(useDraft: boolean) {
   if (!data.draft) return;
@@ -64,14 +123,20 @@ function reconcileWithCurrent(useDraft: boolean) {
 
 function updateUnit(id: string, value: string) {
   const next = { ...units };
-  if (value.trim()) Object.defineProperty(next, id, { value, enumerable: true, configurable: true });
+  if (value.trim())
+    Object.defineProperty(next, id, {
+      value,
+      enumerable: true,
+      configurable: true,
+    });
   else delete next[id];
   units = next;
 }
 
 function selectLocation(event: Event) {
   const option = (event.currentTarget as HTMLSelectElement).selectedOptions[0];
-  if (option?.value) selectedLocation = { id: option.value, label: option.text };
+  if (option?.value)
+    selectedLocation = { id: option.value, label: option.text };
   else selectedLocation = undefined;
 }
 
@@ -86,14 +151,29 @@ let staleNotice = $state<HTMLElement>();
 
 const review = $derived(editing ? undefined : form?.review);
 const locationReview = $derived(editing ? undefined : form?.locationReview);
-const noLocations = $derived(!data.locations.length && data.locationPage.page === 1 && !data.locationPage.search);
-const noProducts = $derived(!data.products.length && data.productPage.page === 1 && !data.productPage.search && !data.productPage.more);
-const canChoose = $derived(!noProducts && !(noLocations && !data.locationPage.more) && !locationReview);
+const noLocations = $derived(
+  !data.locations.length &&
+    data.locationPage.page === 1 &&
+    !data.locationPage.search,
+);
+const noProducts = $derived(
+  !data.products.length &&
+    data.productPage.page === 1 &&
+    !data.productPage.search &&
+    !data.productPage.more,
+);
+const canChoose = $derived(
+  !noProducts && !(noLocations && !data.locationPage.more) && !locationReview,
+);
 const missingLocation = $derived(attempted && !locationId);
-const missingUnits = $derived(attempted && !Object.values(units).some((unit) => unit.trim()));
+const missingUnits = $derived(
+  attempted && !Object.values(units).some((unit) => unit.trim()),
+);
 
 // A form post reloads the page, so its answer has to be brought to the reader.
-$effect(() => { (notice ?? staleNotice)?.focus(); });
+$effect(() => {
+  (notice ?? staleNotice)?.focus();
+});
 
 /** Runs before the browser's own check, which can refuse a submit silently. */
 function checkChoices(event: MouseEvent) {
@@ -110,7 +190,8 @@ function submitting(event: SubmitEvent, name: string) {
 }
 
 /** Everything on one page needs no search or paging. */
-const paged = (state: RecordPageState) => state.more || state.page > 1 || !!state.search;
+const paged = (state: RecordPageState) =>
+  state.more || state.page > 1 || !!state.search;
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>

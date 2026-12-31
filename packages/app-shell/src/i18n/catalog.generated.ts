@@ -6562,6 +6562,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'New from template',
     },
     {
+      key: 'app_shell.templates.turns_on',
+      locale: 'en',
+      template: 'What this turns on',
+    },
+    {
       key: 'app_shell.tool_summary.a_record_with_those_details_already_exists_47d475',
       locale: 'en',
       template: 'A record with those details already exists.',

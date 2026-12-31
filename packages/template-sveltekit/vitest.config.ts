@@ -47,7 +47,7 @@ export default defineConfig({
     // Tests live in `__tests__/` (outside `template/`) so they aren't
     // copied into consumer projects by `copyTemplate()`. They import the
     // template source directly to verify behavior.
-    include: ['__tests__/**/*.test.ts'],
+    include: ['__tests__/**/*.test.ts', '__tests__/**/*.spec.ts'],
     // `*.integration.test.ts` (real installs, builds, spawned servers) run
     // under vitest.integration.config.ts (#6348).
     exclude: ['__tests__/i18n/*.dom.test.ts', '__tests__/**/*.integration.test.ts'],

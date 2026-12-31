@@ -21,7 +21,8 @@
       "packages/*/scripts/**/*.{js,ts}",
       "scripts/**/*.{js,ts}",
       "docs/src/**/*.{js,ts,tsx,jsx}",
-      "*.{js,ts,tsx,jsx}"
+      "*.{js,ts,tsx,jsx}",
+      "!!**/packages/template-sveltekit/template"
     ],
     "experimentalScannerIgnores": [
       "**/static-manifest.ts",
@@ -108,6 +109,9 @@
           },
           "complexity": {
             "noStaticOnlyClass": "off"
+          },
+          "style": {
+            "useNamingConvention": "off"
           }
         }
       }
@@ -132,28 +136,17 @@
       }
     },
     {
-      "includes": [
-        "packages/*/src/**/*.ts",
-        "packages/*/src/**/*.tsx",
-        "packages/planner/tests/**/*.ts"
-      ],
+      "includes": ["packages/*/src/**/*.ts", "packages/*/src/**/*.tsx"],
       "linter": {
         "rules": {
           "suspicious": {
-            "noExplicitAny": "off",
             "useAdjacentOverloadSignatures": "off"
-          },
-          "style": {
-            "useNamingConvention": "off"
           },
           "complexity": {
             "noStaticOnlyClass": "off",
             "noBannedTypes": "off",
             "noThisInStatic": "off",
             "noUselessThisAlias": "off"
-          },
-          "correctness": {
-            "noUnusedVariables": "off"
           }
         }
       }
@@ -165,9 +158,6 @@
       ],
       "linter": {
         "rules": {
-          "suspicious": {
-            "noExplicitAny": "off"
-          },
           "style": {
             "useNamingConvention": "off",
             "useConst": "off"
@@ -197,6 +187,9 @@
           "correctness": {
             "noUnusedVariables": "off",
             "noUnusedFunctionParameters": "off"
+          },
+          "style": {
+            "useNamingConvention": "off"
           }
         }
       }
@@ -261,166 +254,33 @@
       }
     },
     {
+      "includes": ["packages/planner/tests/**/*.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off",
+            "useAdjacentOverloadSignatures": "off"
+          },
+          "style": {
+            "useNamingConvention": "off"
+          },
+          "complexity": {
+            "noStaticOnlyClass": "off",
+            "noBannedTypes": "off",
+            "noThisInStatic": "off",
+            "noUselessThisAlias": "off"
+          },
+          "correctness": {
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
       "includes": [
-        "packages/core/src/**/*.ts",
-        "packages/core/src/**/*.tsx",
-        "packages/core/src/**/*.svelte",
-        "packages/chat/src/**/*.ts",
-        "packages/chat/src/**/*.tsx",
-        "packages/chat/src/**/*.svelte",
-        "packages/social/src/**/*.ts",
-        "packages/social/src/**/*.tsx",
-        "packages/social/src/**/*.svelte",
-        "packages/smrt-app-mcp/src/**/*.ts",
-        "packages/smrt-app-mcp/src/**/*.tsx",
-        "packages/smrt-app-mcp/src/**/*.svelte",
-        "packages/gnode/src/**/*.ts",
-        "packages/gnode/src/**/*.tsx",
-        "packages/gnode/src/**/*.svelte",
-        "packages/assets-local/src/**/*.ts",
-        "packages/assets-local/src/**/*.tsx",
-        "packages/assets-local/src/**/*.svelte",
-        "packages/config/src/**/*.ts",
-        "packages/config/src/**/*.tsx",
-        "packages/config/src/**/*.svelte",
-        "packages/secrets/src/**/*.ts",
-        "packages/secrets/src/**/*.tsx",
-        "packages/secrets/src/**/*.svelte",
-        "packages/subscriptions/src/**/*.ts",
-        "packages/subscriptions/src/**/*.tsx",
-        "packages/subscriptions/src/**/*.svelte",
-        "packages/voice/src/**/*.ts",
-        "packages/voice/src/**/*.tsx",
-        "packages/voice/src/**/*.svelte",
-        "packages/affiliates/src/**/*.ts",
-        "packages/affiliates/src/**/*.tsx",
-        "packages/affiliates/src/**/*.svelte",
-        "packages/video/src/**/*.ts",
-        "packages/video/src/**/*.tsx",
-        "packages/video/src/**/*.svelte",
-        "packages/inventory/src/**/*.ts",
-        "packages/inventory/src/**/*.tsx",
-        "packages/inventory/src/**/*.svelte",
-        "packages/properties/src/**/*.ts",
-        "packages/properties/src/**/*.tsx",
-        "packages/properties/src/**/*.svelte",
-        "packages/analytics/src/**/*.ts",
-        "packages/analytics/src/**/*.tsx",
-        "packages/analytics/src/**/*.svelte",
-        "packages/ads/src/**/*.ts",
-        "packages/ads/src/**/*.tsx",
-        "packages/ads/src/**/*.svelte",
-        "packages/events/src/**/*.ts",
-        "packages/events/src/**/*.tsx",
-        "packages/events/src/**/*.svelte",
-        "packages/facts/src/**/*.ts",
-        "packages/facts/src/**/*.tsx",
-        "packages/facts/src/**/*.svelte",
-        "packages/languages/src/**/*.ts",
-        "packages/languages/src/**/*.tsx",
-        "packages/languages/src/**/*.svelte",
-        "packages/places/src/**/*.ts",
-        "packages/places/src/**/*.tsx",
-        "packages/places/src/**/*.svelte",
-        "packages/projects/src/**/*.ts",
-        "packages/projects/src/**/*.tsx",
-        "packages/projects/src/**/*.svelte",
-        "packages/timesheets/src/**/*.ts",
-        "packages/timesheets/src/**/*.tsx",
-        "packages/timesheets/src/**/*.svelte",
-        "packages/human-resources/src/**/*.ts",
-        "packages/human-resources/src/**/*.tsx",
-        "packages/human-resources/src/**/*.svelte",
-        "packages/preferences/src/**/*.ts",
-        "packages/preferences/src/**/*.tsx",
-        "packages/preferences/src/**/*.svelte",
-        "packages/prompts/src/**/*.ts",
-        "packages/prompts/src/**/*.tsx",
-        "packages/prompts/src/**/*.svelte",
-        "packages/tags/src/**/*.ts",
-        "packages/tags/src/**/*.tsx",
-        "packages/tags/src/**/*.svelte",
-        "packages/tenancy/src/**/*.ts",
-        "packages/tenancy/src/**/*.tsx",
-        "packages/tenancy/src/**/*.svelte",
-        "packages/sites/src/**/*.ts",
-        "packages/sites/src/**/*.tsx",
-        "packages/sites/src/**/*.svelte",
-        "packages/manufacturing/src/**/*.ts",
-        "packages/manufacturing/src/**/*.tsx",
-        "packages/manufacturing/src/**/*.svelte",
-        "packages/messages/src/**/*.ts",
-        "packages/messages/src/**/*.tsx",
-        "packages/messages/src/**/*.svelte",
-        "packages/profiles/src/**/*.ts",
-        "packages/profiles/src/**/*.tsx",
-        "packages/profiles/src/**/*.svelte",
-        "packages/commerce/src/**/*.ts",
-        "packages/commerce/src/**/*.tsx",
-        "packages/commerce/src/**/*.svelte",
-        "packages/features/src/**/*.ts",
-        "packages/features/src/**/*.tsx",
-        "packages/features/src/**/*.svelte",
-        "packages/ledgers/src/**/*.ts",
-        "packages/ledgers/src/**/*.tsx",
-        "packages/ledgers/src/**/*.svelte",
-        "packages/approvals/src/**/*.ts",
-        "packages/approvals/src/**/*.tsx",
-        "packages/approvals/src/**/*.svelte",
-        "packages/expenses/src/**/*.ts",
-        "packages/expenses/src/**/*.tsx",
-        "packages/expenses/src/**/*.svelte",
-        "packages/scanner/src/**/*.ts",
-        "packages/scanner/src/**/*.tsx",
-        "packages/scanner/src/**/*.svelte",
-        "packages/vitest/src/**/*.ts",
-        "packages/vitest/src/**/*.tsx",
-        "packages/vitest/src/**/*.svelte",
-        "packages/app-cli/src/**/*.ts",
-        "packages/app-cli/src/**/*.tsx",
-        "packages/app-cli/src/**/*.svelte",
-        "packages/smrt-dev-mcp/src/**/*.ts",
-        "packages/smrt-dev-mcp/src/**/*.tsx",
-        "packages/smrt-dev-mcp/src/**/*.svelte",
-        "packages/assets/src/**/*.ts",
-        "packages/assets/src/**/*.tsx",
-        "packages/assets/src/**/*.svelte",
-        "packages/images/src/**/*.ts",
-        "packages/images/src/**/*.tsx",
-        "packages/images/src/**/*.svelte",
-        "packages/products/src/**/*.ts",
-        "packages/products/src/**/*.tsx",
-        "packages/products/src/**/*.svelte",
-        "packages/agents/src/**/*.ts",
-        "packages/agents/src/**/*.tsx",
-        "packages/agents/src/**/*.svelte",
-        "packages/types/src/**/*.ts",
-        "packages/types/src/**/*.tsx",
-        "packages/types/src/**/*.svelte",
-        "packages/smrt-ui/src/**/*.ts",
-        "packages/smrt-ui/src/**/*.tsx",
-        "packages/smrt-ui/src/**/*.svelte",
-        "packages/users/src/**/*.ts",
-        "packages/users/src/**/*.tsx",
-        "packages/users/src/**/*.svelte",
-        "packages/assets-ergot/src/**/*.ts",
-        "packages/assets-ergot/src/**/*.tsx",
-        "packages/assets-ergot/src/**/*.svelte",
-        "packages/jobs/src/**/*.ts",
-        "packages/jobs/src/**/*.tsx",
-        "packages/jobs/src/**/*.svelte",
-        "packages/smrt-svelte/src/**/*.ts",
-        "packages/smrt-svelte/src/**/*.tsx",
-        "packages/smrt-svelte/src/**/*.svelte",
-        "packages/content/src/**/*.ts",
-        "packages/content/src/**/*.tsx",
-        "packages/content/src/**/*.svelte",
-        "packages/cli/src/**/*.ts",
-        "packages/cli/src/**/*.tsx",
-        "packages/cli/src/**/*.svelte",
-        "packages/education-ui/src/**/*.ts",
-        "packages/education-ui/src/**/*.tsx",
-        "packages/education-ui/src/**/*.svelte",
+        "packages/*/src/**/*.ts",
+        "packages/*/src/**/*.tsx",
+        "packages/*/src/**/*.svelte",
         "!**/*.test.ts",
         "!**/*.test.tsx",
         "!**/*.spec.ts",
@@ -435,6 +295,261 @@
         "rules": {
           "suspicious": {
             "noExplicitAny": "error"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/*/src/**/*.ts",
+        "packages/*/src/**/*.tsx",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/__tests__/**",
+        "!**/test/**",
+        "!**/tests/**",
+        "!**/mock-*.ts",
+        "!**/test-*.ts"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "error"
+          },
+          "style": {
+            "useNamingConvention": {
+              "level": "error",
+              "options": {
+                "strictCase": false,
+                "conventions": [
+                  {
+                    "selector": {
+                      "kind": "interface"
+                    },
+                    "formats": ["PascalCase"]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-shell/src/**/*.ts",
+        "packages/app-shell/src/**/*.tsx",
+        "packages/app-shell/src/**/*.svelte",
+        "packages/reports/src/**/*.ts",
+        "packages/reports/src/**/*.tsx",
+        "packages/reports/src/**/*.svelte"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-runtime/src/**/*.ts",
+        "packages/app-runtime/src/**/*.tsx",
+        "packages/app-shell/src/**/*.ts",
+        "packages/app-shell/src/**/*.tsx",
+        "packages/assets-ergot/src/**/*.ts",
+        "packages/assets-ergot/src/**/*.tsx",
+        "packages/chat/src/**/*.ts",
+        "packages/chat/src/**/*.tsx",
+        "packages/cli/src/**/*.ts",
+        "packages/cli/src/**/*.tsx",
+        "packages/commerce/src/**/*.ts",
+        "packages/commerce/src/**/*.tsx",
+        "packages/config/src/**/*.ts",
+        "packages/config/src/**/*.tsx",
+        "packages/content/src/**/*.ts",
+        "packages/content/src/**/*.tsx",
+        "packages/core/src/**/*.ts",
+        "packages/core/src/**/*.tsx",
+        "packages/events/src/**/*.ts",
+        "packages/events/src/**/*.tsx",
+        "packages/ingestion/src/**/*.ts",
+        "packages/ingestion/src/**/*.tsx",
+        "packages/jobs/src/**/*.ts",
+        "packages/jobs/src/**/*.tsx",
+        "packages/messages/src/**/*.ts",
+        "packages/messages/src/**/*.tsx",
+        "packages/profiles/src/**/*.ts",
+        "packages/profiles/src/**/*.tsx",
+        "packages/reports/src/**/*.ts",
+        "packages/reports/src/**/*.tsx",
+        "packages/smrt-desktop/src/**/*.ts",
+        "packages/smrt-desktop/src/**/*.tsx",
+        "packages/smrt-svelte/src/**/*.ts",
+        "packages/smrt-svelte/src/**/*.tsx",
+        "packages/smrt-ui/src/**/*.ts",
+        "packages/smrt-ui/src/**/*.tsx",
+        "packages/smrt-web/src/**/*.ts",
+        "packages/smrt-web/src/**/*.tsx",
+        "packages/types/src/**/*.ts",
+        "packages/types/src/**/*.tsx",
+        "packages/users/src/**/*.ts",
+        "packages/users/src/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noUnusedVariables": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/ads/src/**/*.ts",
+        "packages/ads/src/**/*.tsx",
+        "packages/affiliates/src/**/*.ts",
+        "packages/affiliates/src/**/*.tsx",
+        "packages/agents/src/**/*.ts",
+        "packages/agents/src/**/*.tsx",
+        "packages/analytics/src/**/*.ts",
+        "packages/analytics/src/**/*.tsx",
+        "packages/app-cli/src/**/*.ts",
+        "packages/app-cli/src/**/*.tsx",
+        "packages/app-runtime/src/**/*.ts",
+        "packages/app-runtime/src/**/*.tsx",
+        "packages/app-shell/src/**/*.ts",
+        "packages/app-shell/src/**/*.tsx",
+        "packages/approvals/src/**/*.ts",
+        "packages/approvals/src/**/*.tsx",
+        "packages/assets/src/**/*.ts",
+        "packages/assets/src/**/*.tsx",
+        "packages/assets-local/src/**/*.ts",
+        "packages/assets-local/src/**/*.tsx",
+        "packages/bookings/src/**/*.ts",
+        "packages/bookings/src/**/*.tsx",
+        "packages/budgets/src/**/*.ts",
+        "packages/budgets/src/**/*.tsx",
+        "packages/chat/src/**/*.ts",
+        "packages/chat/src/**/*.tsx",
+        "packages/cli/src/**/*.ts",
+        "packages/cli/src/**/*.tsx",
+        "packages/comments/src/**/*.ts",
+        "packages/comments/src/**/*.tsx",
+        "packages/commerce/src/**/*.ts",
+        "packages/commerce/src/**/*.tsx",
+        "packages/config/src/**/*.ts",
+        "packages/config/src/**/*.tsx",
+        "packages/content/src/**/*.ts",
+        "packages/content/src/**/*.tsx",
+        "packages/core/src/**/*.ts",
+        "packages/core/src/**/*.tsx",
+        "packages/education/src/**/*.ts",
+        "packages/education/src/**/*.tsx",
+        "packages/events/src/**/*.ts",
+        "packages/events/src/**/*.tsx",
+        "packages/expenses/src/**/*.ts",
+        "packages/expenses/src/**/*.tsx",
+        "packages/facts/src/**/*.ts",
+        "packages/facts/src/**/*.tsx",
+        "packages/features/src/**/*.ts",
+        "packages/features/src/**/*.tsx",
+        "packages/fields/src/**/*.ts",
+        "packages/fields/src/**/*.tsx",
+        "packages/human-resources/src/**/*.ts",
+        "packages/human-resources/src/**/*.tsx",
+        "packages/images/src/**/*.ts",
+        "packages/images/src/**/*.tsx",
+        "packages/inference/src/**/*.ts",
+        "packages/inference/src/**/*.tsx",
+        "packages/ingestion/src/**/*.ts",
+        "packages/ingestion/src/**/*.tsx",
+        "packages/inventory/src/**/*.ts",
+        "packages/inventory/src/**/*.tsx",
+        "packages/jobs/src/**/*.ts",
+        "packages/jobs/src/**/*.tsx",
+        "packages/languages/src/**/*.ts",
+        "packages/languages/src/**/*.tsx",
+        "packages/ledgers/src/**/*.ts",
+        "packages/ledgers/src/**/*.tsx",
+        "packages/manufacturing/src/**/*.ts",
+        "packages/manufacturing/src/**/*.tsx",
+        "packages/marketing/src/**/*.ts",
+        "packages/marketing/src/**/*.tsx",
+        "packages/mcp-conformance-fixture/src/**/*.ts",
+        "packages/mcp-conformance-fixture/src/**/*.tsx",
+        "packages/messages/src/**/*.ts",
+        "packages/messages/src/**/*.tsx",
+        "packages/places/src/**/*.ts",
+        "packages/places/src/**/*.tsx",
+        "packages/planner/src/**/*.ts",
+        "packages/planner/src/**/*.tsx",
+        "packages/preferences/src/**/*.ts",
+        "packages/preferences/src/**/*.tsx",
+        "packages/products/src/**/*.ts",
+        "packages/products/src/**/*.tsx",
+        "packages/profiles/src/**/*.ts",
+        "packages/profiles/src/**/*.tsx",
+        "packages/projects/src/**/*.ts",
+        "packages/projects/src/**/*.tsx",
+        "packages/reports/src/**/*.ts",
+        "packages/reports/src/**/*.tsx",
+        "packages/roadmaps/src/**/*.ts",
+        "packages/roadmaps/src/**/*.tsx",
+        "packages/sales/src/**/*.ts",
+        "packages/sales/src/**/*.tsx",
+        "packages/scanner/src/**/*.ts",
+        "packages/scanner/src/**/*.tsx",
+        "packages/secrets/src/**/*.ts",
+        "packages/secrets/src/**/*.tsx",
+        "packages/smrt-app-mcp/src/**/*.ts",
+        "packages/smrt-app-mcp/src/**/*.tsx",
+        "packages/smrt-capacitor-app/src/**/*.ts",
+        "packages/smrt-capacitor-app/src/**/*.tsx",
+        "packages/smrt-connection-ticket/src/**/*.ts",
+        "packages/smrt-connection-ticket/src/**/*.tsx",
+        "packages/smrt-desktop/src/**/*.ts",
+        "packages/smrt-desktop/src/**/*.tsx",
+        "packages/smrt-dev-mcp/src/**/*.ts",
+        "packages/smrt-dev-mcp/src/**/*.tsx",
+        "packages/smrt-mobile-contract/src/**/*.ts",
+        "packages/smrt-mobile-contract/src/**/*.tsx",
+        "packages/smrt-product-kit/src/**/*.ts",
+        "packages/smrt-product-kit/src/**/*.tsx",
+        "packages/smrt-svelte/src/**/*.ts",
+        "packages/smrt-svelte/src/**/*.tsx",
+        "packages/smrt-ui/src/**/*.ts",
+        "packages/smrt-ui/src/**/*.tsx",
+        "packages/smrt-web/src/**/*.ts",
+        "packages/smrt-web/src/**/*.tsx",
+        "packages/social/src/**/*.ts",
+        "packages/social/src/**/*.tsx",
+        "packages/subscriptions/src/**/*.ts",
+        "packages/subscriptions/src/**/*.tsx",
+        "packages/support/src/**/*.ts",
+        "packages/support/src/**/*.tsx",
+        "packages/tags/src/**/*.ts",
+        "packages/tags/src/**/*.tsx",
+        "packages/timesheets/src/**/*.ts",
+        "packages/timesheets/src/**/*.tsx",
+        "packages/types/src/**/*.ts",
+        "packages/types/src/**/*.tsx",
+        "packages/users/src/**/*.ts",
+        "packages/users/src/**/*.tsx",
+        "packages/video/src/**/*.ts",
+        "packages/video/src/**/*.tsx",
+        "packages/vitest/src/**/*.ts",
+        "packages/vitest/src/**/*.tsx",
+        "packages/voice/src/**/*.ts",
+        "packages/voice/src/**/*.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "useNamingConvention": "off"
           }
         }
       }

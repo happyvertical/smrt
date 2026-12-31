@@ -207,7 +207,10 @@ export function watchLocalDictation(
     if (state === 'ready')
       return onchange({ transcribe: macTranscriber(language) });
     if (state === 'downloading') {
-      timer = setTimeout(async () => show(await ask(), asked), DOWNLOAD_POLL_MS);
+      timer = setTimeout(
+        async () => show(await ask(), asked),
+        DOWNLOAD_POLL_MS,
+      );
       return onchange(setup('downloading'));
     }
     if (asked) return onchange(setup('failed'));
