@@ -13,12 +13,10 @@ import {
 } from '../templates/catalog.ts';
 import { templateCommands } from '../templates/commands.ts';
 import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
-import type { AssistantConfigOptions } from './assistant/config.ts';
 import { addCommandsCard } from './builder.ts';
 import { prepareWelcomeTemplate, structureHost } from './changes.ts';
 import { hostFor } from './host.ts';
 import { guarded, HttpError, json, ownerOf, readJson } from './http.ts';
-import { isOnboardingReady } from './onboarding.ts';
 import { runAs } from './owner.ts';
 import { scopeFor, withScope } from './target.ts';
 import {
@@ -35,7 +33,6 @@ export interface TemplateRoutes {
 
 export function mountTemplateRoutes(
   catalog: () => TemplateCatalog = shellTemplates,
-  config?: AssistantConfigOptions,
 ): TemplateRoutes {
   return {
     list: guarded(async (event) => {
@@ -52,7 +49,6 @@ export function mountTemplateRoutes(
           const attempt = body.attempt;
           if (attempt !== undefined && !isWelcomeTemplateAttempt(attempt))
             throw new HttpError(400, 'invalid template attempt');
-          const ready = await isOnboardingReady(owner, config);
           const result = await runAs(owner, () =>
             prepareWelcomeTemplate(
               id,
@@ -66,7 +62,7 @@ export function mountTemplateRoutes(
                   summary: `Add ${entry.name}`,
                 };
               },
-              { ready, priorAttempt: attempt },
+              { priorAttempt: attempt },
             ),
           );
           return json({ action: 'addTemplate', result });

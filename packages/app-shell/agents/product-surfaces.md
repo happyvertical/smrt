@@ -232,6 +232,12 @@ package recipes. It is the product's data (a `*.template.json` file in
   catalog checks own lists with no package loaded, so the file is skipped
   with a warning); add the link afterwards. A recipe the engine cannot turn
   on in this build is refused by the engine when the starter is added.
+- **On Welcome with no AI.** A template needs no assistant, so
+  `prepareWelcomeTemplate` has no AI gate (both profiles); `complete` for
+  `fresh` and `blank` keeps it. The last step lists the catalog's starters
+  (`recipes?.length`) by name first; choosing one opens its detail, so it is
+  still a pick. The assistant is opened after a template only when an AI is
+  connected.
 - **Not here:** a starter chosen for the person without a pick. The product
   hides the shipped templates with `SMRT_APP_SHELL_TEMPLATES_HIDE` and the
   person picks its starter on Welcome or the Templates page.

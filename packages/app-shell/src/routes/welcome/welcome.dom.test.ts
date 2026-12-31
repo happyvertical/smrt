@@ -488,10 +488,10 @@ it('Start blank finishes into the app, opens the assistant and asks it to open t
   window.removeEventListener('smrt-app-shell:open-assistant', opened);
 });
 
-it('with no AI connected each option says so with a way back to step 2, and starts nothing', async () => {
+it('with no AI connected, importing and starting blank say so with a way back to step 2, and start nothing', async () => {
   const send = stub(false);
   await mountStep3(send);
-  for (const label of [/^Import data/, /^Choose a template/, /^Start blank/]) {
+  for (const label of [/^Import data/, /^Start blank/]) {
     await click(label);
     expect(document.body.textContent).toContain('Connect an AI first');
     expect(
@@ -503,6 +503,83 @@ it('with no AI connected each option says so with a way back to step 2, and star
   expect(
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Connect your AI');
+});
+
+it('with no AI connected a template still starts the app, and no assistant is opened', async () => {
+  const send = stub(false);
+  const opened = vi.fn();
+  window.addEventListener('smrt-app-shell:open-assistant', opened);
+  await mountStep3(send);
+  await click(/^Choose a template/);
+  expect(document.body.textContent).not.toContain('Connect an AI first');
+  await click(/^Contacts/);
+  await click('Add to my app');
+  await settle(60);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+  expect(opened).not.toHaveBeenCalled();
+  window.removeEventListener('smrt-app-shell:open-assistant', opened);
+});
+
+const STARTER: TemplateSummary = {
+  id: 'stock',
+  name: 'Stock',
+  description: 'Products, stock on hand and what moved.',
+  icon: 'box',
+  source: 'product',
+  models: [],
+  recipes: [
+    { id: 'products.simple', label: 'Simple products' },
+    { id: 'inventory.stock', label: 'Inventory' },
+  ],
+};
+
+it('offers the product’s starter by name ahead of the general ways to start; picking it shows what it turns on', async () => {
+  await mountStep3(stub(false), { templates: [...TEMPLATES, STARTER] });
+  const titles = [
+    ...document.querySelectorAll('.smrt-app-shell-welcome__option strong'),
+  ].map((title) => title.textContent);
+  expect(titles).toEqual([
+    'Stock',
+    'Import data',
+    'Choose a template',
+    'Start blank and chat with the assistant',
+  ]);
+  await click(/^Stock/);
+  // Still a pick: the detail, with the packages' own names, then Add.
+  expect(document.body.textContent).toContain('What this turns on');
+  expect(document.body.textContent).toContain('Inventory');
+  expect(navigation.goto).not.toHaveBeenCalled();
+  await click('Add to my app');
+  await settle(60);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('reached with no AI, step 3 keeps a way out to an empty app', async () => {
+  const send = stub(false);
+  await mountStep3(send);
+  await click('Skip for now');
+  await settle(20);
+  expect(
+    send.mock.calls.some(([url]) =>
+      String(url).startsWith('/api/shell/onboarding/skip'),
+    ),
+  ).toBe(true);
+  expect(navigation.goto).toHaveBeenCalledWith('/');
+});
+
+it('skipping the AI step leads to the ways of starting, not out of Welcome', async () => {
+  const send = stub(false);
+  await mountStep3(send, {}, '?step=2');
+  await click('Skip for now');
+  expect(
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('How do you want to start');
+  expect(
+    send.mock.calls.some(([url]) =>
+      String(url).startsWith('/api/shell/onboarding/skip'),
+    ),
+  ).toBe(false);
+  expect(navigation.goto).not.toHaveBeenCalled();
 });
 
 it('the stepper marks a skipped Connect your AI as skipped, not done; connected shows done', async () => {

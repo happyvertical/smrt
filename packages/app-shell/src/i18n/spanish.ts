@@ -582,7 +582,7 @@ export const spanishMessages = {
   'app_shell.welcome.option_blank_line':
     'Cuéntale lo que necesitas y lo crea contigo.',
   'app_shell.welcome.need_ai':
-    'Conecta primero una IA. Todas las formas de empezar usan al asistente.',
+    'Conecta primero una IA. Esta forma de empezar usa al asistente.',
   'app_shell.welcome.go_connect': 'Conectar una IA',
   'app_shell.welcome.options_label': 'Formas de empezar',
   'app_shell.welcome.template_intro': 'Elige una plantilla para empezar.',

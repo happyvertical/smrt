@@ -7202,8 +7202,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.welcome.need_ai',
       locale: 'en',
-      template:
-        'Connect an AI first. Every way of starting uses the assistant.',
+      template: 'Connect an AI first. This way of starting uses the assistant.',
     },
     {
       key: 'app_shell.welcome.open_import',

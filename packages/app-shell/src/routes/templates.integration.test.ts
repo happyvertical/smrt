@@ -347,7 +347,7 @@ const configured: AssistantConfigOptions = {
     }),
   },
 };
-const welcomeRoutes = mountTemplateRoutes(() => buildCatalog({}), configured);
+const welcomeRoutes = mountTemplateRoutes(() => buildCatalog({}));
 const onboardingRoutes = mountOnboardingRoutes({ config: configured });
 
 describe.each([
@@ -738,7 +738,7 @@ describe.each([
     const { result } = await staged.json();
     const hidden = buildCatalog({});
     hidden.hide('contacts', 'appointments');
-    const removed = mountTemplateRoutes(() => hidden, configured);
+    const removed = mountTemplateRoutes(() => hidden);
     const resume = () =>
       removed.add(
         request(shell.owner, 'POST', '/api/shell/templates', {
@@ -808,7 +808,7 @@ describe.each([
           });
     const hidden = buildCatalog({});
     hidden.hide('contacts');
-    const removed = mountTemplateRoutes(() => hidden, configured);
+    const removed = mountTemplateRoutes(() => hidden);
     const missing = await removed.add(
       request(shell.owner, 'POST', '/api/shell/templates', {
         id: 'contacts',
@@ -850,7 +850,7 @@ describe.each([
     expect(await preferences()).toMatchObject({ onboarding: null });
   });
 
-  it('enforces owner, origin and AI readiness before preparing any template', async () => {
+  it('enforces owner and origin before preparing any template', async () => {
     const body = { id: 'contacts', surface: 'welcome' };
     for (const [who, code] of [
       [null, 401],
@@ -872,18 +872,29 @@ describe.each([
       ),
     );
     expect(cross.status).toBe(403);
-    const unconfigured = mountTemplateRoutes(() => buildCatalog({}), {
-      env: {},
-    });
-    const denied = await unconfigured.add(
-      request(shell.owner, 'POST', '/api/shell/templates', body),
-    );
-    expect(denied.status).toBe(409);
     expect(await preferences()).toMatchObject({
       onboarding: null,
       onboardingTemplate: null,
     });
     expect((await state()).count).toBe(0);
+  });
+
+  it('stages a template with no AI connected; starting blank still needs one', async () => {
+    // A template is ready-made: only the assistant's own ways of starting
+    // (blank, and an import) wait for an AI.
+    await assistantPreferences.asSettingsOwner(shell.owner, () =>
+      assistantPreferences.assistantSettings().write({ engine: undefined }),
+    );
+    const unconfigured = mountOnboardingRoutes({ config: { env: {} } });
+    const picked = await select('contacts');
+    expect(picked.status, await picked.clone().text()).toBe(200);
+    expect((await state()).count).toBe(1);
+    const blank = await unconfigured.complete(
+      request(shell.owner, 'POST', '/api/shell/onboarding/complete', {
+        start: 'blank',
+      }),
+    );
+    expect(blank.status).toBe(409);
   });
 });
 
@@ -905,7 +916,7 @@ describe('Welcome with a starter of package recipes', () => {
     // For a package this shell does not have.
     starter('orders', ['commerce.sales']),
   ]);
-  const starterRoutes = mountTemplateRoutes(() => catalog, configured);
+  const starterRoutes = mountTemplateRoutes(() => catalog);
   let shell: ShellHarness;
   beforeEach(async () => {
     shell = await openShell({

@@ -555,7 +555,7 @@ export const M = defineMessages({
   'app_shell.welcome.option_blank_line':
     'Tell it what you need and it builds it with you.',
   'app_shell.welcome.need_ai':
-    'Connect an AI first. Every way of starting uses the assistant.',
+    'Connect an AI first. This way of starting uses the assistant.',
   'app_shell.welcome.go_connect': 'Connect an AI',
   'app_shell.welcome.options_label': 'Ways to start',
   'app_shell.welcome.template_intro': 'Pick a template to start from.',

@@ -1774,14 +1774,18 @@ export async function publishedWelcomeAttempt(expected: string) {
   });
 }
 
-/** Find or stage the owner's exact Welcome template operation under the changes lock. */
+/**
+ * Find or stage the owner's exact Welcome template operation under the
+ * changes lock. A template is ready-made, so it needs no AI connected: only
+ * importing and starting blank use the assistant.
+ */
 export async function prepareWelcomeTemplate(
   id: string,
   template: () =>
     | Pick<CardInput, 'commands' | 'summary'>
     | undefined
     | Promise<Pick<CardInput, 'commands' | 'summary'> | undefined>,
-  { ready, priorAttempt }: { ready: boolean; priorAttempt?: string },
+  { priorAttempt }: { priorAttempt?: string } = {},
 ) {
   const owner = await assertOwner();
   return serial(async () => {
@@ -1827,7 +1831,6 @@ export async function prepareWelcomeTemplate(
     const input = await template();
     if (!input) throw new EngineError('unknown template', 'not_found');
     if (open?.status === 'held' || active.length) throw otherChangesWait();
-    if (!ready) throw new EngineError('Connect your AI first.', 'refused');
     const attempt = matching ?? `${id}:${randomUUID()}`;
     if (!matching)
       await asSettingsOwner(owner, () =>

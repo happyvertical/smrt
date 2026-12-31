@@ -730,6 +730,13 @@ finish or skip it. Choose a look, connect AI, then start from blank, a template,
 or an Excel workbook. Hosted owners can open Welcome explicitly. They use the
 hosted API connection and can start from blank or a template.
 
+The AI step can be skipped, and skipping it leads to the ways of starting, not
+out of Welcome. A template, or a product's starter (offered there by name,
+ahead of the general choices), starts the app with no AI connected: it is
+ready-made. Starting blank and importing a workbook use the assistant, so with
+none connected they say so and point back to the AI step. With no AI
+connected, "Skip for now" on the last step opens an empty app.
+
 A template starts one waiting card. Welcome compares the checked card and
 generation before using the ordinary owner Apply route. When other changes
 already wait, adding a template leaves those changes and onboarding intact.
