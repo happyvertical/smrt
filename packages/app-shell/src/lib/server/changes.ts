@@ -1777,7 +1777,10 @@ export async function publishedWelcomeAttempt(expected: string) {
 /** Find or stage the owner's exact Welcome template operation under the changes lock. */
 export async function prepareWelcomeTemplate(
   id: string,
-  template: () => Pick<CardInput, 'commands' | 'summary'> | undefined,
+  template: () =>
+    | Pick<CardInput, 'commands' | 'summary'>
+    | undefined
+    | Promise<Pick<CardInput, 'commands' | 'summary'> | undefined>,
   { ready, priorAttempt }: { ready: boolean; priorAttempt?: string },
 ) {
   const owner = await assertOwner();
@@ -1820,7 +1823,8 @@ export async function prepareWelcomeTemplate(
         cardId: card.id,
       };
     }
-    const input = template();
+    // Asked only now: a retry of a card already saved never needs it.
+    const input = await template();
     if (!input) throw new EngineError('unknown template', 'not_found');
     if (open?.status === 'held' || active.length) throw otherChangesWait();
     if (!ready) throw new EngineError('Connect your AI first.', 'refused');

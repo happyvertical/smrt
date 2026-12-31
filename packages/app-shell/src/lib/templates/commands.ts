@@ -6,35 +6,51 @@
 import type { Command, FieldDef } from '../../engine/index.ts';
 import { ownModels, type TemplateEntry, templateRecipes } from './catalog.ts';
 
+/** What one recipe builds on (the engine's `requires` and `requiresAny`). */
+export interface RecipeNeeds {
+  /** Every one of these must be on first. */
+  all?: readonly string[];
+  /** One of each of these sets must be on first. */
+  any?: readonly (readonly string[])[];
+}
+
 /** What the app already has, and what each recipe builds on. */
 export interface TemplateRecipes {
   /** Recipes already on: they are not turned on again. */
   on?: readonly string[];
-  /** The recipes one must have on first (the engine's `requires`). */
-  needs?: (recipe: string) => readonly string[];
+  needs?: (recipe: string) => RecipeNeeds;
 }
 
 /**
- * The template's recipes that are not on yet, each after the ones it builds
- * on, otherwise in the order the template wrote them.
+ * The template's recipes that are not on yet, each after what it builds on,
+ * otherwise in the order the template wrote them. A recipe is placed once
+ * all it requires, and one of each set of alternatives, is on or placed
+ * before it. Recipes that can never be placed (something they build on is
+ * neither on nor in the template) keep their written order at the end: the
+ * engine then says, in its own words, what is missing.
  */
 export function recipesToEnable(
   entry: TemplateEntry,
-  { on = [], needs = () => [] }: TemplateRecipes = {},
+  { on = [], needs = () => ({}) }: TemplateRecipes = {},
 ): string[] {
-  const wanted = templateRecipes(entry).filter((id) => !on.includes(id));
+  const waiting = templateRecipes(entry).filter((id) => !on.includes(id));
+  const have = new Set(on);
   const ordered: string[] = [];
-  const visiting = new Set<string>();
-  const place = (id: string) => {
-    if (ordered.includes(id) || visiting.has(id) || !wanted.includes(id))
-      return;
-    visiting.add(id);
-    for (const first of needs(id)) place(first);
-    visiting.delete(id);
-    ordered.push(id);
+  const ready = (id: string) => {
+    const { all = [], any = [] } = needs(id);
+    return (
+      all.every((first) => have.has(first)) &&
+      any.every((set) => set.some((choice) => have.has(choice)))
+    );
   };
-  for (const id of wanted) place(id);
-  return ordered;
+  while (waiting.length) {
+    const next = waiting.findIndex(ready);
+    if (next < 0) break;
+    const [id] = waiting.splice(next, 1);
+    have.add(id);
+    ordered.push(id);
+  }
+  return [...ordered, ...waiting];
 }
 
 export function templateCommands(

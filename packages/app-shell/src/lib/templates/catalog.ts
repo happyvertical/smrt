@@ -63,8 +63,10 @@ export interface TemplateSummary {
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-/** A recipe id as packages write them: `products.simple`. */
-const RECIPE = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)+$/;
+// A recipe id as packages write them (`products.simple`): the rule the
+// package scanner holds a manifest to (`scanner/src/recipes.ts`).
+const RECIPE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?:\.[a-z0-9][a-z0-9_-]*)+$/;
+const MAX_RECIPE_LENGTH = 128;
 const MAX_RECIPES = 40;
 
 /** The package recipes a template turns on, in the order it wrote them. */
@@ -77,9 +79,13 @@ export function templateRecipes(entry: TemplateEntry): string[] {
  * recipe, not defined by the template.
  */
 export function ownModels(definition: AppDefinition): AppDefinition['models'] {
+  // Only a starter has recipe lists to leave out, and only a model that
+  // names what it extends is one: anything else is the template's own and
+  // is checked as written.
+  if (!definition.recipes?.length) return definition.models;
   return Object.fromEntries(
-    Object.entries(definition.models ?? {}).filter(
-      ([, model]) => model?.extends === undefined,
+    Object.entries(definition.models).filter(
+      ([, model]) => !(typeof model?.extends === 'string' && model.extends),
     ),
   );
 }
@@ -100,11 +106,20 @@ export function entryProblem(entry: unknown): string | null {
     return `icon is one of ${TEMPLATE_ICONS.join(', ')}`;
   const t = e.template;
   if (!t || t.format !== 1 || !t.definition) return 'not a format 1 template';
-  const recipes: unknown = t.definition.recipes ?? [];
+  const models: unknown = t.definition.models;
+  if (!models || typeof models !== 'object' || Array.isArray(models))
+    return 'invalid definition: models must be an object';
+  const recipes: unknown =
+    t.definition.recipes === undefined ? [] : t.definition.recipes;
   if (
     !Array.isArray(recipes) ||
     recipes.length > MAX_RECIPES ||
-    recipes.some((id) => typeof id !== 'string' || !RECIPE.test(id))
+    recipes.some(
+      (id) =>
+        typeof id !== 'string' ||
+        id.length > MAX_RECIPE_LENGTH ||
+        !RECIPE.test(id),
+    )
   )
     return 'recipes is a list of recipe ids such as products.simple';
   // The recipes belong to packages that may not be installed yet, and the

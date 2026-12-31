@@ -5,7 +5,7 @@
 // template is skipped with one stderr line; it never breaks the list.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { RECIPES } from '../../engine/index.ts';
+import { type AppHost, RECIPES } from '../../engine/index.ts';
 import {
   TemplateCatalog,
   type TemplateEntry,
@@ -90,25 +90,23 @@ export async function listTemplateSummaries(
 }
 
 /**
- * What a starter needs to know about the app it is added to: the recipes
- * already on, and what each of its own builds on. Null names the first
- * recipe this shell does not offer.
+ * What a starter needs to know about the copy of the app it is added to
+ * (`host`: the working copy while changes wait, else live): the recipes
+ * already on there, and what each of its own builds on. `missing` names the
+ * first recipe this shell does not offer.
  */
-export async function recipesFor(
+export function recipesFor(
   wanted: readonly string[],
-): Promise<TemplateRecipes | { missing: string }> {
-  if (!wanted.length) return {};
-  const host = await hostFor('live');
+  host: AppHost,
+): TemplateRecipes | { missing: string } {
+  // Opening a host is what installs the offered packages' recipes.
   const missing = wanted.find((id) => !Object.hasOwn(RECIPES, id));
   if (missing) return { missing };
   return {
     on: host.def.recipes,
-    needs: (id) => [
-      ...(RECIPES[id]?.requires ?? []),
-      // One of each set of alternatives: the first the starter itself names.
-      ...(RECIPES[id]?.requiresAny ?? []).flatMap(
-        (any) => any.find((choice) => wanted.includes(choice)) ?? [],
-      ),
-    ],
+    needs: (id) => ({
+      all: RECIPES[id]?.requires ?? [],
+      any: RECIPES[id]?.requiresAny ?? [],
+    }),
   };
 }

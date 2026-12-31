@@ -231,11 +231,13 @@ describe('a starter: a template that turns package recipes on (#6694)', () => {
         StockLevel: { extends: '@acme/stock:StockLevel', fields: {} },
       },
     );
-    const needs = (id: string) =>
-      ({
-        'commerce.sales': ['inventory.stock'],
-        'inventory.stock': ['products.simple', 'not.in.this.starter'],
-      })[id] ?? [];
+    const needs = (id: string) => ({
+      all:
+        {
+          'commerce.sales': ['inventory.stock'],
+          'inventory.stock': ['products.simple'],
+        }[id] ?? [],
+    });
     expect(recipesToEnable(entry, { needs })).toEqual([
       'products.simple',
       'inventory.stock',
@@ -261,13 +263,63 @@ describe('a starter: a template that turns package recipes on (#6694)', () => {
         fields: { title: { type: 'text' } },
       },
     ]);
-    // Two recipes that name each other still end.
-    const loop = (id: string) =>
-      id === 'products.simple' ? ['inventory.stock'] : ['products.simple'];
+    // Two recipes that name each other still end, as written: the engine
+    // then says what is missing.
+    const loop = (id: string) => ({
+      all: id === 'products.simple' ? ['inventory.stock'] : ['products.simple'],
+    });
     expect(
       recipesToEnable(starter(['products.simple', 'inventory.stock']), {
         needs: loop,
       }),
-    ).toHaveLength(2);
+    ).toEqual(['products.simple', 'inventory.stock']);
+    // So does one that builds on a recipe the starter does not name.
+    expect(
+      recipesToEnable(starter(['inventory.stock', 'products.simple']), {
+        needs: (id) => ({
+          all: id === 'inventory.stock' ? ['not.in.this.starter'] : [],
+        }),
+      }),
+    ).toEqual(['products.simple', 'inventory.stock']);
+  });
+
+  it('places a recipe once one of its alternatives is on or placed', () => {
+    // a needs b or c; b builds on a. Only c, a, b works.
+    const needs = (id: string) =>
+      ({
+        'x.a': { any: [['x.b', 'x.c']] },
+        'x.b': { all: ['x.a'] },
+      })[id] ?? {};
+    expect(recipesToEnable(starter(['x.a', 'x.b', 'x.c']), { needs })).toEqual([
+      'x.c',
+      'x.a',
+      'x.b',
+    ]);
+    // An alternative that is already on counts.
+    expect(
+      recipesToEnable(starter(['x.a', 'x.b']), { needs, on: ['x.c'] }),
+    ).toEqual(['x.a', 'x.b']);
+  });
+
+  it('checks a malformed file as written', () => {
+    for (const models of [null, [], 'x', 3])
+      expect(
+        entryProblem(starter(['products.simple'], models as never)),
+      ).toMatch(/models must be an object/);
+    expect(entryProblem(starter(null))).toMatch(/recipes is a list/);
+    // Only a model that names what it extends is a recipe's.
+    expect(
+      entryProblem(
+        starter(['products.simple'], { Bad: { extends: null, fields: 3 } }),
+      ),
+    ).toMatch(/invalid definition/);
+    // A template with no recipes has no recipe lists to leave out.
+    expect(
+      entryProblem(
+        starter([], { Bad: { extends: '@acme/stock:Bad', fields: {} } }),
+      ),
+    ).toMatch(/invalid definition/);
+    // Ids as packages may write them.
+    expect(entryProblem(starter(['human-resources.stock_take']))).toBeNull();
   });
 });

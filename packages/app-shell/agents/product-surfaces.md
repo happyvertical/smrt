@@ -223,6 +223,15 @@ package recipes. It is the product's data (a `*.template.json` file in
   History. `templateCommands(entry, { on, needs })` puts `enableRecipe` first,
   each recipe after what it builds on (`requires`, and the alternative of
   `requiresAny` the starter itself names), skipping what is already on.
+- **Against the copy it is added to.** What is already on is read from the
+  working copy while changes wait (`structureHost()`), from live on Welcome,
+  which stages only while nothing waits. Welcome asks for the commands only
+  when it stages a new card, never on a retry of a saved one. A starter with
+  nothing left to add is a 409, not an empty change.
+- **Limits.** A starter's own list cannot link to a recipe's list (the
+  catalog checks own lists with no package loaded, so the file is skipped
+  with a warning); add the link afterwards. A recipe the engine cannot turn
+  on in this build is refused by the engine when the starter is added.
 - **Not here:** a starter chosen for the person without a pick. The product
   hides the shipped templates with `SMRT_APP_SHELL_TEMPLATES_HIDE` and the
   person picks its starter on Welcome or the Templates page.

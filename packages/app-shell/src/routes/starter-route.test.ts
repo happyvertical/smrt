@@ -49,6 +49,25 @@ const file = (id: string, name: string, recipes: string[]) =>
     }),
   );
 file('stock', 'Stock', ['inventory.stock', 'products.simple']);
+// One that only turns a package on.
+writeFileSync(
+  join(dir, 'products.template.json'),
+  JSON.stringify({
+    id: 'products',
+    name: 'Products',
+    description: 'Products only.',
+    icon: 'box',
+    template: {
+      format: 1,
+      definition: {
+        format: 1,
+        name: 'Products',
+        recipes: ['products.simple'],
+        models: {},
+      },
+    },
+  }),
+);
 // A starter for a package this product did not ship.
 file('orders', 'Orders', ['commerce.sales']);
 
@@ -119,6 +138,12 @@ it('offers only the starters whose packages this shell has', async () => {
 
 it('starts a fresh profile with the packages on, their lists and their actions', async () => {
   expect((await describe()).recipes).toEqual([]);
+  // A change already waiting counts: Products is asked for first, and the
+  // Stock starter then turns on only what that waiting copy lacks.
+  const first = await routes.add(
+    request('/api/shell/templates', { id: 'products' }),
+  );
+  expect(first.status, await first.clone().text()).toBe(200);
   const added = await routes.add(
     request('/api/shell/templates', { id: 'stock' }),
   );
@@ -153,4 +178,10 @@ it('starts a fresh profile with the packages on, their lists and their actions',
     request('/api/shell/templates', { id: 'stock' }),
   );
   expect(again.status).toBe(409);
+  // A starter with nothing left to add says so, and no change waits.
+  const nothing = await routes.add(
+    request('/api/shell/templates', { id: 'products' }),
+  );
+  expect(nothing.status).toBe(409);
+  expect((await nothing.json()).error).toMatch(/already has everything/);
 });
