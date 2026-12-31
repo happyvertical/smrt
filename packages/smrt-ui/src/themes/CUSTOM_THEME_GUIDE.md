@@ -124,6 +124,41 @@ export { brandTheme } from './brand.js';
 }
 ```
 
+### 5. Optional Geometry
+
+A theme can size its own rows for regular (comfortable) density. Unset fields
+keep the defaults, and compact and touch density override these values.
+
+```typescript
+createTheme({
+  id: 'brand',
+  name: 'Brand',
+  light: { primary: '#336699', background: '#ffffff' },
+  geometry: {
+    navItemSize: '2rem', // --smrt-nav-item-size
+    tableCellPaddingBlock: '0.5rem', // --smrt-table-cell-padding-block
+    cardPaddingScale: '0.9', // --smrt-card-padding-scale
+  },
+});
+```
+
+`ThemeProvider` writes a registered theme's variables inline. If the app ships
+the theme's own stylesheet, pass `inlineVariables={false}` to `ThemeProvider` or
+`AppShell`, and include the density rules after both schemes:
+
+```typescript
+import {
+  generateCompactDensityCSS,
+  generateThemeCSS,
+} from '@happyvertical/smrt-ui/themes';
+
+const css = [
+  generateThemeCSS(brandTheme, false),
+  generateThemeCSS(brandTheme, true),
+  generateCompactDensityCSS(brandTheme), // compact and touch overrides
+].join('\n\n');
+```
+
 ## Method 2: CSS-Only Theme
 
 For simpler cases, you can define a theme entirely in CSS:
