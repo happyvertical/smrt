@@ -6,7 +6,7 @@ sidebar_label: Browser, desktop & mobile UI
 
 # Browser, desktop and native mobile UI
 
-> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-desktop`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`, `smrt-android`) · **`Internal`** (`smrt-ios`, `smrt-workbench-host`, `smrt-playground-host`)
+> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-windows`, `smrt-macos`, `smrt-linux`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`, `smrt-android`) · **`Internal`** (`smrt-desktop`, `smrt-ios`, `smrt-workbench-host`, `smrt-playground-host`)
 
 Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive collections, deploy across local/self-hosted/cloud runtime profiles, and package for desktop or native mobile without duplicating contracts.
 
@@ -32,7 +32,7 @@ Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive
 
 ### Desktop, mobile & experimental relays
 
-- **Desktop (`@happyvertical/smrt-desktop`, `Preview`)**: Versioned sidecar manifest, runtime bundler, assistant-plugin launcher, and Tauri wrapper (`wrapper/`).
+- Choose `smrt-windows`, `smrt-macos` or `smrt-linux` for desktop packaging. They share an internal Tauri wrapper and Node runtime in `smrt-desktop`.
 - **Mobile (`Preview` / `Internal`)**: `@happyvertical/smrt-mobile-contract` (`Preview`), [`@happyvertical/smrt-mobile`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/README.md) (`Preview`), and `@happyvertical/smrt-capacitor-session` (`Preview`). [`smrt-android`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-android/README.md) and [`smrt-ios`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/README.md) own native integration. Android has standalone debug APK tooling and a native WebView bridge. iOS provides a persistent hosted WKWebView session via SwiftPM, with standalone custody pending.
 
 :::warning Experimental companion relay & internal hosts
@@ -60,7 +60,9 @@ Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive
 | [`@happyvertical/smrt-support-contract`](../packages/smrt-support-contract.md) | `Preview` | Signed support intake wire contract |
 | [`@happyvertical/smrt-manual`](../packages/smrt-manual.md) | `Preview` | Product help chapters and manual search |
 | [`@happyvertical/smrt-connection-ticket`](../packages/smrt-connection-ticket.md) | `Preview` | Ed25519 signed pairing tickets |
-| [`@happyvertical/smrt-desktop`](../packages/smrt-desktop.md) | `Preview` | Sidecar manifest, runtime bundler, Tauri wrapper |
+| [`@happyvertical/smrt-windows`](../packages/smrt-windows.md) | `Preview` | Windows NSIS installers |
+| [`@happyvertical/smrt-macos`](../packages/smrt-macos.md) | `Preview` | macOS app bundles |
+| [`@happyvertical/smrt-linux`](../packages/smrt-linux.md) | `Preview` | Debian packages for Linux |
 | [`@happyvertical/smrt-mobile-contract`](../packages/smrt-mobile-contract.md) | `Preview` | Manifest-to-Kotlin/Swift codegen |
 | [`@happyvertical/smrt-mobile`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/README.md) | `Preview` | KMP offline, sync, auth, and platform seams |
 | [`@happyvertical/smrt-capacitor-session`](../packages/smrt-capacitor-session.md) | `Preview` | Durable Capacitor Android WebView cookie session |

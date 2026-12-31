@@ -50,10 +50,10 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **106** workspace members (**104**
+and subsequent activations, the inventory covers **103** workspace members (**101**
 `packages/*` directories plus **2** nested host workspaces). Of these, **63** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
-at 11%), **25** have assigned tiers and are awaiting floor activation, **10** use
+at 11%), **24** have assigned tiers and are awaiting floor activation, **8** use
 alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
@@ -61,12 +61,12 @@ and **1** retains the `types` waiver.
   (recent activations include `education-ui` T3, `attention` T3, `harness` T2, `smrt-capacitor-app` T1,
   `smrt-web` T2, `smrt-workbench` T3, and `spreadsheets` T3). The Windows,
   macOS and Linux target packages enter at T3.
-- **Pending (25):** packages have assigned tiers and package-specific evidence gaps.
+- **Pending (24):** packages have assigned tiers and package-specific evidence gaps.
   [#6539](https://github.com/happyvertical/smrt/issues/6539) tracks their floor
   activation. Each pending package must collect coverage over shipped source,
   exclude test fixtures, and verify the required browser or database suites ran.
   CI prevents adding packages to this set.
-- **Alternate (10):** packages use the verification specified in the inventory. This
+- **Alternate (8):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
 - **Scaffold (5):** `T4` packages use smoke or consumer checks. Keep scaffold status
@@ -98,8 +98,8 @@ classify workspace members into four explicit operational categories (#6632):
   workbench host). These are deployable applications/hosts rather than reusable
   domain-model libraries; downstream consumer applications must not depend on them
   for business-object schemas or services.
-- **Private native wrappers & internal test gates (`7` workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
-  `@happyvertical/smrt-android` (debug APK builds), `@happyvertical/smrt-ios` (native hosted integration),
+- **Private native wrappers & internal test gates (`5` top-level workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
+  `@happyvertical/smrt-ios` (native hosted integration),
   `@happyvertical/smrt-mobile` (Kotlin
   Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
@@ -312,7 +312,7 @@ validation suite:
 - **Type safety / lint rules** → flip the Biome `packages/*/src/**` overrides
   off → warn → error, package by package, until the blanket override is deleted.
 - **Design tokens & UI primitives** → `--smrt-*` vocabulary (`check-smrt-token-vocabulary.mjs`) and emitted-token parity (`check-svelte-tokens.mjs`, #1431) are hard repo-wide gates; raw literal/primitive scripts (`check-color-literals.mjs`, `check-spacing.mjs`, `check-radius.mjs`, `check-elevation.mjs`, `check-typography.mjs`, `check-z-index.mjs`, `check-raw-primitives.mjs`, #1373/#1589) run in `lefthook.yml` `pre-push` and CI, ratcheting packages into `STRICT_PACKAGES`.
-- **Coverage & policy completeness** → `pnpm check:coverage-policy` (`scripts/coverage-policy.json`, #6529) and `node scripts/check-coverage.mjs --check-tiers` verify all 101 workspace dispositions; any touched package with an enforced floor must meet its effective floor in the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
+- **Coverage & policy completeness** → `pnpm check:coverage-policy` (`scripts/coverage-policy.json`, #6529) and `node scripts/check-coverage.mjs --check-tiers` verify all workspace dispositions; any touched package with an enforced floor must meet its effective floor in the `Coverage Gate` CI job (`scripts/check-coverage.mjs`, S6 #1411).
 - **Secret scanning** → `gitleaks` enforced in `Secret Scan (gitleaks)` CI (`.github/workflows/on-pull-request.yml`, `.gitleaks.toml`, #1412) and `lefthook.yml` `pre-commit`.
 - **Dependency risk & waiver expiry** → `pnpm audit --audit-level=high` + `pnpm audit:policy` (`scripts/check-audit-policy.mjs`, `audit-policy.json`, #1413, #2028) enforced in `Dependency Vulnerability Audit` CI.
 - **Security/correctness lint** → the Biome `security` group (`noGlobalEval`,

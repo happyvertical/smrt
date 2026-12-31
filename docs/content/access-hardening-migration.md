@@ -1,7 +1,7 @@
 # Upgrading sessions, credentials, permissions and background jobs
 
 The App Shell instructions on this page apply to installations using the
-historical published package. The [application source migration guide](../../packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source)
+historical published package. The [application source migration guide](https://github.com/happyvertical/smrt/blob/main/packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source)
 covers the retired bundled Cookbook host.
 
 This release changes how sessions and credentials are stored, which permission a
