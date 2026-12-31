@@ -2178,12 +2178,12 @@ export const stockCatalogProvenance = [
     publicSha256:
       'f4d4b7da0305b940391b01e450ce48e296cdc0d091b1d2b571be289a575334a7',
     payloadSha256:
-      '5bbc1cfd870a86857117d7113814bb5925a22b0f1b8f5e14aec16fd9723e8502',
+      '67e1c688a6f02fdcb5d41e7952adbf592a40506b5b63767a2db295e0f33be986',
     sourceFiles: {
       'packages/smrt-svelte/src/i18n/catalog.es.ts':
-        'c3c5f6fa427c4a9a5967a7b265780a72c517b9785d6ecae80bc78b89c1696739',
+        '4b9b8fbc4ed97e3b24101290fb54c5827f2a0362bd7db59c4a811b2a8d8bdeaa',
       'packages/smrt-svelte/src/i18n/catalog.generated.ts':
-        '368e013e8ddd252c5e5fb15de5d39f1731406c855520f77435d897a1aeb9b0fe',
+        '74b85f4455a3a5e9351de1ac82e4545a1782c8f93c3464296e827ac9dc5370af',
       'packages/smrt-svelte/src/i18n/catalog.ts':
         '3a33cafd4e2175725082f2c660f4216ffe703974d2ae8efbd003c1587dfa4b9e',
       'packages/smrt-svelte/src/i18n/server.ts':
@@ -2227,7 +2227,7 @@ export const stockCatalogProvenance = [
       'packages/smrt-svelte/src/i18n/strings.support.ts':
         'e98e8e9719703f6eff3fd7f3ff311bf9a75e093354b9545606fb944000da3d7c',
       'packages/smrt-svelte/src/i18n/strings.webmcp-ui.ts':
-        '5a79370060c80b67b1138f288d9690c1ab7c93ccaf6b926a0c178a1bfc6cc1a2',
+        'e227bc33fda652a67e245e82d0a3a5366db404aa832c086aed9a9fad87d9d3f6',
       'packages/smrt-svelte/src/i18n/strings.workspace.ts':
         'c1e62f6e538ed241c83560bcdb42c0c73c32a2f4379e63c2efdd6f61dc5e0f2b',
       'packages/smrt-svelte/src/mcp-apps/strings.ts':

@@ -9514,6 +9514,18 @@
       "es": "Normal",
       "classification": "valid-same-word",
       "rationale": "Normal is the default urgency level label on a waiting-on-you question. Spanish uses the same word with the same meaning for ordinary priority, so the equal translation is correct and not an untranslated string."
+    },
+    {
+      "package": "smrt-svelte",
+      "key": "ui.application_data_inspection.no",
+      "en": "No",
+      "es": "No",
+      "classification": "valid-same-word",
+      "rationale": "The negative answer to whether a request is in flight is written No in both English and Spanish.",
+      "evidence": {
+        "source": "packages/smrt-svelte/src/web/ApplicationDataInspection.svelte",
+        "issue": 6753
+      }
     }
   ]
 }

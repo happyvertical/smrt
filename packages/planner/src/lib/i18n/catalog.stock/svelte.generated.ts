@@ -390,6 +390,101 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Light',
     },
     {
+      key: 'ui.application_data_inspection.ageMs',
+      locale: 'en',
+      template: 'Age (ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.dependencies',
+      locale: 'en',
+      template: 'Dependencies',
+    },
+    {
+      key: 'ui.application_data_inspection.failure',
+      locale: 'en',
+      template: 'Failure',
+    },
+    {
+      key: 'ui.application_data_inspection.hits',
+      locale: 'en',
+      template: 'Hits',
+    },
+    {
+      key: 'ui.application_data_inspection.inFlight',
+      locale: 'en',
+      template: 'In flight',
+    },
+    {
+      key: 'ui.application_data_inspection.lastRefreshAt',
+      locale: 'en',
+      template: 'Last refresh (Unix ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.misses',
+      locale: 'en',
+      template: 'Misses',
+    },
+    {
+      key: 'ui.application_data_inspection.no',
+      locale: 'en',
+      template: 'No',
+    },
+    {
+      key: 'ui.application_data_inspection.policy',
+      locale: 'en',
+      template: 'Policy',
+    },
+    {
+      key: 'ui.application_data_inspection.reason',
+      locale: 'en',
+      template: 'Reason',
+    },
+    {
+      key: 'ui.application_data_inspection.refresh',
+      locale: 'en',
+      template: 'Refresh diagnostics',
+    },
+    {
+      key: 'ui.application_data_inspection.source',
+      locale: 'en',
+      template: 'Source',
+    },
+    {
+      key: 'ui.application_data_inspection.status',
+      locale: 'en',
+      template: 'Status',
+    },
+    {
+      key: 'ui.application_data_inspection.subscribers',
+      locale: 'en',
+      template: 'Subscribers',
+    },
+    {
+      key: 'ui.application_data_inspection.title',
+      locale: 'en',
+      template: 'Application data inspection',
+    },
+    {
+      key: 'ui.application_data_inspection.total',
+      locale: 'en',
+      template: 'Showing {shown} of {total} views',
+    },
+    {
+      key: 'ui.application_data_inspection.unavailable',
+      locale: 'en',
+      template: 'Diagnostics unavailable',
+    },
+    {
+      key: 'ui.application_data_inspection.updatedAt',
+      locale: 'en',
+      template: 'Updated (Unix ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.yes',
+      locale: 'en',
+      template: 'Yes',
+    },
+    {
       key: 'ui.assistant_tools.agent_message',
       locale: 'en',
       template: 'Check what it will send.',
@@ -7330,6 +7425,101 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.app_shell.theme_light',
       locale: 'es',
       template: 'Claro',
+    },
+    {
+      key: 'ui.application_data_inspection.ageMs',
+      locale: 'es',
+      template: 'Antigüedad (ms)',
+    },
+    {
+      key: 'ui.application_data_inspection.dependencies',
+      locale: 'es',
+      template: 'Dependencias',
+    },
+    {
+      key: 'ui.application_data_inspection.failure',
+      locale: 'es',
+      template: 'Error',
+    },
+    {
+      key: 'ui.application_data_inspection.hits',
+      locale: 'es',
+      template: 'Aciertos',
+    },
+    {
+      key: 'ui.application_data_inspection.inFlight',
+      locale: 'es',
+      template: 'En curso',
+    },
+    {
+      key: 'ui.application_data_inspection.lastRefreshAt',
+      locale: 'es',
+      template: 'Última actualización (ms Unix)',
+    },
+    {
+      key: 'ui.application_data_inspection.misses',
+      locale: 'es',
+      template: 'Fallos de caché',
+    },
+    {
+      key: 'ui.application_data_inspection.no',
+      locale: 'es',
+      template: 'No',
+    },
+    {
+      key: 'ui.application_data_inspection.policy',
+      locale: 'es',
+      template: 'Política',
+    },
+    {
+      key: 'ui.application_data_inspection.reason',
+      locale: 'es',
+      template: 'Motivo',
+    },
+    {
+      key: 'ui.application_data_inspection.refresh',
+      locale: 'es',
+      template: 'Actualizar diagnóstico',
+    },
+    {
+      key: 'ui.application_data_inspection.source',
+      locale: 'es',
+      template: 'Origen',
+    },
+    {
+      key: 'ui.application_data_inspection.status',
+      locale: 'es',
+      template: 'Estado',
+    },
+    {
+      key: 'ui.application_data_inspection.subscribers',
+      locale: 'es',
+      template: 'Suscriptores',
+    },
+    {
+      key: 'ui.application_data_inspection.title',
+      locale: 'es',
+      template: 'Inspección de datos de la aplicación',
+    },
+    {
+      key: 'ui.application_data_inspection.total',
+      locale: 'es',
+      template: 'Se muestran {shown} de {total} vistas',
+    },
+    {
+      key: 'ui.application_data_inspection.unavailable',
+      locale: 'es',
+      template: 'Diagnóstico no disponible',
+    },
+    {
+      key: 'ui.application_data_inspection.updatedAt',
+      locale: 'es',
+      template: 'Actualización (ms Unix)',
+    },
+    {
+      key: 'ui.application_data_inspection.yes',
+      locale: 'es',
+      template: 'Sí',
     },
     {
       key: 'ui.assistant_tools.agent_message',
