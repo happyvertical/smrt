@@ -1791,7 +1791,13 @@ export function resolveRecipes(
       if (!model) continue;
       // A collection resolves too, but a host matches a kept list by its
       // model: a collection named here would keep nothing, silently.
-      if (model.inheritanceChain.includes('SmrtCollection')) {
+      // Any collection base counts (`SmrtCollection`, `SmrtReportCollection`,
+      // one of another package), also when the chain ends at it.
+      if (
+        [model.extendsClause ?? '', ...model.inheritanceChain].some((name) =>
+          /Collection$/.test(name),
+        )
+      ) {
         report(
           `keeps entry \`${model.className}\` is a collection; name its model`,
           ref.line,

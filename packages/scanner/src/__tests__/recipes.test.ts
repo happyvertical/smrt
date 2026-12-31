@@ -784,7 +784,10 @@ export class A extends SmrtRecipe {
 import { Order } from './Order.js';
 export class OrderCollection extends SmrtCollection<Order> {
   static readonly _itemClass = Order;
-}`,
+}
+// A collection whose base is another package's: the chain stops there.
+import { SmrtReportCollection } from '@acme/reports';
+export class OrderReportCollection extends SmrtReportCollection<Order> {}`,
       );
       write(
         'src/recipes.ts',
@@ -798,6 +801,18 @@ export class A extends SmrtRecipe {
       const collection = messages((await scan()).results).join('\n');
       expect(collection).toMatch(
         /keeps entry `OrderCollection` is a collection; name its model/,
+      );
+      write(
+        'src/recipes.ts',
+        `${header}import { OrderReportCollection } from './models/Orders.js';
+export class A extends SmrtRecipe {
+  static id = 'shop.a'; static label = 'A'; static summary = 'a';
+  static models = [Order];
+  static keeps = [OrderReportCollection];
+}`,
+      );
+      expect(messages((await scan()).results).join('\n')).toMatch(
+        /keeps entry `OrderReportCollection` is a collection/,
       );
     });
 
