@@ -4,7 +4,7 @@
  * Provides querying for relationship type lookup table.
  */
 
-import { SmrtCollection } from '@happyvertical/smrt-core';
+import { SmrtCollection, withoutPageReadScope } from '@happyvertical/smrt-core';
 import { ProfileRelationshipType } from '../models/ProfileRelationshipType';
 
 export class ProfileRelationshipTypeCollection extends SmrtCollection<ProfileRelationshipType> {
@@ -17,7 +17,7 @@ export class ProfileRelationshipTypeCollection extends SmrtCollection<ProfileRel
    * @returns ProfileRelationshipType instance or null
    */
   async getBySlug(slug: string): Promise<ProfileRelationshipType | null> {
-    return await this.get({ slug });
+    return await this.get({ slug }, { pageRead: true });
   }
 
   /**
@@ -31,7 +31,7 @@ export class ProfileRelationshipTypeCollection extends SmrtCollection<ProfileRel
     slug: string,
     defaults: { name: string; reciprocal?: boolean },
   ): Promise<ProfileRelationshipType> {
-    const existing = await this.getBySlug(slug);
+    const existing = await withoutPageReadScope(() => this.getBySlug(slug));
     if (existing) return existing;
 
     const relationshipType = await this.create({ slug, ...defaults });

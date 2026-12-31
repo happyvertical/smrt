@@ -13,7 +13,9 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { withPageReadScope } from '@happyvertical/smrt-core';
+import { withTenant } from '@happyvertical/smrt-tenancy';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ProfileCollection,
   ProfileRelationship,
@@ -359,6 +361,121 @@ describe('ProfileRelationshipTermCollection', () => {
     const historical = await terms.getHistoricalTerms(relId);
     expect(historical).toHaveLength(1);
     expect(historical[0].id).toBe(ended.id);
+  });
+});
+
+describe('relationship reads during a page load', () => {
+  async function relationshipFixture() {
+    const { relTypes, relationships, terms, alice, bob } = await setup(
+      getTestDbUrl('relationship-page-reads'),
+    );
+    const type = await relTypes.getOrCreateBySlug('guardian', {
+      name: 'Guardian',
+      reciprocal: false,
+    });
+    const relation = await relationships.create({
+      fromProfileId: alice.id,
+      toProfileId: bob.id,
+      typeId: type.id,
+    });
+    await relation.save();
+    return { relTypes, relation, terms, type };
+  }
+
+  it('shares exact reads across five callers and separates keys and principals', async () => {
+    const { relTypes, relation, terms } = await relationshipFixture();
+    await relation.addTerm(new Date('2020-01-01'));
+    const typeQueries = vi.spyOn(relTypes.db, 'query');
+    const termQueries = vi.spyOn(terms.db, 'query');
+    const lookupCounts = () =>
+      [
+        { spy: typeQueries, table: 'profile_relationship_types' },
+        { spy: termQueries, table: 'profile_relationship_terms' },
+      ].map(
+        ({ spy, table }) =>
+          spy.mock.calls.filter(
+            ([sql]) => sql.startsWith('SELECT') && sql.includes(table),
+          ).length,
+      );
+
+    await withPageReadScope(async () => {
+      for (let caller = 0; caller < 5; caller++) {
+        const type = await relTypes.getBySlug('guardian');
+        const term = await relation.getActiveTerm();
+        expect(type?.name).toBe('Guardian');
+        expect(term?.startedAt.toISOString()).toBe('2020-01-01T00:00:00.000Z');
+        if (!type || !term) throw new Error('Expected guardian relationship');
+        type.name = 'Changed by one caller';
+        term.startedAt.setUTCFullYear(2000);
+      }
+
+      expect(lookupCounts()).toEqual([1, 1]);
+
+      expect(await relTypes.getBySlug('different-slug')).toBeNull();
+      expect(await terms.getByRelationship(randomUUID())).toEqual([]);
+      for (const [tenantId, userId] of [
+        ['family-a', 'guardian-a'],
+        ['family-a', 'guardian-b'],
+        ['family-b', 'guardian-a'],
+      ]) {
+        await withTenant({ tenantId, userId }, async () => {
+          expect((await relTypes.getBySlug('guardian'))?.name).toBe('Guardian');
+          expect(await relation.getActiveTerm()).toBeTruthy();
+        });
+      }
+    });
+
+    await withPageReadScope(async () => {
+      await relTypes.getBySlug('guardian');
+      await relation.getActiveTerm();
+    });
+    expect(lookupCounts()).toEqual([6, 6]);
+  });
+
+  it('observes changes on each read in a transaction and before ending a term', async () => {
+    const { relTypes, relation, type } = await relationshipFixture();
+    const relationshipId = String(relation.id);
+    const db = relTypes.db;
+
+    await withPageReadScope(async () => {
+      expect((await relTypes.getBySlug('guardian'))?.name).toBe('Guardian');
+      expect(await relation.getActiveTerm()).toBeNull();
+
+      if (!db.transaction) throw new Error('Expected SQLite transactions');
+      await db.transaction(async (tx) => {
+        const txTypes = await ProfileRelationshipTypeCollection.create({
+          db: tx,
+        });
+        const txTerms = await ProfileRelationshipTermCollection.create({
+          db: tx,
+        });
+        expect((await txTypes.getBySlug('guardian'))?.name).toBe('Guardian');
+        expect(await txTerms.getActiveTerm(relationshipId)).toBeNull();
+        await tx.update(
+          'profile_relationship_types',
+          { id: String(type.id) },
+          { name: 'Updated guardian' },
+        );
+        const term = await txTerms.create({
+          relationshipId,
+          startedAt: new Date('2020-01-01'),
+        });
+        await term.save();
+        expect((await txTypes.getBySlug('guardian'))?.name).toBe(
+          'Updated guardian',
+        );
+        expect((await txTerms.getActiveTerm(relationshipId))?.id).toBe(term.id);
+      });
+
+      await relation.endCurrentTerm(new Date('2020-06-01'));
+    });
+
+    expect((await relTypes.getBySlug('guardian'))?.name).toBe(
+      'Updated guardian',
+    );
+    expect((await relation.getTerms())[0]?.endedAt?.toISOString()).toBe(
+      '2020-06-01T00:00:00.000Z',
+    );
   });
 });
 

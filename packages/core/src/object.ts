@@ -150,6 +150,7 @@ import {
 } from './unchanged-indexed';
 import {
   fieldsFromClass,
+  getHydrationFieldNames,
   sanitizeMetaData,
   tableNameFromClass,
   toSnakeCase,
@@ -1730,8 +1731,7 @@ export class SmrtObject extends SmrtClass {
       this.setMetaType(options._meta_type);
     }
 
-    // Get all fields (both Field instances and plain properties)
-    const fields = await fieldsFromClass(
+    const fieldNames = await getHydrationFieldNames(
       this.constructor as SmrtObjectConstructor,
     );
     if (!this.isPersisted && this.getRegisteredClassInfo()?.generatedFields)
@@ -1755,7 +1755,7 @@ export class SmrtObject extends SmrtClass {
 
     // Apply option values to declared model fields only (never undecorated
     // protected/private internal properties on subclass instances).
-    for (const key of Object.keys(fields)) {
+    for (const key of fieldNames) {
       // `options` holds the instance's service options; a field of that name
       // is never applied onto it.
       if (isReservedInstanceField(key)) continue;

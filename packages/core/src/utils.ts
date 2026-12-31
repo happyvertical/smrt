@@ -1,6 +1,7 @@
 import { createLogger } from '@happyvertical/logger';
 import type { SmrtObject } from './object';
 import { ObjectRegistry } from './registry';
+import { getRegistryGeneration } from './registry/generation';
 import type { SmrtObjectConstructor } from './registry/types';
 import {
   classnameToTablename,
@@ -189,6 +190,28 @@ export async function fieldsFromClass(
   }
 
   return fields;
+}
+
+const hydrationFieldNames = new WeakMap<
+  SmrtObjectConstructor,
+  { generation: number; names: readonly string[] }
+>();
+
+/** @internal Model initialization needs ordered field names only. */
+export async function getHydrationFieldNames(
+  ClassType: SmrtObjectConstructor,
+): Promise<readonly string[]> {
+  const generation = getRegistryGeneration();
+  const cached = hydrationFieldNames.get(ClassType);
+  if (cached?.generation === generation) return cached.names;
+
+  const names = Object.freeze(Object.keys(await fieldsFromClass(ClassType)));
+  // Manifest discovery may change the registry during the lookup. Do not
+  // memoize that result or a miss, so subsequent reads can resolve again.
+  if (names.length > 0 && getRegistryGeneration() === generation) {
+    hydrationFieldNames.set(ClassType, { generation, names });
+  }
+  return names;
 }
 
 // NOTE: generateSchema moved to schema/utils.ts

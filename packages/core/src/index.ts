@@ -1121,6 +1121,7 @@ export const smrtPlugin: typeof import('./vite-plugin/index').smrtPlugin = (
 };
 export {
   createPageRead,
+  pageTableExists,
   withoutPageReadScope,
   withPageReadScope,
 } from './page-read.js';

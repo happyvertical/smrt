@@ -137,6 +137,12 @@ the application decides what it shows.
 | `NostrIdentityCollection` | Nostr identity lookup (includes NIP-05) |
 | `OidcIdentityCollection` | OIDC identity lookup |
 
+In a core `withPageReadScope` for a read-only page, relationship type lookups by
+slug and term lookups by relationship ID share identical SELECT results. Each
+call hydrates its own models and checks term activity against the current time.
+Consumers still authorize access to the owning relationship. Transactions and
+the lookups made by Profiles' relationship mutation helpers read fresh.
+
 `ProfileCollection.findUniqueGlobalPersonByEmail(email)` is the supported
 verified-identity lookup. It reads across tenant scopes and returns a Profile
 only when the case-insensitive email has exactly one match and that row is a

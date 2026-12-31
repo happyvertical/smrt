@@ -2,6 +2,7 @@ import {
   createPageRead,
   isEmbeddedDatabase,
   isPostgresDatabase,
+  pageTableExists,
   withEmbeddedWriteTransaction,
   withoutPageReadScope,
 } from '@happyvertical/smrt-core';
@@ -431,7 +432,6 @@ const readActiveMembership = createPageRead<boolean>();
 const readLearnerProfileLink = createPageRead<boolean>();
 const readGuardianRelationshipType = createPageRead<string | null>();
 const readEnrollmentCurriculum = createPageRead<boolean>();
-const readPinStorageExists = createPageRead<boolean>();
 const readReleaseGatedEnrollment = createPageRead<boolean>();
 
 function isIdentityReadAction(
@@ -644,6 +644,12 @@ export class LearnerService {
     return !this.transactionState;
   }
 
+  protected hasReadTable(table: string): Promise<boolean> {
+    this.assertServiceOpen();
+    return this.canSharePageReads
+      ? pageTableExists(this.db, table)
+      : this.db.tableExists(table);
+  }
   private activeMember(
     request: { tenantId: string; actorUserId: string },
     userId: string,
@@ -1128,10 +1134,7 @@ export class LearnerService {
     request: LearnerRequest,
     enrollment: Enrollment,
   ) {
-    const storageExists = () => this.db.tableExists('enrollment_release_pins');
-    const exists = await (this.canSharePageReads
-      ? readPinStorageExists(this.db, [], storageExists)
-      : storageExists());
+    const exists = await this.hasReadTable('enrollment_release_pins');
     const selection = exists
       ? await resolveEnrollmentLessons(
           this.db,
@@ -1420,7 +1423,7 @@ export class LearnerService {
     request: LearnerRequest,
     selector: { enrollmentId?: string; lessonId?: string },
   ) {
-    if (!(await this.db.tableExists('workbook_activities'))) return null;
+    if (!(await this.hasReadTable('workbook_activities'))) return null;
     return (await LessonActivityCollection.create({ db: this.db })).get(
       { tenantId: request.tenantId, learnerId: request.learnerId, ...selector },
       { cache: false },
@@ -1471,7 +1474,7 @@ export class LearnerService {
     enrollmentId: string,
     lessonId: string,
   ): Promise<Date | null> {
-    if (!(await this.db.tableExists('lesson_work_filings'))) return null;
+    if (!(await this.hasReadTable('lesson_work_filings'))) return null;
     const filings = await this.db.list('lesson_work_filings', {
       tenant_id: request.tenantId,
       learner_id: request.learnerId,

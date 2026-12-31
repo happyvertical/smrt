@@ -472,3 +472,9 @@ bypass sharing. Keep actions, endpoints, jobs and mutations outside the scope,
 including any check that must observe writes. Use `withoutPageReadScope` at
 fresh authorization boundaries. This optimization provides no database snapshot
 or write invalidation.
+
+Use `pageTableExists(db, table)` for optional storage in a read-only loader.
+It delegates to the adapter and shares positive and negative results for the
+same table, executor and principal only within that page. An error is retried.
+A new request, a transaction or a call outside the scope probes live.
+Keep schema changes and write preconditions on the adapter's live API.

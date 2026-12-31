@@ -3,13 +3,13 @@ import {
   AssetCollection,
   withPrivateAssetAccess,
 } from '@happyvertical/smrt-assets';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import { getTestDatabase, withPageReadScope } from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LessonAssetCollection } from '../collections.js';
 import {
   CourseAssetCollection,
@@ -182,6 +182,35 @@ async function fixture() {
   };
   return { ...f, db, service, claims, asset, link, scope, guardianProfile };
 }
+
+it('shares storage probes across lesson cards and checks again on the next page', async () => {
+  const f = await fixture();
+  try {
+    const probe = vi.spyOn(f.db, 'tableExists');
+    const load = () =>
+      f.as(f.own, () =>
+        withPageReadScope(() =>
+          Promise.all(
+            [f.lesson, f.secondLesson].map((lesson) =>
+              f.service.listLessonMaterials({
+                ...f.own,
+                ...f.scope,
+                lessonId: String(lesson.id),
+              }),
+            ),
+          ),
+        ),
+      );
+    const videoProbes = () =>
+      probe.mock.calls.filter(([name]) => name === 'lesson_external_videos');
+    expect(await load()).toEqual([[], []]);
+    expect(videoProbes()).toHaveLength(1);
+    await load();
+    expect(videoProbes()).toHaveLength(2);
+  } finally {
+    await f.db.close?.();
+  }
+});
 
 describe('signLessonPrintable roles (SMRT #4657)', () => {
   const pdf = { mimeType: 'application/pdf' };

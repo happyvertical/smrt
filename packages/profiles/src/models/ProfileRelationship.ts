@@ -11,6 +11,7 @@ import {
   SmrtObject,
   type SmrtObjectOptions,
   smrt,
+  withoutPageReadScope,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import type { ProfileRelationshipTerm } from './ProfileRelationshipTerm';
@@ -112,7 +113,7 @@ export class ProfileRelationship extends SmrtObject {
    * @param endedAt - End date for the term
    */
   async endCurrentTerm(endedAt: Date): Promise<void> {
-    const activeTerm = await this.getActiveTerm();
+    const activeTerm = await withoutPageReadScope(() => this.getActiveTerm());
     if (activeTerm) {
       await activeTerm.end(endedAt);
     }

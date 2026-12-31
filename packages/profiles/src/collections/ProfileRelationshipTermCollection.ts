@@ -22,6 +22,7 @@ export class ProfileRelationshipTermCollection extends SmrtCollection<ProfileRel
     return await this.list({
       where: { relationshipId },
       orderBy: ['startedAt DESC'],
+      pageRead: true,
     });
   }
 
