@@ -6,7 +6,7 @@ servers no longer install or dispatch Cookbook and app-editor tools.
 
 - Plan with Kitchen or Planner. Use `smrt cookbook validate` and
   `smrt cookbook apply` during development. The
-  [source migration guide](../../packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source)
+  [source migration guide](https://github.com/happyvertical/smrt/blob/main/packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source)
   describes how to move a hosted Cookbook to application-owned source.
 - Replace `cookbookExposure` with a qualified model list in `consumer.routes`
   in `smrt.config.ts`, or pass that list to `smrt({ expose })`. Use `[]` when
