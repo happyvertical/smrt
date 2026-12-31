@@ -22,11 +22,12 @@
 # packages; the every-PR gate stays SDK-free (validate:ios structural, lane a).
 # =============================================================================
 
-name: Mobile (KMP)
+name: Mobile
 
 on:
   pull_request:
     paths:
+      - 'Package.swift'
       - 'packages/smrt-mobile/**'
       - 'packages/smrt-android/**'
       - 'packages/smrt-ios/**'
@@ -185,6 +186,15 @@ jobs:
           pnpm turbo run build
           --filter="@happyvertical/smrt-access-relay"
           --filter="@happyvertical/smrt-connection-ticket"
+
+      - name: Test platform tooling and shared device contracts
+        run: >-
+          node --test
+          packages/smrt-android/test/host.test.mjs
+          packages/smrt-android/test/native-session-config.test.mjs
+          packages/smrt-android/test/apk-release.test.mjs
+          packages/smrt-android/test/uploads.test.mjs
+          packages/smrt-mobile/src/media/media.test.ts
 
       # The published package is not the checkout: file modes differ (#6474).
       - name: Build an APK with the packed tool

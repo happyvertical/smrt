@@ -24,7 +24,7 @@ const put = (path, content) => {
 
 try {
   const [{ filename, files }] = JSON.parse(
-    run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], {
+    run('npm', ['pack', '--json', '--pack-destination', dir], {
       cwd: PACKAGE,
     }),
   );
@@ -33,6 +33,19 @@ try {
     'Gradle outputs and local toolchain settings must stay out of the npm artifact',
   );
   run('tar', ['xzf', join(dir, filename), '-C', dir]);
+  put('package/device-client-smoke.mjs', `
+    import assert from 'node:assert/strict';
+    import { connectNativeDevice } from '@happyvertical/smrt-android/media';
+    import { createNativeUploads, uploadProgress } from '@happyvertical/smrt-android/uploads';
+    await assert.rejects(connectNativeDevice().request('files.pick'), { code: 'unsupported' });
+    const uploads = createNativeUploads(async (method) => {
+      assert.equal(method, 'uploads.list');
+      return { uploads: [] };
+    });
+    assert.deepEqual(await uploads.list(), []);
+    assert.equal(uploadProgress({ state: 'sending', sizeBytes: 10, bytesSent: 5 }), 0.5);
+  `);
+  run(process.execPath, [join(dir, 'package/device-client-smoke.mjs')]);
   // The release publishes with pnpm, which drops these bits; npm keeps them.
   run('chmod', ['-R', 'a-x,a+X', join(dir, 'package/project')]);
   run('chmod', ['a-x', join(dir, 'package/project/gradlew')]);

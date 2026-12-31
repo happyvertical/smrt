@@ -88,6 +88,19 @@ Persist the ID and reacquire the URL when you need to read it. Apps can
 stream directly to their own consumers and keep large files out of WebView
 memory.
 
+Import the packaged `@happyvertical/smrt-android/media` and
+`@happyvertical/smrt-android/uploads` clients from the app. For example:
+
+```ts
+import { connectNativeDevice, createDeviceMedia, type NativeMessagePort } from '@happyvertical/smrt-android/media';
+import { createNativeUploads } from '@happyvertical/smrt-android/uploads';
+
+const host = window as Window & { smrtNative?: NativeMessagePort };
+const device = connectNativeDevice(host.smrtNative);
+const media = createDeviceMedia(device.request, { origin: location.origin });
+const uploads = createNativeUploads(device.request);
+```
+
 The message port is `window.smrtNative`. It takes JSON messages containing
 `id`, `method`, and optional `params`. Replies carry the same `id` with a
 `result` or an `error` with `code` and `message`. The shared mobile client

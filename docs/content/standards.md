@@ -68,27 +68,16 @@ packages/<name>/
 
 ### Non-TypeScript packages
 
-`packages/smrt-mobile` (Kotlin Multiplatform), `packages/smrt-android`
-(Android/Compose), `packages/smrt-ios` (SwiftUI/XcodeGen), and
-`packages/smrt-ios-cloud-session` (SwiftPM) are the monorepo's private native
-non-TypeScript packages (ADR 0001). They keep the workspace wrapper surface
-(`package.json`, `AGENTS.md`, `CLAUDE.md` shim, `README.md`) but are exempt —
-via the `NON_TYPESCRIPT_PACKAGES` set in `scripts/check-standards.mjs` — from
-the TypeScript-specific requirements: no `vitest.config.ts` and no vitest
-`test`/`test:watch` scripts (their tests are Gradle/kotlin.test and Swift
-XCTest, run by the `.github/workflows/mobile.yml` lane), no `typecheck` script
-(the Kotlin/Swift compilers typecheck), and no `dist` in `files` (nothing
-publishes to npm: `private: true`, Maven/SPM publishing deferred per the ADR
-0001 Phase 0 decision record; because they are `private: true`, they are
-excluded from `.changeset/config.json`'s npm fixed release group as enforced by
-`scripts/check-standards.mjs`). Their always-on structural gates are
-`validate:shell` / `validate:android` / `validate:ios`, wired as each package's
-`build` script.
-
-`packages/smrt-android-host` and `packages/smrt-capacitor-session` are also in
-`NON_TYPESCRIPT_PACKAGES`: they publish native/ESM host tooling (`private: false`,
-coordinated in `.changeset/config.json`) while their Kotlin/Java builds run in
-`mobile.yml` and `validate-plugin.mjs`.
+`packages/smrt-mobile` combines internal mobile contracts with the legacy
+Kotlin Multiplatform foundation. `packages/smrt-ios` provides a SwiftPM
+platform product and the legacy XcodeGen sample. Their npm workspaces are
+private. `packages/smrt-android` publishes its Android build tool, app template,
+and browser client. `packages/smrt-capacitor-session` publishes a native Java
+plugin. These native-toolchain packages qualify for the test and configuration
+exceptions in `NON_TYPESCRIPT_PACKAGES` in `scripts/check-standards.mjs`.
+The structural validators run on the normal build path. Android also builds
+its client declarations. Native builds, lint and unit tests run through
+Gradle or SwiftPM in `.github/workflows/mobile.yml`.
 
 ### Forbidden at any package root or src
 
@@ -1006,7 +995,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 Current baseline as of the `0.81.x` standards ratification (#6619):
 
 - **Toolchain floor**: Node `>=26.0.0`, pnpm `>=11.13.1` (`pnpm@11.25.0`), TypeScript `6.0.3`, Vite `8.3.x` (`oxc.decorator` with `legacy: true` and `emitDecoratorMetadata: true`), Vitest `4.1.x`, Svelte `5` (uniform UI peer floor `^5.57.0`), SvelteKit `3.x`, Biome `2.5.3`.
-- **Workspace inventory**: `100` packages under `packages/*` (`93` public packages published to npm under `@happyvertical/*`, including `4` deployable applications/services `app-shell`, `vault-relay`, `smrt-playground`, and `smrt-workbench`; plus `7` private gate, stub, or native packages excluded from `.changeset/config.json`: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `102` workspace members (`93` publishable packages coordinated in `.changeset/config.json` at `0.81.x`).
+- **Workspace inventory**: `99` packages under `packages/*` (`94` public packages published to npm under `@happyvertical/*`, including `4` deployable applications/services `app-shell`, `vault-relay`, `smrt-playground`, and `smrt-workbench`; plus `5` private gate, stub, or native packages excluded from `.changeset/config.json`: `bundle-gate`, `gnode`, `mcp-conformance-fixture`, `smrt-ios`, `smrt-mobile`) and `2` internal host workspaces (`packages/smrt-playground/host`, `packages/smrt-workbench/host`) = `101` workspace members (`94` publishable packages coordinated in `.changeset/config.json` at `0.81.x`).
 - **Structural gates active on `main`**: `check:standards` (99/99 passing), `check:readmes` (101/101 passing), `check:package-dag`, `check:no-smrt-peers`, `check:new-surface` (`surface-ledger.json` + graduation gate on new packages), `check-coverage-policy.mjs` + `check:coverage` (`scripts/coverage-policy.json`), `check:node-roots`, `check:agents-chain` (32 KiB cap across 102 chains), `audit:policy` (`audit-policy.json`), `svelte-check-a11y.mjs`, token/layer checks, `check-required-reasons.mjs`, `check-hand-written-ddl.mjs`, `check-generated-knowledge-untouched.mjs`, and `knowledge:check --strict`.
 - **Tracked progressive ratchets**:
   - Per-tier line-coverage `pending` / `interimFloor` uplift in `scripts/coverage-policy.json` (`scripts/check-coverage-policy.mjs`) and [`PRODUCTION_READINESS.md`](./PRODUCTION_READINESS.md);

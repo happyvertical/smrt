@@ -311,12 +311,10 @@ are reserved pending extraction. The catalog lists current implementations.
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
 | [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Shared mobile implementation for Android and iOS. The Kotlin Multiplatform application framework is retiring. |
-| [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
-| [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | **Retiring.** Packages a `smrt-desktop` app as a standalone Android app (test builds). |
+| [`smrt-android`](./packages/smrt-android/README.md) | Experimental | Standalone debug APK packaging, private local Node runtime, and opt-in native device integration. |
 | [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | **Retiring.** Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
-| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
-| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | **Retiring.** SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
+| [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftPM hosted WebKit sessions and native photo and location adapters. Standalone custody is pending. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
 | [`smrt-gnode`](./packages/gnode/README.md) | Internal | Federation stub library (`private: true`, not implemented and not published). |

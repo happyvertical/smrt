@@ -1,9 +1,13 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "extends": ["//"],
+  "extends": [
+    "//"
+  ],
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build"
+      ],
       "inputs": [
         "bin/**",
         "lib/**",
@@ -20,9 +24,14 @@
         "AGENTS.md",
         "CLAUDE.md",
         "README.md",
-        "package.json"
+        "package.json",
+        "tsconfig.device.json",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/media/**",
+        "$TURBO_ROOT$/packages/smrt-mobile/src/uploads/**"
       ],
-      "outputs": []
+      "outputs": [
+        "dist/device/**"
+      ]
     }
   }
 }

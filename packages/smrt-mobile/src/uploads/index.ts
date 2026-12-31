@@ -1,7 +1,11 @@
 // The queued upload vocabulary was adapted from happyvertical/smrt#6667
 // by Will Griffin (d7dda245ab). The application owns its server protocol.
 
-import type { DeviceFile } from '../media/index.js';
+import {
+  type DeviceFile,
+  NativeDeviceError,
+  type NativeRequest,
+} from '../media/index.js';
 
 export type UploadState =
   | 'queued'
@@ -79,4 +83,81 @@ export function uploadProgress(upload: QueuedUpload): number {
     return 0;
   }
   return Math.min(1, Math.max(0, upload.bytesSent / upload.sizeBytes));
+}
+
+/** Adapt the trusted platform message port to the opted-in upload queue. */
+export function createNativeUploads(request: NativeRequest) {
+  return {
+    async enqueue(input: EnqueueUpload) {
+      const result = await request('uploads.enqueue', input);
+      return uploadRecord(result, 'upload');
+    },
+    async list() {
+      const result = await request('uploads.list');
+      if (
+        !result ||
+        typeof result !== 'object' ||
+        !('uploads' in result) ||
+        !Array.isArray(result.uploads)
+      )
+        throw new NativeDeviceError('invalid_response', 'Invalid upload list');
+      return result.uploads.map(parseUpload);
+    },
+    async resume() {
+      await request('uploads.resume');
+    },
+    async retry(id: string) {
+      await request('uploads.retry', { id });
+    },
+    async cancel(id: string) {
+      await request('uploads.cancel', { id });
+    },
+    async remove(id: string) {
+      await request('uploads.remove', { id });
+    },
+  };
+}
+
+function uploadRecord(value: unknown, key: 'upload') {
+  if (!value || typeof value !== 'object' || !(key in value)) {
+    throw new NativeDeviceError('invalid_response', 'Invalid upload result');
+  }
+  return parseUpload(value[key]);
+}
+
+const states = new Set([
+  'queued',
+  'sending',
+  'verifying',
+  'waiting',
+  'needs-sign-in',
+  'done',
+  'failed',
+  'cancelled',
+]);
+
+function parseUpload(value: unknown): QueuedUpload {
+  if (!value || typeof value !== 'object') {
+    throw new NativeDeviceError('invalid_response', 'Invalid upload state');
+  }
+  const entry = value as Partial<QueuedUpload>;
+  if (
+    !entry.state ||
+    !states.has(entry.state) ||
+    ![
+      entry.id,
+      entry.fileId,
+      entry.fileName,
+      entry.createdAt,
+      entry.updatedAt,
+    ].every((field) => typeof field === 'string') ||
+    ![entry.sizeBytes, entry.bytesSent, entry.partCount, entry.partsDone].every(
+      (field) =>
+        typeof field === 'number' && Number.isSafeInteger(field) && field >= 0,
+    ) ||
+    (entry.message !== undefined && typeof entry.message !== 'string')
+  )
+    throw new NativeDeviceError('invalid_response', 'Invalid upload state');
+
+  return entry as QueuedUpload;
 }

@@ -38,6 +38,7 @@ targets:
     sources:
       - Sources/SmrtIos
       - Sources/SmrtIosNative/Media
+      - ../smrt-mobile/src/ios
     settings:
       base:
         PRODUCT_MODULE_NAME: SmrtIos

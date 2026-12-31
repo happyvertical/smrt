@@ -1,6 +1,9 @@
 #if os(iOS)
 import CoreLocation
 import Foundation
+#if SWIFT_PACKAGE
+import SmrtMobileSupport
+#endif
 
 /// Explicit, one-shot location metadata. Keep it separate from the photo bytes.
 @MainActor
@@ -12,6 +15,18 @@ public final class NativePhotoLocation: NSObject, CLLocationManagerDelegate {
     public struct Reading: Sendable {
         public let permission: Permission
         public let location: CLLocation?
+
+        /// The portable device state. The existing permission reports the OS grant.
+        public let state: String
+
+        fileprivate init(permission: Permission, location: CLLocation?, reduced: Bool = false) {
+            self.permission = permission
+            self.location = location
+            state = LocationOutcome.resolve(
+                allowed: permission == .granted, denied: permission == .denied,
+                reduced: reduced, hasFix: location != nil
+            ).rawValue
+        }
     }
 
     private let enabled: Bool
@@ -74,7 +89,10 @@ public final class NativePhotoLocation: NSObject, CLLocationManagerDelegate {
         manager.delegate = nil
         manager.stopUpdatingLocation()
         let permission = Self.permission(manager.authorizationStatus)
-        continuation.resume(returning: Reading(permission: permission, location: permission == .granted ? location : nil))
+        continuation.resume(returning: Reading(
+            permission: permission, location: permission == .granted ? location : nil,
+            reduced: manager.accuracyAuthorization == .reducedAccuracy
+        ))
     }
 
     public nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {

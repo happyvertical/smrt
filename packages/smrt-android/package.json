@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-android",
-  "version": "0.51.13",
+  "version": "0.81.7",
   "description": "Packages one SMRT application as a standalone Android test app with a local Node server and native device capabilities",
   "author": "HappyVertical",
   "license": "MIT",
@@ -12,17 +12,20 @@
     "lib",
     "project",
     "NATIVE-SESSION-RELEASE.md",
-    "UPLOADS.md"
+    "UPLOADS.md",
+    "dist/device"
   ],
   "scripts": {
-    "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs",
+    "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs && npm run build:device",
     "validate:android": "node scripts/validate-android.mjs",
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew test",
-    "clean": "rm -rf build library/build sample/build .gradle .kotlin",
+    "clean": "rm -rf build library/build sample/build .gradle .kotlin dist",
     "test": "node --test test/host.test.mjs test/native-session-config.test.mjs test/apk-release.test.mjs test/uploads.test.mjs",
     "test:connected": "node --test test/computer.test.mjs",
-    "test:packed": "node test/packed.mjs"
+    "test:packed": "node test/packed.mjs",
+    "build:device": "tsc -p tsconfig.device.json",
+    "prepack": "npm run build:device"
   },
   "repository": {
     "type": "git",
@@ -40,7 +43,8 @@
   },
   "devDependencies": {
     "@peculiar/x509": "2.2.0",
-    "reflect-metadata": "0.2.2"
+    "reflect-metadata": "0.2.2",
+    "typescript": "6.0.3"
   },
   "engines": {
     "node": ">=26.0.0"
@@ -48,5 +52,15 @@
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
+  },
+  "exports": {
+    "./media": {
+      "types": "./dist/device/media/index.d.ts",
+      "import": "./dist/device/media/index.js"
+    },
+    "./uploads": {
+      "types": "./dist/device/uploads/index.d.ts",
+      "import": "./dist/device/uploads/index.js"
+    }
   }
 }

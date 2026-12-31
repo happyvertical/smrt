@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageCount": 96,
+  "packageCount": 94,
   "catalogCount": 65,
   "aggregateCount": 69,
   "english": 21226,
@@ -311,11 +311,6 @@
       "english": 0,
       "spanish": 0
     },
-    "smrt-android-host": {
-      "kind": "framework",
-      "english": 0,
-      "spanish": 0
-    },
     "smrt-app-mcp": {
       "kind": "interface",
       "english": 15,
@@ -342,11 +337,6 @@
       "spanish": 0
     },
     "smrt-ios": {
-      "kind": "framework",
-      "english": 0,
-      "spanish": 0
-    },
-    "smrt-ios-cloud-session": {
       "kind": "framework",
       "english": 0,
       "spanish": 0

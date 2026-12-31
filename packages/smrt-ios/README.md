@@ -1,11 +1,16 @@
 # @happyvertical/smrt-ios
 
-Use the root `SmrtIos` SwiftPM product for the native Swift platform surface on iOS 17+. It includes the [cloud browser session](CLOUD-SESSION.md) and native camera, photo picker, and one-shot location. Cloud pages have no native JavaScript bridge. To use native capture, provide a presenter from the app's scene and a directory in its private container. Add the camera usage description when the app chooses camera access. The system photo picker supplies one selected image without broad library permissions. Location requires `NativePhotoLocation(enabled: true)`, a location usage description, and user permission. The app decides when to request it and where to put the sidecar. Picked files can retain metadata already present in the original image.
+Use the root `SmrtIos` SwiftPM product for the native Swift platform surface on iOS 17+. It includes the [cloud browser session](CLOUD-SESSION.md) and native camera, photo picker, and one-shot location. Cloud pages have no native JavaScript bridge. To use native capture, provide a presenter from the app's scene and a directory in its private container. Add the camera usage description when the app chooses camera access. The system photo picker supplies one selected image without broad library permissions. Location requires `NativePhotoLocation(enabled: true)`, a location usage description, and user permission. The app decides when to request it and where to put the sidecar. A reading exposes a portable state of `granted`, `approximate`, `denied` or `unavailable`. Picked files can retain metadata already present in the original image.
 
 The standalone [embedded Node simulator diagnostic](LocalRuntimeFixture/README.md) checks the public SQL SDK custody gate. Secure standalone storage is pending iOS support in the SDK and app runtime.
 
-## Legacy KMP sample
+## Migration
 
+Replace the former `SmrtCloudBrowser` SwiftPM product and module import with
+`SmrtIos` from the repository root. Reuse your existing WebKit storage
+namespace and browser-return configuration.
+
+## Legacy KMP sample
 
 The SwiftUI half of the smrt mobile foundation (ADR 0001, epic #1745, Phase 6
 issue #1743): `MobileTheme` design tokens, a tab shell scaffold bound to

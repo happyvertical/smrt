@@ -19,7 +19,7 @@
       ],
       "consumers": [
         "@happyvertical/smrt-desktop",
-        "@happyvertical/smrt-android-host"
+        "@happyvertical/smrt-android"
       ]
     }
   },
@@ -51,31 +51,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-android",
     "grandfathered": true,
-    "summary": "Android Compose foundation for smrt mobile apps: MobileTheme design tokens, the bottom-tab shell scaffold bound to smrt-mobile's MobileShellState, and the native platform adapters (ML Kit barcode."
-  },
-  {
-    "kind": "package",
-    "name": "@happyvertical/smrt-android-host",
-    "issue": 6450,
-    "nearest": [
-      "@happyvertical/smrt-android",
-      "@happyvertical/smrt-desktop"
-    ],
-    "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules.",
-    "summary": "CLI and native Android host template packaging a smrt-desktop server with embedded Node behind an Android WebView.",
-    "graduation": {
-      "frameworkReason": "Embedding the SMRT server and handling its Android lifecycle are platform responsibilities shared across apps.",
-      "tier": "ALTERNATE",
-      "coverageWaiver": "Native Android Gradle and Kotlin host template verified via mobile.yml Gradle test/lint/assemble and test:packed suites.",
-      "owners": [
-        "@willgriffin",
-        "@happyvertical/maintainers"
-      ],
-      "consumers": [
-        "@happyvertical/smrt-desktop"
-      ],
-      "consumerExemption": "Single-platform native Android host distribution boundary isolating embedded Node, Gradle/Kotlin toolchain, and Android process/storage rules (#6450)."
-    }
+    "summary": "Android packaging for one standalone SMRT app with a private Node server, WebView and opt-in native integration."
   },
   {
     "kind": "package",
@@ -282,7 +258,7 @@
       ],
       "consumers": [
         "@happyvertical/smrt-access-relay",
-        "@happyvertical/smrt-android-host",
+        "@happyvertical/smrt-android",
         "@happyvertical/smrt-desktop"
       ]
     }
@@ -429,30 +405,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-ios",
     "grandfathered": true,
-    "summary": "SwiftUI foundation for smrt mobile apps: MobileTheme design tokens, the tab shell scaffold bound to smrt-mobile's MobileShellState, and the native platform adapters (VisionKit barcode, Speech."
-  },
-  {
-    "kind": "package",
-    "name": "@happyvertical/smrt-ios-cloud-session",
-    "issue": 6531,
-    "nearest": [
-      "@happyvertical/smrt-ios"
-    ],
-    "reason": "Standalone SwiftPM library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return with zero KMP, npm, or external SwiftPM dependencies. smrt-ios is an XcodeGen/SwiftUI foundation tied to the SmrtMobile KMP framework, so cloud-browser hosts cannot depend on it without pulling in KMP.",
-    "summary": "Standalone SwiftPM iOS library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return.",
-    "graduation": {
-      "frameworkReason": "WKWebView session persistence and system browser return handling belong at the iOS boundary for all apps.",
-      "tier": "ALTERNATE",
-      "coverageWaiver": "Private native SwiftPM iOS library verified via swift test XCTests and the iOS simulator WKWebView fixture.",
-      "owners": [
-        "@willgriffin",
-        "@happyvertical/maintainers"
-      ],
-      "consumers": [
-        "ios-cloud-browser-hosts"
-      ],
-      "consumerExemption": "Single-platform native SwiftPM iOS WKWebView adapter boundary isolating persistent cloud browser sessions without Kotlin Multiplatform or npm dependencies (#6531)."
-    }
+    "summary": "SwiftPM platform adapter with hosted WebKit sessions, one-shot browser return and private native capture."
   },
   {
     "kind": "package",
@@ -536,7 +489,7 @@
     "kind": "package",
     "name": "@happyvertical/smrt-mobile",
     "grandfathered": true,
-    "summary": "Kotlin Multiplatform shared mobile foundation for smrt apps: durable SQLDelight offline write-queue, offline pack store + integrity, evidence capture model, pack i18n resolver, shell state, and."
+    "summary": "Internal mobile contracts and legacy Kotlin Multiplatform code for Android and iOS."
   },
   {
     "kind": "package",
@@ -1089,6 +1042,28 @@
     "name": "@happyvertical/smrt-analytics#./ui",
     "grandfathered": true,
     "summary": "Declarative UI slot metadata and module descriptors for smrt-analytics."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./media",
+    "issue": 6725,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-mobile"
+    ],
+    "reason": "The shared mobile implementation stays internal. The Android platform package ships the app-facing client for its origin-checked native dispatcher.",
+    "summary": "Typed Android media capture, durable file, streaming and location client."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-android#./uploads",
+    "issue": 6725,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-mobile"
+    ],
+    "reason": "The browser transport and device handle come from the Android media entry point. This entry supplies the separate opt-in native upload operation contract.",
+    "summary": "Typed Android resumable upload operations and progress projection."
   },
   {
     "kind": "entry-point",

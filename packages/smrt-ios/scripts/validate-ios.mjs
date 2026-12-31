@@ -195,6 +195,7 @@ run('xcrun', [
   '-target', 'arm64-apple-ios17.0-simulator', '-F', 'Frameworks',
   ...swiftSources(join(PKG, SRC)),
   ...swiftSources(join(PKG, 'Sources/SmrtIosNative/Media')),
+  ...swiftSources(join(SMRT_MOBILE, 'src/ios')),
 ], PKG);
 
 run('xcodegen', ['generate'], PKG);

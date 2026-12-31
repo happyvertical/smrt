@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "lib": ["ES2022", "DOM"],
+    "types": [],
+    "strict": true,
+    "declaration": true,
+    "rootDir": "../smrt-mobile/src",
+    "outDir": "dist/device"
+  },
+  "files": [
+    "../smrt-mobile/src/media/index.ts",
+    "../smrt-mobile/src/uploads/index.ts"
+  ]
+}

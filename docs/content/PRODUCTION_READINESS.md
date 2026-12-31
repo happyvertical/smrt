@@ -99,8 +99,8 @@ classify workspace members into four explicit operational categories (#6632):
   domain-model libraries; downstream consumer applications must not depend on them
   for business-object schemas or services.
 - **Private native wrappers & internal test gates (`7` workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
-  `@happyvertical/smrt-android`, `@happyvertical/smrt-ios`,
-  `@happyvertical/smrt-ios-cloud-session`, `@happyvertical/smrt-mobile` (Kotlin
+  `@happyvertical/smrt-android` (debug APK builds), `@happyvertical/smrt-ios` (native hosted integration),
+  `@happyvertical/smrt-mobile` (Kotlin
   Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
   (internal CI verification harnesses), plus `@happyvertical/smrt-gnode` (quarantined

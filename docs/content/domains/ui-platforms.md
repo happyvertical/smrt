@@ -6,7 +6,7 @@ sidebar_label: Browser, desktop & mobile UI
 
 # Browser, desktop and native mobile UI
 
-> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-app-shell`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-desktop`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`) · **`Internal`** (`smrt-android-host`, `smrt-android`, `smrt-ios`, `smrt-ios-cloud-session`, `smrt-workbench-host`, `smrt-playground-host`)
+> **Readiness**: **`Stable`** (`smrt-ui`, `smrt-svelte`, `smrt-template-sveltekit`, `smrt-template-site-static-json`) · **`Preview`** (`smrt-web`, `smrt-app-runtime`, `smrt-app-shell`, `smrt-planner`, `smrt-playground`, `smrt-workbench`, `smrt-desktop`, `smrt-preferences`, `smrt-product-kit`, `smrt-connection-ticket`, `smrt-manual`, `smrt-support-contract`, `smrt-mobile-contract`, `smrt-mobile`, `smrt-capacitor-session`) · **`Experimental`** (`smrt-vault-relay`, `smrt-access-relay`, `smrt-android`) · **`Internal`** (`smrt-ios`, `smrt-workbench-host`, `smrt-playground-host`)
 
 Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive collections, deploy across local/self-hosted/cloud runtime profiles, and package for desktop or native mobile without duplicating contracts.
 
@@ -34,13 +34,12 @@ Build Svelte 5 interfaces on domain-neutral `--smrt-*` primitives, wire reactive
 ### Desktop, mobile & experimental relays
 
 - **Desktop (`@happyvertical/smrt-desktop`, `Preview`)**: Versioned sidecar manifest, runtime bundler, assistant-plugin launcher, and Tauri wrapper (`wrapper/`).
-- **Mobile (`Preview` / `Internal`)**: `@happyvertical/smrt-mobile-contract` (`Preview`), [`@happyvertical/smrt-mobile`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/README.md) (`Preview`), and `@happyvertical/smrt-capacitor-session` (`Preview`). [`smrt-android`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-android/README.md), [`smrt-ios`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/README.md), and [`smrt-ios-cloud-session`](https://github.com/happyvertical/smrt/tree/main/packages/smrt-ios-cloud-session) (`private: true` SwiftPM persistent WKWebView session) are `Internal` foundations.
+- **Mobile (`Preview` / `Internal`)**: `@happyvertical/smrt-mobile-contract` (`Preview`), [`@happyvertical/smrt-mobile`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile/README.md) (`Preview`), and `@happyvertical/smrt-capacitor-session` (`Preview`). [`smrt-android`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-android/README.md) and [`smrt-ios`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-ios/README.md) own native integration. Android has standalone debug APK tooling and a native WebView bridge. iOS provides a persistent hosted WKWebView session via SwiftPM, with standalone custody pending.
 
 :::warning Experimental companion relay & internal hosts
 
 - **`@happyvertical/smrt-access-relay` (`Experimental`)**: Blind TLS-pinned phone-to-desktop relay for remote access without port forwarding (published runtime dependency of `@happyvertical/smrt-desktop`).
 - **`@happyvertical/smrt-vault-relay` (`Experimental`)**: Server-side blind Ed25519-authenticated encrypted snapshot relay gated by `backup.vault`.
-- **[`@happyvertical/smrt-android-host`](https://github.com/happyvertical/smrt/blob/main/packages/smrt-android-host/README.md) (`Internal`, `private: true`)**: Test debug APK wrapper around `smrt-desktop` only (no release signing, Play Store packaging, or iOS support).
 
 :::
 

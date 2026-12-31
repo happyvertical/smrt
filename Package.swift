@@ -6,13 +6,15 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v13)],
     products: [.library(name: "SmrtIos", targets: ["SmrtIos"])],
     targets: [
+        .target(name: "SmrtMobileSupport", path: "packages/smrt-mobile/src/ios"),
         .target(
             name: "SmrtIos",
+            dependencies: ["SmrtMobileSupport"],
             path: "packages/smrt-ios/Sources/SmrtIosNative"
         ),
         .testTarget(
             name: "SmrtIosNativeTests",
-            dependencies: ["SmrtIos"],
+            dependencies: ["SmrtIos", "SmrtMobileSupport"],
             path: "packages/smrt-ios/Tests/SmrtIosNativeTests"
         ),
     ]
