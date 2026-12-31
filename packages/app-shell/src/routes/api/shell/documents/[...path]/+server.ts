@@ -17,6 +17,7 @@ import {
 } from '@happyvertical/smrt-ingestion/local-intake';
 import {
   DOCUMENTS_API_BASE,
+  documentSession,
   documentShared,
   handleDocumentsApi,
   IntakeError,
@@ -34,9 +35,15 @@ const MAX_SHARE_BYTES = 64;
 
 const respond: RequestHandler = guarded(async (event) => {
   // Nobody is a 401 and anyone but the owner a 403, as on every shell route,
-  // before anything says whether documents are on here. The intake then asks
-  // for more: the owner's own browser session (`documentSession`).
+  // before anything says whether documents are on here. Then the owner's own
+  // browser session (`documentSession`), before a method, a header or a body
+  // is looked at.
   await ownerOf(event);
+  try {
+    await documentSession(event, event.request.method !== 'GET');
+  } catch (error) {
+    return intakeFailureResponse(error);
+  }
   const share = SHARE.exec(event.url.pathname.replace(/\/+$/, ''));
   if (!share) return handleDocumentsApi(event);
   try {
@@ -52,6 +59,12 @@ const respond: RequestHandler = guarded(async (event) => {
       )
     )
       throw new IntakeError('unsupported', 'Send JSON.');
+    // Never buffer more than the choice itself: the server's body limit is the
+    // size of a document.
+    if (
+      !(Number(event.request.headers.get('content-length')) <= MAX_SHARE_BYTES)
+    )
+      throw new IntakeError('invalid', 'That request could not be read.');
     const text = await event.request.text();
     let on: unknown;
     try {

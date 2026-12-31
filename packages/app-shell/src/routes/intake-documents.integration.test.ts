@@ -107,6 +107,9 @@ function event(path: string, init: RequestInit = {}, as: Who = {}) {
   const headers = new Headers(init.headers);
   const origin = as.origin === undefined ? url.origin : as.origin;
   if (changing && origin) headers.set('origin', origin);
+  // A browser sends a body's length; `Request` leaves it to the connection.
+  if (typeof init.body === 'string' && !headers.has('content-length'))
+    headers.set('content-length', String(Buffer.byteLength(init.body)));
   if (as.bearer) headers.set('authorization', 'Bearer something');
   const who = as.who === undefined ? h.owner : as.who;
   return {
@@ -178,6 +181,13 @@ describe('off unless the product turns it on', () => {
     expect(await documentsAvailable()).toBe(false);
     expect((await api('/items')).status).toBe(404);
     expect((await upload('a.pdf', pdf(['text']))).status).toBe(404);
+    // Off is a 404 whatever the request looks like.
+    const id = '00000000-0000-4000-8000-000000000001';
+    for (const [path, init] of [
+      [`/items/${id}/share`, { method: 'POST', body: 'not json' }],
+      [`/items/${id}`, { method: 'POST' }],
+    ] as const)
+      expect((await api(path, init)).status, path).toBe(404);
     await expect(
       loadDocuments(event('/documents') as never),
     ).rejects.toMatchObject({ status: 404 });
@@ -318,6 +328,56 @@ dns.lookup = function guarded(host, ...rest) {
         .status,
     ).toBe(403);
     expect((await list()).items).toEqual([]);
+  });
+
+  it('checks the session before a method, a type or a body, and opens no page without it', async () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const others: Who[] = [
+      { bearer: true },
+      { kind: 'agent' },
+      { phone: true },
+    ];
+    for (const as of others) {
+      const what = JSON.stringify(as);
+      const odd: [string, RequestInit][] = [
+        [`/items/${id}/share`, { method: 'POST', body: 'not json' }],
+        [`/items/${id}`, { method: 'POST' }],
+        [`/items/${id}/resolve`, {}],
+      ];
+      for (const [path, init] of odd)
+        expect((await api(path, init, as)).status, `${what} ${path}`).toBe(403);
+      // The pages answer the same: never an empty page, never "not allowed".
+      await expect(
+        loadDocuments(event('/documents', {}, as) as never),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        loadDocument({
+          ...(event(documentHref(id), {}, as) as object),
+          params: { id },
+        } as never),
+      ).rejects.toMatchObject({ status: 403 });
+    }
+    await expect(
+      loadDocument({
+        ...(event('/documents/x') as object),
+        params: { id: 'x' },
+      } as never),
+    ).rejects.toMatchObject({ status: 404 });
+    // The choice is a few bytes; more, or no length, is not read at all.
+    const json = { 'content-type': 'application/json' };
+    for (const headers of [
+      { ...json, 'content-length': '50000000' },
+      { ...json, 'content-length': 'unknown' },
+    ])
+      expect(
+        (
+          await api(`/items/${id}/share`, {
+            method: 'POST',
+            headers,
+            body: '{"on":true}',
+          })
+        ).status,
+      ).toBe(400);
   });
 
   it('refuses what is not one PDF, before anything is kept', async () => {

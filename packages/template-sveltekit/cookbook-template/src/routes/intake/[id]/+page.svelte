@@ -20,7 +20,7 @@
     const response = await fetch('?/share', {
       method: 'POST',
       body,
-      headers: { 'x-sveltekit-action': 'true' },
+      headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
     });
     if (deserialize(await response.text()).type !== 'success') throw new Error('not saved');
     await invalidateAll();

@@ -27,11 +27,13 @@ import {
   DOCUMENT_TOOLS,
   IntakeError,
   type IntakePrincipal,
+  intakeFailureResponse,
   type LocalIntake,
   type OwnerSession,
   type SharedDocumentStore,
 } from '@happyvertical/smrt-ingestion/local-intake';
 import { createPreferenceStore } from '@happyvertical/smrt-preferences';
+import { error } from '@sveltejs/kit';
 import {
   MAX_SHARED_DOCUMENTS,
   SHARED_KIND,
@@ -303,6 +305,23 @@ async function documentOwner(event: DocumentEvent): Promise<Principal> {
 /** The owner's JSON routes (list, upload, one item, close as handled, the original). */
 export function handleDocumentsApi(event: DocumentEvent): Promise<Response> {
   return documents().api.handle(event);
+}
+
+/**
+ * The same check for a page load: the refusal's own status, so a page never
+ * opens for a credential, an agent session or a phone, and never shows "not
+ * allowed" because the choice could not be read.
+ */
+export async function forDocumentPage<T>(
+  event: DocumentEvent,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    await documentSession(event, false);
+    return await read();
+  } catch (cause) {
+    error(intakeFailureResponse(cause).status);
+  }
 }
 
 /** Whether online AI may read this document: the owner's choice alone. */
