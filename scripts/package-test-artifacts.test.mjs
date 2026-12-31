@@ -48,6 +48,34 @@ test('publish gate checks actual tar paths, including declarations and files out
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('publish gate allows starter TypeScript specs only inside shipped consumer templates', () => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-packed-template-tests-'));
+  try {
+    const content = join(root, 'content');
+    for (const allowed of [
+      'package/template/src/lib/objects/__tests__/objects.test.ts',
+      'package/cookbook-template/src/lib/__tests__/waiting.test.ts',
+      'package/dist/templates/cookbook/src/lib/__tests__/waiting.test.ts',
+    ]) {
+      mkdirSync(dirname(join(content, allowed)), { recursive: true });
+      writeFileSync(join(content, allowed), 'export {};');
+    }
+    const tarball = join(root, 'package.tgz');
+    const pack = () => {
+      const result = spawnSync('tar', ['-czf', tarball, '-C', content, 'package'], { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    pack();
+    assert.doesNotThrow(() => assertNoPackedTests(tarball));
+
+    const disallowed = join(content, 'package/template/src/lib/__tests__/fixture.js');
+    mkdirSync(dirname(disallowed), { recursive: true });
+    writeFileSync(disallowed, '');
+    pack();
+    assert.throws(() => assertNoPackedTests(tarball), /template\/src\/lib\/__tests__\/fixture\.js/);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('artifact detection supports normalized paths without removing runtime helpers', () => {
   for (const file of ['dist/x.test.js', 'dist/x.spec.d.ts', 'dist/x.test.js.map', 'dist/__tests__/fixture.js', 'dist/test-stubs/x.js']) {
     assert.equal(isTestArtifact(file), true, file);

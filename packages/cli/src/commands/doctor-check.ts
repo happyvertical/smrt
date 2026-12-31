@@ -225,7 +225,7 @@ function* walkSourceFiles(dir: string): Generator<string> {
  */
 function extractSvelteScripts(raw: string): string {
   const out: string[] = raw.split('').map((c) => (c === '\n' ? '\n' : ' '));
-  const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+  const scriptRe = /<script\b[^>]*>([\s\S]*?)<\/script(?:\s[^>]*)?>/gi;
   for (const match of raw.matchAll(scriptRe)) {
     const full = match[0];
     const body = match[1];
@@ -682,7 +682,7 @@ function stringLiteral(value: string): string | undefined {
 }
 
 function decoratorNamesForSmrt(codeOnly: string): string[] {
-  const esc = (v: string) => v.replace(/\$/g, '\\$');
+  const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const names = new Set(['smrt']);
   for (const m of codeOnly.matchAll(
     /import\s*(?:type\s*)?\{([^}]*)\}\s*from/g,
