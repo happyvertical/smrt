@@ -454,6 +454,7 @@ const VALID_NEW_PACKAGE = {
     'Isolated distribution boundary for optional native runtime dependency.',
   summary: 'Optional native runtime adapter shared across consuming apps.',
   graduation: {
+    frameworkReason: 'All callers need the same native adapter contract independent of product UI.',
     tier: 'T3',
     owners: ['@alice', '@bob'],
     consumers: ['@acme/app-one', '@acme/app-two'],
@@ -942,3 +943,88 @@ test('repository surface-ledger.json carries a non-empty single-line summary on 
     [],
   );
 });
+
+test('package admission needs a distinct framework rationale even with a consumer exemption', () => {
+  for (const frameworkReason of [undefined, ' ', 5, 'one\ntwo', '<fill in>', VALID_NEW_PACKAGE.reason]) {
+    const result = withNewPackage((entry) => {
+      entry.graduation.frameworkReason = frameworkReason;
+      entry.graduation.consumers = [];
+      entry.graduation.consumerExemption = 'Approved single-vendor platform adapter.';
+      return entry;
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.output, /graduation.frameworkReason/);
+  }
+});
+
+test('ADR 0007 rejects product and builder coupling, domain-aware shells and live cookbook starters', () =>
+  withRoot(recorded({
+    'packages/core/src/vendor.ts': "export { foo } from '@happyvertical/ergot-sdk/client';",
+    'packages/cli/src/editor.ts': "import '../../core/src/app-models.ts';",
+    'packages/core/src/loader.mjs': "import('@happyvertical/smrt-app-shell/engine');",
+    'packages/smrt-desktop/src/stock.ts': "import { stock } from '../../inventory/src/index.js';",
+    'packages/smrt-web/src/Page.svelte': "<script>import '@happyvertical/smrt-sales';</script>",
+    'packages/template-example/template/src/app.ts': "require('virtual:smrt-cookbook-app');",
+    'packages/template-example/host/server.ts': "readFile('smrt.cookbook.json');",
+    'packages/template-example/template/package.json': JSON.stringify({
+      dependencies: { adapter: 'npm:@happyvertical/tricia-sdk@1' },
+      optionalDependencies: { '@ergot/client': '1' },
+      peerDependencies: { '@happyvertical/smrt-cookbook': '1' },
+    }),
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const name of [
+      '@happyvertical/ergot-sdk/client', '@happyvertical/smrt-app-shell/engine',
+      '@happyvertical/smrt-inventory', '@happyvertical/smrt-sales', '@happyvertical/smrt-core/app-models',
+      'virtual:smrt-cookbook-app', 'smrt.cookbook.json',
+      '@happyvertical/tricia-sdk', '@ergot/client', '@happyvertical/smrt-cookbook',
+    ]) {
+      assert.ok(result.output.includes('→ ' + name), result.output);
+    }
+  }));
+
+test('ADR 0007 allows platform primitives, design tools, domain collaboration, tests and documentation', () =>
+  withRoot(recorded({
+    'packages/smrt-desktop/src/bridge.ts': "import '@happyvertical/smrt-core'; // '@happyvertical/smrt-sales'",
+    'packages/cli/src/plan.ts': "import '@happyvertical/smrt-core/cookbook';",
+    'packages/commerce/src/positions.ts': "import '@happyvertical/smrt-inventory';",
+    'packages/core/src/load.test.ts': "import '@happyvertical/ergot-sdk';",
+    'packages/template-example/template/src/start.ts': "/* 'smrt.cookbook.json' */ import '@happyvertical/smrt-svelte';",
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 0, result.output);
+  }));
+
+test('ADR 0007 legacy counts cannot cover extra references, other files or other subpaths and must shrink', () => {
+  const path = 'packages/core/src/legacy.ts';
+  const legacy = "import '@happyvertical/smrt-app-shell/engine';";
+  withRoot(recorded({
+    [path]: legacy,
+    'scripts/framework-boundaries.json': JSON.stringify({
+      'core/src/legacy.ts → @happyvertical/smrt-app-shell/engine': 1,
+    }),
+  }), (root) => {
+    assert.equal(run(CHECK, root).code, 0);
+    writeFileSync(join(root, path), legacy.repeat(2));
+    assert.match(run(CHECK, root).output, /2 references, allowed 1/);
+    writeFileSync(join(root, path), legacy.replace('engine', 'embed'));
+    writeFileSync(join(root, 'packages/core/src/new.ts'), legacy);
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /new.ts → .*app-shell\/engine/);
+    assert.match(result.output, /legacy.ts → .*app-shell\/embed/);
+    assert.match(result.output, /dropped to 0/);
+  });
+});
+
+test('ADR 0007 rejects publication of the former editor and growth of the frozen list', () =>
+  withRoot(recorded({
+    'packages/core/package.json': JSON.stringify({ name: '@happyvertical/smrt-app-models' }),
+    'scripts/framework-boundaries.json': JSON.stringify({ 'other.ts → @ergot/sdk': 1000 }),
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /core\/package.json → @happyvertical\/smrt-app-models/);
+    assert.match(result.output, /frozen ADR 0007 exception count/);
+  }));

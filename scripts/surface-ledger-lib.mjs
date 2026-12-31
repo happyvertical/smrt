@@ -286,6 +286,7 @@ export function template(item) {
       {
         ...base,
         graduation: {
+          frameworkReason: '<why the contract belongs in SMRT instead of an app or its SDK>',
           tier: 'T3',
           owners: ['<primary-maintainer>', '<secondary-maintainer>'],
           consumers: ['<independent-consumer-1>', '<independent-consumer-2>'],
@@ -336,6 +337,16 @@ export function validatePackageGraduation(
       `${id}: "graduation" metadata object is required for new packages (tier, owners, and consumers or consumerExemption; see ${GRADUATION_DOC_REF})`,
     );
     return problems;
+  }
+
+  if (
+    !isSingleLineString(gradObj.frameworkReason) ||
+    gradObj.frameworkReason.trim().startsWith('<') ||
+    gradObj.frameworkReason.trim() === String(entry.reason ?? '').trim()
+  ) {
+    problems.push(
+      `${id}: "graduation.frameworkReason" must explain in one line why SMRT owns this contract instead of an app or its SDK, separately from "reason" (ADR 0007)`,
+    );
   }
 
   const isMeasuredTier = GRADUATION_TIERS.includes(gradObj.tier);

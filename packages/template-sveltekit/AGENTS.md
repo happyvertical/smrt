@@ -72,9 +72,10 @@ Starter SvelteKit 3 template (`smrt app:create --template=sveltekit` /
 - `vite.config.ts` is `[sveltekit(), smrt()]`. `smrt.config.ts` (`runtime.profile`,
   `consumer.packages`: profiles, tenancy, users, reports) plus authored TS
   (`src/lib/objects`) is the ongoing code-first definition; `*.cookbook.json` is
-  an initial scaffold blueprint (`smrt cookbook apply`), and live mutable runtime
-  hosting (`createCookbookHost` / `cookbookHostVite`, `agents/cookbook-host.md`) is
-  opt-in. Base template hosts `@happyvertical/smrt-reports:RuntimeReport` over
+  a design-time blueprint. The bundled cookbook overlay still starts the legacy
+  host even with explicit composition. Do not extend that coupling under
+  [ADR 0007](../../docs/adr/0007-framework-and-application-boundaries.md).
+  Base template hosts `@happyvertical/smrt-reports:RuntimeReport` over
   REST; the Cookbook overlay uses `hostedModels` or opted-in recipe superset (#3749).
 - `pnpm db:migrate` builds first to refresh generated artifacts, then holds the
   shared operation/writer lock across the manifest-driven migration. Never

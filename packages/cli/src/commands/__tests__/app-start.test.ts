@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -34,11 +34,24 @@ describe('app starter orientation', () => {
     const guide = readFileSync(join(root, 'agents/start-app.md'), 'utf8');
     expect(guide).toContain(DEFAULT_TEMPLATE);
     expect(guide).toContain('smrt.application.json');
-    expect(guide).toContain('--runtime-composition');
     expect(guide).toContain('https://github.com/happyvertical/smrt-start');
-    expect(
-      existsSync(join(root, 'packages/template-sveltekit/cookbook-template')),
-    ).toBe(true);
+    expect(guide).toContain('ADR 0007');
+    expect(guide).not.toContain('--runtime-composition');
+  });
+
+  it('ships the same product ownership rules in both starter blocks', () => {
+    const block = renderAgentsBlock({
+      frameworkPath: '.agents/smrt-framework.md',
+      intentIndexPath: '.agents/smrt-knowledge/intents/index.md',
+    });
+    expect(block).toContain('why the app or its SDK cannot own');
+    for (const template of [
+      'template-sveltekit',
+      'template-site-static-json',
+    ]) {
+      const path = join(root, 'packages', template, 'template/AGENTS.md');
+      expect(readFileSync(path, 'utf8')).toContain(block);
+    }
   });
 
   it('links the guide from help and generated downstream guidance', () => {
@@ -54,7 +67,9 @@ describe('app starter orientation', () => {
     expect(reference).toContain(APP_START_GUIDE_URL);
     expect(reference).toContain(DEFAULT_TEMPLATE);
     expect(reference).toContain('smrt.application.json');
-    expect(reference).toContain('--runtime-composition');
+    expect(reference).not.toContain('--runtime-composition');
+    expect(reference).toContain('one platform shell per app');
+    expect(reference).toContain('Cookbooks are design-time inputs only');
     expect(reference).toContain('existing models, pages, and workflows');
     expect(reference).toContain('knowledge:architecture-context');
   });

@@ -1,0 +1,140 @@
+// ADR 0007. Like the ledger, this runs from a clean checkout without a build.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
+
+// Freeze existing debt alongside the per-file checks. Lower this ceiling
+// when retiring exceptions. A new exception is never an admission path.
+const MAX_LEGACY_REFERENCES = 89;
+
+const products =
+  /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;
+const builder = /^@happyvertical\/smrt-app-shell(?:\/|$)/;
+const editor = /^@happyvertical\/smrt-(?:core\/)?app-models(?:\/|$)/;
+const platforms =
+  /^(?:app-runtime|smrt-(?:desktop|web|android(?:-host)?|ios(?:-cloud-session)?|mobile|capacitor-(?:app|session)))\//;
+const domains =
+  /^@happyvertical\/smrt-(?:commerce|inventory|products|sales|education|manufacturing|bookings|expenses|human-resources|timesheets|budgets|subscriptions|marketing|ads|affiliates)(?:[-/]|$)/;
+const cookbook =
+  /^(?:virtual:smrt-cookbook|@happyvertical\/smrt-(?:svelte\/cookbook|core\/cookbook|cookbook|template-sveltekit\/host))(?:[-/]|$)|(?:^|\/)smrt\.cookbook\.json$/;
+
+function forbidden(file, specifier) {
+  const starter =
+    /^template-[^/]+\/(?:(?:cookbook-)?template\/|host\/|package\.json$)/.test(
+      file,
+    );
+  const platform =
+    platforms.test(file) ||
+    /^smrt-svelte\/src\/components\/(?:app|workspace)\//.test(file);
+  if (products.test(specifier) || editor.test(specifier)) return true;
+  if (builder.test(specifier)) return !file.startsWith('app-shell/');
+  if ((starter || platform) && cookbook.test(specifier)) return true;
+  return platform && domains.test(specifier);
+}
+
+function* files(root, dir = '') {
+  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const path = posix.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (
+        entry.name.startsWith('.') ||
+        SKIP_DIRS.has(entry.name) ||
+        ['build', 'coverage', 'testing', 'target'].includes(entry.name)
+      )
+        continue;
+      yield* files(root, path);
+    } else if (
+      entry.isFile() &&
+      (entry.name === 'package.json' ||
+        (/\.(?:[cm]?[jt]sx?|svelte)$/.test(path) && !TEST_FILE.test(path)))
+    ) {
+      yield path;
+    }
+  }
+}
+
+function* references(file, text) {
+  if (file.endsWith('/package.json')) {
+    const pkg = JSON.parse(text);
+    // A product or the previously proposed editor cannot join the workspace.
+    if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
+    for (const deps of [
+      pkg.dependencies,
+      pkg.optionalDependencies,
+      pkg.peerDependencies,
+      pkg.devDependencies,
+    ]) {
+      for (const [name, version] of Object.entries(deps ?? {})) {
+        yield name;
+        const alias = /^npm:(@[^/]+\/[^@]+)/.exec(version);
+        if (alias) yield alias[1];
+      }
+    }
+    return;
+  }
+  // Include literal runtime lookups as well as import/export.
+  // Ignore prose in comments, including backtick-quoted examples.
+  let code;
+  for (const match of text.matchAll(
+    /(['"\x60])((?:@|virtual:|\.\.\/|\.\/|smrt\.cookbook)[\w./:-]+)\1/g,
+  )) {
+    let spec = match[2];
+    if (spec.startsWith('.')) {
+      const target = posix.join(posix.dirname(file), spec);
+      if (target.split('/')[0] !== file.split('/')[0]) {
+        const subpath = target
+          .replace(/^smrt-/, '')
+          .replace(/^([^/]+)\/src\//, '$1/')
+          .replace(/\.[cm]?[jt]sx?$/, '');
+        spec = '@happyvertical/smrt-' + subpath;
+      }
+    }
+    if (!forbidden(file, spec)) continue;
+    code ??= blankNonCode(text);
+    if (code[match.index] === match[1]) yield spec;
+  }
+}
+
+function boundaryCounts(root) {
+  const counts = new Map();
+  const packages = join(root, 'packages');
+  for (const file of files(packages)) {
+    const text = readFileSync(join(packages, file), 'utf8');
+    for (const spec of references(file, text)) {
+      if (!forbidden(file, spec)) continue;
+      const key = file + ' → ' + spec;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+  return Object.fromEntries([...counts].sort());
+}
+
+export function checkFrameworkBoundaries(root) {
+  const path = join(root, 'scripts/framework-boundaries.json');
+  const legacy = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {};
+  const actual = boundaryCounts(root);
+  const problems = [];
+  if (
+    Object.values(legacy).reduce((sum, count) => sum + count, 0) >
+    MAX_LEGACY_REFERENCES
+  ) {
+    problems.push('The frozen ADR 0007 exception count cannot grow.');
+  }
+  for (const [key, count] of Object.entries(legacy)) {
+    if (!Number.isSafeInteger(count) || count < 1)
+      problems.push('Invalid exception count for ' + key);
+  }
+  for (const key of new Set([...Object.keys(actual), ...Object.keys(legacy)])) {
+    const count = actual[key] ?? 0;
+    const allowed = legacy[key] ?? 0;
+    if (count > allowed)
+      problems.push(
+        `${key} (${count} references, allowed ${allowed}). Keep product code downstream, domain policy out of shells and cookbooks at generation time (ADR 0007).`,
+      );
+    if (count < allowed)
+      problems.push(
+        `${key} dropped to ${count}. Reduce or remove the old exception in scripts/framework-boundaries.json.`,
+      );
+  }
+  return problems;
+}

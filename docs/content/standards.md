@@ -895,7 +895,9 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 ## 12. Upstream package graduation standard
 
-Every new domain feature or vertical workflow **starts in the downstream application** (`L0`/`L1`). Code graduates into `packages/*` only along the ratified `L0`–`L4` ladder:
+Apply [ADR 0007](../adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
+
+Record the independent framework or domain contract and why an application or its SDK cannot own it. For a new package put that evidence in `graduation.frameworkReason`, separate from the reason for declining the nearest existing package. This is required even with a consumer exemption.
 
 | Level | Location | Consumer & Boundary Bar |
 |---|---|---|
@@ -907,7 +909,7 @@ Every new domain feature or vertical workflow **starts in the downstream applica
 
 ### Mandatory 8-gate upstream admission checklist
 
-Every new `packages/<name>` directory requires an approved issue/RFC and a non-grandfathered `kind: "package"` record in `surface-ledger.json` carrying `summary` and `graduation: { tier, owners, consumers, consumerExemption?, coverageWaiver? }` (enforced and cross-checked against `scripts/coverage-policy.json` in CI by `scripts/check-new-surface.mjs`):
+Every new `packages/<name>` directory requires an approved issue/RFC and a non-grandfathered `kind: "package"` record in `surface-ledger.json` carrying `summary` and `graduation: { frameworkReason, tier, owners, consumers, consumerExemption?, coverageWaiver? }` (enforced and cross-checked against `scripts/coverage-policy.json` in CI by `scripts/check-new-surface.mjs`):
 
 1. **Multi-consumer proven reuse**: Used by at least **2 independent consuming applications** in production (or 1 production app + 1 non-catalog in-repo package dependency; `bundle-gate` and `planner` do **not** count), proven across at least 2 downstream releases (unless an explicit architectural `consumerExemption` is recorded and approved).
 2. **Non-duplication & ownership proof**: Intent index (`docs/knowledge/intents/index.md`) and `surface-ledger.json` (`nearest` + `reason`) prove no existing package can own the capability.
@@ -931,7 +933,7 @@ Do **not** admit (and schedule extraction or deprecation for existing packages t
 
 ## 13. Downstream application module organization & extraction
 
-Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) and [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md)) use `smrt.config.ts` + TypeScript as their ongoing project definition (`*.cookbook.json` is reserved for initial scaffolding or explicit `cookbookHost` runtime mode) and structure local capabilities under `src/lib/modules/<domain>/`:
+Applications own their TypeScript and configuration after generation. Cookbooks are design-time inputs only. The following module organization is a suggested convention. Products may publish their own SDKs and choose a different layout.
 
 - **`src/lib/objects/index.ts` (scanned barrel)**: Re-exports all local and module `@smrt()` models and collections so the smrt Vite scanner and `smrtVitestPlugin()` discover one deterministic object graph.
 - **`src/lib/objects/overrides/` (same-name app subclasses)**: Downstream tightening of upstream models (e.g., `class AppCustomer extends Customer` re-exported as `Customer`) preserving upstream table identity and `CONFIG_REQUIRED_FIELD_LOOSENED` safety.
@@ -944,7 +946,7 @@ Standard code-first smrt applications (see [`PROJECT_REQUIREMENTS.md`](./PROJECT
 
 ### Clean extraction protocol (L1 → L2/L3)
 
-When a downstream module meets the [§12](#12-upstream-package-graduation-standard) multi-consumer bar:
+After [§12](#12-upstream-package-graduation-standard) ownership and admission review approves extraction:
 
 1. **Freeze behavioral & minimal-row tests** in `src/lib/modules/<domain>/__tests__/`.
 2. **Relocate the module intact** into `packages/<domain>/src/` (or merge into an existing upstream owner). Because `models/` and `services/` avoided `$app/*`/`$env/*` and used `@crossPackageRef`, domain logic transfers without rewrite.
@@ -978,7 +980,7 @@ Every standard carries an explicit enforcement posture: **Enforced** (determinis
 | Rule | Status | Gate / Mechanism |
 |---|---|---|
 | Node `>=26.0.0`, pnpm `>=11.13.1`, Vite 8 + `oxc.decorator`, lockstep semver `^0.81.x` (`workspace:*` forbidden) | **Enforced** (templates) / **Advisory** (external) | `scripts/verify-template-packed-exports.test.mjs`, [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
-| `smrt.config.ts` + TS as ongoing definition; `*.cookbook.json` for initial scaffold; `cookbookHost` opt-in only | **Advisory** (ratified architecture) | [`CONTEXT.md`](https://github.com/happyvertical/smrt/blob/main/CONTEXT.md), [`PROJECT_REQUIREMENTS.md`](./PROJECT_REQUIREMENTS.md) |
+| Application-owned composition, one app per platform shell, design-time cookbooks | **Progressive ratchet** for known dependencies, review for behavior | [ADR 0007](../adr/0007-framework-and-application-boundaries.md), `pnpm check:new-surface` |
 | `vitest.config.ts` with `smrtVitestPlugin()`, `*.test.ts` + `*.spec.ts`, matching `testTimeout === hookTimeout`, `biome.json`, and `test`/`lint`/`format-check` scripts | **Enforced** (templates) / **Advisory** (external) | [`TESTING_STANDARD.md`](https://github.com/happyvertical/smrt/blob/main/TESTING_STANDARD.md), `packages/template-sveltekit/template/` |
 | Local features isolated in `src/lib/modules/<domain>/` with zero `$app/*` / `$env/*` in models/services and `src/lib/objects/index.ts` barrel | **Enforced** (`smrt doctor --check`) | `smrt doctor --check`, `smrt-dev-mcp` `review-smrt-project`, [§13](#13-downstream-application-module-organization--extraction) |
 

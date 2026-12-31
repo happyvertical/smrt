@@ -24,7 +24,9 @@ packages), plus 2 internal host workspaces (`packages/smrt-playground/host` and
 `packages/smrt-workbench/host`).
 
 [Start here for smrt app work](agents/start-app.md) for new apps, UI rebuilds,
-the CLI-bundled SvelteKit starter, and Cookbook composition.
+platform choices and design-time scaffolding. See [framework and application
+ownership](docs/adr/0007-framework-and-application-boundaries.md) before proposing
+a shared capability.
 
 ## Define once, expose deliberately
 
@@ -199,7 +201,7 @@ Status legend:
 | [`smrt-cli`](./packages/cli/README.md) | Stable | Developer CLI, schema commands, generation, and knowledge tooling. |
 | [`smrt-app-cli`](./packages/app-cli/README.md) | Preview | Reusable branded application CLI and stdio MCP bridge. |
 | [`smrt-app-runtime`](./packages/app-runtime/README.md) | Preview | Validated local, self-hosted, and cloud composition with safe bootstrap, provider diagnostics, and profile-selected workers. |
-| [`smrt-app-shell`](./packages/app-shell/README.md) | Preview | An ordinary smrt app that builds and runs a person's own smrt app from definitions: versioned changes with undo, owner approvals, sandboxed code methods, MCP and an assistant. |
+| [`smrt-app-shell`](./packages/app-shell/README.md) | Preview | Existing product builder pending extraction under ADR 0007. Supports versioned changes with undo, owner approvals, sandboxed code methods, MCP and an assistant. |
 | [`smrt-workbench`](./packages/smrt-workbench/README.md) | Preview | CWD-scoped package and project workbench for docs, APIs, routes, previews, and knowledge. |
 | [`smrt-workbench-host`](./packages/smrt-workbench/host/README.md) | Internal | Private SvelteKit browser host bundled with the workbench package. |
 | [`smrt-dev-mcp`](./packages/smrt-dev-mcp/README.md) | Stable | Development MCP server and repository knowledge tools. |

@@ -11,6 +11,7 @@
     "reason": "A relay that matches a phone to its desktop and forwards live, end-to-end encrypted bytes. smrt-vault-relay stores snapshots in a database and object store per account and brings smrt-subscriptions and SDK dependencies; this holds connections in memory, stores nothing, and its client half ships inside desktop apps. The ticket package is dependency-free and runs in browsers, and smrt-desktop is not something a hosted relay should install.",
     "summary": "Stateless end-to-end encrypted relay and client transport pairing mobile clients with desktop SMRT runtimes.",
     "graduation": {
+      "frameworkReason": "Desktop and mobile runtimes need a common transport independent of the product being paired.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -63,6 +64,7 @@
     "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules.",
     "summary": "CLI and native Android host template packaging a smrt-desktop server with embedded Node behind an Android WebView.",
     "graduation": {
+      "frameworkReason": "Embedding the SMRT server and handling its Android lifecycle are platform responsibilities shared across apps.",
       "tier": "ALTERNATE",
       "coverageWaiver": "Native Android Gradle and Kotlin host template verified via mobile.yml Gradle test/lint/assemble and test:packed suites.",
       "owners": [
@@ -134,6 +136,7 @@
     "reason": "Attention is a shared read projection of product-owned work across tenants and principals. Approvals owns a decision lifecycle and smrt-svelte owns UI primitives without a source or scoped read contract.",
     "summary": "Tenant- and principal-scoped read projection and shared Svelte components for actionable cross-product work items.",
     "graduation": {
+      "frameworkReason": "Domain packages need a common tenant-scoped projection while each app decides which actions to display.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -164,6 +167,7 @@
     "reason": "Planned money per subject plus a deny-by-default spend check. smrt-expenses records actuals and commitment drawdown but holds no plan or limit, and smrt-approvals is a generic decision gate with no money rules; this package binds an approval to an exact amount and reads expenses for the position without changing either.",
     "summary": "Approval-bound planned-money subject budgets with deny-by-default spend checks and committed/spent/remaining positions.",
     "graduation": {
+      "frameworkReason": "Approval and spend invariants belong to the budget domain across subjects, independent of application workflows.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -192,6 +196,7 @@
     "reason": "smrt-capacitor-session serves live-site WebView cookie shells and smrt-mobile is Kotlin Multiplatform without a WebView. This package supplies the bundled Capacitor app shape: config builder, static bundle copier, Node-only CI validator, Keystore-backed bearer storage, unified device bridge with browser fallback, and signed APK release tooling.",
     "summary": "Bundled Capacitor app kit providing config builder, static bundle copier, CI validator, Keystore-backed bearer storage, unified device bridge, and signed APK release tooling.",
     "graduation": {
+      "frameworkReason": "The Capacitor bridge translates device capabilities for any SMRT app while each app supplies its identity and policies.",
       "tier": "T1",
       "owners": [
         "@willgriffin",
@@ -214,6 +219,7 @@
     "reason": "Capacitor WebView shells (Hearth) keep a cookie session, not a native bearer session. smrt-mobile and smrt-android are private Kotlin/Compose packages with no WebView and no npm distribution, so they cannot supply a Capacitor plugin; this publishes the one plugin that flushes the WebView CookieManager.",
     "summary": "Capacitor Android plugin that flushes the WebView CookieManager to disk so cookie sessions survive abrupt process termination.",
     "graduation": {
+      "frameworkReason": "Persistence of WebView cookies across process termination is a platform concern independent of product sign-in flows.",
       "tier": "ALTERNATE",
       "coverageWaiver": "Java and Gradle Capacitor Android plugin verified via JDK compilation, validate-plugin.mjs, and Capacitor Android host smoke tests.",
       "owners": [
@@ -268,6 +274,7 @@
     "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts.",
     "summary": "Dependency-free signed connection ticket format, verifier, and test vectors binding endpoint identity and client capabilities.",
     "graduation": {
+      "frameworkReason": "Clients and servers must agree on endpoint identity and capability verification across runtime implementations.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -316,6 +323,7 @@
     "issue": 6654,
     "summary": "Browser-side Svelte controls, authoring and print views for versioned Education activities.",
     "graduation": {
+      "frameworkReason": "Controls implement the shared Education activity format while schools and applications choose their own screens.",
       "tier": "T3",
       "owners": ["@willgriffin", "@happyvertical/maintainers"],
       "consumers": ["happyvertical/hearthed.org"],
@@ -375,6 +383,7 @@
     "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle.",
     "summary": "Principal-bound headless foreman, worker registries, and CLI/ACP session orchestration contracts above agents, chat, and inference.",
     "graduation": {
+      "frameworkReason": "Agent runtimes need a shared principal and worker contract independent of the product initiating a session.",
       "tier": "T2",
       "owners": [
         "@willgriffin",
@@ -432,6 +441,7 @@
     "reason": "Standalone SwiftPM library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return with zero KMP, npm, or external SwiftPM dependencies. smrt-ios is an XcodeGen/SwiftUI foundation tied to the SmrtMobile KMP framework, so cloud-browser hosts cannot depend on it without pulling in KMP.",
     "summary": "Standalone SwiftPM iOS library (SmrtCloudBrowser) for persistent WKWebView cloud sessions and system-browser OIDC return.",
     "graduation": {
+      "frameworkReason": "WKWebView session persistence and system browser return handling belong at the iOS boundary for all apps.",
       "tier": "ALTERNATE",
       "coverageWaiver": "Private native SwiftPM iOS library verified via swift test XCTests and the iOS simulator WKWebView fixture.",
       "owners": [
@@ -473,6 +483,7 @@
     "reason": "A product manual needs one framework-neutral owner for authored Help and assistant retrieval that either a chat host or a Help route can use independently.",
     "summary": "Framework-neutral bundled product manuals for in-app Help routes and cited assistant retrieval.",
     "graduation": {
+      "frameworkReason": "Help renderers and retrieval tools need a common manual format while products own their content.",
       "tier": "T3",
       "pendingCoverageIssue": 6539,
       "owners": [
@@ -580,6 +591,7 @@
     "reason": "Product-side half of Work's support intake, delivered by configuration to any product. smrt-support is Work's case-side model (cases, lifecycle, routing) and must not gain a product-facing proxy, session or signing layer; the product kit sits on the other side of the same wire contract and depends on the contract package, not on smrt-support.",
     "summary": "Product-side integration kit for durable attention, signed in-app support intake, error reporting, analytics, and desktop hooks.",
     "graduation": {
+      "frameworkReason": "Shared integration interfaces can adapt framework events to optional services while the app selects providers and policy.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -644,6 +656,7 @@
     "reason": "Flat per-subject roadmaps (items in one group, blocked-by links, derived readiness, owner sign-off, templates) for any subject record. smrt-projects governance records are project-scoped and carry decisions and questions, not a dependency graph or readiness; smrt-approvals gates one revision-bound decision, not a standing checklist. Work items stay in Work and link by reference, so there is no dependency on smrt-projects.",
     "summary": "Flat per-subject roadmaps with cycle-checked blocker links, derived readiness, human owner sign-off, and reusable templates.",
     "graduation": {
+      "frameworkReason": "Dependency cycle detection and readiness are roadmap domain invariants independent of product planning workflows.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -714,6 +727,7 @@
     "reason": "The public wire contract, signing and fetch client shared by Work's server and every product, resolvable from the public registry without credentials. smrt-support owns the case-side data model, not the product wire contract, and a copy of the contract in each product (as happens today) is what this package replaces.",
     "summary": "Zero-credential public wire contract, request signing, and fetch client shared between HappyVertical Work and consuming products.",
     "graduation": {
+      "frameworkReason": "The existing support protocol targets a particular service. Review new service-specific features for a downstream SDK under ADR 0007.",
       "tier": "T3",
       "owners": [
         "@willgriffin",
@@ -838,6 +852,7 @@
     "reason": "Leaf orchestration package above core, facts, projects, attention, personas, and inference for periodic introspection, viewer-scoped daily logs, evidence curation, and governed model tuning without introducing cyclic dependencies into online runtime packages.",
     "summary": "Leaf orchestration package for periodic introspection, viewer-scoped daily logs, curated training datasets, and governed track tuning.",
     "graduation": {
+      "frameworkReason": "Training and introspection share viewer-scoped inference contracts while each product selects its data and policies.",
       "tier": "T2",
       "owners": [
         "@willgriffin",

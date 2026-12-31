@@ -23,7 +23,10 @@ Run package checks first, then the root gates:
 - `pnpm audit:policy` (dependency advisories). Dependency overrides target the
   advisory range; an ignored GHSA also needs an `audit-policy.json` record.
 - `pnpm check:new-surface`: every new package, exports key, `_smrt_` table or
-  `@smrt()` model needs a full `surface-ledger.json` entry.
+  `@smrt()` model needs a full `surface-ledger.json` entry. New packages
+  must justify framework ownership in `graduation.frameworkReason` even
+  when the independent consumer requirement is waived. This gate also
+  [checks application boundaries](#application-boundaries).
 - `pnpm check:coverage-policy --base origin/main`: coverage disposition for every
   pnpm workspace member and no new pending activations.
 - `pnpm check:node-roots`: built model roots load under plain Node (#4219);
@@ -42,3 +45,26 @@ only there (#5318).
 Release automation generates changesets; never author them.
 
 Lint/format, Vitest, Oxc, `svelte-check` gotchas: [root-gotchas.md](root-gotchas.md).
+
+## Application boundaries
+
+[ADR 0007](../docs/adr/0007-framework-and-application-boundaries.md) also
+applies to work within existing packages. Include ownership evidence in
+the issue or PR. For changes to shells and generators, include the
+behavior checks listed in the decision.
+
+`scripts/framework-boundaries.mjs` scans package manifests and literal
+references in JS, TypeScript and Svelte sources under `packages/`. It
+checks known product and builder dependencies, domain references in
+shared shells, and live cookbook dependencies in platform code, starter
+templates and their host. It skips tests, fixtures and build output.
+Run `node --test scripts/check-new-surface.test.mjs` to test the rules.
+
+`scripts/framework-boundaries.json` records existing exceptions by file,
+specifier and count. Delete or reduce the matching entry when removing
+a reference and lower the frozen count in the script. Never add or move
+an exception to accommodate new work.
+Review changes to the list and the rules themselves. Reviewers must also
+check for new product names, computed imports, native integrations,
+application-specific behavior and implicit multi-app hosting. Static
+checks cannot verify isolation, behavior or ownership.

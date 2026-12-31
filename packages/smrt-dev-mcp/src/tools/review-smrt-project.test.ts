@@ -81,9 +81,9 @@ export const sessions = [{ tenantId: 'tenant-1', role: 'admin' }];
     expect(codes).toContain('missing-happyvertical-dependencies');
     expect(codes).toContain('custom-object-manifest-generation');
     expect(codes).toContain('direct-storage-bypass');
-    expect(codes).toContain('custom-http-shell');
+    expect(codes).not.toContain('custom-http-shell');
     expect(codes).toContain('local-auth-tenancy');
-    expect(codes).toContain('missing-smrt-svelte-shell');
+    expect(codes).not.toContain('missing-smrt-svelte-shell');
     expect(parsed.summary.high).toBeGreaterThanOrEqual(1);
     expect(parsed.suggestedFollowUpIssues.length).toBe(parsed.findings.length);
   });
@@ -112,7 +112,7 @@ export class Compact extends SmrtObject {}
     expect(parsed.findings[0]).not.toHaveProperty('evidence');
   });
 
-  it('reports package-level router dependencies once per package', async () => {
+  it('allows apps to choose their own HTTP and UI stack', async () => {
     await writeFile(
       join(tmpDir, 'package.json'),
       JSON.stringify({
@@ -126,16 +126,10 @@ export class Compact extends SmrtObject {}
 
     const result = await reviewSmrtProject({ directory: tmpDir });
     const parsed = JSON.parse(result);
-    const httpShellFindings = parsed.findings.filter(
-      (finding: any) => finding.code === 'custom-http-shell',
+    expect(parsed.findings).toEqual([]);
+    expect(parsed.suggestedFollowUpIssues).toEqual([]);
+    expect(parsed.referenceChecks).toContain(
+      'Use one platform shell per app. The app chooses its UI and HTTP stack.',
     );
-
-    expect(httpShellFindings).toHaveLength(1);
-    expect(httpShellFindings[0].evidence).toEqual([
-      expect.objectContaining({
-        filePath: 'package.json',
-        detail: 'Declares custom router package(s): express.',
-      }),
-    ]);
   });
 });
