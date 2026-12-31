@@ -109,8 +109,9 @@ Add a full entry by hand (the generator never adds one, and grandfathered is fro
 Before adding it, search for existing surface you could extend:
   node packages/smrt-dev-mcp/dist/index.js review --directory <pkg> --format summary
   rg -n "<noun>" ${LEDGER_FILE}
-"nearest" must name entries already in the ledger; "reason" says why none was extended.
-New "package" entries must also include a one-line "summary" and "graduation" metadata
+"nearest" must name entries already in the ledger; "reason" says why none was extended;
+"summary" gives a concise one-line description of the surface item.
+New "package" entries must also include "graduation" metadata
 (tier matching scripts/coverage-policy.json, 2+ distinct owners, and 2+ independent consumers or consumerExemption; see ${GRADUATION_DOC_REF}).`);
   process.exit(1);
 }

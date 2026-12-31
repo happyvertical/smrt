@@ -28,6 +28,7 @@ tracked stand-ins; each names its issue).
 | Command set and the `./core` / `./app` exports, packaging | [agents/commands.md](agents/commands.md) |
 | Assistant, inference hosts, Send to kitchen, AI setup | [agents/assistant.md](agents/assistant.md) |
 | Sections, overviews, forms, fields, sample data, components, routes | [agents/shell.md](agents/shell.md) |
+| Qualified stock/package captions and bilingual compressed catalog | [agents/caption-validation.md](agents/caption-validation.md) |
 
 Longer references: `docs/plan-app.md`, `docs/inference-host.md`,
 `docs/mcp-widget.md`; `docs/test-matrix/` holds the per-issue test matrices

@@ -16,7 +16,8 @@
       "import": "./dist/index.js"
     },
     "./manifest": "./dist/manifest.json",
-    "./manifest.json": "./dist/manifest.json"
+    "./manifest.json": "./dist/manifest.json",
+    "./smrt-knowledge.json": "./dist/smrt-knowledge.json"
   },
   "scripts": {
     "build": "vite build --mode library",

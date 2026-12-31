@@ -51,3 +51,4 @@ Svelte components auto-register with `ModuleUIRegistry` on import of `@happyvert
 - **Orientation filtering is in-memory**: queries all images, then filters by dimensions
 
 Native processor loading: [agents/optional-loading.md](agents/optional-loading.md).
+Generated registration dependencies: [agents/registration-dependencies.md](agents/registration-dependencies.md).

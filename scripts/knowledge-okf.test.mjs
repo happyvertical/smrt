@@ -12,6 +12,7 @@ import test from 'node:test';
 import {
   buildComponentModels,
   checkBundle,
+  checkContextMapCompleteness,
   emitFrontmatter,
   parsePage,
   planBundle,
@@ -297,6 +298,7 @@ test('hand-authored pages need a type and every absolute link must resolve', (t)
     [
       '---',
       'type: Intent',
+      'stale_after: 2099-01-01T00:00:00Z',
       '---',
       '',
       'Use [jobs](/components/smrt-jobs.md).',
@@ -311,15 +313,15 @@ test('hand-authored pages need a type and every absolute link must resolve', (t)
     'intents/index.md',
     '# Intents\n\n* [Background](/intents/background-work.md)\n',
   );
-  assert.deepEqual(checkBundle(models, bundleDir), []);
+  assert.deepEqual(checkBundle(models, bundleDir, { now: NOW }), []);
 
   write(
     'intents/scheduled-runs.md',
-    '---\ntype: Intent\n---\nSee [x](/components/smrt-missing.md) and [y](/intents/nope.md#frag).\n',
+    '---\ntype: Intent\nstale_after: 2099-01-01T00:00:00Z\n---\nSee [x](/components/smrt-missing.md) and [y](/intents/nope.md#frag).\n',
   );
   write('solutions/untyped.md', '---\ntype: ""\n---\nbody\n');
   write('solutions/broken.md', '---\ntype: [unclosed\n---\nbody\n');
-  const summary = checkBundle(models, bundleDir)
+  const summary = checkBundle(models, bundleDir, { now: NOW })
     .map((issue) => `${issue.code} ${issue.file}`)
     .sort();
   assert.deepEqual(summary, [
@@ -364,10 +366,10 @@ test('a hand-authored link to a page the generator will write resolves before it
   mkdirSync(join(bundleDir, 'intents'), { recursive: true });
   writeFileSync(
     join(bundleDir, 'intents/new.md'),
-    '---\ntype: Intent\n---\nSee [jobs](/components/smrt-jobs.md) and [x](/components/nope.md).\n',
+    '---\ntype: Intent\nstale_after: 2099-01-01T00:00:00Z\n---\nSee [jobs](/components/smrt-jobs.md) and [x](/components/nope.md).\n',
   );
   assert.deepEqual(
-    checkBundle(models, bundleDir).map((issue) => issue.code),
+    checkBundle(models, bundleDir, { now: NOW }).map((issue) => issue.code),
     ['okf-dangling-link'],
   );
 });
@@ -383,14 +385,100 @@ test('a link to a stale on-disk page of a removed package does not resolve (#570
   mkdirSync(join(bundleDir, 'intents'), { recursive: true });
   writeFileSync(
     join(bundleDir, 'intents/old.md'),
-    '---\ntype: Intent\n---\nSee [gone](/components/smrt-gone.md) and [jobs](/components/smrt-jobs.md).\n',
+    '---\ntype: Intent\nstale_after: 2099-01-01T00:00:00Z\n---\nSee [gone](/components/smrt-gone.md) and [jobs](/components/smrt-jobs.md).\n',
   );
-  const issues = checkBundle(models, bundleDir);
+  const issues = checkBundle(models, bundleDir, { now: NOW });
   assert.deepEqual(
     issues.map((issue) => [issue.code, issue.file]),
     [['okf-dangling-link', 'docs/knowledge/intents/old.md']],
   );
   assert.match(issues[0].message, /smrt-gone/);
+});
+
+test('enforces missing, malformed, and expired stale_after review dates on hand-authored pages (#6629)', (t) => {
+  const { bundleDir, jobs, core } = setup(t);
+  const models = buildComponentModels(indexOf(jobs, core));
+  writeBundle(models, bundleDir, NOW);
+  mkdirSync(join(bundleDir, 'intents'), { recursive: true });
+
+  writeFileSync(
+    join(bundleDir, 'intents/missing-stale.md'),
+    '---\ntype: Capability\n---\nbody\n',
+  );
+  writeFileSync(
+    join(bundleDir, 'intents/invalid-stale.md'),
+    '---\ntype: Capability\nstale_after: next-quarter\n---\nbody\n',
+  );
+  writeFileSync(
+    join(bundleDir, 'intents/impossible-calendar.md'),
+    '---\ntype: Capability\nstale_after: 2027-02-30T00:00:00Z\n---\nbody\n',
+  );
+  writeFileSync(
+    join(bundleDir, 'intents/expired-stale.md'),
+    '---\ntype: Capability\nstale_after: 2026-10-01T00:00:00Z\n---\nbody\n',
+  );
+  writeFileSync(
+    join(bundleDir, 'intents/fresh-stale.md'),
+    '---\ntype: Capability\nstale_after: 2027-02-01T00:00:00Z\n---\nbody\n',
+  );
+
+  const issues = checkBundle(models, bundleDir, { now: NOW })
+    .map((issue) => `${issue.code} ${issue.file}`)
+    .sort();
+  assert.deepEqual(issues, [
+    'okf-stale-after-expired docs/knowledge/intents/expired-stale.md',
+    'okf-stale-after-invalid docs/knowledge/intents/impossible-calendar.md',
+    'okf-stale-after-invalid docs/knowledge/intents/invalid-stale.md',
+    'okf-stale-after-missing docs/knowledge/intents/missing-stale.md',
+  ]);
+});
+
+test('checkContextMapCompleteness requires CONTEXT-MAP.md in the SMRT monorepo and checks full workspace Packages column (#6629)', (t) => {
+  const { root, jobs, core } = setup(t);
+  const models = buildComponentModels(indexOf(jobs, core));
+  assert.deepEqual(checkContextMapCompleteness(models, root), []);
+
+  writeFileSync(
+    join(root, 'package.json'),
+    JSON.stringify({ name: '@happyvertical/smrt', private: true }),
+  );
+  const missingFile = checkContextMapCompleteness(models, root);
+  assert.equal(missingFile.length, 1);
+  assert.equal(missingFile[0].code, 'context-map-missing');
+
+  mkdirSync(join(root, 'packages', 'tool-only'), { recursive: true });
+  writeFileSync(
+    join(root, 'packages', 'tool-only', 'package.json'),
+    JSON.stringify({ name: '@happyvertical/smrt-tool-only', version: '0.81.0' }),
+  );
+  mkdirSync(join(root, 'packages', 'smrt-playground', 'host'), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(root, 'packages', 'smrt-playground', 'host', 'package.json'),
+    JSON.stringify({
+      name: '@happyvertical/smrt-playground-host',
+      private: true,
+    }),
+  );
+
+  // Prose-only mention outside the Packages table column does not satisfy the gate.
+  writeFileSync(
+    join(root, 'CONTEXT-MAP.md'),
+    '# Map\n\nMentioning `jobs` and `tool-only` in prose is not enough.\n\n| Area | Packages |\n|---|---|\n| Core | `core` |\n',
+  );
+  const missing = checkContextMapCompleteness(models, root);
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].code, 'context-map-package-missing');
+  assert.match(missing[0].message, /@happyvertical\/smrt-jobs/);
+  assert.match(missing[0].message, /@happyvertical\/smrt-tool-only/);
+  assert.match(missing[0].message, /@happyvertical\/smrt-playground-host/);
+
+  writeFileSync(
+    join(root, 'CONTEXT-MAP.md'),
+    '# Map\n\n| Area | Packages |\n|---|---|\n| Core | `core`, `jobs`, `tool-only`, `packages/smrt-playground/host` |\n',
+  );
+  assert.deepEqual(checkContextMapCompleteness(models, root), []);
 });
 
 test('seeding pending pages keeps their generated.at, so an unchanged pin yields no diff (#5705)', (t) => {

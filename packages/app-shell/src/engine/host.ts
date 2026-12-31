@@ -217,12 +217,15 @@ import {
   resourceLimitsFor,
   type WorkerLimits,
 } from './worker-handle.ts';
-import type {
-  BootInfo,
-  PackageBindingInfo,
-  PackageOperationInfo,
-  PackageRecipeInfo,
-  WorkerOp,
+import {
+  type BootInfo,
+  type PackageBatchResult,
+  type PackageBindingInfo,
+  type PackageOperationInfo,
+  type PackageOperationStep,
+  type PackageRecipeInfo,
+  packageBatchProblem,
+  type WorkerOp,
 } from './worker-protocol.ts';
 import {
   bundledWorkerUrl,
@@ -3899,7 +3902,9 @@ export class AppHost extends EventEmitter {
       // A package's posting keeps its own receipts: like a sale, it is made
       // against the live app, never a draft's copy or one about to be swapped.
       if (
-        (op === 'packageOperation' || op === 'approvePackageBinding') &&
+        (op === 'packageOperation' ||
+          op === 'packageOperationBatch' ||
+          op === 'approvePackageBinding') &&
         (this.frozenNow || this.draft)
       )
         throw new EngineError(
@@ -5265,6 +5270,34 @@ export class AppHost extends EventEmitter {
       binding,
       settings,
     );
+  }
+
+  /**
+   * Run several package operations, in order, as one transaction: all of
+   * them are saved or none is. Each step is checked as
+   * {@link packageOperation} checks one, and may take an input from what an
+   * earlier step answered (`from`). A step its package refuses undoes the
+   * whole batch and is answered `{ ok: false, step, message }` with the
+   * package's reason; anything else that stops it is thrown.
+   */
+  async packageOperationBatch(
+    principal: EnginePrincipal,
+    steps: PackageOperationStep[],
+    options: { approved?: boolean } = {},
+  ): Promise<PackageBatchResult> {
+    // Before the list is copied to the app's worker: a list too long is not
+    // read, and an input is seen as the kind of thing it is.
+    const problem = packageBatchProblem(steps);
+    if (problem) throw new EngineError(problem, 'invalid');
+    const result = await this.onApp<PackageBatchResult>(
+      principal,
+      'packageOperationBatch',
+      steps,
+      options.approved === true,
+    );
+    // Which of the packages' lists changed is the packages' business.
+    if (result.ok) this.emit('records', { model: null });
+    return result;
   }
 
   async postSale(principal: EnginePrincipal, id: string) {

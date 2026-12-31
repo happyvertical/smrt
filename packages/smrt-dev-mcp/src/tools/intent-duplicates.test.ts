@@ -108,7 +108,13 @@ describe('parseIntentIndex', () => {
       rows
         .filter((row) => row.signals.length === 0)
         .map((row) => row.intentPage),
-    ).toEqual(['/intents/app-start.md']);
+    ).toEqual([
+      '/intents/app-start.md',
+      '/intents/cookbook-vs-smrt-config.md',
+      '/intents/app-subclass-overrides.md',
+      '/intents/smrt-add-packages.md',
+      '/intents/minimal-row-testing.md',
+    ]);
   });
 
   it('returns no rows when there is no table', () => {
@@ -417,6 +423,143 @@ describe('table-driven behaviour', () => {
       },
     ]);
     expect(found.evidence.map((item) => item.line)).toEqual([2, 3]);
+  });
+
+  it('does NOT suppress hand-rolled findings merely because @happyvertical/smrt-core or @happyvertical/smrt-svelte is imported for baseline app code (#6630)', async () => {
+    const rows = parseIntentIndex(
+      await (await import('node:fs/promises')).readFile(monorepoIndex, 'utf-8'),
+    );
+    const findings = detectHandRolled(rows, [
+      {
+        name: '@acme/app',
+        relativePath: '.',
+        installed: new Set([
+          '@happyvertical/smrt-core',
+          '@happyvertical/smrt-svelte',
+        ]),
+        files: [
+          {
+            relativePath: 'src/lib/objects/Note.ts',
+            content:
+              "import { SmrtObject, smrt, field } from '@happyvertical/smrt-core';\n@smrt()\nexport class Note extends SmrtObject {\n  price = 0.0;\n  parentId: string = '';\n}\n",
+            imports: ['@happyvertical/smrt-core'],
+          },
+          {
+            relativePath: 'src/routes/+layout.svelte',
+            content:
+              "import { AppShell } from '@happyvertical/smrt-svelte/app';\n",
+            imports: ['@happyvertical/smrt-svelte'],
+          },
+          {
+            relativePath: 'src/lib/webhooks.ts',
+            content:
+              "import { createHmac } from 'node:crypto';\nexport const sign = (s: string, p: string) => createHmac('sha256', s).update(p).digest('hex');\n",
+            imports: ['node:crypto'],
+          },
+          {
+            relativePath: 'src/lib/queue.ts',
+            content:
+              "import { Queue } from 'bullmq';\nexport const q = new Queue('work');\n",
+            imports: ['bullmq'],
+          },
+          {
+            relativePath: 'src/lib/csv.ts',
+            content: "import Papa from 'papaparse';\nexport const p = Papa;\n",
+            imports: ['papaparse'],
+          },
+        ],
+      },
+    ]);
+
+    const codes = findings.map((f) => f.code);
+    expect(codes).toContain('hand-rolled-webhooks-and-events');
+    expect(codes).toContain('hand-rolled-background-work');
+    expect(codes).toContain('hand-rolled-money-and-rates');
+    expect(codes).toContain('hand-rolled-relationships-and-trees');
+    expect(codes).toContain('hand-rolled-tabular-import-export');
+  });
+
+  it('IS silent when a broad umbrella package imports the specific capability symbol or subpath (#6630)', async () => {
+    const rows = parseIntentIndex(
+      await (await import('node:fs/promises')).readFile(monorepoIndex, 'utf-8'),
+    );
+    const findings = detectHandRolled(rows, [
+      {
+        name: '@acme/clean-app',
+        relativePath: '.',
+        installed: new Set([
+          '@happyvertical/smrt-core',
+          '@happyvertical/smrt-svelte',
+        ]),
+        files: [
+          {
+            relativePath: 'src/lib/objects/Category.ts',
+            content:
+              "import { SmrtHierarchical, smrt } from '@happyvertical/smrt-core';\n@smrt()\nexport class Category extends SmrtHierarchical {\n  parentId: string | null = null;\n}\n",
+            imports: ['@happyvertical/smrt-core'],
+          },
+          {
+            relativePath: 'src/lib/csv.ts',
+            content:
+              "import { parseCsv } from '@happyvertical/smrt-svelte/import-export/csv';\nimport Papa from 'papaparse';\nexport { parseCsv, Papa };\n",
+            imports: ['@happyvertical/smrt-svelte', 'papaparse'],
+          },
+        ],
+      },
+    ]);
+
+    const codes = findings.map((f) => f.code);
+    expect(codes).not.toContain('hand-rolled-relationships-and-trees');
+    expect(codes).not.toContain('hand-rolled-tabular-import-export');
+  });
+
+  it('flags manual tenantId comparisons even when smrt-core is imported, while @tenantId decorator suppresses it (#6630)', async () => {
+    const rows = parseIntentIndex(
+      await (await import('node:fs/promises')).readFile(monorepoIndex, 'utf-8'),
+    );
+    const manualFindings = detectHandRolled(rows, [
+      {
+        name: '@acme/manual-tenant',
+        relativePath: '.',
+        installed: new Set(['@happyvertical/smrt-core']),
+        files: [
+          {
+            relativePath: 'src/guard.ts',
+            content:
+              "import { SmrtObject } from '@happyvertical/smrt-core';\nexport function check(row: { tenantId: string }, tenantId: string) {\n  if (row.tenantId !== tenantId) throw new Error('forbidden');\n  return SmrtObject;\n}\n",
+            imports: ['@happyvertical/smrt-core'],
+          },
+        ],
+      },
+    ]);
+    expect(manualFindings.map((f) => f.code)).toContain(
+      'hand-rolled-tenant-scoping',
+    );
+
+    const decoratedFindings = detectHandRolled(rows, [
+      {
+        name: '@acme/decorated-tenant',
+        relativePath: '.',
+        installed: new Set([
+          '@happyvertical/smrt-core',
+          '@happyvertical/smrt-tenancy',
+        ]),
+        files: [
+          {
+            relativePath: 'src/Model.ts',
+            content:
+              "import { SmrtObject } from '@happyvertical/smrt-core';\nimport { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';\n@TenantScoped()\nexport class Scoped extends SmrtObject {\n  @tenantId\n  tenantId = '';\n}\n",
+            imports: [
+              '@happyvertical/smrt-core',
+              '@happyvertical/smrt-tenancy',
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(decoratedFindings.map((f) => f.code)).not.toContain(
+      'hand-rolled-tenant-scoping',
+    );
   });
 });
 

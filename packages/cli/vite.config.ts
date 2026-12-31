@@ -7,6 +7,7 @@
 import { defineConfig } from 'vite';
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { declarations } from '../../scripts/declarations.js';
 
 export default defineConfig({
@@ -163,6 +164,13 @@ export default defineConfig({
         rmSync(resolve(target, 'src/lib/objects'), { recursive: true, force: true });
         const ignore = resolve(target, 'gitignore.template');
         writeFileSync(ignore, `${readFileSync(ignore, 'utf8')}\n${[...authoredRoutes].sort().map((path) => `!${path}`).join('\n')}\n.smrt-local\n`);
+        const monorepoRoot = resolve(__dirname, '..', '..');
+        const shipper = resolve(monorepoRoot, 'scripts', 'ship-knowledge-pages.mjs');
+        const intentsDir = resolve(monorepoRoot, 'docs', 'knowledge', 'intents');
+        if (existsSync(shipper) && existsSync(intentsDir)) {
+          const { shipPackageKnowledge } = await import(pathToFileURL(shipper).href);
+          shipPackageKnowledge(__dirname, monorepoRoot);
+        }
       },
     },
     declarations({

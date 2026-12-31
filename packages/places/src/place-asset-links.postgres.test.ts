@@ -79,6 +79,98 @@ describePostgres('picture links on PostgreSQL', () => {
     );
   }
 
+  it('counts towns with qualifying metadata on the same map before paging', async () => {
+    const links = await PlaceAssetCollection.create({ db: places.db });
+    const tenantId = randomUUID();
+    const search = {
+      tenantId,
+      fields: {
+        population: { column: 'metadata', key: 'population', type: 'number' },
+      },
+      conditions: [
+        {
+          kind: 'condition',
+          field: 'population',
+          operator: 'gt',
+          value: 10000,
+        },
+      ],
+      related: [
+        {
+          collection: links,
+          localField: 'id',
+          foreignField: 'placeId',
+          where: { relationship: 'map' },
+          related: [
+            {
+              collection: assets,
+              localField: 'assetId',
+              foreignField: 'id',
+              where: { mimeType: 'application/pdf' },
+              fields: {
+                adopted: {
+                  column: 'metadata',
+                  key: 'adopted',
+                  type: 'boolean',
+                },
+              },
+              conditions: [
+                {
+                  kind: 'condition',
+                  field: 'adopted',
+                  operator: 'eq',
+                  value: true,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    } as const;
+    async function town(population: unknown, maps: string[]) {
+      const place = await places.create({
+        name: randomUUID(),
+        metadata: { population },
+      });
+      await place.save();
+      for (const version of maps) {
+        const asset = await assets.create({
+          name: randomUUID(),
+          sourceUri: `file:///tmp/${randomUUID()}`,
+          mimeType: version === 'image' ? 'image/png' : 'application/pdf',
+          metadata: { adopted: version !== 'draft' },
+        });
+        await asset.save();
+        await place.addAsset(asset, 'map');
+      }
+      return place.id;
+    }
+    await withTenant({ tenantId: randomUUID() }, () =>
+      town(20000, ['adopted']),
+    );
+    await withTenant({ tenantId }, async () => {
+      await town(9999, ['adopted']);
+      await town(10000, ['adopted']);
+      await town('20000', ['adopted']);
+      await town(10001, ['draft', 'image']);
+      await town(10001, []);
+      const ids = [
+        await town(10001, ['adopted', 'adopted']),
+        await town(12000, ['adopted']),
+      ].sort();
+      expect(await places.queryMetadata(search)).toEqual({ ids, total: 2 });
+      expect(
+        await places.queryMetadata({ ...search, limit: 1, offset: 1 }),
+      ).toEqual({ ids: ids.slice(1), total: 2 });
+      expect(
+        await places.queryMetadata({ ...search, limit: 1, offset: 2 }),
+      ).toEqual({ ids: [], total: 2 });
+    });
+    await withTenant({ tenantId: randomUUID() }, async () => {
+      expect(await places.queryMetadata(search)).toEqual({ ids: [], total: 0 });
+    });
+  });
+
   it('preserves the scope of an authorized shared place', async () => {
     const id = await withSystemContext(async () => {
       const place = await places.create({
