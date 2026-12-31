@@ -21,9 +21,9 @@ import {
   rmSync,
 } from 'node:fs';
 import { homedir, platform } from 'node:os';
-import { join, parse, relative, resolve, win32 } from 'node:path';
+import { join, parse, resolve, win32 } from 'node:path';
 import {
-  appPrivateRoot,
+  applicationPathIdentity,
   assertIosStorageRoot,
   custodyPathComponents,
 } from './app-private-root.js';
@@ -130,18 +130,8 @@ export function resolveApplicationStateRoot(
   });
   const stateBase = stateBaseFor({ ...options, platformName }).base;
   assertAllowedStateBase(stateBase, platformName as NodeJS.Platform);
-  // iOS may relocate the whole sandbox at installation time. Only the
-  // verified host boundary moves; the data path inside it remains stable.
-  let dataPath = resolve(paths.root);
-  if (platformName === 'ios') {
-    const boundary = appPrivateRoot(platformName);
-    if (!boundary) {
-      throw new Error('iOS application state requires iOS custody.');
-    }
-    dataPath = relative(boundary, paths.root);
-  }
   const dataIdentity = createHash('sha256')
-    .update(dataPath)
+    .update(applicationPathIdentity(resolve(paths.root)))
     .digest('hex')
     .slice(0, 12);
   const stateRoot = resolve(

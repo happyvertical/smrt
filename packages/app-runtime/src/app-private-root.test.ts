@@ -37,6 +37,7 @@ import {
   prepareApplicationStateRoot,
   resolveApplicationStateRoot,
 } from './state-root.js';
+import { createSmrtSvelteKitRuntime } from './sveltekit/runtime.js';
 import type { WindowsCustodyRuntime } from './windows-custody.js';
 
 const onAndroid = <T>(action: () => T): T =>
@@ -226,6 +227,31 @@ describe.skipIf(process.platform === 'win32')(
         expect(existsSync(join(upgraded.stateRoot, 'installation.json'))).toBe(
           false,
         );
+      });
+    });
+
+    it('retains the iOS session cookie name across sandbox moves only', () => {
+      onIos(() => {
+        const cookieName = (
+          root: string,
+          appId = 'demo',
+          directory = 'data',
+        ) => {
+          vi.stubEnv(APP_PRIVATE_ROOT_ENV, root);
+          vi.stubEnv('XDG_STATE_HOME', join(root, 'state'));
+          return createSmrtSvelteKitRuntime({
+            appId,
+            sourceRoot: join(root, 'server'),
+            dataDirectory: join(root, 'smrt', directory),
+            enableTenancy: false,
+          }).sessionCookie.name;
+        };
+        const name = cookieName(app);
+        const relocated = join(system, 'new-container');
+        renameSync(app, relocated);
+        expect(cookieName(relocated)).toBe(name);
+        expect(cookieName(relocated, 'other')).not.toBe(name);
+        expect(cookieName(relocated, 'demo', 'other')).not.toBe(name);
       });
     });
 

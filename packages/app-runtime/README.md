@@ -198,11 +198,12 @@ A refused protected open stops initialization.
 
 iOS may relocate the entire app sandbox during an upgrade. The runtime keys
 its state directory by the application ID and the data path relative to the
-verified private root. Keep the same relative data and state paths across
-upgrades. The relocated installation must still have matching data and state
-records and the original seed. A data-only copy or an unrelated record does
-not establish custody. Experimental builds that used absolute path hashes
-have no automatic migration.
+verified private root. The default session cookie name uses the relative
+state path so an existing valid session can survive the same move. Keep the
+same relative data and state paths across upgrades. The relocated installation
+must still have matching data and state records and the original seed. A
+data-only copy or an unrelated record does not establish custody. Experimental
+builds that used absolute path hashes have no automatic migration.
 
 The application secret is published by atomically linking a fully written,
 synced mode-0600 temporary file into place. Android uses a rename under the
@@ -641,8 +642,9 @@ made before the records existed, and two operators who each assert `restore`
 from one backup are not detectable offline; the later primary-writer relay
 compares `epoch` and `activationId` to catch them (equal epochs with different
 activations are a conflict). On macOS the state root is keyed by the data-root
-path as spelled, so a differently cased alias is a different location. Declarations run `smrt-app-runtime` code under the writer lease; keep
-at most one SQLite writer on a data root (#3379).
+path as spelled, so a differently cased alias is a different location.
+Declarations run `smrt-app-runtime` code under the writer lease; keep at most
+one SQLite writer on a data root (#3379).
 
 ### Vault primary writer and restore-latest
 

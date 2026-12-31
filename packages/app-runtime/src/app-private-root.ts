@@ -64,14 +64,25 @@ export function appPrivateRoot(
  * The boundary itself participates in the walk, but an iOS application may
  * only claim a dedicated directory below it as its data or state root.
  */
-export function assertIosStorageRoot(root: string): void {
+export function assertIosStorageRoot(root: string): string | undefined {
   if (custodyContext().platform !== 'ios') return;
   const boundary = appPrivateRoot();
-  if (posix.resolve(root) !== root || !root.startsWith(`${boundary}/`)) {
+  if (
+    !boundary ||
+    posix.resolve(root) !== root ||
+    !root.startsWith(`${boundary}/`)
+  ) {
     throw unsafeFilesystemEntry(
       "Local application storage must be inside the app's private directory.",
     );
   }
+  return boundary;
+}
+
+/** Keep identity stable when iOS relocates the verified sandbox as a unit. */
+export function applicationPathIdentity(path: string): string {
+  const boundary = assertIosStorageRoot(path);
+  return boundary ? posix.relative(boundary, path) : path;
 }
 
 /**
