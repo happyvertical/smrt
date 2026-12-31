@@ -1,5 +1,11 @@
 # @happyvertical/smrt-template-sveltekit
 
+## 0.82.0
+
+### Patch Changes
+
+- @happyvertical/smrt-ui@0.82.0
+
 ## 0.81.8
 
 ### Patch Changes
