@@ -2,9 +2,9 @@
 
 Federation library placeholder for inter-gnode peer-to-peer discovery and communication.
 
-**Status: `Internal` (`private: true`, unimplemented `0.1.0` stubs — not implemented and not published to npm).**
+**Status: Quarantined private stub (`private: true`, unimplemented `0.1.0` stubs, `#6632` — removed from lockstep npm releases and not published to npm).**
 
-All runtime exports (`Federation`, `WebFingerProtocol`, `PeerExchangeProtocol`, `version = '0.1.0'`) are unimplemented stubs returning `[]` or `null`, and `smrt gnode` creation commands (`smrt gnode create`, `smrt gnode list-templates`) are deprecated legacy aliases rather than supported federation workflows.
+All runtime exports (`Federation`, `WebFingerProtocol`, `PeerExchangeProtocol`, `version = '0.1.0'`) are unimplemented stubs returning `[]` or `null`, and `smrt gnode` creation commands (`smrt gnode create`, `smrt gnode list-templates`) are deprecated legacy aliases rather than supported federation workflows. Any future implementation requires an approved multi-consumer **L3 Graduation Gate RFC**.
 
 ## Recommended Project Bootstrap
 

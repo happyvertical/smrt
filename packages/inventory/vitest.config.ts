@@ -8,7 +8,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    exclude: ['**/node_modules/**', 'src/i18n/__tests__/*.spec.ts'],
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,

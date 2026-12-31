@@ -1,5 +1,18 @@
 # @happyvertical/smrt-app-runtime
 
+## 0.81.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.7
+  - @happyvertical/smrt-approvals@0.81.7
+  - @happyvertical/smrt-jobs@0.81.7
+  - @happyvertical/smrt-profiles@0.81.7
+  - @happyvertical/smrt-tenancy@0.81.7
+  - @happyvertical/smrt-users@0.81.7
+  - @happyvertical/smrt-config@0.81.7
+
 ## 0.81.6
 
 ### Patch Changes

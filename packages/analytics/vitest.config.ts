@@ -28,7 +28,7 @@ export default defineConfig({
       {
         test: {
           name: 'sqlite',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
           env: {
             TEST_DB_ADAPTER: 'sqlite',
           },
@@ -37,7 +37,7 @@ export default defineConfig({
       {
         test: {
           name: 'postgres',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
           // The generated minimum-data contract always owns a SQLite database.
           exclude: ['src/__tests__/minimal-row.generated.test.ts'],
           env: {
@@ -51,7 +51,7 @@ export default defineConfig({
       {
         test: {
           name: 'json',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
           exclude: ['src/__tests__/minimal-row.generated.test.ts'],
           env: {
             TEST_DB_ADAPTER: 'json',

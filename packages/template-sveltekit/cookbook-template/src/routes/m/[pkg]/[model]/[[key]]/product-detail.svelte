@@ -7,7 +7,11 @@ import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../../../lib/i18n/cookbook.js';
 import type { ProductDetail } from './product-detail.js';
 
-let { detail, backHref, unitHref }: {
+let {
+  detail,
+  backHref,
+  unitHref,
+}: {
   detail: ProductDetail;
   backHref: string;
   /** Where the owner sets units; absent for everyone else. */

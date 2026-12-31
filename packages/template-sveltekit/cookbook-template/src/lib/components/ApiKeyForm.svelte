@@ -6,16 +6,34 @@
 -->
 <script lang="ts">
 import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
-import { type ApiKeyChange, type ApiKeyModel, apiKeySubmission, type ConnectAiClient, engineReady, ownAddress, showApiKeyProblem } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  type ApiKeyChange,
+  type ApiKeyModel,
+  apiKeySubmission,
+  type ConnectAiClient,
+  engineReady,
+  ownAddress,
+  showApiKeyProblem,
+} from '@happyvertical/smrt-svelte/connect-ai';
 import { postSetting } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
 import { Field, Select } from '@happyvertical/smrt-ui/forms';
-import { createI18nContext, setI18nContext, useI18n } from '@happyvertical/smrt-ui/i18n';
+import {
+  createI18nContext,
+  setI18nContext,
+  useI18n,
+} from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type ComponentProps, onMount, tick } from 'svelte';
 import { M } from '../i18n/cookbook.js';
 
 type FormProps = ComponentProps<typeof InferenceDefaultView>;
-let { inference, client, path, busy = $bindable(false), onready }: {
+let {
+  inference,
+  client,
+  path,
+  busy = $bindable(false),
+  onready,
+}: {
   inference: Pick<FormProps, 'defaults' | 'providers'>;
   client: ConnectAiClient;
   path?: string;
@@ -29,19 +47,29 @@ const plain: Record<string, string> = {
   'inference.interface.provider': 'ui.connect_ai.key_service',
   'inference.interface.choose_a_provider': 'ui.connect_ai.key_choose',
   'inference.interface.base_url': 'ui.connect_ai.key_address',
-  'inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint': 'ui.connect_ai.key_stored',
+  'inference.interface.the_key_is_stored_on_the_server_and_only_ever_sent_to_this_provider_s_endpoint':
+    'ui.connect_ai.key_stored',
 };
 // The form's own alert says a typed key was not saved; here it says why.
 const NOT_SAVED = 'inference.interface.the_key_was_not_saved';
 let error = $state<string | null>(null);
 let typed = $state(false);
-setI18nContext(createI18nContext(undefined, words)).t = (key, vars) => (key === NOT_SAVED && error) || t(plain[key] ?? key, vars);
+setI18nContext(createI18nContext(undefined, words)).t = (key, vars) =>
+  (key === NOT_SAVED && error) || t(plain[key] ?? key, vars);
 // `other` is the host's `OTHER_KEY_SERVICE`: OpenAI's API at another address.
 const OTHER = 'other';
-const services = $derived(inference.providers.map((option) => option.id === OTHER ? { ...option, label: t('ui.connect_ai.key_other') } : option));
+const services = $derived(
+  inference.providers.map((option) =>
+    option.id === OTHER
+      ? { ...option, label: t('ui.connect_ai.key_other') }
+      : option,
+  ),
+);
 const ADDRESS_NEEDED = new Error('Address needed');
 /** What the form sends, in the settings' terms. */
-function stored<T extends { provider?: string; baseUrl?: string }>(change: T): T {
+function stored<T extends { provider?: string; baseUrl?: string }>(
+  change: T,
+): T {
   if (change.provider === OTHER) {
     if (!change.baseUrl) throw ADDRESS_NEEDED;
     return { ...change, provider: 'openai' };
@@ -54,7 +82,9 @@ let root = $state<HTMLElement>();
 // waits here, on this page only, until one is chosen or the person goes back.
 let waiting = $state.raw<{ change: ApiKeyChange; models: ApiKeyModel[] }>();
 let model = $state('');
-let discovered = $state<{ service: string; baseUrl: string; models: string[] }[]>([]);
+let discovered = $state<
+  { service: string; baseUrl: string; models: string[] }[]
+>([]);
 
 /** Whether the change was accepted. A refusal says why, beside its field. */
 async function save(change: ApiKeyChange): Promise<boolean> {
@@ -67,7 +97,10 @@ async function save(change: ApiKeyChange): Promise<boolean> {
   let accepted = false;
   let connected = false;
   try {
-    const outcome = await postSetting('connectKey', stored(change), { reload: false, path });
+    const outcome = await postSetting('connectKey', stored(change), {
+      reload: false,
+      path,
+    });
     accepted = outcome.ok;
     if (accepted) {
       connected = engineReady(await client.state(active.signal));
@@ -75,8 +108,13 @@ async function save(change: ApiKeyChange): Promise<boolean> {
     } else {
       problem = outcome.errorPresentation?.key ?? 'ui.connect_ai.key_not_saved';
       if (problem === 'ui.connect_ai.key_model_needed') {
-        const listed = await postSetting('listModels', stored(change), { reload: false, path });
-        const models = listed.ok ? listed.data?.models as ApiKeyModel[] | undefined : undefined;
+        const listed = await postSetting('listModels', stored(change), {
+          reload: false,
+          path,
+        });
+        const models = listed.ok
+          ? (listed.data?.models as ApiKeyModel[] | undefined)
+          : undefined;
         if (models?.length) {
           model = '';
           choice = { change, models };
@@ -85,9 +123,15 @@ async function save(change: ApiKeyChange): Promise<boolean> {
     }
   } catch (cause) {
     // No answer at all: the request may still have arrived, so do not guess.
-    if (cause !== ADDRESS_NEEDED && !accepted) problem = 'ui.connect_ai.key_no_answer';
-    else problem = accepted ? 'ui.connect_ai.key_not_ready' : 'ui.connect_ai.key_address_needed';
-  } finally { busy = false; }
+    if (cause !== ADDRESS_NEEDED && !accepted)
+      problem = 'ui.connect_ai.key_no_answer';
+    else
+      problem = accepted
+        ? 'ui.connect_ai.key_not_ready'
+        : 'ui.connect_ai.key_address_needed';
+  } finally {
+    busy = false;
+  }
   if (active.signal.aborted) return accepted;
   waiting = choice;
   if (waiting) {
@@ -115,16 +159,35 @@ async function back() {
   root?.querySelector<HTMLElement>('[name="apiKey"]')?.focus();
 }
 const submission = apiKeySubmission(save);
-async function probe(action: string, request: { provider?: string; baseUrl?: string }) {
-  if (request.provider === OTHER && !request.baseUrl) return { reachable: false, detail: t('ui.connect_ai.key_address_needed') };
-  const outcome = await postSetting(action, stored(request), { reload: false, path });
-  return outcome.ok && outcome.data?.result ? outcome.data.result as { reachable: boolean; detail: string } : { reachable: false, detail: outcome.error ?? t(M['cookbook.onboarding.error']) };
+async function probe(
+  action: string,
+  request: { provider?: string; baseUrl?: string },
+) {
+  if (request.provider === OTHER && !request.baseUrl)
+    return { reachable: false, detail: t('ui.connect_ai.key_address_needed') };
+  const outcome = await postSetting(action, stored(request), {
+    reload: false,
+    path,
+  });
+  return outcome.ok && outcome.data?.result
+    ? (outcome.data.result as { reachable: boolean; detail: string })
+    : {
+        reachable: false,
+        detail: outcome.error ?? t(M['cookbook.onboarding.error']),
+      };
 }
 async function discover() {
-  const outcome = await postSetting('discoverModels', {}, { reload: false, path });
+  const outcome = await postSetting(
+    'discoverModels',
+    {},
+    { reload: false, path },
+  );
   discovered = (outcome.data?.discovered as typeof discovered) ?? [];
 }
-onMount(() => () => { active.abort(); waiting = undefined; });
+onMount(() => () => {
+  active.abort();
+  waiting = undefined;
+});
 </script>
 
 <div bind:this={root}>

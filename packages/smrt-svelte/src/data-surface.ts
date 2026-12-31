@@ -531,3 +531,12 @@ export function createDataSurfaceBrowserBridge(
 
 /** Compatibility alias that makes the browser role explicit at call sites. */
 export const createDataSurfaceBridge = createDataSurfaceBrowserBridge;
+
+export {
+  type ListDataSurfaceContext,
+  type ListDataSurfaceContextPatch,
+  type ListDataSurfaceControlResult,
+  type ListDataSurfaceHandle,
+  type MountListDataSurfaceOptions,
+  mountListDataSurface,
+} from '@happyvertical/smrt-ui/data';

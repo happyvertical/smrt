@@ -8,6 +8,7 @@ CLI: lazy commands, manifest discovery, class introspection.
 smrt introspect              # Discover SMRT objects in project
 smrt doctor                  # Umbrella diagnostics; can verify a generation snapshot
 smrt doctor --db             # Add the live-schema parity section (see below)
+smrt doctor --check [--json] # Portable static source guardrails (DDL, direct new Model(), requiredFor, integer money, module $app/$env leaks, top-level runtime calls)
 smrt doctor --packages [--json] # Package mounts, smrt-package.json, consumer.packages & .smrt/manifest.json parity: agents/package-management.md
 smrt add <pkg> [--plan|--apply] # Declarative package install & smrt.config.ts wiring (ADR 0003): agents/package-management.md
 smrt remove <pkg> [--plan|--apply] # Remove declarative wiring & prune .smrt/manifest.json (preserves DB data): agents/package-management.md
@@ -121,31 +122,12 @@ it in the same migration also run outside the transaction, in order.
 
 ## `doctor`'s agent-surface section (#2591)
 
-`smrt doctor` reports the application's complete agent-addressable surface —
-generated model tools, declared view intents, registered playbooks — **from
-build artifacts alone**. No route is mounted, no server starts, and no
-application module is imported.
+`smrt doctor` reports the app's agent-addressable surface —
+model tools, view intents, playbooks — **from build artifacts alone**, without mounting routes or importing app modules.
 
-`readAgentSurfaceReport(cwd)` reads the first of `.smrt/smrt-knowledge.json`
-then `dist/smrt-knowledge.json`. Model tools come from the artifact's `mcp`
-surfaces (REST/CLI entries are not agent-addressable tools and are excluded);
-intents and playbooks come from its `agentSurface`.
+`readAgentSurfaceReport(cwd)` reads `.smrt/smrt-knowledge.json` then `dist/smrt-knowledge.json` (model tools from `mcp` surfaces, excluding REST/CLI; intents/playbooks from `agentSurface`). Surfaces come from core's `configuredSurfaces()`, matching `MCPGenerator` defaults (omitted config means full CRUD plus eligible public custom methods, #2619). `renderAgentSurfaceReport(report)` formats the lines.
 
-The artifact's `mcp` surfaces come from `configuredSurfaces()` in core, which
-derives the projection from the same defaults `MCPGenerator` applies rather
-than from the presence of an `mcp` config key (#2619): an omitted config is
-full CRUD, not a closed surface, and eligible public custom-method tools are
-included using the generator's own exhaustive-include rule.
-`renderAgentSurfaceReport(report)` returns the printed lines; both are exported
-so the shape is testable without running the command.
-
-**Known live over-exposure (#2624):** the scanner's STI method merge walks the full
-inheritance chain, so an STI class's `object.methods` contains its framework base
-classes' internal methods (`save`, `toJSON`, `withTransaction`, `destroy`, ...), and
-`ObjectRegistry.getAllMethods()` never filters them back out (its ancestor skip
-cannot fire: `getInheritanceChain()` stops before adding those ancestors). So
-`CLIGenerator`/`MCPGenerator` really register `<object>:save` etc. in a running
-app; `configuredSurfaces()` reports a real surface. #2624 tracks the fix.
+**Known live over-exposure (#2624):** the scanner's STI method merge walks the full inheritance chain, so STI `object.methods` includes framework base methods (`save`, `toJSON`, `withTransaction`, `destroy`, ...) and `ObjectRegistry.getAllMethods()` does not filter them out; `CLIGenerator`/`MCPGenerator` register `<object>:save` etc. (#2624 tracks the fix).
 
 Sample output:
 

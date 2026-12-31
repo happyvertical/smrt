@@ -5,7 +5,10 @@ import {
   type DataSurfaceBridgeTransport,
 } from '@happyvertical/smrt-chat';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
-import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data';
+import {
+  createDataSurfaceRegistry,
+  createDataTableController,
+} from '@happyvertical/smrt-ui/data';
 import { describe, expect, it, vi } from 'vitest';
 import { Content } from '../content.js';
 import {
@@ -494,6 +497,125 @@ describe('ContentList mounted data surface', () => {
       reason: 'disconnected',
     });
     bridge.dispose();
+  });
+
+  it('ignores update() calls after destroy() without corrupting a later mount of the same identity', () => {
+    const registry = createDataSurfaceRegistry();
+    const identity = { surfaceId: 'reused-content', kind: 'table' as const };
+    const first = registerContentListDataSurface({
+      registry,
+      descriptor: buildContentListSurfaceDescriptor({
+        surfaceId: identity.surfaceId,
+      }),
+      controller: createContentListController(),
+      context: context(),
+      setViewMode: vi.fn(),
+    });
+    first.destroy();
+
+    const second = registerContentListDataSurface({
+      registry,
+      descriptor: buildContentListSurfaceDescriptor({
+        surfaceId: identity.surfaceId,
+      }),
+      controller: createContentListController(),
+      context: context(),
+      setViewMode: vi.fn(),
+    });
+    const beforeStaleUpdate = registry.inspect(identity)?.revision ?? 0;
+
+    expect(() =>
+      first.update(context({ totalRows: 999, viewMode: 'compact' })),
+    ).not.toThrow();
+    expect(registry.inspect(identity)?.revision).toBe(beforeStaleUpdate);
+    expect(registry.inspect(identity)?.state.totalRows).not.toBe(999);
+    second.destroy();
+  });
+
+  it('does not leak a controller subscription when registry.register throws', () => {
+    const registry = createDataSurfaceRegistry();
+    const identity = { surfaceId: 'dup-content', kind: 'table' as const };
+    const leakedController = createContentListController();
+
+    const first = registerContentListDataSurface({
+      registry,
+      descriptor: buildContentListSurfaceDescriptor({
+        surfaceId: identity.surfaceId,
+      }),
+      controller: createContentListController(),
+      context: context(),
+      setViewMode: vi.fn(),
+    });
+
+    expect(() =>
+      registerContentListDataSurface({
+        registry,
+        descriptor: buildContentListSurfaceDescriptor({
+          surfaceId: identity.surfaceId,
+        }),
+        controller: leakedController,
+        context: context(),
+        setViewMode: vi.fn(),
+      }),
+    ).toThrow();
+
+    const before = registry.inspect(identity)?.revision;
+    leakedController.dispatch({ type: 'setSearch', search: 'x' });
+    expect(registry.inspect(identity)?.revision).toBe(before);
+
+    first.destroy();
+    const rebound = registerContentListDataSurface({
+      registry,
+      descriptor: buildContentListSurfaceDescriptor({
+        surfaceId: identity.surfaceId,
+      }),
+      controller: leakedController,
+      context: context(),
+      setViewMode: vi.fn(),
+    });
+    expect(registry.inspect(identity)?.revision).toBeGreaterThan(before ?? -1);
+    rebound.destroy();
+  });
+
+  it('denies a controlled controller command via applyControlledState when state fails to settle', async () => {
+    const registry = createDataSurfaceRegistry();
+    const identity = {
+      surfaceId: 'controlled-content',
+      kind: 'table' as const,
+    };
+    const controller = createDataTableController({
+      state: createContentListController().getState(),
+      onStateChange: () => {
+        // Simulate a host that does not apply the proposed state.
+      },
+    });
+    const handle = registerContentListDataSurface({
+      registry,
+      descriptor: buildContentListSurfaceDescriptor({
+        surfaceId: identity.surfaceId,
+      }),
+      controller,
+      context: context(),
+      setViewMode: vi.fn(),
+      applyControlledState: () => undefined,
+    });
+
+    await expect(
+      registry.execute({
+        version: 1,
+        commandId: 'controlled-unsettled',
+        identity,
+        expectedRevision: registry.inspect(identity)?.revision ?? 0,
+        controlId: 'set-filters',
+        payload: {
+          filters: [
+            { columnId: 'title', operator: 'contains', value: 'draft' },
+          ],
+        },
+      }),
+    ).resolves.toMatchObject({ ok: false, reason: 'denied' });
+    expect(controller.getState().filters).toEqual([]);
+    handle.destroy();
   });
 });
 

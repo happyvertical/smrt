@@ -1,5 +1,11 @@
 # @happyvertical/smrt-ui
 
+## 0.81.7
+
+### Patch Changes
+
+- @happyvertical/smrt-types@0.81.7
+
 ## 0.81.6
 
 ### Patch Changes

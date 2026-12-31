@@ -12,7 +12,13 @@ let { data }: PageProps = $props();
 const choices = $derived([
   ...data.commands,
   ...(data.reports
-    ? [{ title: t(M['cookbook.native.open_reports']), consequence: t(M['cookbook.native.reports_line']), href: '/reports' }]
+    ? [
+        {
+          title: t(M['cookbook.native.open_reports']),
+          consequence: t(M['cookbook.native.reports_line']),
+          href: '/reports',
+        },
+      ]
     : []),
 ]);
 </script>

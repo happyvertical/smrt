@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-mcp",
-  "version": "0.81.6",
+  "version": "0.81.7",
   "description": "App-runtime MCP server scaffolding for smrt apps — `createMcpAppServer` plus transport adapters (SvelteKit today) for exposing a smrt app's MCP surface over HTTP.",
   "type": "module",
   "main": "./dist/index.js",

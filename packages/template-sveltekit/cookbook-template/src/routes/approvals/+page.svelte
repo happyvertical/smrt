@@ -1,69 +1,92 @@
 <script lang="ts">
-  import { Alert } from '@happyvertical/smrt-ui/feedback';
-  import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
-  import { Button, Card } from '@happyvertical/smrt-ui/ui';
-  import { invalidateAll } from '$app/navigation';
-  import { M } from '../../lib/i18n/cookbook.js';
-  import type { PageProps } from './$types';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { invalidateAll } from '$app/navigation';
+import { M } from '../../lib/i18n/cookbook.js';
+import type { PageProps } from './$types';
 
-  let { data }: PageProps = $props();
-  const { t } = useI18n();
+let { data }: PageProps = $props();
+const { t } = useI18n();
 
-  let busy = $state('');
-  let choice = $state<'approve' | 'reject'>('approve');
-  let notice = $state<{ id: string; text: string; tone: 'ok' | 'warn' } | null>(null);
+let busy = $state('');
+let choice = $state<'approve' | 'reject'>('approve');
+let notice = $state<{ id: string; text: string; tone: 'ok' | 'warn' } | null>(
+  null,
+);
 
-  const risky = /(?:remove|delete|disable|destroy|purge|clear)/i;
+const risky = /(?:remove|delete|disable|destroy|purge|clear)/i;
 
-  function detail(value: unknown): string {
-    return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-  }
+function detail(value: unknown): string {
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
 
-  function requester(approval: PageProps['data']['approvals'][number]) {
-    if (approval.requester.kind === 'assistant') return t(M['cookbook.approvals.requester_assistant']);
-    if (approval.requester.kind === 'client')
-      return t(M['cookbook.approvals.requester_client'], { name: approval.requester.name ?? '' });
-    return t(M['cookbook.approvals.requester_tool']);
-  }
+function requester(approval: PageProps['data']['approvals'][number]) {
+  if (approval.requester.kind === 'assistant')
+    return t(M['cookbook.approvals.requester_assistant']);
+  if (approval.requester.kind === 'client')
+    return t(M['cookbook.approvals.requester_client'], {
+      name: approval.requester.name ?? '',
+    });
+  return t(M['cookbook.approvals.requester_tool']);
+}
 
-  async function decide(approval: PageProps['data']['approvals'][number], approve: boolean) {
-    if (busy) return;
-    busy = approval.id;
-    choice = approve ? 'approve' : 'reject';
-    notice = null;
-    try {
-      // The one decide path: the same-origin assistant route, bound to the id
-      // and the revision this page showed.
-      const response = await fetch(`/api/assistant/approvals/${encodeURIComponent(approval.id)}/decide`, {
+async function decide(
+  approval: PageProps['data']['approvals'][number],
+  approve: boolean,
+) {
+  if (busy) return;
+  busy = approval.id;
+  choice = approve ? 'approve' : 'reject';
+  notice = null;
+  try {
+    // The one decide path: the same-origin assistant route, bound to the id
+    // and the revision this page showed.
+    const response = await fetch(
+      `/api/assistant/approvals/${encodeURIComponent(approval.id)}/decide`,
+      {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ approve, expectedRevision: approval.revision }),
-      });
-      if (response.status === 409) {
-        notice = { id: approval.id, text: t(M['cookbook.approvals.stale']), tone: 'warn' };
-      } else if (!response.ok) {
-        notice = { id: approval.id, text: t(M['cookbook.approvals.send_failed']), tone: 'warn' };
-      } else {
-        const status = (await response.json())?.approval?.status;
-        notice = {
-          id: approval.id,
-          text:
-            status === 'denied'
-              ? t(M['cookbook.approvals.rejected_done'])
-              : status === 'failed'
-                ? t(M['cookbook.approvals.approved_failed'])
-                : t(M['cookbook.approvals.approved_done']),
-          tone: status === 'failed' ? 'warn' : 'ok',
-        };
-      }
-    } catch {
-      notice = { id: approval.id, text: t(M['cookbook.approvals.send_failed']), tone: 'warn' };
-    } finally {
-      busy = '';
-      await invalidateAll();
+      },
+    );
+    if (response.status === 409) {
+      notice = {
+        id: approval.id,
+        text: t(M['cookbook.approvals.stale']),
+        tone: 'warn',
+      };
+    } else if (!response.ok) {
+      notice = {
+        id: approval.id,
+        text: t(M['cookbook.approvals.send_failed']),
+        tone: 'warn',
+      };
+    } else {
+      const status = (await response.json())?.approval?.status;
+      notice = {
+        id: approval.id,
+        text:
+          status === 'denied'
+            ? t(M['cookbook.approvals.rejected_done'])
+            : status === 'failed'
+              ? t(M['cookbook.approvals.approved_failed'])
+              : t(M['cookbook.approvals.approved_done']),
+        tone: status === 'failed' ? 'warn' : 'ok',
+      };
     }
+  } catch {
+    notice = {
+      id: approval.id,
+      text: t(M['cookbook.approvals.send_failed']),
+      tone: 'warn',
+    };
+  } finally {
+    busy = '';
+    await invalidateAll();
   }
+}
 </script>
 
 {#snippet exact(args: Record<string, unknown>)}

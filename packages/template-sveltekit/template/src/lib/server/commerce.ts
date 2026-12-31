@@ -65,5 +65,9 @@ export async function bootstrapCommerceTenant(
   const commerce = await (options.loadCommerce ?? installedCommerce)(root);
   if (!commerce) return null;
   const cookbook = await (options.loadCookbook ?? appCookbook)(root);
-  return commerce.ensureCommerceTenant(db, tenantId, cookbook ? { cookbook } : {});
+  return commerce.ensureCommerceTenant(
+    db,
+    tenantId,
+    cookbook ? { cookbook } : {},
+  );
 }

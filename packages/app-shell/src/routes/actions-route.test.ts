@@ -162,10 +162,18 @@ it('offers the packages’ actions in the menu and on the Actions page', async (
     groups: { recipe: string; actions: { href: string; title: string }[] }[];
   };
   expect(groups.map(({ recipe }) => recipe).sort()).toEqual([STOCK, PRODUCTS]);
-  expect(groups.find(({ recipe }) => recipe === STOCK)?.actions).toContainEqual(
+  // Named as the package's own form names it, else after the operation.
+  const stock = groups.find(({ recipe }) => recipe === STOCK)?.actions;
+  expect(stock).toContainEqual(
     expect.objectContaining({
       href: `/actions/${STOCK}/postReceipt`,
-      title: 'Post receipt',
+      title: 'Receive stock',
+    }),
+  );
+  expect(stock).toContainEqual(
+    expect.objectContaining({
+      href: `/actions/${STOCK}/postIssue`,
+      title: 'Post issue',
     }),
   );
 });

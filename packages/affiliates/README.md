@@ -1,8 +1,10 @@
 # @happyvertical/smrt-affiliates
 
 > **DEPRECATED** — this package is a compatibility shim over
-> [`@happyvertical/smrt-sales`](../sales/README.md) and will be removed in a
-> future major release.
+> [`@happyvertical/smrt-sales`](../sales/README.md) and is scheduled for removal
+> at the **v1.0.0** checkpoint (after the 2-minor-release compatibility window).
+> Builders and agents must never add new dependencies on
+> `@happyvertical/smrt-affiliates`; use `@happyvertical/smrt-sales` instead.
 
 The affiliate models that used to live here (`Partner`, `Commission`, `Payout`)
 were generalized into the neutral commissions core of `@happyvertical/smrt-sales`.

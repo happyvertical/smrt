@@ -1,5 +1,30 @@
 # @happyvertical/smrt-core
 
+## 0.81.7
+
+### Patch Changes
+
+- ### Features
+  
+  - start an app from a product's starter of package recipes (#6710) (app-shell)
+  - triage legacy packages, doctor --check, and Biome ratchet (#6678) (p4)
+  - show a package's operations as forms and run them over REST and tools (#6701) (app-shell)
+  - run several package operations as one transaction (#6702) (app-shell)
+  - query typed metadata across scoped collections (#6700) (core)
+  - add capability search and knowledge gates (#6673) (knowledge,cli)
+  - resolve typed metadata across existing owners (#6691) (core)
+  - support contributed change feed checks (#6689) (core)
+  - object DX, transport tenancy, and TS workers (#6653) (core,cli,scanner)
+  - support verified OAuth refusals and embedded browser sessions (#6685) (app-shell)
+  
+  ### Other Changes
+  
+  - chore: sync sdk packages to v0.126.8 (#6683) (deps)
+  - docs: sync Docusaurus AI & inference domain with @happyvertical/smrter (#6687)
+- @happyvertical/smrt-config@0.81.7
+  - @happyvertical/smrt-scanner@0.81.7
+  - @happyvertical/smrt-types@0.81.7
+
 ## 0.81.6
 
 ### Patch Changes

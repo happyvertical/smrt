@@ -1,11 +1,19 @@
 <script lang="ts">
+import { RecordPager } from '@happyvertical/smrt-svelte/operations';
+import {
+  type RecordPageState,
+  recordPageHref,
+} from '@happyvertical/smrt-svelte/operations/forms';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
-import { RecordPager } from '@happyvertical/smrt-svelte/operations';
-import { recordPageHref, type RecordPageState } from '@happyvertical/smrt-svelte/operations/forms';
 
 // The shared pager under this app's router: pages and searches live in the address.
-let { scope = 'records', label, state, part }: {
+let {
+  scope = 'records',
+  label,
+  state,
+  part,
+}: {
   scope?: string;
   label: string;
   state: RecordPageState;

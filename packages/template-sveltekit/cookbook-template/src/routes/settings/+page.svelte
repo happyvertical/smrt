@@ -1,19 +1,17 @@
 <script lang="ts">
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
-import { M as ShellM } from '../../lib/i18n/cookbook.js';
-import {M} from '../../lib/i18n/cookbook.js';
 import { appTitle } from '../../lib/app-title.js';
+import { M, M as ShellM } from '../../lib/i18n/cookbook.js';
+
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
-import {
-  createAssistantHttpTransport,
-} from '@happyvertical/smrt-chat/svelte';
+import { createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
 import {
   ConnectAi,
+  type ConnectAiState,
   connectAiNavigation,
   createConnectAiClient,
-  type ConnectAiState,
 } from '@happyvertical/smrt-svelte/connect-ai';
 import { OwnerApprovalsSettings } from '@happyvertical/smrt-svelte/settings';
 import { Alert } from '@happyvertical/smrt-ui/feedback';
@@ -21,11 +19,11 @@ import { Toggle } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { PageHeader } from '@happyvertical/smrt-ui/layout';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { onMount, tick, untrack } from 'svelte';
+import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import ApiKeyForm from '../../lib/components/ApiKeyForm.svelte';
-import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
-import { onMount, tick, untrack } from 'svelte';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -33,7 +31,12 @@ let { data }: PageProps = $props();
 const { t } = useI18n();
 // The same gating as onboarding: the managed local model route is always
 // mounted; detected local servers need the desktop host (workbook services).
-const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true, builtInModel: true });
+const client = createConnectAiClient({
+  endpoint: '/api/connect-ai',
+  localServers: untrack(() => data.workbookAvailable),
+  managedLocalModel: true,
+  builtInModel: true,
+});
 const ai = connectAiNavigation(() => page.url, goto);
 // The assistant pane is drawn from the page's data: load it again when an AI
 // is connected, replaced, stopped or lost, not on every status read.
@@ -62,20 +65,45 @@ async function savePrebuilt(enabled: boolean) {
   busy = true;
   saveFailed = false;
   try {
-    const response = await fetch('/api/cookbook/prebuilt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled, revision: data.prebuilt.revision }) });
+    const response = await fetch('/api/cookbook/prebuilt', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled, revision: data.prebuilt.revision }),
+    });
     if (response.ok) await invalidateAll();
     else saveFailed = true;
-  } catch { saveFailed = true; }
-  finally {
+  } catch {
+    saveFailed = true;
+  } finally {
     if (saveFailed) prebuilt = data.prebuilt.enabled;
     busy = false;
   }
 }
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 const actions = $derived([
-  ...(data.hasNativeRecipes ? [{ href: '/operations', label: t(M['cookbook.native.operations']), help: t(M['cookbook.settings.operations_help']) }] : []),
-  ...(data.canImportWorkbook ? [{ href: '/workbook', label: t(M['cookbook.workbook.title']), help: t(M['cookbook.settings.workbook_help']) }] : []),
-  { href: '/onboarding?restart=1', label: t(M['cookbook.settings.template']), help: t(M['cookbook.settings.template_help']) },
+  ...(data.hasNativeRecipes
+    ? [
+        {
+          href: '/operations',
+          label: t(M['cookbook.native.operations']),
+          help: t(M['cookbook.settings.operations_help']),
+        },
+      ]
+    : []),
+  ...(data.canImportWorkbook
+    ? [
+        {
+          href: '/workbook',
+          label: t(M['cookbook.workbook.title']),
+          help: t(M['cookbook.settings.workbook_help']),
+        },
+      ]
+    : []),
+  {
+    href: '/onboarding?restart=1',
+    label: t(M['cookbook.settings.template']),
+    help: t(M['cookbook.settings.template_help']),
+  },
 ]);
 </script>
 

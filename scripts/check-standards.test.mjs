@@ -221,3 +221,380 @@ test('standards requires publishable manifest packages to export ./smrt-knowledg
   });
   assert.equal(ok.status, 0, ok.stderr);
 });
+
+test('standards rejects private packages listed in .changeset/config.json fixed release group', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-private-fixed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(
+    root,
+    '.changeset/config.json',
+    JSON.stringify({ fixed: [['@happyvertical/smrt-private-stub']] }),
+  );
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/private-stub/package.json',
+    JSON.stringify({
+      name: '@happyvertical/smrt-private-stub',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/private-stub',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/private-stub/AGENTS.md', '# Stub\n');
+  writeFixture(root, 'packages/private-stub/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(
+    root,
+    'packages/private-stub/vitest.config.ts',
+    'smrtVitestPlugin()',
+  );
+
+  const failed = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(failed.status, 1);
+  assert.match(
+    failed.stderr,
+    /private package must not be listed in \.changeset\/config\.json fixed release group/,
+  );
+});
+
+test('standards rejects single-app branded source modules outside frozen legacy shims', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-branding-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(root, '.changeset/config.json', '{}');
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify({
+      name: '@example/example',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/example',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/example/AGENTS.md', '# Example\n');
+  writeFixture(root, 'packages/example/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(root, 'packages/example/vitest.config.ts', 'smrtVitestPlugin()');
+  writeFixture(root, 'packages/example/src/hearth-custom-preset.ts', 'export {};\n');
+
+  const failed = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(failed.status, 1);
+  assert.match(
+    failed.stderr,
+    /single-app branded module "src\/hearth-custom-preset\.ts" is forbidden/,
+  );
+
+  rmSync(join(root, 'packages/example/src/hearth-custom-preset.ts'));
+  writeFixture(
+    root,
+    'packages/example/src/easy_peasy_grade_4_profile.ts',
+    'export {};\n',
+  );
+  const easyPeasyFailed = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(easyPeasyFailed.status, 1);
+  assert.match(
+    easyPeasyFailed.stderr,
+    /single-app branded module "src\/easy_peasy_grade_4_profile\.ts" is forbidden/,
+  );
+});
+
+test('standards requires custom vitest.config.ts include globs to cover both *.test.ts and *.spec.ts', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-vitest-globs-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(root, '.changeset/config.json', '{}');
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify({
+      name: '@example/example',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/example',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/example/AGENTS.md', '# Example\n');
+  writeFixture(root, 'packages/example/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+
+  const missingSpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(missingSpec.status, 1);
+  assert.match(
+    missingSpec.stderr,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
+  );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.js'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const jsOnlySpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(jsOnlySpec.status, 1);
+  assert.match(
+    jsOnlySpec.stderr,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
+  );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.js.ts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const jsDotTsSpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(jsDotTsSpec.status, 1);
+  assert.match(
+    jsDotTsSpec.stderr,
+    /must include both \*\.test\.ts and \*\.spec\.ts TypeScript patterns/,
+  );
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.mts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const mtsOnlySpec = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(mtsOnlySpec.status, 1);
+
+  writeFixture(
+    root,
+    'packages/example/vitest.config.ts',
+    `export default { plugins: [smrtVitestPlugin()], test: { include: ['src/**/*.test.ts', 'src/**/*.spec.ts'], coverage: { include: ['src/**/*.ts'] } } };`,
+  );
+  const ok = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+});
+
+test('standards enforces Biome noExplicitAny / noUnusedVariables ratchet ceilings', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-standards-biome-ratchet-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'scripts'));
+  for (const scriptFile of ['check-standards.mjs', 'workspaces.mjs']) {
+    copyFileSync(
+      new URL(scriptFile, import.meta.url),
+      join(root, 'scripts', scriptFile),
+    );
+  }
+  writeFixture(root, '.changeset/config.json', '{}');
+  writeFixture(root, 'package.json', '{}');
+  writeFixture(root, 'pnpm-workspace.yaml', 'packages:\n  - packages/*\n');
+  writeFixture(
+    root,
+    'packages/example/package.json',
+    JSON.stringify({
+      name: '@example/example',
+      private: true,
+      type: 'module',
+      author: 'HappyVertical',
+      repository: {
+        type: 'git',
+        url: 'https://github.com/happyvertical/smrt.git',
+        directory: 'packages/example',
+      },
+      files: ['dist', 'AGENTS.md', 'CLAUDE.md'],
+      scripts: { typecheck: 'tsc' },
+    }),
+  );
+  writeFixture(root, 'packages/example/AGENTS.md', '# Example\n');
+  writeFixture(root, 'packages/example/CLAUDE.md', '@AGENTS.md\n');
+  writeFixture(root, 'packages/example/vitest.config.ts', 'smrtVitestPlugin()');
+
+  writeFixture(
+    root,
+    'biome.json',
+    JSON.stringify({
+      overrides: [
+        {
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'error' },
+              correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
+            },
+          },
+        },
+        {
+          includes: ['packages/new-regression-pkg/src/**/*.ts'],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'off' },
+            },
+          },
+        },
+      ],
+    }),
+  );
+
+  const expanded = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(expanded.status, 1);
+  assert.match(
+    expanded.stderr,
+    /package "new-regression-pkg" cannot be added to noExplicitAny/,
+  );
+
+  // Severity downgrade (`"warn"`) via brace-expansion blanket glob (`packages/*/src/**/*.{ts,tsx}`) must also fail.
+  writeFixture(
+    root,
+    'biome.json',
+    JSON.stringify({
+      overrides: [
+        {
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'error' },
+              correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
+            },
+          },
+        },
+        {
+          includes: ['packages/*/src/**/*.{ts,tsx}'],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'warn' },
+            },
+          },
+        },
+      ],
+    }),
+  );
+  const downgraded = spawnSync(
+    process.execPath,
+    ['scripts/check-standards.mjs'],
+    { cwd: root, encoding: 'utf8' },
+  );
+  assert.equal(downgraded.status, 1);
+  assert.match(
+    downgraded.stderr,
+    /noExplicitAny/,
+  );
+
+  writeFixture(
+    root,
+    'biome.json',
+    JSON.stringify({
+      overrides: [
+        {
+          includes: [
+            'packages/*/src/**/*.ts',
+            'packages/*/src/**/*.tsx',
+            'packages/*/src/**/*.svelte',
+          ],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'error' },
+              correctness: { noUnusedVariables: 'error' },
+              style: { useNamingConvention: 'error' },
+            },
+          },
+        },
+        {
+          includes: ['packages/app-shell/src/**/*.ts'],
+          linter: {
+            rules: {
+              suspicious: { noExplicitAny: 'off' },
+            },
+          },
+        },
+      ],
+    }),
+  );
+
+  const shrunk = spawnSync(process.execPath, ['scripts/check-standards.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  assert.equal(shrunk.status, 0, shrunk.stderr);
+});
