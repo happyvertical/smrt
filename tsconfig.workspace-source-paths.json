@@ -1513,6 +1513,12 @@
       "@happyvertical/smrt-svelte/onboarding/product-accent": [
         "./packages/smrt-svelte/src/components/onboarding/product-accent.ts"
       ],
+      "@happyvertical/smrt-svelte/operations": [
+        "./packages/smrt-svelte/src/components/operations/index.ts"
+      ],
+      "@happyvertical/smrt-svelte/operations/forms": [
+        "./packages/smrt-svelte/src/components/operations/logic.ts"
+      ],
       "@happyvertical/smrt-svelte/overview": [
         "./packages/smrt-svelte/src/components/overview/index.ts"
       ],
