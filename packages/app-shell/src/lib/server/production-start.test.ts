@@ -22,6 +22,7 @@ import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
 import {
   config,
   createTrackedAiClient,
+  ObjectRegistry,
   readLastMigrateRecord,
   registerBuildSchema,
   registeredBuildSchema,
@@ -55,6 +56,23 @@ beforeAll(async () => {
   );
   // What the generated registration imports first in the built shell.
   await import('../../../.smrt/build-schema.js');
+  // A test process holds the models of every workspace package (smrt-vitest
+  // registers them all); the built shell holds only its build's. A model the
+  // build does not carry but which is stored in one of its tables (an image,
+  // in the assets table document intake uses, #6711) would change that
+  // table's declaration here and nowhere else: leave those out, as the built
+  // shell does.
+  const build = registeredBuildSchema();
+  // The registry has no way to forget one class; its own map is the only one.
+  const classes = (
+    ObjectRegistry as unknown as { classes: Map<string, unknown> }
+  ).classes;
+  for (const [key, registered] of ObjectRegistry.getAllClasses()) {
+    const owners = build?.tables[ObjectRegistry.getTableName(key) ?? ''];
+    const name = registered.qualifiedName ?? key;
+    const owner = name.slice(0, Math.max(0, name.lastIndexOf(':')));
+    if (owners && !owners.includes(owner)) classes.delete(key);
+  }
   process.env.NODE_ENV = 'production';
   delete process.env.SMRT_ALLOW_UNMIGRATED_START;
 });

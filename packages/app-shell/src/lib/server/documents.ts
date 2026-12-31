@@ -31,18 +31,25 @@ import {
   type OwnerSession,
   type SharedDocumentStore,
 } from '@happyvertical/smrt-ingestion/local-intake';
+import { createPreferenceStore } from '@happyvertical/smrt-preferences';
 import {
-  createPreferenceStore,
-  registerPreferenceKind,
-} from '@happyvertical/smrt-preferences';
-import { registerPermissionDefinitions } from '@happyvertical/smrt-users';
+  MAX_SHARED_DOCUMENTS,
+  SHARED_KIND,
+  SHARED_PERMISSION,
+  UUID,
+} from './documents-registry.ts';
 import {
   dataRoot,
   documentsConfigured,
   getShellDb,
   shellProfile,
 } from './host.ts';
-import { isOwner, principalFromLocals, runAs } from './owner.ts';
+import {
+  isOwner,
+  type Principal,
+  principalFromLocals,
+  runAs,
+} from './owner.ts';
 import { isPhoneRequest } from './phone-sessions.ts';
 
 /** Where the owner's routes are mounted; the pages and the viewer use it too. */
@@ -73,59 +80,6 @@ export async function documentsAvailable(): Promise<boolean> {
 
 // ---------------------------------------------------------------------------
 // The owner's per-document choice to let online AI read it. Absent means no.
-
-const SHARED_KIND = 'documents-online-ai';
-const SHARED_PERMISSION = 'documents.share';
-/** More than one owner allows by hand; a bound, so the record stays small. */
-export const MAX_SHARED_DOCUMENTS = 5_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-registerPreferenceKind(
-  {
-    kind: SHARED_KIND,
-    formatVersion: 1,
-    permissions: { tenant: SHARED_PERMISSION, user: SHARED_PERMISSION },
-    validate(payload) {
-      const value = payload as { ids?: unknown } | null;
-      if (value === null || value === undefined)
-        return { ok: true, canonical: null, issues: [] };
-      const ids = value.ids;
-      const ok =
-        typeof value === 'object' &&
-        !Array.isArray(value) &&
-        Object.keys(value).every((key) => key === 'ids') &&
-        Array.isArray(ids) &&
-        ids.length <= MAX_SHARED_DOCUMENTS &&
-        ids.every((id) => typeof id === 'string' && UUID.test(id));
-      return {
-        ok,
-        canonical: ok
-          ? ids.length
-            ? { ids: [...new Set(ids as string[])].sort() }
-            : null
-          : null,
-        issues: ok
-          ? []
-          : [
-              {
-                path: 'ids',
-                code: 'invalid_setting',
-                message: 'That is not a list of documents.',
-              },
-            ],
-      };
-    },
-  },
-  { replace: true },
-);
-registerPermissionDefinitions([
-  {
-    slug: SHARED_PERMISSION,
-    category: 'documents',
-    name: 'Let online AI read a document',
-    description: 'Choose which imported documents an online AI may read',
-  },
-]);
 
 /**
  * The owner's own record, in the shell's preference store (one row per owner,
@@ -316,13 +270,9 @@ export async function documentSession(
   event: DocumentEvent,
   changing: boolean,
 ): Promise<OwnerSession> {
-  if (!(await documentsAvailable()))
-    throw new IntakeError('not_found', 'Documents are not available here.');
-  if (event.request.headers.has('authorization'))
-    throw new IntakeError('forbidden', 'Only the owner can do this.');
-  const principal = principalFromLocals(event.locals);
-  if (!principal) throw new IntakeError('unauthenticated', 'Sign in first.');
+  const principal = await documentOwner(event);
   if (
+    event.request.headers.has('authorization') ||
     event.locals.principalKind !== 'human' ||
     (await isPhoneRequest(event as never)) ||
     (changing && event.request.headers.get('origin') !== event.url.origin)
@@ -333,6 +283,21 @@ export async function documentSession(
     tenantId: principal.tenantId,
     userId: principal.id,
   });
+}
+
+/**
+ * Who is asking, before anything else is said: nobody is a 401 and anyone but
+ * the owner a 403, as on every other route of the shell, whether or not the
+ * product turned documents on. Only the owner learns they are not available.
+ */
+async function documentOwner(event: DocumentEvent): Promise<Principal> {
+  const principal = principalFromLocals(event.locals);
+  if (!principal) throw new IntakeError('unauthenticated', 'Sign in first.');
+  if (!(await isOwner(principal)))
+    throw new IntakeError('forbidden', 'Only the owner can do this.');
+  if (!(await documentsAvailable()))
+    throw new IntakeError('not_found', 'Documents are not available here.');
+  return principal;
 }
 
 /** The owner's JSON routes (list, upload, one item, close as handled, the original). */
@@ -395,4 +360,4 @@ export async function runDocumentTool(
   return documents().tools.run(name, owner, args, true);
 }
 
-export { IntakeError };
+export { IntakeError, MAX_SHARED_DOCUMENTS };

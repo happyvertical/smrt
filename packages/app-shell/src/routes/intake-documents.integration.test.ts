@@ -20,15 +20,21 @@ import {
   DOCUMENTS_API_BASE,
   documentsAvailable,
   documentTables,
+  MAX_SHARED_DOCUMENTS,
   registerDocumentJobs,
   releaseDocuments,
   resetDocuments,
+  setDocumentSeams,
   startDocuments,
   stopDocuments,
 } from '../lib/server/documents.ts';
 import type { Principal } from '../lib/server/owner.ts';
 import { callTool, toolsFor } from '../lib/server/policy.ts';
-import { openShell, type ShellHarness } from '../lib/server/test-support.ts';
+import {
+  openShell,
+  runAs,
+  type ShellHarness,
+} from '../lib/server/test-support.ts';
 import {
   documentHref,
   documentShareUrl,
@@ -126,7 +132,10 @@ const api = (path: string, init: RequestInit = {}, as: Who = {}) =>
 
 async function upload(name: string, bytes: Uint8Array, as: Who = {}) {
   const body = new FormData();
-  body.set('file', new File([bytes], name, { type: 'application/pdf' }));
+  body.set(
+    'file',
+    new File([bytes as BlobPart], name, { type: 'application/pdf' }),
+  );
   return api('/items', { method: 'POST', body }, as);
 }
 
@@ -496,6 +505,83 @@ dns.lookup = function guarded(host, ...rest) {
     expect(UI_BASE).toBe(DOCUMENTS_API_BASE);
   });
 
+  it('gives the owner’s key the two read tools only with assistant use, and never a way to allow a document', async () => {
+    const key = (scopes: string[]): Principal => ({
+      ...h.owner,
+      scopes,
+      identity: { kind: 'api-key' } as never,
+    });
+    expect(await toolNames(key(['assistant.use']))).toEqual(
+      expect.arrayContaining(['documents_find', 'documents_read']),
+    );
+    expect(await toolNames(key(['appearance.manage']))).not.toEqual(
+      expect.arrayContaining(['documents_find']),
+    );
+    await expect(
+      callTool(key(['appearance.manage']), 'documents_read', { id: bill }),
+    ).rejects.toMatchObject({ status: 403 });
+    // No tool adds, closes or allows a document: those are the owner's own.
+    expect(
+      (await toolNames(h.owner)).filter((name) => /document/i.test(name)),
+    ).toEqual(['documents_find', 'documents_read']);
+  });
+
+  it('keeps the owner’s choices in one record only the share route writes, and bounds it', async () => {
+    const { createPreferenceStore } = await import(
+      '@happyvertical/smrt-preferences'
+    );
+    const store = () => createPreferenceStore({ db: h.db });
+    const full = {
+      ids: Array.from(
+        { length: MAX_SHARED_DOCUMENTS },
+        (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      ),
+    };
+    // Acting as the owner without that permission is refused by the store.
+    const refused = await runAs(h.owner, async () =>
+      store().save('documents-online-ai', 'default', {
+        scope: 'user',
+        payload: { ids: [bill] },
+        revision: null,
+      }),
+    );
+    expect(refused).toMatchObject({ ok: false });
+    expect(
+      (await callTool(h.owner, 'documents_read', { id: bill })).isError,
+    ).toBe(true);
+    // A full record refuses one more, in words the page can show.
+    const filled = await runAs(
+      { ...h.owner, scopes: ['documents.share'] },
+      async () =>
+        store().save('documents-online-ai', 'default', {
+          scope: 'user',
+          payload: full,
+          revision: null,
+        }),
+    );
+    expect(filled).toMatchObject({ ok: true });
+    const share = (on: boolean) =>
+      documentsPost(
+        event(documentShareUrl(bill), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ on }),
+        }),
+      );
+    const over = await share(true);
+    expect(over.status).toBe(400);
+    expect(await over.json()).toEqual({ code: 'invalid' });
+    // Emptied again for the tests that follow.
+    await runAs({ ...h.owner, scopes: ['documents.share'] }, async () => {
+      const state = await store().load('documents-online-ai', 'default');
+      await store().save('documents-online-ai', 'default', {
+        scope: 'user',
+        payload: { ids: [] },
+        revision: state.user?.revision ?? null,
+      });
+    });
+  });
+
   it('closes a document as handled, bound to what the owner last saw', async () => {
     const loaded = await api(`/items/${bill}`);
     const etag = loaded.headers.get('etag') as string;
@@ -516,17 +602,73 @@ dns.lookup = function guarded(host, ...rest) {
     ]);
   });
 
+  it('puts its jobs on a queue of its own, which the import runner never claims', async () => {
+    // The workbook import runner names no queue, so it claims `default` only.
+    const { rows } = await h.db.query('SELECT DISTINCT queue FROM _smrt_jobs');
+    expect(rows.map((row) => (row as { queue: string }).queue)).toEqual([
+      'ingestion',
+    ]);
+  });
+
   it('stops the queue and lets its job handler go at shutdown', async () => {
     expect(listJobHandlers().join(' ')).toMatch(/local-intake/);
     await stopDocuments();
     releaseDocuments();
     expect(listJobHandlers().join(' ')).not.toMatch(/local-intake/);
-    // The workbook import runner claims the default queue only, so it never
-    // takes a document job: it names no queues and smrt-jobs defaults to it.
-    const runtime = readFileSync(
-      join(import.meta.dirname, '../lib/server/import-runtime.ts'),
-      'utf8',
-    );
-    expect(runtime).not.toMatch(/queues/);
   });
+});
+
+describe('pages without text, and a stop in the middle', () => {
+  let failNext = false;
+  beforeAll(async () => {
+    h = await openShell({ documents: true });
+    resetDocuments();
+    setDocumentSeams({
+      // Stands in for the desktop app's helper (Apple Vision): this computer
+      // reads the page, and the text is recorded as recognised.
+      recognizePages: async (_bytes, pages) => {
+        if (failNext) throw new Error('the reader crashed');
+        return new Map(pages.map((page) => [page, { text: 'Scanned words' }]));
+      },
+    });
+    await registerDocumentJobs();
+    await startDocuments();
+  });
+  afterAll(async () => {
+    await stopDocuments();
+    resetDocuments();
+    await h.close();
+  });
+
+  it('reads a scanned page on this computer when the desktop app can', async () => {
+    const kept = await upload('scan.pdf', pdf(['']));
+    const id = ((await kept.json()) as { id: string }).id;
+    expect((await settled(id)).state).toBe('unresolved');
+    const body = await (await api(`/items/${id}`)).text();
+    expect(body).toContain('Scanned words');
+    expect(body).toContain('apple-vision');
+  }, 90_000);
+
+  it('leaves a document whose reading crashed as failed, never stuck', async () => {
+    failNext = true;
+    const kept = await upload('crash.pdf', pdf(['']));
+    const id = ((await kept.json()) as { id: string }).id;
+    expect((await settled(id)).state).toBe('failed');
+    failNext = false;
+  }, 90_000);
+
+  it('reads at the next start a document added while the queue was stopped', async () => {
+    await stopDocuments();
+    const kept = await upload('later.pdf', pdf(['Added while stopped']));
+    expect(kept.status).toBe(202);
+    const id = ((await kept.json()) as { id: string }).id;
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const waiting = (await list()).items.find(({ item }) => item.id === id);
+    expect(['received', 'processing']).toContain(waiting?.state);
+    await startDocuments();
+    expect((await settled(id)).state).toBe('unresolved');
+    expect(await (await api(`/items/${id}`)).text()).toContain(
+      'Added while stopped',
+    );
+  }, 90_000);
 });

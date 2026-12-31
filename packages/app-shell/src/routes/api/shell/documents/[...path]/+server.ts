@@ -22,6 +22,7 @@ import {
   IntakeError,
   shareDocument,
 } from '#lib/server/documents.js';
+import { guarded, ownerOf } from '#lib/server/http.js';
 import type { RequestHandler } from './$types';
 
 const SHARE = new RegExp(
@@ -31,7 +32,11 @@ const SHARE = new RegExp(
 /** `{"on": true}` and nothing near this size is anything else. */
 const MAX_SHARE_BYTES = 64;
 
-const respond: RequestHandler = async (event) => {
+const respond: RequestHandler = guarded(async (event) => {
+  // Nobody is a 401 and anyone but the owner a 403, as on every shell route,
+  // before anything says whether documents are on here. The intake then asks
+  // for more: the owner's own browser session (`documentSession`).
+  await ownerOf(event);
   const share = SHARE.exec(event.url.pathname.replace(/\/+$/, ''));
   if (!share) return handleDocumentsApi(event);
   try {
@@ -62,7 +67,7 @@ const respond: RequestHandler = async (event) => {
   } catch (error) {
     return intakeFailureResponse(error);
   }
-};
+});
 
 export const GET = respond;
 export const POST = respond;
