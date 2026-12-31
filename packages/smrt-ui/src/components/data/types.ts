@@ -140,6 +140,12 @@ export interface DataTableColumn<T> {
   role?: DataTableColumnRole;
   /** Metadata consumed by responsive adapters without domain coupling. */
   responsive?: DataTableColumnResponsive;
+  /**
+   * This column names the row: its body cells render as `<th scope="row">`
+   * (`role="rowheader"` in the phone card layout) and look like other cells.
+   * Structural and footer rows keep their own label header.
+   */
+  rowHeader?: boolean;
   /** Text alignment */
   align?: 'left' | 'center' | 'right';
   /** Whether column is hidden */
