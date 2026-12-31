@@ -1,4 +1,4 @@
 packages: []
 minimumReleaseAgeExclude:
-  - '@happyvertical/sql@0.126.8'
-  - '@happyvertical/utils@0.126.8'
+  - '@happyvertical/sql@0.128.0'
+  - '@happyvertical/utils@0.128.0'

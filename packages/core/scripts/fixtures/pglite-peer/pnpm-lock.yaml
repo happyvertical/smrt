@@ -12,8 +12,8 @@ importers:
         specifier: 0.5.15
         version: 0.5.15
       '@happyvertical/sql':
-        specifier: 0.126.8
-        version: 0.126.8(@electric-sql/pglite@0.5.15)
+        specifier: 0.128.0
+        version: 0.128.0(@electric-sql/pglite@0.5.15)
 
 packages:
 
@@ -51,8 +51,8 @@ packages:
   '@electric-sql/pglite@0.5.15':
     resolution: {integrity: sha512-ERZWgaRTxueGV4cvL1tfpAOzFCWTXoUtbCBqnf2FhHDVs/so9eAKaanvrwWF9Dntx7BYsmFQujVQ0/B4S8Mmiw==}
 
-  '@happyvertical/sql@0.126.8':
-    resolution: {integrity: sha512-UqNCuC/BHjfC+4IjasScInuZCtT4ROmkeWIOn6iGtKXGgtSv67Ep74mSLHSrRDjeH+WvC+stTqRvlZngRrAZzQ==}
+  '@happyvertical/sql@0.128.0':
+    resolution: {integrity: sha512-VDg8Jkn3Y1v8lQzAhbGrRCtJvz4FcYEMTS0U25RJTCV3tM48cjD2TLt8cYdx9HsfM5dbppLmshNZBoRP0fDMBQ==}
     hasBin: true
     peerDependencies:
       '@electric-sql/pglite': '>=0.5.0 <1'
@@ -66,8 +66,8 @@ packages:
       '@sqliteai/sqlite-vector':
         optional: true
 
-  '@happyvertical/utils@0.126.8':
-    resolution: {integrity: sha512-DKEAxqLY6aVFmXAClydlPqVesUtpffwhyHXMGbGZB6tdLph6hRmq1OkffatVdWvjav3CGBvonf9Mk6pqfJ7tng==}
+  '@happyvertical/utils@0.128.0':
+    resolution: {integrity: sha512-t1Q/0HOmMBJyxpVEViEHUi46rk9HSUJAKIA4kloNKiGUWRCJ/t9ZfMthiPFeZ9tOp0/67nYkZkyoXhT7OII5uA==}
     hasBin: true
 
   '@libsql/client@0.17.2':
@@ -347,10 +347,10 @@ snapshots:
 
   '@electric-sql/pglite@0.5.15': {}
 
-  '@happyvertical/sql@0.126.8(@electric-sql/pglite@0.5.15)':
+  '@happyvertical/sql@0.128.0(@electric-sql/pglite@0.5.15)':
     dependencies:
       '@duckdb/node-api': 1.4.3-r.3
-      '@happyvertical/utils': 0.126.8
+      '@happyvertical/utils': 0.128.0
       '@libsql/client': 0.17.2
       pg: 8.23.1
       sqlite-vss: 0.1.2
@@ -362,7 +362,7 @@ snapshots:
       - pg-native
       - utf-8-validate
 
-  '@happyvertical/utils@0.126.8':
+  '@happyvertical/utils@0.128.0':
     dependencies:
       '@paralleldrive/cuid2': 3.3.0
       '@types/pluralize': 0.0.33
