@@ -692,7 +692,13 @@ describe('smrt() Vite preset', () => {
           policies: [],
         }),
       );
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      await expect(
+        smrt({
+          projectRoot: root,
+          packages: ['@test/pkg'],
+          requireExposure: true,
+        }),
+      ).rejects.toThrow('No hosted model exposure configured');
       const withCookbook = await smrt({
         projectRoot: root,
         packages: ['@test/pkg'],
@@ -702,7 +708,6 @@ describe('smrt() Vite preset', () => {
         existsSync(join(root, 'src/routes/api/items/[id]/+server.ts')),
       ).toBe(true);
       expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
-      expect(warn).toHaveBeenCalled();
     });
   });
 

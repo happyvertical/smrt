@@ -158,3 +158,5 @@ Existing departures remain visible until their owners remove them.
   [source migration guide](../../packages/cli/agents/cookbook-apply.md#move-an-existing-hosted-app-to-source).
 
 Existing applications own their cutover and data migration.
+See the [runtime Cookbook migration notes](../content/cookbook-runtime-retirement.md)
+for the removed framework APIs and their application-owned replacements.

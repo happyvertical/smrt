@@ -1,6 +1,8 @@
 # Cookbook command engine (#3753)
 
-The Cookbook engine serves the planner and hosts that explicitly choose runtime composition. Add production pages and navigation in application source and publish their models through the app's explicit hosting configuration.
+The Cookbook engine serves design and generation workflows. Add production
+pages and navigation in application source and publish their models through
+the app's explicit hosting configuration.
 
 `@happyvertical/smrt-core/cookbook/engine` (`src/cookbook/engine/`) is the one
 place the rules for changing a [cookbook](cookbook.md) live. A planner UI, a
@@ -70,10 +72,8 @@ engine.tools / engine.batchTool                      // JSON Schema tool definit
   candidate state before committing it, so a state that cannot be projected
   fails with the live state untouched. Subscribers are notified after the
   commit, each isolated: a throwing subscriber neither turns a committed result
-  into a failure nor hides the revision from later subscribers. Layout section
-  and item `label` must be text or `null` (validator and v1 schema); the app
-  model editor drops any other label value when it reads a stored journal
-  document, so such a journal still opens.
+  into a failure nor hides the revision from later subscribers. The validator
+  and v1 schema require layout section and item labels to be text or `null`.
 - **Undo** restores the document from before the change; it is a `conflict`
   while the plan differs from what that change left, unless `force`.
 - **Recovery**: `state()` is plain JSON (revision, applied library id, document,
@@ -122,12 +122,6 @@ ported in `__tests__/engine.test.ts` (`SCRIPT`) over a data catalog.
 6. MCP/Kitchen (#3752, done): `smrt kitchen mcp` holds one engine per plan id and
    serves `engine.batchTool`'s schema as `run_commands`; the plan reaches disk
    as `smrt.cookbook.json` through `cookbook apply` (`cli/agents/kitchen.md`).
-
-## Installed app server tools
-
-[Cookbook tools](cookbook-tools.md) adapts this engine to tenant-scoped owner
-operations, durable approval holds and audited host storage, with one shared
-schema set for MCP and assistant tools. The engine remains transport-independent.
 
 ## Receipt presentation (#5879)
 

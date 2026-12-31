@@ -998,6 +998,24 @@ test('ADR 0007 forbids adding back the retired App Shell package', () =>
     assert.match(result.output, /app-shell\/package\.json → @happyvertical\/smrt-app-shell/);
   }));
 
+test('ADR 0007 rejects republishing Core runtime Cookbook tools or the editor', () =>
+  withRoot(recorded({
+    'packages/core/package.json': JSON.stringify({
+      name: '@happyvertical/smrt-core',
+      exports: {
+        './app-models': './dist/app-models.js',
+        './cookbook/tools': './dist/tools.js',
+        './cookbook/engine': './dist/engine.js',
+      },
+    }),
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    assert.match(result.output, /core\/package\.json → @happyvertical\/smrt-core\/app-models/);
+    assert.match(result.output, /core\/package\.json → @happyvertical\/smrt-core\/cookbook\/tools/);
+    assert.doesNotMatch(result.output, /→ @happyvertical\/smrt-core\/cookbook\/engine/);
+  }));
+
 test('ADR 0007 allows platform primitives, design tools, domain collaboration, tests and documentation', () =>
   withRoot(recorded({
     'packages/smrt-desktop/package.json': JSON.stringify({ name: '@happyvertical/smrt-desktop' }),

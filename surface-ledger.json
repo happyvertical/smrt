@@ -2059,12 +2059,6 @@
   },
   {
     "kind": "entry-point",
-    "name": "@happyvertical/smrt-core#./app-models",
-    "grandfathered": true,
-    "summary": "smrt-core ./app-models: Node host entry: durable cookbook app models, live activation and undo."
-  },
-  {
-    "kind": "entry-point",
     "name": "@happyvertical/smrt-core#./byo-inference",
     "grandfathered": true,
     "summary": "Subpath ./byo-inference of smrt-core exporting LocalInferenceDiscovery, discoverLocalInferenceModels."
@@ -2086,12 +2080,6 @@
     "name": "@happyvertical/smrt-core#./cookbook/engine",
     "grandfathered": true,
     "summary": "Public cookbook engine subpath (./cookbook/engine) of smrt-core."
-  },
-  {
-    "kind": "entry-point",
-    "name": "@happyvertical/smrt-core#./cookbook/tools",
-    "grandfathered": true,
-    "summary": "smrt-core ./cookbook/tools: Server adapter over the cookbook engine."
   },
   {
     "kind": "entry-point",
@@ -2153,10 +2141,10 @@
     "issue": 6690,
     "nearest": [
       "@happyvertical/smrt-core#.",
-      "@happyvertical/smrt-core#./app-models",
+      "@happyvertical/smrt-core#./app-engine",
       "@happyvertical/smrt-profiles#."
     ],
-    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration or the app editor. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
+    "reason": "Resolve authorized, effective-dated scalar observations from multiple owners without loading model registration. Reuses Core DataQuery validation. Profile metadata alone is text and cannot own Place or Asset values. No storage, model, route or separate package."
   },
   {
     "kind": "entry-point",
@@ -2244,10 +2232,10 @@
     "name": "@happyvertical/smrt-core#./operation-surface",
     "issue": 6018,
     "nearest": [
-      "@happyvertical/smrt-core#./cookbook/tools",
+      "@happyvertical/smrt-core#.",
       "@happyvertical/smrt-projects#./questions/operations"
     ],
-    "reason": "The questions registry is private to smrt-projects and cookbook tools edit cookbook documents. Two more recipes need one browser-safe adapter from hand-written operations to REST, MCP, CLI and WebMCP.",
+    "reason": "The questions registry is private to smrt-projects and the MCP contract defines transport types. Two more recipes need one browser-safe adapter from hand-written operations to REST, MCP, CLI and WebMCP.",
     "summary": "smrt-core ./operation-surface: @happyvertical/smrt-core/operation-surface: REST, MCP, CLI and WebMCP adapters over one list of hand-written application operations (#6018)."
   },
   {

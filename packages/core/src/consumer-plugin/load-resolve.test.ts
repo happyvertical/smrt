@@ -28,7 +28,6 @@ import { build, createServer, type Plugin } from 'vite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildActivationManifest } from '../activation/generate.js';
 import { createActivationCoordinator } from '../activation.js';
-import { createCookbookEngine } from '../cookbook/engine/engine.js';
 import {
   serializeSmrtGenerationSnapshot,
   sha256SmrtGenerationSnapshot,
@@ -37,10 +36,7 @@ import { computeManifestSchemaFingerprint } from '../migrations/schema-fingerpri
 import { SmrtObject } from '../object.js';
 import { manifestEntry } from '../registry/__tests__/helpers/consumer-workspace.js';
 import { ObjectRegistry } from '../registry.js';
-import {
-  createCookbookRuntimeExposure,
-  setRuntimeExposureGate,
-} from '../runtime-exposure.js';
+import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import type { SmartObjectManifest } from '../scanner/types.js';
 import { snapshotObjectRegistryState } from '../test-utils.js';
 import { smrtPlugin } from '../vite-plugin/index.js';
@@ -3580,26 +3576,8 @@ describe('installed recipe surface emission', () => {
     const graph = buildActivationManifest(modelManifest, {
       row: { specifier: '/fixture/row.ts', models: [model], dependencies: [] },
     });
-    const catalog = {
-      models: [
-        { id: model, name: 'SurfaceRow', packageId: 'models', exposed: true },
-      ],
-      recipes: [
-        {
-          id: 'fixture.surface',
-          label: 'Fixture',
-          models: [model],
-          nav: [],
-          requires: [],
-        },
-      ],
-    };
-    const engine = createCookbookEngine({ catalog });
-    const exposure = createCookbookRuntimeExposure({
-      catalog,
-      engineFor: () => engine,
-      allowWithoutTenant: true,
-    });
+    let enabled = false;
+    const exposure = { isEnabled: () => enabled };
     try {
       ObjectRegistry.clear();
       const activation = createActivationCoordinator({
@@ -3639,31 +3617,22 @@ describe('installed recipe surface emission', () => {
       expect(Reflect.get(globalThis, marker)).toBe(0);
       // Readiness alone never publishes the disabled recipe or imports its surface.
       expect(await load({ recipes: ['fixture.surface'] })).toBeUndefined();
-      expect(
-        engine.run({ name: 'add_recipes', input: { ids: ['fixture.surface'] } })
-          .ok,
-      ).toBe(true);
-      expect(typeof (await load({ recipes: engine.cookbook().recipes }))).toBe(
+      enabled = true;
+      expect(typeof (await load({ recipes: ['fixture.surface'] }))).toBe(
         'function',
       );
       expect(Reflect.get(globalThis, marker)).toBe(1);
       expect(
         typeof (await client.recipeSurfaces['fixture.surface'][0].load({
-          recipes: engine.cookbook().recipes,
+          recipes: ['fixture.surface'],
         })),
       ).toBe('function');
-      expect(
-        engine.run({
-          name: 'remove_recipes',
-          input: { ids: ['fixture.surface'] },
-        }).ok,
-      ).toBe(true);
+      enabled = false;
       expect(await load({ recipes: ['fixture.surface'] })).toBeUndefined();
       setRuntimeExposureGate(undefined);
       expect(await load({ recipes: ['fixture.surface'] })).toBeUndefined();
     } finally {
       setRuntimeExposureGate(undefined);
-      exposure.dispose();
       await db.close?.();
       restore();
       globalThis.__smrtActivation = priorActivation;

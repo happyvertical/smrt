@@ -397,9 +397,6 @@
       "@happyvertical/smrt-core/app-engine": [
         "./packages/core/src/app-engine.ts"
       ],
-      "@happyvertical/smrt-core/app-models": [
-        "./packages/core/src/app-models.ts"
-      ],
       "@happyvertical/smrt-core/backfills": [
         "./packages/core/src/backfills.ts"
       ],
@@ -414,9 +411,6 @@
       ],
       "@happyvertical/smrt-core/cookbook/engine": [
         "./packages/core/src/cookbook/engine.ts"
-      ],
-      "@happyvertical/smrt-core/cookbook/tools": [
-        "./packages/core/src/cookbook/tools.ts"
       ],
       "@happyvertical/smrt-core/filesystem": [
         "./packages/core/src/filesystem.ts"

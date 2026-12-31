@@ -13,8 +13,6 @@
   "cli/src/local-services/phone-sessions.ts → @happyvertical/smrt-desktop/lan": 2,
   "cli/src/local-services/vault-backup-host.ts → @happyvertical/smrt-app-shell/vault-backup": 1,
   "cli/vite.config.ts → @happyvertical/smrt-desktop": 1,
-  "core/src/app-models.ts → @happyvertical/smrt-app-models": 1,
-  "core/src/app-models.ts → @happyvertical/smrt-core/app-models": 1,
   "smrt-android-host/lib/build.mjs → @happyvertical/smrt-desktop/bundler": 1,
   "smrt-android-host/package.json → @happyvertical/smrt-desktop": 1,
   "smrt-android-host/package.json → platform:smrt-android-host": 1,

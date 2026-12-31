@@ -14,7 +14,6 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createAppModelHistory } from '@happyvertical/smrt-core/app-models';
 import { COOKBOOK_SCHEMA_URL } from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { getDatabase } from '@happyvertical/sql';
@@ -1412,12 +1411,6 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
       expect(freshStatus.inSync).toBe(true);
       expect(freshStatus.liveSource).toBe('none');
 
-      const history = await createAppModelHistory({
-        db,
-        application: '@smrt-app/journal-app',
-        tenantId: '00000000-0000-4000-8000-000000000001',
-      });
-
       const liveDoc: Cookbook = {
         ...seedDoc,
         recipes: [...seedDoc.recipes, 'commerce.wholesale'].sort(),
@@ -1427,18 +1420,28 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
           packageName: '@smrt-app/journal-app',
         },
       };
-      await history.append(
-        {
-          revision: 1,
-          requestId: 'req-1',
-          actor: 'owner-1',
-          command: 'app.addList',
-          before: seedDoc,
-          after: liveDoc,
-          status: 'pending',
-        },
-        0,
-      );
+      // Archived installs already have this journal. The CLI reads its rows
+      // without loading or installing the former editor.
+      await db.query(`CREATE TABLE _smrt_app_model_changes (
+        application TEXT, tenant_id TEXT, revision INTEGER, status TEXT,
+        before_doc TEXT, after_doc TEXT, receipt_json TEXT, result_json TEXT
+      )`);
+      const addJournalRow = (
+        revision: number,
+        status: string,
+        before: Cookbook,
+        after: Cookbook,
+      ) =>
+        db.query(
+          'INSERT INTO _smrt_app_model_changes VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)',
+          '@smrt-app/journal-app',
+          '00000000-0000-4000-8000-000000000001',
+          revision,
+          status,
+          JSON.stringify(before),
+          JSON.stringify(after),
+        );
+      await addJournalRow(1, 'pending', seedDoc, liveDoc);
 
       // Pending revision reports not inSync and surfaces pendingRevision.
       const pendingStatus = await inspectCookbookStatus({
@@ -1448,22 +1451,14 @@ describe('cookbook custom models, starter parity, and status/export (#6624)', ()
       expect(pendingStatus.inSync).toBe(false);
       expect(pendingStatus.pendingRevision).toBe(1);
 
-      await history.complete(1, 12);
-
-      // Append and abandon revision 2 -> status ignores abandoned row and uses revision 1.
-      await history.append(
-        {
-          revision: 2,
-          requestId: 'req-2',
-          actor: 'owner-1',
-          command: 'app.removeList',
-          before: liveDoc,
-          after: seedDoc,
-          status: 'pending',
-        },
-        1,
+      await db.query(
+        "UPDATE _smrt_app_model_changes SET status = 'applied' WHERE revision = 1",
       );
-      await history.abandon!(2, { actor: 'operator', reason: 'test' });
+      await addJournalRow(2, 'applied', liveDoc, seedDoc);
+      await db.query(
+        'UPDATE _smrt_app_model_changes SET result_json = ? WHERE revision = 2',
+        JSON.stringify({ abandoned: true, abandonedBy: 'operator' }),
+      );
 
       const driftedStatus = await inspectCookbookStatus({
         cwd: appDir,
