@@ -226,25 +226,16 @@ async function isPrivatePackage(directory) {
   return manifest.private === true;
 }
 
-function injectStatusAdmonition(markdown, status, outputName) {
+function injectStatusAdmonition(markdown, status) {
   let admonition = '';
   if (status === 'Experimental') {
-    admonition =
-      outputName === 'gnode'
-        ? [
-            ':::warning Experimental — Stubs only',
-            '',
-            'This package is **Experimental** and currently contains **stubs only (not implemented)** — all methods return empty arrays or `null`. Do not use in production.',
-            '',
-            ':::',
-          ].join('\n')
-        : [
-            ':::warning Experimental',
-            '',
-            'This package is **Experimental** — incomplete or exploratory; evaluate before production use.',
-            '',
-            ':::',
-          ].join('\n');
+    admonition = [
+      ':::warning Experimental',
+      '',
+      'This package is **Experimental** — incomplete or exploratory; evaluate before production use.',
+      '',
+      ':::',
+    ].join('\n');
   } else if (status === 'Deprecated') {
     admonition = [
       ':::danger Deprecated',
@@ -299,7 +290,7 @@ export async function copyPackageReadmes(options = {}) {
       markdown = await readFile(canonicalSource, 'utf8');
       let rewritten = await rewriteLocalLinks(markdown, canonicalSource, root);
       if (hasRootReadme && status) {
-        rewritten = injectStatusAdmonition(rewritten, status, pkg.outputName);
+        rewritten = injectStatusAdmonition(rewritten, status);
       }
       generated.push({
         name: `${pkg.outputName}.md`,

@@ -165,12 +165,6 @@
     "name": "@happyvertical/smrt-fields"
   },
   {
-    "path": "packages/gnode",
-    "status": "scaffold",
-    "tier": "T4",
-    "rationale": "Incubating federated knowledge-base package with scaffold-level coverage classification."
-  },
-  {
     "path": "packages/harness",
     "status": "enforced",
     "tier": "T2",

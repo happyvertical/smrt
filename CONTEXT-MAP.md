@@ -1,11 +1,11 @@
 # SMRT context map
 
-SMRT is a multi-context monorepo (`101` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
+SMRT is a multi-context monorepo (`100` workspace packages under `packages/*`, plus `2` internal host workspaces). Use this map to find the package-level contracts and any domain glossaries relevant to a change. Context-specific `CONTEXT.md` files and ADR directories are added lazily as terminology and decisions are resolved.
 
 | Context | Packages | Domain sources |
 | --- | --- | --- |
 | Framework foundations & release gates | `core`, `config`, `cli`, `types`, `scanner`, `tenancy`, `fields`, `inference`, `vitest`, `bundle-gate`, `mcp-conformance-fixture` | Package `AGENTS.md` files, [`docs/adr/0003-smrt-add-declarative-package-install.md`](docs/adr/0003-smrt-add-declarative-package-install.md) |
-| Runtime composition, hosted apps, & federation | `app-runtime`, `app-shell`, `gnode` (internal stub, `private: true`) | Package `AGENTS.md` files, root [`CONTEXT.md`](CONTEXT.md), [`docs/content/runtime-profiles.md`](docs/content/runtime-profiles.md) |
+| Runtime composition, hosted apps, & federation | `app-runtime`, `app-shell` | Package `AGENTS.md` files, root [`CONTEXT.md`](CONTEXT.md), [`docs/content/runtime-profiles.md`](docs/content/runtime-profiles.md) |
 | AI inference & workflows | `core` (tiers, seams, usage), `inference` (`@happyvertical/smrt-inference`: chains, fusions, bindings, settings, hosted gate), `prompts`, `playbooks`, `workflows`, `smrter`, `secrets`, `features`, `subscriptions` | [Inference guide](docs/content/inference.md), [`packages/inference/AGENTS.md`](packages/inference/AGENTS.md), [`packages/core/agents/inference.md`](packages/core/agents/inference.md) |
 | Job orchestration | `harness` (job and workspace contracts, in-process foreman, CLI worker adapters), `agents` (run sessions/attempts), `chat` (principal-bound headless turns), `inference` (CLI runner) | [Harness guide](packages/harness/README.md) |
 | Agent runtime, identity, and communications | `agents`, `approvals`, `jobs`, `users`, `profiles`, `personas`, `smrter`, `messages`, `chat`, `comments`, `reactions`, `webhooks`, `secrets`, `vault-relay` | [`packages/messages/CONTEXT.md`](packages/messages/CONTEXT.md), package `AGENTS.md` files, [`docs/adr/0001-persona-scoped-messaging.md`](docs/adr/0001-persona-scoped-messaging.md) |

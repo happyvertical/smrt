@@ -6,8 +6,7 @@ no intent is named in code, so a new row with signals needs no change here.
 Trust boundary: `regex:` tokens become `RegExp`, so rules are never read from the
 reviewed tree. Index lookup: `intentIndexPath` / `--intent-index` (trusted by the
 caller), else the full unfiltered index shipped in this package's
-`dist/knowledge/intents/` (`scripts/ship-knowledge-pages.mjs`, list
-`OKF_INTENT_HOME_PACKAGES`), else the monorepo `docs/knowledge/intents/index.md`
+`dist/knowledge/intents/` (`scripts/ship-knowledge-pages.mjs`), else the monorepo `docs/knowledge/intents/index.md`
 when run from the smrt checkout. The exported consumer bundle index is filtered
 to installed packages and is not consulted. Tokens:
 `import:<module>`, `call:<ident>`, `regex:<pattern>`, and
@@ -28,3 +27,6 @@ no index is found; the tool reports `skipped` with a note). The reusable
 `.github/workflows/consumer-knowledge-review.yml` calls it through the pinned
 published package (public on npmjs, so private consumers need no token), has no
 index input, and writes the summary to `$GITHUB_STEP_SUMMARY`.
+
+Dev MCP also ships the release catalog and capability data in `dist/knowledge/`.
+The CLI uses this data offline through its pinned Dev MCP dependency.

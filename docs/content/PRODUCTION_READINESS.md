@@ -50,11 +50,11 @@ alternate verification use the checks recorded in their workspace disposition.
 [`scripts/coverage-policy.json`](https://github.com/happyvertical/smrt/blob/main/scripts/coverage-policy.json)
 records the coverage disposition for each workspace path, including nested hosts.
 Following the reconciliation in [#6529](https://github.com/happyvertical/smrt/issues/6529)
-and subsequent activations, the inventory covers **105** workspace members (**103**
+and subsequent activations, the inventory covers **104** workspace members (**102**
 `packages/*` directories plus **2** nested host workspaces). Of these, **63** have
 enforced line floors (including interim floors for `affiliates` at 12% and `voice`
 at 11%), **24** have assigned tiers and are awaiting floor activation, **10** use
-alternate verification, **5** are `T4` scaffolds, **2** retain line-gate exemptions,
+alternate verification, **4** are `T4` scaffolds, **2** retain line-gate exemptions,
 and **1** retains the `types` waiver.
 
 - **Enforced (63):** packages use their tier floor or a measured interim floor
@@ -69,7 +69,7 @@ and **1** retains the `types` waiver.
 - **Alternate (10):** packages use the verification specified in the inventory. This
   includes Gradle and XCTest for native runtimes, and consumer, conformance, or
   browser tests for private fixtures and hosts.
-- **Scaffold (5):** `T4` packages use smoke or consumer checks. Keep scaffold status
+- **Scaffold (4):** `T4` packages use smoke or consumer checks. Keep scaffold status
   visible in package documentation and revisit the tier as the package matures.
 - **Exempt (2):** `smrt-svelte` (T2) and `vitest` (T1) retain line-coverage gate
   exemptions while their component/plugin verification lanes govern quality.
@@ -98,13 +98,12 @@ classify workspace members into four explicit operational categories (#6632):
   workbench host). These are deployable applications/hosts rather than reusable
   domain-model libraries; downstream consumer applications must not depend on them
   for business-object schemas or services.
-- **Private native wrappers & internal test gates (`7` workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
+- **Private native wrappers & internal test gates (`6` top-level workspace packages with `"private": true`, excluded from `.changeset/config.json`):**
   `@happyvertical/smrt-android`, `@happyvertical/smrt-ios`,
   `@happyvertical/smrt-ios-cloud-session`, `@happyvertical/smrt-mobile` (Kotlin
   Multiplatform, Compose, and SwiftUI native targets validated in `mobile.yml`),
   `@happyvertical/smrt-bundle-gate` and `@happyvertical/smrt-mcp-conformance-fixture`
-  (internal CI verification harnesses), plus `@happyvertical/smrt-gnode` (quarantined
-  stub below). `scripts/check-standards.mjs` forbids `"private": true` packages from
+  (internal CI verification harnesses). `scripts/check-standards.mjs` forbids `"private": true` packages from
   entering `.changeset/config.json`'s npm fixed release group.
 - **Sunset compatibility shims & quarantined single-app surfaces:**
   - `@happyvertical/smrt-affiliates`: **Deprecated compatibility shim** over
@@ -112,10 +111,6 @@ classify workspace members into four explicit operational categories (#6632):
     Carries npm `"deprecated"` metadata and `AFFILIATES_SUNSET_TARGET = '1.0.0'`;
     builders and agents must never add new dependencies on `smrt-affiliates`, and
     the package is scheduled for removal at `v1.0.0`.
-  - `@happyvertical/smrt-gnode`: **Quarantined private `0.1.0` stub** (`"private": true`,
-    excluded from npm releases). All methods return empty placeholders; must not be
-    recommended to builders or agents, and requires an approved multi-consumer L3
-    Graduation Gate RFC before any implementation.
   - `@happyvertical/smrt-education` single-app presets (`hearth-catalog-providers.ts`,
     `hearth-class-crunchlabs.ts`, `hearth-easy-peasy-grade4.ts`, `sources/class-crunchlabs*`):
     Neutral catalog feed contracts live in `catalog-provider-feeds.ts` with zero

@@ -42,7 +42,6 @@ Opt-in domain recipes for commerce, accounting, projects, bookings, support, inv
 :::danger Deprecated & stub packages excluded from showcase
 
 - **`@happyvertical/smrt-affiliates` (`Deprecated`)**: Compatibility shim over `@happyvertical/smrt-sales` that declares no models and owns no persistence. Use [`@happyvertical/smrt-sales`](../packages/sales.md) for all new work (legacy reference: [`smrt-affiliates`](../packages/affiliates.md)).
-- **`@happyvertical/smrt-gnode` (`Internal`, `private: true` stubs only)**: All methods return empty arrays or `null` and the package is not published to npm. Excluded from active domain showcases; see [gnode reference](../gnode.md) and [packages/gnode/README.md](https://github.com/happyvertical/smrt/blob/main/packages/gnode/README.md) only for the stub warning.
 
 :::
 
