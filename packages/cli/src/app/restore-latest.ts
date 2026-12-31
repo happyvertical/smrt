@@ -158,6 +158,8 @@ export interface VaultRestoreProvider {
   leaseMonotonicNow?: () => number;
   /** Application schema compatibility check of the candidate root. */
   verifyCandidate?(root: string): Promise<void> | void;
+  /** Verify product-owned data beyond the main database before replacing the root. */
+  verifyAdditionalData?(root: string): Promise<void> | void;
 }
 
 /** Restore refusal with a stable code for callers and the UI. */
@@ -798,13 +800,14 @@ export async function restoreLatest(
         liveRoot,
         options.replaceInstallation === true,
       );
-      if (hasLegacyBuilderDatabase(candidate) && !vault.verifyCandidate) {
+      if (hasLegacyBuilderDatabase(candidate) && !vault.verifyAdditionalData) {
         throw new RestoreLatestError(
           'candidate_invalid',
           'This snapshot contains builder data. Restore it through the application that owns it.',
         );
       }
       await vault.verifyCandidate?.(candidate);
+      await vault.verifyAdditionalData?.(candidate);
       await renewal.check();
       await renewal.stop();
       await vault.lease.renew(renewal.fencingToken);

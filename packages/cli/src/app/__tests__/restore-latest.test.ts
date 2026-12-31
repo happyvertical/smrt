@@ -719,7 +719,9 @@ describe('smrt app restore-latest', () => {
     builder.close();
     await h.relay.publish(laptop, 'device-laptop', h.keys);
     const desktop = join(h.root, 'desktop');
-    const result = await h.run(desktop, 'device-desktop');
+    const result = await h.run(desktop, 'device-desktop', [], {
+      verifyCandidate: () => {},
+    });
     expect(result.code).toBe(VAULT_EXIT_CODES.candidate_invalid);
     expect(result.stderr).toContain(
       'Restore it through the application that owns it',
@@ -728,7 +730,7 @@ describe('smrt app restore-latest', () => {
     expect(siblings(h.root, desktop)).toEqual([]);
     const seen: string[] = [];
     const refused = await h.run(desktop, 'device-desktop', [], {
-      verifyCandidate: (candidate) => {
+      verifyAdditionalData: (candidate) => {
         seen.push(candidate);
         expect(existsSync(join(candidate, 'user-app', 'app.db'))).toBe(true);
         throw new Error('Product rejected candidate');
@@ -754,7 +756,7 @@ describe('smrt app restore-latest', () => {
       'device-desktop',
       ['--origin-retired'],
       {
-        verifyCandidate: (candidate) => {
+        verifyAdditionalData: (candidate) => {
           expect(readVersion(candidate)).toBe(3);
         },
       },

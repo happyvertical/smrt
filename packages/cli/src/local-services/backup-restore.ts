@@ -44,6 +44,7 @@ import type {
   SnapshotKeyProvider,
   VaultRestoreProvider,
 } from '../app/index.js';
+import { hasLegacyBuilderDatabase } from '../app/legacy-builder-data.js';
 import {
   type BackupAccount,
   type BackupPlace,
@@ -78,10 +79,11 @@ export interface CandidateRules {
    * Throws {@link RestoreRefused} for data this app could not open:
    * `other_kind` for another kind of app, `backup_damaged` for its own data
    * when that is not whole. Asked before anything is replaced. `database` is
-   * the candidate's application database, already found whole. The application
-   * verifies any additional databases and their recorded definitions here.
+   * the candidate's application database, already found whole.
    */
   verify(candidate: string, database: DatabaseSync): void | Promise<void>;
+  /** Verify additional product databases and match their recorded definitions. */
+  verifyAdditionalData?(candidate: string): void | Promise<void>;
 }
 
 /** Which data the swap put in place, written before the swap is final. */
@@ -175,6 +177,38 @@ export async function discardRestoreRequest(place: BackupPlace): Promise<void> {
  * start on it.
  */
 export async function assertUsableCandidate(
+  candidate: string,
+  place: Pick<BackupPlace, 'dataRoot' | 'stateRoot'>,
+  originRetired: boolean,
+  rules: CandidateRules,
+  platformName: NodeJS.Platform = process.platform,
+): Promise<void> {
+  await verifyCandidateRoot(
+    candidate,
+    place,
+    originRetired,
+    rules,
+    platformName,
+  );
+  await verifyAdditionalCandidateData(candidate, rules);
+}
+
+async function verifyAdditionalCandidateData(
+  candidate: string,
+  rules: CandidateRules,
+): Promise<void> {
+  try {
+    if (hasLegacyBuilderDatabase(candidate) && !rules.verifyAdditionalData)
+      throw new RestoreRefused('backup_damaged');
+    await rules.verifyAdditionalData?.(candidate);
+  } catch (error) {
+    throw error instanceof RestoreRefused
+      ? error
+      : new RestoreRefused('backup_damaged');
+  }
+}
+
+async function verifyCandidateRoot(
   candidate: string,
   {
     dataRoot: liveRoot,
@@ -540,7 +574,13 @@ async function installVault(
       // Before the swap: `restoreLatest` alone would leave an app that cannot
       // start if the installation is another one and nobody declared it.
       verifyCandidate: (candidate) =>
-        assertUsableCandidate(candidate, place, originRetired, rules),
+        verifyCandidateRoot(candidate, place, originRetired, rules),
+      ...(rules.verifyAdditionalData
+        ? {
+            verifyAdditionalData: (candidate: string) =>
+              verifyAdditionalCandidateData(candidate, rules),
+          }
+        : {}),
     },
     beforeCommit: noteInstalled(work),
     // The owner was shown what is replaced; the old data is always kept.

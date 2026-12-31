@@ -60,6 +60,10 @@ has been removed.
 - The CLI pins direct SMRT packages to its release and drops a lockfile whose
   dependency ranges changed. A local git template contributes tracked and
   unignored files. Template repository metadata stays out of generated projects.
+- The bundled starter routes `@happyvertical` packages through the primary
+  registry in `.npmrc`. The scaffold carries REST exposure into application
+  source. Declare the application's tool allowlists in code before adding
+  MCP or CLI model surfaces.
 - `SMRT_ROOT` opts into the checkout-only pnpm hook when testing development
   builds. The default scaffold resolves packages from their registry.
 

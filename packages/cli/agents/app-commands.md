@@ -201,8 +201,9 @@ Agent docs (#4878): `install` runs `docs:agents`, `dev` refreshes a missing or s
   legacy builder databases and the old `userApp` bundle section before moving
   records. Use the owning application's export and import. The framework
   no longer provides `smrt app receive`, the builder engine loader, or
-  `isCookbookData`. The application classifies and verifies its snapshot with
-  `CandidateRules.verify`; `CandidateRules.userAppEngine` and
+  `isCookbookData`. The application classifies its main database with
+  `CandidateRules.verify` and checks builder data with the separate
+  `CandidateRules.verifyAdditionalData` callback. `CandidateRules.userAppEngine` and
   `restoreLatest({ userAppEngine })` have been removed. The vault host bridge
   and the guard for stored approval identities keep their existing names.
 - **Cloud migration** (#4806, `cloud-migration.ts`, library only; hosted

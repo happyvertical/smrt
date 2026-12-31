@@ -19,6 +19,8 @@ servers no longer install or dispatch Cookbook and app-editor tools.
   their declared permissions and tenant scope.
 - The generic CLI no longer moves builder data. Use the owning application to
   export, import, and validate it. For vault restore, the application supplies
-  its own `CandidateRules.verify` callback. Historical journals and their
+  its own `CandidateRules.verifyAdditionalData` callback for builder data,
+  alongside the application database check in `CandidateRules.verify`.
+  Historical journals and their
   list tables are preserved. `smrt cookbook status` and `export` can read
   older persisted definitions for migration.

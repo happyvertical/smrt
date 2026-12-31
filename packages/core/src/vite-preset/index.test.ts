@@ -669,6 +669,18 @@ describe('smrt() Vite preset', () => {
   });
 
   describe('code-first cookbook isolation (#6623)', () => {
+    it('refuses obsolete Cookbook mode before honoring configured routes', async () => {
+      writeFileSync(
+        join(root, 'smrt.config.ts'),
+        "export default { consumer: { packages: ['@test/pkg'], routes: ['@test/pkg:Widget'] } };\n",
+      );
+      const legacyOptions = { projectRoot: root, cookbookExposure: true };
+      await expect(smrt(legacyOptions)).rejects.toThrow(
+        'cookbookExposure has been retired',
+      );
+      expect(existsSync(join(root, 'src/routes/api/widgets'))).toBe(false);
+    });
+
     it('builds local routes identically with or without smrt.cookbook.json on disk', async () => {
       const withoutCookbook = await smrt({
         projectRoot: root,

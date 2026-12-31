@@ -239,6 +239,11 @@ function sharedRuntimePlugin(): SmrtVitePlugin {
 export async function smrt(
   options: SmrtPresetOptions = {},
 ): Promise<SmrtVitePlugin<unknown>[]> {
+  if ('cookbookExposure' in options && options.cookbookExposure === true) {
+    throw new Error(
+      '[smrt] cookbookExposure has been retired. Declare a qualified model list with smrt({ expose: [...] }) or consumer.routes in smrt.config.ts and remove cookbookExposure.',
+    );
+  }
   const D = SMRT_PRESET_DEFAULTS;
   const objectsDir = options.objectsDir ?? D.objectsDir;
   const typesDir = options.typesDir ?? D.typesDir;

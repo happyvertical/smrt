@@ -403,6 +403,7 @@ export async function harness() {
       keys?: SnapshotKeyProvider;
       timers?: VaultLeaseTimers;
       verifyCandidate?: VaultRestoreProvider['verifyCandidate'];
+      verifyAdditionalData?: VaultRestoreProvider['verifyAdditionalData'];
     } = {},
   ) => {
     use(data);
@@ -420,9 +421,8 @@ export async function harness() {
         snapshotKeys: overrides.keys ?? keys,
         vaultRestore: {
           ...relay.provider(deviceId, overrides.timers),
-          ...(overrides.verifyCandidate
-            ? { verifyCandidate: overrides.verifyCandidate }
-            : {}),
+          verifyCandidate: overrides.verifyCandidate,
+          verifyAdditionalData: overrides.verifyAdditionalData,
         },
       },
     });

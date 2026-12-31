@@ -712,6 +712,26 @@ describe('back up to a folder', () => {
 });
 
 describe('restore from a folder', () => {
+  it('refuses legacy builder data when only the main database is verified', async () => {
+    const place = computer('one');
+    await boot(place);
+    write(place, 'current');
+    const builder = join(place.dataRoot, 'user-app');
+    mkdirSync(builder, { mode: 0o700 });
+    writeFileSync(join(builder, 'app.db'), 'invalid builder database', {
+      mode: 0o600,
+    });
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+
+    await expect(
+      service.prepareRestore(TENANT, { source: 'folder', folder }),
+    ).rejects.toEqual(refusal('backup_damaged'));
+    expect(await readRestoreRequest(place.stateRoot)).toBeNull();
+    expect(note(place)).toBe('current');
+  });
+
   it('puts an earlier backup back at the next start and keeps what it replaced', async () => {
     const place = computer('one');
     await boot(place);

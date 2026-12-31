@@ -211,6 +211,9 @@ it('builds, authorizes a provider write, and reopens saved data without the blue
       workspace,
     );
     rmSync(blueprint);
+    expect(readFileSync(join(app, '.npmrc'), 'utf8')).toBe(
+      '@happyvertical:registry=https://npm.happyvertical.com/\n',
+    );
     expect(existsSync(join(app, 'smrt.cookbook.json'))).toBe(false);
     expect(existsSync(join(app, 'smrt.application.json'))).toBe(false);
     const config = readFileSync(join(app, 'smrt.config.ts'), 'utf8');

@@ -21,6 +21,7 @@ import {
   validateCookbook,
 } from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import { configureSmrtConsumerRegistry } from '../../utils/consumer-registry.js';
 import {
   applySmrtConfigPatch,
   readDeclarativeSmrtConfig,
@@ -655,6 +656,7 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
     mkdirSync(targetDir, { recursive: true });
     copyTemplate(template, targetDir);
     if (spec === DEFAULT_TEMPLATE) {
+      configureSmrtConsumerRegistry(targetDir);
       renameSync(
         join(targetDir, 'gitignore.template'),
         join(targetDir, '.gitignore'),

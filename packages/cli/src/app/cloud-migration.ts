@@ -48,6 +48,7 @@ import {
   openLocalCloudLinkIdentity,
   parseCloudLinkRecord,
   prepareApplicationStateRoot,
+  resolveLocalRuntimePaths,
   retireInstallation,
   SYSTEM_ROLE_IDS,
   SYSTEM_ROLE_SLUGS,
@@ -61,7 +62,10 @@ import type {
   SyncApplyItem,
 } from '@happyvertical/smrt-core';
 import { errorCode } from './errors.js';
-import { LEGACY_BUILDER_MIGRATION_ERROR } from './legacy-builder-data.js';
+import {
+  hasLegacyBuilderDatabase,
+  LEGACY_BUILDER_MIGRATION_ERROR,
+} from './legacy-builder-data.js';
 import {
   BUNDLE_SCHEMA_VERSIONS,
   canonicalValue,
@@ -1644,23 +1648,6 @@ export async function beginCloudMigration(
     if (existing.status === 'completed' || custody.status === 'retired') {
       return existing;
     }
-    if (custody.status !== 'in-custody') {
-      throw new CloudMigrationError(
-        'custody_refused',
-        `This data root is not in this location's custody (${custody.status}).`,
-      );
-    }
-    // An interrupted start, or a location restored after an abandoned
-    // attempt: retire again and restart the clock, so only a bundle exported
-    // from now on can complete the migration.
-    const restarted = {
-      ...existing,
-      startedAt: new Date().toISOString(),
-      ...(custody.epoch !== null ? { custodyEpoch: custody.epoch } : {}),
-    };
-    writeJsonAtomic(cloudMigrationRecordPath(options), restarted);
-    await retireInstallation(options);
-    return restarted;
   }
   if (custody.status !== 'in-custody' || !custody.installationId) {
     throw new CloudMigrationError(
@@ -1673,6 +1660,24 @@ export async function beginCloudMigration(
       'custody_refused',
       'The link belongs to a different installation than this data root.',
     );
+  }
+  if (hasLegacyBuilderDatabase(resolveLocalRuntimePaths(options).root)) {
+    throw new CloudMigrationError(
+      'custody_refused',
+      LEGACY_BUILDER_MIGRATION_ERROR,
+    );
+  }
+  if (existing) {
+    // Resume an interrupted start, or retire again after a local restore.
+    // Only a bundle exported from this attempt can complete the migration.
+    const restarted = {
+      ...existing,
+      startedAt: new Date().toISOString(),
+      ...(custody.epoch !== null ? { custodyEpoch: custody.epoch } : {}),
+    };
+    writeJsonAtomic(cloudMigrationRecordPath(options), restarted);
+    await retireInstallation(options);
+    return restarted;
   }
   const record: CloudMigrationRecord = {
     schemaVersion: 1,
