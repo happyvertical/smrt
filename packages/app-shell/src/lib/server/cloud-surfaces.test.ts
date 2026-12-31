@@ -4,6 +4,7 @@
 // workbook import runner. Each is refused as a 404 (or "unavailable") before
 // anything of the runtime is touched, and each still works in the local
 // profile (the desktop is unchanged).
+import { listJobHandlers } from '@happyvertical/smrt-jobs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The runtime stand-in records every property a route reads from it. In the
@@ -29,6 +30,13 @@ import * as signInLogin from '../../routes/auth/[provider]/login/+server.ts';
 import { resolveAssistantOptions } from './assistant/config.ts';
 import { cloudSignInOptions } from './cloud-auth.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
+import {
+  documentSession,
+  documentsAvailable,
+  documentTools,
+  registerDocumentJobs,
+  startDocuments,
+} from './documents.ts';
 import { requireLocalProfile } from './host.ts';
 import { mountOnboardingRoutes } from './onboarding.ts';
 
@@ -188,5 +196,39 @@ describe('cloud profile', () => {
         env: { ANTHROPIC_API_KEY: 'sk-ant-operator-key' },
       }),
     ).rejects.toMatchObject({ code: 'assistant_not_configured' });
+  });
+});
+
+describe('cloud profile, with document intake configured (#6711)', () => {
+  let h: CloudHarness;
+  beforeEach(async () => {
+    h = await openCloudShell({ documents: true });
+  });
+  afterEach(async () => {
+    await h.close();
+  });
+
+  it('has no document intake: it keeps files in a profile folder the hosted app does not have', async () => {
+    expect(await documentsAvailable()).toBe(false);
+    expect(await documentTools()).toEqual([]);
+    const url = new URL('http://localhost/api/shell/documents/items');
+    await expect(
+      documentSession(
+        {
+          url,
+          request: new Request(url),
+          locals: {
+            user: { id: h.a.id },
+            tenantId: h.a.tenantId,
+            principalKind: 'human',
+          },
+        },
+        false,
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    // No job handler is registered and no queue starts on the hosted app.
+    await registerDocumentJobs();
+    await startDocuments();
+    expect(listJobHandlers().join(' ')).not.toMatch(/local-intake/);
   });
 });

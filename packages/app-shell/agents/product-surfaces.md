@@ -206,6 +206,49 @@ what the packages declare. No file here names a package.
   choices for a package model the app has no list for (a stock-keeping unit
   under `products.simple`).
 
+## Documents (#6711)
+
+Document intake is `@happyvertical/smrt-ingestion`'s; the shell mounts it.
+The shared host code is `@happyvertical/smrt-ingestion/local-intake` (server)
+and the two page components in `@happyvertical/smrt-ingestion/svelte`
+(`LocalIntakeList`, `LocalIntakeDocument`); the cookbook host uses the same.
+
+- **What a product sets.** `SMRT_APP_SHELL_DOCUMENTS=1` or
+  `configureShell({ documents: true })`. Off by default. It is a switch, not
+  an engine recipe: the intake tables are the shell's (`shell.db`), not an
+  app's. `documentsAvailable()` is the one question every surface asks: the
+  switch, and the local profile. Hosted has no intake (files are kept in the
+  profile folder); `db:migrate` still creates the registered tables there and
+  nothing writes them.
+- **One module.** `lib/server/documents.ts` builds `createLocalIntake` over
+  the shell database, `<data>/assets` and the shell's owner check, and is
+  what the routes, the pages, the attention list and the tool catalog call.
+- **Who gets in** (`documentSession`). The installation owner, on a browser
+  session (`locals.principalKind === 'human'`), from this server's origin. A
+  request with an `Authorization` header, an agent session, a paired phone
+  (`isPhoneRequest`) and a change without this server's `Origin` are refused.
+  `PHONE_PAGES` does not list the pages or routes.
+- **Routes.** `/api/shell/documents/[...path]` hands every path to the
+  package's `createIntakeApi` (`base` set), except `items/<id>/share`, the
+  owner's choice to let an AI read that document.
+- **AI reads.** `documents_find` and `documents_read` are in the catalog
+  (`catalog.ts`) only when documents are available, owner only, and reach
+  only documents the owner allowed. Every call counts as online
+  (`offDevice: true`) until the shell can tell a turn that stays on this
+  computer. The allowed ids are one preference row
+  (`documents-online-ai`, user tier), not a table.
+- **Nothing else reaches them.** `documentTables()` (the tables of the
+  ingestion, assets and tags packages) are left out of the change feed; the
+  record routes and `describe` only know an app's models. The attention list
+  shows "Document to look at", never a file name.
+- **Jobs.** Intake has its own runner on the `ingestion` queue.
+  `hooks.server.ts` registers its handler before the import runner starts
+  (smrt-jobs closes registration once a runner runs) and starts it after;
+  the import runner claims `default` only. Shutdown stops it with the rest.
+- **Upload size.** `lib/document-limits.ts` (50 MiB, equal to the package's
+  limit, pinned by a test); `tools/kit-config.ts` takes the larger of the
+  import and document limits as the server's body limit, for every profile.
+
 ## Product accent
 
 - `src/lib/ui/accent.ts`: one colour plus an optional dark variant, read from

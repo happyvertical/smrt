@@ -257,21 +257,20 @@ function documents(): ShellDocuments {
  * Register the one job handler. smrt-jobs closes registration once a runner
  * starts, so `hooks.server.ts` calls this before workbook import's runner.
  */
-export function registerDocumentJobs(): void {
-  if (!documentsConfigured()) return;
+export async function registerDocumentJobs(): Promise<void> {
+  if (!(await documentsAvailable())) return;
   documents().intake.registerHandler();
 }
 
 /** Start the documents queue (a runner of its own, so reading a long PDF holds nothing up). */
-export function startDocuments(): Promise<void> {
-  started ??= (async () => {
-    if (!(await documentsAvailable())) return;
-    await documents().intake.start(await getShellDb());
-  })();
-  started.catch(() => {
-    started = undefined;
+export async function startDocuments(): Promise<void> {
+  if (!(await documentsAvailable())) return;
+  started ??= (async () => documents().intake.start(await getShellDb()))();
+  const starting = started;
+  starting.catch(() => {
+    if (started === starting) started = undefined;
   });
-  return started;
+  return starting;
 }
 
 /** Stop the queue and wait for the document being read. */

@@ -191,7 +191,7 @@ export const init = async () => {
   // Document intake (#6711), where the product turned it on. Its job handler
   // is registered before any job runner of this process starts: smrt-jobs
   // closes registration then.
-  if (!building) registerDocumentJobs();
+  if (!building) await registerDocumentJobs();
   await shellImports().catch(() => {
     process.stderr.write(
       'Workbook imports are unavailable. Opening Import will try again.\n',

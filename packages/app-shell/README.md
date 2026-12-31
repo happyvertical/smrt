@@ -1034,6 +1034,22 @@ approval for one that cannot be undone) and tools for the assistant under the
 package's own tool names. All three are the owner's. See
 [product surfaces](agents/product-surfaces.md).
 
+## Documents
+
+A product can let the owner keep PDF documents in the app. Set
+`SMRT_APP_SHELL_DOCUMENTS=1`, or pass `configureShell({ documents: true })`.
+It is off by default and works in the local profile only: files are kept in
+the profile folder (`<data>/assets`), and the hosted app has no such folder.
+With it on, the menu has **Documents**: the owner adds a PDF (up to 50 MB),
+its text is read on this computer by `@happyvertical/smrt-ingestion`, and the
+document waits under "Needs your attention" until the owner closes it. No AI
+reads a document until the owner allows it on that document's page; every
+assistant is treated as online. The routes are under
+`/api/shell/documents` and are for the owner's own browser session: a key, an
+agent session and a paired phone are refused. The assistant's two tools,
+`documents_find` and `documents_read`, reach only documents the owner
+allowed. See [product surfaces](agents/product-surfaces.md).
+
 ## Product accent
 
 A product can set `SMRT_APP_SHELL_ACCENT` (`#rgb`/`#rrggbb`) and an optional
