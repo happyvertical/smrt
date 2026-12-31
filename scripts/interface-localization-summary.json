@@ -3,8 +3,8 @@
   "packageCount": 96,
   "catalogCount": 65,
   "aggregateCount": 69,
-  "english": 21225,
-  "spanish": 21225,
+  "english": 21226,
+  "spanish": 21226,
   "packages": {
     "access-relay": {
       "kind": "framework",
@@ -43,8 +43,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1617,
-      "spanish": 1617
+      "english": 1618,
+      "spanish": 1618
     },
     "approvals": {
       "kind": "interface",

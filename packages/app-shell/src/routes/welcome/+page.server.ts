@@ -19,8 +19,13 @@ export const load: PageServerLoad = async (event) => {
   const hosted = (await shellProfile()) === 'cloud';
   // Owner only; a refusal just means no key form (the welcome page itself is
   // gated by the layout).
-  const templates = listTemplateSummaries();
-  const resume = requireOwner(principalFromLocals(event.locals))
+  const owned = requireOwner(principalFromLocals(event.locals));
+  // The catalog is the owner's to see: listing a starter opens the app to
+  // learn which packages it offers, which a signed-out visit must not do.
+  const templates = await owned
+    .then((owner) => runAs(owner, () => listTemplateSummaries()))
+    .catch(() => []);
+  const resume = owned
     .then(async (owner) => {
       const { onboardingTemplate } = await asSettingsOwner(owner, () =>
         assistantSettings().read(),

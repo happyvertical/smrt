@@ -4,10 +4,65 @@
 // app) lets a template be added to an app that already has models, as one
 // reviewable change that History can undo.
 import type { Command, FieldDef } from '../../engine/index.ts';
-import type { TemplateEntry } from './catalog.ts';
+import { ownModels, type TemplateEntry, templateRecipes } from './catalog.ts';
 
-export function templateCommands(entry: TemplateEntry): Command[] {
-  const models = entry.template.definition.models;
+/** What one recipe builds on (the engine's `requires` and `requiresAny`). */
+export interface RecipeNeeds {
+  /** Every one of these must be on first. */
+  all?: readonly string[];
+  /** One of each of these sets must be on first. */
+  any?: readonly (readonly string[])[];
+}
+
+/** What the app already has, and what each recipe builds on. */
+export interface TemplateRecipes {
+  /** Recipes already on: they are not turned on again. */
+  on?: readonly string[];
+  needs?: (recipe: string) => RecipeNeeds;
+}
+
+/**
+ * The template's recipes that are not on yet, each after what it builds on,
+ * otherwise in the order the template wrote them. A recipe is placed once
+ * all it requires, and one of each set of alternatives, is on or placed
+ * before it. Recipes that can never be placed (something they build on is
+ * neither on nor in the template) keep their written order at the end: the
+ * engine then says, in its own words, what is missing.
+ */
+export function recipesToEnable(
+  entry: TemplateEntry,
+  { on = [], needs = () => ({}) }: TemplateRecipes = {},
+): string[] {
+  const waiting = templateRecipes(entry).filter((id) => !on.includes(id));
+  const have = new Set(on);
+  const ordered: string[] = [];
+  const ready = (id: string) => {
+    const { all = [], any = [] } = needs(id);
+    return (
+      all.every((first) => have.has(first)) &&
+      any.every((set) => set.some((choice) => have.has(choice)))
+    );
+  };
+  while (waiting.length) {
+    const next = waiting.findIndex(ready);
+    if (next < 0) break;
+    const [id] = waiting.splice(next, 1);
+    have.add(id);
+    ordered.push(id);
+  }
+  return [...ordered, ...waiting];
+}
+
+export function templateCommands(
+  entry: TemplateEntry,
+  recipes: TemplateRecipes = {},
+): Command[] {
+  // A starter's recipes go first: its own lists may sit beside theirs.
+  const enable: Command[] = recipesToEnable(entry, recipes).map((recipe) => ({
+    type: 'enableRecipe',
+    recipe,
+  }));
+  const models = ownModels(entry.template.definition);
   const defined = new Set<string>();
   const define: Command[] = [];
   const later: Command[] = [];
@@ -72,5 +127,5 @@ export function templateCommands(entry: TemplateEntry): Command[] {
   const transactions: Command[] = (
     entry.template.definition.transactions ?? []
   ).map((definition) => ({ type: 'defineTransaction', definition }));
-  return [...define, ...later, ...transactions];
+  return [...enable, ...define, ...later, ...transactions];
 }
