@@ -90,6 +90,45 @@ export interface PackageOperationStep {
   from?: Record<string, { step: number; result: string }>;
 }
 
+/** A plain object: not a list, a Map, a Date or an instance of a class. */
+function isPlain(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const kind = Object.getPrototypeOf(value);
+  return kind === Object.prototype || kind === null;
+}
+
+/**
+ * Why a list is not a batch the engine takes, or nothing. The host asks
+ * before anything is sent to the app's worker: sending copies every step and
+ * strips what kind of thing an input was, so only here can a list too long
+ * be turned away unread and an input that is not a plain object be seen.
+ */
+export function packageBatchProblem(steps: unknown): string | undefined {
+  if (
+    !Array.isArray(steps) ||
+    !steps.length ||
+    steps.length > MAX_PACKAGE_BATCH
+  )
+    return `Give between 1 and ${MAX_PACKAGE_BATCH} actions to run together.`;
+  for (let at = 0; at < steps.length; at++) {
+    const step: unknown = steps[at];
+    if (
+      !isPlain(step) ||
+      typeof step.recipe !== 'string' ||
+      typeof step.operation !== 'string'
+    )
+      return `Action ${at + 1} must name its package and what to run.`;
+    if (step.input !== undefined && !isPlain(step.input))
+      return `Action ${at + 1} must give its inputs by name.`;
+    if (
+      step.from !== undefined &&
+      (!isPlain(step.from) || !Object.values(step.from).every(isPlain))
+    )
+      return `Action ${at + 1} must read earlier answers by name.`;
+  }
+  return undefined;
+}
+
 /**
  * What a batch of package operations came to. Refused: nothing of the batch
  * was saved, `step` is the place (from 0) of the operation that was refused

@@ -217,12 +217,13 @@ import {
   resourceLimitsFor,
   type WorkerLimits,
 } from './worker-handle.ts';
-import type {
-  BootInfo,
-  PackageBatchResult,
-  PackageOperationInfo,
-  PackageOperationStep,
-  WorkerOp,
+import {
+  type BootInfo,
+  type PackageBatchResult,
+  type PackageOperationInfo,
+  type PackageOperationStep,
+  packageBatchProblem,
+  type WorkerOp,
 } from './worker-protocol.ts';
 import {
   bundledWorkerUrl,
@@ -5211,6 +5212,10 @@ export class AppHost extends EventEmitter {
     steps: PackageOperationStep[],
     options: { approved?: boolean } = {},
   ): Promise<PackageBatchResult> {
+    // Before the list is copied to the app's worker: a list too long is not
+    // read, and an input is seen as the kind of thing it is.
+    const problem = packageBatchProblem(steps);
+    if (problem) throw new EngineError(problem, 'invalid');
     const result = await this.onApp<PackageBatchResult>(
       principal,
       'packageOperationBatch',

@@ -228,11 +228,6 @@ describe.skipIf(packed)('a batch of package operations', () => {
     for (const last of [
       { from: { skuId: { step: 0, result: { toString: null } } } },
       { from: { skuId: { step: 0 } } },
-      { from: { skuId: null } },
-      { from: [{ step: 0, result: 'skuId' }] },
-      { from: new Map([['skuId', { step: 0, result: 'skuId' }]]) },
-      { input: new Map(), from: { skuId: { step: 0, result: 'skuId' } } },
-      { input: [], from: { skuId: { step: 0, result: 'skuId' } } },
     ])
       expect(
         await refused({
@@ -259,27 +254,52 @@ describe.skipIf(packed)('a batch of package operations', () => {
       }),
     ).toMatchObject({ ok: false, step: 3 });
     expect(Object.hasOwn(Object.prototype, 'skuId')).toBe(false);
-    // A list for an input is the package's to refuse, as for one operation.
-    expect(
-      await refused({
-        recipe: STOCK,
-        operation: 'setupLocation',
-        input: [] as unknown as Record<string, unknown>,
-      }),
-    ).toMatchObject({ ok: false, step: 3 });
-    await expect(
-      host.packageOperation(owner(), STOCK, 'setupLocation', [] as never),
-    ).rejects.toThrow();
-    // A gap in the list of steps.
+    // Turned away by the host before anything is sent to the app: inputs and
+    // answers that are not given by name, as a plain object. Sending would
+    // strip what kind of thing they were.
+    class Place {
+      operationId = randomUUID();
+      name = 'Loft';
+      mode = 'named';
+    }
+    for (const last of [
+      { input: [] },
+      { input: new Map() },
+      { input: new Place() },
+      { input: new Place(), from: {} },
+      { from: [{ step: 0, result: 'skuId' }] },
+      { from: new Map([['skuId', { step: 0, result: 'skuId' }]]) },
+      { from: { skuId: null } },
+      { recipe: 7 },
+    ])
+      await expect(
+        refused({
+          recipe: STOCK,
+          operation: 'setupLocation',
+          input: { operationId: randomUUID(), name: 'Loft', mode: 'named' },
+          ...last,
+        } as unknown as PackageOperationStep),
+      ).rejects.toMatchObject({
+        code: 'invalid',
+        message: expect.stringMatching(/^Action 4 must /),
+      });
+    // A gap in the list of steps, and a step that is no step.
     const gapped = [...good];
     gapped.length = 5;
-    await expect(
-      host.packageOperationBatch(owner(), gapped),
-    ).rejects.toBeInstanceOf(PermissionDeniedError);
-    // A list longer than a batch may be, however little it holds.
-    await expect(
-      host.packageOperationBatch(owner(), new Array(MAX_PACKAGE_BATCH + 1)),
-    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(host.packageOperationBatch(owner(), gapped)).rejects.toThrow(
+      /^Action 4 must name its package/,
+    );
+    // A list longer than a batch may be is not read: the first step of this
+    // one cannot be, and nobody finds out.
+    const long = new Array(MAX_PACKAGE_BATCH + 1).fill(good[0]);
+    Object.defineProperty(long, 0, {
+      get: () => {
+        throw new Error('the list was read');
+      },
+    });
+    await expect(host.packageOperationBatch(owner(), long)).rejects.toThrow(
+      /^Give between 1 and 20000 actions/,
+    );
     expect(await counts()).toEqual(before);
   }, 120_000);
 
@@ -320,15 +340,15 @@ describe.skipIf(packed)('a batch of package operations', () => {
       ]),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
     // Nothing to run, and not a list.
-    await expect(
-      host.packageOperationBatch(owner(), []),
-    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(host.packageOperationBatch(owner(), [])).rejects.toThrow(
+      /^Give between 1 and 20000 actions/,
+    );
     await expect(
       host.packageOperationBatch(
         owner(),
         'all of it' as unknown as PackageOperationStep[],
       ),
-    ).rejects.toBeInstanceOf(PermissionDeniedError);
+    ).rejects.toThrow(/^Give between 1 and 20000 actions/);
     expect(await counts()).toEqual(before);
   }, 120_000);
 
