@@ -107,9 +107,6 @@ function event(path: string, init: RequestInit = {}, as: Who = {}) {
   const headers = new Headers(init.headers);
   const origin = as.origin === undefined ? url.origin : as.origin;
   if (changing && origin) headers.set('origin', origin);
-  // A browser sends a body's length; `Request` leaves it to the connection.
-  if (typeof init.body === 'string' && !headers.has('content-length'))
-    headers.set('content-length', String(Buffer.byteLength(init.body)));
   if (as.bearer) headers.set('authorization', 'Bearer something');
   const who = as.who === undefined ? h.owner : as.who;
   return {
@@ -363,21 +360,23 @@ dns.lookup = function guarded(host, ...rest) {
         params: { id: 'x' },
       } as never),
     ).rejects.toMatchObject({ status: 404 });
-    // The choice is a few bytes; more, or no length, is not read at all.
-    const json = { 'content-type': 'application/json' };
-    for (const headers of [
-      { ...json, 'content-length': '50000000' },
-      { ...json, 'content-length': 'unknown' },
-    ])
-      expect(
-        (
-          await api(`/items/${id}/share`, {
-            method: 'POST',
-            headers,
-            body: '{"on":true}',
-          })
-        ).status,
-      ).toBe(400);
+    // The choice is a few bytes: a longer body is given up on, not buffered,
+    // also when no header gives its length.
+    let sent = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 1024;
+        controller.enqueue(new Uint8Array(1024).fill(32));
+      },
+    });
+    const long = await api(`/items/${id}/share`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: endless,
+      duplex: 'half',
+    } as RequestInit);
+    expect(long.status).toBe(400);
+    expect(sent).toBeLessThan(16 * 1024);
   });
 
   it('refuses what is not one PDF, before anything is kept', async () => {

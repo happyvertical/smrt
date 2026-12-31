@@ -11,6 +11,7 @@
 //   POST /api/shell/documents/items/:id/share                {"on": true|false}
 //
 // Answers carry a status and a stable code, never a message from below.
+import { readBoundedBody } from '@happyvertical/smrt-core/http';
 import {
   intakeFailureResponse,
   intakeJson,
@@ -59,17 +60,13 @@ const respond: RequestHandler = guarded(async (event) => {
       )
     )
       throw new IntakeError('unsupported', 'Send JSON.');
-    // Never buffer more than the choice itself: the server's body limit is the
-    // size of a document.
-    if (
-      !(Number(event.request.headers.get('content-length')) <= MAX_SHARE_BYTES)
-    )
-      throw new IntakeError('invalid', 'That request could not be read.');
-    const text = await event.request.text();
     let on: unknown;
     try {
-      if (text.length > MAX_SHARE_BYTES) throw new Error('too large');
-      on = (JSON.parse(text) as { on?: unknown } | null)?.on;
+      // Read no more than the choice itself, whatever the headers say: the
+      // server's body limit is the size of a document.
+      const bytes = await readBoundedBody(event.request, MAX_SHARE_BYTES);
+      on = (JSON.parse(new TextDecoder().decode(bytes)) as { on?: unknown })
+        ?.on;
     } catch {
       throw new IntakeError('invalid', 'That request could not be read.');
     }
