@@ -40,6 +40,7 @@ import {
   type ShellHarness,
 } from '../lib/server/test-support.ts';
 import { readTransactionDocument } from '../lib/server/transactions.ts';
+import { TemplateCatalog } from '../lib/templates/catalog.ts';
 import { load as loadLayout } from './+layout.server.ts';
 import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
 import {
@@ -884,4 +885,90 @@ describe.each([
     });
     expect((await state()).count).toBe(0);
   });
+});
+
+// A product's starter on Welcome (#6694): the page lists it for the owner
+// only, and picking it there turns the packages on.
+describe('Welcome with a starter of package recipes', () => {
+  const starter = (id: string, recipes: string[]) => ({
+    id,
+    name: id,
+    description: 'A starter.',
+    icon: 'box' as const,
+    template: {
+      format: 1 as const,
+      definition: { format: 1 as const, name: id, recipes, models: {} },
+    },
+  });
+  const catalog = new TemplateCatalog([
+    starter('stock', ['inventory.stock', 'products.simple']),
+    // For a package this shell does not have.
+    starter('orders', ['commerce.sales']),
+  ]);
+  const starterRoutes = mountTemplateRoutes(() => catalog, configured);
+  let shell: ShellHarness;
+  beforeEach(async () => {
+    shell = await openShell({
+      packages: [
+        '@happyvertical/smrt-products',
+        '@happyvertical/smrt-inventory',
+      ],
+    });
+    await resolveAssistantOptions(shell.owner, configured);
+    // The page reads the process's catalog; here that is this one.
+    const list = templatesServer.listTemplateSummaries;
+    vi.spyOn(templatesServer, 'listTemplateSummaries').mockImplementation(() =>
+      list(catalog),
+    );
+  }, 120_000);
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await shell.close();
+  });
+  const welcome = (who: Who) =>
+    loadWelcome({
+      ...(request(who, 'GET', '/welcome') as object),
+      cookies: { get: () => undefined },
+      depends: () => {},
+    } as never) as Promise<{ templates: { id: string }[] }>;
+
+  it('lists the starter this shell has packages for, to the owner only', async () => {
+    expect((await welcome(shell.owner)).templates.map(({ id }) => id)).toEqual([
+      'stock',
+    ]);
+    expect((await welcome(null)).templates).toEqual([]);
+  });
+
+  it('turns the packages on from a Welcome pick', async () => {
+    const picked = await starterRoutes.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'stock',
+        surface: 'welcome',
+      }),
+    );
+    expect(picked.status, await picked.clone().text()).toBe(200);
+    const { result } = await picked.json();
+    expect(result.status).toBe('change_waiting');
+    await applyWaiting(shell.owner);
+    expect(
+      await runAs(shell.owner, async () => (await getHost()).def.recipes),
+    ).toEqual(['products.simple', 'inventory.stock']);
+    // A retry of the same pick answers from what was saved.
+    const again = await starterRoutes.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'stock',
+        surface: 'welcome',
+        attempt: result.attempt,
+      }),
+    );
+    expect((await again.json()).result.status).toBe('applied');
+    // One this shell has no package for is refused in words.
+    const refused = await starterRoutes.add(
+      request(shell.owner, 'POST', '/api/shell/templates', {
+        id: 'orders',
+        surface: 'welcome',
+      }),
+    );
+    expect(refused.status).toBe(409);
+  }, 120_000);
 });
