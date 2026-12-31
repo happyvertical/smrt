@@ -1,7 +1,7 @@
 {
   "name": "@happyvertical/smrt-macos",
   "version": "0.81.7",
-  "description": "Package a standalone SMRT application for macOS",
+  "description": "Package a standalone smrt application for macOS",
   "author": "HappyVertical",
   "license": "MIT",
   "type": "module",
@@ -21,6 +21,11 @@
     "./host": {
       "types": "./dist/host.d.ts",
       "import": "./dist/host.js"
+    },
+    "./i18n/catalogs": {
+      "types": "./dist/i18n/catalogs.d.ts",
+      "import": "./dist/i18n/catalogs.js",
+      "default": "./dist/i18n/catalogs.js"
     }
   },
   "scripts": {

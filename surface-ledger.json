@@ -3620,6 +3620,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-linux#./i18n/catalogs",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./i18n/catalogs"
+    ],
+    "reason": "Let hosts discover the catalog closure from their direct Linux dependency without loading the packaging runtime or depending directly on the shared desktop implementation.",
+    "summary": "Pure required-production message catalog inventory for the Linux target."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-macos#.",
     "issue": 6724,
     "nearest": [
@@ -3638,6 +3648,16 @@
     ],
     "reason": "An application sidecar can use its platform-owned native host entry with no dependency on the shared implementation.",
     "summary": "Node-only native host operations available from the macOS sidecar."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-macos#./i18n/catalogs",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./i18n/catalogs"
+    ],
+    "reason": "Let hosts discover the catalog closure from their direct macOS dependency without loading the packaging runtime or depending directly on the shared desktop implementation.",
+    "summary": "Pure required-production message catalog inventory for the macOS target."
   },
   {
     "kind": "entry-point",
@@ -6766,6 +6786,16 @@
     ],
     "reason": "An application sidecar can use its platform-owned native host entry with no dependency on the shared implementation.",
     "summary": "Node-only native host operations available from the Windows sidecar."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-windows#./i18n/catalogs",
+    "issue": 6724,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./i18n/catalogs"
+    ],
+    "reason": "Let hosts discover the catalog closure from their direct Windows dependency without loading the packaging runtime or depending directly on the shared desktop implementation.",
+    "summary": "Pure required-production message catalog inventory for the Windows target."
   },
   {
     "kind": "entry-point",

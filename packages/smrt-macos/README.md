@@ -1,6 +1,6 @@
-# SMRT for macOS
+# smrt for macOS
 
-`@happyvertical/smrt-macos` packages a standalone SMRT app and its Node 26
+`@happyvertical/smrt-macos` packages a standalone smrt app and its Node 26
 backend as a macOS `.app` for Apple Silicon (`aarch64-apple-darwin`) or Intel
 (`x86_64-apple-darwin`). Build and smoke on a matching macOS host. The
 [consumer release workflow](../smrt-desktop/README.md#reusable-workflow)

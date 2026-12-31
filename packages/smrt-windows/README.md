@@ -1,6 +1,6 @@
-# SMRT for Windows
+# smrt for Windows
 
-`@happyvertical/smrt-windows` packages a standalone SMRT app and its Node 26
+`@happyvertical/smrt-windows` packages a standalone smrt app and its Node 26
 backend as an NSIS installer. Supported targets are
 `x86_64-pc-windows-gnu` (MinGW GCC) and `aarch64-pc-windows-gnullvm`
 (MinGW LLVM). Build ARM64 on Linux and smoke it on Windows ARM64. The ARM64

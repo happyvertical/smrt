@@ -275,6 +275,14 @@
     "kind": "framework",
     "reason": "SwiftPM iOS WKWebView cloud browser session with no shipped Svelte interface or defineMessages defaults; native host apps own UI copy."
   },
+  "smrt-linux": {
+    "kind": "framework",
+    "reason": "The Linux packaging target owns no interface text. Its pure catalog inventory exposes the required shared desktop catalogs for applications."
+  },
+  "smrt-macos": {
+    "kind": "framework",
+    "reason": "The macOS packaging target owns no interface text. Its pure catalog inventory exposes the required shared desktop catalogs for applications."
+  },
   "smrt-mobile": {
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
@@ -306,6 +314,10 @@
   "smrt-web": {
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
+  },
+  "smrt-windows": {
+    "kind": "framework",
+    "reason": "The Windows packaging target owns no interface text. Its pure catalog inventory exposes the required shared desktop catalogs for applications."
   },
   "smrt-workbench": {
     "kind": "interface",

@@ -1,6 +1,6 @@
-# SMRT for Linux
+# smrt for Linux
 
-`@happyvertical/smrt-linux` packages a standalone SMRT app and its Node 26
+`@happyvertical/smrt-linux` packages a standalone smrt app and its Node 26
 backend as a DEB for x64 (`x86_64-unknown-linux-gnu`) or ARM64
 (`aarch64-unknown-linux-gnu`) on glibc. An app can enable its configured
 updater endpoint with `linuxUpdater: true`.

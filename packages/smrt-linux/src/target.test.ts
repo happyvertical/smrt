@@ -1,5 +1,7 @@
+import { packageCatalogs as desktopCatalogs } from '@happyvertical/smrt-desktop/i18n/catalogs';
 import { describe, expect, it } from 'vitest';
 import { connectDesktopHost } from './host.js';
+import { packageCatalogs } from './i18n/catalogs.js';
 import { capabilities, supportedTargets } from './index.js';
 
 describe('linux desktop target', () => {
@@ -14,6 +16,11 @@ describe('linux desktop target', () => {
         camera: 'unsupported',
       });
     }
+  });
+
+  it('exposes the shared desktop catalogs through the platform inventory', () => {
+    expect(packageCatalogs.length).toBeGreaterThan(0);
+    expect(packageCatalogs).toEqual(desktopCatalogs);
   });
 
   it('makes native operations unavailable outside the installed wrapper', async () => {

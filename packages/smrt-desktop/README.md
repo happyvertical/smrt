@@ -226,7 +226,7 @@ root and the token store). `issueToken` is a test seam, not for production use.
 ## Runtime bundler
 
 `smrt desktop bundle` (or the target package's `runBundle(plan, seams)`)
-turns a built SMRT app into the runtime half of
+turns a built smrt app into the runtime half of
 a desktop bundle: a pinned Node binary for the Tauri `externalBin`, the
 adapter-node build, a pruned production `node_modules`, the MCP bridge, the
 two contract manifests above and a provenance report. It does not run the app
@@ -1174,13 +1174,12 @@ stops with a conflict and both data directories are preserved.
 
 ### Phone access
 
-The wrapper starts the sidecar on loopback only. An app on
-`@happyvertical/smrt-app-shell` needs no code of its own: the shell starts
-phone access once the owner turns it on, using the Node-only
-`@happyvertical/smrt-desktop/lan`, and takes the relay from
-[`relay`](#product-configuration-smrt-desktopjson) in `smrt-desktop.json`.
-Any other host calls the library itself, from its own sidecar entry
-(`sidecar.args`, for example `["app/server.js"]`):
+The wrapper starts the sidecar on loopback only. An app can start phone
+access when its owner enables it, using the Node-only
+`@happyvertical/smrt-desktop/lan` library from its own sidecar entry
+(`sidecar.args`, for example `["app/server.js"]`). Configure the relay,
+if used, through [`relay`](#product-configuration-smrt-desktopjson) in
+`smrt-desktop.json`.
 
 ```js
 // server.js, beside build/
@@ -1437,7 +1436,8 @@ names the loopback `ORIGIN`, so a check of the host name alone proves nothing.
   A phone showing pages forgets the computer only on that header, so a 401 of
   one page never unpairs it.
 
-**A list to start from.** For the app shell (`@happyvertical/smrt-app-shell`):
+This allowlist is an example for a local app with attention, approval and
+report routes. Use the paths your app exposes to paired phones.
 
 ```js
 [
