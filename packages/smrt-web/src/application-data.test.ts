@@ -349,6 +349,7 @@ it('hides all active values before aborting and reauthorizes after suspend', asy
 });
 
 it('registers a read-only tool against the actual owner, then revokes it on denial', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   const data = owner();
   const view = summary();
   const handle = data.open(view, 'PRIVATE_SENTINEL');
