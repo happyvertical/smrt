@@ -136,6 +136,7 @@ export type {
   ThemeConfig,
   ThemeContext,
   ThemeDensity,
+  ThemeGeometry,
   ThemePreset,
   ThemeState,
   TypographyScale,

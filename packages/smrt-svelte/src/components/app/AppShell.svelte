@@ -241,6 +241,12 @@ interface Props {
    * It applies until the user picks one; the user's persisted pick wins.
    */
   palette?: PaletteId;
+  /**
+   * Passed to the ThemeProvider. Unset, registered themes get their variables
+   * inline and built-in presets use static stylesheets; `false` for a
+   * registered theme that ships its own stylesheet.
+   */
+  inlineVariables?: boolean;
   /** Host-saved appearance for the initial render. */
   initialAppearance?: ThemeAppearance;
   /** Optional host asset loader for the resolved preset's additional font stylesheet. */
@@ -408,6 +414,7 @@ let {
   preset = 'smrt',
   colorScheme = 'system',
   palette,
+  inlineVariables,
   initialAppearance,
   loadThemeFontStylesheet,
   borderRadius,
@@ -1306,6 +1313,7 @@ const EDGE_OF_REGION: Record<ShellRegion, PanelEdge> = {
     {borderRadius}
     {density}
     {contrast}
+    {inlineVariables}
     persist={true}
   >
     <ThemeFonts load={loadThemeFontStylesheet} />
