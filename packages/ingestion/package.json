@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-ingestion",
-  "version": "0.81.6",
+  "version": "0.81.7",
   "description": "Durable tenant-scoped intake and evidence foundations",
   "type": "module",
   "smrtDesktop": {
