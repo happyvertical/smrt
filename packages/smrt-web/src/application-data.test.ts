@@ -1,9 +1,14 @@
-import { expect, it, onTestFinished, vi } from 'vitest';
+import 'fake-indexeddb/auto';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import {
   type ApplicationDataScope,
   type ApplicationView,
   createApplicationData,
+  registerApplicationInspection,
   type SmrtWebCollectionDefinition,
+  type SmrtWebEventSource,
+  type WebMcpBespokeToolSpec,
+  wipeViewSnapshots,
 } from './index.js';
 
 const scope: ApplicationDataScope = {
@@ -15,6 +20,11 @@ const scope: ApplicationDataScope = {
   learner: 'person',
   contract: '1',
 };
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 function owner(input = scope) {
   const data = createApplicationData(input);
@@ -254,4 +264,182 @@ it('clears collection observers and tells the host once when a view denies acces
   expect(data.status).toBe('denied');
   await data.dispose();
   expect(onDenied).toHaveBeenCalledTimes(1);
+});
+
+it('invalidates one shared physical table, fences old flights and rechecks silent loss', async () => {
+  vi.useFakeTimers();
+  const callbacks = new Map<
+    string,
+    (event: { data: string; lastEventId: string }) => void
+  >();
+  const stream: SmrtWebEventSource = {
+    readyState: 1,
+    onmessage: null,
+    onopen: null,
+    onerror: null,
+    addEventListener: (name, callback) => {
+      callbacks.set(name, callback);
+    },
+    close: vi.fn(),
+  };
+  const data = createApplicationData(scope, {
+    live: {
+      eventsUrl: '/events',
+      changesUrl: '/changes',
+      tables: { records: ['orders', 'items'] },
+      eventSourceFactory: () => stream,
+      recheckMs: 1000,
+    },
+  });
+  onTestFinished(() => data.dispose());
+  const view = summary('orders.summary', ['orders', 'items']);
+  const other = summary('reports.daily', ['reports']);
+  const pending =
+    Promise.withResolvers<Awaited<ReturnType<typeof view.load>>>();
+  view.load.mockReturnValueOnce(pending.promise);
+  const handle = data.open(view, 'private');
+  const second = data.open(other, 'other');
+  await Promise.resolve();
+  callbacks.get('change')?.({ data: '{"table":"records"}', lastEventId: '1' });
+  expect(view.load).toHaveBeenCalledTimes(2);
+  expect(view.load.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(other.load).toHaveBeenCalledTimes(1);
+  pending.resolve({ kind: 'data', value: 'obsolete' });
+  await pending.promise;
+  expect(handle.state.value).toBe('actorprivate');
+  expect(data.diagnostics().views[0]).toMatchObject({
+    reason: 'live',
+    misses: 2,
+  });
+  view.load.mockResolvedValueOnce({ kind: 'denied' });
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(handle.state.status).toBe('denied');
+  expect(second.state.status).toBe('denied');
+  expect(stream.close).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('hides all active values before aborting and reauthorizes after suspend', async () => {
+  const data = owner();
+  const view = summary();
+  const handle = data.open(view, 'home');
+  const other = data.open(view, 'away');
+  await Promise.resolve();
+  const pending =
+    Promise.withResolvers<Awaited<ReturnType<typeof view.load>>>();
+  view.load.mockReturnValueOnce(pending.promise);
+  const refresh = other.refresh();
+  const observed: unknown[] = [];
+  view.load.mock.calls[2][1].signal.addEventListener('abort', () =>
+    observed.push(handle.state.value),
+  );
+  data.suspend();
+  expect(observed).toEqual([undefined]);
+  expect(() => data.open(view, 'home')).toThrow('suspended');
+  await handle.refresh();
+  expect(view.load).toHaveBeenCalledTimes(3);
+  pending.resolve({ kind: 'data', value: 'late' });
+  await refresh;
+  expect(other.state.value).toBeUndefined();
+  data.resume();
+  await Promise.resolve();
+  expect(view.load).toHaveBeenCalledTimes(5);
+  expect(handle.state.value).toBe('actorhome');
+  expect(other.state.value).toBe('actoraway');
+});
+
+it('registers a read-only tool against the actual owner, then revokes it on denial', async () => {
+  const data = owner();
+  const view = summary();
+  const handle = data.open(view, 'PRIVATE_SENTINEL');
+  const registerTool =
+    vi.fn<
+      (tool: WebMcpBespokeToolSpec, options: { signal: AbortSignal }) => void
+    >();
+  vi.stubGlobal('document', { modelContext: { registerTool } });
+  const registration = registerApplicationInspection(data);
+  await registration.ready;
+  const [[tool, { signal }]] = registerTool.mock.calls;
+  const output = await tool.execute({});
+  expect(output).not.toContain('PRIVATE_SENTINEL');
+  expect(JSON.parse(String(output))).toEqual(data.diagnostics());
+  view.load.mockResolvedValueOnce({ kind: 'denied' });
+  await handle.refresh();
+  expect(signal.aborted).toBe(true);
+  expect(() => tool.execute({})).toThrow();
+});
+
+it('keeps reentrant resume flights alive when a suspended transport aborts', async () => {
+  const data = owner();
+  const view = summary();
+  const first = data.open(view, 'a');
+  const second = data.open(view, 'b');
+  view.load.mock.calls[0][1].signal.addEventListener('abort', () =>
+    data.resume(),
+  );
+  data.suspend();
+  await Promise.resolve();
+  expect(view.load).toHaveBeenCalledTimes(4);
+  expect(first.state.value).toBe('actora');
+  expect(second.state.value).toBe('actorb');
+});
+
+it('restores only eligible public data on an explicit offline response and clears it on wipe', async () => {
+  const hosted = { ...scope, learner: undefined, app: 'offline-fixture' };
+  const view = {
+    ...summary(),
+    policy: 'public' as const,
+    offlineMaxAgeMs: 60_000,
+  };
+  const first = createApplicationData(hosted, { offline: true });
+  const handle = first.open(view, 'abc');
+  await Promise.resolve();
+  expect(handle.state.value).toBe('actorabc');
+  await first.dispose();
+  view.load.mockResolvedValue({ kind: 'offline' });
+  const second = createApplicationData(hosted, { offline: true });
+  onTestFinished(() => second.dispose());
+  const restored = second.open(view, 'abc');
+  await vi.waitFor(() => expect(restored.state.offline).toBeDefined());
+  expect(restored.state.value).toBe('actorabc');
+  expect(second.diagnostics().views[0]).toMatchObject({
+    source: 'offline',
+    hits: 1,
+  });
+  const other = second.open(view, 'xyz');
+  await vi.waitFor(() => expect(other.state.status).toBe('error'));
+  await wipeViewSnapshots(hosted);
+  expect(restored.state.value).toBeUndefined();
+  await restored.refresh();
+  expect(restored.state.status).toBe('error');
+});
+
+it('rejects private persistence and never treats denial or failure as offline', async () => {
+  const hosted = { ...scope, learner: undefined, app: 'denial-fixture' };
+  const view = {
+    ...summary(),
+    policy: 'public' as const,
+    offlineMaxAgeMs: 60_000,
+  };
+  expect(() => createApplicationData(scope, { offline: true })).toThrow();
+  const first = createApplicationData(hosted, { offline: true });
+  expect(() => first.open({ ...view, policy: 'protected' }, 'abc')).toThrow();
+  first.open(view, 'abc');
+  await Promise.resolve();
+  await first.dispose();
+  const second = createApplicationData(hosted, { offline: true });
+  onTestFinished(() => second.dispose());
+  view.load.mockRejectedValueOnce(new Error('private'));
+  const handle = second.open(view, 'abc');
+  await Promise.resolve();
+  expect(handle.state.status).toBe('error');
+  view.load.mockResolvedValueOnce({ kind: 'denied' });
+  await handle.refresh();
+  expect(handle.state.status).toBe('denied');
+  await second.dispose();
+  const third = createApplicationData(hosted, { offline: true });
+  onTestFinished(() => third.dispose());
+  view.load.mockResolvedValueOnce({ kind: 'offline' });
+  const check = third.open(view, 'abc');
+  await vi.waitFor(() => expect(check.state.status).toBe('error'));
 });

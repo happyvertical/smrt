@@ -1,5 +1,8 @@
 <script lang="ts">
-import { provideApplicationData } from '@happyvertical/smrt-svelte/web';
+import {
+  ApplicationDataInspection,
+  provideApplicationData,
+} from '@happyvertical/smrt-svelte/web';
 import type { ApplicationData, ApplicationView } from '@happyvertical/smrt-web';
 import Route from './Route.svelte';
 import type { Summary } from './service.js';
@@ -8,6 +11,7 @@ interface Props {
   data: ApplicationData;
   view: ApplicationView<string, Summary>;
   initial: 'list' | 'detail';
+  inspect?: boolean;
 }
 
 const props: Props = $props();
@@ -23,3 +27,6 @@ provideApplicationData(props.data);
 {#key screen}
   <Route view={props.view} {screen} />
 {/key}
+{#if props.inspect}
+  <ApplicationDataInspection />
+{/if}

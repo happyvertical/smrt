@@ -53,7 +53,9 @@ before teardown. A route mounting under a denied owner shows denied state.
   reconnect or app resume. Omitted or unknown sources invalidate all views.
   Invalidation drops retained bodies and revisions, refreshes active matches
   and defers parked reads until activation. The host supplies lifecycle and
-  change notifications.
+  change notifications. Call `data.suspend()` to hide all views and cancel
+  flights until `resume()`. Suspend collection use at the host boundary.
+  On authority change, dispose the entire owner and remount consumers.
 
 ## Retention and diagnostics
 
@@ -65,5 +67,76 @@ Public freshness defaults to 30 seconds and is capped at five minutes.
 
 `data.diagnostics()` reports bounded view status, subscriber and flight
 information, static labels, timestamps and refresh sources. Keep labels safe
-for inspection. The owner has no durable view cache, offline replay or
-cross-tab synchronization.
+for inspection. Each entry reports the current subscribers, in-flight state,
+source, reason, age, last refresh start and failure category. A miss starts
+a load. A hit reuses a seed, a cached body, an admitted unchanged response
+or an offline snapshot. A conditional read can count as both. Counts last
+for the entry's lifetime.
+
+## Live signals
+
+Pass `{ live: { eventsUrl, changesUrl, tables, recheckMs } }` as the second
+argument to `createApplicationData` in the browser. Supply authorized feed
+endpoints and a map from each physical table to its static dependency labels,
+including every relevant STI child. For example, `{ assets: ['Image', 'Video'] }`
+refreshes both types from the shared table. Include collection names for
+collection refreshes. One subscriber uses SSE and falls back to polling.
+The owner closes the subscriber and cancels the interval on disposal or denial.
+
+Changes trigger fresh reads. Silent losses, filtered frames and schema swaps
+can escape the feed. The owner rechecks active views every 30 seconds by
+default. Set `recheckMs` between 1000 and 60000. Resync, dropped streams,
+reconnects, incomplete pages and uncertain cursor coverage invalidate all
+views. A poll returning HTTP 401 or 403 revokes the owner. Feed access and
+live admission remain the responsibility of the host and service. A browser
+timer can pause in the background. Call `resume()` on return or reconnect.
+
+## Inspection
+
+Call `registerApplicationInspection(data)` to register the read-only
+`smrt_application_data_inspect` tool on the browser's model context. Await
+the returned disposer’s `ready` promise for registration status. The tool
+takes no arguments and reports the same bounded snapshot as
+`data.diagnostics()`. Disposal or denial removes it. Keep identity values,
+parameters, URLs, errors and secrets out of declaration labels. The
+`ApplicationDataInspection` component from `@happyvertical/smrt-svelte/web`
+reads the nearest owner and offers manual refresh. Its snapshot clears on
+owner disposal.
+
+## Public offline views
+
+Only opt in when the scope, parameters and response are safe to keep on the
+device. Supply `{ offline: true }` to the hosted owner, omit `learner`, and
+declare a public view with an integer `offlineMaxAgeMs` from 1 to 86400000.
+Successful live bodies are validated before storage. The browser stores at
+most 64 entries and 2 MiB per scope in IndexedDB. The namespace includes
+the app, server, tenant, actor, opaque authorization handle and contract.
+The view name, version and canonical parameters distinguish entries.
+
+Return `{ kind: 'offline' }` only when the host has identified offline
+operation. The owner validates the saved result again and publishes
+`state.offline.savedAt` and `state.offline.expiresAt` in Unix milliseconds.
+Show the age and offline provenance alongside the value. Expired data,
+malformed snapshots and unavailable storage produce an error state. Denial
+revokes the owner and clears snapshots. Ordinary disposal preserves them for
+the next launch. On shared-device logout, await disposal and
+`wipeViewSnapshots(scope)` even when the original owner has gone away.
+Wipe the old scope before replacing it. Resume after reconnect to clear
+saved responses and request fresh data. Protected, learner and local views
+stay in memory. The existing offline outbox owns write replay.
+
+## Local execution
+
+Use `createLocalApplicationData(identity, service)` for a local service.
+Supply opaque `app`, `execution`, `tenant`, `actor`, `authorization`,
+`contract` and optional `learner` handles. The execution identity identifies
+the installation across launches and storage moves. A loopback port or
+sandbox path can change. The local owner dispatches qualified protected view
+names, versions, validated parameters, the frozen identity, abort signal and
+optional revision through `service.load`. The local service authorizes each
+operation and owns its database and writes. Call `invalidate` after local
+writes, `suspend` before pausing and `resume` to recheck active reads.
+
+Local views reject seeding, collection access and hosted offline fallback.
+Switching execution modes requires disposal and a new owner. The host retains
+custody of credentials, grants, storage and pending writes in each mode.

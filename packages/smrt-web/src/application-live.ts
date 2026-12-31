@@ -20,6 +20,13 @@ export function createApplicationLive(
   onDenied: () => void,
 ): { close(): void } {
   const { tables, recheckMs = 30_000 } = options;
+  if (
+    options.pollIntervalMs !== undefined &&
+    (!Number.isSafeInteger(options.pollIntervalMs) ||
+      options.pollIntervalMs < 1 ||
+      options.pollIntervalMs > 2_147_483_647)
+  )
+    throw new RangeError('Invalid polling interval');
   if (!Number.isInteger(recheckMs) || recheckMs < 1000 || recheckMs > 60_000) {
     throw new RangeError('Expected a recheck interval of 1000 to 60000 ms');
   }

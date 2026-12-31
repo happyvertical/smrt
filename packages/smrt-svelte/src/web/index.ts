@@ -15,6 +15,7 @@
  * @packageDocumentation
  */
 
+export { default as ApplicationDataInspection } from './ApplicationDataInspection.svelte';
 export {
   type ActivityFeedHandle,
   type ActivityFeedMap,

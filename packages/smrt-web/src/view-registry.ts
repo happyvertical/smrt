@@ -4,7 +4,9 @@ import type {
   ApplicationView,
   ApplicationViewHandle,
   ApplicationViewState,
+  OwnerOptions,
 } from './application-data.js';
+import { createViewSnapshots } from './persistence/view-snapshots.js';
 import {
   createViewDependencies,
   validateViewLinks,
@@ -22,7 +24,7 @@ export function isDenied(error: unknown): boolean {
 }
 
 const MAX_PARAMS = 16 * 1024;
-const MAX_RESULT = 256 * 1024;
+export const MAX_RESULT = 256 * 1024;
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ENTRIES = 64;
 const MAX_DESCRIPTORS = 128;
@@ -67,6 +69,7 @@ export function snapshotScope(
   input: ApplicationDataScope,
 ): Readonly<ApplicationDataScope> {
   const scope = fields(input, [
+    'mode',
     'app',
     'server',
     'tenant',
@@ -75,7 +78,14 @@ export function snapshotScope(
     'learner',
     'contract',
   ]);
+  if (
+    scope.mode !== undefined &&
+    scope.mode !== 'local' &&
+    scope.mode !== 'hosted'
+  )
+    invalid();
   return Object.freeze({
+    ...(scope.mode !== undefined && { mode: scope.mode }),
     app: text(scope.app),
     server: text(scope.server),
     tenant: text(scope.tenant),
@@ -88,7 +98,7 @@ export function snapshotScope(
 
 // Count encoded bytes as we copy, including escaping and punctuation. A
 // repeated subtree must fit the same budget as its expanded wire form.
-function json<T>(input: T, limit: number): { value: T; bytes: number } {
+export function json<T>(input: T, limit: number): { value: T; bytes: number } {
   let bytes = 0;
   function count(chunk: string): void {
     bytes += encoder.encode(chunk).length;
@@ -153,6 +163,7 @@ interface Entry {
   handles: Set<Subscriber>;
   flight?: Flight;
   timer?: ReturnType<typeof setTimeout>;
+  offlineTimer?: ReturnType<typeof setTimeout>;
   expires?: number;
   retained?: {
     value: unknown;
@@ -162,6 +173,10 @@ interface Entry {
   };
   reason?: Diagnostic['reason'];
   source?: Diagnostic['source'];
+  hits: number;
+  misses: number;
+  failure?: Diagnostic['failure'];
+  lastRefreshAt?: number;
 }
 interface Subscriber {
   state: State;
@@ -212,6 +227,7 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     dependencies,
     policy,
     staleTimeMs,
+    offlineMaxAgeMs,
     parseParams,
     parseResult,
     load,
@@ -221,6 +237,11 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     typeof parseResult !== 'function' ||
     typeof load !== 'function' ||
     (policy !== 'protected' && policy !== 'public') ||
+    (offlineMaxAgeMs !== undefined &&
+      (policy !== 'public' ||
+        !Number.isSafeInteger(offlineMaxAgeMs) ||
+        offlineMaxAgeMs <= 0 ||
+        offlineMaxAgeMs > 86_400_000)) ||
     (staleTimeMs !== undefined &&
       (!Number.isSafeInteger(staleTimeMs) || staleTimeMs < 0))
   )
@@ -232,6 +253,7 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     dependencies: json(dependencies, MAX_PARAMS).value,
     policy,
     staleTimeMs,
+    offlineMaxAgeMs,
     parseParams,
     parseResult,
     load,
@@ -241,19 +263,27 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
 export function createViewRegistry(
   scope: Readonly<ApplicationDataScope>,
   onDenied: () => void,
+  options: OwnerOptions = {},
 ) {
   const dependencies = createViewDependencies();
   const descriptors = new Map<string, { original: object; view: View }>();
   const entries = new Map<string, Entry>();
   let closed = false;
+  let suspended = false;
   let seeded = true;
+  const localLoad = options.localLoad;
+  const snapshots = options.offline
+    ? createViewSnapshots(scope, () => invalidate(undefined, 'invalidate'))
+    : undefined;
 
   function assertOpen(): void {
     if (closed) throw new Error('Application data is disposed');
+    if (suspended) throw new Error('Application data is suspended');
   }
 
   function remove(entry: Entry): void {
     clearTimeout(entry.timer);
+    clearTimeout(entry.offlineTimer);
     entries.delete(entry.key);
     entry.retained = undefined;
     entry.state = state('idle');
@@ -287,6 +317,10 @@ export function createViewRegistry(
   function lookup<P, T>(input: ApplicationView<P, T>, params: P) {
     assertOpen();
     const view = descriptor(input);
+    if (localLoad && (view.policy !== 'protected' || !/[.:-]/.test(view.name)))
+      invalid();
+    if (view.offlineMaxAgeMs !== undefined && scope.learner !== undefined)
+      invalid();
     const existing = descriptors.get(view.name);
     if (
       existing &&
@@ -294,6 +328,7 @@ export function createViewRegistry(
         existing.view.version !== view.version ||
         existing.view.policy !== view.policy ||
         existing.view.staleTimeMs !== view.staleTimeMs ||
+        existing.view.offlineMaxAgeMs !== view.offlineMaxAgeMs ||
         existing.view.parseParams !== view.parseParams ||
         existing.view.parseResult !== view.parseResult ||
         existing.view.load !== view.load ||
@@ -330,6 +365,8 @@ export function createViewRegistry(
           view,
           params: parsed.value,
           state: state('idle'),
+          hits: 0,
+          misses: 0,
           handles: new Set(),
         };
         entries.set(key, created);
@@ -358,12 +395,22 @@ export function createViewRegistry(
     source: Diagnostic['source'],
   ): void {
     entry.retained = undefined;
-    reserve(retained.bytes, false);
+    try {
+      reserve(retained.bytes, false);
+    } catch (error) {
+      entry.failure = 'capacity';
+      throw error;
+    }
     entry.retained = retained;
     entry.source = source;
   }
 
-  function fail(entry: Entry, flight: Flight, error: unknown): void {
+  function fail(
+    entry: Entry,
+    flight: Flight,
+    error: unknown,
+    failure: Diagnostic['failure'],
+  ): void {
     if (entry.flight !== flight) return;
     const denied = isDenied(error);
     if (entry.flight !== flight) return;
@@ -372,6 +419,7 @@ export function createViewRegistry(
       return;
     }
     entry.flight = undefined;
+    entry.failure ??= failure;
     entry.retained = undefined;
     entry.source = undefined;
     publish(entry, state('error'));
@@ -379,17 +427,55 @@ export function createViewRegistry(
 
   async function load(entry: Entry, flight: Flight): Promise<void> {
     const revision = entry.retained?.revision;
+    let failure: Diagnostic['failure'] = 'load';
     try {
-      const result = await entry.view.load(entry.params, {
+      const context = {
         scope,
         signal: flight.controller.signal,
         ...(revision && { revision }),
-      });
+      };
+      const result = await (localLoad
+        ? localLoad(entry.view.name, entry.view.version, entry.params, context)
+        : entry.view.load(entry.params, context));
       if (entry.flight !== flight) return;
+      failure = 'invalid';
       const response = fields(result, ['kind', 'value', 'revision']);
       if (entry.flight !== flight) return;
       if (response.kind === 'denied' && Object.keys(response).length === 1) {
         onDenied();
+        return;
+      }
+      const maxAgeMs = entry.view.offlineMaxAgeMs;
+      if (response.kind === 'offline' && Object.keys(response).length === 1) {
+        if (!snapshots || !maxAgeMs) invalid();
+        const snapshot = await snapshots.load(entry.key, maxAgeMs);
+        if (entry.flight !== flight) return;
+        if (!snapshot) invalid();
+        const restored = parse(entry.view, snapshot.value, undefined);
+        if (entry.flight !== flight) return;
+        const now = Date.now();
+        if (snapshot.savedAt > now || snapshot.expiresAt <= now) invalid();
+        restored.updatedAt = snapshot.savedAt;
+        admit(entry, restored, 'offline');
+        const offline = Object.freeze({
+          savedAt: snapshot.savedAt,
+          expiresAt: snapshot.expiresAt,
+        });
+        entry.offlineTimer = setTimeout(() => {
+          entry.retained = undefined;
+          entry.source = undefined;
+          entry.failure = 'invalid';
+          if (entry.handles.size) publish(entry, state('error'));
+          else remove(entry);
+        }, snapshot.expiresAt - now);
+        if (typeof entry.offlineTimer === 'object')
+          entry.offlineTimer.unref?.();
+        entry.flight = undefined;
+        entry.hits++;
+        publish(
+          entry,
+          Object.freeze({ ...state('ready', restored.value), offline }),
+        );
         return;
       }
       if (
@@ -401,25 +487,38 @@ export function createViewRegistry(
       ) {
         entry.retained.updatedAt = Date.now();
         entry.source = 'unchanged';
+        entry.hits++;
       } else if (response.kind === 'data' && 'value' in response) {
         const retained = parse(entry.view, response.value, response.revision);
         if (entry.flight !== flight) return;
         admit(entry, retained, 'network');
+        if (snapshots && maxAgeMs) {
+          void snapshots
+            .save(entry.key, retained.value, maxAgeMs)
+            .catch(() => {});
+        }
       } else {
         invalid();
       }
       entry.flight = undefined;
       publish(entry, state('ready', entry.retained?.value));
     } catch (error) {
-      fail(entry, flight, error);
+      fail(entry, flight, error, failure);
     } finally {
       flight.settle();
     }
   }
 
   function activate(entry: Entry, reason: Diagnostic['reason']): Promise<void> {
+    if (closed || suspended) return Promise.resolve();
     if (entry.flight && reason === 'activation') return entry.flight.promise;
+    clearTimeout(entry.offlineTimer);
+    if (entry.source === 'offline') {
+      entry.retained = undefined;
+      entry.source = undefined;
+    }
     entry.reason = reason;
+    entry.failure = undefined;
     if (
       reason === 'activation' &&
       entry.view.policy === 'public' &&
@@ -428,10 +527,13 @@ export function createViewRegistry(
         Math.min(entry.view.staleTimeMs ?? 30_000, IDLE_MS)
     ) {
       entry.source = entry.source === 'seed' ? 'seed' : 'cache';
+      entry.hits++;
       publish(entry, state('ready', entry.retained.value));
       return Promise.resolve();
     }
     const old = entry.flight;
+    entry.misses++;
+    entry.lastRefreshAt = Date.now();
     let settle!: () => void;
     const promise = new Promise<void>((resolve) => {
       settle = resolve;
@@ -496,6 +598,7 @@ export function createViewRegistry(
 
   const seed: ApplicationData['seed'] = (view, params, input) => {
     assertOpen();
+    if (localLoad) invalid();
     const data = fields(input, [
       'scope',
       'name',
@@ -531,6 +634,7 @@ export function createViewRegistry(
   ): void {
     if (closed) return;
     seeded = false;
+    if (reason !== 'recheck') void snapshots?.clear().catch(() => {});
     const affected = dependencies.affected(sources);
     for (const entry of [...entries.values()]) {
       if (!affected.has(entry.view.name)) continue;
@@ -541,7 +645,35 @@ export function createViewRegistry(
     }
   }
 
-  function dispose(status: 'idle' | 'denied'): void {
+  function suspend(): void {
+    if (closed || suspended) return;
+    suspended = true;
+    seeded = false;
+    const pending = [...entries.values()].map((entry) => ({
+      entry,
+      flight: entry.flight,
+    }));
+    for (const { entry } of pending) {
+      entry.flight = undefined;
+      clearTimeout(entry.offlineTimer);
+      entry.retained = undefined;
+      entry.source = undefined;
+      if (!entry.handles.size) {
+        remove(entry);
+        continue;
+      }
+      entry.state = state('loading');
+      for (const subscriber of entry.handles) subscriber.state = entry.state;
+    }
+    for (const { entry, flight } of pending) {
+      flight?.settle();
+      flight?.controller.abort();
+      if (!suspended || closed) continue;
+      for (const subscriber of entry.handles) notify(subscriber);
+    }
+  }
+
+  async function dispose(status: 'idle' | 'denied'): Promise<void> {
     closed = true;
     const pending = [...entries.values()];
     entries.clear();
@@ -550,6 +682,7 @@ export function createViewRegistry(
     const terminal = state(status);
     for (const entry of pending) {
       clearTimeout(entry.timer);
+      clearTimeout(entry.offlineTimer);
       entry.retained = undefined;
       entry.state = terminal;
       for (const subscriber of entry.handles) {
@@ -565,12 +698,27 @@ export function createViewRegistry(
       }
       entry.handles.clear();
     }
+    if (snapshots) {
+      try {
+        if (status === 'denied') await snapshots.clear();
+      } finally {
+        await snapshots.dispose();
+      }
+    }
   }
 
   return {
     open,
     seed,
     invalidate,
+    suspend,
+    get suspended() {
+      return suspended;
+    },
+    resume() {
+      suspended = false;
+      invalidate(undefined, 'resume');
+    },
     dispose,
     diagnostics: () =>
       viewDiagnostics(
@@ -584,6 +732,10 @@ export function createViewRegistry(
           updatedAt: entry.retained?.updatedAt,
           source: entry.source,
           reason: entry.reason,
+          hits: entry.hits,
+          misses: entry.misses,
+          failure: entry.failure,
+          lastRefreshAt: entry.lastRefreshAt,
         })),
       ),
   };

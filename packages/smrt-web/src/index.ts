@@ -41,6 +41,7 @@ import { QueryClient } from '@tanstack/query-core';
 import { queryCollectionOptions } from '@tanstack/query-db-collection';
 import {
   type ApplicationData,
+  type ApplicationDataOptions,
   type ApplicationDataScope,
   createApplicationDataOwner,
 } from './application-data.js';
@@ -64,16 +65,28 @@ import { isDenied } from './view-registry.js';
 // #1763-client slices).
 export type {
   ApplicationData,
+  ApplicationDataOptions,
   ApplicationDataScope,
   ApplicationView,
   ApplicationViewHandle,
   ApplicationViewState,
 } from './application-data.js';
+export { registerApplicationInspection } from './application-inspection.js';
+export type { ApplicationLiveOptions } from './application-live.js';
+export {
+  createLocalApplicationData,
+  type LocalApplicationIdentity,
+  type LocalApplicationService,
+} from './local-application-data.js';
+export {
+  viewSnapshotNamespace,
+  wipeViewSnapshots,
+} from './persistence/view-snapshots.js';
 export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
 
 export function createApplicationData(
   scope: ApplicationDataScope,
-  options?: { onDenied?: () => void },
+  options: ApplicationDataOptions = {},
 ): ApplicationData {
   const client = createSmrtWebClient();
   return createApplicationDataOwner(
@@ -86,8 +99,16 @@ export function createApplicationData(
           { onWrite, onDenied, isClosed },
         ),
       clear: () => resolveQueryClient(client).clear(),
+      invalidate: (sources) => {
+        if (sources) invalidateSmrtWebCollections(client, sources);
+        else void resolveQueryClient(client).invalidateQueries();
+      },
     },
-    options?.onDenied,
+    {
+      live: options.live,
+      offline: options.offline,
+      onDenied: options.onDenied,
+    },
   );
 }
 

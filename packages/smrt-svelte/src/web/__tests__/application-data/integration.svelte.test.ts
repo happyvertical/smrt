@@ -5,6 +5,43 @@ import { expect, it, vi } from 'vitest';
 import Routes from './Routes.svelte';
 import { createService, notes } from './service.js';
 
+it('inspects the installed owner through the web entry and removes its snapshot on denial', async () => {
+  const service = createService();
+  const client = service.connect();
+  const data = createApplicationData(client.scope, {
+    live: {
+      eventsUrl: '/_events',
+      changesUrl: '/_changes',
+      tables: { notes: ['notes'] },
+      eventSourceFactory: () => null,
+      recheckMs: 1000,
+      fetchFn: async () => Response.json({ changes: [], cursor: 0 }),
+    },
+  });
+  const shell = render(Routes, {
+    props: { data, view: client.view, initial: 'list', inspect: true },
+  });
+  try {
+    await vi.waitFor(() => expect(shell.getByText('1')).toBeTruthy());
+    shell.getByRole('button', { name: 'Refresh diagnostics' }).click();
+    flushSync();
+    expect(shell.getByRole('heading', { name: 'notes.summary' })).toBeTruthy();
+    expect(shell.getByText('network')).toBeTruthy();
+    expect(shell.container.textContent).not.toMatch(/ann|north|home|First/);
+    service.revoke('one');
+    await vi.waitFor(() => expect(shell.getByText('denied')).toBeTruthy(), {
+      timeout: 3000,
+    });
+    expect(shell.queryByText('notes.summary')).toBeNull();
+    expect(shell.getByText('Diagnostics unavailable')).toBeTruthy();
+    expect(client.reads.at(-1)?.kind).toBe('denied');
+  } finally {
+    shell.unmount();
+    await data.dispose();
+    service.close();
+  }
+});
+
 function setup() {
   const service = createService();
   const client = service.connect();
