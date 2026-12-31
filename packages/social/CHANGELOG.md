@@ -1,5 +1,18 @@
 # @happyvertical/smrt-social
 
+## 0.81.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.81.8
+  - @happyvertical/smrt-content@0.81.8
+  - @happyvertical/smrt-secrets@0.81.8
+  - @happyvertical/smrt-tenancy@0.81.8
+  - @happyvertical/smrt-video@0.81.8
+  - @happyvertical/smrt-config@0.81.8
+  - @happyvertical/smrt-ui@0.81.8
+
 ## 0.81.7
 
 ### Patch Changes

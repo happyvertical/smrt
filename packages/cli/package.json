@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-cli",
-  "version": "0.81.7",
+  "version": "0.81.8",
   "description": "Developer CLI for smrt framework - introspection, testing, and project management",
   "type": "module",
   "main": "./dist/index.js",

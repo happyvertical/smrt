@@ -17,6 +17,13 @@ export const PERSONALIZE_SHELL_PERMISSION = 'shell.personalize';
 
 export const PREFERENCE_PERMISSION_DEFINITIONS: PermissionDefinition[] = [
   {
+    // Existing owners keep the grant used by the pre-built components toggle.
+    slug: 'recipes.configure',
+    category: 'preferences',
+    name: 'Configure Pre-built Components',
+    description: 'Change the tenant-wide pre-built components preference',
+  },
+  {
     slug: CUSTOMIZE_OVERVIEW_PERMISSION,
     category: 'preferences',
     name: 'Customize Overviews',

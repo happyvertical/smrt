@@ -124,7 +124,7 @@ test('the known apps include the CLI-generated cookbook fixture', () => {
   const workflow = readFileSync(join(root, '.github', 'workflows', 'desktop-launch.yml'), 'utf8');
   assert.match(workflow, /app: cookbook\n\s+target: aarch64-apple-darwin/);
   assert.match(workflow, /app: cookbook\n\s+target: x86_64-unknown-linux-gnu/);
-  assert.match(workflow, /home page: redirects to \/setup, which was checked above/);
+  assert.match(workflow, /grep -Fxq 'home page: 200, no terminal command'/);
 });
 
 test('backdating changes only the publish times', () => {

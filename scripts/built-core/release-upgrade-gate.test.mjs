@@ -1225,6 +1225,32 @@ test('retained source policy checks published owners, source claims, and exact m
   );
 });
 
+test('removed-package archives require an absent package and exact historical ownership', async () => {
+  current();
+  const { targets, ...source } = archivePolicy;
+  const entry = { ...source, removedPackage: true };
+  const inventory = { workspaceNames: new Set(['@test/other']) };
+  assert.throws(() => validateArchive([entry]), /workspace inventory/);
+  assert.throws(() => validateArchive([entry], {
+    workspaceNames: new Set([entry.packageName]),
+  }), /workspace inventory/);
+  for (const invalid of [source, { ...entry, targets }, { ...entry, removedPackage: false }])
+    assert.throws(() => validateArchive([invalid], inventory), /invalid declaration/);
+  assert.throws(() => validateArchive([entry], {
+    ...inventory, owners: new Map(),
+  }), /published owners/);
+  assert.throws(() => validateArchive([entry], {
+    ...inventory, snapshots: [],
+  }), /stale declaration/);
+  const registry = Object.create(build.ObjectRegistry);
+  registry.getClassByQualifiedName = () => ({ qualifiedName: archiveOwner });
+  assert.throws(() => validateArchive([entry], { ...inventory, registry }), /still registered/);
+  const retainedSources = validateArchive([entry], inventory);
+  const result = await run(archiveSnapshot(), { retainedSources });
+  assert.equal(result.ok, true, textOf(result));
+  assert.deepEqual(result.retainedChecked, [archiveTable]);
+});
+
 test('retained source preserves a populated published table and its NOT NULL columns', async () => {
   current();
   const retainedSources = validateArchive([archivePolicy]);

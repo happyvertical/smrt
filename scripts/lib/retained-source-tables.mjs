@@ -1,7 +1,7 @@
 /** Validate archive declarations against published and current table ownership. */
 export function validateRetainedSources(
   entries,
-  { snapshots, owners, registry, systemTables },
+  { snapshots, owners, registry, systemTables, workspaceNames },
 ) {
   if (!Array.isArray(entries))
     throw new Error('retained-source-tables.json must be an array');
@@ -16,7 +16,7 @@ export function validateRetainedSources(
   for (const entry of entries) {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry))
       throw new Error('Invalid retained source declaration');
-    const { table, packageName, publishedOwners, targets, reason, ...extra } =
+    const { table, packageName, publishedOwners, targets, removedPackage, reason, ...extra } =
       entry;
     const ownsModel = (name) =>
       typeof name === 'string' &&
@@ -35,8 +35,9 @@ export function validateRetainedSources(
       !publishedOwners.length ||
       !publishedOwners.every(ownsModel) ||
       new Set(publishedOwners).size !== publishedOwners.length ||
-      !Array.isArray(targets) ||
-      !targets.length
+      (removedPackage === true
+        ? Object.hasOwn(entry, 'targets')
+        : Object.hasOwn(entry, 'removedPackage') || !Array.isArray(targets) || !targets.length)
     )
       throw error('invalid declaration');
     if (sources.has(table)) throw error('duplicate declaration');
@@ -48,8 +49,17 @@ export function validateRetainedSources(
     )
       throw error('source is still active, system-owned, or declared retired');
 
+    // A removed package leaves its published tables in the operator's care.
+    // A package still in the workspace must identify active backfill targets.
+    if (removedPackage === true) {
+      if (!workspaceNames?.size || workspaceNames.has(packageName))
+        throw error('removed package must be absent from the workspace inventory');
+      if (publishedOwners.some((owner) => registry.getClassByQualifiedName(owner)))
+        throw error('a published owner is still registered');
+    }
+
     const targetTables = new Set();
-    for (const target of targets) {
+    for (const target of targets ?? []) {
       if (
         !target ||
         typeof target.table !== 'string' ||
