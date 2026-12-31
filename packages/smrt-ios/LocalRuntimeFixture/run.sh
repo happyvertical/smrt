@@ -32,37 +32,56 @@ app=$work/SmrtLocalRuntimeFixture.app
 mkdir -p "$app/Frameworks"
 ditto "$framework/NodeMobile.framework" "$app/Frameworks/NodeMobile.framework"
 cp "$here/Info.plist" "$here/start.cjs" "$app/"
-NODE_PATH="$repo/packages/core/node_modules:$repo/node_modules" "$repo/node_modules/.bin/esbuild" \
-  "$here/diagnostic.mjs" --bundle --platform=node --format=esm --target=node26 \
+# An optional unpacked candidate package is selected at bundle time only.
+sql_package=$(cd "$repo/packages/core/node_modules/@happyvertical/sql" && pwd -P)
+sql_entry=${SMRT_IOS_FIXTURE_SQL_DIR:-$sql_package}/dist/index.js
+[[ -f "$sql_entry" ]] || { echo "Missing SDK SQL entry" >&2; exit 1; }
+NODE_PATH="$sql_package/../..:$repo/packages/core/node_modules:$repo/node_modules" "$repo/node_modules/.bin/esbuild" \
+  "$here/diagnostic.mjs" "--alias:@happyvertical/sql=$sql_entry" --bundle --platform=node --format=esm --target=node26 \
   '--banner:js=import { createRequire as createBundleRequire } from "node:module"; const require = createBundleRequire(import.meta.url);' \
   --external:@duckdb/node-api --external:@libsql/client '--external:*.node' --outfile="$app/diagnostic.mjs"
 node --check "$app/diagnostic.mjs"
 
-xcrun --sdk iphonesimulator swiftc -parse-as-library "$here/LocalRuntimeFixture.swift" \
+xcrun --sdk iphonesimulator swiftc -parse-as-library "$here/LocalRuntimeFixture.swift" "$here/../Sources/SmrtIosNative/Local/LocalRuntimeStorage.swift" \
   -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios17.0-simulator \
   -F "$framework" -framework NodeMobile -Xlinker -rpath -Xlinker @executable_path/Frameworks \
   -o "$app/SmrtLocalRuntimeFixture"
 
 xcrun simctl install "$device" "$app"
-launch=$(xcrun simctl launch "$device" "$bundle")
-launched=true
-pid=${launch##* }
-container=$(xcrun simctl get_app_container "$device" "$bundle" data)
-state="$container/Library/Application Support/SmrtLocalRuntimeFixture"
-for ((attempt = 0; attempt < 60; attempt++)); do
-  if [[ -f "$state/failed" ]] && [[ $(head -n1 "$state/failed" 2>/dev/null) == "$pid" ]]; then
-    tail -n +2 "$state/failed" >&2
-    exit 1
-  fi
-  if [[ -f "$state/rendered.json" ]] && jq -e --argjson pid "$pid" '
-    .pid == $pid and .node == "v26.12.1" and .platform == "ios" and .status == "blocked" and
-    .strictPrivateRootRefused and .trustedParentRefused' "$state/rendered.json" >/dev/null; then
-    [[ ! -e "$state/private-root.sqlite" && ! -e "$state/trusted-parent.sqlite" ]]
-    cat "$state/rendered.json"
-    echo
-    exit 0
-  fi
-  sleep 0.5
-done
-echo "The expected diagnostic did not render." >&2
-exit 1
+launch_and_check() {
+  local launch pid container state result
+  launch=$(xcrun simctl launch "$device" "$bundle")
+  launched=true
+  pid=${launch##* }
+  container=$(xcrun simctl get_app_container "$device" "$bundle" data)
+  state="$container/Library/Application Support/SmrtLocalRuntime"
+  result="$state/rendered.json"
+  for ((attempt = 0; attempt < 60; attempt++)); do
+    if [[ -f "$state/failed" ]] && [[ $(head -n1 "$state/failed" 2>/dev/null) == "$pid" ]]; then
+      tail -n +2 "$state/failed" >&2
+      return 1
+    fi
+    if [[ -f "$result" ]] && jq -e --argjson pid "$pid" '
+      .pid == $pid and .node == "v26.12.1" and .platform == "ios"' "$result" >/dev/null; then
+      cp "$result" "$1"
+      cat "$1"
+      echo
+      return 0
+    fi
+    sleep 0.5
+  done
+  echo "The expected diagnostic did not render." >&2
+  return 1
+}
+
+launch_and_check "$work/first.json"
+if jq -e '.status == "blocked"' "$work/first.json" >/dev/null; then
+  [[ -z ${SMRT_IOS_FIXTURE_SQL_DIR:-} ]] || { echo 'Candidate refused protected storage.' >&2; exit 1; }
+  jq -e '.strictPrivateRootRefused and .trustedParentRefused' "$work/first.json" >/dev/null
+  exit 0
+fi
+xcrun simctl terminate "$device" "$bundle"
+launched=false
+launch_and_check "$work/second.json"
+jq -es 'all(.[]; .status == "protected" and .missingRootRefused and .outsideRefused and .after > 0)
+  and .[0].pid != .[1].pid and .[0].after == .[1].before' "$work/first.json" "$work/second.json" >/dev/null
