@@ -18,6 +18,7 @@ internal class UploadBridge(
 
     fun dispatch(method: String, params: JSONObject, reply: DeviceReply) {
         queue.execute {
+            if (!reply.active) return@execute
             try {
                 val binding = UploadRuntime.binding(app, files, config)
                 if (binding == null && method == "uploads.list") {

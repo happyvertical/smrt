@@ -1,11 +1,15 @@
 // Adapted from happyvertical/smrt#6667 by Will Griffin (d7dda245ab).
 package com.happyvertical.smrt.androidhost;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -68,10 +72,24 @@ public class SmrtUploadForegroundService extends Service {
                 return;
             }
             lastShown = now;
-            notifications.notify(SmrtUploads.NOTIFICATION_ID, SmrtUploads.notification(this, record));
+            notifyProgress(notifications, record);
         });
         new Thread(this::work, "smrt-upload-service").start();
         return START_NOT_STICKY;
+    }
+
+    // Upload notifications are optional and can be revoked during a transfer.
+    @SuppressLint("NotificationPermission")
+    private void notifyProgress(NotificationManager manager, java.util.Map<String, Object> record) {
+        if (Build.VERSION.SDK_INT >= 33
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        try {
+            manager.notify(SmrtUploads.NOTIFICATION_ID, SmrtUploads.notification(this, record));
+        } catch (SecurityException revoked) {
+            // The notification permission may have changed since the check.
+        }
     }
 
     private void work() {
