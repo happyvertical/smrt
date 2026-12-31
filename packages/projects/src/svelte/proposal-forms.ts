@@ -48,6 +48,23 @@ const inName = (id: string) =>
     (character) => `_${character.codePointAt(0)?.toString(16)}_`,
   );
 
+/**
+ * The host's value, unless it reads like one generated for another record: that
+ * record may leave the page, and its name must not pass to this one.
+ */
+const unlessForeign = (
+  value: string,
+  separator: '_' | '-',
+  kind: 'question' | 'decision',
+  id: string,
+  own: string,
+) => {
+  const generated = value.match(
+    new RegExp(`${separator}((?:question|decision)-.*)$`, 's'),
+  );
+  return !generated || generated[1] === `${kind}-${id}` ? value : own;
+};
+
 /** One way to name a record's form, and a longer one that names the record. */
 interface Candidate {
   key: string;
@@ -112,6 +129,8 @@ export function resolveProposalForms(
       if (!form) continue;
       const key = recordKey(kind, id);
       const formId = form.formId ?? form.name;
+      const ownName = `${form.name}_${kind}-${inName(id)}`;
+      const ownFormId = `${formId}-${kind}-${id}`;
       forms.push({
         key,
         open: record.status === 'open' && Boolean(record.canResolve),
@@ -119,13 +138,17 @@ export function resolveProposalForms(
         subject: form.subject ?? { type: `project_${kind}`, id },
         name: {
           key,
-          plain: each ? form.name : `${form.name}_${inName(id)}`,
-          own: `${form.name}_${kind}-${inName(id)}`,
+          plain: each
+            ? unlessForeign(form.name, '_', kind, inName(id), ownName)
+            : `${form.name}_${inName(id)}`,
+          own: ownName,
         },
         formId: {
           key,
-          plain: each ? formId : `${formId}-${id}`,
-          own: `${formId}-${kind}-${id}`,
+          plain: each
+            ? unlessForeign(formId, '-', kind, id, ownFormId)
+            : `${formId}-${id}`,
+          own: ownFormId,
         },
       });
     }

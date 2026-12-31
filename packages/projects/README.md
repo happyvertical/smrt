@@ -225,7 +225,8 @@ person can resolve. It is off by default, per kind of form:
 An object is shared by every record, so the record's id is added to its `name`
 and `formId`. A function names each record itself, or returns nothing for a
 record no agent may fill in. Names and form ids that would be shared get the
-record's kind and id; a record that still has none of its own gets no form.
+record's kind and id, and so does one shaped like another record's
+(`reply_question-7`); a record that still has none of its own gets no form.
 In a `name`, a character other than a letter, digit or `-` in an id is written
 as its code (`a.b` becomes `a_2e_b`). `subject` defaults to the question or decision.
 Choices are proposed by option id. Keep prompts and answers out of

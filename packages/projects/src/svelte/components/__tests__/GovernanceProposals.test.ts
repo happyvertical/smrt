@@ -412,6 +412,33 @@ describe('resolveProposalForms', () => {
     ).toBe(3);
   });
 
+  it('never passes a generated name to another record later', () => {
+    const own: Record<string, string> = { q3: 'reply_question-q1' };
+    const ids: Record<string, string> = { q3: 'f-question-q1' };
+    const named = (...records: string[]) =>
+      resolveProposalForms(
+        {
+          answer: ({ id }) => ({
+            name: own[id] ?? 'reply',
+            formId: ids[id] ?? 'f',
+            description: 'Propose.',
+          }),
+        },
+        records.map((id) => question(id)),
+        [],
+      );
+    const all = named('q1', 'q2', 'q3');
+    expect(all.get('question:q1')?.name).toBe('reply_question-q1');
+    expect(all.get('question:q1')?.formId).toBe('f-question-q1');
+    // Answered records can leave the list.
+    for (const later of [named('q2', 'q3'), named('q3')]) {
+      expect(later.get('question:q3')).toEqual(all.get('question:q3'));
+    }
+    // A host may still give a record its own generated name.
+    own.q3 = 'reply_question-q3';
+    expect(named('q3').get('question:q3')?.name).toBe('reply_question-q3');
+  });
+
   it('tells apart ids that differ only in punctuation', () => {
     const ids = ['a.b', 'a b', 'a_b', 'a-b', 'a:b', 'a_2e_b'];
     const forms = resolveProposalForms(

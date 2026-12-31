@@ -95,6 +95,49 @@ describe('PageActionTools', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('leaves no abort listener behind, however a call ends', async () => {
+    const listening = new Map<unknown, EventTarget>();
+    const { addEventListener, removeEventListener } = AbortSignal.prototype;
+    const add = vi
+      .spyOn(AbortSignal.prototype, 'addEventListener')
+      .mockImplementation(function (this: AbortSignal, ...args: unknown[]) {
+        listening.set(args[1], this);
+        addEventListener.apply(this, args as never);
+      });
+    const drop = vi
+      .spyOn(AbortSignal.prototype, 'removeEventListener')
+      .mockImplementation(function (this: AbortSignal, ...args: unknown[]) {
+        listening.delete(args[1]);
+        removeEventListener.apply(this, args as never);
+      });
+    try {
+      const { live } = installModelContext();
+      const ask = vi.fn(async () => true);
+      render(PageActionToolsFixture, { tools: [tool()], kit, ask });
+      await vi.waitFor(() => expect(live.size).toBe(1));
+      const before = listening.size;
+      const { signal } = new AbortController();
+      const run = () =>
+        live
+          .get('archive_project')
+          ?.execute({}, { signal } as never)
+          .then(
+            () => 'done',
+            ({ code }) => code,
+          );
+      expect(await run()).toBe('done');
+      ask.mockResolvedValue(false);
+      expect(await run()).toBe('cancelled_by_person');
+      ask.mockRejectedValue(new Error('no gate'));
+      await run();
+      expect(add).toHaveBeenCalled();
+      expect(listening.size).toBe(before);
+    } finally {
+      add.mockRestore();
+      drop.mockRestore();
+    }
+  });
+
   it('does not act on a script click, and asks one thing at a time', async () => {
     const { live } = installModelContext();
     const { unmount } = render(PageActionToolsFixture, {

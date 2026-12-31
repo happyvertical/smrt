@@ -574,7 +574,11 @@ describe('the scope the person confirmed in', () => {
       );
       if (when === 'refresh' && result.type === 'redirect') continue;
       expect(host.kit.applyAction).not.toHaveBeenCalled();
-      if (when !== 'goto') expect(host.kit.goto).not.toHaveBeenCalled();
+      // Another route is reached first, and only then found to be out of scope.
+      const travels = when === 'refresh' && 'location' in result;
+      if (when !== 'goto' && !travels) {
+        expect(host.kit.goto).not.toHaveBeenCalled();
+      }
       history.replaceState(null, '', HERE);
     }
   });
@@ -749,6 +753,28 @@ describe('a call that did not work', () => {
       expect(host.kit.goto.mock.calls).toEqual([['/mail?box=in']]);
       expect(shownOn).toEqual(['/mail?box=in']);
     }
+  });
+
+  it("shows another route's result although the launching page is gone", async () => {
+    answer({ type: 'success', status: 200, location: '/projects' });
+    const host = hostFor(remove({ action: '/projects?/remove' }));
+    const order: string[] = [];
+    let refreshes = 0;
+    host.kit.invalidateAll.mockImplementation(async () => {
+      data = { ...data };
+      refreshes += 1;
+      if (refreshes === 1) return;
+      order.push(`refresh ${window.location.pathname}`);
+      // The record of the launching page was deleted: its load redirects.
+      if (window.location.pathname === '/projects/p1') {
+        history.replaceState(null, '', '/gone');
+      }
+    });
+    host.kit.applyAction.mockImplementation(async () => {
+      order.push(`show ${window.location.pathname}`);
+    });
+    await runPageAction(host, { section: 's1' });
+    expect(order).toEqual(['show /projects', 'refresh /projects']);
   });
 
   it("drops another route's result when that route is not reached", async () => {

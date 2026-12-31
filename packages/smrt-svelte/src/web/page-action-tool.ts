@@ -690,23 +690,25 @@ async function settle(
       if (here()) await kit.applyAction(result);
       return;
     }
+    // An `error` would replace the whole page, so only the agent hears of it.
+    const shows = !tool.method && result.type !== 'error';
+    const landing = shows ? landingPath(url, result) : path;
+    if (landing && !samePage(landing, path)) {
+      // The person's own click would have left with them. If they already went
+      // somewhere else, let them be. This page is not refreshed first: its
+      // record may be gone, and its load would then send them elsewhere.
+      if (!here()) return;
+      await kit.goto(landing);
+      if (!sameScope() || !samePage(landing, currentPath())) return;
+      await kit.applyAction(result);
+      await kit.invalidateAll();
+      return;
+    }
     // Fresh versions first, so the agent's next call does not reuse spent ones.
     await kit.invalidateAll();
     if (!sameScope()) return;
-    // An `error` would replace the whole page, so only the agent hears of it.
-    if (!tool.method && result.type !== 'error') {
-      const landing = landingPath(url, result);
+    if (shows) {
       if (!landing) return;
-      if (!samePage(landing, path)) {
-        // The person's own click would have left with them. If they already
-        // went somewhere else, let them be.
-        if (!here()) return;
-        await kit.goto(landing);
-        if (sameScope() && samePage(landing, currentPath())) {
-          await kit.applyAction(result);
-        }
-        return;
-      }
       // The person may have moved to another record, which must not show this
       // result. If they leave again, drop it.
       if (currentPath() !== path) await kit.goto(path);

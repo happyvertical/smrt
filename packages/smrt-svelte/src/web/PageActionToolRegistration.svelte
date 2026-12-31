@@ -43,17 +43,20 @@ const spec = $derived(
   }),
 );
 
-/** Aborts when any of these does. */
-function either(...signals: (AbortSignal | undefined)[]): AbortSignal {
+/** Aborts when any of these does, until released. */
+function either(...signals: (AbortSignal | undefined)[]) {
   const controller = new AbortController();
+  const abort = () => controller.abort();
   for (const signal of signals) {
-    if (signal?.aborted) controller.abort();
-    signal?.addEventListener('abort', () => controller.abort(), {
-      once: true,
-      signal: controller.signal,
-    });
+    if (signal?.aborted) abort();
+    signal?.addEventListener('abort', abort);
   }
-  return controller.signal;
+  return {
+    signal: controller.signal,
+    release: () => {
+      for (const signal of signals) signal?.removeEventListener('abort', abort);
+    },
+  };
 }
 
 /**
@@ -67,9 +70,10 @@ function registration() {
   const ended = getAbortSignal();
   return {
     ...JSON.parse(spec),
-    execute: async (args: unknown, options?: { signal?: AbortSignal }) =>
-      JSON.stringify(
-        await runPageAction(
+    execute: async (args: unknown, options?: { signal?: AbortSignal }) => {
+      const { signal, release } = either(ended, options?.signal);
+      try {
+        const result = await runPageAction(
           {
             tool: () => (ended.aborted ? undefined : tool),
             kit,
@@ -89,9 +93,14 @@ function registration() {
             },
           },
           args,
-          either(ended, options?.signal),
-        ),
-      ),
+          signal,
+        );
+        return JSON.stringify(result);
+      } finally {
+        // The registration outlives the call, and takes many.
+        release();
+      }
+    },
   };
 }
 
