@@ -7,6 +7,7 @@ import {
 } from '@happyvertical/spreadsheets';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Command } from '../../engine/index.ts';
+import { GET as offered } from '../../routes/api/shell/import/packages/+server.ts';
 import { POST as route } from '../../routes/api/shell/import/packages/[step]/+server.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { getHost } from './host.ts';
@@ -362,6 +363,22 @@ describe.skipIf(packed)('a workbook for the app’s packages', () => {
     expect(asked).toBe(3);
   }, 120_000);
 
+  it('tells the import page whether there is anything to fill', async () => {
+    const url = new URL('http://localhost/api/shell/import/packages');
+    const ask = (who: Principal | null) =>
+      offered({
+        url,
+        params: {},
+        request: new Request(url),
+        locals: who ? { user: { id: who.id }, tenantId: who.tenantId } : {},
+      } as never);
+    const answer = await ask(shell.owner);
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toEqual({ offered: true });
+    for (const who of [null, shell.member, shell.stranger])
+      expect([401, 403]).toContain((await ask(who)).status);
+  }, 120_000);
+
   it('waits while other changes to the app are waiting', async () => {
     const host = await getHost();
     const { body } = await send(shell.owner, 'review', rows);
@@ -408,4 +425,25 @@ describe('the shape of a workbook', () => {
       },
     ]);
   });
+});
+
+describe('an app with no package on', () => {
+  it('offers no package import', async () => {
+    const shell = await openShell();
+    try {
+      const url = new URL('http://localhost/api/shell/import/packages');
+      const answer = await offered({
+        url,
+        params: {},
+        request: new Request(url),
+        locals: {
+          user: { id: shell.owner.id },
+          tenantId: shell.owner.tenantId,
+        },
+      } as never);
+      expect(await answer.json()).toEqual({ offered: false });
+    } finally {
+      await shell.close();
+    }
+  }, 120_000);
 });

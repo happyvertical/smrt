@@ -564,3 +564,14 @@ Not here yet: the import screens do not call this (the mapping is not yet
 proposed or shown there); a product already in the catalogue under another
 spelling of its code is refused, not linked (it needs a declared read of the
 catalogue's stock units); past sales.
+
+### From the import screens
+
+`src/lib/server/package-import.ts` and `POST /api/shell/import/packages/{propose,review,apply}` (multipart: `workbook`, then `note`, or `mapping` and `reviewed`), owner only. `GET /api/shell/import/packages` says whether the owner is offered any writing operation; the import page shows `PackageImport.svelte` only then.
+
+- **Propose** (`package-import-proposal.ts`): one tool-free tracked call on the owner's connected assistant (the changes review's runner). It is given `workbookShape` (worksheet names, heading rows, what kind of thing each column holds, row counts; never a row) and the writing operations offered. Its answer is checked like any mapping; one the checks refuse goes back with the reason, three times at most. Rows the workbook has wrong come back with the mapping, for the person.
+- **Review** answers the plan's review and fingerprint and `undo: 'none'`; the screen says before Save that the records are not undone automatically.
+- **Apply** needs the reviewed fingerprint and runs `importWorkbookPackages`. Nothing is kept on the server between the steps: the browser holds the workbook and the mapping.
+- **Past a refused row**: the person ends the table above the row (`lastRow`) or names the row (`leaveOut`), in `src/lib/ui/package-import.ts`, and the review runs again.
+- A workbook that holds plain lists and package tables together is not handled here yet: this path fills the packages and the workbook workflow above designs lists.
+- Tests: `src/lib/server/package-import.test.ts` (real packages through the routes), `src/lib/components/package-import.dom.test.ts`.

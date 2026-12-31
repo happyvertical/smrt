@@ -2084,4 +2084,45 @@ export const spanishMessages = {
   'app_shell.actions.currency': 'Moneda',
   'app_shell.actions.date': 'Fecha',
   'app_shell.actions.request': 'Solicitud',
+  'app_shell.package_import.title': 'Llenar esta aplicación desde un libro',
+  'app_shell.package_import.intro':
+    'Elige un libro con lo que esta aplicación guarda, como productos y recuentos de existencias. Tu asistente ve los nombres de las hojas, los encabezados y qué tipo de dato tiene cada columna, nunca una fila. Revisas lo que se guardará antes de que se guarde nada.',
+  'app_shell.package_import.note_label':
+    'Algo que el asistente deba saber (opcional)',
+  'app_shell.package_import.choose':
+    'Elegir un libro para llenar esta aplicación',
+  'app_shell.package_import.suggest': 'Averiguar cómo leerlo',
+  'app_shell.package_import.working': 'Averiguando cómo leer el libro…',
+  'app_shell.package_import.checking': 'Leyendo el libro de nuevo…',
+  'app_shell.package_import.review_title': 'Lo que se guardará',
+  'app_shell.package_import.table':
+    'Hoja «{sheet}», encabezados en la fila {row}. Filas leídas: {rows}.',
+  'app_shell.package_import.total': '{heading} suma {sum}.',
+  'app_shell.package_import.left_out_one': 'La fila {from} se omite: {reason}.',
+  'app_shell.package_import.left_out_range':
+    'Las filas {from} a {to} se omiten: {reason}.',
+  'app_shell.package_import.reason_repeated_headings': 'repite los encabezados',
+  'app_shell.package_import.reason_total':
+    'es un total de las filas anteriores',
+  'app_shell.package_import.reason_note':
+    'no tiene nada en las columnas que se leen',
+  'app_shell.package_import.reason_named': 'pediste omitirla',
+  'app_shell.package_import.reason_other_table': 'ahí empieza otra tabla',
+  'app_shell.package_import.reason_after_last_row':
+    'está debajo del final de la tabla',
+  'app_shell.package_import.step': '{description} Número de veces: {runs}.',
+  'app_shell.package_import.step_skipped':
+    '{description} Número de veces: {runs}. Filas que no lo necesitan: {skipped}.',
+  'app_shell.package_import.no_undo':
+    'Al guardar, estos registros quedan en tu aplicación. No se deshacen automáticamente: para retirar uno, corrígelo u ocúltalo después en la aplicación.',
+  'app_shell.package_import.apply': 'Guardar en la aplicación',
+  'app_shell.package_import.saving': 'Guardando…',
+  'app_shell.package_import.saved':
+    'Guardado. Todo lo de este libro está en tu aplicación.',
+  'app_shell.package_import.end_above':
+    'La tabla termina antes de la fila {row}',
+  'app_shell.package_import.leave_out': 'Omitir la fila {row}',
+  'app_shell.package_import.start_again': 'Elegir otro libro',
+  'app_shell.package_import.failed':
+    'No se pudo leer el libro. Inténtalo de nuevo.',
 };

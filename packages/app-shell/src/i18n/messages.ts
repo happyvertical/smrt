@@ -2003,4 +2003,43 @@ export const M = defineMessages({
   'app_shell.actions.currency': 'Currency',
   'app_shell.actions.date': 'Date',
   'app_shell.actions.request': 'Request',
+  'app_shell.package_import.title': 'Fill this app from a workbook',
+  'app_shell.package_import.intro':
+    'Choose a workbook with what this app keeps, such as products and stock counts. Your assistant sees the worksheet names, the headings and what kind of thing each column holds, never a row. You review what will be saved before anything is.',
+  'app_shell.package_import.note_label':
+    'Anything the assistant should know (optional)',
+  'app_shell.package_import.choose': 'Choose a workbook to fill this app',
+  'app_shell.package_import.suggest': 'Work out how to read it',
+  'app_shell.package_import.working': 'Working out how to read the workbook…',
+  'app_shell.package_import.checking': 'Reading the workbook again…',
+  'app_shell.package_import.review_title': 'What will be saved',
+  'app_shell.package_import.table':
+    'Worksheet “{sheet}”, headings on row {row}. Rows read: {rows}.',
+  'app_shell.package_import.total': '{heading} adds up to {sum}.',
+  'app_shell.package_import.left_out_one': 'Row {from} is left out: {reason}.',
+  'app_shell.package_import.left_out_range':
+    'Rows {from} to {to} are left out: {reason}.',
+  'app_shell.package_import.reason_repeated_headings':
+    'it repeats the headings',
+  'app_shell.package_import.reason_total': 'it is a total of the rows above',
+  'app_shell.package_import.reason_note':
+    'it has nothing in the columns that are read',
+  'app_shell.package_import.reason_named': 'you said to leave it out',
+  'app_shell.package_import.reason_other_table': 'another table starts there',
+  'app_shell.package_import.reason_after_last_row':
+    'it is below the end of the table',
+  'app_shell.package_import.step': '{description} Number of times: {runs}.',
+  'app_shell.package_import.step_skipped':
+    '{description} Number of times: {runs}. Rows that need none: {skipped}.',
+  'app_shell.package_import.no_undo':
+    'Saving puts these records in your app. They are not undone automatically: to take one back, correct or hide it in the app afterwards.',
+  'app_shell.package_import.apply': 'Save to the app',
+  'app_shell.package_import.saving': 'Saving…',
+  'app_shell.package_import.saved':
+    'Saved. Everything from this workbook is in your app.',
+  'app_shell.package_import.end_above': 'The table ends above row {row}',
+  'app_shell.package_import.leave_out': 'Leave row {row} out',
+  'app_shell.package_import.start_again': 'Choose another workbook',
+  'app_shell.package_import.failed':
+    'The workbook could not be read. Try again.',
 });

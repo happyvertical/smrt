@@ -18,6 +18,7 @@ import BusinessSettingsForm from '#lib/components/BusinessSettingsForm.svelte';
 import ImportDecisions from '#lib/components/ImportDecisions.svelte';
 import ImportProgress from '#lib/components/ImportProgress.svelte';
 import ImportReview from '#lib/components/ImportReview.svelte';
+import PackageImport from '#lib/components/PackageImport.svelte';
 import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
@@ -508,6 +509,7 @@ async function action(name: string) {
         {#if currentNote !== undefined}<p role="status">{currentNote}</p>{/if}
       {/if}
     {/if}
+    {#if data.packages && !waiting}<PackageImport />{/if}
     <section class="smrt-app-shell__card" data-smrt-part="panel" aria-label={shellT(ShellM["app_shell.page.workbook_drop_zone"])}
       ondragover={(event) => { event.preventDefault(); dragging = true; }} ondragleave={() => { dragging = false; }}
       ondrop={(event) => { event.preventDefault(); dragging = false; void upload(event.dataTransfer?.files[0]); }}>
