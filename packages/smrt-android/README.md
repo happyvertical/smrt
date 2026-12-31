@@ -96,11 +96,16 @@ maps `media.capturePhoto`, `media.captureVideo`, `media.pickPhotos`,
 `files.delete` and `location.get` to application-facing methods.
 Pass `requestPermission: true` to allow Android to prompt for location.
 
+See [native sign-in and verified updates](NATIVE-SESSION-RELEASE.md) and
+[resumable uploads](UPLOADS.md) for the other opt-in capabilities. Uploads
+require a matching auth grant and at least one native media or file input.
+
 ## Migration
 
 Replace `@happyvertical/smrt-android-host` with `@happyvertical/smrt-android`.
 Keep the existing test application ID and signing key to update an installed
-debug build in place. Set `"computer": true` to retain existing pairing access. Build the app's JavaScript server before running the
+debug build in place. Set `"computer": true` to retain existing pairing access and
+`"media": true` to enable photo capture. Build the app's JavaScript server before running the
 Android command, then pass the staged bundle with `--bundle`. An existing
 desktop bundle supplies that same resource layout. The Android command does
 not build a desktop project.

@@ -17,7 +17,7 @@ internal object DeviceIntents {
     fun documents(types: List<String>, multiple: Boolean) = Intent(Intent.ACTION_OPEN_DOCUMENT)
         .addCategory(Intent.CATEGORY_OPENABLE)
         .setType(types.singleOrNull() ?: "*/*")
-        .putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+        .apply { if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray()) }
         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 }

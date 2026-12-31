@@ -10,7 +10,9 @@
     "CLAUDE.md",
     "bin",
     "lib",
-    "project"
+    "project",
+    "NATIVE-SESSION-RELEASE.md",
+    "UPLOADS.md"
   ],
   "scripts": {
     "build": "node --check bin/smrt-android.mjs && node scripts/validate-android.mjs",
@@ -18,7 +20,7 @@
     "build:gradle": "./gradlew build",
     "test:gradle": "./gradlew test",
     "clean": "rm -rf build library/build sample/build .gradle .kotlin",
-    "test": "node --test test/host.test.mjs",
+    "test": "node --test test/host.test.mjs test/native-session-config.test.mjs test/apk-release.test.mjs test/uploads.test.mjs",
     "test:connected": "node --test test/computer.test.mjs",
     "test:packed": "node test/packed.mjs"
   },
@@ -28,7 +30,8 @@
     "directory": "packages/smrt-android"
   },
   "bin": {
-    "smrt-android": "./bin/smrt-android.mjs"
+    "smrt-android": "./bin/smrt-android.mjs",
+    "smrt-android-release": "./bin/smrt-android-release.mjs"
   },
   "dependencies": {
     "@happyvertical/smrt-access-relay": "workspace:*",

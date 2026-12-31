@@ -5,6 +5,7 @@ import android.os.Looper
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
+import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.io.ByteArrayInputStream
@@ -37,6 +38,7 @@ internal class DeviceBridge(
                 !HostPolicy.allowsNativeBridge(isMainFrame, initiator.toString(), web.url, origin)
             ) return@addWebMessageListener
 
+            if (message.type != WebMessageCompat.TYPE_STRING) return@addWebMessageListener
             val value = message.data?.takeIf { it.length <= 16_384 } ?: return@addWebMessageListener
             val request = try { JSONObject(value) } catch (_: org.json.JSONException) { return@addWebMessageListener }
             val id = (request.opt("id") as? String)?.takeIf { it.length in 1..128 } ?: return@addWebMessageListener
@@ -51,13 +53,13 @@ internal class DeviceBridge(
                     val send = Runnable {
                         if (!sent && active && current()) {
                             sent = true
-                            proxy.postMessage(JSONObject().put("id", id).put(key, value).toString())
+                            runCatching { proxy.postMessage(JSONObject().put("id", id).put(key, value).toString()) }
                         }
                     }
                     if (Looper.myLooper() == Looper.getMainLooper()) send.run() else main.post(send)
                 }
 
-                override fun success(result: Any?) = post("result", result ?: JSONObject.NULL)
+                override fun success(result: Any?) = post("result", JSONObject.wrap(result) ?: JSONObject.NULL)
                 override fun failure(code: String, message: String) =
                     post("error", JSONObject().put("code", code).put("message", message))
             }

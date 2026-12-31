@@ -77,6 +77,58 @@ describe('smrt-android.json', () => {
     assert.doesNotMatch(location, /CAMERA/);
   });
 
+  it('adds browser callbacks and installer access only for declared endpoints', () => {
+    const auth = {
+      authorizeUrl: 'https://accounts.example.org/oauth/authorize',
+      tokenUrl: 'https://accounts.example.org/oauth/token',
+      redirectUrl: 'https://accounts.example.org/oauth/android',
+      clientId: 'field-notes',
+      scope: 'openid',
+    };
+    const updates = {
+      manifestUrl: 'https://updates.example.org/android/release.json',
+      apkPathPrefix: '/android/',
+    };
+    const none = nativeManifest(parseConfig(valid, '/repo'));
+    assert.doesNotMatch(none, /AuthCallbackActivity|SmrtUpdateFileProvider|REQUEST_INSTALL_PACKAGES/);
+    const browser = nativeManifest(parseConfig({ ...valid, auth }, '/repo'));
+    assert.match(browser, /android:scheme="https" android:host="accounts.example.org" android:path="\/oauth\/android"/);
+    assert.match(browser, /android:autoVerify="true"/);
+    assert.doesNotMatch(browser, /REQUEST_INSTALL_PACKAGES/);
+    const installer = nativeManifest(parseConfig({ ...valid, updates }, '/repo'));
+    assert.match(installer, /android.permission.REQUEST_INSTALL_PACKAGES/);
+    assert.match(installer, /android:exported="false" android:grantUriPermissions="true"/);
+    assert.doesNotMatch(installer, /AuthCallbackActivity/);
+  });
+
+  it('declares upload services only with their app-scoped grant and file intake', async () => {
+    const origin = 'https://uploads.example.org';
+    const auth = {
+      authorizeUrl: 'https://accounts.example.org/oauth/authorize',
+      tokenUrl: 'https://accounts.example.org/oauth/token',
+      redirectUrl: 'https://accounts.example.org/oauth/android',
+      clientId: 'field-notes',
+      scope: 'openid media.upload',
+      upload: { origin, scope: 'media.upload' },
+    };
+    const uploads = {
+      scope: 'media.upload',
+      createUrl: `${origin}/v1/uploads`,
+      statusUrl: `${origin}/v1/uploads/{uploadId}`,
+      signPartsUrl: `${origin}/v1/uploads/{uploadId}/parts`,
+      commitUrl: `${origin}/v1/uploads/{uploadId}/commit`,
+    };
+    assert.throws(() => parseConfig({ ...valid, uploads, auth }, '/repo'), /require media or files/);
+    const config = parseConfig({ ...valid, uploads, auth, files: true }, '/repo');
+    const fragment = await readFile(new URL('../project/app/src/uploads/AndroidManifest.xml', import.meta.url), 'utf8');
+    assert.doesNotMatch(nativeManifest(parseConfig({ ...valid, auth }, '/repo')), /SmrtUpload|RUN_USER_INITIATED_JOBS/);
+    const manifest = nativeManifest(config, fragment);
+    assert.match(manifest, /RUN_USER_INITIATED_JOBS/);
+    assert.match(manifest, /SmrtUploadJobService/);
+    assert.match(manifest, /SmrtUploadForegroundService/);
+    assert.doesNotMatch(manifest, /android.permission.CAMERA/);
+  });
+
   it('derives increasing version codes', () => {
     assert.equal(versionCode('0.1.0'), 1000);
     assert.ok(versionCode('0.2.0') > versionCode('0.1.999'));

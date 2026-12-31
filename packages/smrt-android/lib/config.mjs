@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { parseNativeSessionConfig } from './native-session-config.mjs';
+import { parseUploadConfig } from './upload-config.mjs';
 
 export const CONFIG_FILE = 'smrt-android.json';
 
 const APPLICATION_ID = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
 const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
-const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'location', 'computer', 'media', 'files']);
+const KEYS = new Set(['version', 'app', 'applicationId', 'icon', 'iconBackground', 'location', 'computer', 'media', 'files', 'auth', 'updates', 'uploads']);
 
 export class ConfigError extends Error {}
 
@@ -46,6 +48,9 @@ export function parseConfig(value, directory) {
       value[capability] === undefined || typeof value[capability] === 'boolean',
       `${capability} must be true or false`,
     );
+  const session = parseNativeSessionConfig(value);
+  const uploads = parseUploadConfig(value.uploads, session.auth?.upload);
+  check(!uploads || value.media === true || value.files === true, 'uploads require media or files');
   return Object.freeze({
     applicationId: value.applicationId,
     appDir: resolve(directory, value.app),
@@ -55,6 +60,8 @@ export function parseConfig(value, directory) {
     media: value.media === true,
     files: value.files === true,
     computer: value.computer === true,
+    ...session,
+    ...(uploads ? { uploads } : {}),
   });
 }
 

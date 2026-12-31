@@ -84,7 +84,21 @@ open class HostActivity : Activity() {
     private val locationEnabled get() = enabled("location")
     private val mediaEnabled get() = enabled("media")
     private val filesEnabled get() = enabled("files")
+    private val authEnabled get() = enabled("auth")
+    private val updatesEnabled get() = enabled("updates")
+    private val uploadsEnabled get() = enabled("uploads")
+    private val nativeAuth by lazy { NativeAuth(this) }
+    private val nativeUpdates by lazy { NativeUpdates(this) }
     private val fileStore by lazy { DeviceFileStore(this) }
+    private val uploadBridge by lazy {
+        UploadRuntime.config(this)?.let { UploadBridge(this, fileStore, it) }
+    }
+
+    private fun resumeUploads() {
+        if (nativeBridge != null && uploadsEnabled && !isFinishing && !isDestroyed) {
+            runCatching { uploadBridge?.resumeWhenVisible() }
+        }
+    }
     private var nativeMedia: DeviceMedia? = null
     private var nativeLocation: DeviceLocation? = null
     private var nativeBridge: DeviceBridge? = null
@@ -175,6 +189,7 @@ open class HostActivity : Activity() {
     override fun onResume() {
         super.onResume()
         tellServer(NodeService.ACTION_BACK)
+        resumeUploads()
     }
 
     override fun onStop() {
@@ -307,7 +322,7 @@ open class HostActivity : Activity() {
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || locationEnabled }?.let { home ->
+        val bridge = origin?.takeIf { mediaEnabled || filesEnabled || locationEnabled || authEnabled || updatesEnabled || uploadsEnabled }?.let { home ->
             DeviceBridge(this, home) { web === this }.also { device ->
                 device.start { method, params, reply -> dispatchNative(method, params, reply, device) }
             }
@@ -322,6 +337,11 @@ open class HostActivity : Activity() {
     private fun dispatchNative(method: String, params: JSONObject, reply: DeviceReply, bridge: DeviceBridge) {
         try {
             when {
+                method.startsWith("auth.") && authEnabled -> nativeAuth.call(method, params, reply)
+                method.startsWith("updates.") && updatesEnabled -> nativeUpdates.call(method, params, reply)
+                method.startsWith("uploads.") && uploadsEnabled ->
+                    uploadBridge?.dispatch(method, params, reply)
+                        ?: reply.failure("unsupported", "Native uploads are unavailable")
                 method == "location.get" && locationEnabled -> {
                     val location = nativeLocation ?: DeviceLocation(this).also { nativeLocation = it }
                     location.get(params, reply)
@@ -383,6 +403,7 @@ open class HostActivity : Activity() {
             if (HostPolicy.destination(url, home) != HostPolicy.Destination.APP) return
             settled = true
             status.visibility = View.GONE
+            resumeUploads()
             // An app that asks the owner to set up first stays on that page.
             if (HostPolicy.pathWithin(url, home, signIn) == null) return
             // Sign-in always lands on the home page; go back to where we were.

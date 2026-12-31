@@ -219,9 +219,18 @@ export async function buildAndroid({
   const main = join(project, 'app/src/main');
   const debug = join(project, 'app/src/debug');
   await mkdir(debug, { recursive: true });
-  await writeFile(join(debug, 'AndroidManifest.xml'), nativeManifest(config));
+  const uploadsManifest = config.uploads ?
+    await readFile(join(project, 'app/src/uploads/AndroidManifest.xml'), 'utf8') : null;
+  await writeFile(join(debug, 'AndroidManifest.xml'), nativeManifest(config, uploadsManifest));
   const assets = join(main, 'assets');
   await mkdir(assets, { recursive: true });
+  if (config.auth || config.updates) {
+    await writeFile(join(assets, 'smrt-native-session.json'),
+      JSON.stringify({ auth: config.auth, updates: config.updates }));
+  }
+  if (config.uploads) {
+    await writeFile(join(assets, 'uploads.json'), JSON.stringify(config.uploads));
+  }
   await zip(stage, files, join(assets, 'server.zip'));
   await writeServerDescription(join(assets, 'server.json'), server);
   if (config.computer) await stageComputer(join(assets, 'computer'));
@@ -249,7 +258,7 @@ export async function buildAndroid({
   );
   await writeFile(
     join(project, 'product.properties'),
-    `applicationId=${config.applicationId}\nversionName=${version}\nversionCode=${versionCode(version)}\nlocation=${config.location}\ncomputer=${config.computer}\n`,
+    `applicationId=${config.applicationId}\nversionName=${version}\nversionCode=${versionCode(version)}\ncomputer=${config.computer}\n`,
   );
 
   log('building the app');

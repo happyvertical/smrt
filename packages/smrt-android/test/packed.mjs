@@ -23,10 +23,14 @@ const put = (path, content) => {
 };
 
 try {
-  const [{ filename }] = JSON.parse(
+  const [{ filename, files }] = JSON.parse(
     run('npm', ['pack', '--json', '--ignore-scripts', '--pack-destination', dir], {
       cwd: PACKAGE,
     }),
+  );
+  assert.ok(
+    files.every(({ path }) => !/^project\/(?:.*\/)?(?:\.gradle|\.kotlin|build|local\.properties|product\.properties)(?:\/|$)/.test(path)),
+    'Gradle outputs and local toolchain settings must stay out of the npm artifact',
   );
   run('tar', ['xzf', join(dir, filename), '-C', dir]);
   // The release publishes with pnpm, which drops these bits; npm keeps them.

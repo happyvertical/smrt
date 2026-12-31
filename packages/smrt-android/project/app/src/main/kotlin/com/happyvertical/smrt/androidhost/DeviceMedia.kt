@@ -163,9 +163,17 @@ internal class DeviceMedia(
                 if (!request.reply.active) throw IOException("Inactive document")
                 if (captured != null) {
                     val file = captured.first
-                    if (file.length() == 0L) throw IOException("Empty capture")
-                    val mime = if (request.method == "media.captureVideo") "video/mp4" else "image/jpeg"
-                    file.inputStream().use { saved.add(files.store(it, file.name, mime, file.lastModified(), keepCopying = { request.reply.active })) }
+                    val video = request.method == "media.captureVideo"
+                    val mime = if (video) "video/mp4" else "image/jpeg"
+                    if (file.length() > 0L) {
+                        file.inputStream().use {
+                            saved.add(files.store(it, file.name, mime, file.lastModified()) { request.reply.active })
+                        }
+                    } else {
+                        val returned = data?.data ?: throw IOException("Empty capture")
+                        copy(returned, listOf(if (video) "video/*" else "image/*"), saved, request)
+                        if (saved.isEmpty()) throw IOException("No captured media")
+                    }
                 } else if (request.method == "files.pickTree") {
                     val tree = data?.data ?: throw IOException("Missing tree")
                     requireGrant(tree)
@@ -230,11 +238,18 @@ internal class DeviceMedia(
         requireGrant(uri)
         val mime = DevicePolicy.mimeType(resolver.getType(uri))
         if (!DevicePolicy.accepts(mime, types)) return
+        val modified = if (DocumentsContract.isDocumentUri(activity, uri)) {
+            runCatching {
+                resolver.query(uri, arrayOf(Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
+                    if (it.moveToFirst() && !it.isNull(0)) it.getLong(0).takeIf { time -> time > 0 } else null
+                }
+            }.getOrNull()
+        } else null
         val display = name ?: resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         }
         resolver.openInputStream(uri)?.use {
-            saved.add(files.store(it, DevicePolicy.fileName(display, "file"), mime, null, path) { request.reply.active })
+            saved.add(files.store(it, DevicePolicy.fileName(display, "file"), mime, modified, path) { request.reply.active })
         } ?: throw IOException("Cannot open selected content")
     }
 
