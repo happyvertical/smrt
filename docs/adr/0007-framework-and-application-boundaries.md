@@ -23,16 +23,16 @@ and earlier guidance recommending runtime Cookbook composition.
 5. **Platform independence.** Share application code and UI across targets.
    A platform adapter supplies available features, such as a file picker.
    Expose unsupported capabilities explicitly. Keep platform-specific product
-   choices in the app. For example, the mobile shell can bridge SMRT to
-   Capacitor. Web and desktop shells adapt the same app to their platforms.
-   The optional Svelte `AppShell` is a page layout.
-6. **Execution independence.** Local execution and connection to a compatible
-   remote SMRT server are separate from the choice of platform. Design each
-   platform to support running the whole app locally or using a remote
-   server. A product may offer either or both. Run the same domain operations
-   with the appropriate caller and permissions. Switching destinations must
-   never transfer data, credentials or queued writes implicitly. Support for
-   local execution still varies by platform and operation.
+   choices in the app. The optional Svelte `AppShell` is a page layout.
+6. **Execution independence.** Desktop and mobile must support the whole
+   application locally, including backend operations and persistence. A
+   standalone app can use optional cloud services while retaining its local
+   data and execution. Connecting to a compatible remote SMRT server is a
+   separate choice. Products choose which modes to offer. Enforce actor and
+   tenant permissions in each mode. Never transfer data, credentials or
+   queued writes implicitly. The web target normally runs its backend on
+   the server. Browser-only execution is optional and places no restriction
+   on the framework or the other targets.
 7. **Cookbooks end at generation.** Planning, validation and scaffolding
    may use recipes. Generated source owns the application. Removing the
    cookbook and its runtime dependencies must leave the app able to build,
@@ -48,6 +48,56 @@ and earlier guidance recommending runtime Cookbook composition.
     product's SDK. Framework code must never require a product, its SDK,
     identity, file layout or bespoke build path. Pass application choices
     through public interfaces.
+
+## Platform packages
+
+The six peers below are the sole public owners of platform integration.
+Each adapts one application to one target. These names define the
+architecture. The last column records what exists at adoption.
+
+| Target | Owner under `@happyvertical/` | Current implementation |
+| --- | --- | --- |
+| Web | `smrt-web` | Browser data and transport tools for hosted apps |
+| Android | `smrt-android` | Native components. Experimental local backend in `smrt-android-host` |
+| iOS | `smrt-ios` | Native components. Standalone backend still to prove |
+| Windows | `smrt-windows` | Desktop wrapper in `smrt-desktop`. Target package pending |
+| macOS | `smrt-macos` | Desktop wrapper in `smrt-desktop`. Target package pending |
+| Linux | `smrt-linux` | Desktop wrapper in `smrt-desktop`. Target package pending |
+
+Each package owns packaging, installation, updates, launch and lifecycle,
+private storage and credential integration, native UI and device capabilities,
+and tests on its platform. Keep native shells thin. Add device features when
+needed, starting with camera access. The app owns screens, workflows and
+overrides. The runtime owns execution and domain packages own business logic.
+
+Share implementation behind these interfaces. Embedded Node, WebViews and
+Tauri are implementation choices. Do not add a public mobile or desktop
+umbrella, a technology-specific wrapper or a competing host without an
+explicit architecture decision. No Capacitor dependency for new shells.
+Do not create empty packages or advertise build commands ahead of support.
+
+### Removal order
+
+1. Retire `smrt-capacitor-app` and `smrt-capacitor-session` first. Keep only
+   device behavior needed by the native targets. Fold useful standalone
+   Android hosting into `smrt-android` and useful iOS session code into
+   `smrt-ios`. Remove `smrt-android-host` and `smrt-ios-cloud-session`.
+2. Keep reusable native code behind the platform packages. Retire
+   `smrt-mobile` as a separate foundation. Audit `smrt-mobile-contract`
+   independently because it also supplies protocol types to `smrt-users`.
+3. Move desktop integration to the three desktop targets. Share bundling
+   internally and move non-platform services to their owners. Remove
+   `smrt-desktop` once SMRT's own imports and packaging tests have moved.
+
+Remove superseded packages, exports, instructions and checks together.
+Update in-repository consumers and test the supported paths. Publish migration
+notes with the breaking change. Downstream applications refactor on their
+own schedule. Their adoption is never a removal prerequisite. Do not keep
+aliases or compatibility wrappers for them.
+
+This replaces the platform ownership in [the KMP decision](../content/adr/0001-kmp-mobile-foundation.md)
+and [the Android host decision](0005-standalone-android-host.md). The experimental
+Android implementation remains useful evidence for local execution.
 
 ## Admission and review
 
@@ -77,6 +127,8 @@ consumer exemption never waives the ownership decision.
 `pnpm check:new-surface` runs locally and in CI. It requires an ownership
 rationale for new packages and checks known product dependencies, domain
 imports in shared shells and runtime cookbook dependencies in starters.
+It also freezes legacy platform packages and references and rejects known
+competing shell names.
 See [the validation guide](../../agents/validation.md). Reviewers decide
 semantic ownership and verify behavior. A static check cannot establish either.
 

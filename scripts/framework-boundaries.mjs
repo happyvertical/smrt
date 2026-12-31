@@ -5,26 +5,52 @@ import { blankNonCode, SKIP_DIRS, TEST_FILE } from './smrt-model-scan.mjs';
 
 // Freeze existing debt alongside the per-file checks. Lower this ceiling
 // when retiring exceptions. A new exception is never an admission path.
-const MAX_LEGACY_REFERENCES = 89;
+const MAX_LEGACY_REFERENCES = 144;
 
 const products =
   /^@(?:(?:tricia|ergot|arthur|hearth)\/|happyvertical\/(?:tricia|ergot|arthur|hearth)(?:[-/]|$))/;
 const builder = /^@happyvertical\/smrt-app-shell(?:\/|$)/;
 const editor = /^@happyvertical\/smrt-(?:core\/)?app-models(?:\/|$)/;
-const platforms =
-  /^(?:app-runtime|smrt-(?:desktop|web|android(?:-host)?|ios(?:-cloud-session)?|mobile|capacitor-(?:app|session)))\//;
+// These six packages own public platform integration. No new umbrella hosts
+// or technology-specific shells. Keep shared protocol libraries independent.
+const platforms = new Set([
+  'smrt-web',
+  'smrt-android',
+  'smrt-ios',
+  'smrt-windows',
+  'smrt-macos',
+  'smrt-linux',
+]);
+const retiring = new Set([
+  'smrt-desktop',
+  'smrt-mobile',
+  'smrt-android-host',
+  'smrt-ios-cloud-session',
+  'smrt-capacitor-app',
+  'smrt-capacitor-session',
+]);
+const alternativeShell =
+  /^smrt-(?:(?:capacitor|tauri|electron|react-native)(?:-|$)|(?:web|android|ios|windows|macos|linux|mobile|desktop)-(?:host|shell|wrapper|runtime)(?:-|$))/;
+
 const domains =
   /^@happyvertical\/smrt-(?:commerce|inventory|products|sales|education|manufacturing|bookings|expenses|human-resources|timesheets|budgets|subscriptions|marketing|ads|affiliates)(?:[-/]|$)/;
 const cookbook =
   /^(?:virtual:smrt-cookbook|@happyvertical\/smrt-(?:svelte\/cookbook|core\/cookbook|cookbook|template-sveltekit\/host))(?:[-/]|$)|(?:^|\/)smrt\.cookbook\.json$/;
 
 function forbidden(file, specifier) {
+  if (specifier.startsWith('platform:')) return true;
   const starter =
     /^template-[^/]+\/(?:(?:cookbook-)?template\/|host\/|package\.json$)/.test(
       file,
     );
+  const owner = file.split('/')[0];
+  if (platforms.has(owner) && specifier.startsWith('@capacitor/')) return true;
+  const dependency = specifier.match(/^@happyvertical\/([^/]+)/)?.[1];
+  if (retiring.has(dependency) && dependency !== owner) return true;
   const platform =
-    platforms.test(file) ||
+    owner === 'app-runtime' ||
+    platforms.has(owner) ||
+    retiring.has(owner) ||
     /^smrt-svelte\/src\/components\/(?:app|workspace)\//.test(file);
   if (products.test(specifier) || editor.test(specifier)) return true;
   if (builder.test(specifier)) return !file.startsWith('app-shell/');
@@ -56,6 +82,16 @@ function* files(root, dir = '') {
 function* references(file, text) {
   if (file.endsWith('/package.json')) {
     const pkg = JSON.parse(text);
+    // Count the old packages themselves, so removing one also removes its
+    // admission. An approved change to platform ownership must amend ADR 0007.
+    if (
+      file.split('/').length === 2 &&
+      pkg.name?.startsWith('@happyvertical/')
+    ) {
+      const name = pkg.name.slice('@happyvertical/'.length);
+      if (retiring.has(name) || alternativeShell.test(name))
+        yield 'platform:' + name;
+    }
     // A product or the previously proposed editor cannot join the workspace.
     if (products.test(pkg.name) || editor.test(pkg.name)) yield pkg.name;
     for (const deps of [
@@ -129,7 +165,7 @@ export function checkFrameworkBoundaries(root) {
     const allowed = legacy[key] ?? 0;
     if (count > allowed)
       problems.push(
-        `${key} (${count} references, allowed ${allowed}). Keep product code downstream, domain policy out of shells and cookbooks at generation time (ADR 0007).`,
+        `${key} (${count} references, allowed ${allowed}). Check framework ownership and the six platform packages in ADR 0007. Do not extend legacy hosts.`,
       );
     if (count < allowed)
       problems.push(

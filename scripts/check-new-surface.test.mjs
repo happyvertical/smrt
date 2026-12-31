@@ -1028,3 +1028,43 @@ test('ADR 0007 rejects publication of the former editor and growth of the frozen
     assert.match(result.output, /core\/package.json → @happyvertical\/smrt-app-models/);
     assert.match(result.output, /frozen ADR 0007 exception count/);
   }));
+
+test('the six peer targets can share primitives but cannot import domain policy', () => {
+  const targets = ['web', 'android', 'ios', 'windows', 'macos', 'linux'];
+  const files = {};
+  for (const target of targets) {
+    const dir = 'packages/smrt-' + target;
+    files[dir + '/package.json'] = JSON.stringify({ name: '@happyvertical/smrt-' + target });
+    files[dir + '/src/main.ts'] = "import '@happyvertical/smrt-core';";
+  }
+  withRoot(recorded(files), (root) => {
+    const clean = run(CHECK, root);
+    assert.equal(clean.code, 0, clean.output);
+    for (const target of targets) {
+      writeFileSync(join(root, 'packages/smrt-' + target, 'src/main.ts'), "import '@happyvertical/smrt-inventory';");
+    }
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const target of targets) {
+      assert.ok(result.output.includes('smrt-' + target + '/src/main.ts → @happyvertical/smrt-inventory'), result.output);
+    }
+  });
+});
+
+test('the platform gate rejects parallel hosts, retired packages and new dependencies on them', () =>
+  withRoot(recorded({
+    'packages/alternate/package.json': JSON.stringify({ name: '@happyvertical/smrt-mobile-host' }),
+    'packages/old/package.json': JSON.stringify({ name: '@happyvertical/smrt-android-host' }),
+    'packages/other/package.json': JSON.stringify({ name: '@happyvertical/smrt-tauri-wrapper' }),
+    'packages/smrt-ios/src/camera.ts': "import '@capacitor/camera';",
+    'packages/smrt-android/src/home.ts': "import '@happyvertical/smrt-capacitor-app/local';",
+    'packages/prompts/src/wrapper.ts': "import '@happyvertical/smrt-desktop/bundler';",
+  }), (root) => {
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const item of ['platform:smrt-mobile-host', 'platform:smrt-android-host',
+      'platform:smrt-tauri-wrapper', '@capacitor/camera',
+      '@happyvertical/smrt-capacitor-app/local', '@happyvertical/smrt-desktop/bundler']) {
+      assert.ok(result.output.includes('→ ' + item), result.output);
+    }
+  }));

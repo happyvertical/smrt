@@ -290,6 +290,11 @@ Status legend:
 
 ### Web, desktop, mobile, and templates
 
+[Platform ownership](docs/adr/0007-framework-and-application-boundaries.md#platform-packages)
+is split across six peers. Use `smrt-web`, `smrt-android` and `smrt-ios` as
+the homes for new platform work. The Windows, macOS and Linux package names
+are reserved pending extraction. The catalog lists current implementations.
+
 | Package | Status | Purpose |
 | --- | --- | --- |
 | [`smrt-ui`](./packages/smrt-ui/README.md) | Stable | Domain-neutral Svelte primitives, themes, i18n, and module UI registry. |
@@ -298,20 +303,20 @@ Status legend:
 | [`smrt-playground`](./packages/smrt-playground/README.md) | Preview | Package playground discovery, runtime, and host components. |
 | [`smrt-playground-host`](./packages/smrt-playground/host/README.md) | Internal | Private SvelteKit end-to-end test host for the playground runtime. |
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
-| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
+| [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | **Retiring.** Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
 | [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-access-relay`](./packages/access-relay/README.md) | Experimental | Blind relay between a paired phone and a desktop app, for access from outside the home network without port forwarding. |
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
-| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Kotlin Multiplatform offline, sync, auth, and platform seams. |
+| [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | **Retiring.** Kotlin Multiplatform offline, sync, auth, and platform seams. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
-| [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
-| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
-| [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
+| [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | **Retiring.** Packages a `smrt-desktop` app as a standalone Android app (test builds). |
+| [`smrt-capacitor-app`](./packages/smrt-capacitor-app/README.md) | Preview | **Retiring.** Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only CI validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling. |
+| [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | **Retiring.** Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
-| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
+| [`smrt-ios-cloud-session`](./packages/smrt-ios-cloud-session/README.md) | Internal | **Retiring.** SwiftPM iOS cloud browser persistent WKWebView session for smrt apps. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |
 | [`smrt-template-site-static-json`](./packages/template-site-static-json/README.md) | Stable | Static JSON community-site template. |
 | [`smrt-gnode`](./packages/gnode/README.md) | Internal | Federation stub library (`private: true`, not implemented and not published). |

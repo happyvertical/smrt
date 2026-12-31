@@ -897,6 +897,8 @@ The `model` scan is shared with `check-direct-model-construction.mjs`
 
 Apply [ADR 0007](../adr/0007-framework-and-application-boundaries.md) to new packages and extensions of existing ones. Start with the product. A reusable module can remain in the app or its published SDK indefinitely. Consumer count alone never establishes framework ownership.
 
+Only the [six platform packages](../adr/0007-framework-and-application-boundaries.md#platform-packages) own platform integration. Reject competing public hosts, new uses of retiring packages and new Capacitor dependencies in platform targets. Shared code stays behind the platform interfaces. Downstream migration does not gate removal.
+
 Record the independent framework or domain contract and why an application or its SDK cannot own it. For a new package put that evidence in `graduation.frameworkReason`, separate from the reason for declining the nearest existing package. This is required even with a consumer exemption.
 
 | Level | Location | Consumer & Boundary Bar |
