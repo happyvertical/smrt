@@ -1,8 +1,10 @@
 import type {
   ApplicationData,
   ApplicationDataScope,
+  ApplicationPreload,
   ApplicationView,
   ApplicationViewHandle,
+  ApplicationViewSeed,
   ApplicationViewState,
   OwnerOptions,
 } from './application-data.js';
@@ -28,6 +30,8 @@ export const MAX_RESULT = 256 * 1024;
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_ENTRIES = 64;
 const MAX_DESCRIPTORS = 128;
+const MAX_PRELOADS = 8;
+export const SEED_AGE_MS = 30_000;
 const IDLE_MS = 300_000;
 const encoder = new TextEncoder();
 
@@ -35,7 +39,7 @@ function invalid(): never {
   throw new TypeError('Invalid application view data');
 }
 
-function text(value: unknown, max = 512): string {
+export function text(value: unknown, max = 512): string {
   if (typeof value !== 'string' || !value.trim() || value.length > max)
     invalid();
   return value;
@@ -43,7 +47,7 @@ function text(value: unknown, max = 512): string {
 
 // Read only own enumerable data properties. Accessors, symbols and custom
 // prototypes can otherwise change a value between validation and keying.
-function fields(
+export function fields(
   value: unknown,
   allowed?: readonly string[],
 ): Record<string, unknown> {
@@ -152,6 +156,9 @@ type Diagnostic = Parameters<typeof viewDiagnostics>[0][number];
 interface Flight {
   controller: AbortController;
   promise: Promise<void>;
+  speculative: boolean;
+  preloaders: Set<() => void>;
+  initial?: { subscriber: Subscriber; state: State };
   settle(): void;
 }
 interface Entry {
@@ -161,6 +168,7 @@ interface Entry {
   params: unknown;
   state: State;
   handles: Set<Subscriber>;
+  hydration?: State;
   flight?: Flight;
   timer?: ReturnType<typeof setTimeout>;
   offlineTimer?: ReturnType<typeof setTimeout>;
@@ -170,6 +178,7 @@ interface Entry {
     bytes: number;
     revision?: string;
     updatedAt: number;
+    seedExpiresAt?: number;
   };
   reason?: Diagnostic['reason'];
   source?: Diagnostic['source'];
@@ -238,8 +247,7 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
     typeof parseResult !== 'function' ||
     typeof load !== 'function' ||
     (policy !== 'protected' && policy !== 'public') ||
-    (parseSnapshot !== undefined &&
-      (offlineMaxAgeMs === undefined || typeof parseSnapshot !== 'function')) ||
+    (parseSnapshot !== undefined && typeof parseSnapshot !== 'function') ||
     (offlineMaxAgeMs !== undefined &&
       (policy !== 'public' ||
         !Number.isSafeInteger(offlineMaxAgeMs) ||
@@ -264,6 +272,61 @@ function descriptor<P, T>(view: ApplicationView<P, T>): View {
   }) as View;
 }
 
+function parseParams(view: View, params: unknown) {
+  return json(view.parseParams(json(params, MAX_PARAMS).value), MAX_PARAMS);
+}
+
+function parse(
+  view: View,
+  value: unknown,
+  revision: unknown,
+  projection = false,
+) {
+  const validate = projection
+    ? (view.parseSnapshot ?? view.parseResult)
+    : view.parseResult;
+  const input = json(value, MAX_RESULT).value;
+  const result = json(validate.call(view, input), MAX_RESULT);
+  // A restored projection must round-trip without applying a wire transform twice.
+  if (projection && JSON.stringify(result.value) !== JSON.stringify(input))
+    invalid();
+  const token = revision === undefined ? undefined : text(revision);
+  return {
+    value: result.value,
+    bytes: result.bytes + (token ? encoder.encode(token).length : 0),
+    revision: token,
+    updatedAt: Date.now(),
+  };
+}
+
+export function createApplicationViewSeed<P, T>(
+  input: ApplicationDataScope,
+  definition: ApplicationView<P, T>,
+  params: P,
+  response: { value: unknown; revision?: string },
+): ApplicationViewSeed {
+  const scope = snapshotScope(input);
+  const view = descriptor(definition);
+  if (
+    scope.mode === 'local' ||
+    (scope.learner !== undefined && view.offlineMaxAgeMs !== undefined)
+  )
+    invalid();
+  const data = fields(response, ['value', 'revision']);
+  if (!('value' in data)) invalid();
+  const canonical = parseParams(view, params);
+  const result = parse(view, data.value, data.revision);
+  return Object.freeze({
+    scope,
+    name: view.name,
+    version: view.version,
+    params: canonical.value,
+    issuedAt: result.updatedAt,
+    value: result.value,
+    ...(result.revision && { revision: result.revision }),
+  });
+}
+
 export function createViewRegistry(
   scope: Readonly<ApplicationDataScope>,
   onDenied: () => void,
@@ -275,6 +338,7 @@ export function createViewRegistry(
   let closed = false;
   let suspended = false;
   let seeded = true;
+  let hydrating = true;
   const localLoad = options.localLoad;
   const snapshots = options.offline
     ? createViewSnapshots(scope, () => invalidate(undefined, 'invalidate'))
@@ -286,30 +350,36 @@ export function createViewRegistry(
   }
 
   function remove(entry: Entry): void {
+    // A removed key can no longer distinguish a replay from a first handoff.
+    if (entry.misses || entry.hits || entry.hydration) hydrating = false;
     clearTimeout(entry.timer);
     clearTimeout(entry.offlineTimer);
     entries.delete(entry.key);
     entry.retained = undefined;
+    entry.hydration = undefined;
     entry.state = state('idle');
+    cancel(entry);
   }
 
   function park(entry: Entry): void {
-    entry.expires = Date.now() + IDLE_MS;
+    const now = Date.now();
+    const deadline = entry.retained?.seedExpiresAt;
+    entry.expires = deadline === undefined ? now + IDLE_MS : deadline + 1;
     // Map insertion order tracks the oldest parked entry.
     entries.delete(entry.key);
     entries.set(entry.key, entry);
-    entry.timer = setTimeout(() => remove(entry), IDLE_MS);
+    entry.timer = setTimeout(() => remove(entry), entry.expires - now);
     if (typeof entry.timer === 'object') entry.timer.unref?.();
   }
 
-  function reserve(bytes: number, adding: boolean): void {
+  function reserve(bytes: number, adding: boolean, admitting?: Entry): void {
     let total = bytes;
     for (const entry of entries.values())
       total += entry.keyBytes + (entry.retained?.bytes ?? 0);
     for (const entry of entries.values()) {
       if (total <= MAX_BYTES && entries.size + Number(adding) <= MAX_ENTRIES)
         return;
-      if (entry.handles.size) continue;
+      if (entry === admitting || entry.handles.size || entry.flight) continue;
       total -= entry.keyBytes + (entry.retained?.bytes ?? 0);
       remove(entry);
     }
@@ -342,10 +412,7 @@ export function createViewRegistry(
     ) {
       throw new Error('Conflicting application view descriptor');
     }
-    const parsed = json(
-      view.parseParams(json(params, MAX_PARAMS).value),
-      MAX_PARAMS,
-    );
+    const parsed = parseParams(view, params);
     assertOpen();
     if (!existing) {
       if (descriptors.size >= MAX_DESCRIPTORS)
@@ -359,6 +426,7 @@ export function createViewRegistry(
       remove(entry);
     return {
       view,
+      params: parsed.value,
       key,
       entry: entries.get(key),
       create(): Entry {
@@ -380,31 +448,6 @@ export function createViewRegistry(
     };
   }
 
-  function parse(
-    view: View,
-    value: unknown,
-    revision: unknown,
-    offline = false,
-  ) {
-    const validate = offline
-      ? (view.parseSnapshot ?? view.parseResult)
-      : view.parseResult;
-    const result = json(
-      validate.call(view, json(value, MAX_RESULT).value),
-      MAX_RESULT,
-    );
-    // A restored projection must round-trip without applying a wire transform twice.
-    if (offline && JSON.stringify(result.value) !== JSON.stringify(value))
-      invalid();
-    const token = revision === undefined ? undefined : text(revision);
-    return {
-      value: result.value,
-      bytes: result.bytes + (token ? encoder.encode(token).length : 0),
-      revision: token,
-      updatedAt: Date.now(),
-    };
-  }
-
   function admit(
     entry: Entry,
     retained: NonNullable<Entry['retained']>,
@@ -412,7 +455,7 @@ export function createViewRegistry(
   ): void {
     entry.retained = undefined;
     try {
-      reserve(retained.bytes, false);
+      reserve(retained.bytes, false, entry);
     } catch (error) {
       entry.failure = 'capacity';
       throw error;
@@ -438,7 +481,8 @@ export function createViewRegistry(
     entry.failure ??= failure;
     entry.retained = undefined;
     entry.source = undefined;
-    publish(entry, state('error'));
+    if (entry.handles.size) publish(entry, state('error'));
+    else remove(entry);
   }
 
   async function load(entry: Entry, flight: Flight): Promise<void> {
@@ -488,10 +532,15 @@ export function createViewRegistry(
           entry.offlineTimer.unref?.();
         entry.flight = undefined;
         entry.hits++;
-        publish(
-          entry,
-          Object.freeze({ ...state('ready', restored.value), offline }),
-        );
+        if (entry.handles.size) {
+          publish(
+            entry,
+            Object.freeze({ ...state('ready', restored.value), offline }),
+          );
+        } else {
+          entry.state = state('idle');
+          park(entry);
+        }
         return;
       }
       if (
@@ -502,6 +551,7 @@ export function createViewRegistry(
         entry.retained
       ) {
         entry.retained.updatedAt = Date.now();
+        entry.retained.seedExpiresAt = undefined;
         entry.source = 'unchanged';
         entry.hits++;
       } else if (response.kind === 'data' && 'value' in response) {
@@ -517,7 +567,15 @@ export function createViewRegistry(
         invalid();
       }
       entry.flight = undefined;
-      publish(entry, state('ready', entry.retained?.value));
+      if (!entry.handles.size) {
+        entry.state = state('idle');
+        park(entry);
+      } else if (flight.speculative && entry.view.policy === 'protected') {
+        // The speculative read can supply a revision, never a visible grant.
+        void activate(entry, 'activation');
+      } else {
+        publish(entry, state('ready', entry.retained?.value));
+      }
     } catch (error) {
       fail(entry, flight, error, failure);
     } finally {
@@ -525,28 +583,43 @@ export function createViewRegistry(
     }
   }
 
-  function activate(entry: Entry, reason: Diagnostic['reason']): Promise<void> {
+  function activate(
+    entry: Entry,
+    reason: Diagnostic['reason'],
+    initialSubscriber?: Subscriber,
+  ): Promise<void> {
     if (closed || suspended) return Promise.resolve();
     if (entry.flight && reason === 'activation') return entry.flight.promise;
     clearTimeout(entry.offlineTimer);
-    if (entry.source === 'offline') {
+    const now = Date.now();
+    const expires = entry.retained?.seedExpiresAt;
+    if (
+      entry.source === 'offline' ||
+      (expires !== undefined && (now > expires || now < expires - SEED_AGE_MS))
+    ) {
       entry.retained = undefined;
       entry.source = undefined;
+      entry.hydration = undefined;
     }
+    const initial = entry.hydration;
+    entry.hydration = undefined;
     entry.reason = reason;
     entry.failure = undefined;
     if (
       reason === 'activation' &&
       entry.view.policy === 'public' &&
       entry.retained &&
-      Date.now() - entry.retained.updatedAt <
+      now - entry.retained.updatedAt <
         Math.min(entry.view.staleTimeMs ?? 30_000, IDLE_MS)
     ) {
       entry.source = entry.source === 'seed' ? 'seed' : 'cache';
       entry.hits++;
-      publish(entry, state('ready', entry.retained.value));
+      if (entry.handles.size)
+        publish(entry, state('ready', entry.retained.value));
       return Promise.resolve();
     }
+    clearTimeout(entry.timer);
+    entry.expires = undefined;
     const old = entry.flight;
     entry.misses++;
     entry.lastRefreshAt = Date.now();
@@ -554,8 +627,35 @@ export function createViewRegistry(
     const promise = new Promise<void>((resolve) => {
       settle = resolve;
     });
-    const flight = { controller: new AbortController(), promise, settle };
+    let initialTimer: ReturnType<typeof setTimeout> | undefined;
+    const flight: Flight = {
+      controller: new AbortController(),
+      promise,
+      speculative: !entry.handles.size,
+      preloaders: new Set(),
+      initial:
+        initial && initialSubscriber
+          ? { state: initial, subscriber: initialSubscriber }
+          : undefined,
+      settle() {
+        clearTimeout(initialTimer);
+        flight.initial = undefined;
+        for (const finish of flight.preloaders) finish();
+        settle();
+      },
+    };
     entry.flight = flight;
+    if (flight.initial && expires !== undefined) {
+      initialTimer = setTimeout(
+        () => {
+          if (entry.flight !== flight || !flight.initial) return;
+          flight.initial = undefined;
+          publish(entry, state('loading'));
+        },
+        expires - now + 1,
+      );
+      if (typeof initialTimer === 'object') initialTimer.unref?.();
+    }
     // A timer rechecks the same active representation. Existing subscribers
     // may keep it while the service checks access. New subscribers wait for
     // admission, and a transport gap or explicit invalidation hides all values.
@@ -585,8 +685,18 @@ export function createViewRegistry(
     };
     entry.handles.add(subscriber);
     if (entry.flight) subscriber.state = entry.state;
-    else void activate(entry, 'activation');
+    else void activate(entry, 'activation', subscriber);
     const handle: ApplicationViewHandle<unknown> = {
+      get initial() {
+        const initial = subscriber.entry?.flight?.initial;
+        const expiry = subscriber.entry?.retained?.seedExpiresAt;
+        if (initial?.subscriber !== subscriber || expiry === undefined)
+          return undefined;
+        const now = Date.now();
+        return now <= expiry && now >= expiry - SEED_AGE_MS
+          ? initial.state
+          : undefined;
+      },
       get state() {
         return subscriber.state;
       },
@@ -609,7 +719,13 @@ export function createViewRegistry(
         subscriber.state = state('idle');
         subscriber.listeners.clear();
         current.handles.delete(subscriber);
+        if (current.flight?.initial?.subscriber === subscriber)
+          current.flight.initial = undefined;
         if (current.handles.size) return;
+        if (current.flight?.preloaders.size) {
+          current.flight.speculative = true;
+          return;
+        }
         current.state = state('idle');
         if (current.retained) park(current);
         else remove(current);
@@ -619,7 +735,67 @@ export function createViewRegistry(
     return handle as ApplicationViewHandle<T>;
   };
 
-  const seed: ApplicationData['seed'] = (view, params, input) => {
+  const preload: ApplicationData['preload'] = (view, params) => {
+    const found = lookup(view, params);
+    const completed: ApplicationPreload = {
+      done: Promise.resolve(),
+      cancel() {},
+    };
+    const pendingFlight = found.entry?.flight;
+    if (
+      !pendingFlight?.speculative &&
+      !pendingFlight?.preloaders.size &&
+      [...entries.values()].filter(
+        (entry) => entry.flight?.speculative || entry.flight?.preloaders.size,
+      ).length >= MAX_PRELOADS
+    )
+      return completed;
+    const entry = found.entry ?? found.create();
+    if (!entry.flight && !entry.handles.size)
+      void activate(entry, 'activation');
+    if (!entry.flight) return completed;
+
+    let resolve!: () => void;
+    const done = new Promise<void>((settle) => {
+      resolve = settle;
+    });
+    let pending: { entry: Entry; flight: Flight } | undefined = {
+      entry,
+      flight: entry.flight,
+    };
+    function finish() {
+      pending?.flight.preloaders.delete(finish);
+      pending = undefined;
+      resolve();
+    }
+    entry.flight.preloaders.add(finish);
+    return {
+      done,
+      cancel() {
+        if (!pending) return;
+        const { entry, flight } = pending;
+        finish();
+        if (
+          entry.flight !== flight ||
+          entry.handles.size ||
+          flight.preloaders.size
+        )
+          return;
+        if (entry.retained) {
+          entry.state = state('idle');
+          park(entry);
+          cancel(entry);
+        } else remove(entry);
+      },
+    };
+  };
+
+  function seedEntry<P, T>(
+    view: ApplicationView<P, T>,
+    params: P,
+    input: unknown,
+    hydrate: boolean,
+  ): State | undefined {
     assertOpen();
     if (localLoad) invalid();
     const data = fields(input, [
@@ -628,6 +804,7 @@ export function createViewRegistry(
       'version',
       'value',
       'revision',
+      ...(hydrate ? ['params', 'issuedAt'] : []),
     ]);
     if (
       JSON.stringify(snapshotScope(data.scope as ApplicationDataScope)) !==
@@ -638,18 +815,51 @@ export function createViewRegistry(
     )
       invalid();
     const found = lookup(view, params);
-    const retained = parse(found.view, data.value, data.revision);
+    const retained: NonNullable<Entry['retained']> = parse(
+      found.view,
+      data.value,
+      data.revision,
+      hydrate,
+    );
     assertOpen();
-    if (!seeded || found.entry || entries.has(found.key)) return;
+    if (hydrate) {
+      const issuedAt = data.issuedAt;
+      if (
+        JSON.stringify(json(data.params, MAX_PARAMS).value) !==
+          JSON.stringify(found.params) ||
+        typeof issuedAt !== 'number' ||
+        !Number.isSafeInteger(issuedAt) ||
+        issuedAt < 0 ||
+        issuedAt > Date.now()
+      )
+        invalid();
+      if (!hydrating || Date.now() - issuedAt > SEED_AGE_MS) return;
+      retained.updatedAt = issuedAt;
+      retained.seedExpiresAt = issuedAt + SEED_AGE_MS;
+    }
+    if (!seeded || entries.has(found.key)) return;
     const entry = found.create();
     try {
       admit(entry, retained, 'seed');
+      if (hydrate) entry.hydration = state('ready', retained.value);
       park(entry);
+      return entry.hydration;
     } catch (error) {
       remove(entry);
       throw error;
     }
+  }
+
+  const seed: ApplicationData['seed'] = (view, params, input) => {
+    seedEntry(view, params, input, false);
   };
+
+  const hydrate: ApplicationData['hydrate'] = <P, T>(
+    view: ApplicationView<P, T>,
+    params: P,
+    input: ApplicationViewSeed,
+  ) =>
+    seedEntry(view, params, input, true) as ApplicationViewState<T> | undefined;
 
   function invalidate(
     sources: readonly string[] | undefined,
@@ -662,8 +872,10 @@ export function createViewRegistry(
     const affected = dependencies.affected(sources);
     for (const entry of [...entries.values()]) {
       if (!affected.has(entry.view.name)) continue;
+      if (reason === 'recheck' && !entry.handles.size) continue;
       if (reason !== 'recheck') {
         entry.retained = undefined;
+        entry.hydration = undefined;
         entry.source = undefined;
       }
       if (entry.handles.size) void activate(entry, reason);
@@ -683,6 +895,7 @@ export function createViewRegistry(
       entry.flight = undefined;
       clearTimeout(entry.offlineTimer);
       entry.retained = undefined;
+      entry.hydration = undefined;
       entry.source = undefined;
       if (!entry.handles.size) {
         remove(entry);
@@ -710,6 +923,7 @@ export function createViewRegistry(
       clearTimeout(entry.timer);
       clearTimeout(entry.offlineTimer);
       entry.retained = undefined;
+      entry.hydration = undefined;
       entry.state = terminal;
       for (const subscriber of entry.handles) {
         subscriber.entry = undefined;
@@ -735,6 +949,8 @@ export function createViewRegistry(
 
   return {
     open,
+    preload,
+    hydrate,
     seed,
     invalidate,
     suspend,
