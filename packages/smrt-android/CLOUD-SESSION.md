@@ -43,16 +43,18 @@ A hosted-only APK rejects native capabilities.
 ## Combine with offline capture
 
 Add a [packaged client](README.md#build-a-packaged-client) to the same
-configuration to enable local device capabilities. The app starts its
-trusted client directly. Its native **Cloud** button opens the same hosted
+configuration to enable local device capabilities. The trusted client's
+native **Cloud** button opens the same hosted
 browser in the `:cloud` process with WebView storage scoped to the four
 configured cloud endpoints. An unchanged configuration retains its storage
 across upgrades. Changing an endpoint or moving from a hosted-only build
 starts a separate browser profile and may require signing in again.
 An App Link goes straight to that browser even on a cold start. **Offline**
-opens the trusted launcher with no callback data. Neither action requires
-Node. A cloud browser return cannot authorize uploads or transfer a session
-to the client.
+opens the packaged client through a private activity without forwarding
+callback data or extras. It bypasses the placement chooser and any saved
+desktop selection without changing the launch preference. Neither action
+starts Node. A cloud browser return cannot authorize uploads or transfer
+a session to the client.
 
 For native authorization, configure a separate `auth.redirectUrl` with a
 different host or path from every cloud route. Keep the cloud callback

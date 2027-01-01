@@ -2,6 +2,7 @@ package com.happyvertical.smrt.androidhost
 
 import android.app.Activity
 import android.app.AlertDialog
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -44,6 +45,15 @@ internal class UploadBridge(
                 if (BuildConfig.SMRT_CLIENT && method != "uploads.list" && !binding.authorized()) {
                     reply.failure("sign-in-required", "Authorize this upload before continuing.")
                     return@execute
+                }
+                if (BuildConfig.SMRT_CLIENT) {
+                    UploadRuntime.recoverStandalone(
+                        File(app.filesDir, UploadPolicy.UPLOADS_DIR_NAME), files, expected, binding.protocol,
+                    ) { reply.active && binding.active() && binding.authorized() }
+                    if (!reply.active || !binding.active()) {
+                        reply.failure("sign-in-required", "The native session changed.")
+                        return@execute
+                    }
                 }
                 val result = when (method) {
                     "uploads.enqueue" -> {

@@ -94,21 +94,21 @@ class CloudActivity : Activity() {
             root.addView(Button(this).apply {
                 setText(R.string.cloud_device)
                 filterTouchesWhenObscured = true
-                setOnClickListener {
-                    // Only a native user action can leave for the trusted client.
-                    // Never forward a hosted callback, provider URL or inbound extras.
-                    val launcher = packageManager.getLaunchIntentForPackage(packageName)
-                        ?.component ?: return@setOnClickListener
-                    flow.cancel()
-                    startActivity(Intent(Intent.ACTION_MAIN).setComponent(launcher)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-                    finish()
-                }
+                setOnClickListener { openOffline() }
             }, MATCH_PARENT, WRAP_CONTENT)
         }
         setContentView(root)
         handle(intent)
         if (page == null) showPage()
+    }
+
+    // Bypass the launcher and its saved desktop choice, including on a cold App Link.
+    // Only this native button creates the intent. Never copy callback data or extras.
+    private fun openOffline() {
+        flow.cancel()
+        val client = Intent().setClassName(packageName, "com.happyvertical.smrt.androidhost.OfflineActivity")
+        startActivity(client.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        finish()
     }
 
     override fun onNewIntent(intent: Intent) {

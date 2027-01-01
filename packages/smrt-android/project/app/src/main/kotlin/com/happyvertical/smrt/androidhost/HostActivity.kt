@@ -819,3 +819,9 @@ class StandaloneActivity : HostActivity() {
     override val packagedClient = false
     override fun leave() = false
 }
+
+/** Private return from the cloud browser. Never consult or change the launcher placement. */
+class OfflineActivity : HostActivity() {
+    override val packagedClient = true
+    override fun leave() = false
+}

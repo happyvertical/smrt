@@ -29,6 +29,10 @@ export function nativeManifest(config, uploadsManifest = null) {
   if (config.location) permissions.push('ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION');
   if (config.clientDir && config.cloud) {
     const callback = new URL(config.cloud.callback);
+    components.push(`<activity android:name=".OfflineActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:windowSoftInputMode="adjustResize" />`);
     components.push(`<activity android:name="com.happyvertical.smrt.androidcloud.CloudActivity"
             android:exported="true" android:launchMode="singleTask" android:process=":cloud"
             android:windowSoftInputMode="adjustResize">

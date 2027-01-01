@@ -66,10 +66,12 @@ and display name from `package.json`. Paths resolve from the config file.
   Other apps can also use that origin. Authenticate every API request.
   Native upload, authorization and update endpoints operate separately and
   never grant the page direct network access.
-- The app opens the packaged page without starting a server. **Cloud** opens
-  the isolated site. **Offline** returns to the packaged page. Save drafts
-  before leaving a page. Adding `--bundle path/to/bundle` also offers
-  **On this device**, which starts the local server on demand.
+- The packaged page runs without starting a server. **Cloud** opens the
+  isolated site. **Offline** opens the packaged page directly, even after
+  a cold App Link or when a paired desktop is the saved launch choice.
+  It leaves that choice unchanged. Save drafts before leaving a page.
+  Adding `--bundle path/to/bundle` also offers **On this device**, which
+  starts the local server on demand.
 - Enable [native authorization](NATIVE-SESSION-RELEASE.md#authorization) and
   [uploads](UPLOADS.md) for background delivery. The hosted login establishes
   a site cookie. Only trusted code can request a separate native grant or

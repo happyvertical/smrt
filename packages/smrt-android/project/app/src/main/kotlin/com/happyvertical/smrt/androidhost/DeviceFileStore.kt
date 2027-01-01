@@ -173,6 +173,20 @@ internal class DeviceFileStore internal constructor(
         return metadata.getProperty("name")
     }
 
+    /** The caller verified this capture belonged to the owner's standalone queue. */
+    fun recoverQueued(id: String, target: FileGrant, size: Long): Boolean = synchronized(ownershipLock) {
+        val dir = directory(id) ?: return false
+        val record = properties(dir) ?: return false
+        val bytes = File(dir, BYTES)
+        if (size <= 0 || record.getProperty("size")?.toLongOrNull() != size ||
+            !Files.isRegularFile(bytes.toPath(), NOFOLLOW_LINKS) || bytes.length() != size || !current(target)
+        ) return false
+        val existing = record.getProperty("grant", "")
+        if (existing == target.key) return true // Interrupted after the metadata rename.
+        // A guest file created by the packaged client still needs its own confirmation.
+        existing.isEmpty() && attach(id, target)
+    }
+
     fun attach(id: String, target: FileGrant): Boolean = synchronized(ownershipLock) {
         if (pendingName(id, target) == null) return false
         val dir = directory(id) ?: return false

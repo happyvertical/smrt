@@ -83,6 +83,7 @@ describe('trusted packaged client', () => {
     const manifest = await file('../release/AndroidManifest.xml');
     assert.equal(manifest, await file('../debug/AndroidManifest.xml'));
     assert.match(manifest, /android:process=":cloud"/);
+    assert.match(manifest, /<activity android:name="\.OfflineActivity"\s+android:exported="false"/);
     assert.match(manifest, /android:path="\/login\/return"/);
     assert.match(manifest, /android:path="\/mobile\/return"/);
     assert.doesNotMatch(manifest, /LAUNCHER/);
@@ -98,7 +99,7 @@ describe('trusted packaged client', () => {
     assert.equal(capabilities.cloud, true);
     assert.equal(existsSync(join(main, cloudSource)), false);
     assert.equal(existsSync(join(main, 'assets/smrt-native-session.json')), false);
-    assert.doesNotMatch(await file('../release/AndroidManifest.xml'), /CloudActivity|AuthCallbackActivity/);
+    assert.doesNotMatch(await file('../release/AndroidManifest.xml'), /CloudActivity|OfflineActivity|AuthCallbackActivity/);
   });
 
   it('limits API-only clients to one explicit canonical HTTPS origin', async () => {

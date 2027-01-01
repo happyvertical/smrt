@@ -88,7 +88,12 @@ function verifyLocal(manifest, entries, capabilities, server) {
   assert.equal(optional.enabled ?? 'true', String(Boolean(capabilities.client) && server));
   const website = app.activity.find(({ name }) => name === 'com.happyvertical.smrt.androidcloud.CloudActivity');
   assert.equal(Boolean(website), Boolean(capabilities.cloud));
+  const offline = app.activity.find(({ name }) => name === host + 'OfflineActivity');
+  assert.equal(Boolean(offline), Boolean(website));
   if (website) {
+    assert.equal(offline.exported, 'false');
+    assert.equal(offline['intent-filter'], undefined);
+    assert.equal(offline.process, undefined);
     verifyLink(website, cloud.callback);
     assert.equal(website.process, ':cloud');
     // apkanalyzer also emits the compiled LAUNCH_SINGLE_TASK value.
@@ -113,6 +118,21 @@ function verifyLocal(manifest, entries, capabilities, server) {
     assert.equal(entries.includes(file), Boolean(capabilities.client), file);
   for (const file of ['assets/uploads.json', 'assets/smrt-native-session.json'])
     assert.equal(entries.includes(file), enabled, file);
+}
+
+// The cold App Link has no phone activity to return to. Inspect the compiled
+// click handler as well as the private manifest entry in the paired build.
+function verifyOfflineReturn(apk) {
+  const code = (activity, method) => execFileSync(sdkTool('apkanalyzer'), [
+    'dex', 'code', '--class', activity, '--method', method, apk,
+  ], { encoding: 'utf8' });
+  const open = code('com.happyvertical.smrt.androidcloud.CloudActivity', 'openOffline()V');
+  assert.ok(open.includes(host + 'OfflineActivity'));
+  assert.match(open, /Intent;-><init>\(\)V/);
+  assert.match(open, /->startActivity\(/);
+  assert.doesNotMatch(open, /getIntent|getLaunchIntent|putExtra|setData/);
+  const leave = code(host + 'OfflineActivity', 'leave()Z');
+  assert.doesNotMatch(leave, /Place;|invoke-/);
 }
 
 function verifyCloud(manifest, entries) {
@@ -163,6 +183,8 @@ function verifyPackedResolver() {
     const api = offer('api');
     assert.equal(resolveShellCapabilities({ preset: 'offline-capable', hostedUI: false }, api).cloud, true);
     assert.throws(() => resolve('hosted', api), /Unsupported/);
+    const all = offer('combined');
+    for (const preset of ['paired', 'offline-capable', 'local-and-cloud']) resolve(preset, all);
     const computer = offer('packed');
     assert.equal(resolve('paired', computer).paired, true);
     assert.equal(resolveShellCapabilities({ preset: 'local-and-cloud', hostedUI: false }, computer).cloud, true);
@@ -209,6 +231,7 @@ function build(applicationId, capabilities, patch = 3, server = !capabilities.cl
   });
   if (capabilities.cloud && !capabilities.client) return verifyCloud(manifest, entries);
   verifyLocal(manifest, entries, capabilities, server);
+  if (capabilities.computer && capabilities.cloud) verifyOfflineReturn(apk);
   if (capabilities.client) {
     if (!capabilities.computer)
       assert.ok(!entries.some((entry) => entry.includes('barhopper')), 'unrequested paired scanner');
@@ -249,6 +272,7 @@ try {
 
   // Reuse one output folder so stale release manifests and assets are visible.
   const composed = { ...full, client: '../client', computer: false, cloud };
+  build('com.example.combined', { ...composed, computer: true }, 3, true);
   build('com.example.api', { client: '../client', clientOrigin: 'https://api.example.test:8443' }, 3, false);
   build('com.example.offline', composed, 3, true);
   build('com.example.offline', composed, 4, false);

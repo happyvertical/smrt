@@ -56,6 +56,23 @@ Use the same capture ID when the device misses an acknowledgement. The
 server must deduplicate that ID within the authorized destination and
 account so retries produce one submission.
 
+### Adding a client to a standalone installation
+
+On the first upgrade keep the native sign-in settings and the serialized
+upload protocol unchanged, including the order of any custom fields. With
+the original account and tenant authorized, call `auth.status`, then
+`uploads.list` from the trusted page. Android moves that owner's previous
+queue into the new destination. Capture IDs, server upload IDs and part
+progress survive. Only files referenced by matching upload records can
+recover their grant this way. A sign-in alone cannot adopt other local files.
+
+Call `uploads.resume` to continue transfers. Old scheduled jobs cannot start
+the recovered queue. If interrupted, open the same destination with the same
+owner and list again. Restore the original settings with a higher-version
+build if they changed before recovery. Keep application data intact.
+Conflicting or unreadable records remain private on disk and never replace
+newer work.
+
 ## Call from the app
 
 Use the capability from the trusted main frame with an opaque `fileId`
