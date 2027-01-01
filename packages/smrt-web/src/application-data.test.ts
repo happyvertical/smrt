@@ -155,6 +155,37 @@ it('replaces an obsolete initial list even if the old transport never settles', 
   expect(collection.get('one')?.title).toBe('fresh');
 });
 
+it('joins a slow first list across timer checks and refreshes it on the next tick', async () => {
+  vi.useFakeTimers();
+  const data = createApplicationData(scope, {
+    live: {
+      eventsUrl: '/events',
+      changesUrl: '/changes',
+      tables: {},
+      eventSourceFactory: () => null,
+      recheckMs: 1000,
+    },
+  });
+  onTestFinished(() => data.dispose());
+  const first = Promise.withResolvers<unknown>();
+  const list = vi
+    .fn()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValue([{ id: 'one', title: 'fresh' }]);
+  const collection = data.collection(definition, {
+    fetchers: { list, create: async () => ({}) },
+  });
+  const pending = collection.preload();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(list).toHaveBeenCalledOnce();
+  first.resolve([{ id: 'one', title: 'slow' }]);
+  await pending;
+  expect(collection.get('one')?.title).toBe('slow');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(collection.get('one')?.title).toBe('fresh');
+});
+
 it('keeps a committed mutation successful when the host pauses during transport', async () => {
   const data = owner();
   const created = Promise.withResolvers<{ id: string; title: string }>();

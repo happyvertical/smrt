@@ -105,9 +105,13 @@ export function createApplicationData(
       create: (definition, options, lifetime) =>
         createCollectionHandle(definition, { ...options, client }, lifetime),
       clear: () => resolveQueryClient(client).clear(),
-      invalidate: (sources) => {
+      invalidate: (sources, recheck) => {
         if (sources) invalidateSmrtWebCollections(client, sources);
-        else void resolveQueryClient(client).invalidateQueries();
+        else
+          void resolveQueryClient(client).invalidateQueries(
+            {},
+            { cancelRefetch: !recheck },
+          );
       },
     },
     {

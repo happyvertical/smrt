@@ -154,7 +154,7 @@ interface CollectionOwner {
     lifetime: CollectionLifetime,
   ): SmrtWebCollection<T>;
   clear(): void;
-  invalidate?(sources?: readonly string[]): void;
+  invalidate?(sources?: readonly string[], recheck?: boolean): void;
 }
 
 export function createApplicationDataOwner(
@@ -241,8 +241,9 @@ export function createApplicationDataOwner(
         options.live,
         (sources, reason) => {
           if (shutdown || views.suspended) return;
-          retireInitialData(sources);
-          collections.invalidate?.(sources);
+          const recheck = reason === 'recheck';
+          if (!recheck) retireInitialData(sources);
+          collections.invalidate?.(sources, recheck);
           views.invalidate(sources, reason);
         },
         () => close('denied'),
