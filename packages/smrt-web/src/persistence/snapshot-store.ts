@@ -168,6 +168,25 @@ export class SnapshotStore {
     await awaitTransaction(tx);
   }
 
+  /** Read and replace rows atomically, including across browser tabs. */
+  async update(
+    collection: string,
+    transform: (rows: unknown) => SnapshotRecord['rows'],
+  ): Promise<void> {
+    const tx = this.db.transaction(SNAPSHOT_STORE, 'readwrite');
+    const store = tx.objectStore(SNAPSHOT_STORE);
+    const request = store.get(collection);
+    request.onsuccess = () => {
+      try {
+        const rows = transform(request.result?.rows);
+        store.put({ collection, rows });
+      } catch {
+        tx.abort();
+      }
+    };
+    await awaitTransaction(tx);
+  }
+
   /**
    * Drop the snapshot for a single `collection` (its capability's own teardown
    * does NOT clear — the persisted rows must survive for the next load; this is
@@ -212,7 +231,10 @@ export class SnapshotStore {
  * skips the upgrade — the reload path (a new tab re-opens the same durable
  * backing and sees prior snapshots).
  */
-export function openSnapshotStore(namespace: string): Promise<SnapshotStore> {
+export function openSnapshotStore(
+  namespace: string,
+  onVersionChange?: () => void,
+): Promise<SnapshotStore> {
   const idb = (globalThis as { indexedDB?: IDBFactory }).indexedDB;
   if (!idb) {
     return Promise.reject(
@@ -228,8 +250,16 @@ export function openSnapshotStore(namespace: string): Promise<SnapshotStore> {
         db.createObjectStore(SNAPSHOT_STORE, { keyPath: 'collection' });
       }
     };
-    request.onsuccess = () =>
-      resolve(new SnapshotStore(request.result, dbName));
+    request.onsuccess = () => {
+      const db = request.result;
+      if (onVersionChange) {
+        db.onversionchange = () => {
+          db.close();
+          onVersionChange();
+        };
+      }
+      resolve(new SnapshotStore(db, dbName));
+    };
     request.onerror = () =>
       reject(
         request.error ??

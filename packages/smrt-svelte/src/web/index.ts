@@ -17,6 +17,7 @@
 
 /** Also here, so a package need not import every rich field of `./forms`. */
 export { default as FormScope } from '../components/forms/FormScope.svelte';
+export { default as ApplicationDataInspection } from './ApplicationDataInspection.svelte';
 export {
   type ActivityFeedHandle,
   type ActivityFeedMap,
@@ -24,6 +25,11 @@ export {
   activityFeed,
   type ShellActivityInput,
 } from './activity-feed.svelte.js';
+export {
+  provideApplicationData,
+  useApplicationData,
+  useApplicationView,
+} from './application-data.svelte.js';
 export {
   type UseLinkSurfaceOptions,
   useLinkSurface,
