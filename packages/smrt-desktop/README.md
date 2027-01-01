@@ -12,6 +12,65 @@ Owner sign-in is app-runtime's loopback onboarding URL and `claimOwner()`, and
 local MCP credentials are app-runtime's token store (`openLocalMcpTokenStore`);
 this package does not duplicate either.
 
+## Shell capabilities and local connections
+
+At build time use the OS package to report the available surface. Pass its
+plain capability record to the shared client. All six desktop targets open
+the app's packaged UI through its local Node backend. A local app can also
+offer independently authenticated cloud services.
+
+```ts
+import { capabilities } from '@happyvertical/smrt-linux';
+import { resolveShellCapabilities } from '@happyvertical/smrt-web';
+
+const available = capabilities('x86_64-unknown-linux-gnu').shell;
+const local = resolveShellCapabilities({ preset: 'standalone' }, available);
+const both = resolveShellCapabilities(
+  { preset: 'local-and-cloud', hostedUI: false },
+  available,
+);
+```
+
+The second configuration permits a cloud service in the trusted packaged UI.
+It grants no access, performs no replication and never promotes remote pages.
+The only hosted window today is a separate [Apple silicon build](#cloud-window-apple-silicon-macos-14-or-later).
+Use its `cloudWindowShell` offer with the hosted preset. Other targets return
+`null` for that offer. The hosted page has no local execution privileges.
+Desktop cannot yet launch a packaged UI without Node or act as a paired
+phone. Serving a paired phone is a separate [host feature](#phone-access).
+A local database works without Internet. The `offline` flag additionally
+requires capture when the local backend cannot start.
+
+After [local owner onboarding](../app-runtime/README.md#desktop-owner-link),
+the **trusted server** can derive a connection for the signed-in tenant.
+The local single-user path requires no cloud identity or tenant picker.
+
+```ts
+import { readDesktopConnection } from '@happyvertical/smrt-linux/host';
+
+const admission = await readDesktopConnection({
+  runtime, appId, sourceRoot, sessionToken, contract: 'v1',
+});
+```
+
+Use the sidecar's app ID and source root, and the session token from the
+authenticated local request. Never pass these options to a page. An absent
+admission or a failed check must deny access. Bind a successful
+`admission.connection` to the shared client's `createShellConnections`.
+Repeat the server check in `authorize` for each selection and resume. Return
+the fresh `scope` and `expiresAt` with `target: 'local'` and the local service.
+Recheck the actor, tenant and operation in that service. Use `restore()` to
+enter a sole local tenant and `signOut` to revoke the credential.
+
+The connection ID follows the installation, principal and tenant across
+restarts and new ports. A session renewal retains that ID and changes the
+authorization handle. An unclaimed copy cannot impersonate the installation.
+No origin URL, filesystem path or bearer belongs in the handle.
+
+After building the desktop packages and `smrt-web`, run
+`node scripts/verify-packed-shell.mjs` here for the [consumer example](scripts/testing/shell.mjs)
+and an offline check of all six target contracts against a real SQLite owner.
+
 ## Generic example app
 
 [`examples/generic-app`](examples/generic-app/README.md) is the first app

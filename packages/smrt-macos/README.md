@@ -26,6 +26,11 @@ Apple Silicon can opt into the Apple Foundation Models bridge, the cloud
 companion window or the private documents interface under their existing
 platform requirements and app permission checks.
 
+For tenant-aware local launch, use `capabilities(triple).shell` and the
+server-only `readDesktopConnection` from this package's `./host` entry.
+See [shell capabilities and local connections](../smrt-desktop/README.md#shell-capabilities-and-local-connections)
+for hosted window limits, admission and the packed desktop proof.
+
 ## Optional local inference
 
 Use `@happyvertical/smrt-macos/local-inference` in browser code for

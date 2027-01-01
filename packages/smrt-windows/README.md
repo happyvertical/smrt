@@ -28,6 +28,11 @@ as unsupported. The [consumer release workflow](../smrt-desktop/README.md#reusab
 uses the Windows sign relay and Authenticode when the owner configures
 Artifact Signing.
 
+For tenant-aware local launch, use `capabilities(triple).shell` and the
+server-only `readDesktopConnection` from this package's `./host` entry.
+See [shell capabilities and local connections](../smrt-desktop/README.md#shell-capabilities-and-local-connections)
+for hosted window limits, admission and the packed desktop proof.
+
 ## Optional local inference
 
 Use `@happyvertical/smrt-windows/local-inference` in browser code for
