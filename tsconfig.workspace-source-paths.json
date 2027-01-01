@@ -874,6 +874,12 @@
       "@happyvertical/smrt-linux/i18n/catalogs": [
         "./packages/smrt-linux/src/i18n/catalogs.ts"
       ],
+      "@happyvertical/smrt-linux/local-inference": [
+        "./packages/smrt-linux/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-linux/managed-inference": [
+        "./packages/smrt-linux/src/managed-inference.ts"
+      ],
       "@happyvertical/smrt-macos": [
         "./packages/smrt-macos/src/index.ts"
       ],
@@ -882,6 +888,12 @@
       ],
       "@happyvertical/smrt-macos/i18n/catalogs": [
         "./packages/smrt-macos/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-macos/local-inference": [
+        "./packages/smrt-macos/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-macos/managed-inference": [
+        "./packages/smrt-macos/src/managed-inference.ts"
       ],
       "@happyvertical/smrt-manual": [
         "./packages/smrt-manual/src/index.ts"
@@ -1857,6 +1869,12 @@
       ],
       "@happyvertical/smrt-windows/i18n/catalogs": [
         "./packages/smrt-windows/src/i18n/catalogs.ts"
+      ],
+      "@happyvertical/smrt-windows/local-inference": [
+        "./packages/smrt-windows/src/local-inference.ts"
+      ],
+      "@happyvertical/smrt-windows/managed-inference": [
+        "./packages/smrt-windows/src/managed-inference.ts"
       ],
       "@happyvertical/smrt-workbench": [
         "./packages/smrt-workbench/src/index.ts"
