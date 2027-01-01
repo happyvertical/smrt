@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-voice",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "type": "module",
   "description": "Voice profile management for AI-powered voice synthesis and cloning in the smrt ecosystem",
   "author": "HappyVertical",

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-capacitor-app",
-  "version": "0.83.2",
+  "version": "0.83.3",
   "description": "Bundled Capacitor app kit: shell config builder, static bundle copier, Node-only validator, secure token storage, unified device bridge with browser fallback, and signed APK release tooling",
   "author": "HappyVertical",
   "license": "MIT",
