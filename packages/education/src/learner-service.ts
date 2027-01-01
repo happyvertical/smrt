@@ -27,6 +27,7 @@ import {
   EnrollmentAssignmentRecordCollection,
 } from './course-authoring-models.js';
 import { type CourseDelegation, readDelegation } from './course-delegation.js';
+import type { CoursePlanReuseOptions } from './course-plan-reuse.js';
 import {
   orderEffectiveLessons,
   resolveEnrollmentLessons,
@@ -116,7 +117,7 @@ export type LearnerDelegationVerifier = (
   },
 ) => LearnerDelegationDecision | Promise<LearnerDelegationDecision>;
 
-export interface LearnerServiceOptions {
+export interface LearnerServiceOptions extends CoursePlanReuseOptions {
   /** Trusted host policy: local catalogs never read ancestors or globals. */
   catalogScope?: 'hierarchical' | 'local';
   verifyDelegation?: LearnerDelegationVerifier;
@@ -1104,6 +1105,10 @@ export class LearnerService {
       this.authorizeCatalog,
       {
         scope: this.learnerOptions.catalogScope,
+        coursePlanReuse: this.canSharePageReads
+          ? this.learnerOptions.coursePlanReuse
+          : undefined,
+        coursePlanReuseObserver: this.learnerOptions.coursePlanReuseObserver,
         pageRead: this.canSharePageReads,
       },
     );

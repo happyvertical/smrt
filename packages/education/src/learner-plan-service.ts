@@ -6,6 +6,7 @@ import {
   EnrollmentCollection,
   LessonProgressCollection,
 } from './collections.js';
+import { safePlanSource } from './course-plan-reuse.js';
 import { EnrollmentNoteService } from './enrollment-note-service.js';
 import {
   type EnrollmentView,
@@ -54,17 +55,6 @@ export type EnrollmentPlanView = Readonly<{
     lessonId: string;
   }> | null;
 }>;
-
-function safeSourceUrl(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password
-      ? url.href
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 type FilingHeads = ReadonlyMap<
   string,
@@ -285,7 +275,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
           course.modality === 'online' ||
           (lesson.kind ?? lesson.constructor.name) === 'Video';
         const sourceUrl = requiresOnlineResource
-          ? safeSourceUrl(lesson.externalUrl)
+          ? safePlanSource(lesson)
           : undefined;
         return {
           lesson: {

@@ -239,6 +239,11 @@ export {
 } from './course-generation-proposal-generator.js';
 export type { CourseGenerationReviewServiceOptions } from './course-generation-review-service.js';
 export { CourseGenerationReviewService } from './course-generation-review-service.js';
+export {
+  type CoursePlanReuse,
+  type CoursePlanReuseOptions,
+  createCoursePlanReuse,
+} from './course-plan-reuse.js';
 export * from './course-review-contracts.js';
 export { courseReviewContextDigest } from './course-review-digest.js';
 export type {

@@ -1,4 +1,4 @@
-import { defineNamedQuery, ObjectRegistry } from '@happyvertical/smrt-core';
+import { defineNamedQuery } from '@happyvertical/smrt-core';
 import type { TenantCollection } from '@happyvertical/smrt-users/mobile-local';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Course, CourseSection, Lesson } from './catalog.js';
@@ -8,6 +8,12 @@ import type {
   LessonAssetCollection,
   LessonCollection,
 } from './collections.js';
+import {
+  type CoursePlanReuseOptions,
+  coursePlanStore,
+  type PlanRow,
+  projectPlanSections,
+} from './course-plan-reuse.js';
 import { type LessonAsset, materialAudience } from './lesson-assets.js';
 
 const PLAN_LESSON_FIELDS = [
@@ -115,7 +121,7 @@ export class CatalogService {
     > &
       Partial<Pick<TenantCollection, 'withTenantLocalReadScope'>>,
     private readonly authorize: CatalogAuthorizer,
-    private readonly options: {
+    private readonly options: CoursePlanReuseOptions & {
       scope?: 'hierarchical' | 'local';
       /** Share only the scoped rows during an opted-in read-only page. */
       pageRead?: boolean;
@@ -195,6 +201,7 @@ export class CatalogService {
     return this.readScope(scope, async () =>
       this.courses.list({
         ...options,
+        ...(this.options.coursePlanReuse ? { cache: false } : {}),
         pageRead: this.options.pageRead,
         // Apply visibility in SQL before limit/offset consume page slots.
         where: [
@@ -399,6 +406,7 @@ export class CatalogService {
 
   /** Authorized Plan metadata without constructing section or lesson models. */
   async projectCoursePlan(request: CatalogReadRequest & { courseId: string }) {
+    const store = coursePlanStore(this.options);
     const course = await this.findVisibleCourse(request);
     if (!course?.id) return null;
     const sectionQuery = planSections.resolve();
@@ -414,6 +422,7 @@ export class CatalogService {
           await this.sections.list({
             where: { courseId: course.id },
             select: sectionQuery.select,
+            ...(store ? { cache: false } : {}),
             orderBy: ['sortOrder ASC', 'id ASC'],
             pageRead: this.options.pageRead,
           })
@@ -422,36 +431,8 @@ export class CatalogService {
             section.tenantId === course.tenantId &&
             section.courseId === course.id,
         );
-        const bySection = new Map<string, Array<{ lesson: CatalogPlanLesson }>>(
-          sections.map((section) => [String(section.id), []]),
-        );
-        const kinds = new Map<string, Promise<string>>();
-        const lessonKind = (value: unknown) => {
-          if (!value) return Promise.resolve('Lesson');
-          const name = String(value);
-          let result = kinds.get(name);
-          if (!result) {
-            result = (async () => {
-              let registered =
-                ObjectRegistry.getClassByQualifiedName(name) ??
-                ObjectRegistry.getClass(name);
-              if (!registered) {
-                await ObjectRegistry.ensureManifestLoaded(name);
-                registered =
-                  ObjectRegistry.getClassByQualifiedName(name) ??
-                  ObjectRegistry.getClass(name);
-              }
-              if (!registered)
-                throw new Error(
-                  `STI polymorphic query failed: Class '${name}' not found in ObjectRegistry.`,
-                );
-              return registered.constructor.name;
-            })();
-            kinds.set(name, result);
-          }
-          return result;
-        };
-        const ids = [...bySection.keys()];
+        const ids = sections.map((section) => String(section.id));
+        const lessons: PlanRow[] = [];
         // Collection defaults are per-section pages in the existing contract.
         const hasDefaultLimit =
           this.lessons.effectiveDefaultListLimit !== undefined;
@@ -462,28 +443,23 @@ export class CatalogService {
               ? { sectionId: ids[i] }
               : { 'sectionId in': ids.slice(i, i + batchSize) },
             select: lessonQuery.select,
+            ...(store ? { cache: false } : {}),
             orderBy: ['sortOrder ASC', 'id ASC'],
             pageRead: this.options.pageRead,
           });
-          for (const row of rows) {
-            if (row.tenantId !== course.tenantId) continue;
-            const kind = await lessonKind(row._meta_type);
-            bySection.get(row.sectionId)?.push({
-              lesson: {
-                id: row.id,
-                title: row.title,
-                externalUrl: row.externalUrl,
-                kind,
-              },
-            });
-          }
+          for (const row of rows)
+            if (row.tenantId === course.tenantId) lessons.push(row);
         }
-        return {
+        const projection = await projectPlanSections(
+          this.options,
+          store,
+          this.executor(),
+          request,
           course,
-          sections: sections.map((section) => ({
-            lessons: bySection.get(String(section.id)) ?? [],
-          })),
-        };
+          ids,
+          lessons,
+        );
+        return { course, sections: projection };
       },
     );
   }
