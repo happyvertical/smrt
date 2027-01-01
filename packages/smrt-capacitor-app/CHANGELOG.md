@@ -1,5 +1,14 @@
 # @happyvertical/smrt-capacitor-app
 
+## 0.83.4
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.83.4
+  - @happyvertical/smrt-connection-ticket@0.83.4
+  - @happyvertical/smrt-mobile-contract@0.83.4
+  - @happyvertical/smrt-web@0.83.4
+
 ## 0.83.3
 
 ### Patch Changes

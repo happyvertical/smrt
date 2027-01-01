@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.83.4
+
+### Patch Changes
+
+- ### Features
+  
+  - isolate hosted sign-in and preserve offline capture (#6780) (mobile)
+  - compose scoped shell connections and offline work (#6779)
+- @happyvertical/smrt-config@0.83.4
+  - @happyvertical/smrt-scanner@0.83.4
+  - @happyvertical/smrt-types@0.83.4
+
 ## 0.83.3
 
 ### Patch Changes

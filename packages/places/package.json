@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-places",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "description": "Hierarchical place management with geo integration and smrt framework support",
   "type": "module",
   "main": "./dist/index.js",

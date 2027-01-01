@@ -1,5 +1,14 @@
 # @happyvertical/smrt-app-mcp
 
+## 0.83.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.83.4
+  - @happyvertical/smrt-jobs@0.83.4
+  - @happyvertical/smrt-tenancy@0.83.4
+
 ## 0.83.3
 
 ### Patch Changes

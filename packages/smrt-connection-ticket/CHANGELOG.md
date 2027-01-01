@@ -1,5 +1,9 @@
 # @happyvertical/smrt-connection-ticket
 
+## 0.83.4
+
+No changes in this release.
+
 ## 0.83.3
 
 No changes in this release.

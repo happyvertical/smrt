@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-subscriptions",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "description": "Tenant subscriptions, entitlement resolution, usage thresholds, and subscription UI for smrt",
   "type": "module",
   "smrtRawPrimitives": "strict",

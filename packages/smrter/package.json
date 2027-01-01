@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrter",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "smrtJsdoc": "strict",
   "description": "Periodic introspection, scoped daily logs, and governed model tuning for the smrt framework",
   "type": "module",

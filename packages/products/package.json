@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-products",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "smrtJsdoc": "strict",
   "description": "smrt products module: triple-purpose microservice template for standalone apps, federated modules, and NPM libraries",
   "author": "HappyVertical",

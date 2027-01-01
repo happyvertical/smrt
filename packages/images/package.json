@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-images",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "description": "Image asset management with AI-powered categorization, search, editing, and metadata extraction for smrt framework",
   "type": "module",
   "smrtRawPrimitives": "strict",

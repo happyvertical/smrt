@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-content",
-  "version": "0.83.3",
+  "version": "0.83.4",
   "smrtJsdoc": "strict",
   "description": "Content processing module for smrt framework - handles documents, web content, and media",
   "type": "module",
