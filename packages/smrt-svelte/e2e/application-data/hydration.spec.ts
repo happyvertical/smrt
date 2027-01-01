@@ -71,6 +71,29 @@ test('hydrates the original server node and admits both protected projections wi
   expect(errors).toEqual([]);
 });
 
+test('opens a parked destination and revisits both routes with conditional reads', async ({
+  page,
+}) => {
+  await page.goto(`${app.url}/?preload`);
+  await expect.poll(() => app.reads).toEqual([unchanged, body]);
+  const refresh = page.getByRole('button', { name: 'Refresh diagnostics' });
+  const inspection = page.locator('section');
+  await expect
+    .poll(async () => {
+      await refresh.click();
+      return inspection.textContent();
+    })
+    .toContain('idle');
+  await expect(inspection).toContainText('notes.detail');
+  await page.getByRole('button', { name: 'Detail' }).click();
+  await expect(page.locator('output')).toHaveText('First');
+  await page.getByRole('button', { name: 'List' }).click();
+  await expect(page.locator('output')).toHaveText('First');
+  await page.getByRole('button', { name: 'Detail' }).click();
+  await expect(page.locator('output')).toHaveText('First');
+  expect(app.reads).toEqual([unchanged, body, unchanged, unchanged, unchanged]);
+});
+
 test('joins a pending speculative read, then requires fresh admission before a protected reveal', async ({
   page,
 }) => {
