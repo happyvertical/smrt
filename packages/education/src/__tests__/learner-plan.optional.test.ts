@@ -12,6 +12,7 @@ import {
   assertPlanReuse,
   assertPlanUnavailableIsolation,
   assertPlanWorkbookBinding,
+  assertPreparedOverview,
   planFixture,
 } from './learner-plan-workflows.js';
 import { workbookClasses } from './lesson-work-workflows.js';
@@ -25,6 +26,7 @@ afterAll(() => disableTenancy());
       projection: assertPlanProjection,
       reuse: assertPlanReuse,
       progress: assertPlanProgress,
+      prepared: assertPreparedOverview,
       workbook: assertPlanWorkbookBinding,
       unavailable: assertPlanUnavailableIsolation,
       online: assertPlanOnlineSources,

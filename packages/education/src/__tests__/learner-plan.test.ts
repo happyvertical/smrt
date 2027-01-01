@@ -16,6 +16,7 @@ import {
   assertPlanReuse,
   assertPlanUnavailableIsolation,
   assertPlanWorkbookBinding,
+  assertPreparedOverview,
   planFixture,
 } from './learner-plan-workflows.js';
 import { workbookClasses } from './lesson-work-workflows.js';
@@ -112,6 +113,7 @@ describe('Learner Plan SQLite', () => {
     projection: assertPlanProjection,
     reuse: assertPlanReuse,
     progress: assertPlanProgress,
+    prepared: assertPreparedOverview,
     workbook: assertPlanWorkbookBinding,
     unavailable: assertPlanUnavailableIsolation,
     online: assertPlanOnlineSources,

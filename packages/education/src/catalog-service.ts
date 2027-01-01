@@ -123,6 +123,8 @@ export class CatalogService {
     private readonly authorize: CatalogAuthorizer,
     private readonly options: CoursePlanReuseOptions & {
       scope?: 'hierarchical' | 'local';
+      /** Read current catalog rows even if the collection enables a longer cache. */
+      fresh?: boolean;
       /** Share only the scoped rows during an opted-in read-only page. */
       pageRead?: boolean;
     } = {},
@@ -201,7 +203,9 @@ export class CatalogService {
     return this.readScope(scope, async () =>
       this.courses.list({
         ...options,
-        ...(this.options.coursePlanReuse ? { cache: false } : {}),
+        ...(this.options.coursePlanReuse || this.options.fresh
+          ? { cache: false }
+          : {}),
         pageRead: this.options.pageRead,
         // Apply visibility in SQL before limit/offset consume page slots.
         where: [
@@ -422,7 +426,7 @@ export class CatalogService {
           await this.sections.list({
             where: { courseId: course.id },
             select: sectionQuery.select,
-            ...(store ? { cache: false } : {}),
+            ...(store || this.options.fresh ? { cache: false } : {}),
             orderBy: ['sortOrder ASC', 'id ASC'],
             pageRead: this.options.pageRead,
           })
@@ -443,7 +447,7 @@ export class CatalogService {
               ? { sectionId: ids[i] }
               : { 'sectionId in': ids.slice(i, i + batchSize) },
             select: lessonQuery.select,
-            ...(store ? { cache: false } : {}),
+            ...(store || this.options.fresh ? { cache: false } : {}),
             orderBy: ['sortOrder ASC', 'id ASC'],
             pageRead: this.options.pageRead,
           });

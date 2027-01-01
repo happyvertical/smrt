@@ -1,7 +1,10 @@
 import { createPageRead } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { Course, CourseModality, Lesson } from './catalog.js';
-import { CatalogAuthorizationError } from './catalog-service.js';
+import {
+  CatalogAuthorizationError,
+  type CatalogPlanLesson,
+} from './catalog-service.js';
 import {
   EnrollmentCollection,
   LessonProgressCollection,
@@ -16,6 +19,15 @@ import {
   type LessonProgressView,
 } from './learner-service.js';
 import { LessonActivityCollection } from './lesson-work-models.js';
+import {
+  activePage,
+  actorKey,
+  courseFacts,
+  currentPage,
+  preparedSource,
+  remember,
+  sameProgress,
+} from './prepared-overview.js';
 
 export type PlanLessonView = Readonly<{
   lesson: Readonly<{
@@ -56,6 +68,13 @@ export type EnrollmentPlanView = Readonly<{
   }> | null;
 }>;
 
+type ReadCourse = (courseId: string) => Promise<{
+  course: Course;
+  sections: ReadonlyArray<{
+    lessons: ReadonlyArray<{ lesson: CatalogPlanLesson }>;
+  }>;
+}>;
+
 type FilingHeads = ReadonlyMap<
   string,
   ReadonlyArray<Readonly<{ enrollmentId: string; lessonId: string }>>
@@ -90,15 +109,132 @@ export class LearnerPlanService extends EnrollmentNoteService {
   /** Both overview surfaces retain full lesson context and summary semantics. */
   async listPlanOverview(
     request: LearnerRequest,
+    options: { prepare?: boolean } = {},
   ): Promise<EnrollmentPlanView[]> {
+    const page = options.prepare ? await currentPage(this.db) : undefined;
+    const actor = page && actorKey(request);
+    const { enrollments, readCourse } = await this.overviewInputs(
+      request,
+      !!page,
+    );
+    const facts: (string | undefined)[] = [];
+    const plans = await Promise.all(
+      enrollments.map((row, index) =>
+        this.projectEnrollmentPlan(
+          { ...request, enrollmentId: String(row.id) },
+          readCourse,
+          page
+            ? (fact) => {
+                facts[index] = fact;
+              }
+            : undefined,
+        ),
+      ),
+    );
+    if (page && actor && actor === actorKey(request))
+      remember(this.db, page, actor, plans, facts);
+    return plans;
+  }
+
+  /** Eligibility only. Always reauthorize before using a prepared result. */
+  canVerifyPreparedOverview(prepared: readonly EnrollmentPlanView[]): boolean {
+    return !!preparedSource(this.db, prepared);
+  }
+
+  /** Verify a server-held overview on a new page without rebuilding the plan. */
+  async verifyPreparedOverview(
+    request: LearnerRequest,
+    prepared: readonly EnrollmentPlanView[],
+  ): Promise<boolean> {
+    const source = preparedSource(this.db, prepared);
+    if (!source || source.actor !== actorKey(request)) return false;
+    const page = await currentPage(this.db);
+    if (!page || page === source.page) return false;
+    const { enrollments, readCourse } = await this.overviewInputs(
+      request,
+      true,
+    );
+    if (enrollments.length !== prepared.length) return false;
+    const verified = await Promise.all(
+      enrollments.map(async (row, index) => {
+        const plan = prepared[index];
+        if (row.id !== plan.enrollment.id) return false;
+        const input = { ...request, enrollmentId: String(row.id) };
+        const current = await this.requireEnrollment(
+          input,
+          'education.learner.read',
+        );
+        const enrollment = enrollmentView(current);
+        if (
+          enrollment.learnerId !== plan.enrollment.learnerId ||
+          enrollment.curriculumId !== plan.enrollment.curriculumId ||
+          enrollment.courseId !== plan.enrollment.courseId ||
+          enrollment.status !== plan.enrollment.status ||
+          enrollment.pace?.lessonsPerWeek !==
+            plan.enrollment.pace?.lessonsPerWeek
+        )
+          return false;
+        const scope = await this.resolveLessonScope(
+          input,
+          current,
+          readCourse,
+        ).catch((error) => {
+          if (error instanceof CatalogAuthorizationError) return null;
+          throw error;
+        });
+        if (!scope) return false;
+        if (
+          courseFacts(scope.course, scope.selection) !== source.facts[index] ||
+          scope.entries.length !== plan.lessons.length
+        )
+          return false;
+        const { byLesson, placedWork } = await this.overviewProgress(input);
+        for (let i = 0; i < scope.entries.length; i++) {
+          const { lesson, course } = scope.entries[i];
+          const prior = plan.lessons[i];
+          const id = String(lesson.id);
+          const online =
+            course.modality === 'online' || lesson.kind === 'Video';
+          if (
+            prior.lesson.id !== id ||
+            prior.lesson.title !== lesson.title ||
+            prior.lesson.kind !== lesson.kind ||
+            prior.lesson.requiresOnlineResource !== online ||
+            prior.lesson.sourceUrl !==
+              (online ? safePlanSource(lesson) : undefined) ||
+            prior.lesson.lessonActivityId !== placedWork.get(id)
+          )
+            return false;
+          const progress = byLesson.get(id);
+          if (
+            !sameProgress(
+              prior.progress,
+              progress ? await this.projectProgress(input, progress) : null,
+            )
+          )
+            return false;
+        }
+        return true;
+      }),
+    );
+    return (
+      verified.every(Boolean) &&
+      activePage(this.db) &&
+      source.actor === actorKey(request) &&
+      preparedSource(this.db, prepared) === source
+    );
+  }
+
+  private async overviewInputs(request: LearnerRequest, fresh: boolean) {
     const learner = await this.requireActor(request, 'education.learner.read');
     const enrollments = await (
       await EnrollmentCollection.create({ db: this.db })
     ).list({
       where: { tenantId: request.tenantId, learnerId: String(learner.id) },
       orderBy: ['sortOrder ASC', 'id ASC'],
+      ...(fresh ? { cache: false } : {}),
     });
-    const catalog = await this.catalogService();
+    const catalog = await this.catalogService(fresh);
     const reads = new Map<
       string,
       ReturnType<typeof catalog.projectCoursePlan>
@@ -118,14 +254,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
       if (!result) throw new LearnerAuthorizationError();
       return result;
     };
-    return Promise.all(
-      enrollments.map((row) =>
-        this.projectEnrollmentPlan(
-          { ...request, enrollmentId: String(row.id) },
-          readCourse,
-        ),
-      ),
-    );
+    return { enrollments, readCourse };
   }
 
   /**
@@ -154,6 +283,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
     ).list({
       where: { tenantId: request.tenantId, learnerId: request.learnerId },
       pageRead,
+      cache: false,
     });
     for (const activity of activities.sort((a, b) =>
       String(a.id).localeCompare(String(b.id)),
@@ -207,18 +337,31 @@ export class LearnerPlanService extends EnrollmentNoteService {
     return this.projectEnrollmentPlan(request);
   }
 
+  private async overviewProgress(
+    request: LearnerRequest & { enrollmentId: string },
+  ) {
+    const progress = await (
+      await LessonProgressCollection.create({ db: this.db })
+    ).list({
+      cache: false,
+      where: {
+        tenantId: request.tenantId,
+        learnerId: request.learnerId,
+        enrollmentId: request.enrollmentId,
+      },
+    });
+    const byLesson = new Map(progress.map((value) => [value.lessonId, value]));
+    const placedWork = await this.placedReleaseGatedWork(
+      request,
+      request.enrollmentId,
+    );
+    return { byLesson, placedWork };
+  }
+
   private async projectEnrollmentPlan(
     request: LearnerRequest & { enrollmentId: string },
-    readCourse?: (courseId: string) => Promise<{
-      course: Course;
-      sections: ReadonlyArray<{
-        lessons: ReadonlyArray<{
-          lesson: Pick<Lesson, 'id' | 'title' | 'externalUrl'> & {
-            kind: string;
-          };
-        }>;
-      }>;
-    }>,
+    readCourse?: ReadCourse,
+    capture?: (fact: string | undefined) => void,
   ): Promise<EnrollmentPlanView> {
     const row = await this.requireEnrollment(request, 'education.learner.read');
     const enrollment: EnrollmentView = enrollmentView(row);
@@ -241,9 +384,17 @@ export class LearnerPlanService extends EnrollmentNoteService {
       }>;
     };
     try {
-      scope = readCourse
-        ? await this.resolveLessonScope(request, row, readCourse)
-        : await this.lessonScope(request, row);
+      if (readCourse) {
+        const resolved = await this.resolveLessonScope(
+          request,
+          row,
+          readCourse,
+        );
+        if (capture) capture(courseFacts(resolved.course, resolved.selection));
+        scope = resolved;
+      } else {
+        scope = await this.lessonScope(request, row);
+      }
     } catch (error) {
       if (
         error instanceof LearnerAuthorizationError ||
@@ -252,20 +403,7 @@ export class LearnerPlanService extends EnrollmentNoteService {
         return unavailable;
       throw error;
     }
-    const progress = await (
-      await LessonProgressCollection.create({ db: this.db })
-    ).list({
-      where: {
-        tenantId: request.tenantId,
-        learnerId: request.learnerId,
-        enrollmentId: String(row.id),
-      },
-    });
-    const byLesson = new Map(progress.map((value) => [value.lessonId, value]));
-    const placedWork = await this.placedReleaseGatedWork(
-      request,
-      String(row.id),
-    );
+    const { byLesson, placedWork } = await this.overviewProgress(request);
     const lessons = await Promise.all(
       scope.entries.map(async ({ lesson, course }): Promise<PlanLessonView> => {
         const lessonId = String(lesson.id);
