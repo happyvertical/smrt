@@ -589,7 +589,8 @@ export function createViewRegistry(
     initialSubscriber?: Subscriber,
   ): Promise<void> {
     if (closed || suspended) return Promise.resolve();
-    if (entry.flight && reason === 'activation') return entry.flight.promise;
+    if (entry.flight && (reason === 'activation' || reason === 'recheck'))
+      return entry.flight.promise;
     clearTimeout(entry.offlineTimer);
     const now = Date.now();
     const expires = entry.retained?.seedExpiresAt;

@@ -43,6 +43,7 @@ import {
   type ApplicationData,
   type ApplicationDataOptions,
   type ApplicationDataScope,
+  type CollectionLifetime,
   createApplicationDataOwner,
 } from './application-data.js';
 import type {
@@ -101,12 +102,8 @@ export function createApplicationData(
   return createApplicationDataOwner(
     scope,
     {
-      create: (definition, options, onWrite, onDenied, isClosed, admit) =>
-        createCollectionHandle(
-          definition,
-          { ...options, client },
-          { onWrite, onDenied, isClosed, admit },
-        ),
+      create: (definition, options, lifetime) =>
+        createCollectionHandle(definition, { ...options, client }, lifetime),
       clear: () => resolveQueryClient(client).clear(),
       invalidate: (sources) => {
         if (sources) invalidateSmrtWebCollections(client, sources);
@@ -1402,12 +1399,7 @@ export function createSmrtCollection<TData extends object>(
 function createCollectionHandle<TData extends object>(
   definition: SmrtWebCollectionDefinition<TData>,
   options: CreateSmrtCollectionOptions<TData>,
-  owner?: {
-    onWrite(): void;
-    onDenied(): void;
-    isClosed(): boolean;
-    admit?: () => Promise<unknown>;
-  },
+  owner?: CollectionLifetime,
 ): SmrtWebCollection<TData> {
   type Row = SmrtWebRow<TData>;
 
@@ -1549,14 +1541,19 @@ function createCollectionHandle<TData extends object>(
   // real fetch on the same client/key) nor preloads the dead engine.
   let disposed = false;
   const closed = () => owner && (disposed || owner.isClosed());
+  const unavailable = () => closed() || owner?.isSuspended();
   function checkLifetime(): void {
-    if (closed()) throw new Error('Application collection is disposed');
+    if (unavailable()) throw new Error('Application collection is unavailable');
   }
-  async function authorized<T>(run: () => Promise<T>): Promise<T> {
+  async function authorized<T>(
+    run: () => Promise<T>,
+    write = false,
+  ): Promise<T> {
     checkLifetime();
     try {
       const result = await run();
-      checkLifetime();
+      if (closed()) throw new Error('Application collection is disposed');
+      if (!write) checkLifetime();
       return result;
     } catch (error) {
       if (owner && !closed() && isDenied(error)) owner.onDenied();
@@ -1683,7 +1680,7 @@ function createCollectionHandle<TData extends object>(
       const wrapped = await runWrapMutation(capabilities, envelope, ctx);
       const result = wrapped.handled
         ? wrapped.result
-        : await (owner ? authorized(runFetcher) : runFetcher());
+        : await (owner ? authorized(runFetcher, true) : runFetcher());
       notifySettled(envelope, { ok: true, result });
       return { handled: wrapped.handled, result };
     } catch (error) {
@@ -1692,14 +1689,9 @@ function createCollectionHandle<TData extends object>(
     }
   };
 
-  let admission = owner?.admit;
   async function list(): Promise<Row[]> {
-    const admit = admission;
-    admission = undefined;
-    const initial = admit ? await admit() : undefined;
-    checkLifetime();
     return unwrapListResult(
-      initial ?? (await fetchers.list()),
+      await (owner ? owner.read(() => fetchers.list()) : fetchers.list()),
       definition.name,
     ) as Array<Row>;
   }
@@ -1893,16 +1885,16 @@ function createCollectionHandle<TData extends object>(
   >();
   const handle: SmrtWebCollection<TData> = {
     get toArray() {
-      return closed() ? [] : listOrderedRows();
+      return unavailable() ? [] : listOrderedRows();
     },
     get size() {
-      return closed() ? 0 : collection.size;
+      return unavailable() ? 0 : collection.size;
     },
     has(key) {
-      return !closed() && collection.has(key);
+      return !unavailable() && collection.has(key);
     },
     get(key) {
-      if (closed()) return undefined;
+      if (unavailable()) return undefined;
       const row = collection.get(key);
       return row === undefined ? undefined : toPlainRow<TData>(row);
     },
@@ -1966,7 +1958,7 @@ function createCollectionHandle<TData extends object>(
       checkLifetime();
       if (!owner) return subscribeWithListOrder(callback);
       const subscription = subscribeWithListOrder((changes) => {
-        if (!closed()) callback(changes);
+        if (!unavailable()) callback(changes);
       });
       subscriptions.set(subscription, callback);
       return {
@@ -2011,7 +2003,7 @@ function createCollectionHandle<TData extends object>(
             : await custom.call(fetchers, action, args, route);
         return throwIfSmrtWebError(value, `${action}(${definition.name})`);
       };
-      const result = await (owner ? authorized(run) : run());
+      const result = await (owner ? authorized(run, true) : run());
       owner?.onWrite();
       invalidateRelated();
       return result;

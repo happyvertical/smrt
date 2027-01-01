@@ -139,14 +139,19 @@ export interface OwnerOptions extends ApplicationDataOptions {
   ) => ReturnType<ApplicationView<unknown, unknown>['load']>;
 }
 
+export interface CollectionLifetime {
+  onWrite(): void;
+  onDenied(): void;
+  isClosed(): boolean;
+  isSuspended(): boolean;
+  read(load: () => Promise<unknown>): Promise<unknown>;
+}
+
 interface CollectionOwner {
   create<T extends object>(
     definition: SmrtWebCollectionDefinition<T>,
     options: CreateSmrtCollectionOptions<T>,
-    onWrite: () => void,
-    onDenied: () => void,
-    isClosed: () => boolean,
-    admit?: () => Promise<unknown>,
+    lifetime: CollectionLifetime,
   ): SmrtWebCollection<T>;
   clear(): void;
   invalidate?(sources?: readonly string[]): void;
@@ -169,18 +174,20 @@ export function createApplicationDataOwner(
   }
   const owned = new Set<SmrtWebCollection<object>>();
   const initialCollections = new Set<string>();
-  const pendingAdmissions = new Set<AbortController>();
+  const pendingReads = new Map<AbortController, string>();
   let initial = true;
   const disposers = new Set<() => void>();
   let shutdown: Promise<void> | undefined;
   let lifetime: ApplicationData['status'] = 'active';
   const views = createViewRegistry(scope, () => close('denied'), options);
 
-  function retireInitialData() {
+  function retireInitialData(sources?: readonly string[]) {
     initial = false;
-    const pending = [...pendingAdmissions];
-    pendingAdmissions.clear();
-    for (const controller of pending) controller.abort();
+    for (const [controller, name] of [...pendingReads]) {
+      if (sources?.length && !sources.includes(name)) continue;
+      pendingReads.delete(controller);
+      controller.abort();
+    }
   }
 
   function onDispose(listener: () => void) {
@@ -234,7 +241,7 @@ export function createApplicationDataOwner(
         options.live,
         (sources, reason) => {
           if (shutdown || views.suspended) return;
-          retireInitialData();
+          retireInitialData(sources);
           collections.invalidate?.(sources);
           views.invalidate(sources, reason);
         },
@@ -266,7 +273,7 @@ export function createApplicationDataOwner(
         ),
       ];
       const onWrite = () => {
-        retireInitialData();
+        retireInitialData(sources);
         views.invalidate(sources, 'write');
       };
       const { fetchers, basePath, fetchFn, hydration } = options;
@@ -276,46 +283,50 @@ export function createApplicationDataOwner(
           : undefined;
       if (shutdown || views.suspended)
         throw new Error('Collection unavailable in this mode');
-      const admission = seed?.admit;
-      const admit = admission
-        ? async () => {
-            if (!initial) return undefined;
-            const controller = new AbortController();
-            pendingAdmissions.add(controller);
-            try {
-              const cancelled = new Promise<undefined>((resolve) => {
-                controller.signal.addEventListener(
-                  'abort',
-                  () => resolve(undefined),
-                  { once: true },
-                );
+      let admission = seed?.admit;
+      // Query Core may reuse a pending initial read on invalidation. Fence
+      // the transport inside that flight and replace the obsolete list.
+      async function read(load: () => Promise<unknown>): Promise<unknown> {
+        while (!shutdown && !views.suspended) {
+          const controller = new AbortController();
+          pendingReads.set(controller, definition.name);
+          const admit = initial ? admission : undefined;
+          admission = undefined;
+          try {
+            const cancelled = new Promise<void>((resolve) => {
+              controller.signal.addEventListener('abort', () => resolve(), {
+                once: true,
               });
-              const rows = await Promise.race([
-                admission(controller.signal),
-                cancelled,
-              ]);
-              return controller.signal.aborted ? undefined : rows;
-            } catch (error) {
-              if (controller.signal.aborted) return undefined;
-              throw error;
-            } finally {
-              pendingAdmissions.delete(controller);
-            }
+            });
+            const result = await Promise.race([
+              admit ? admit(controller.signal) : load(),
+              cancelled,
+            ]);
+            if (!controller.signal.aborted) return result;
+          } catch (error) {
+            if (!controller.signal.aborted) throw error;
+          } finally {
+            pendingReads.delete(controller);
           }
-        : undefined;
+        }
+        throw new Error('Collection unavailable in this mode');
+      }
       const handle = collections.create<T>(
         definition,
         {
           fetchers,
           basePath,
           fetchFn,
-          ...(seed && !admit && initial && { initialData: seed.rows }),
+          ...(seed && !admission && initial && { initialData: seed.rows }),
           capabilities: [viewInvalidation<T>(onWrite)],
         },
-        onWrite,
-        () => close('denied'),
-        () => lifetime !== 'active' || views.suspended,
-        admit,
+        {
+          onWrite,
+          onDenied: () => close('denied'),
+          isClosed: () => lifetime !== 'active',
+          isSuspended: () => views.suspended,
+          read,
+        },
       );
       initialCollections.add(definition.name);
       owned.add(handle);
@@ -326,7 +337,7 @@ export function createApplicationDataOwner(
     hydrate: views.hydrate,
     seed: views.seed,
     invalidate: (sources) => {
-      retireInitialData();
+      retireInitialData(sources);
       collections.invalidate?.(sources);
       views.invalidate(sources, 'invalidate');
     },

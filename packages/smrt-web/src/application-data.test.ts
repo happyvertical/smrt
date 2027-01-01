@@ -134,6 +134,51 @@ it('retires a pending collection admission on invalidation, including an abort-i
   expect(collection.toArray).toEqual([{ id: 'first', title: 'current' }]);
 });
 
+it('replaces an obsolete initial list even if the old transport never settles', async () => {
+  const data = owner();
+  const first = Promise.withResolvers<unknown>();
+  const list = vi
+    .fn()
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce([{ id: 'one', title: 'fresh' }]);
+  const collection = data.collection(definition, {
+    fetchers: { list, create: async () => ({}) },
+  });
+  const pending = collection.preload();
+  await vi.waitFor(() => expect(list).toHaveBeenCalledOnce());
+  data.invalidate(['orders']);
+  await pending;
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(collection.get('one')?.title).toBe('fresh');
+  first.resolve([{ id: 'one', title: 'old' }]);
+  await first.promise;
+  expect(collection.get('one')?.title).toBe('fresh');
+});
+
+it('keeps a committed mutation successful when the host pauses during transport', async () => {
+  const data = owner();
+  const created = Promise.withResolvers<{ id: string; title: string }>();
+  const create = vi.fn(() => created.promise);
+  const persisted: { id: string; title: string }[] = [];
+  const collection = data.collection(definition, {
+    fetchers: { list: async () => [...persisted], create },
+  });
+  await collection.preload();
+  const write = collection.insert({ id: 'temp', title: 'saved' });
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  data.suspend();
+  expect(collection.toArray).toEqual([]);
+  expect(() =>
+    collection.insert({ id: 'other', title: 'forbidden' }),
+  ).toThrow();
+  persisted.push({ id: 'saved', title: 'saved' });
+  created.resolve(persisted[0]);
+  await write.isPersisted.promise;
+  data.resume();
+  await vi.waitFor(() => expect(collection.toArray).toEqual(persisted));
+  expect(create).toHaveBeenCalledOnce();
+});
+
 it('clears the whole owner when conditional collection admission is denied', async () => {
   const data = owner();
   const { options, list, admit } = collectionBootstrap();
@@ -481,19 +526,14 @@ it('checks the current revision in the background without admitting new subscrib
   const entrant = data.open(view, 'home');
   expect(entrant.state.value).toBeUndefined();
   expect(view.load).toHaveBeenCalledTimes(2);
-  const next = Promise.withResolvers<Awaited<ReturnType<typeof view.load>>>();
-  view.load.mockReturnValueOnce(next.promise);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(view.load.mock.calls[1][1].signal.aborted).toBe(true);
-  expect(view.load.mock.calls[2][1].revision).toBe('v1');
+  expect(view.load.mock.calls[1][1].signal.aborted).toBe(false);
+  expect(view.load).toHaveBeenCalledTimes(2);
   expect(handle.state.value).toBe('first');
   expect(entrant.state.value).toBeUndefined();
-  pending.resolve({ kind: 'data', value: 'superseded' });
+  pending.resolve({ kind: 'unchanged', revision: 'v1' });
   await pending.promise;
   expect(handle.state.value).toBe('first');
-  expect(entrant.state.value).toBeUndefined();
-  next.resolve({ kind: 'unchanged', revision: 'v1' });
-  await next.promise;
   expect(entrant.state.value).toBe('first');
   expect(data.diagnostics().views[0]).toMatchObject({
     reason: 'recheck',
