@@ -67,6 +67,14 @@ export function courseFacts(
   ]);
 }
 
+// Prepared DTOs are plain records, arrays, scalars and Dates. A Date can still
+// change internally when frozen, so the serialization is also checked at use.
+function freezeData(value: unknown) {
+  if (!value || typeof value !== 'object') return;
+  for (const child of Object.values(value)) freezeData(child);
+  Object.freeze(value);
+}
+
 /** Private provenance binds the original array, never a client-supplied DTO. */
 export function remember(
   db: DatabaseInterface,
@@ -92,6 +100,7 @@ export function remember(
     facts.reduce((size, fact) => size + fact.length, 0) > 512 * 1024
   )
     return;
+  freezeData(plans);
   sources.set(plans, { db, page, actor, facts, value });
 }
 

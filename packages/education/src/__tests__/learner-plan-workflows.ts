@@ -1,4 +1,5 @@
 import {
+  withCallerOwnedDatabaseTransaction,
   withoutPageReadScope,
   withPageReadScope,
 } from '@happyvertical/smrt-core';
@@ -463,8 +464,11 @@ export async function assertPreparedOverview(f: Fixture) {
   let learnerAllowed = true;
   let catalogAllowed = true;
   const authorize = vi.fn(
-    ({ executor }: { executor: DatabaseInterface }) =>
-      learnerAllowed && executor === f.db,
+    ({
+      executor,
+    }: {
+      executor: DatabaseInterface;
+    }): boolean | Promise<boolean> => learnerAllowed && executor === f.db,
   );
   const service = new LearnerPlanService(
     f.db,
@@ -498,6 +502,22 @@ export async function assertPreparedOverview(f: Fixture) {
   expect(authorize).toHaveBeenCalled();
   expect(project).not.toHaveBeenCalled();
   expect(await verify(structuredClone(plans))).toBe(false);
+  expect(Object.isFrozen(plans)).toBe(true);
+  expect(Object.isFrozen(plans[0].lessons[0].lesson)).toBe(true);
+  expect(() => plans.pop()).toThrow(TypeError);
+  const foreign = { ...f.parent, tenantId: String(f.foreign.tenantId) };
+  expect(
+    await f.as(foreign, () =>
+      withPageReadScope(() => service.verifyPreparedOverview(foreign, plans)),
+    ),
+  ).toBe(false);
+  expect(
+    await page(() =>
+      withCallerOwnedDatabaseTransaction(f.db, () =>
+        service.verifyPreparedOverview(f.parent, plans),
+      ),
+    ),
+  ).toBe(false);
   expect(
     await f.as(f.own, () =>
       withPageReadScope(() => service.verifyPreparedOverview(f.own, plans)),
@@ -565,6 +585,22 @@ export async function assertPreparedOverview(f: Fixture) {
   expect(await verify(beforeEnrollment)).toBe(false);
   const paused = await prepare();
   expect(await verify(paused)).toBe(true);
-  paused.pop();
-  expect(await verify(paused)).toBe(false);
+  let release!: () => void;
+  let signal!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const entered = new Promise<void>((resolve) => {
+    signal = resolve;
+  });
+  authorize.mockImplementationOnce(async () => {
+    signal();
+    await gate;
+    return true;
+  });
+  const pending = verify(paused);
+  await entered;
+  paused[0].progressEvidence?.at.setTime(0);
+  release();
+  expect(await pending).toBe(false);
 }
