@@ -120,6 +120,7 @@ export interface ApplicationData {
   suspend(): void;
   resume(): void;
   diagnostics(): ApplicationDataDiagnostics;
+  /** Listeners run immediately on revocation. Disposal awaits returned cleanup promises. */
   onDispose(listener: () => void): () => void;
   dispose(): Promise<void>;
 }
@@ -204,7 +205,7 @@ export function createApplicationDataOwner(
     lifetime = status === 'denied' ? 'denied' : 'disposed';
     const pending = [...owned];
     owned.clear();
-    const cleanup: Promise<void>[] = [];
+    const cleanup: Promise<unknown>[] = [];
     shutdown = Promise.resolve().then(async () => {
       const results = await Promise.allSettled(cleanup);
       collections.clear();
@@ -219,7 +220,10 @@ export function createApplicationDataOwner(
     for (const handle of pending) cleanup.push(handle.cleanup());
     for (const dispose of disposers) {
       try {
-        dispose();
+        // A replacement owner must not mount the same durable queue before
+        // its previous registration releases the namespace.
+        const result: unknown = dispose();
+        if (result !== shutdown) cleanup.push(Promise.resolve(result));
       } catch {
         cleanup.push(Promise.reject(new Error('Application disposer failed')));
       }
