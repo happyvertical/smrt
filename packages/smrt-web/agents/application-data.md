@@ -269,3 +269,83 @@ writes, `suspend` before pausing and `resume` to recheck active reads.
 Local views reject seeding, collection access and hosted offline fallback.
 Switching execution modes requires disposal and a new owner. The host retains
 custody of credentials, grants, storage and pending writes in each mode.
+
+## Shell connections
+
+Use one `createShellConnections()` per installed application. The trusted host
+lists the available installation, principal and tenant combinations. Each
+choice has a stable opaque `id` and one target (`local`, `cloud` or `paired`).
+Keep the ID stable across restarts and upgrades. Never reuse an ID for a
+different membership. The host supplies display labels separately. Keep
+credentials, callback URLs, paths and transient ports out of all identifiers.
+
+```ts
+import {
+  createShellConnections, resolveShellCapabilities,
+} from '@happyvertical/smrt-web';
+
+const sessions = createShellConnections({
+  app: host.appId,
+  capabilities: resolveShellCapabilities(
+    { preset: 'local-and-cloud', offline: true },
+    host.installedCapabilities,
+  ),
+  connections: await host.listConnections(),
+  async authorize(choice, signal) {
+    const grant = await host.admit(choice, signal);
+    if (!grant) return undefined;
+    const { target, scope, expiresAt } = grant;
+    return target === 'local'
+      ? { target, scope, expiresAt, service: host.localService }
+      : { target, scope, expiresAt };
+  },
+  signOut: (choice) => host.revokeSession(choice),
+});
+
+const unsubscribe = sessions.subscribe(({ status, connection }) => {
+  // Unmount old consumers whenever the active owner changes.
+  render(status, connection, sessions.owner);
+});
+await sessions.restore(host.savedConnectionId);
+```
+
+The host methods in the example stand for platform and authentication
+adapters. Each `authorize` call must independently check the live session
+and membership and return the verified scope. Never echo the selection as
+proof of access. Use the token returned by a successful server-side
+`SessionService.switchTenant()` in the host transport. Keep the rotating
+credential out of `scope.authorization`, which is an opaque context handle.
+For local access, use the installation's existing owner bootstrap and tenant.
+No cloud account is required. A local service still checks permission on every
+operation. Use the stable installation handle as `scope.server`, the authenticated
+actor as `scope.principal`, and `mode: 'local'` for local execution. Both remote
+targets use `mode: 'hosted'` and must not supply a local service.
+
+Use `select(id)` after a user choice. `restore()` without an ID selects only
+a sole local connection. An unknown saved ID never falls back to a different
+connection. Both operations return true only on successful activation. A
+valid new selection immediately retires the previous owner. Admissions run
+in order to avoid racing host-side session rotation. Honor the abort signal
+and settle cancelled operations promptly. Superseded results are ignored.
+A failed authorization leaves no owner. Replace the controller after
+`await sessions.dispose()` when the host inventory changes.
+
+Call `suspend()` before leaving the trusted surface. On wake, reconnect or
+reauthentication, `await sessions.resume()` to check the current selection
+again and mount a fresh owner. Pass `expiresAt` in Unix milliseconds when
+available. On native revocation call `sessions.expire(owner)` with the affected
+owner, so a late event cannot revoke its replacement. Timers cannot guarantee
+freshness while an app is asleep. Never skip live checks for protected
+operations. On logout, `await sessions.signOut()` and clear any saved selection.
+If host revocation fails, the owner remains closed and sign-out can be retried.
+At teardown, call `unsubscribe()` and `await sessions.dispose()`.
+
+When mounting a [trusted outbox](offline-outbox.md#trusted-shell-drafts),
+capture the active owner and verify `sessions.owner === owner` and
+`sessions.matches(scope)` in addition to the host's live grant for the exact
+destination. The match checks the application, connection, contract and
+learner. It cannot authorize a destination or a native operation. Register
+`owner.onDispose(() => outbox.dispose())` so a switch aborts pending work
+and waits for the old queue registration to close before remount. Return the
+cleanup promise from the listener. Do not await another session transition
+inside cleanup. Closing a registration preserves unpublished work.

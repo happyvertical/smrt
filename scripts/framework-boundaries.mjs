@@ -31,6 +31,10 @@ const retiring = new Set([
   'smrt-capacitor-app',
   'smrt-capacitor-session',
 ]);
+// These are configuration presets inside one shell, never public hosts.
+// An offline transport, cache or other data-only library is not a host.
+const presetShell =
+  /^smrt-(?:hosted|offline(?:-capable)?|standalone|local-and-cloud|paired)-(?:host|shell|sub-?shell)(?:-|$)/;
 const alternativeShell =
   /^smrt-(?:(?:capacitor|tauri|electron|react-native)(?:-|$)|(?:web|android|ios|windows|macos|linux|mobile|desktop)-(?:host|shell|wrapper|runtime)(?:-|$))/;
 
@@ -120,7 +124,7 @@ function* manifestReferences(dir, pkg, manifests) {
   // Removing an old package also removes its admission. Check nested manifests
   // too, since the workspace can include members below the package root.
   const name = happyVerticalName(pkg.name);
-  if (retiring.has(name) || alternativeShell.test(name)) {
+  if (retiring.has(name) || alternativeShell.test(name) || presetShell.test(name)) {
     yield 'platform:' + name;
   }
   if (products.test(pkg.name) || editor.test(pkg.name) || builder.test(pkg.name)) yield pkg.name;

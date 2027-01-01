@@ -73,6 +73,25 @@ describe('peer desktop platform contracts', () => {
       expect(fixture.calls.at(-1)?.args).toContain(bundles);
       expect(platform.capabilities(target)).toMatchObject({
         installer: bundles,
+        shell: {
+          packagedUI: true,
+          hostedUI: false,
+          local: true,
+          cloud: true,
+          paired: false,
+          offline: false,
+        },
+        cloudWindowShell:
+          target === 'aarch64-apple-darwin'
+            ? {
+                packagedUI: false,
+                hostedUI: true,
+                local: false,
+                cloud: true,
+                paired: false,
+                offline: false,
+              }
+            : null,
         folderPicker: 'available',
         camera: 'unsupported',
       });

@@ -6058,6 +6058,71 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Select a setting to edit.',
     },
     {
+      key: 'ui.shell_controls.action_failed',
+      locale: 'en',
+      template: 'Could not complete the action. Try again.',
+    },
+    {
+      key: 'ui.shell_controls.conflicts',
+      locale: 'en',
+      template: 'Conflicts ({count})',
+    },
+    {
+      key: 'ui.shell_controls.connect',
+      locale: 'en',
+      template: 'Connect to {label}',
+    },
+    {
+      key: 'ui.shell_controls.connecting',
+      locale: 'en',
+      template: 'Connecting…',
+    },
+    {
+      key: 'ui.shell_controls.connection',
+      locale: 'en',
+      template: 'Connection',
+    },
+    {
+      key: 'ui.shell_controls.failed',
+      locale: 'en',
+      template: 'Failed ({count})',
+    },
+    {
+      key: 'ui.shell_controls.reauthorize',
+      locale: 'en',
+      template: 'Sign in again',
+    },
+    {
+      key: 'ui.shell_controls.review',
+      locale: 'en',
+      template: 'Review pending work',
+    },
+    {
+      key: 'ui.shell_controls.review_conflicts',
+      locale: 'en',
+      template: 'Review conflicts',
+    },
+    {
+      key: 'ui.shell_controls.sync',
+      locale: 'en',
+      template: 'Sync now',
+    },
+    {
+      key: 'ui.shell_controls.syncing',
+      locale: 'en',
+      template: 'Syncing…',
+    },
+    {
+      key: 'ui.shell_controls.unavailable',
+      locale: 'en',
+      template: 'Pending work is unavailable.',
+    },
+    {
+      key: 'ui.shell_controls.unsent',
+      locale: 'en',
+      template: '{count} unsent',
+    },
+    {
       key: 'ui.shell_icon.archive',
       locale: 'en',
       template: 'archive',

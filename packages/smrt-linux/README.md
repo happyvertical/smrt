@@ -24,6 +24,11 @@ inhibition depends on the desktop session's D-Bus support.
 `capabilities(triple)` reports camera and the native cloud companion window
 as unsupported.
 
+For tenant-aware local launch, use `capabilities(triple).shell` and the
+server-only `readDesktopConnection` from this package's `./host` entry.
+See [shell capabilities and local connections](../smrt-desktop/README.md#shell-capabilities-and-local-connections)
+for hosted window limits, admission and the packed desktop proof.
+
 ## Optional local inference
 
 Use `@happyvertical/smrt-linux/local-inference` in browser code for

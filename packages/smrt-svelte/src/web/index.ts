@@ -78,6 +78,7 @@ export {
   type RemoteQueryBinding,
   remoteQuery,
 } from './remote-query.svelte.js';
+export { default as ShellControls } from './ShellControls.svelte';
 export {
   type UseStepSurfaceOptions,
   useStepSurface,

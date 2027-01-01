@@ -22,6 +22,7 @@ export default defineConfig({
         'file-upload',
         'activity-ticker',
         'phone-heading',
+        'shell-controls',
         'r63-forms/index',
         'forced-colors',
         'styleless',

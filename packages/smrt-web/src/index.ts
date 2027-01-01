@@ -56,6 +56,11 @@ import {
   mutationTargetHydrators,
   persistedMutationResults,
 } from './internal.js';
+import {
+  type ShellConnectionOptions,
+  type ShellConnections,
+  shellConnections,
+} from './shell-connections.js';
 import { isDenied } from './view-registry.js';
 
 export {
@@ -91,8 +96,36 @@ export {
   viewSnapshotNamespace,
   wipeViewSnapshots,
 } from './persistence/view-snapshots.js';
+export {
+  resolveShellCapabilities,
+  type ShellCapabilities,
+  type ShellConfiguration,
+  type ShellPreset,
+} from './shell-capabilities.js';
+export type {
+  ShellAdmission,
+  ShellConnection,
+  ShellConnectionOptions,
+  ShellConnectionState,
+  ShellConnections,
+} from './shell-connections.js';
+export {
+  createShellOutbox,
+  type ShellDraft,
+  type ShellOutbox,
+  type ShellOutboxOptions,
+  type ShellOutboxScope,
+  type ShellOutboxSummary,
+} from './shell-outbox.js';
 export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
 export { createApplicationViewSeed } from './view-registry.js';
+
+/** Bind one application data owner at a time to a host-verified connection. */
+export function createShellConnections(
+  options: ShellConnectionOptions,
+): ShellConnections {
+  return shellConnections(options, createApplicationData);
+}
 
 export function createApplicationData(
   scope: ApplicationDataScope,

@@ -16,6 +16,19 @@ seeds, live rechecks, destination preload, inspection, public offline snapshots
 and local execution. The [Svelte browser fixture](../smrt-svelte/e2e/application-data/README.md)
 demonstrates the server-to-client handoff and navigation.
 
+For an installed app, [select the available capabilities](agents/shell-capabilities.md)
+with `resolveShellCapabilities()`. Use [`createShellConnections()`](agents/application-data.md#shell-connections)
+to manage one authorized installation, user and tenant at a time. Keep
+[trusted shell drafts](agents/offline-outbox.md#trusted-shell-drafts) separate
+from disposable caches with `createShellOutbox()`. Only the trusted packaged
+client may open native attachments or authorize sends.
+
+After building the workspace and installing Playwright Chromium, run
+`node scripts/verify-packed-shell.mjs` from the repository root. Set
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing Chromium executable.
+The smoke test exercises the packed shell API, tenant switching, reload and
+a pending submission delivered once after retry.
+
 Query-backed surfaces can use `createSmrtWebQuery(collection, transport)` to
 fetch one canonical bounded page. Visible runs update state; `background`,
 `prefetch`, and `silent` runs stay out of visible state. The controller keeps

@@ -27,6 +27,23 @@ import {
 } from './run.js';
 import { findPackageRoot } from './runtime.js';
 
+// A package can call an authenticated cloud service from its own UI. The
+// optional cloud window is a separate build, never a privileged local page.
+const packagedShell = Object.freeze({
+  packagedUI: true,
+  hostedUI: false,
+  local: true,
+  cloud: true,
+  paired: false,
+  offline: false,
+});
+const cloudWindowShell = Object.freeze({
+  ...packagedShell,
+  packagedUI: false,
+  hostedUI: true,
+  local: false,
+});
+
 export function createDesktopPlatform(installers: TargetInstallers) {
   const targets = deepFreeze({ ...installers });
   const supportedTargets = Object.freeze(
@@ -42,6 +59,11 @@ export function createDesktopPlatform(installers: TargetInstallers) {
       }
       return {
         installer: installer.bundles,
+        shell: packagedShell,
+        cloudWindowShell:
+          installer.cloudCompanionMinVersion === undefined
+            ? null
+            : cloudWindowShell,
         folderPicker: 'available',
         camera: 'unsupported',
         cloudCompanion:

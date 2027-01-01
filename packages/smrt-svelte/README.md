@@ -134,6 +134,37 @@ state.
 
 ## Usage
 
+### Connection and offline controls
+
+Mount the optional `ShellControls` from `@happyvertical/smrt-svelte/web` in
+the trusted client. Supply a [connection manager](../smrt-web/README.md)
+and, when available, the active owner's authorized outbox.
+
+```svelte
+<script lang="ts">
+  import { ShellControls } from '@happyvertical/smrt-svelte/web';
+</script>
+
+<ShellControls
+  {connections}
+  {outbox}
+  label={(choice) => displayNameFor(choice)}
+  onReview={(choice, counts) => openPendingWork(choice, counts)}
+/>
+```
+
+The host supplies safe display names for the installation, account and tenant
+choices it offers, including while signed out. Omit `label` to hide selection.
+A sole local owner has no picker. Use `connections.restore()` at startup to
+admit that owner. The host's authorization handler also runs on **Sign in again**.
+
+Replace the outbox on every ownership change and verify the exact destination
+in its authorization hook. The component unsubscribes from inactive scopes
+and shows counts only. **Sync now** resumes pending submissions. Reviewing
+drafts, failed submissions and conflicts calls the optional `onReview` handler.
+The product decides how to resolve them. Mounting these controls never
+publishes a draft or transfers work to another tenant.
+
 ### Query-backed data surfaces
 
 Use the web binding when a table should render one remote page instead of

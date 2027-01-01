@@ -1105,6 +1105,23 @@ test('the platform gate rejects parallel hosts, retired packages and new depende
     }
   }));
 
+test('shell presets cannot become competing hosts, while offline helpers stay independent', () =>
+  withRoot(recorded({
+    'packages/offline/package.json': JSON.stringify({ name: '@happyvertical/smrt-offline-outbox' }),
+  }), (root) => {
+    const clean = run(CHECK, root);
+    assert.equal(clean.code, 0, clean.output);
+    const names = ['hosted-shell', 'offline-capable-host', 'standalone-sub-shell', 'paired-subshell', 'local-and-cloud-shell'];
+    for (const name of names) {
+      const dir = join(root, 'packages', name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@happyvertical/smrt-' + name }));
+    }
+    const result = run(CHECK, root);
+    assert.equal(result.code, 1);
+    for (const name of names) assert.ok(result.output.includes('→ platform:smrt-' + name), result.output);
+  }));
+
 test('only matching platform peers can consume shared mobile and desktop implementation', () => {
   const files = {};
   for (const [library, peers] of [
