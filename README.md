@@ -303,9 +303,9 @@ support standalone, hosted HTTPS and paired desktop execution.
 | [`smrt-playground`](./packages/smrt-playground/README.md) | Preview | Package playground discovery, runtime, and host components. |
 | [`smrt-playground-host`](./packages/smrt-playground/host/README.md) | Internal | Private SvelteKit end-to-end test host for the playground runtime. |
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
-| [`smrt-windows`](./packages/smrt-windows/README.md) | Preview | Packages standalone Windows apps as NSIS installers for x64 and ARM64. |
-| [`smrt-macos`](./packages/smrt-macos/README.md) | Preview | Packages standalone macOS app bundles with support for native capabilities on Apple Silicon. |
-| [`smrt-linux`](./packages/smrt-linux/README.md) | Preview | Packages standalone Linux apps as glibc-based Debian packages. |
+| [`smrt-windows`](./packages/smrt-windows/README.md) | Preview | Packages standalone Windows apps as NSIS installers for x64 and ARM64. Provides verified Node acquisition and optional managed inference. |
+| [`smrt-macos`](./packages/smrt-macos/README.md) | Preview | Packages standalone macOS app bundles with native capabilities on Apple Silicon. Provides verified Node acquisition and optional managed inference. |
+| [`smrt-linux`](./packages/smrt-linux/README.md) | Preview | Packages standalone Linux apps as glibc-based Debian packages. Provides verified Node acquisition and optional managed inference. |
 | [`smrt-desktop`](./packages/smrt-desktop/README.md) | Internal | Shared Tauri wrapper and Node runtime implementation used by the three desktop packages. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
 | [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |

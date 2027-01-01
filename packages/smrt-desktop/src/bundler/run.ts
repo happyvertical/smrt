@@ -88,10 +88,10 @@ import type {
 } from './node-dist.js';
 import {
   isGpgVerified,
-  lookupPinProvenance,
   type NodePinProvenance,
   pinnedVersions,
 } from './node-pins.js';
+import { checkNodeRelease, verifyNodeExecutable } from './node-release.js';
 import { type BundlePlan, hostTriple } from './options.js';
 import {
   assertResolvesToItself,
@@ -540,17 +540,12 @@ export async function runBundle(
     pinnedVersions().find((candidate) => candidate.startsWith('26.')) ??
     pinnedVersions()[0];
   if (nodeVersion === undefined) throw new BundleError('internal');
-  const nodePin: NodePinProvenance = (() => {
-    try {
-      return (seams.nodePinProvenance ?? lookupPinProvenance)(nodeVersion);
-    } catch (error) {
-      throw BundleError.from(error, 'node');
-    }
-  })();
+  const nodePin = checkNodeRelease(
+    nodeVersion,
+    plan.requireVerifiedPins,
+    seams.nodePinProvenance,
+  );
   if (!isGpgVerified(nodePin)) {
-    if (plan.requireVerifiedPins) {
-      throw new BundleError('node_pin_unverified', { stage: 'node' }, 'node');
-    }
     warnings.push(
       `WARNING: the Node ${nodeVersion} pin is NOT verified against the Node.js release signature (gpg). Do not release or sign this bundle; build it with --require-verified-pins to refuse unverified pins`,
     );
@@ -1356,13 +1351,7 @@ export async function runBundle(
           : { archivePath: plan.node.archive }),
         offline: plan.offline,
         env: seams.env,
-        verifyBinary: async (binary) => {
-          const verdict = await verifyNativeFile(binary, spec, {
-            requireNative: true,
-            expectKind: 'executable',
-          });
-          if (!verdict.ok) throw new BundleError('internal');
-        },
+        verifyBinary: (binary) => verifyNodeExecutable(binary, spec),
       });
       return { acquired, version };
     });

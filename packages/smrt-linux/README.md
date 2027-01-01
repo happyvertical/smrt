@@ -12,8 +12,26 @@ Programmatic builds use this package's `createBundlePlan`, `runBundle`,
 `createBuildPlan` and `runBuild`. Migrate direct build and bundle imports from
 the shared desktop implementation to this package.
 
+For a worker that needs only Node and its license, use this package's
+[`acquireNodeRuntime`](../smrt-desktop/README.md#standalone-node-for-a-worker)
+with a supported target, exact version and output directory.
+
 The Node-only `@happyvertical/smrt-linux/host` entry provides the native folder
 picker and idle sleep leases over the private sidecar channel. Idle sleep
 inhibition depends on the desktop session's D-Bus support.
 `capabilities(triple)` reports camera and the native cloud companion window
 as unsupported.
+
+## Optional local inference
+
+Use `@happyvertical/smrt-linux/local-inference` in browser code for
+`LocalInferenceReadiness`, request and reply types, and local errors.
+In the trusted Node sidecar, import `createModelBank`, `ModelPackManifest`,
+`LLAMA_MODEL_CATALOG`, `checkManagedLlamaRuntime` and
+`createOnDemandLlamaProvider` from `@happyvertical/smrt-linux/managed-inference`.
+Linux still requires measured GPU, driver and memory qualification.
+An archive that verifies alone cannot start inference.
+
+[Upgrade existing installations](../smrt-desktop/README.md#managed-inference-migration)
+without moving the app's model bank. The app owns model choice, consent,
+license acceptance and routing. A failed local request stays local.

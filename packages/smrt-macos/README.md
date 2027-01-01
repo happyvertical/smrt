@@ -13,9 +13,27 @@ Programmatic builds use this package's `createBundlePlan`, `runBundle`,
 `createBuildPlan` and `runBuild`. Migrate direct build and bundle imports from
 the shared desktop implementation to this package.
 
+For a worker that needs only Node and its license, use this package's
+[`acquireNodeRuntime`](../smrt-desktop/README.md#standalone-node-for-a-worker)
+with a supported target, exact version and output directory.
+
 The Node-only `@happyvertical/smrt-macos/host` entry provides the native folder
 picker and idle sleep leases over the private sidecar channel. The
 `capabilities(triple)` function lists target support. Camera is unsupported.
 Apple Silicon can opt into the Apple Foundation Models bridge, the cloud
 companion window or the private documents interface under their existing
 platform requirements and app permission checks.
+
+## Optional local inference
+
+Use `@happyvertical/smrt-macos/local-inference` in browser code for
+`LocalInferenceReadiness`, request and reply types, and local errors.
+In the trusted Node sidecar, import `createModelBank`, `ModelPackManifest`,
+`LLAMA_MODEL_CATALOG`, `checkManagedLlamaRuntime` and
+`createOnDemandLlamaProvider` from `@happyvertical/smrt-macos/managed-inference`.
+The packaged downloader pins the Darwin arm64 release. Hardware, memory
+and file verification still determine readiness.
+
+[Upgrade existing installations](../smrt-desktop/README.md#managed-inference-migration)
+without moving the app's model bank. The app owns model choice, consent,
+license acceptance and routing. A failed local request stays local.
