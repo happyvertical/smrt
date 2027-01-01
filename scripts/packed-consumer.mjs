@@ -45,6 +45,12 @@ export function copyPackedProducerSupportFiles(root, producer, selectedPackages 
     mkdirSync(dirname(resolve(producer, verifier)), { recursive: true });
     copyFileSync(resolve(root, verifier), resolve(producer, verifier));
   }
+  // The shared Vite config imports this build helper even for standalone web clients.
+  const helper = 'packages/core/src/utils/import-workspace-module.ts';
+  if (existsSync(resolve(root, helper))) {
+    mkdirSync(dirname(resolve(producer, helper)), { recursive: true });
+    copyFileSync(resolve(root, helper), resolve(producer, helper));
+  }
   // mobile-contract prepack verifies these checked-in sibling outputs. They
   // are build evidence, not an additional runtime package in the consumer.
   if (selectedPackages.includes('@happyvertical/smrt-mobile-contract')) {

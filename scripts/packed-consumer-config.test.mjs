@@ -16,6 +16,9 @@ test('isolated producer resolves unselected project references without borrowing
     mkdirSync(resolve(root, 'packages/cli/src'), { recursive: true });
     mkdirSync(resolve(root, 'packages/cli/node_modules'), { recursive: true });
     mkdirSync(producer);
+    const helper = 'packages/core/src/utils/import-workspace-module.ts';
+    mkdirSync(resolve(root, 'packages/core/src/utils'), { recursive: true });
+    writeFileSync(resolve(root, helper), '// build helper');
     writeFileSync(resolve(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true }, references: [{ path: './packages/cli' }] }));
     writeFileSync(resolve(root, 'packages/cli/tsconfig.json'), JSON.stringify({ extends: './tsconfig.build.json', include: ['src/*.ts'] }));
     writeFileSync(resolve(root, 'packages/cli/tsconfig.build.json'), JSON.stringify({ extends: '../../tsconfig.json', compilerOptions: { composite: true } }));
@@ -24,6 +27,7 @@ test('isolated producer resolves unselected project references without borrowing
     const referenced = () => ts.createProgram({ rootNames: [], options: {}, projectReferences: [{ path: resolve(producer, 'packages/cli') }] }).getResolvedProjectReferences()?.[0];
     assert.equal(referenced(), undefined, 'baseline lacks the referenced config');
     copyPackedProducerSupportFiles(root, producer);
+    assert.equal(readFileSync(resolve(producer, helper), 'utf8'), '// build helper');
     const parsed = referenced();
     assert.ok(parsed);
     assert.equal(parsed.commandLine.options.strict, true);
