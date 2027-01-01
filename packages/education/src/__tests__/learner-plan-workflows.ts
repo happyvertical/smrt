@@ -1,9 +1,11 @@
+import { withPageReadScope } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { expect } from 'vitest';
 import {
   EnrollmentCollection,
   LessonProgressCollection,
 } from '../collections.js';
+import { createCoursePlanReuse } from '../course-plan-reuse.js';
 import { LearnerPlanService } from '../learner-plan-service.js';
 import { LearnerAuthorizationError } from '../learner-service.js';
 import { learnerFixture } from './learner-workflows.js';
@@ -375,4 +377,81 @@ export async function assertPlanOverviewParity(f: Fixture) {
     await expect(
       f.as(request, () => f.service.listPlanOverview(request)),
     ).rejects.toThrow(LearnerAuthorizationError);
+}
+
+/** Cross-page reuse retains only verified structure, never decisions or progress. */
+export async function assertPlanReuse(f: Fixture) {
+  const coursePlanReuse = createCoursePlanReuse();
+  const observed: string[] = [];
+  let learnerAllowed = true;
+  let catalogAllowed = true;
+  const service = new LearnerPlanService(
+    f.db,
+    ({ own, relationshipTypeId, executor }) =>
+      learnerAllowed &&
+      executor === f.db &&
+      (own || relationshipTypeId === f.guardianType.id),
+    ({ executor }) => catalogAllowed && executor === f.db,
+    {
+      coursePlanReuse,
+      coursePlanReuseObserver: (outcome) => observed.push(outcome),
+    },
+  );
+  const read = (request = f.own) =>
+    f.as(request, () =>
+      withPageReadScope(() => service.listPlanOverview(request)),
+    );
+  await f.as(f.parent, async () => {
+    f.course.modality = 'online';
+    await f.course.save();
+    f.lesson.externalUrl = 'https://school.example/lesson';
+    await f.lesson.save();
+    f.secondLesson.externalUrl = 'https://school.example/next';
+    await f.secondLesson.save();
+  });
+  const initial = await read();
+  expect(initial[0].lessons[0].lesson.sourceUrl).toBe(f.lesson.externalUrl);
+  expect(observed).toEqual(['build']);
+  expect(await read()).toEqual(initial);
+  expect(observed).toEqual(['build', 'hit']);
+
+  learnerAllowed = false;
+  await expect(read()).rejects.toThrow(LearnerAuthorizationError);
+  learnerAllowed = true;
+  await expect(
+    read({ ...f.parent, guardianRelationshipId: undefined }),
+  ).rejects.toThrow(LearnerAuthorizationError);
+  catalogAllowed = false;
+  expect((await read())[0]).toMatchObject({
+    availability: 'unavailable',
+    lessons: [],
+  });
+  expect(observed).toEqual(['build', 'hit']);
+  catalogAllowed = true;
+  await f.as(f.own, () =>
+    f.service.startLesson({
+      ...f.own,
+      enrollmentId: f.enrollment.id,
+      lessonId: String(f.lesson.id),
+    }),
+  );
+  const changed = await read(f.parent);
+  expect(changed[0].lessons[0].progress?.status).toBe('in_progress');
+  expect(observed.at(-1)).toBe('hit');
+  await f.as(f.parent, async () => {
+    f.course.title = 'Live course';
+    await f.course.save();
+    f.lesson.externalUrl = 'https://user:password@school.example/lesson';
+    await f.lesson.save();
+  });
+  const edited = await read();
+  expect(edited[0].course?.title).toBe('Live course');
+  expect(edited[0].lessons[0].lesson.sourceUrl).toBeUndefined();
+  expect(edited[0].nextActionableLessonId).toBe(f.secondLesson.id);
+  expect(observed.at(-1)).toBe('build');
+  expect(await read()).toEqual(edited);
+  expect(observed.at(-1)).toBe('hit');
+  coursePlanReuse.clear();
+  expect(await read()).toEqual(edited);
+  expect(observed.at(-1)).toBe('build');
 }

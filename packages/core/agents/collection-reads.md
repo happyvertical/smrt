@@ -464,6 +464,11 @@ SQL, and scalar bindings. Each caller gets its own copy and follows the usual
 interceptor and hydration path. A process cache is unnecessary. Without the
 scope, normal cache options apply.
 
+Use `hasPageReadScope()` when a service requires an active page to opt into
+derived work. Recheck after asynchronous work before using or retaining it.
+A suspended or finished scope returns false. The predicate grants no access,
+and transaction eligibility still requires a check against the executor.
+
 Declare a private `createPageRead<T>()` once per operation for immutable facts
 outside collections. Include all actor, tenant and read inputs in its key.
 Never share a mutable model, an authorization decision, or a database handle.

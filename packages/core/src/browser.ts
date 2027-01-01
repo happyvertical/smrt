@@ -1012,12 +1012,14 @@ export {
   type MigrationWaitOptions,
   type StartupGuardOptions,
 } from './migrations/startup-guard.js';
+export { defineNamedQuery } from './named-query.js';
 export {
   type OperationPermissionAlias,
   resolveOperationPermissionAlias,
 } from './operation-permission.js';
 export {
   createPageRead,
+  hasPageReadScope,
   pageTableExists,
   withoutPageReadScope,
   withPageReadScope,

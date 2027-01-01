@@ -1130,6 +1130,7 @@ export type {
 export { defineNamedQuery } from './named-query.js';
 export {
   createPageRead,
+  hasPageReadScope,
   pageTableExists,
   withoutPageReadScope,
   withPageReadScope,

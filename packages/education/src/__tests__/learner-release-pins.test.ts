@@ -24,6 +24,7 @@ import {
   type CourseAuthoringActor,
   CourseAuthoringService,
   type CourseDraftInput,
+  createCoursePlanReuse,
   LearnerAuthorizationError,
   LearnerPlanService,
   SubmissionService,
@@ -102,7 +103,9 @@ async function setup() {
     storage,
     signAsset: async (claim) => `https://school.test/${claim.assetId}`,
   });
-  const plans = new LearnerPlanService(db, guardianOnly, () => true);
+  const plans = new LearnerPlanService(db, guardianOnly, () => true, {
+    coursePlanReuse: createCoursePlanReuse(),
+  });
   const guardian: CourseAuthoringActor = {
     tenantId: f.own.tenantId,
     actorUserId: f.parent.actorUserId,
@@ -498,6 +501,15 @@ describe('LearnerService release pins', () => {
     await s.pin();
     const r1 = s.ids(s.rel1);
     await s.start(r1.a);
+    const read = () =>
+      s.f.as(s.f.own, () =>
+        withPageReadScope(() => s.plans.listPlanOverview(s.f.own)),
+      );
+    const initial = await read();
+    expect(
+      initial.find((entry) => entry.enrollment.id === s.enrollmentId)
+        ?.lessons[0].lesson.id,
+    ).toBe(r1.a);
     const rel2 = await s.publish(['a', 'A2'], ['b', 'B2'], ['d', 'D2']);
     const r2 = s.ids(rel2);
     await s.upgrade(rel2.id);
@@ -509,9 +521,8 @@ describe('LearnerService release pins', () => {
     expect(plan.lessons.map((l) => l.lesson.id)).toEqual([r1.a, r2.b, r2.d]);
     expect(plan.lessons[0].progress?.lessonId).toBe(r1.a);
     expect(plan.lessons[1].progress).toBeNull();
-    const overview = await s.f.as(s.f.own, () =>
-      s.plans.listPlanOverview(s.f.own),
-    );
+    const overview = await read();
+    expect(await read()).toEqual(overview);
     expect(
       overview.find((entry) => entry.enrollment.id === s.enrollmentId),
     ).toEqual(plan);
