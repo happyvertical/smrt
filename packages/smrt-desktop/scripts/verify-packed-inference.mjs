@@ -123,7 +123,8 @@ try {
       run('foreign');
     }
   }
-  if (process.argv.includes('--check-node')) {
+  const online = process.argv.includes('--check-node-online');
+  if (online || process.argv.includes('--check-node')) {
     // The standalone builder selects a target at build time. Bring all three
     // installed packages together only after the single-target proofs.
     mkdirSync(join(scratch, 'node_modules/@happyvertical'), {
@@ -138,7 +139,9 @@ try {
       join(import.meta.dirname, '../examples', example),
       join(scratch, example),
     );
-    execFileSync(process.execPath, [example, '--check-only'], {
+    // Opt in to real downloads into an empty cache, then compare offline hits.
+    const cache = online ? join(scratch, 'node-cache') : '--check-only';
+    execFileSync(process.execPath, [example, cache], {
       cwd: scratch,
       stdio: 'inherit',
     });

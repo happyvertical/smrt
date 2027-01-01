@@ -735,7 +735,11 @@ export async function acquireNodeLicense(
     offline,
   }: Pick<AcquireNodeBinaryOptions, 'version' | 'cacheDir' | 'offline'>,
   layout: NodeDistLayout,
-): Promise<Buffer> {
+): Promise<{
+  bytes: Buffer;
+  distFile: string;
+  archiveSha256: string;
+}> {
   const name = layout.licenseMember;
   if (!name) throw new NodeDistError('member_missing');
   const pin = lookupPin(version, layout.distFile);
@@ -759,7 +763,7 @@ export async function acquireNodeLicense(
   );
   const license = members.get(name);
   if (!license?.length) throw new NodeDistError('member_missing');
-  return license;
+  return { bytes: license, distFile: layout.distFile, archiveSha256: pin };
 }
 
 /**

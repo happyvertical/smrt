@@ -141,7 +141,15 @@ describe('platform-scoped verified Node runtime', () => {
       arch: 'x64',
       binary: pe(),
     },
-  ])('publishes only the verified offline executable and license for $platform', async ({
+    {
+      installers: windows,
+      target: 'aarch64-pc-windows-gnullvm',
+      file: 'win-arm64/node.exe',
+      platform: 'win32',
+      arch: 'arm64',
+      binary: pe({ machine: 'arm64' }),
+    },
+  ])('reports the same verified sources for fresh and cached $platform $arch', async ({
     installers,
     target,
     file,
@@ -150,26 +158,58 @@ describe('platform-scoped verified Node runtime', () => {
     binary,
   }) => {
     const win = platform === 'win32';
-    if (win)
-      cache(
-        linuxFile,
-        nodeTarGz(version, 'linux', arch, { binary: nodeElf, license }),
-      );
-    cache(
+    const licenseFile = win ? `node-v${version}-linux-${arch}.tar.gz` : file;
+    const downloads = new Map<string, Buffer>();
+    function provide(distFile: string, bytes: Buffer) {
+      hashes[distFile] = createHash('sha256').update(bytes).digest('hex');
+      downloads.set(`https://nodejs.org/dist/v${version}/${distFile}`, bytes);
+    }
+    provide(
       file,
       win ? binary : nodeTarGz(version, platform, arch, { binary, license }),
     );
-    const runtime = await createDesktopPlatform(installers).acquireNodeRuntime(
-      request(target),
-    );
+    if (win) {
+      provide(
+        licenseFile,
+        nodeTarGz(version, 'linux', arch, { binary: nodeElf, license }),
+      );
+    }
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      const data = downloads.get(String(url));
+      if (!data) throw new Error('unexpected Node distribution');
+      return new Response(new Uint8Array(data));
+    });
+    const acquire = createDesktopPlatform(installers).acquireNodeRuntime;
+    const fresh = await acquire({ ...request(target), offline: false });
+    expect(fetch).toHaveBeenCalledTimes(downloads.size);
+    // A consumer cannot change the shared release record for a later check.
+    const { pin } = fresh.provenance;
+    expect(Reflect.set(pin, 'verification', 'unverified')).toBe(false);
+    expect(Reflect.set(pin.signerFingerprints, 0, 'tampered')).toBe(false);
+    vi.mocked(fetch).mockClear();
+    const offlineDir = join(root, 'offline-worker');
+    const runtime = await acquire({ ...request(target), outDir: offlineDir });
+    expect(runtime.provenance).toEqual(fresh.provenance);
     const name = win ? 'node.exe' : 'node';
     expect(runtime).toEqual({
       version,
       target,
-      executable: join(outDir, name),
-      license: join(outDir, 'LICENSE'),
+      executable: join(offlineDir, name),
+      license: join(offlineDir, 'LICENSE'),
+      provenance: {
+        pin: pins.lookupPinProvenance(version),
+        distFile: file,
+        archiveSha256: hashes[file],
+        binarySha256: createHash('sha256').update(binary).digest('hex'),
+        licenseSource: {
+          distFile: licenseFile,
+          archiveSha256: hashes[licenseFile],
+        },
+      },
     });
-    expect(readdirSync(outDir).sort()).toEqual(['LICENSE', name]);
+    for (const dir of [outDir, offlineDir]) {
+      expect(readdirSync(dir).sort()).toEqual(['LICENSE', name]);
+    }
     expect(readFileSync(runtime.executable)).toEqual(binary);
     expect(readFileSync(runtime.license, 'utf8')).toBe(license);
     expect(fetch).not.toHaveBeenCalled();

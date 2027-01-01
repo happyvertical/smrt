@@ -15,7 +15,9 @@ the shared desktop implementation to this package.
 
 For a worker that needs only Node and its license, use this package's
 [`acquireNodeRuntime`](../smrt-desktop/README.md#standalone-node-for-a-worker)
-with a supported target, exact version and output directory.
+with a supported target, exact version and output directory. Save the returned
+`provenance` with the target and version to record the verified release pin,
+distribution, pre-signing executable digest and license source.
 Offline Windows builds also need the matching signed release's Linux archive
 in the cache for `LICENSE`.
 
