@@ -73,7 +73,11 @@ it('binds a single projected SSR handoff to the full scope, operation and normal
     expect(() => data.hydrate(view, 1, { ...seed, ...patch })).toThrow();
   }
   const initial = data.hydrate(view, 1, JSON.parse(JSON.stringify(seed)));
-  expect(initial).toEqual({ status: 'ready', value: { title: 'display' } });
+  expect(initial).toEqual({
+    status: 'ready',
+    value: { title: 'display' },
+    initial: true,
+  });
   expect(data.hydrate(view, 1, seed)).toBeUndefined();
   expect(load).not.toHaveBeenCalled();
   load.mockResolvedValueOnce({ kind: 'unchanged', revision: 'v1' });

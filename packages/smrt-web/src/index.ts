@@ -57,6 +57,11 @@ import {
 } from './internal.js';
 import { isDenied } from './view-registry.js';
 
+export {
+  type ApplicationCollectionHydration,
+  type ApplicationCollectionSeed,
+  createApplicationCollectionSeed,
+} from './application-collection.js';
 // Re-export the capability seam (#1755) and the shared durable-store foundation
 // through this single entry — the package ships one export subpath, so both are
 // reachable as `@happyvertical/smrt-web`. Kept in their own modules so each is
@@ -64,11 +69,14 @@ import { isDenied } from './view-registry.js';
 // offline outbox #1762, persistence #1764, and live SSE invalidation
 // #1763-client slices).
 export type {
+  ApplicationCollectionOptions,
   ApplicationData,
   ApplicationDataOptions,
   ApplicationDataScope,
+  ApplicationPreload,
   ApplicationView,
   ApplicationViewHandle,
+  ApplicationViewSeed,
   ApplicationViewState,
 } from './application-data.js';
 export { registerApplicationInspection } from './application-inspection.js';
@@ -83,6 +91,7 @@ export {
   wipeViewSnapshots,
 } from './persistence/view-snapshots.js';
 export type { ApplicationDataDiagnostics } from './view-diagnostics.js';
+export { createApplicationViewSeed } from './view-registry.js';
 
 export function createApplicationData(
   scope: ApplicationDataScope,
@@ -92,11 +101,11 @@ export function createApplicationData(
   return createApplicationDataOwner(
     scope,
     {
-      create: (definition, options, onWrite, onDenied, isClosed) =>
+      create: (definition, options, onWrite, onDenied, isClosed, admit) =>
         createCollectionHandle(
           definition,
           { ...options, client },
-          { onWrite, onDenied, isClosed },
+          { onWrite, onDenied, isClosed, admit },
         ),
       clear: () => resolveQueryClient(client).clear(),
       invalidate: (sources) => {
@@ -1393,7 +1402,12 @@ export function createSmrtCollection<TData extends object>(
 function createCollectionHandle<TData extends object>(
   definition: SmrtWebCollectionDefinition<TData>,
   options: CreateSmrtCollectionOptions<TData>,
-  owner?: { onWrite(): void; onDenied(): void; isClosed(): boolean },
+  owner?: {
+    onWrite(): void;
+    onDenied(): void;
+    isClosed(): boolean;
+    admit?: () => Promise<unknown>;
+  },
 ): SmrtWebCollection<TData> {
   type Row = SmrtWebRow<TData>;
 
@@ -1678,9 +1692,14 @@ function createCollectionHandle<TData extends object>(
     }
   };
 
+  let admission = owner?.admit;
   async function list(): Promise<Row[]> {
+    const admit = admission;
+    admission = undefined;
+    const initial = admit ? await admit() : undefined;
+    checkLifetime();
     return unwrapListResult(
-      await fetchers.list(),
+      initial ?? (await fetchers.list()),
       definition.name,
     ) as Array<Row>;
   }

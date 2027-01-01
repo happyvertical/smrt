@@ -1,8 +1,10 @@
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  type ApplicationCollectionHydration,
   type ApplicationDataScope,
   type ApplicationView,
+  createApplicationCollectionSeed,
   createApplicationData,
   registerApplicationInspection,
   type SmrtWebCollectionDefinition,
@@ -65,6 +67,108 @@ const definition: SmrtWebCollectionDefinition<{ title: string }> = {
     { field: 'items', kind: 'oneToMany', relatedCollection: 'items' },
   ],
 };
+
+function collectionBootstrap() {
+  const seed = createApplicationCollectionSeed(
+    scope,
+    definition,
+    [{ id: 'first', title: 'authorized' }],
+    'r1',
+  );
+  const admit = vi.fn<
+    NonNullable<ApplicationCollectionHydration<{ title: string }>['admit']>
+  >(async (revision) => ({ kind: 'unchanged', revision }));
+  const list = vi.fn(async () => [{ id: 'first', title: 'current' }]);
+  const parseRow = (input: unknown) => {
+    const row = input as { id: unknown; title: unknown };
+    if (typeof row.id !== 'string' || typeof row.title !== 'string')
+      throw new Error('Invalid row');
+    return { id: row.id, title: row.title };
+  };
+  return {
+    seed,
+    admit,
+    list,
+    options: {
+      fetchers: { list, create: async () => ({}) },
+      hydration: { policy: 'protected' as const, seed, parseRow, admit },
+    },
+  };
+}
+
+it('admits a scoped collection once without downloading the list body again', async () => {
+  const data = owner();
+  const { options, list, admit } = collectionBootstrap();
+  const collection = data.collection(definition, options);
+  expect(collection.toArray).toEqual([]);
+  await Promise.all([collection.preload(), collection.preload()]);
+  expect(admit).toHaveBeenCalledTimes(1);
+  expect(admit.mock.calls[0][0]).toBe('r1');
+  expect(collection.toArray).toEqual([{ id: 'first', title: 'authorized' }]);
+  expect(list).not.toHaveBeenCalled();
+  data.invalidate(['orders']);
+  await vi.waitFor(() =>
+    expect(collection.get('first')?.title).toBe('current'),
+  );
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(admit).toHaveBeenCalledTimes(1);
+  expect(() =>
+    owner({ ...scope, authorization: 'new' }).collection(definition, options),
+  ).toThrow();
+});
+
+it('retires a pending collection admission on invalidation, including an abort-ignoring service', async () => {
+  const data = owner();
+  const { options, list, admit } = collectionBootstrap();
+  const deferred = Promise.withResolvers<Awaited<ReturnType<typeof admit>>>();
+  admit.mockReturnValueOnce(deferred.promise);
+  const collection = data.collection(definition, options);
+  const pending = collection.preload();
+  await vi.waitFor(() => expect(admit).toHaveBeenCalledOnce());
+  data.invalidate(['orders']);
+  expect(admit.mock.calls[0][1].aborted).toBe(true);
+  await pending;
+  deferred.resolve({ kind: 'unchanged', revision: 'r1' });
+  await deferred.promise;
+  expect(list).toHaveBeenCalledTimes(1);
+  expect(collection.toArray).toEqual([{ id: 'first', title: 'current' }]);
+});
+
+it('clears the whole owner when conditional collection admission is denied', async () => {
+  const data = owner();
+  const { options, list, admit } = collectionBootstrap();
+  admit.mockResolvedValueOnce({ kind: 'denied' });
+  const handle = data.open(summary(), 'one');
+  const collection = data.collection(definition, options);
+  void collection.preload().catch(() => {});
+  await vi.waitFor(() => expect(data.status).toBe('denied'));
+  expect(handle.state.status).toBe('denied');
+  expect(collection.toArray).toEqual([]);
+  expect(list).not.toHaveBeenCalled();
+});
+
+it('admits a public list immediately and ignores late seeds after invalidation', async () => {
+  const data = owner();
+  const { options, list } = collectionBootstrap();
+  const publicOptions = {
+    ...options,
+    hydration: {
+      ...options.hydration,
+      policy: 'public' as const,
+      admit: undefined,
+    },
+  };
+  const collection = data.collection(definition, publicOptions);
+  await collection.preload();
+  expect(collection.toArray).toEqual([{ id: 'first', title: 'authorized' }]);
+  expect(list).not.toHaveBeenCalled();
+  const later = owner();
+  later.invalidate();
+  const cold = later.collection(definition, publicOptions);
+  await cold.preload();
+  expect(cold.toArray).toEqual([{ id: 'first', title: 'current' }]);
+  expect(list).toHaveBeenCalledOnce();
+});
 
 it('partitions every scope dimension and isolates identical SSR requests', async () => {
   const input = { ...scope };

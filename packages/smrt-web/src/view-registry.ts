@@ -841,7 +841,12 @@ export function createViewRegistry(
     const entry = found.create();
     try {
       admit(entry, retained, 'seed');
-      if (hydrate) entry.hydration = state('ready', retained.value);
+      if (hydrate) {
+        entry.hydration = Object.freeze({
+          ...state('ready', retained.value),
+          initial: true,
+        });
+      }
       park(entry);
       return entry.hydration;
     } catch (error) {

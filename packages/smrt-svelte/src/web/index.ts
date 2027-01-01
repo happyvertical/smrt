@@ -26,6 +26,7 @@ export {
   type ShellActivityInput,
 } from './activity-feed.svelte.js';
 export {
+  preloadApplicationViews,
   provideApplicationData,
   useApplicationData,
   useApplicationView,

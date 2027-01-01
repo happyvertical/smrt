@@ -57,6 +57,118 @@ before teardown. A route mounting under a denied owner shows denied state.
   flights until `resume()`. Suspend collection use at the host boundary.
   On authority change, dispose the entire owner and remount consumers.
 
+## Authorized first render
+
+At the server request boundary, authenticate and authorize the actor,
+tenant, learner and target before reading either representation. Use
+the actual service's result and exact revision. Bind each initial response
+to its own contract. Keep the transport credential on the server or in
+the host's authenticated transport. Use opaque handles in the scope.
+
+```ts
+const initial = createApplicationViewSeed(scope, summary, params, {
+  value: result.value,
+  revision: result.revision,
+});
+const list = createApplicationCollectionSeed(
+  scope, notes, authorizedRows, listRevision,
+);
+```
+
+Serialize only these bounded JSON values in the request's escaped hydration
+payload. Use a private response with no shared caching for protected markup.
+Create a new owner per SSR request and a separate client owner with the
+current authenticated scope. Supply the same static view declaration and
+expected route parameters. Never accept a scope or operation from an
+untrusted seed as proof of admission.
+
+```svelte
+<script lang="ts">
+  import {
+    provideApplicationData, useApplicationView, preloadApplicationViews,
+  } from '@happyvertical/smrt-svelte/web';
+
+  const { data, params, initial } = $props();
+  provideApplicationData(data);
+  const screen = useApplicationView(summary, params, initial);
+  preloadApplicationViews((owner) => [
+    owner.preload(detail, { id: params.id }),
+  ]);
+</script>
+```
+
+The third argument renders the authorized markup on the server and hands
+the same representation to the client on its first mount. It is consumed
+once per entry. `state.initial` identifies the handoff. Use it only for the
+already-rendered content. Privileged operations require live checks. A
+protected activation calls the service on mount. If the revision matches
+after admission, `unchanged` reuses the body. Otherwise the loader returns
+current data or a denial. Invalidation, refresh, expiry and teardown clear
+initial markup. A second subscriber waits for admission. Supplying the
+same seed on a remount cannot renew it. If the SSR response is unavailable
+or invalid, the Svelte binding uses ordinary client loading.
+
+For a non-Svelte consumer, `data.hydrate(view, params, initial)` validates
+and stages the starting representation. Use the returned state only for
+the authorized first render. The actual `data.open` handle publishes the
+protected body only after admission. Its `initial` getter identifies that
+one handoff while the first check is pending. Bootstrap age is at most
+30 seconds, measured from the server timestamp. A future timestamp fails
+validation. Synchronize clocks or use a fresh read. Bind version and
+canonical parameters exactly. Supply `parseSnapshot` when `parseResult`
+transforms the wire response. The projected value must round-trip unchanged.
+
+For a complete list, create the collection once at the client app boundary.
+Use the generated definition and the same authorized list transport for
+subsequent reads. For protected rows, supply a service callback that
+rechecks the entire list's access and exact revision.
+
+```ts
+const collection = data.collection(notes, {
+  fetchers,
+  hydration: {
+    policy: 'protected',
+    seed: list,
+    parseRow: validateNoteRow,
+    admit: (revision, signal) => checkCurrentList(revision, signal),
+  },
+});
+await collection.preload();
+```
+
+The protected list waits for live admission before publishing engine rows.
+Return `{ kind: 'unchanged', revision }` only for the exact supplied revision,
+`{ kind: 'data', value: rows }` for a new list or `{ kind: 'denied' }` on
+revocation. The owner clears all views and collections on denial. The
+callback is only for the first list. Public lists can use `policy: 'public'`
+without `admit` to seed the existing collection cache immediately. Keep the
+server and client collection definitions and keys identical. Validate all
+row fields and unique IDs. The seed must be a complete list for that
+definition and scope. A filtered page or projection belongs in a named
+view. If hydration rejects a stale or invalid seed, discard it and use the
+ordinary list path. Never retry a denial with another transport. Invalidation
+retires initial admissions, including pending calls that ignore cancellation.
+
+## Destination loading
+
+Call `data.preload(view, params)` with a likely destination's exact view and
+parameters. The returned handle has `done` and `cancel()`. Completion means
+the speculative work settled, and the next `open` determines visible state.
+The owner limits speculation to eight pending keys. Excess requests settle
+without starting a new read. Preloads share flights and the existing
+bounded cache. Cancellation releases a single request. The last consumer
+aborts outstanding work unless a screen still needs it.
+
+Use `preloadApplicationViews(plan, 'eager')` for mount-time loading or omit
+the timing for the default after-render schedule. Return the handles from
+the plan. Mounting the route during a public preload joins the read. For a
+protected destination, the owner waits for the pending result, then checks
+live access with the revision. If unchanged, the body is downloaded once.
+Without an exact revision the service may need to return a full body.
+Revisits use the same rule. Successful writes, missed changes, suspension,
+or owner teardown retire stale preloads. Keep the plan in an app-level
+component if the work should outlive a route. SSR does not start it.
+
 ## Retention and diagnostics
 
 The owner keeps view data in memory. Limits per owner are 128 descriptors,

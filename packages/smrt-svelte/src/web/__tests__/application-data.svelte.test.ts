@@ -77,6 +77,11 @@ it('keeps authorized markup through the first admission only', async () => {
   await tick();
   expect(screen.container.textContent).toBe('north:ready:server');
   expect(listener).toHaveBeenCalledTimes(1);
+  expect(listener).toHaveBeenLastCalledWith({
+    status: 'ready',
+    value: 'server',
+    initial: true,
+  });
   expect(view.load.mock.calls[0][1].revision).toBe('r1');
   const sibling = render(Harness, { props: { data, view, initial } });
   await tick();
@@ -84,6 +89,10 @@ it('keeps authorized markup through the first admission only', async () => {
   expect(view.load).toHaveBeenCalledTimes(1);
   admission.resolve({ kind: 'unchanged', revision: 'r1' });
   await vi.waitFor(() => expect(listener).toHaveBeenCalledTimes(2));
+  expect(listener).toHaveBeenLastCalledWith({
+    status: 'ready',
+    value: 'server',
+  });
   expect(screen.container.textContent).toBe('north:ready:server');
   expect(sibling.container.textContent).toBe('north:ready:server');
   sibling.unmount();
