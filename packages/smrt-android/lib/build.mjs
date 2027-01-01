@@ -171,7 +171,7 @@ export async function stageComputer(
 export async function gradle(projectDir, task) {
   const child = spawn(
     'sh',
-    [join(projectDir, 'gradlew'), '--console=plain', '--quiet', task],
+    [join(projectDir, 'gradlew'), '--console=plain', '--quiet', task, '--no-watch-fs'],
     { cwd: projectDir, stdio: 'inherit' },
   );
   const code = await new Promise((done, fail) => {
@@ -235,6 +235,14 @@ async function assemble(project, config, version, outDir, log, release) {
   return { apk, bytes: (await stat(apk)).size };
 }
 
+// The CLI replaces inputs outside Gradle. A previous invocation can leave
+// mergeReleaseAssets with the old server and a new versionCode. Reset the
+// staged module and its project state together. Keep the shared Gradle cache.
+async function resetStagedProject(project) {
+  for (const entry of ['app', '.gradle', '.kotlin', 'build'])
+    await rm(join(project, entry), { recursive: true, force: true });
+}
+
 // Keep hosted pages out of the local and paired hosts altogether. Share the
 // pinned wrapper and branding, without staging a server, NDK or native bridge.
 export async function stageCloud(project, config) {
@@ -243,7 +251,7 @@ export async function stageCloud(project, config) {
   const { hostname, pathname } = new URL(callback);
   const template = join(PACKAGE, 'project');
   await mkdir(project, { recursive: true });
-  await rm(join(project, 'app'), { recursive: true, force: true });
+  await resetStagedProject(project);
   for (const file of [
     'gradle', 'gradle.properties', 'gradlew', 'gradlew.bat',
     'settings.gradle.kts', 'build.gradle.kts',
@@ -291,12 +299,8 @@ export async function buildAndroid({
   }
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
-  // Gradle's caches in the project survive; everything we write is replaced.
-  // An APK updated in place keeps the space of what it replaced.
-  for (const stale of ['app/src', 'app/build/outputs'])
-    await rm(join(project, stale), { recursive: true, force: true });
-
   if (!bundleDir) throw new Error('--bundle must name the staged server bundle');
+  await resetStagedProject(project);
   const bundle = resolve(bundleDir);
   const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
   const { version } = await read(join(config.appDir, 'package.json'));

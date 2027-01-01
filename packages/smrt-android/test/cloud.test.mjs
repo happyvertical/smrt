@@ -74,6 +74,8 @@ describe('hosted Android shell', () => {
       const app = join(project, 'app/src/main');
       await mkdir(join(app, 'assets'), { recursive: true });
       await writeFile(join(app, 'assets/server.zip'), 'stale');
+      const intermediates = ['app/build/intermediates', '.gradle', '.kotlin', 'build'];
+      for (const entry of intermediates) await mkdir(join(project, entry), { recursive: true });
       await writeFile(join(dir, 'smrt-android.json'), JSON.stringify(product));
       await writeFile(join(dir, 'package.json'), JSON.stringify({ version: '1.2.3', displayName: 'Fields & Notes' }));
       await writeFile(join(dir, 'icon.png'), 'icon');
@@ -81,6 +83,7 @@ describe('hosted Android shell', () => {
         await assert.rejects(buildAndroid({ configDir: dir, outDir: dir, ...option }), /cloud builds do not accept/);
 
       assert.equal(await stageCloud(project, parseConfig(product, dir)), '1.2.3');
+      for (const entry of intermediates) assert.equal(existsSync(join(project, entry)), false);
       const properties = await readFile(join(project, 'product.properties'), 'utf8');
       assert.match(properties, /^cloudHost=cloud\.example\.com$/m);
       assert.match(properties, /^cloudPath=\/return$/m);

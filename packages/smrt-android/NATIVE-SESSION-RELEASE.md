@@ -71,6 +71,11 @@ the same capability choices in both variants. The release ID is exactly
 code for `1.2.3` is `1002003`, computed as major times a million plus minor
 times a thousand plus patch, with a minimum of 1.
 
+You can reuse the same output directory for upgrades. The builder recreates
+the staged Android module and Gradle project state under `work/` so an
+earlier server cannot be reused with a new version code. Keep source files
+and signing material outside that generated staging area.
+
 ### Sign and verify
 
 The builder needs no signing key. Pass its aligned, unsigned APK directly

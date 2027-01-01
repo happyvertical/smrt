@@ -325,7 +325,7 @@ it('runs a Gradle wrapper that is not executable', async () => {
     mode: 0o644,
   });
   await gradle(dir, ':app:build');
-  assert.match(await readFile(join(dir, 'ran'), 'utf8'), /:app:build/);
+  assert.match(await readFile(join(dir, 'ran'), 'utf8'), /:app:build --no-watch-fs/);
   await assert.rejects(gradle(dir, ':fail'), /Gradle :fail failed \(exit 1\)/);
 });
 

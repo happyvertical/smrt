@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { inspectManifest, sdkTool } from './apk-manifest.mjs';
 
-const version = '1.2.3';
 const host = 'com.happyvertical.smrt.androidhost.';
 const origin = 'https://files.example.test';
 const scope = 'files:upload';
@@ -115,7 +114,11 @@ function put(file, contents) {
   writeFileSync(path(file), contents);
 }
 
-function build(applicationId, capabilities) {
+function build(applicationId, capabilities, patch = 3) {
+  const version = `1.2.${patch}`;
+  const entry = `export const version = '${version}';`;
+  put('app/package.json', JSON.stringify({ name: 'Release', version }));
+  put('bundle/resources/app/build/index.js', entry);
   put('android/smrt-android.json', JSON.stringify({
     version: 1, app: '../app', applicationId, icon: 'icon.png', iconBackground: '#ffffff',
     ...capabilities,
@@ -131,10 +134,16 @@ function build(applicationId, capabilities) {
   if (signature.error) throw signature.error;
   assert.equal(signature.status, 1, 'Expected an unsigned APK');
   assert.match(signature.stderr, /Missing META-INF\/MANIFEST.MF|No signatures/);
-  const manifest = inspectManifest(apk, { appId: applicationId, version, code: 1002003, debug: false });
+  const manifest = inspectManifest(apk, { appId: applicationId, version, code: 1002000 + patch, debug: false });
   const entries = execFileSync('unzip', ['-Z1', apk], { encoding: 'utf8' }).split('\n');
-  if (capabilities.cloud) verifyCloud(manifest, entries);
-  else verifyLocal(manifest, entries, Boolean(capabilities.uploads));
+  if (capabilities.cloud) return verifyCloud(manifest, entries);
+  verifyLocal(manifest, entries, Boolean(capabilities.uploads));
+  put('server.zip', execFileSync('unzip', ['-p', apk, 'assets/server.zip']));
+  const bundled = execFileSync('unzip', ['-p', path('server.zip'), 'app/build/index.js'], { encoding: 'utf8' });
+  assert.equal(bundled, entry, 'The APK contains a stale server');
+  const description = JSON.parse(execFileSync('unzip', ['-p', apk, 'assets/server.json'], { encoding: 'utf8' }));
+  assert.match(description.id, /^[a-f0-9]{32}$/);
+  return description.id;
 }
 
 try {
@@ -142,7 +151,6 @@ try {
     cwd: join(import.meta.dirname, '..'), encoding: 'utf8',
   }));
   execFileSync('tar', ['xzf', path(filename), '-C', dir]);
-  put('app/package.json', JSON.stringify({ name: 'Release', version }));
   put('android/icon.png', Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
     'base64',
@@ -151,12 +159,14 @@ try {
     version: 1, args: ['app/build/index.js'], healthRoute: '/health',
     ownerClaimRoute: '/claim', dataDirectory: 'runtime', env: { SMRT_APP_SHELL_NAME: 'Release' },
   }));
-  put('bundle/resources/app/build/index.js', 'export {};');
   put('bundle/resources/licenses/LICENSE', 'MIT');
 
   // Reuse one output folder so stale release manifests and assets are visible.
   build('com.example.packed', full);
-  build('com.example.minimal', {});
+  const initial = build('com.example.minimal', {});
+  // Keep app identity, capabilities and payload length constant across upgrades.
+  const upgraded = build('com.example.minimal', {}, 4);
+  assert.notEqual(upgraded, initial, 'The upgraded APK reuses the previous server identity');
   build('com.example.hosted', { cloud });
   process.stdout.write('Verified unsigned Android release APKs with all, minimal and hosted capabilities.\n');
 } finally {
