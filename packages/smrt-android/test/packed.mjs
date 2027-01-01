@@ -128,6 +128,7 @@ try {
   // Reuse the output folder deliberately. A hosted build must never inherit
   // the local assets, paired proxy or native libraries from the previous APK.
   put('desktop/package.json', JSON.stringify({ version: '0.1.0', name: 'Hosted' }));
+  const callback = 'https://cloud.example.com/return';
   put('android/smrt-android.json', JSON.stringify({
     version: 1,
     app: '../desktop',
@@ -138,7 +139,7 @@ try {
       home: 'https://cloud.example.com/',
       signIn: 'https://cloud.example.com/start',
       authorization: 'https://identity.example.com/authorize',
-      callback: 'https://cloud.example.com/return',
+      callback,
     },
   }));
   run(
@@ -154,7 +155,10 @@ try {
   assert.ok(!contents.some((name) => /^(lib|assets)\//.test(name)), 'unexpected hosted payload');
   const dex = dexContents(hosted, contents);
   assert.ok(dex.includes('Lcom/happyvertical/smrt/androidcloud/CloudActivity;'), 'missing CloudActivity');
-  assert.ok(dex.includes('https://cloud.example.com/return'), 'missing hosted callback');
+  // A short ASCII DEX string has a one-byte length and a trailing NUL.
+  // A URL embedded in a longer string must not satisfy the assertion.
+  const literal = String.fromCharCode(callback.length) + callback + '\0';
+  assert.ok(dex.includes(literal), 'missing exact hosted callback literal');
   assert.ok(!dex.includes('Lcom/happyvertical/smrt/androidhost/'), 'local code in hosted APK');
   process.stdout.write('The packed tool builds local, paired and hosted Android shells.\n');
 } finally {
