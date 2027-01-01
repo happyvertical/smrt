@@ -334,11 +334,12 @@ import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { acquireNodeRuntime } from '@happyvertical/smrt-linux';
 
-const { executable, license } = await acquireNodeRuntime({
+const { executable, license, target, version, provenance } = await acquireNodeRuntime({
   target: 'x86_64-unknown-linux-gnu',
   version: '26.12.1',
   outDir: join(await realpath('.'), 'report-worker-runtime'),
 });
+const acquisitionRecord = { target, version, ...provenance };
 ```
 
 Choose a triple from the package's `supportedTargets`. Each of
@@ -349,6 +350,23 @@ checks the executable format and CPU. It publishes `node` (Windows
 `node.exe`) and `LICENSE` together by directory rename. The returned paths are
 absolute. Use an absent or empty output directory under an existing canonical
 parent, separate from the cache. A nonempty destination is preserved.
+
+Save `acquisitionRecord` in your application's audit log after the call
+succeeds. The following evidence is identical for fresh downloads and verified
+cache hits.
+
+- `pin` identifies the release checksum list by source URL, retrieval time
+  (`retrieved`), `shasumsSha256`, verification status (`gpg-verified`) and
+  `signerFingerprints`.
+- `distFile` and `archiveSha256` identify the verified distribution.
+  `binarySha256` covers the executable as acquired, before your own signing.
+- `licenseSource.distFile` and `licenseSource.archiveSha256` identify the
+  archive containing `LICENSE`. They match the distribution on Linux and
+  macOS. On Windows the distribution is a bare executable and the license
+  source is the corresponding Linux archive.
+
+Record any later signing, notarization and final artifact digest separately.
+The platform writes only the executable and license into the output directory.
 
 Pass an absolute `cacheDir` to override the desktop bundle cache. With
 `offline: true`, a missing file fails with `offline_cache_miss`. An invalid
@@ -361,9 +379,13 @@ only `LICENSE` from the separately verified archive of the same release and CPU.
 Copy [the report worker fixture](examples/standalone-node.mjs) into a consumer
 with all three target packages installed. Run
 `node standalone-node.mjs --check-only` to exercise refusals without a network
-or cache. Run `node standalone-node.mjs ./cache` to populate all six targets,
-then add `--offline` to repeat the proof from cache. The fixture compares
-license contents and removes its temporary outputs.
+or cache. Run `node standalone-node.mjs ./cache` to populate all six targets
+and compare acquisition evidence with offline results. Add `--offline` for
+cache-only use. The fixture checks archive and executable hashes, both Windows
+license sources and license contents, then removes its temporary outputs.
+After building the packages, maintainers can run
+`node scripts/verify-packed-inference.mjs --check-node-online` from this package
+to run the same checks on isolated tarball installs with an empty cache.
 
 #### Build-only archive transfer
 

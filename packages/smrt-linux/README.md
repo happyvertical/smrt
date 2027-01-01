@@ -14,7 +14,9 @@ the shared desktop implementation to this package.
 
 For a worker that needs only Node and its license, use this package's
 [`acquireNodeRuntime`](../smrt-desktop/README.md#standalone-node-for-a-worker)
-with a supported target, exact version and output directory.
+with a supported target, exact version and output directory. Save the returned
+`provenance` with the target and version to record the verified release pin,
+distribution, pre-signing executable digest and license source.
 
 The Node-only `@happyvertical/smrt-linux/host` entry provides the native folder
 picker and idle sleep leases over the private sidecar channel. Idle sleep

@@ -7,7 +7,7 @@ import {
   nodeDistLayout,
 } from '../bundler/node-dist.js';
 import { NodeDistError } from '../bundler/node-errors.js';
-import { lookupPin } from '../bundler/node-pins.js';
+import { lookupPin, type NodePinProvenance } from '../bundler/node-pins.js';
 import {
   checkNodeRelease,
   verifyNodeExecutable,
@@ -37,6 +37,18 @@ export interface AcquiredNodeRuntime {
   readonly version: string;
   readonly executable: string;
   readonly license: string;
+  /** Verified inputs at acquisition time, before any downstream signing. */
+  readonly provenance: {
+    readonly pin: NodePinProvenance;
+    readonly distFile: string;
+    readonly archiveSha256: string;
+    readonly binarySha256: string;
+    /** Windows takes LICENSE from a separate archive of the same release. */
+    readonly licenseSource: {
+      readonly distFile: string;
+      readonly archiveSha256: string;
+    };
+  };
 }
 
 /** Called only after checking that the platform owns this target. */
@@ -54,7 +66,7 @@ export async function acquireRuntime(
     if (typeof version !== 'string')
       throw new NodeDistError('invalid_node_version');
     const layout = nodeDistLayout(version, spec);
-    checkNodeRelease(version, true);
+    const pin = checkNodeRelease(version, true);
     // Check both files against the same release before touching disk or network.
     lookupPin(version, layout.distFile);
     const extraLicense =
@@ -75,7 +87,7 @@ export async function acquireRuntime(
     }
     const executable = `node${spec.exeSuffix}`;
     const options = { version, cacheDir, offline };
-    await withStagedPublish(outDir, async ({ path }) => {
+    const provenance = await withStagedPublish(outDir, async ({ path }) => {
       const licenseDestination = join(path, 'LICENSE');
       const acquired = await acquireNodeBinary({
         ...options,
@@ -84,18 +96,29 @@ export async function acquireRuntime(
         licenseDestination,
         verifyBinary: (binary) => verifyNodeExecutable(binary, spec),
       });
-      if (extraLicense) {
-        const license = await acquireNodeLicense(options, extraLicense);
-        await writeNewFile(licenseDestination, license, 0o644);
+      const license = extraLicense
+        ? await acquireNodeLicense(options, extraLicense)
+        : undefined;
+      if (license) {
+        await writeNewFile(licenseDestination, license.bytes, 0o644);
       } else if (!acquired.licensePath) {
         throw new NodeDistError('member_missing');
       }
+      const { distFile, archiveSha256 } = license ?? acquired;
+      return {
+        pin,
+        distFile: acquired.distFile,
+        archiveSha256: acquired.archiveSha256,
+        binarySha256: acquired.sha256,
+        licenseSource: { distFile, archiveSha256 },
+      };
     });
     return {
       target,
       version,
       executable: join(outDir, executable),
       license: join(outDir, 'LICENSE'),
+      provenance,
     };
   } catch (error) {
     throw BundleError.from(error, 'node');
