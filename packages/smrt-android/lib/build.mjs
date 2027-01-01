@@ -371,6 +371,10 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   if (!bundleDir && !config.clientDir) throw new Error('--bundle must name the staged server bundle');
   if (!bundleDir && nodeVersion !== undefined) throw new Error('--node requires --bundle');
   if (!bundleDir && config.computer) throw new Error('computer requires --bundle');
+  const capabilities = shellCapabilities(config, bundleDir);
+  if (!capabilities.local && !capabilities.cloud && !capabilities.paired) {
+    throw new Error('A packaged client requires an execution target. Configure cloud, clientOrigin, auth or updates, or pass --bundle.');
+  }
   const project = join(work, 'project');
   await mkdir(work, { recursive: true });
   if (config.clientDir) await checkClient(config.clientDir, work);
@@ -401,7 +405,6 @@ export async function stageHost({ config, work, bundleDir, nodeVersion, log = ()
   if (config.uploads) {
     await writeFile(join(assets, 'uploads.json'), JSON.stringify(config.uploads));
   }
-  const capabilities = shellCapabilities(config, bundleDir);
   if (config.clientDir) {
     log('staging the packaged client');
     const client = join(assets, 'smrt-client');

@@ -6,7 +6,7 @@ Package one smrt application for Android. Choose how it runs in
 | Build | Inputs | Device access |
 | --- | --- | --- |
 | [Hosted](CLOUD-SESSION.md) | `cloud` | None |
-| [Packaged client](#build-a-packaged-client) | `client` | Opt-in, works without a server |
+| [Packaged client with native operations](#build-a-packaged-client) | `client` with `auth` or `updates` | Opt-in, works without a local server |
 | Packaged client with API access | `client` and `clientOrigin` | Packaged pages only |
 | Packaged client and hosted sign-in | `client` and `cloud` | Packaged pages only |
 | Standalone | `--bundle` | Opt-in, local server pages |
@@ -20,7 +20,7 @@ Hosted and paired pages always have separate browser storage and no device bridg
 Use this for offline capture and later delivery in one installation. Build
 the app's static frontend into its own directory. The following example
 includes the [hosted browser](CLOUD-SESSION.md) as a second, isolated surface.
-Remove `cloud` if only the packaged pages are needed.
+For API access without a hosted browser, replace `cloud` with `clientOrigin` as described below.
 
 ```json
 {
@@ -104,11 +104,11 @@ configured site, `clientOrigin`, or a native authorization or update
 operation. It grants no WebView access. A `computer` build enables
 `paired` independently of the `hostedUI` cloud browser.
 
-A capture-only client with no backend or network operations reports
-only `packagedUI` and `offline`. It can save local work but has no execution
-target. Skip connection preset selection until a backend is configured.
-An unavailable feature fails resolution. Native permission checks still
-apply to every operation.
+The builder rejects a static client with no execution target. Supply
+`--bundle` for a fully local app, `cloud` or `clientOrigin` for HTTPS access,
+or a native `auth` or `updates` operation. Media capture alone is not an
+execution target. A configured service can be offline at launch. Native
+permission checks still apply to every operation.
 
 ## Build a standalone test APK
 

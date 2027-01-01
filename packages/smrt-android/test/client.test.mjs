@@ -91,10 +91,11 @@ describe('trusted packaged client', () => {
     assert.doesNotMatch(await file(cloudSource), /DeviceBridge|addJavascriptInterface|addWebMessageListener/);
     assert.match(await file('res/values/strings.xml'), /name="starting"/);
     const { cloud: _cloud, auth: _auth, ...offline } = product;
-    const { capabilities } = await stage(offline);
+    await assert.rejects(stage(offline), /execution target/);
+    assert.ok(existsSync(join(main, cloudSource)), 'invalid input must not reset existing artifacts');
+    const { capabilities } = await stage({ ...offline, clientOrigin: 'https://api.example.org' });
     assert.equal(capabilities.hostedUI, false);
-    assert.equal(capabilities.cloud, false);
-    assert.doesNotMatch(await readFile(join(project, 'product.properties'), 'utf8'), /^CLOUD_HOME=/m);
+    assert.equal(capabilities.cloud, true);
     assert.equal(existsSync(join(main, cloudSource)), false);
     assert.equal(existsSync(join(main, 'assets/smrt-native-session.json')), false);
     assert.doesNotMatch(await file('../release/AndroidManifest.xml'), /CloudActivity|AuthCallbackActivity/);
