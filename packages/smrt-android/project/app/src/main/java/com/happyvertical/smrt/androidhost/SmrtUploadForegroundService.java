@@ -34,6 +34,7 @@ public class SmrtUploadForegroundService extends Service {
     private boolean running;
     private boolean again;
     private int lastStartId;
+    private volatile String dispatchKey;
     private volatile long lastShown;
     private volatile UploadRunner activeRunner;
 
@@ -46,6 +47,7 @@ public class SmrtUploadForegroundService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         synchronized (lock) {
             lastStartId = startId;
+            dispatchKey = intent == null ? null : intent.getStringExtra(SmrtUploads.DISPATCH_KEY);
             try {
                 startForeground(SmrtUploads.NOTIFICATION_ID, SmrtUploads.notification(this, null),
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
@@ -109,7 +111,7 @@ public class SmrtUploadForegroundService extends Service {
         int finishedStartId = -1;
         try {
             while (true) {
-                UploadBinding binding = UploadRuntime.fromAssets(this);
+                UploadBinding binding = UploadRuntime.fromAssets(this, dispatchKey);
                 UploadRunner runner = binding == null ? null : binding.getRunner();
                 activeRunner = runner;
                 long wait = 10_000L;

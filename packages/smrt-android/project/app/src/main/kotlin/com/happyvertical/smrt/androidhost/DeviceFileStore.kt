@@ -15,6 +15,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardOpenOption.READ
+import java.security.MessageDigest
 import java.util.Properties
 import java.util.UUID
 import org.json.JSONObject
@@ -37,9 +38,41 @@ internal data class DeviceFile(
     }
 }
 
+/** The token endpoint supplies a stable account/tenant owner. A browser cookie supplies none. */
+internal data class FileGrant(val destination: String = "", val owner: String? = null) {
+    val key get() = if (destination.isEmpty()) "" else "$destination:${owner.orEmpty()}"
+
+    companion object {
+        private fun canonical(value: Any?): Any? = when (value) {
+            is Map<*, *> -> value.entries.associate { (key, item) -> key as String to canonical(item) }.toSortedMap()
+            is List<*> -> value.map(::canonical)
+            else -> value
+        }
+
+        /** Stable through a rebuild, reordered JSON or an app version change. */
+        fun destination(site: String, auth: String?, uploads: JSONObject?): String {
+            val protocol = uploads?.let { canonical(UploadJson.parseObject(it.toString())) }
+            val descriptor = UploadJson.write(listOf(site, auth, protocol))
+            return UploadEngine.hex(MessageDigest.getInstance("SHA-256").digest(descriptor.toByteArray()))
+        }
+
+        fun reader(context: Context): () -> FileGrant {
+            if (!BuildConfig.SMRT_CLIENT) return { FileGrant() }
+            val auth = AuthSettings.read(context)
+            val uploads = UploadRuntime.config(context)
+            val digest = destination(BuildConfig.SMRT_CLIENT_SITE, auth?.descriptor, uploads)
+            val session = auth?.let { AndroidSessionStore(context) }
+            return { FileGrant(digest, session?.fileOwner()) }
+        }
+    }
+}
+
 /** Immutable app-private handles. Publish metadata and bytes in one rename. */
-internal class DeviceFileStore internal constructor(private val root: File) {
-    constructor(context: Context) : this(privateRoot(context))
+internal class DeviceFileStore internal constructor(
+    private val root: File,
+    val grant: () -> FileGrant = { FileGrant() },
+) {
+    constructor(context: Context) : this(privateRoot(context), FileGrant.reader(context))
 
     init {
         val stale = System.currentTimeMillis() - 24L * 60 * 60 * 1000
@@ -47,12 +80,15 @@ internal class DeviceFileStore internal constructor(private val root: File) {
             ?.forEach(::removeEntry)
     }
 
+    fun current(expected: FileGrant): Boolean = runCatching { grant() == expected }.getOrDefault(false)
+
     fun store(
         input: InputStream,
         name: String,
         mimeType: String,
         lastModified: Long?,
         relativePath: String? = null,
+        expected: FileGrant = grant(),
         keepCopying: () -> Boolean = { true },
     ): DeviceFile {
         val id = UUID.randomUUID().toString()
@@ -78,6 +114,7 @@ internal class DeviceFileStore internal constructor(private val root: File) {
             )
             FileOutputStream(File(partial, METADATA)).use { out ->
                 Properties().apply {
+                    setProperty("grant", expected.key)
                     setProperty("name", entry.name)
                     setProperty("mimeType", entry.mimeType)
                     setProperty("size", size.toString())
@@ -88,6 +125,7 @@ internal class DeviceFileStore internal constructor(private val root: File) {
             }
             sync(partial)
             val target = File(root, id)
+            if (!keepCopying() || expected != grant()) throw IOException("Inactive capture")
             Files.move(partial.toPath(), target.toPath(), ATOMIC_MOVE)
             try {
                 sync(root)
@@ -101,12 +139,17 @@ internal class DeviceFileStore internal constructor(private val root: File) {
         }
     }
 
-    fun metadata(id: String): DeviceFile? {
+    private fun properties(dir: File): Properties? {
+        val meta = File(dir, METADATA)
+        if (!Files.isRegularFile(meta.toPath(), NOFOLLOW_LINKS)) return null
+        return Properties().apply { FileInputStream(meta).use(::load) }
+    }
+
+    fun metadata(id: String, expected: FileGrant = grant()): DeviceFile? {
         val dir = directory(id) ?: return null
         return try {
-            val meta = File(dir, METADATA)
-            if (!Files.isRegularFile(meta.toPath(), NOFOLLOW_LINKS)) return null
-            val properties = Properties().apply { FileInputStream(meta).use(::load) }
+            val properties = properties(dir) ?: return null
+            if (properties.getProperty("grant", "") != expected.key || grant() != expected) return null
             val size = properties.getProperty("size")?.toLongOrNull() ?: return null
             val file = File(dir, BYTES)
             if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) || size < 0L || file.length() != size) return null
@@ -120,14 +163,57 @@ internal class DeviceFileStore internal constructor(private val root: File) {
         }
     }
 
+    /** Only a native confirmation can attach an unbound draft. Never adopt an existing owner's file. */
+    fun pendingName(id: String, target: FileGrant): String? {
+        if (target.owner == null || target.destination.isEmpty() || target != grant()) return null
+        val metadata = directory(id)?.let(::properties) ?: return null
+        val existing = metadata.getProperty("grant", "")
+        // Earlier APKs stored only device-local handles, with no signed-in owner.
+        if (existing.isNotEmpty() && existing != target.copy(owner = null).key) return null
+        return metadata.getProperty("name")
+    }
+
+    /** The caller verified this capture belonged to the owner's standalone queue. */
+    fun recoverQueued(id: String, target: FileGrant, size: Long): Boolean = synchronized(ownershipLock) {
+        val dir = directory(id) ?: return false
+        val record = properties(dir) ?: return false
+        val bytes = File(dir, BYTES)
+        if (size <= 0 || record.getProperty("size")?.toLongOrNull() != size ||
+            !Files.isRegularFile(bytes.toPath(), NOFOLLOW_LINKS) || bytes.length() != size || !current(target)
+        ) return false
+        val existing = record.getProperty("grant", "")
+        if (existing == target.key) return true // Interrupted after the metadata rename.
+        // A guest file created by the packaged client still needs its own confirmation.
+        existing.isEmpty() && attach(id, target)
+    }
+
+    fun attach(id: String, target: FileGrant): Boolean = synchronized(ownershipLock) {
+        if (pendingName(id, target) == null) return false
+        val dir = directory(id) ?: return false
+        val metadata = properties(dir) ?: return false
+        metadata.setProperty("grant", target.key)
+        val change = Files.createTempFile(dir.toPath(), ".attach-", null).toFile()
+        try {
+            FileOutputStream(change).use { metadata.store(it, null); it.fd.sync() }
+            if (target != grant()) return false
+            Files.move(change.toPath(), File(dir, METADATA).toPath(), ATOMIC_MOVE)
+            sync(dir)
+            true
+        } finally {
+            change.delete()
+        }
+    }
+
     fun open(id: String): InputStream? {
+        if (runCatching { metadata(id) }.getOrNull() == null) return null
         val dir = directory(id) ?: return null
         val file = File(dir, BYTES)
         if (!Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS)) return null
         return try { FileInputStream(file) } catch (_: IOException) { null }
     }
 
-    fun delete(id: String): Boolean {
+    fun delete(id: String, expected: FileGrant = grant()): Boolean = synchronized(ownershipLock) {
+        if (metadata(id, expected) == null) return false
         val dir = directory(id) ?: return false
         val trash = File(root, ".deleted-" + UUID.randomUUID())
         try {
@@ -153,6 +239,7 @@ internal class DeviceFileStore internal constructor(private val root: File) {
     private fun sync(directory: File) = FileChannel.open(directory.toPath(), READ).use { it.force(true) }
 
     private companion object {
+        val ownershipLock = Any()
         const val BYTES = "bytes"
         const val METADATA = "metadata"
 

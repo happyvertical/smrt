@@ -27,6 +27,23 @@ export function nativeManifest(config, uploadsManifest = null) {
     features.push('<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />');
   }
   if (config.location) permissions.push('ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION');
+  if (config.clientDir && config.cloud) {
+    const callback = new URL(config.cloud.callback);
+    components.push(`<activity android:name=".OfflineActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
+            android:windowSoftInputMode="adjustResize" />`);
+    components.push(`<activity android:name="com.happyvertical.smrt.androidcloud.CloudActivity"
+            android:exported="true" android:launchMode="singleTask" android:process=":cloud"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${callback.hostname}" android:path="${callback.pathname}" />
+            </intent-filter>
+        </activity>`);
+  }
   if (config.auth) {
     const redirect = new URL(config.auth.redirectUrl);
     queries.push(`<intent>

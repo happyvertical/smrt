@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Native bootstrap for one embedded server. Nothing here accepts a WebView path.
+/// Native bootstrap for isolated platform stores. Nothing here accepts a WebView path.
 struct LocalRuntimeStorage {
     enum Failure: Error { case invalidContainer, unsafeDirectory, protectionUnavailable }
     let root: URL
@@ -9,6 +9,7 @@ struct LocalRuntimeStorage {
     enum Purpose: String {
         case standalone = "SmrtLocalRuntime"
         case paired = "SmrtPairedComputer"
+        case packaged = "SmrtPackagedClient"
     }
 
     static func prepare(for purpose: Purpose = .standalone) throws -> Self {
@@ -43,11 +44,22 @@ struct LocalRuntimeStorage {
             try root.setResourceValues(values)
             return Self(root: root)
         }
+        if purpose == .packaged { return Self(root: root) }
         for child in ["state", "data"] {
             let childFD = try directory(child, under: fd, privateMode: true)
             close(childFD)
         }
         return Self(root: root)
+    }
+
+    func photoDirectory(for scope: PackagedClientScope) throws -> URL {
+        let fd = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw Failure.invalidContainer }
+        defer { close(fd) }
+        let name = scope.storeID.uuidString
+        let child = try Self.directory(name, under: fd, privateMode: true)
+        close(child)
+        return root.appendingPathComponent(name, isDirectory: true)
     }
 
     private static func directory(_ name: String, under parent: Int32, privateMode: Bool) throws -> Int32 {

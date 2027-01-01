@@ -9,8 +9,8 @@ Packages one smrt app as an Android APK (debug by default).
   --release       build an unsigned release APK with the configured application ID
   --config DIR    folder with smrt-android.json (default: .)
   --out DIR       output folder (default: <config>/dist)
-  --bundle DIR    staged smrt server bundle (required unless cloud is configured)
-  --node VERSION  a pinned Android build of Node (local builds only)
+  --bundle DIR    staged smrt server bundle (optional with client, omitted for cloud-only)
+  --node VERSION  a pinned Android build of Node (requires --bundle)
 `;
 
 try {

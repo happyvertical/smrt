@@ -4,6 +4,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +51,95 @@ class DeviceFileStoreTest {
         Files.createSymbolicLink(File(root, id).toPath(), external.toPath())
         assertNull(store.open(id))
         assertFalse(store.delete(id))
+    }
+
+    @Test fun signedInHandlesArePrivateAcrossRestartsSignOutTenantAndDestinationChanges() {
+        val root = temporary.newFolder()
+        val owner = FileGrant("origin", "account-1:tenant-1")
+        var current = owner
+        fun reopen() = DeviceFileStore(root) { current }
+        val saved = reopen().store("private".byteInputStream(), "sample.jpg", "image/jpeg", null)
+        for (next in listOf(
+            owner.copy(owner = null), owner.copy(owner = "account-2:tenant-1"),
+            owner.copy(owner = "account-1:tenant-2"), owner.copy(destination = "changed"),
+        )) {
+            current = next
+            val files = reopen()
+            assertNull(files.metadata(saved.id))
+            assertNull(files.open(saved.id))
+            assertFalse(files.delete(saved.id))
+            assertFalse(files.delete(saved.id, owner))
+            assertNull(files.pendingName(saved.id, next))
+            assertFalse(files.attach(saved.id, next))
+        }
+        current = owner
+        assertEquals(saved, reopen().metadata(saved.id))
+        assertEquals("private", reopen().open(saved.id)!!.bufferedReader().use { it.readText() })
+    }
+
+    @Test fun unboundAndLegacyCapturesNeedExplicitSameDestinationConfirmation() {
+        val root = temporary.newFolder()
+        val guest = FileGrant("app")
+        val owner = guest.copy(owner = "account-1:tenant-1")
+        var current = guest
+        val files = DeviceFileStore(root) { current }
+        val local = files.store("camera".byteInputStream(), "camera.jpg", "image/jpeg", null)
+        val old = DeviceFileStore(root).store("prior".byteInputStream(), "prior.jpg", "image/jpeg", null)
+        current = owner.copy(destination = "different")
+        assertFalse(files.attach(local.id, current))
+        current = owner
+        for (file in listOf(local, old)) {
+            assertNull(files.metadata(file.id))
+            assertNull(files.open(file.id))
+            assertFalse(files.delete(file.id))
+            assertEquals(file.name, files.pendingName(file.id, owner))
+            // Changing the signed-in identity while the native prompt is open voids approval.
+            current = owner.copy(owner = "account-1:tenant-2")
+            assertFalse(files.attach(file.id, owner))
+            assertNull(files.open(file.id))
+            current = owner
+            assertTrue(files.attach(file.id, owner))
+            assertEquals(file, DeviceFileStore(root) { owner }.metadata(file.id))
+            assertFalse(files.attach(file.id, owner))
+            assertNull(DeviceFileStore(root) { guest }.metadata(file.id))
+        }
+    }
+
+    @Test fun interruptedCaptureCannotPublishAfterHostedNavigationOrAnOwnerSwitch() {
+        val root = temporary.newFolder()
+        val owner = FileGrant("origin", "A")
+        var current = owner
+        val files = DeviceFileStore(root) { current }
+        for (navigation in listOf(true, false)) {
+            current = owner
+            var active = true
+            val bytes = object : java.io.ByteArrayInputStream("photo".toByteArray()) {
+                override fun read(buffer: ByteArray, start: Int, length: Int): Int {
+                    val count = super.read(buffer, start, length)
+                    if (count == -1) {
+                        if (navigation) active = false else current = owner.copy(owner = "B")
+                    }
+                    return count
+                }
+            }
+            assertThrows(IOException::class.java) {
+                files.store(bytes, "photo.jpg", "image/jpeg", null, expected = owner) { active }
+            }
+            assertTrue(root.list().orEmpty().isEmpty())
+        }
+    }
+
+    @Test fun nestedConfigOrderingIsNotAFileOrUploadDestinationChange() {
+        val site = "https://site.example/"
+        val auth = "app upload"
+        val first = JSONObject("""{"a":1,"fields":{"name":"x","items":[1,2]}}""")
+        val reordered = JSONObject("""{ "fields": { "items": [1,2], "name": "x" }, "a": 1 }""")
+        val destination = FileGrant.destination(site, auth, first)
+        assertEquals(destination, FileGrant.destination(site, auth, reordered))
+        assertNotEquals(destination, FileGrant.destination("https://changed.example/", auth, first))
+        assertNotEquals(destination, FileGrant.destination(site, "changed", first))
+        reordered.getJSONObject("fields").put("name", "different")
+        assertNotEquals(destination, FileGrant.destination(site, auth, reordered))
     }
 
     @Test fun devicePoliciesRetainPermissionAndPathBoundaries() {

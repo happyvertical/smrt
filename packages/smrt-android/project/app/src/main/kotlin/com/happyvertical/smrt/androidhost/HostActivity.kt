@@ -49,7 +49,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import org.json.JSONObject
 
-/** Shows the app's own pages once its server is ready. */
+/** Opens the packaged client directly, or waits for this activity's own server. */
 open class HostActivity : Activity() {
     /** What this activity shows the pages of. */
     protected open val service: Class<out NodeService> = ServerService::class.java
@@ -71,9 +71,13 @@ open class HostActivity : Activity() {
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
+    private var foreground = false
     private var failures = 0
     private var readyAt: Long? = null
     private val bundledApp get() = service == ServerService::class.java
+    // The entry point is fixed by the installed APK and activity, never by an external intent.
+    protected open val packagedClient: Boolean get() = BuildConfig.SMRT_CLIENT && bundledApp
+    private val clientAssets by lazy { ClientAssets(assets) }
     private val nativeOptions by lazy {
         packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
     }
@@ -95,7 +99,9 @@ open class HostActivity : Activity() {
     }
 
     private fun resumeUploads() {
-        if (nativeBridge != null && uploadsEnabled && !isFinishing && !isDestroyed) {
+        if (HostPolicy.mayResumeUploads(BuildConfig.SMRT_CLIENT, bundledApp) &&
+            nativeBridge != null && uploadsEnabled && !isFinishing && !isDestroyed
+        ) {
             runCatching { uploadBridge?.resumeWhenVisible() }
         }
     }
@@ -181,6 +187,7 @@ open class HostActivity : Activity() {
      * may count as in the background.
      */
     override fun onPause() {
+        foreground = false
         super.onPause()
         if (!isFinishing) tellServer(NodeService.ACTION_AWAY)
     }
@@ -188,6 +195,8 @@ open class HostActivity : Activity() {
     /** Every time: this activity may be new while the service is not. */
     override fun onResume() {
         super.onResume()
+        foreground = true
+        if (packagedClient && !isFinishing && web == null && status.visibility != View.VISIBLE) openPage()
         tellServer(NodeService.ACTION_BACK)
         resumeUploads()
     }
@@ -211,13 +220,23 @@ open class HostActivity : Activity() {
 
     private fun goBack() {
         val page = web
-        if (page != null && page.canGoBack()) page.goBack() else moveTaskToBack(true)
+        when {
+            page != null && page.canGoBack() -> page.goBack()
+            this is StandaloneActivity -> finish()
+            else -> moveTaskToBack(true)
+        }
     }
 
     // --- server -------------------------------------------------------------
 
     private fun connect() {
         showProgress(R.string.starting)
+        if (packagedClient) {
+            origin = ClientPolicy.ORIGIN
+            signIn = ClientPolicy.HOME
+            openPage()
+            return
+        }
         bound = bindService(Intent(this, service), connection, Context.BIND_AUTO_CREATE)
         if (!bound) fail(stoppedText)
     }
@@ -331,16 +350,22 @@ open class HostActivity : Activity() {
         webViewClient = PageClient(bridge)
         settings.setGeolocationEnabled(locationEnabled)
         webChromeClient = AppChromeClient()
-        setDownloadListener { url, _, disposition, type, _ -> startDownload(url, disposition, type) }
+        if (!packagedClient) {
+            setDownloadListener { url, _, disposition, type, _ -> startDownload(url, disposition, type) }
+        }
     }
 
     private fun dispatchNative(method: String, params: JSONObject, reply: DeviceReply, bridge: DeviceBridge) {
         try {
+            if (BuildConfig.SMRT_CLIENT && !foreground) {
+                reply.failure("inactive", "The trusted page is not active")
+                return
+            }
             when {
                 method.startsWith("auth.") && authEnabled -> nativeAuth.call(method, params, reply)
                 method.startsWith("updates.") && updatesEnabled -> nativeUpdates.call(method, params, reply)
                 method.startsWith("uploads.") && uploadsEnabled ->
-                    uploadBridge?.dispatch(method, params, reply)
+                    uploadBridge?.dispatch(method, params, reply, bridge.observedUpload)
                         ?: reply.failure("unsupported", "Native uploads are unavailable")
                 method == "location.get" && locationEnabled -> {
                     val location = nativeLocation ?: DeviceLocation(this).also { nativeLocation = it }
@@ -378,6 +403,7 @@ open class HostActivity : Activity() {
          */
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             bridge?.intercept(request)?.let { return it }
+            if (packagedClient) return clientAssets.response(request)
             val embedded = request.requestHeaders.entries.any { (name, value) ->
                 name.equals("Sec-Fetch-Dest", ignoreCase = true) && (value == "iframe" || value == "frame")
             }
@@ -392,7 +418,7 @@ open class HostActivity : Activity() {
             if (view !== web) return
             bridge?.navigate()
             nativeLocation?.dispose()
-            if (!url.startsWith("http")) return
+            if (!packagedClient && !url.startsWith("http")) return
             if (HostPolicy.destination(url, origin) != HostPolicy.Destination.APP) openPage()
         }
 
@@ -413,7 +439,9 @@ open class HostActivity : Activity() {
         }
 
         override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-            if (view === web && request.isForMainFrame && response.statusCode == 503) onUnavailable()
+            if (view !== web || !request.isForMainFrame) return
+            if (packagedClient) fail(R.string.client_unavailable)
+            else if (response.statusCode == 503) onUnavailable()
         }
 
         /** Without this, Android ends the whole app when a page crashes. */
@@ -717,7 +745,41 @@ open class HostActivity : Activity() {
     }
 
     /** What goes around the pages. */
-    protected open fun frame(pages: View): View = pages
+    protected open fun frame(pages: View): View {
+        if (!BuildConfig.SMRT_CLIENT || (!BuildConfig.SMRT_CLOUD && !BuildConfig.SMRT_SERVER)) return pages
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun control(label: Int, action: () -> Unit) {
+            val button = Views.button(this, getString(label), action).apply { filterTouchesWhenObscured = true }
+            bar.addView(button, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }
+        if (!packagedClient) {
+            control(R.string.return_client) { finish() }
+        } else {
+            if (BuildConfig.SMRT_CLOUD) control(R.string.open_cloud) {
+                switchTo(Intent().setClassName(packageName, "com.happyvertical.smrt.androidcloud.CloudActivity"))
+            }
+            if (BuildConfig.SMRT_SERVER) control(R.string.open_standalone) {
+                switchTo(Intent(this, StandaloneActivity::class.java))
+            }
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(bar, MATCH_PARENT, WRAP_CONTENT)
+            addView(pages, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        }
+    }
+
+    /** Revoke page-bound streams and bridge replies before leaving trusted assets. */
+    private fun switchTo(target: Intent) {
+        dropPage()
+        status.visibility = View.GONE
+        try {
+            startActivity(target)
+        } catch (_: ActivityNotFoundException) {
+            openPage()
+            toast(R.string.no_app)
+        }
+    }
 
     protected fun showProgress(text: Int) {
         message.setText(text)
@@ -750,4 +812,16 @@ open class HostActivity : Activity() {
         const val REQUEST_LOCATION_PERMISSION = 6
         const val STATE_FILE_REQUEST = "fileRequest"
     }
+}
+
+/** Reached only by native selection in an APK containing both a client and a server. */
+class StandaloneActivity : HostActivity() {
+    override val packagedClient = false
+    override fun leave() = false
+}
+
+/** Private return from the cloud browser. Never consult or change the launcher placement. */
+class OfflineActivity : HostActivity() {
+    override val packagedClient = true
+    override fun leave() = false
 }

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="open_cloud">Nube</string>
+    <string name="open_standalone">En este dispositivo</string>
+    <string name="return_client">Cliente sin conexión</string>
+    <string name="client_unavailable">La página de la aplicación no está disponible. Tus datos siguen en este dispositivo.</string>
+    <string name="attach_capture">¿Enviar el archivo local %1$s a %2$s con la cuenta activa? El archivo quedará vinculado solo a esta cuenta y organización.</string>
+    <string name="send_capture">Vincular y enviar</string>
     <string name="starting">Iniciando…</string>
     <string name="unpacking">Preparando la aplicación. La primera vez tarda unos segundos.</string>
     <string name="stopped">La aplicación se detuvo y no pudo reiniciarse. Sus datos guardados siguen en este teléfono.</string>

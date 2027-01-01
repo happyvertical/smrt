@@ -217,6 +217,40 @@ const SPEC = [
 const failures = [];
 let contentChecks = 0;
 
+// Both native suites consume this fixture. Check that a negative case can't
+// disappear or accidentally pass because a *second* condition is also false.
+const modes = JSON.parse(
+  readFileSync(join(PKG, 'test/parity/fixtures/mobile-modes.json'), 'utf8'),
+);
+const allowed = { ...modes.queued, trigger: 'packaged', grant: 'active' };
+const exercised = new Set();
+for (const row of modes.resume) {
+  const changed = Object.keys(allowed).filter((key) => row[key] !== allowed[key]);
+  if (row.allow !== (changed.length === 0)) {
+    failures.push(`incorrect resume expectation: ${JSON.stringify(row)}`);
+  }
+  if (changed.length === 0) exercised.add('allowed');
+  if (changed.length === 1) {
+    const [key] = changed;
+    if (row[key]) {
+      exercised.add(key in modes.queued ? key : `${key}:${row[key]}`);
+    }
+  }
+}
+for (const condition of [
+  'allowed',
+  'trigger:foreground',
+  'trigger:cloud',
+  'trigger:paired',
+  'grant:absent',
+  'grant:expired',
+  'principal',
+  'tenant',
+  'destination',
+]) {
+  if (!exercised.has(condition)) failures.push(`missing resume case: ${condition}`);
+}
+
 for (const { path, mustContain = [] } of SPEC) {
   const absPath = join(PKG, path);
   if (!existsSync(absPath)) {

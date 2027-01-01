@@ -2,6 +2,10 @@
 
 Use the root `SmrtIos` SwiftPM product for the native Swift platform surface on iOS 17+. It includes the [cloud browser session](CLOUD-SESSION.md) and native camera, photo picker, and one-shot location. Cloud pages have no native JavaScript bridge. To use native capture, provide a presenter from the app's scene and a directory in its private container. Add the camera usage description when the app chooses camera access. The system photo picker supplies one selected image without broad library permissions. Location requires `NativePhotoLocation(enabled: true)`, a location usage description, and user permission. The app decides when to request it and where to put the sidecar. A reading exposes a portable state of `granted`, `approximate`, `denied` or `unavailable`. Picked files can retain metadata already present in the original image.
 
+The [packaged client](PACKAGED-CLIENT.md) runs an installed frontend without
+Node. Its trusted main frame can capture photos and submit queued work to an
+authorized host service. Use it alongside a separate hosted session.
+
 The opt-in [local iOS host](LOCAL-HOST.md) opens one bundled SvelteKit app
 in WKWebView with protected storage and an embedded Node runtime supplied by
 the app. It is verified on the simulator.

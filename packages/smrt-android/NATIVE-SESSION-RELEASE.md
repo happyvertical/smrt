@@ -1,6 +1,6 @@
 # Android session and APK release
 
-The standalone app can opt into native authorization and APK updates. Its build configuration owns the explicit endpoints and feature grants. The Android bridge exposes session or update status to the bundled app. It keeps bearer credentials, PKCE state, code exchange and APK download outside the WebView.
+The standalone app or [packaged client](README.md#build-a-packaged-client) can opt into native authorization and APK updates. Its build configuration owns the explicit endpoints and feature grants. The Android bridge exposes session or update status to the bundled app. It keeps bearer credentials, PKCE state, code exchange and APK download outside the WebView.
 
 ## Authorization
 
@@ -25,6 +25,15 @@ Add an `auth` object to `smrt-android.json` to opt in.
 Register the exact HTTPS redirect URI with the authorization provider. The redirect host must serve Android Digital Asset Links for the exact package and certificate, including the build's package ID suffix where applicable. The provider must support authorization code with S256 PKCE for a public client. The token endpoint must return a bearer access token and its lifetime in seconds, up to one day. To opt into native upload authorization, also set `auth.upload` and have the token endpoint explicitly return the upload `scope`, an `audience` equal to the configured HTTPS origin, and an opaque `upload_owner` stable for the authorized account and any active tenant. Use 1–256 characters from `A–Z`, `a–z`, `0–9`, `_`, `:`, `.`, `~` or `-`. Only the trusted token endpoint supplies this value. The upload grant and queue remain native-only.
 
 The bundled app may call `auth.start`, `auth.status`, `auth.cancel` and `auth.signOut` with empty parameters. Start opens the browser. Status reports `status` and `signedIn`. The callback verifies the exact route and one pending state, consumes the attempt before exchanging the code, and returns to the app with no callback parameters. An attempt expires after ten minutes. The app can cancel a pending attempt or sign out locally. A new authorization is needed when a bearer expires. Keystore-protected storage survives ordinary process death and records are scoped to the installed configuration.
+
+In a packaged client with upload authorization, a trusted document calls
+`auth.status` before requesting native uploads. Its optional
+`uploadBinding` contains opaque `owner` (account and tenant),
+`destination` (including the upload protocol), and `authorized` (live
+grant). Compare both identifiers to the draft’s saved binding. The host
+rechecks the grant on each operation. Signed-out sessions have no binding.
+After navigation or a grant change, obtain fresh status before retrying
+the original scope. A hosted browser login provides no native credentials.
 
 ## APK updates
 
@@ -51,8 +60,8 @@ variant, checks zip alignment including 16 KB native pages, and checks
 the package name, version and debug flag in the resulting APK.
 
 For an app with `applicationId` set to `com.example.fieldnotes` and version
-`1.2.3`, use the following commands. The [hosted build](CLOUD-SESSION.md)
-omits `--bundle path/to/bundle` and uses its own isolated browser template.
+`1.2.3`, use the following commands. Omit `--bundle path/to/bundle` for a [hosted-only build](CLOUD-SESSION.md)
+or a packaged client without a server.
 
 ```sh
 smrt-android build --release --config android --bundle path/to/bundle --out android/dist

@@ -1,6 +1,8 @@
 package com.happyvertical.smrt.androidhost
 
-import android.content.Context
+import android.app.Activity
+import android.app.AlertDialog
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.UUID
@@ -10,13 +12,24 @@ import org.json.JSONObject
 
 /** Native bridge dispatch. Call only from the opted-in app's trusted main frame. */
 internal class UploadBridge(
-    context: Context,
+    private val activity: Activity,
     private val files: DeviceFileStore,
     private val config: JSONObject,
 ) {
-    private val app = context.applicationContext
+    private val app = activity.applicationContext
 
-    fun dispatch(method: String, params: JSONObject, reply: DeviceReply) {
+    fun dispatch(method: String, params: JSONObject, reply: DeviceReply, observed: FileGrant?) {
+        val current = files.grant()
+        if (BuildConfig.SMRT_CLIENT && current.owner != null && current != observed) {
+            reply.failure("sign-in-required", "Check the native session before using uploads.")
+            return
+        }
+        dispatch(method, params, reply, current, false)
+    }
+
+    private fun dispatch(
+        method: String, params: JSONObject, reply: DeviceReply, expected: FileGrant, confirmed: Boolean,
+    ) {
         queue.execute {
             if (!reply.active) return@execute
             try {
@@ -25,12 +38,28 @@ internal class UploadBridge(
                     reply.success(JSONObject().put("uploads", JSONArray()))
                     return@execute
                 }
-                if (binding == null) {
+                if (binding == null || !files.current(expected) || !binding.active()) {
                     reply.failure("sign-in-required", "Sign in to use native uploads.")
                     return@execute
                 }
+                if (BuildConfig.SMRT_CLIENT && method != "uploads.list" && !binding.authorized()) {
+                    reply.failure("sign-in-required", "Authorize this upload before continuing.")
+                    return@execute
+                }
+                if (BuildConfig.SMRT_CLIENT) {
+                    UploadRuntime.recoverStandalone(
+                        File(app.filesDir, UploadPolicy.UPLOADS_DIR_NAME), files, expected, binding.protocol,
+                    ) { reply.active && binding.active() && binding.authorized() }
+                    if (!reply.active || !binding.active()) {
+                        reply.failure("sign-in-required", "The native session changed.")
+                        return@execute
+                    }
+                }
                 val result = when (method) {
-                    "uploads.enqueue" -> JSONObject().put("upload", view(binding, enqueue(binding, params)))
+                    "uploads.enqueue" -> {
+                        val record = enqueue(binding, params, expected, reply, confirmed) ?: return@execute
+                        JSONObject().put("upload", view(binding, record))
+                    }
                     "uploads.list" -> JSONObject().put("uploads",
                         JSONArray(binding.store.all().map { view(binding, it) }))
                     "uploads.resume" -> resume(binding)
@@ -65,7 +94,9 @@ internal class UploadBridge(
         }
     }
 
-    private fun enqueue(binding: UploadBinding, params: JSONObject): Map<String, Any> {
+    private fun enqueue(
+        binding: UploadBinding, params: JSONObject, expected: FileGrant, reply: DeviceReply, confirmed: Boolean,
+    ): Map<String, Any>? {
         require(params.keys().asSequence().all { it in setOf("fileId", "captureId", "capturedAt") }) {
             "The upload bridge accepts a file ID, capture ID, and capture time."
         }
@@ -85,7 +116,16 @@ internal class UploadBridge(
             SmrtUploads.kick(app, binding)
             return existing
         }
-        val file = files.metadata(checkNotNull(fileId))
+        val pending = files.pendingName(checkNotNull(fileId), expected)
+        if (pending != null) {
+            if (!confirmed) {
+                val origin = UploadPolicy.validateProtocol(binding.protocol, false)
+                confirmAttachment(params, reply, expected, pending, origin)
+                return null
+            }
+            require(reply.active && binding.active() && files.attach(fileId, expected)) { "The file grant changed." }
+        }
+        val file = files.metadata(fileId, expected)
         require(file != null && file.size in 1..MAX_SAFE_SIZE) { "The media file is unavailable or empty." }
         val now = System.currentTimeMillis()
         val candidate = linkedMapOf<String, Any>(
@@ -109,6 +149,30 @@ internal class UploadBridge(
             it["message"] = "Android paused the transfer. Open the app to resume."
             true
         } ?: record
+    }
+
+    /** A login alone never gives the next account a guest file or an older, unscoped handle. */
+    private fun confirmAttachment(
+        params: JSONObject, reply: DeviceReply, expected: FileGrant, name: String, origin: String,
+    ) {
+        activity.runOnUiThread {
+            fun decline() = reply.failure("declined", "The local file was not attached.")
+            if (activity.isFinishing || activity.isDestroyed || !activity.hasWindowFocus() ||
+                !reply.active || !files.current(expected)
+            ) {
+                decline()
+                return@runOnUiThread
+            }
+            val label = name.filterNot { it.category == CharCategory.FORMAT }.take(80)
+            val dialog = AlertDialog.Builder(activity)
+                .setMessage(activity.getString(R.string.attach_capture, label, origin))
+                .setNegativeButton(android.R.string.cancel) { _, _ -> decline() }
+                .setOnCancelListener { decline() }
+                .setPositiveButton(R.string.send_capture) { _, _ ->
+                    dispatch("uploads.enqueue", params, reply, expected, true)
+                }.show()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).filterTouchesWhenObscured = true
+        }
     }
 
     private fun id(params: JSONObject): String {
